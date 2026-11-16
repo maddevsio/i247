@@ -10,18 +10,25 @@ type Channel = ({ tokenEnv: string } | { tokenFile: string }) & ({ chatIdEnv: st
   format?: 'compact' | 'human'; timezone?: string;
 };
 
-function readReference(reference: Reference, label: 'credential' | 'chat ID') {
+type FailureStage = 'credential-reference' | 'chat-reference' | 'render' | 'network' | 'http' | 'response';
+
+/** Only code-owned metadata crosses the scheduler boundary; never retain the underlying error. */
+export class TelegramDeliveryFailure extends VerbRefusal {
+  constructor(stage: FailureStage, payloadLength?: number, status?: number) {
+    super(`Telegram delivery failed; outcome unknown (no automatic retry); stage=${stage}; status=${status ?? 'unknown'}; payloadLength=${payloadLength ?? 'unknown'}`);
+  }
+}
+
+function readReference(reference: Reference) {
   if ('env' in reference) {
     const value = process.env[reference.env];
-    if (!value) throw new VerbRefusal(`Missing notification ${label} environment variable: ${reference.env}`);
+    if (!value) throw new Error('Missing reference');
     return value;
   }
-  try {
-    const path = reference.file.startsWith('~/') ? join(homedir(), reference.file.slice(2)) : reference.file;
-    const value = readFileSync(path, 'utf8').trim();
-    if (!value) throw new Error('Empty value');
-    return value;
-  } catch { throw new VerbRefusal(`Cannot read notification ${label} file (missing, unreadable or empty)`); }
+  const path = reference.file.startsWith('~/') ? join(homedir(), reference.file.slice(2)) : reference.file;
+  const value = readFileSync(path, 'utf8').trim();
+  if (!value) throw new Error('Empty reference');
+  return value;
 }
 
 /** No retries. Never propagate URLs, response bodies or transport errors containing secrets. */
@@ -29,14 +36,27 @@ export function telegramDriver(channel: Channel, http: typeof fetch = fetch, lan
   const format = (message: Parameters<SendDriver['send']>[0]) => channel.format === 'compact'
     ? message.message : humanDigest(message, language, channel.timezone);
   return { format, async send(message) {
-    const token = readReference('tokenEnv' in channel ? { env: channel.tokenEnv } : { file: channel.tokenFile }, 'credential');
-    const target = readReference('chatIdEnv' in channel ? { env: channel.chatIdEnv } : { file: channel.chatIdFile }, 'chat ID');
+    let stage: FailureStage = 'credential-reference';
+    let payloadLength: number | undefined;
+    let status: number | undefined;
     try {
+      const token = readReference('tokenEnv' in channel ? { env: channel.tokenEnv } : { file: channel.tokenFile });
+      stage = 'chat-reference';
+      const target = readReference('chatIdEnv' in channel ? { env: channel.chatIdEnv } : { file: channel.chatIdFile });
+      stage = 'render';
+      const text = format(message);
+      // Rendered text length in UTF-16 code units, excluding credential/chat/body contents.
+      payloadLength = text.length;
+      const body = JSON.stringify({ chat_id: target, text, ...(channel.format === 'compact' ? {} : { parse_mode: 'HTML' }) });
+      stage = 'network';
       const response = await http(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chat_id: target, text: format(message), ...(channel.format === 'compact' ? {} : { parse_mode: 'HTML' }) }), signal: AbortSignal.timeout(30000),
+        method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(30000),
       });
-      if (!response.ok || (await response.json() as { ok?: boolean }).ok !== true) throw new Error('Send refused');
-    } catch { throw new VerbRefusal('Telegram delivery failed; outcome unknown (no automatic retry)'); }
+      status = response.status;
+      stage = 'http';
+      if (!response.ok) throw new Error('HTTP refused');
+      stage = 'response';
+      if ((await response.json() as { ok?: boolean }).ok !== true) throw new Error('Response refused');
+    } catch { throw new TelegramDeliveryFailure(stage, payloadLength, status); }
   } };
 }

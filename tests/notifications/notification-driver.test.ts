@@ -24,10 +24,10 @@ it('refuses missing credentials and sanitizes HTTP, API, JSON and transport fail
   const environment = vi.spyOn(process, 'env', 'get').mockReturnValue({});
   const http = vi.fn<typeof fetch>();
   try {
-    await expect(telegramDriver({ tokenEnv: 'MISSING', chatIdEnv: 'FIXTURE_CHAT' }, http).send(message)).rejects.toThrow('Missing notification credential');
+    await expect(telegramDriver({ tokenEnv: 'MISSING', chatIdEnv: 'FIXTURE_CHAT' }, http).send(message)).rejects.toThrow('stage=credential-reference');
     expect(http).not.toHaveBeenCalled();
     environment.mockReturnValue({ REFERENCE: 'REFERENCE' });
-    await expect(telegramDriver({ tokenEnv: 'REFERENCE', chatIdEnv: 'MISSING_CHAT' }, http).send(message)).rejects.toThrow('Missing notification chat ID environment variable: MISSING_CHAT');
+    await expect(telegramDriver({ tokenEnv: 'REFERENCE', chatIdEnv: 'MISSING_CHAT' }, http).send(message)).rejects.toThrow('stage=chat-reference');
     expect(http).not.toHaveBeenCalled();
     environment.mockReturnValue(new Proxy({}, { get: (_target, name) => String(name) }));
     for (const response of [new Response('{}', { status: 400 }), new Response('{"ok":false}'), new Response('invalid')]) {
