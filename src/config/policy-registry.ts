@@ -1,7 +1,7 @@
 import communicationSchema from '../config/communication.js';
 import { z } from 'zod';
 import { rankedPriorities } from './task-priority.js';
-import { deliveryBatchSchema } from './delivery-config.js';
+import { deliveryExecution, deliveryStrategySchema } from './delivery-config.js';
 import type { Unit } from './policy-unit.js';
 
 const count = z.number().int().min(2);
@@ -18,8 +18,11 @@ export const policyRegistry: Unit[] = [
     params: { fyi: { schema: z.string(), fromConfig: project => project.communication.intents.fyi } },
     render: p => `no-duplicate-notices: send ${p.fyi} to the coordinator only for facts absent from tools (external blockers, environment surprises). Published verb results arrive via T3 completion events and task-status; do not also message them.` },
   { id: 'delivery-batching', version: 1, kind: 'rule', applies: { audience: 'coordination' }, deliver: both(['deliver-queue', 'board', 'task-assign']),
-    params: { max: { schema: z.number().int().positive(), fromConfig: project => project.delivery?.batch?.max ?? deliveryBatchSchema.parse({}).max } },
-    render: p => `delivery-batching: deliver decided PRs promptly through deliver-queue, up to ${p.max} per candidate CI; do not wait for unrelated tasks.` },
+    params: {
+      strategy: { schema: deliveryStrategySchema, fromConfig: project => deliveryExecution(project.delivery).strategy },
+      max: { schema: z.number().int().positive(), fromConfig: project => deliveryExecution(project.delivery).batchMax },
+    },
+    render: p => `delivery-batching: deliver decided PRs promptly through deliver-queue, ${p.strategy === 'serial' ? 'one decided PR per candidate CI (serial)' : `up to ${p.max} per candidate CI (batch)`}; do not wait for unrelated tasks.` },
   { id: 'host-load-launch', version: 1, kind: 'sensor', applies: { audience: 'coordination' }, deliver: both(['task-assign', 'board']),
     params: { thresholds: { schema: z.array(z.object({ path: z.string(), above: z.number() })), fromConfig: project => project.sensors?.['host-load']?.thresholds ?? [] } },
     render: p => `host-load-launch: read current host load before launch; ${(p.thresholds as { path: string; above: number }[]).map(t => `${t.path} above ${t.above}`).join(', ') || 'threshold unknown'}; advisory only.` },

@@ -16,7 +16,9 @@ type Store = ReturnType<typeof scheduleStore>;
 type Schedule = NonNullable<FactoryConfig['projects'][string]['scheduling']>['schedules'][string];
 
 async function observe(config: FactoryConfig, project: string, settings: Schedule, role: string) {
-  const reports = await Promise.all(settings.sensors.map(id => sense(config, project, id, role)));
+  // Sequential: a later synchronous reader such as the board must not block an earlier asynchronous collector's deadline callbacks.
+  const reports: Awaited<ReturnType<typeof sense>>[] = [];
+  for (const id of settings.sensors) reports.push(await sense(config, project, id, role));
   const sensors = reports.flatMap(report => report.sensors);
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }
