@@ -14,10 +14,7 @@ it('renders the same board snapshot with one path on stdout and no additional da
   config.projects.example.workflow = project.workflow;
   config.projects.example.githubReadiness.decisions = project.githubReadiness!.decisions;
   writeFileSync(file.path, JSON.stringify(config));
-  const started = owned(8);
-  started.execution = { assignmentId: started.assignment!.id, workCycle: 1, startedAt: '2026-01-01T00:00:00Z', progressedAt: null, progress: null,
-    input: null, output: null, resources: null, checkpointDue: null, wait: null, next: 'Implement candidate' };
-  boardState.issues.push(issue(8, started)); boardState.pulls.push(pull(8));
+  boardState.issues.push(issue(8, owned(8))); boardState.pulls.push(pull(8));
   const writes: string[] = [];
   const args = ['board', '--config', file.path, '--project', 'example'];
   try {

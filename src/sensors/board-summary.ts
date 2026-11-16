@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { projectBoard } from '../board/board.js';
+import { boardStageCounts, projectBoard } from '../board/board.js';
 import { taskLabelEqual } from '../config/policy.js';
 import type { FactoryConfig } from '../config/config.js';
 
@@ -14,8 +14,7 @@ export const boardSensor = {
   read: (config: FactoryConfig, project: string) => {
     const board = projectBoard(config, project);
     const policy = config.projects[project].policy;
-    const stages = Object.fromEntries((board.workflowStages ?? ['implementation', 'ci', 'review', 'delivery'])
-      .map(stage => [stage, board.tasks.filter(task => task.stage === stage).length]));
+    const stages = boardStageCounts(board.tasks, board.workflowStages ?? ['implementation', 'ci', 'review', 'delivery']);
     const labeled = (label: string) => board.tasks.filter(task => task.labels.some(name => taskLabelEqual(name, label))).length;
     return { tasks: board.tasks.length, actionable: board.actionable.length, openPrs: board.openPrs, stages,
       ready: labeled(policy.taskReadyLabel), waiting: labeled(policy.taskWaitingLabel), backlog: labeled(policy.taskBacklogLabel) };

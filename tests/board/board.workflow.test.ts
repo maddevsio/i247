@@ -18,10 +18,7 @@ it('displays alternative stages and actions through build, inspect and ship', as
   const inspected = owned(3, 2);
   inspected.decisionAssignments[0].role = 'inspector';
   inspected.decisions[0].role = 'inspector';
-  const started = owned(1);
-  started.execution = { assignmentId: started.assignment!.id, workCycle: 1, startedAt: '2026-01-01T00:00:00Z', progressedAt: null, progress: null,
-    input: null, output: null, resources: null, checkpointDue: null, wait: null, next: 'Build candidate' };
-  boardState.issues = [issue(1, started), issue(2, owned(2, 1)), issue(3, inspected), issue(4)];
+  boardState.issues = [issue(1, owned(1)), issue(2, owned(2, 1)), issue(3, inspected), issue(4)];
   boardState.pulls = [pull(1), pull(2), pull(3)];
   const board = projectBoard(boardState.config, 'example');
   // Issue 4 is unstarted (no execution/result), so it keeps no evidenced stage.

@@ -1,17 +1,18 @@
-import type { projectBoard } from './board.js';
+import { boardStageCounts, type projectBoard } from './board.js';
 import { htmlTable, htmlSha, htmlBars, escapeHtml } from '../output/html.js';
 
 type Board = ReturnType<typeof projectBoard>;
 export function boardHtml(board: Board, summary = false): string {
   const stages = board.workflowStages ?? [];
+  const counts = boardStageCounts(board.tasks, stages);
   if (summary) return `<p>${board.tasks.length} tasks · ${board.findings.length} findings</p>` + htmlBars(stages.map(label => {
-    const count = board.tasks.filter(task => task.stage === label).length;
+    const count = counts[label];
     return { label, value: board.tasks.length ? count / board.tasks.length * 100 : 0, detail: `${count} tasks` };
   }));
   if (!stages.length) return taskTable(board, board.tasks);
   return stages.map(label => {
     const tasks = board.tasks.filter(task => task.stage === label);
-    return `<section><h2>${escapeHtml(label)} · ${tasks.length} tasks</h2>${taskTable(board, tasks)}</section>`;
+    return `<section><h2>${escapeHtml(label)} · ${counts[label]} tasks</h2>${taskTable(board, tasks)}</section>`;
   }).join('');
 }
 

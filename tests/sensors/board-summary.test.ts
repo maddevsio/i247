@@ -20,7 +20,7 @@ it('summarizes only open tasks, all open PRs and configured state labels from th
   boardState.pulls = [pull(1), pull(2), pull(3), pull(99)];
   const report = await sense(boardState.config, 'example', 'board');
   expect(report.sensors[0].data).toMatchObject({ tasks: 6, openPrs: 4, ready: 1, waiting: 1, backlog: 1 });
-  expect(report.sensors[0].data).toMatchObject({ stages: { implementation: 0, ci: 0, review: 1, delivery: 1 } });
+  expect(report.sensors[0].data).toMatchObject({ stages: { implementation: 1, ci: 0, review: 1, delivery: 1 } });
   expect(boardState.calls).toHaveLength(3);
   expect(boardState.calls.every(call => call === 'graphql')).toBe(true);
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...fixtures.nativeCiEvidence(), status: 'failure' });
