@@ -36,9 +36,6 @@ superseded_by: null
 - Entry instructions — keep the concise operational rules in AGENTS.
 - Migration — remove repeated decision prose; do not change existing authorization or retry behavior.
 
-- Advisory proof (#744) — keep one-off validation logs, snapshots, reports and evidence out of version control.
-- Preservation — retain useful proof in PR receipts or external/ignored storage before deleting incidental artifacts.
-- Documentation — require explicit owner request; explain needed product docs and omit boilerplate documentation deliverables from task briefs.
-- Advisory scope — agent context only; no runtime, configuration or CI enforcement.
+- Advisory — keep one-off proof off git; save PR/ignored proof before deletion; docs: owner asks, explain need; no task-brief doc boilerplate; no enforcement.
 
 - language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
