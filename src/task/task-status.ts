@@ -59,8 +59,8 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   const config = readinessForIssue(input, number);
   const observation = observeTask(config, number, attachments);
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
-  const native = taskFieldsDriver().readIssue(config.repository, number);
-  return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver().priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver().dependencies(native), now,
+  const native = taskFieldsDriver(config).readIssue(config.repository, number);
+  return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
     number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType) };
 }
 

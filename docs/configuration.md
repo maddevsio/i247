@@ -159,6 +159,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `projects.*.sinking.ownReturns`: `3`
 - `projects.*.tasks`: `{}`
 - `projects.*.tasks.driver`: `"native"`
+- `projects.*.tasks.types`: `["Task","Feature","Bug","Epic"]`
 - `projects.*.workflow.stages.*.criteria`: `[]`
 - `projects.*.workflow.stages.*.terminal`: `false`
 - `projects.*.workflow.stages.*.transitions`: `[]`

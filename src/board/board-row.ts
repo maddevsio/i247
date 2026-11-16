@@ -29,13 +29,13 @@ type BoardContext = {
 
 export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const { project, issues, fieldId } = context;
-  const option = taskFieldsDriver(project.tasks.driver).priority(issue.native, fieldId);
+  const option = taskFieldsDriver(project).priority(issue.native, fieldId);
   const facts = observeRow(issue, context);
   const { task, pull, readiness, contract } = facts;
   const marks = Object.fromEntries(contract.outcomes.map(outcome => [outcome.id, readiness?.rows.find(row => row.id === outcome.id)?.verdict ?? 'unknown']));
   const epic = epicAction(issue, issues, context.config.topology.coordinator);
   const action = epic ?? rowAction(facts, marks, project, context.config);
-  const gate = pull && !epic ? taskFieldsDriver(project.tasks.driver).deliveryBlocker(project.priorities, option, issues.map(issue => issue.native), fieldId) : null;
+  const gate = pull && !epic ? taskFieldsDriver(project).deliveryBlocker(project.priorities, option, issues.map(issue => issue.native), fieldId) : null;
   if (gate) {
     readiness!.wait = gate;
     readiness!.next = gate;
@@ -43,7 +43,7 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
     readiness!.blockers.unshift({ criterion: 'Priority delivery gate', owner: context.config.topology.coordinator, next: gate });
     action.next = gate + '; implementation, review and acceptance may continue';
   }
-  return { issue: task.issue, title: task.title, priority: taskFieldsDriver(project.tasks.driver).taskPriority(project.priorities, option), priorityPolicy: taskFieldsDriver(project.tasks.driver).priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, decisionAssignees: decisionAssignees(task), stage: readiness?.stage ?? contract.workflow?.initial, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
+  return { issue: task.issue, title: task.title, priority: taskFieldsDriver(project).taskPriority(project.priorities, option), priorityPolicy: taskFieldsDriver(project).priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, decisionAssignees: decisionAssignees(task), stage: readiness?.stage ?? contract.workflow?.initial, phase: task.phase, startedAt: task.execution?.startedAt ?? null,
     pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor: action.actor, action: action.next }, actionable: action.actionable,
     assignment: task.assignment, decisionAssignments: task.decisionAssignments, decisions: task.decisions, updatedAt: issue.updated_at, ci: pull ? rowCi(contract, pull, context.ciByHead) : null,
     sinking: task.sinking, dependencies: task.dependencies, readiness, source: task.source };
@@ -55,7 +55,7 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const observation = taskObservation.taskFromIssue(issue);
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
   supersedePublications(contract, observation.metadata, observePull, issue.body ?? '');
-  const task = projectTaskFacts(contract, observation, taskFieldsDriver(context.project.tasks.driver).dependencies(issue.native), now, observePull, issue.native.issueType);
+  const task = projectTaskFacts(contract, observation, taskFieldsDriver(context.project).dependencies(issue.native), now, observePull, issue.native.issueType);
   const candidates = pulls.filter(pull => task.progress?.refs.map(aliases.repositoryAlias).includes(aliases.repositoryAlias(pull.html_url))
     || aliases.closesIssue(pull.body ?? '', settings.repository, issue.number));
   const listed = candidates.length === 1 ? candidates[0] : null;

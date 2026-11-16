@@ -12,6 +12,8 @@ import { taskProvenance } from './task-provenance.js';
 import { renderTaskNew } from '../output/task-new.js';
 import { type TaskCommand, taskText } from './task-template.js';
 import { taskHeadings } from './task-headings.js';
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { adoptLabelsPublication, ensureLabel } from '../task-fields/labels-write.js';
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export const runTaskNew: TaskCommand = (values, positionals, write) => {
@@ -21,6 +23,7 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
     write(values.format === 'json' ? `${JSON.stringify({ dryRun: true, label, repository, body, native: nativeTasks.taskNativeKey(intent), next: 'Inspect the body below; run without --dry-run to create the issue.' })}\n` : renderTaskNew(preview));
     return;
   }
+  ensureCreationLabels(project, repository, label);
   const now = new Date().toISOString();
   let command = commandReceipt({ role, sessionId: String(values.session) }, {
     verb: 'task-new', issue: 0, pr: null, head: null, alias: role,
@@ -42,12 +45,13 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   }
   if (!found || command.command!.finishedAt === null) {
     const publication = nativeTasks.publishTaskNative(project, result.number, intent, command.id, String(values.session));
+    const latest = project.tasks.driver === 'labels' ? JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })) as { body: string; labels: { name: string }[] } : creationPreflight(endpoint, preflight.body);
+    if (project.tasks.driver === 'labels') adoptLabelsPublication(preflight, latest, state);
     state.issue = result.html_url;
     command.command!.issue = result.number;
     finishCommand(command, new Date().toISOString(), 0);
     state.updatedAt = command.command!.finishedAt!;
     state.version++;
-    const latest = creationPreflight(endpoint, preflight.body);
     const labels = nativeTasks.taskAdmissionLabels(project, result.number, latest.labels, requestedState, publication.native);
     const completedBody = replaceBodyState(preflight.body, state, readiness.metadataBudgetBytes);
     execFileSync('gh', ['api', '--method', 'PATCH', endpoint, '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ body: completedBody, labels }) });
@@ -87,11 +91,17 @@ function creationState(value: string | boolean | undefined) {
 
 function creationBody(project: Parameters<typeof nativeTasks.publishTaskNative>[0], values: Parameters<TaskCommand>[0], repository: string, locale: { sections: string[] }) {
   const input = taskText((values.text as string | undefined) ?? readFileSync(String(values['input-file']), 'utf8'), locale, project.policy.taskInputBytes, project.ci.localCheck);
-  return taskProvenance(repository, input, values['found-in'] as string | undefined);
+  return taskProvenance(repository, input, values['found-in'] as string | undefined, '', taskFieldsDriver(project));
 }
 
 function creationPreflight(endpoint: string, body: string) {
   const latest = JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8' })) as { body: string; labels: { name: string }[] };
   if (latest.body !== body) throw new VerbRefusal('Created issue changed during native publication; inspect before retry');
   return latest;
+}
+
+function ensureCreationLabels(project: Parameters<typeof nativeTasks.publishTaskNative>[0], repository: string, label: string) {
+  if (project.tasks.driver !== 'labels') return;
+  ensureLabel(repository, project.policy.taskWaitingLabel);
+  ensureLabel(repository, label);
 }

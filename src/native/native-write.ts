@@ -10,13 +10,13 @@ import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** Every operation is independently observable; acknowledgements alone never mark completion. */
 export function nativeOperationState(issue: NativeIssue, operation: NativeOperation) {
-  const current = operationValue(issue, operation);
+  const current = nativeOperationValue(issue, operation);
   if (current === operation.to) return 'done';
   if (operation.kind !== 'dependency' && current !== operation.from) throw new VerbRefusal('Native metadata changed since planning; reconcile before retry');
   return 'pending';
 }
 
-function operationValue(issue: NativeIssue, operation: NativeOperation) {
+export function nativeOperationValue(issue: NativeIssue, operation: NativeOperation) {
   if (issue.id !== operation.issue) throw new VerbRefusal('Native operation issue identity mismatch');
   if (operation.kind === 'dependency') {
     const edge = operation.to ?? operation.from;
@@ -62,7 +62,7 @@ function requireLocalPeer(repository: string, operation: NativeOperation) {
 /** The persisted plan is the retry source. Completed final states supersede intermediate edge removals. */
 export function publishNativeBatch(plan: NativePlan) {
   const operations = plan.operations;
-  const completed = new Set([...finalOperations(operations)].filter(([, operation]) => operationValue(observeTarget(plan, operation), operation) === operation.to).map(([key]) => key));
+  const completed = new Set([...finalOperations(operations)].filter(([, operation]) => nativeOperationValue(observeTarget(plan, operation), operation) === operation.to).map(([key]) => key));
   for (const operation of operations) {
     if (completed.has(operationKey(operation))) continue;
     const target = mutationTarget(plan, operation);

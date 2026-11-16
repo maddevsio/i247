@@ -1,0 +1,101 @@
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { afterEach, vi } from 'vitest';
+import { configuration } from '../config-fixture.js';
+import { temporaryDirectory } from '../temp-directory.js';
+import { newTaskState } from '../../../src/task/task-metadata.js';
+import { replaceBodyState } from '../../../src/github/github-body.js';
+import { boardGraphql } from '../board-graphql-fixture.js';
+const source = `## Problem / goal
+
+Labels task.
+
+## In scope
+
+Labels and dependency waits.
+
+## Out of scope
+
+Migration.
+
+## Acceptance criteria
+
+- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.
+`;
+
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+const cleanup: (() => void)[] = [];
+afterEach(() => { cleanup.splice(0).forEach(remove => remove()); vi.restoreAllMocks(); });
+type Issue = { node_id: string; number: number; title: string; body: string; html_url: string; state: 'open' | 'closed'; labels: { name: string }[]; updated_at: string; pull_request?: object };
+
+export function labelsFixture() {
+  const temp = temporaryDirectory('labels-driver-');
+  cleanup.push(() => temp.remove());
+  const config = configuration();
+  const project = config.projects.example;
+  project.root = temp.path;
+  project.tasks.driver = 'labels';
+  project.context = {};
+  const path = `${temp.path}/config.json`;
+  writeFileSync(path, JSON.stringify(config));
+  const repository = project.githubReadiness!.repository;
+  const issues = new Map<number, Issue>();
+  const labels = new Set<string>();
+  const controls: { before?: (endpoint: string, method: string, input: Record<string, unknown>) => string | undefined } = {};
+  const calls: { endpoint: string; method: string; input: Record<string, unknown> }[] = [];
+  const add = (number: number, names = ['type:Task', 'priority:high', 'ready']) => {
+    const url = `https://github.com/${repository}/issues/${number}`;
+    const state = newTaskState(url, source, '2026-11-16T08:00:00Z');
+    const issue: Issue = { number, node_id: `issue-${number}`, title: `Task ${number}`, html_url: url, state: 'open', body: replaceBodyState(source, state), labels: names.map(name => ({ name })), updated_at: state.updatedAt };
+    issues.set(number, issue);
+    return issue;
+  };
+  const gh = vi.mocked(execFileSync).mockReset().mockImplementation((command, args, options) => {
+    if (command === 'git') return 'a'.repeat(40);
+    const endpoint = args!.find(arg => arg.startsWith('repos/') || arg === 'user' || arg === 'graphql')!;
+    const method = args!.includes('--method') ? args![args!.indexOf('--method') + 1] : 'GET';
+    const input = options?.input ? JSON.parse(String(options.input)) : {};
+    calls.push({ endpoint, method, input });
+    const override = controls.before?.(endpoint, method, input);
+    if (override !== undefined) return override;
+    if (endpoint === 'user') return JSON.stringify({ login: project.githubReadiness!.bodyWriter });
+    if (endpoint === 'graphql') {
+      if (/issueType|issueField|organization\(/.test(input.query)) throw new Error('Native fields requested by labels driver');
+      return JSON.stringify({ data: boardGraphql([...issues.values()], [], input.query) });
+    }
+    const collection = collectionResponse(endpoint, method, args!, input, issues, labels, add);
+    if (collection !== undefined) return collection;
+    const number = Number(/\/issues\/(\d+)/.exec(endpoint)?.[1]);
+    const issue = issues.get(number);
+    if (!issue) throw new Error(`Unknown fixture endpoint: ${endpoint}`);
+    mutateIssue(endpoint, method, args!, input, issue);
+    return JSON.stringify(issue);
+  });
+  const configure = (types: string[], priorities: typeof project.priorities) => {
+    project.tasks.types = types;
+    project.priorities = priorities;
+    writeFileSync(path, JSON.stringify(config));
+  };
+  return { config, project, path, repository, issues, labels, calls, add, gh, source, controls, configure };
+}
+
+function collectionResponse(endpoint: string, method: string, args: readonly string[], input: { name?: string; labels?: string[]; body?: string; title?: string }, issues: Map<number, Issue>, labels: Set<string>, add: (number: number, names?: string[]) => Issue) {
+  if (endpoint.includes('/labels?')) return JSON.stringify([[...labels].map(name => ({ name }))]);
+  if (endpoint.endsWith('/labels') && !endpoint.includes('/issues/')) { labels.add(input.name!); return '{}'; }
+  if (endpoint.includes('/issues?')) {
+    const rows = [...issues.values()].filter(issue => !endpoint.includes('state=open') || issue.state === 'open');
+    return args!.includes('--jq') ? rows.map(row => JSON.stringify(row)).join('\n') : JSON.stringify(rows);
+  }
+  if (endpoint.endsWith('/issues') && method === 'POST') {
+    const issue = add(90, input.labels);
+    issue.body = input.body!; issue.title = input.title!;
+    return JSON.stringify(issue);
+  }
+  return undefined;
+}
+
+function mutateIssue(endpoint: string, method: string, args: readonly string[], input: { body?: string; labels?: string[] }, issue: Issue) {
+  if (endpoint.includes('/labels/')) issue.labels = issue.labels.filter(label => !endpoint.endsWith(encodeURIComponent(label.name)));
+  else if (endpoint.endsWith('/labels')) issue.labels.push({ name: String(args.find(arg => arg.startsWith('labels[]='))).slice(9) });
+  else if (method === 'PATCH') { if (input.body !== undefined) issue.body = input.body; if (input.labels) issue.labels = input.labels.map((name: string) => ({ name })); }
+}

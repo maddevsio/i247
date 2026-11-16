@@ -53,7 +53,7 @@ export const configSchema = z.strictObject({
       staleQueuedMinutes: z.number().int().positive().default(60).describe('Ignore queued runs without jobs older than this many minutes when counting CI occupancy.'),
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
-    tasks: z.strictObject({ driver: z.literal('native').default('native').describe("Task metadata implementation.") }).prefault({}).describe("Task fields driver; defaults to native GitHub fields."),
+    tasks: z.strictObject({ driver: z.enum(['native', 'labels']).default('native').describe("Task metadata implementation."), types: z.array(text).min(1).default(['Task', 'Feature', 'Bug', 'Epic']).describe("Issue type names for the labels driver.") }).prefault({}).describe("Task fields driver; defaults to native GitHub fields."),
     scheduling: schedulingSchema.optional(),
     notifications: notificationsSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),

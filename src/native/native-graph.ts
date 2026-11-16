@@ -4,18 +4,18 @@ import { readNativeIssue } from './native-read.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
 /** Follow existing ancestry/prerequisites too; a new edge must not close an unseen cycle. */
-export function nativeGraph(initial: NativeIssue[], operations: NativeOperation[]) {
+export function nativeGraph(initial: NativeIssue[], operations: NativeOperation[], resolve = resolveNativeReference) {
   const issues = new Map(initial.map(issue => [issue.id, issue]));
-  expandGraph(issues);
+  expandGraph(issues, resolve);
   for (const operation of operations) {
     if (!issues.has(operation.issue)) {
       const reference = [...issues.values()].flatMap(issue => issue.blocking.nodes).find(ref => ref.id === operation.issue);
       if (!reference) throw new VerbRefusal('Native operation refers to an unknown issue');
-      const issue = resolveNativeReference(reference);
+      const issue = resolve(reference);
       issues.set(issue.id, issue);
     }
   }
-  expandGraph(issues);
+  expandGraph(issues, resolve);
   for (const operation of operations) {
     if (operation.to && ['parent', 'dependency'].includes(operation.kind) && !issues.has(operation.to)) throw new VerbRefusal('Native operation target is unknown');
   }
@@ -30,10 +30,10 @@ export function nativeGraph(initial: NativeIssue[], operations: NativeOperation[
   return [...issues.values()];
 }
 
-export function resolveNativeReference(reference: NativeReference) {
+export function resolveNativeReference(reference: NativeReference, read = readNativeIssue) {
   const match = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/([1-9][0-9]*)$/.exec(reference.url);
   if (!match) throw new VerbRefusal('Native relation URL invalid');
-  const issue = readNativeIssue(match[1], Number(match[2]));
+  const issue = read(match[1], Number(match[2]));
   if (issue.id !== reference.id) throw new VerbRefusal('Native relation identity mismatch');
   return issue;
 }
@@ -51,9 +51,9 @@ function rejectCycles(edges: Map<string, string[]>) {
   for (const id of edges.keys()) visit(id);
 }
 
-function expandGraph(issues: Map<string, NativeIssue>) {
+function expandGraph(issues: Map<string, NativeIssue>, resolve: typeof resolveNativeReference) {
   for (const issue of issues.values()) {
     const references = [...issue.blockedBy.nodes, ...(issue.parent ? [issue.parent] : [])];
-    for (const reference of references) if (!issues.has(reference.id)) issues.set(reference.id, resolveNativeReference(reference));
+    for (const reference of references) if (!issues.has(reference.id)) issues.set(reference.id, resolve(reference));
   }
 }
