@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
+import type { BodyState } from '../github/github-body.js';
 import type { Actor } from '../config/authorization.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 
@@ -43,7 +44,8 @@ export function taskCheckout(identity: Identity, checkout = process.cwd()) {
     const info = fs.statSync(checkoutPath, { bigint: true });
     return [info.dev, info.ino, info.birthtimeNs].join(':');
   };
-  return { cwd, git, trees, record, save, occupied, fingerprint };
+  const release = () => fs.rmSync(file);
+  return { cwd, git, trees, record, save, occupied, fingerprint, release };
 }
 
 /** Called only after canonical ownership validation by the owner's own verbs. */
@@ -69,4 +71,14 @@ function requireDetached(branch: string | undefined, head: string | undefined) {
 
 function checkoutHint(issue: number, head?: string) {
   return head ? `git switch --detach ${head}` : `git switch -c task/${issue} origin/HEAD`;
+}
+
+/** A confirmed successor assignment releases only the issue's recorded predecessors. */
+export function releaseTaskCheckouts(repository: string, issue: number, state: BodyState) {
+  for (const entry of state.assignmentHistory ?? []) {
+    if (!entry.checkoutReleasedAt) continue;
+    const { id: assignmentId, role, sessionId } = entry.assignment;
+    const context = taskCheckout({ repository, issue, assignmentId, role, sessionId });
+    if (context.record) context.release();
+  }
 }
