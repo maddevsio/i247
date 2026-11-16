@@ -62,19 +62,28 @@ func (c Client) Execute(ctx context.Context, request Request) ([]byte, error) {
 	defer release()
 	bounded, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
-	var stdout, stderr bytes.Buffer
-	exit, err := c.Process.Run(bounded, "gh", request.Args, c.Directory, c.Environment, bytes.NewReader(request.Input), &stdout, &stderr)
-	if err != nil {
-		c.Accounting.Record(request.Mutation, nil)
-	} else {
-		c.Accounting.Record(request.Mutation, &exit)
+	result := c.Process.Run(bounded, ports.ProcessRequest{
+		Command: "gh", Arguments: request.Args, Directory: c.Directory,
+		Environment: c.Environment, Stdin: bytes.NewReader(request.Input),
+		Timeout: c.Timeout, OutputLimit: 16 * 1024 * 1024,
+	})
+	exit := result.ExitStatus
+	if result.SpawnError != nil || result.WaitError != nil {
+		exit = nil
 	}
-	if err != nil || exit != 0 {
+	c.Accounting.Record(request.Mutation, exit)
+
+	if !processSucceeded(result) {
 		cause := fmt.Errorf("GitHub request failed; observe outcome before explicitly retrying")
 		if request.Mutation {
 			return nil, fault.UnknownEffect{Cause: cause}
 		}
 		return nil, cause
 	}
-	return stdout.Bytes(), nil
+	return result.Stdout, nil
+}
+
+func processSucceeded(result ports.ProcessResult) bool {
+	return result.SpawnError == nil && result.WaitError == nil && result.Signal == "" &&
+		result.KillReason == ports.KillNone && !result.Truncated && result.ExitStatus != nil && *result.ExitStatus == 0
 }

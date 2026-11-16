@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/maddevsio/i247/internal/fault"
+	"github.com/maddevsio/i247/internal/ports"
 )
 
 type process struct {
@@ -18,23 +19,28 @@ type process struct {
 	calls      int
 	executable string
 	payload    string
+	result     *ports.ProcessResult
+	request    ports.ProcessRequest
 }
 
-func (p *process) Run(_ context.Context, executable string, _ []string, _ string, _ []string, input io.Reader, output, stderr io.Writer) (int, error) {
+func (p *process) Run(_ context.Context, request ports.ProcessRequest) ports.ProcessResult {
 	p.calls++
-	p.executable = executable
-	data, err := io.ReadAll(input)
+	p.executable = request.Command
+	data, err := io.ReadAll(request.Stdin)
 	if err != nil {
-		return 0, fmt.Errorf("controlled process IO: %w", err)
+		return ports.ProcessResult{WaitError: fmt.Errorf("controlled process IO: %w", err)}
 	}
 	p.payload = string(data)
-	if _, err := io.WriteString(output, "response"); err != nil {
-		return 0, fmt.Errorf("controlled process IO: %w", err)
+	result := ports.ProcessResult{ExitStatus: &p.exit, Stdout: []byte("response"), Stderr: []byte("private-token")}
+	if p.err != nil {
+		result.ExitStatus = nil
+		result.WaitError = p.err
 	}
-	if _, err := io.WriteString(stderr, "private-token"); err != nil {
-		return 0, fmt.Errorf("controlled process IO: %w", err)
+	if p.result != nil {
+		result = *p.result
 	}
-	return p.exit, p.err
+	p.request = request
+	return result
 }
 
 type admission struct {
@@ -91,5 +97,28 @@ func TestTransportFailures(t *testing.T) {
 	_, err = client.Execute(context.Background(), Request{Mutation: true})
 	if !errors.As(err, &unknown) || counts.exit != nil || runner.calls != 4 {
 		t.Fatalf("retried or lost uncertainty: %v", err)
+	}
+}
+
+func TestRichProcessFailuresAreNotSuccessOrReplayed(t *testing.T) {
+	for _, result := range []ports.ProcessResult{
+		{},
+		{Signal: "SIGTERM"},
+		{KillReason: ports.KillTimeout},
+		{KillReason: ports.KillCanceled},
+		{KillReason: ports.KillOutputLimit, Truncated: true},
+		{SpawnError: errors.New("spawn failed")},
+	} {
+		runner := &process{result: &result}
+		counts := &accounting{}
+		client := Client{Process: runner, Admission: &admission{}, Accounting: counts, Timeout: time.Second}
+		_, err := client.Execute(context.Background(), Request{Mutation: true})
+		var unknown fault.UnknownEffect
+		if !errors.As(err, &unknown) || runner.calls != 1 || counts.exit != nil {
+			t.Fatalf("invented result or replay: %+v %v", result, err)
+		}
+		if runner.request.Timeout != time.Second || runner.request.OutputLimit != 16*1024*1024 {
+			t.Fatal("lost process bounds")
+		}
 	}
 }
