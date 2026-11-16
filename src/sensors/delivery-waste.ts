@@ -1,0 +1,78 @@
+import { z } from 'zod';
+import type { FactoryConfig } from '../config/config.js';
+import { readBodyState, type BodyState } from '../github/github-body.js';
+import { githubPages } from '../pr/pr-observation.js';
+import { ciCollection } from '../ci/ci-collection.js';
+import { runSchema, type CiRun } from '../ci/ci-evidence.js';
+import { leadTimeFacts } from './lead-time-facts.js';
+import { median } from './timing-summary.js';
+
+const issueSchema = z.object({ id: z.number(), html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() });
+const batchSchema = z.object({ candidate: z.string(), run: z.string(), position: z.number() });
+type Delivered = { state: BodyState; pr: number; sha: string; mergedAt: string };
+type Candidate = { run: number; pr: number; head: string; base: string; at: string; attempts: number };
+
+/** Windowed retained receipts plus observed runs; incomplete collections stay unknown. */
+export function deliveryWaste(config: FactoryConfig, projectId: string) {
+  const project = config.projects[projectId], source = project.githubReadiness?.ciSource;
+  const until = new Date().toISOString();
+  const since = new Date(Date.parse(until) - (project.sensors?.['delivery-waste']?.windowDays ?? 1) * 86400000).toISOString();
+  const unknown = { since, until, runsPerDelivery: null, baseMoveReruns: null, medianDecidedToMergedMs: null, maxDecidedToMergedMs: null, medianBatchSize: null, maxBatchSize: null };
+  if (!source) return { ...unknown, reason: 'CI source not configured.' };
+  const root = `repos/${source.repository}`;
+  const issues = githubPages(`${root}/issues?state=all&since=${since}`, issueSchema);
+  const states = issues.filter(issue => !issue.pull_request).flatMap(issue => {
+    const state = readBodyState(issue.body ?? '', issue.html_url);
+    return state?.delivery ? [state] : [];
+  });
+  const facts = leadTimeFacts(source.repository, states.map(state => state.delivery!));
+  const delivered = states.flatMap((state, index) => {
+    const mergedAt = facts[`pr${index}`]?.mergedAt;
+    return mergedAt && mergedAt >= since && mergedAt < until ? [{ state, ...state.delivery!, mergedAt }] : [];
+  });
+  const runs = ciCollection(`${root}/actions/workflows/${encodeURIComponent(source.workflow)}/runs?event=workflow_dispatch&created=${encodeURIComponent(`${since}..${until}`)}&per_page=100`, 'workflow_runs', runSchema);
+  if (!runs) return { ...unknown, reason: 'Run collection incomplete.' };
+  const candidates = runs.flatMap(run => candidate(run, delivered));
+  const batches = new Map<string, number[]>();
+  for (const row of delivered) {
+    const parsed = batchSchema.safeParse(row.state.deliveryVerification?.batch);
+    if (!parsed.success) continue;
+    const members = batches.get(parsed.data.candidate) ?? [];
+    members.push(parsed.data.position);
+    batches.set(parsed.data.candidate, members);
+  }
+  const batchRuns = runs.filter(run => batches.has(run.head_sha) && run.head_branch === `i247/batch/${run.head_sha}`);
+  const runCount = candidates.reduce((sum, row) => sum + row.attempts, 0) + batchRuns.reduce((sum, run) => sum + run.run_attempt, 0);
+  const lags = delivered.flatMap(decisionLag);
+  const sizes = [...batches.values()].map(positions => Math.max(...positions));
+  return { since, until, deliveredPrs: delivered.length, candidateRuns: runCount,
+    runsPerDelivery: delivered.length ? runCount / delivered.length : null,
+    baseMoveReruns: baseMoves(candidates), medianDecidedToMergedMs: median(lags), maxDecidedToMergedMs: lags.length ? Math.max(...lags) : null,
+    medianBatchSize: median(sizes), maxBatchSize: sizes.length ? Math.max(...sizes) : null,
+    reason: 'Runs within window associated with delivered PRs; base moves count changed bases for an unchanged head. Candidate identities use workflow title SHA prefixes; batch size is observed delivered position; missing receipts remain unknown.',
+  };
+}
+
+function candidate(run: CiRun, delivered: Delivered[]): Candidate[] {
+  const match = /^PR #([1-9][0-9]*) · merge [a-f0-9]{7,40} · head ([a-f0-9]{7,40}) · base ([a-f0-9]{7,40}) · Checks$/.exec(run.display_title ?? '');
+  if (!match) return [];
+  const row = delivered.find(row => row.pr === Number(match[1]) && run.created_at <= row.mergedAt);
+  return row ? [{ run: run.id, pr: row.pr, head: match[2].slice(0, 7), base: match[3].slice(0, 7), at: run.created_at, attempts: run.run_attempt }] : [];
+}
+
+function baseMoves(candidates: Candidate[]) {
+  const previous = new Map<string, string>();
+  let changes = 0;
+  for (const row of candidates.sort((a, b) => a.at.localeCompare(b.at) || a.run - b.run)) {
+    const key = `${row.pr}:${row.head}`;
+    if (previous.has(key) && previous.get(key) !== row.base) changes++;
+    previous.set(key, row.base);
+  }
+  return changes;
+}
+
+function decisionLag(row: Delivered) {
+  const decisions = row.state.decisions.filter(decision => decision.pr === row.pr && decision.sha === row.sha && decision.revokedAt === null && decision.verdict === 'passed').map(decision => decision.at).sort();
+  const decidedAt = decisions.at(-1);
+  return decidedAt && decidedAt <= row.mergedAt ? [Date.parse(row.mergedAt) - Date.parse(decidedAt)] : [];
+}
