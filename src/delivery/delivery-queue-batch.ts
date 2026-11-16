@@ -1,15 +1,14 @@
-import { GithubRateLimit, githubExec } from '../github/github-process.js';
-import { carryDisplacedRuns } from '../ci/ci-priority-retry.js';
-import { queueContext } from './delivery-queue-context.js';
-import { ciSnapshot } from '../ci/ci.js';
 import { batchCi } from '../ci/ci-batch.js';
 import { runTaskVerb } from '../task/task-verbs.js';
+import { GithubRateLimit } from '../github/github-process.js';
 import { VerbRefusal } from '../cli/verb-refusal.js';
 import { batchGuard, nextBatchBase } from './delivery-batch-guard.js';
 import { prepareBatch, publishBatch, removeBatch, type BatchCandidate } from './delivery-batch-candidate.js';
 import { withDeliveryMarker } from './delivery-marker.js';
 import type { QueueContext } from './delivery-queue-context.js';
-import { queueCandidates, type QueueCandidate } from './delivery-queue-selection.js';
+import type { QueueCandidate, queueCandidates } from './delivery-queue-selection.js';
+import * as admission from './delivery-batch-admission.js';
+import { carryDisplacedRuns } from '../ci/ci-priority-retry.js';
 
 type Entries = ReturnType<typeof queueCandidates>['entries'];
 function skipped(entries: Entries, item: QueueCandidate, error: unknown) {
@@ -39,14 +38,14 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
       await markedBatch(context, batch, 0, async () => {
         batchGuard(context, batch, new Set(), batch.base);
         publishBatch(context, batch); published = true;
-        const ci = await batchCi(context, batch, snapshot => expandQueuedBatch(context, batch, items, entries, size, snapshot));
+        const ci = await batchCi(context, batch, snapshot => admission.expandQueuedBatch(context, batch, items, entries, size, snapshot, (item, error) => skipped(entries, item, error)));
         if (ci.status === 'failure') { await serial(batch.members); removeBatch(context, batch); return; }
         if (ci.status !== 'success') throw new VerbRefusal(`Batch CI ${ci.status}: ${ci.reason}; inspect before retry`);
         await mergeBatch(context, batch, ci, entries);
         removeBatch(context, batch);
       });
     } catch (error) {
-      if (error instanceof ExpandedBatch) {
+      if (error instanceof admission.ExpandedBatch) {
         removeBatch(context, batch);
         replaced = batch.merge;
         replacement = error.batch;
@@ -82,24 +81,4 @@ async function mergeBatch(context: QueueContext, batch: BatchCandidate, ci: Awai
     if (result.verification?.warning) throw new VerbRefusal(result.verification.warning);
     base = nextBatchBase(context, member);
   }
-}
-
-class ExpandedBatch extends Error {
-  constructor(readonly batch: BatchCandidate) { super('Queued batch expanded'); }
-}
-
-async function expandQueuedBatch(context: QueueContext, batch: BatchCandidate, items: QueueCandidate[], entries: Entries, max: number, snapshot: ReturnType<typeof ciSnapshot>) {
-  const size = Math.min(max, context.limit - entries.length);
-  if (batch.members.length >= size) return;
-  const fresh = queueContext(context.config, context.projectId, context.actor);
-  const excluded = new Set([...items, ...entries].map(item => item.pr));
-  const added = queueCandidates(fresh).candidates.filter(item => !excluded.has(item.pr)).slice(0, size - batch.members.length);
-  if (!added.length) return;
-  const expanded = prepareBatch(fresh, [...batch.members, ...added], (item, error) => skipped(entries, item, error));
-  if (!expanded || expanded.members.length <= batch.members.length) return;
-  const current = ciSnapshot(context.config, { project: context.projectId, sha: batch.merge, mode: 'head', run: String(snapshot.run!.id) });
-  if (current.run?.status !== 'queued') return;
-  githubExec('gh', ['api', `repos/${snapshot.repository}/actions/runs/${snapshot.run!.id}/cancel`, '--method', 'POST'], { encoding: 'utf8', timeout: context.project.deliveryQueue.gitTimeoutMs });
-  context.issues = fresh.issues; context.native = fresh.native;
-  throw new ExpandedBatch(expanded);
 }
