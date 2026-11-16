@@ -1,0 +1,76 @@
+{
+  "verb": "init",
+  "kind": "success",
+  "name": "writes root configuration once",
+  "args": [
+    "--defaults",
+    "--format",
+    "json"
+  ],
+  "files": {
+    ".github/workflows/check.yml": "jobs:\n  check: {}\n"
+  },
+  "transport": [
+    {
+      "args": [
+        "repo",
+        "view",
+        "--json",
+        "nameWithOwner,defaultBranchRef,primaryLanguage"
+      ],
+      "stdout": {
+        "nameWithOwner": "team/target",
+        "defaultBranchRef": {
+          "name": "main"
+        },
+        "primaryLanguage": {
+          "name": "TypeScript"
+        }
+      }
+    },
+    {
+      "args": [
+        "api",
+        "user",
+        "--jq",
+        ".login"
+      ],
+      "headers": false,
+      "stdout": "publisher"
+    },
+    {
+      "args": [
+        "api",
+        "repos/team/target/actions/workflows"
+      ],
+      "headers": false,
+      "stdout": {
+        "workflows": [
+          {
+            "path": ".github/workflows/check.yml"
+          }
+        ]
+      }
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "path": "$ROOT/i247.yaml",
+      "project": "target"
+    }
+  },
+  "attempts": [
+    {
+      "exit": 0,
+      "output": {
+        "path": "$ROOT/i247.yaml",
+        "project": "target"
+      }
+    },
+    {
+      "exit": 2,
+      "stderr": "refused: Refusing to overwrite"
+    }
+  ]
+}
