@@ -30,8 +30,7 @@ export function workerOperation(context: ReceiptContext, input: Extract<OwnedVer
   }
   if (input.command === 'task-impl') return resultOperation(context, input, observations);
   const scope = context.settings.outcomes.filter(row => assignment!.scope.includes(row.id) && (policy!.criterion ? row.id === policy!.criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))).map(row => row.id);
-  if (!scope.length) throw new VerbRefusal(`Decision recorded no current-cycle ${purpose} criterion; release and reassign the decision scope`);
   return { ...common, action: 'record', assignmentId: assignment!.id, purpose: purpose!, pr: input.pr, sha: pull!.head.sha,
-        workCycle: assignment!.workCycle, scope, verdict: input.verdict === policy!.verdicts.positive ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes.trim().slice(0, 500) };
+        workCycle: assignment!.workCycle, scope: scope.length ? scope : assignment!.scope, verdict: input.verdict === policy!.verdicts.positive ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes.trim().slice(0, 500) };
 }
 
