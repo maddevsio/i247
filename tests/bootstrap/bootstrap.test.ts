@@ -119,7 +119,7 @@ it('briefs example and notetaker implementers on one project-neutral local and e
     const context = JSON.parse(source);
     expect(context.validation.local).toBe('Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.');
     expect(context.validation.failure).toBe('Read ci-status brief, fix, run make check in the project root and push.');
-    expect(context.validation.ci).toContain('dispatch once per ci-status hint');
+    expect(context.policies.join(' ')).toContain('dispatch once if suggested before waiting');
     expect(context.validation.ci).toContain('Exact-SHA CI must pass make check');
     expect(context.validation.acEvidence).toContain('[gates] CI green; independent review; product acceptance');
     expect(context.validation.acEvidence).toContain('keep post-landing live work unmarked');

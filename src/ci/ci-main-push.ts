@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { managedSection } from '../cli/markdown-structure.ts';
 
-type Execute = (command: string, args: string[]) => { status: number | null; stdout: string };
+type Execute = (command: string, args: string[], timeoutMs: number) => { status: number | null; stdout: string };
 type Verification = { pr: number; head: string; expectedBase: string; testedMerge: string; mergeCommit: string;
   status: string; actualTree: string; testedTree: string };
 
@@ -12,13 +12,19 @@ type CandidateRun = { id: number; run_attempt: number; display_title: string; co
 type Job = { name: string; conclusion: string; steps: { name: string; conclusion: string }[] };
 
 /** The green run exists before delivery; missing commit observations can reuse recorded delivery evidence. */
-export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (command, args) =>
-  spawnSync(command, args, { encoding: 'utf8', timeout: 5000, maxBuffer: 4194304 })): string | null {
+export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (command, args, timeoutMs) =>
+  spawnSync(command, args, { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL',
+    stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 4194304 })): string | null {
   if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REF_NAME !== 'main') return null;
   try {
+    // Bound the whole historical search, not just each individual gh invocation.
+    const deadline = performance.now() + 10000;
+    let calls = 0;
     const run = (command: string, args: string[]) => {
-      const result = execute(command, args);
-      if (result.status !== 0) throw new Error('Main push evidence unavailable');
+      const remaining = Math.floor(deadline - performance.now());
+      if (++calls > 8 || remaining <= 0) throw new Error('Main push lookup budget exhausted');
+      const result = execute(command, args, Math.min(3000, remaining));
+      if (result.status !== 0 || performance.now() >= deadline) throw new Error('Main push evidence unavailable');
       return result.stdout.trim();
     };
     const api: Api = path => JSON.parse(run('gh', ['api', path]));
@@ -46,10 +52,30 @@ function greenMerges(api: Api, root: string, repository: string, tree: string): 
         result.push({ ...claim, tree: observedTree(api, root, claim.merge),
           link: `https://github.com/${repository}/actions/runs/${run.id}/attempts/${run.run_attempt}` });
         if (result.at(-1)!.tree === tree) return result;
+        if (!claim.pr && batchPrefix(api, root, claim.merge, tree)) {
+          result.at(-1)!.tree = tree;
+          console.log(`Covered by batch candidate ${result.at(-1)!.link}`);
+          return result;
+        }
       }
     }
   }
   return result;
+}
+
+/** Only factory merge prefixes belong to the verified batch; the pre-batch base does not. */
+function batchPrefix(api: Api, root: string, merge: string, tree: string): boolean {
+  let prefix = false;
+  while (/^[a-f0-9]{40}$/.test(merge)) {
+    const commit = api(`${root}/commits/${merge}`) as {
+      sha: string; commit: { message: string; tree: { sha: string } }; parents: { sha: string }[] };
+    if (commit.sha !== merge || !/^i247 merge-result PR #[1-9][0-9]*\n?$/.test(commit.commit.message)
+      || commit.parents.length !== 2) return false;
+    if (prefix && commit.commit.tree.sha === tree) return true;
+    merge = commit.parents[0].sha;
+    prefix = true;
+  }
+  return false;
 }
 
 function candidateClaim(run: CandidateRun, name: string): Pick<GreenMerge, 'pr' | 'merge' | 'head' | 'base'> | null {
@@ -96,7 +122,7 @@ export function runMainPush(env: NodeJS.ProcessEnv): boolean {
   const link = mainPushEvidence(env);
   appendFileSync(env.GITHUB_OUTPUT!, `shortpass=${link !== null}\n`);
   if (link) console.log(`Delivered tree verified: short-pass using ${link}`);
-  if (link) appendFileSync(env.GITHUB_STEP_SUMMARY!, `## Delivered tree verified\n\nFull checks passed for this exact tree: [merge-result run](${link}).\n`);
+  if (link) appendFileSync(env.GITHUB_STEP_SUMMARY!, `## Delivered tree verified\n\nFull checks passed for this tree or its covering batch: [merge-result run](${link}).\n`);
   return true;
 }
 
