@@ -1,4 +1,5 @@
 import { add, queueState, root, run } from '../fixtures/delivery-queue-fixture.js';
+import * as boardOwner from '../../src/board/board.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -12,6 +13,9 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 it('routes CLI text and JSON and refuses extraneous selectors', async () => {
   const temp = temporaryDirectory('queue-');
   try {
+    queueState.config.projects.example.root = temp.path;
+    queueState.config.projects.example.context = {};
+    for (const role of Object.values(queueState.config.roles)) role.context = [];
     const path = temp.path + '/config.yaml'; writeFileSync(path, stringify(queueState.config));
     const args = ['deliver-queue', '--config', path, '--project', 'example', '--role', 'coordinator', '--session', 'bound'];
     const write = vi.fn();
@@ -36,4 +40,31 @@ it('preserves rate-limit refusals and validates priority configuration', async (
   await expect(run()).rejects.toThrow('rate limited');
   queueState.config.projects.example.priorities = ['same', 'same'];
   expect(() => parseConfig(queueState.config)).toThrow('Priorities must be unique');
+});
+
+it('records the exact real queue snapshot even in quiet mode, without an apply gate', async () => {
+  const { applicationScenario } = await import('../fixtures/config-application-fixture.js');
+  const { applicationStore } = await import('../../src/config/config-application-store.js');
+  const s = applicationScenario();
+  queueState.config = s.config;
+  const args = ['deliver-queue', '--quiet', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'bound', '--format', 'json'];
+  const write = vi.fn();
+  await cliOwner.runCli(args, write);
+  const first = JSON.parse(write.mock.calls[0][0]).configuration;
+  expect(first).toMatchObject({ status: 'observed', strategy: 'serial', mode: 'serial' });
+  expect(applicationStore(s.config.projects.example.root, s.file, 'example').read()!.latestConsumedRevision).toBe(first.revision);
+  s.config.projects.example.delivery.strategy = 'batch'; s.persist();
+  const missed = s.apply();
+  vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'maddevsio/i247', tasks: [], findings: [], actionable: [] });
+  const briefing = vi.fn();
+  await cliOwner.runCli(['briefing', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--format', 'json'], briefing);
+  expect(JSON.parse(briefing.mock.calls[0][0]).configuration).toMatchObject({ revision: missed.revision, queueConsumption: { status: 'pending' } });
+  const human = vi.fn();
+  await cliOwner.runCli(['briefing', '--config', s.file, '--project', 'example', '--role', 'coordinator'], human);
+  expect(human.mock.calls[0][0]).toContain(missed.revision);
+  expect(human.mock.calls[0][0]).toContain('preserve active action snapshots');
+  await cliOwner.runCli(args, write);
+  const second = JSON.parse(write.mock.calls[1][0]).configuration;
+  expect(second).toMatchObject({ status: 'observed', strategy: 'batch', mode: 'batch', batchMax: 3 });
+  expect(second.revision).not.toBe(first.revision);
 });

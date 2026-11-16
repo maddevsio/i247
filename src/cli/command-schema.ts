@@ -37,7 +37,7 @@ function makeSchema(entry: typeof metadata[number]) {
   shape.quiet = z.boolean().optional();
   shape.format = fieldSchema('format', entry.name).optional();
   if (['task-start', 'task-impl', 'review', 'decide', 'task-cleanup'].includes(entry.name)) shape.checkout = z.string().min(1).optional();
-  if (entry.name === 'config') shape.command = z.enum(['show', 'set', 'unset', 'reference', 'check', 'labels']);
+  if (entry.name === 'config') shape.command = z.enum(['show', 'set', 'unset', 'apply', 'reference', 'check', 'labels']);
   if (entry.name === 'adr') {
     shape.command = z.enum(['list', 'show', 'new', 'supersede', 'check']);
     shape.id = z.string().regex(/^[0-9]{4}$/).optional();

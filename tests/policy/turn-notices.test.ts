@@ -1,3 +1,5 @@
+import { applicationScenario } from '../fixtures/config-application-fixture.js';
+import { consumeDeliveryConfiguration } from '../../src/delivery/delivery-config-consumption.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { policyNotices } from '../../src/policy/turn-notices.js';
 import { withQuietProgress } from '../../src/platform/command-progress.js';
@@ -38,4 +40,17 @@ it('prints current matching policy notices on stderr and preserves stdout', () =
   policyNotices(cliInput(['board', '--config', 'fixture', '--project', 'example'], stdout));
   expect(stderr.mock.calls.map(call => call[0]).join('')).toContain('up to 7');
   expect(stdout).not.toHaveBeenCalled();
+});
+
+it('repairs relevant coordinator context without turning a notice into adoption', () => {
+  const s = applicationScenario();
+  const adopted = consumeDeliveryConfiguration(s.config, 'example', s.file);
+  s.config.projects.example.delivery.strategy = 'batch';
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(s.config);
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  policyNotices(cliInput(['board', '--config', s.file, '--project', 'example', '--role', 'coordinator'], () => {}));
+  const lines = stderr.mock.calls.map(call => call[0]).join('');
+  expect(lines).toContain('"serial" -> "batch"');
+  expect(lines).toContain(adopted.revision);
+  expect(lines).toContain('queue-consumed');
 });

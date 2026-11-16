@@ -1,3 +1,4 @@
+import { applyConfig } from './config-apply.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { bootstrapLabels } from '../bootstrap/config-labels.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -20,9 +21,11 @@ import { ConfigValidationError, configProblem } from '../config/config-diagnosti
 import { authorize } from '../config/authorization.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 
-export function runConfigCli({ values, positionals, output, write }: CliContext) {
+export function runConfigCli(context: CliContext) {
+  const { values, positionals, output, write } = context;
   if (positionals[1] === 'reference') { write(renderConfigReference(values.format)); return; }
   if (!values.config) throw new VerbRefusal('config requires --config');
+  if (positionals[1] === 'apply') return applyConfig(context);
   if (positionals[1] === 'check') { checkConfig(values.config, output, values.project); return; }
   const config = readTrackedConfig(values.config);
   const id = values.project!;

@@ -10,6 +10,7 @@ decided_by: Product owner (#349)
 issues:
   - https://github.com/maddevsio/i247/issues/349
   - https://github.com/maddevsio/i247/issues/364
+  - https://github.com/maddevsio/i247/issues/734
 supersedes: []
 superseded_by: null
 ---
@@ -56,3 +57,23 @@ superseded_by: null
 - Isolation — branch code does not change live settings; [operator guide](../../operational-config.md) documents commands and mapping.
 
 - language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
+
+## Bounded revision reporting (#734)
+
+- First slice — `delivery.strategy` reuses the loader, stores, invocation snapshots,
+  delivery selector/policy rendering and existing queued configured coordinator route.
+- Compatibility — direct set/unset and next-load adoption remain; apply adds no activation gate.
+- Evidence — one safe current revision/projection, pending recipients and latest
+  queue-consumed revision in selected-project local state; no change/action/candidate
+  history or alternate desired-config store. The existing no-history decision remains.
+- Baseline — old effective comes from observed queue adoption, otherwise unknown;
+  report readiness, queued notification and actual consumption separately. All
+  presentations share one safe report; arbitrary/secret old and new values are excluded.
+- Recovery — persist pending sends before transport, retry uncertain recipients with
+  the same revision, and restate current revision at relevant context injection.
+  Queued delivery never proves consumer adoption; exactly-once delivery is not claimed.
+- Lifecycle — preserve active snapshots; scheduler restart is diagnostic only with
+  old unknown absent evidence. No scheduler instrumentation, automatic restart or
+  STEER; manual agent STEER remains allowed. No generic registry, event bus or rollout.
+- Portability — resolve roles, session and command from selected topology/config;
+  local receipts do not certify other hosts. Natural factory acceptance follows delivery.
