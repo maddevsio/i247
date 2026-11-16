@@ -34,6 +34,27 @@ it('short-passes the green merge tree before delivery evidence exists', () => {
   expect(mainPushEvidence(env, execute)).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
   expect(execute.mock.calls.at(-1)?.[1]).toEqual(['api', `repos/owner/repo/commits/${merge}`]);
 });
+it('short-passes a verified batch candidate tree and logs its run', () => {
+  const batch = { ...run, head_branch: `i247/batch/${merge}`, head_sha: merge,
+    display_title: `i247/batch/${merge} · ${merge.slice(0, 7)} · Checks` };
+  const jobs = { jobs: [{ ...job, steps: [{ name: 'Verify candidate identity', conclusion: 'success' }] }] };
+  const directory = mkdtempSync(join(tmpdir(), 'batch-push-'));
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    const execute = fixture({ runs: { workflow_runs: [batch] }, jobs, pulls: [] });
+    vi.mocked(spawnSync).mockImplementation(execute as unknown as typeof spawnSync);
+    const output = join(directory, 'output'), summary = join(directory, 'summary');
+    runMainPush({ ...env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary });
+    expect(readFileSync(output, 'utf8')).toBe('shortpass=true\n');
+    expect(log).toHaveBeenCalledWith('Delivered tree verified: short-pass using https://github.com/owner/repo/actions/runs/123/attempts/2');
+    expect(execute.mock.calls.at(-1)?.[1]).toEqual(['api', `repos/owner/repo/commits/${merge}`]);
+    expect(mainPushEvidence(env, fixture({ runs: { workflow_runs: [batch] }, jobs,
+      tested: { sha: merge, commit: { tree: { sha: base } } }, pulls: [] }))).toBeNull();
+    for (const invalid of [{ ...batch, head_sha: undefined }, { ...batch, head_sha: 'bad' }, { ...batch, head_branch: 'other' }]) {
+      expect(mainPushEvidence(env, fixture({ runs: { workflow_runs: [invalid] }, jobs }))).toBeNull();
+    }
+  } finally { log.mockRestore(); rmSync(directory, { recursive: true, force: true }); }
+});
 it('reuses recorded matching trees only when the commit observation is unavailable', () => {
   expect(mainPushEvidence(env, fixture({ tested: null }))).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
   for (const tested of [{ sha: merge, commit: { tree: { sha: base } } },
