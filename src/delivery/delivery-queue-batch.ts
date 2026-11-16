@@ -1,5 +1,5 @@
 import { batchCi } from '../ci/ci-batch.js';
-import { ciNext } from '../ci/ci.js';
+import { ciNext, ciSnapshot } from '../ci/ci.js';
 import { runTaskVerb } from '../task/task-verbs.js';
 import { GithubRateLimit } from '../github/github-process.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -52,12 +52,13 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
         const ci = await observeWithRetry(
           () => batchCi(context, batch, snapshot => admission.expandQueuedBatch(context, batch, items, entries, size, snapshot, (item, error) => skipped(context, entries, item, error)),
             run => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'candidate-dispatched', run: run.id })),
+          last => ciSnapshotCi(context, batch, last?.run?.id),
           value => value.status === 'unavailable' && value.reason !== 'wait_timeout', value => value.reason,
           reason => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'retry', reason }));
-        if (ci.status === 'success') deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge,
-          step: 'candidate-green', reason: ci.reason, run: ci.run?.id });
-        else if (ci.status !== 'unavailable') deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge,
-          step: 'candidate-red', reason: ci.reason, run: ci.run?.id });
+        if (ci.status === 'success' || ci.status === 'failure') for (const member of batch.members) {
+          deliveryStep(context.config, context.projectId, { pr: member.pr, issue: member.issue, sha: member.head,
+            step: ci.status === 'success' ? 'candidate-green' : 'candidate-red', reason: ci.reason, run: ci.run?.id });
+        }
         if (ci.status === 'failure') { await serial(batch.members); removeBatch(context, batch); return; }
         if (ci.status !== 'success') throw new VerbRefusal(`Batch CI ${ci.status}: ${ci.reason}; ${ciNext(ci, batch.ref, String(batch.members[0].pr)).next}`);
         await mergeBatch(context, batch, ci, entries);
@@ -78,8 +79,11 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
   }
 }
 
-function markedBatch(context: QueueContext, batch: BatchCandidate, index: number, action: () => Promise<void>): Promise<void> {
-  if (index === batch.members.length) return action();
+function ciSnapshotCi(context: QueueContext, batch: BatchCandidate, run?: number) {
+  return ciSnapshot(context.config, { project: context.projectId, sha: batch.merge, mode: 'head', ...(run ? { run: String(run) } : {}) });
+}
+
+function markedBatch(context: QueueContext, batch: BatchCandidate, index: number, action: () => Promise<void>): Promise<void> {  if (index === batch.members.length) return action();
   const member = batch.members[index];
   return withDeliveryMarker(context.project, member.pr, member.head, () => markedBatch(context, batch, index + 1, action));
 }

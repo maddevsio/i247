@@ -9,9 +9,13 @@ function wait(delay: number) {
   return new Promise<void>(resolve => setTimeout(resolve, delay));
 }
 
-/** An unavailable observation is re-read from the same exact-SHA candidate within about two minutes. */
+/**
+ * The first observation owns the CI discovery deadline. Retries only re-read the exact candidate/run,
+ * so a timeout is never turned into another full wait or a second dispatch.
+ */
 export async function observeWithRetry<T>(
   observe: () => T | Promise<T>,
+  reread: (last: T | undefined) => T,
   unavailable: (value: T) => boolean,
   reason: (value: T) => string,
   onRetry: CiRetry,
@@ -24,7 +28,7 @@ export async function observeWithRetry<T>(
       await wait(RETRY_DELAYS_MS[attempt - 1]);
     }
     try {
-      last = await observe();
+      last = attempt === 0 ? await observe() : reread(last);
       if (!unavailable(last)) return last;
       lastReason = reason(last);
     } catch (error) {

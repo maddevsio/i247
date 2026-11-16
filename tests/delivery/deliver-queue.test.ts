@@ -167,5 +167,6 @@ it('keeps a persistent unavailable observation unresolved without a red or green
     vi.useRealTimers();
     expect(await pending).toMatchObject({ delivered: 0, skipped: 1 });
     expect(loggedSteps()).toEqual(['start', 'retry', 'retry', 'dropped']);
+    expect(deliverySteps(queueState.config, 'example').find(step => step.step === 'dropped')!.reason).toContain('Observe again with');
   });
 });

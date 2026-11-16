@@ -158,7 +158,7 @@ it('logs batch members, dispatch, green and per-member merges', async () => {
     const steps = deliverySteps(queueState.config, 'example');
     expect(steps.find(step => step.step === 'batch-composed')).toMatchObject({ pr: 1, issue: 1, members: [1, 2], sha: expect.any(String) });
     expect(steps.filter(step => step.step === 'candidate-dispatched')).toHaveLength(1);
-    expect(steps.filter(step => step.step === 'candidate-green')).toHaveLength(1);
+    expect(steps.filter(step => step.step === 'candidate-green').map(step => step.pr)).toEqual([1, 2]);
     expect(steps.filter(step => step.step === 'merged').map(step => step.pr)).toEqual([1, 2]);
   });
 });
@@ -183,6 +183,7 @@ it('keeps a jobless batch unresolved without replaying the original dispatch', a
     const steps = deliverySteps(queueState.config, 'example').map(step => step.step);
     expect(steps).toEqual(expect.arrayContaining(['batch-composed', 'candidate-dispatched', 'dropped']));
     expect(steps).not.toContain('candidate-red');
+    expect(steps).not.toContain('retry');
     expect(deliverySteps(queueState.config, 'example').find(step => step.step === 'dropped')!.reason).toContain('original dispatch receipt');
   });
 });

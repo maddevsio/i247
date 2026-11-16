@@ -120,3 +120,28 @@ it('computes decided-to-start and green-to-merged gaps and alerts over configure
     expect(renderSense(result)).toContain('decided→start median 10m, max 10m; green→merged median 10m, max 10m');
   } finally { temp.remove(); }
 });
+
+it('attributes shared batch green evidence to every delivered member in the sensor', async () => {
+  const { config, state, facts } = fixture();
+  const fs = await import('node:fs');
+  const { temporaryDirectory } = await import('../fixtures/temp-directory.js');
+  const temp = temporaryDirectory('delivery-waste-batch-');
+  try {
+    const head2 = 'e'.repeat(40), mergedAt2 = '2026-11-16T10:05:00Z';
+    const second = receipts.canonicalState(18);
+    second.delivery = { pr: 18, sha: head2, at: mergedAt2 };
+    second.decisions = [{ ...state.decisions[0], pr: 18, sha: head2, at: '2026-11-16T09:30:00Z' }];
+    vi.spyOn(observation, 'githubPages').mockReturnValue([
+      { id: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
+      { id: 9, html_url: receipts.taskUrl(18), body: replaceBodyState(receipts.canonicalText, second) },
+    ]);
+    facts.mockReturnValue({ repository: { pr0: { mergedAt: '2026-11-16T10:00:00Z' }, pr1: { mergedAt: mergedAt2 } } });
+    config.projects.example.root = temp.path;
+    fs.mkdirSync(`${temp.path}/.state/logs`, { recursive: true });
+    fs.writeFileSync(`${temp.path}/.state/logs/delivery.jsonl`, [
+      { at: '2026-11-16T09:50:00Z', pr: 17, issue: 17, sha: state.delivery!.sha, step: 'candidate-green', run: 42 },
+      { at: '2026-11-16T09:50:00Z', pr: 18, issue: 18, sha: head2, step: 'candidate-green', run: 42 },
+    ].map(value => JSON.stringify(value)).join('\n') + '\n');
+    expect(deliveryWaste(config, 'example')).toMatchObject({ deliveredPrs: 2, medianCandidateGreenToMergedMs: 750000, maxCandidateGreenToMergedMs: 900000 });
+  } finally { temp.remove(); }
+});
