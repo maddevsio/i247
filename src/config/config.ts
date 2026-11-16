@@ -1,6 +1,7 @@
 import { taskSectionsSchema } from '../task/task-headings.js';
 import { notificationsSchema } from '../notifications/notification-config.js';
 import { schedulingSchema } from '../schedules/schedule-config.js';
+import communicationSchema from './communication.js';
 import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from '../sensors/sensor-config.js';
 import { labelSchema } from './label.js';
@@ -12,7 +13,6 @@ import { validateConfigReferences } from './config-validation.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
 import { z } from 'zod';
 import { throttleSchema } from '../throttle/throttle-schema.js';
-
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record', 'config.operational', 'task.create', 'task.edit', 'task.backlog', 'finding.write', 'task.triage', 'supervision.read']);
 const language = z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).max(64);
 const identifier = z.string().regex(/^[a-z][a-z0-9_-]*$/);
@@ -84,8 +84,8 @@ export const configSchema = z.strictObject({
       until: z.string().regex(/^(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#[1-9][0-9]*$/).nullable().describe("Issue reference ending the temporary rule, or null."),
       source: z.string().trim().min(1).describe("Evidence or value source."),
     })).refine(rows => unique(rows.map(row => row.id)), 'Rule IDs must be unique').optional().describe("Bounded owner-approved operating rules."),
-    senderNames: z.record(z.string(), text).optional().describe('Sender tag overrides keyed by full assignment alias.'),
     language: language.default('en').describe("Artifact language code."),
+    communication: communicationSchema.prefault({}).describe('Message intent names.'),
     context: dictionary(text).describe("Context documents, keyed by purpose."),
     verification: dictionary(z.strictObject({
       target: identifier.describe("Allowed repository Make target."),
@@ -143,7 +143,7 @@ export const configSchema = z.strictObject({
     language: language.optional(),
     agentLanguage: language.optional(),
     human: z.enum(['none', 'inform', 'ask']).optional().describe("Human contact: none (default) forbids contact; inform permits notifications without waiting; ask permits questions and waiting."),
-    senderTag: text.optional().describe('Message sender tag template; {N} is the assignment alias suffix, including cycle and replacement.'),
+    alias: z.string().regex(/^[A-Za-z][A-Za-z0-9]*$/).max(32).optional().describe('Short agent name prefix; defaults to the role ID.'),
     context: z.array(z.strictObject({
       path: z.string().trim().min(1).max(1024).describe("File relative to each project root."),
       section: z.string().trim().min(1).max(120).optional().describe("Section to read within the file."),

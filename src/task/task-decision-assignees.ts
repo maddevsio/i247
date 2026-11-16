@@ -1,4 +1,3 @@
-import { assignmentAlias } from '../bootstrap/agent-alias.js';
 import type { projectTaskStatus } from './task-status.js';
 
 type Status = Pick<ReturnType<typeof projectTaskStatus>, 'issue' | 'cycle' | 'decisionAssignments'>;
@@ -6,7 +5,7 @@ type Status = Pick<ReturnType<typeof projectTaskStatus>, 'issue' | 'cycle' | 'de
 /** Retain current ownership aliases, including replacement ordinals. */
 export function decisionAssignees(status: Status, scope?: string) {
   return status.decisionAssignments.filter(assignment => assignment.active && assignment.workCycle === status.cycle
-    && (scope === undefined || assignment.scope.includes(scope))).map(assignment => assignmentAlias(status.issue, assignment));
+    && (scope === undefined || assignment.scope.includes(scope))).map(assignment => assignment.owner);
 }
 
 /** An assigned decision waits for its owner rather than another assignment. */

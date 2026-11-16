@@ -129,13 +129,12 @@ it('refuses an unknown delivery project before dispatching CI', () => {
 it('shows the configured sender tag in decision JSON and text output', () => {
   run('task-impl', { pr: 17, summary: 'Done' });
   assign();
-  verbState.f.config.roles.reviewer.senderTag = 'CHECK-{N}';
   fs.writeFileSync(fixtureFile.path, JSON.stringify(verbState.f.config));
   const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = data.actors.reviewer.sessionId;
   const command = [...reviewer, 'review', '--pr', '17', '--verdict', 'approve', '--text', 'Checked assigned scope'];
   let output = '';
   ownerCli.runCli(command, value => { output = value; });
-  expect(output).toContain('next: CHECK-8:');
+  expect(output).toContain('next: reviewer-8:');
   ownerCli.runCli([...command, '--format', 'json'], value => { output = value; });
-  expect(JSON.parse(output)).toMatchObject({ senderTag: 'CHECK-8', alias: 'reviewer-8' });
+  expect(JSON.parse(output)).toMatchObject({ alias: 'reviewer-8' });
 });

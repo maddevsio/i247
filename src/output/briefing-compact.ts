@@ -18,7 +18,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
     for (const sentence of value.split(/(?<=[.!?]) (?=[A-Z])/)) add(key, sentence);
   };
   add('briefing', `${status.role} · ${status.project.id} · language: ${status.project.language}`);
-  add('identity', `Sender tag: ${status.senderTag}. Use --role ${status.role} --session <actual-T3-thread-id>; briefing grants no assignment.`);
+  add('identity', `Alias: ${status.alias}. Use --role ${status.role} --session <actual-T3-thread-id>; briefing grants no assignment.`);
   add('languages', status.communicationLanguages);
   workingRules.forEach(rule => add('rule', rule));
   add('communicationWorkaround', status.communicationWorkaround.split('. ')[0] + '.');
@@ -40,7 +40,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
   add('artifacts', status.artifactGuidance);
   add('project', status.project.context);
   add('roleContext', status.roleContext.map((entry: { path: string; section?: string }) => entry.path + (entry.section ? ' § ' + entry.section : '')));
-  for (const group of ['rules: validation, decisionGuidance, operatingRules, policies, communicationRules', 'workflow: decisionSequence, workflowEntry, coordinationPolicy, supervision', 'context: project, roleContext, adrs; tools: runtime, commands, inputModes, next', 'identity: senderTag, communication, communicationWorkaround, profile, launch']) lines.push(`sections: ${group}`);
+  for (const group of ['rules: validation, decisionGuidance, operatingRules, policies, communicationRules', 'workflow: decisionSequence, workflowEntry, coordinationPolicy, supervision', 'context: project, roleContext, adrs; tools: runtime, commands, inputModes, next', 'identity: alias, communication, communicationWorkaround, profile, launch']) lines.push(`sections: ${group}`);
   lines.push('details: briefing with the same selectors + --section <key>; --section all for full text; --format json for complete context.');
   return lines.join('\n') + '\n';
 }

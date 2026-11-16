@@ -8,9 +8,9 @@ import { text } from './text.js';
 export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stage?: string; adrs?: { id: string; title: string }[] }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
   const threadId = status.threadId;
   const assignees = decisionAssignees(status);
-  const identities: Parameters<typeof aliasText>[1] = [...status.assignmentHistory.map(entry => entry.assignment), ...status.decisionAssignments, ...(status.assignment ? [status.assignment] : [])];
+  const identities: Parameters<typeof aliasText>[0] = [...status.assignmentHistory.map(entry => entry.assignment), ...status.decisionAssignments, ...(status.assignment ? [status.assignment] : [])];
   if (status.ownerRole && status.cycle) identities.push({ role: status.ownerRole, workCycle: status.cycle, owner: status.owner, sessionId: status.threadId ?? '' });
-  const sanitize = aliasText(status.issue, identities);
+  const sanitize = aliasText(identities);
   status = JSON.parse(JSON.stringify(status, (_key, value: unknown) => typeof value === 'string' ? sanitize(value) : value));
   const summary = taskSummary(status, ci);
   if (status.phase === '⏳ pending — assigned; execution unverified' && status.execution?.startedAt) {

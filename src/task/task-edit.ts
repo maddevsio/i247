@@ -1,3 +1,4 @@
+import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import * as nativeTasks from './task-native.js';
 import { taskLabelEqual } from '../config/policy.js';
 import { z } from 'zod';
@@ -101,7 +102,7 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const now = new Date().toISOString();
   state ??= newTaskState(original.html_url, requirementsText(source, settings.taskSections), now);
   const protection = historyProtection(settings, state);
-  const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: actor.role, recovery };
+  const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: roleAlias(edit.config, actor.role), recovery };
   const semantic = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent) }, now);
   const legacyId = Object.values(nativeTasks.taskNativeKey(intent)).every(value => value === undefined) ? commandLifecycle.commandReceipt(actor, details, { requirements }, now).id : undefined;
   const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent), state: requestedState, version: state.version }, now);

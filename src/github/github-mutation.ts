@@ -45,7 +45,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   if (input.action === 'assign') refreshRequirements(state, before.body, settings.taskSections);
   state.version = (current?.version ?? 0) + 1;  state.updatedAt = now;
   const publication = mutationPublication(input, state, settings);
-  state.requests.push(mutationReceipt(input, actor, state, hash, publication, now));
+  state.requests.push(mutationReceipt(config, input, actor, state, hash, publication, now));
   const readback = persistMutation(context, state, input, observations);
   return finishMutation(settings, endpoint, input.requestId, true, observations, complete, readback);
 }

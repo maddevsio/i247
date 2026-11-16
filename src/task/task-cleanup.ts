@@ -12,12 +12,12 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
   const candidate = cleanupCandidate(config, actor, projectId, issue);
   const owned = ownedCleanupCheckout(candidate, actor, issue, checkout);
   const { record } = owned;
-  const nothing = () => ({ command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: actor.role, removed: [], next: 'nothing to remove; finish' });
+  const nothing = () => ({ command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: candidate.assignment.owner, removed: [], next: 'nothing to remove; finish' });
   if (record.plan?.done) return nothing();
   const target = observeCleanupTarget(owned, candidate);
   const local = verifyPreservedWork(owned, candidate, target);
   const removed = removeOwnedCheckout(owned, candidate, local);
-  return { command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: actor.role, removed, next: `Removed ${removed.join(' and ')}; finish` };
+  return { command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: candidate.assignment.owner, removed, next: `Removed ${removed.join(' and ')}; finish` };
 }
 
 function cleanupCandidate(config: FactoryConfig, actor: Actor, projectId: string, issue: number) {

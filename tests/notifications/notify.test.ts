@@ -13,7 +13,7 @@ it('saves explicit notification intent before fixture delivery and permits anoth
     expect(files.readFileSync(directory.path + '/.state/notify.json', 'utf8')).toContain('"failed":true');
   }) };
   expect(await notify(config, 'example', 'supervisor', 'session', 'Attention', driver)).toMatchObject({ status: 'sent' });
-  expect(driver.send.mock.calls[0]).toEqual([{ role: 'owner', threadId: 'owner', message: 'SUPER Attention' }]);
+  expect(driver.send.mock.calls[0]).toEqual([{ role: 'owner', threadId: 'owner', message: 'supervisor Attention' }]);
   await notify(config, 'example', 'supervisor', 'session', 'Again', driver);
   expect(driver.send).toHaveBeenCalledTimes(2);
   driver.send.mockRejectedValueOnce(new Error('uncertain') as never);

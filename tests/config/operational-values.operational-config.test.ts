@@ -249,7 +249,7 @@ it('uses the operational capability with renamed roles and refuses revoked autho
 
 it('allows a host command override only when scheduling is configured', () => {
   const config = configuration();
-  config.projects.example.scheduling = { command: ['t3'], threads: {}, schedules: {}, senderTag: '[test]' };
+  config.projects.example.scheduling = { command: ['t3'], threads: {}, schedules: {}, alias: '[test]' };
   expect(policy.operationalValues(config, 'example')['scheduling.command']).toEqual(['t3']);
   const overridden = policy.applyOperational(config, 'example', { 'scheduling.command': ['/opt/custom/t3', '--profile', 'factory'] });
   expect(overridden.projects.example.scheduling!.command).toEqual(['/opt/custom/t3', '--profile', 'factory']);
