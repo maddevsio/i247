@@ -2,7 +2,7 @@ import { authorize } from '../config/authorization.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { loadConfig } from '../config/config-file.js';
 import { withThrottle } from './throttle-runtime.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Only commands that consume or project policy collect quota, and only for opted-in projects. */
 export function withThrottleCommand<T>(context: CliContext, operation: () => T | Promise<T>): T | Promise<T> {

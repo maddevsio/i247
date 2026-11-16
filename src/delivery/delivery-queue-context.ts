@@ -4,7 +4,7 @@ import { throttleQueueLimit } from '../throttle/throttle-runtime.js';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { githubPages } from '../pr/pr-observation.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 const positive = z.number().int().positive().safe();
 const issueSchema = z.object({ number: positive, body: z.string(), html_url: z.url(), state: z.string().default('open'), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional() });

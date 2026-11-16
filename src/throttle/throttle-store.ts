@@ -1,12 +1,12 @@
-import { storagePath } from '../runtime/storage-path.js';
+import { storagePath } from '../platform/storage-path.js';
 import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
-import { withIssueWriter } from '../github/issue-writer.js';
-import { throttleReasonSchema, type ThrottleReason } from './throttle-schema.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { withIssueWriter } from '../publication/issue-writer.js';
+import { throttleReasonSchema, type ThrottleReason } from '../config/throttle-schema.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 const record = z.object({ digest: z.string(), reasons: z.array(throttleReasonSchema) });
 

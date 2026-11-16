@@ -3,11 +3,11 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { githubFixture, bodyTime } from '../fixtures/github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from '../fixtures/fixture.js';
 import { taskCandidate } from '../../src/task/task-candidate.js';
-import { resolvedDecision } from '../../src/config/decisions.js';
+import { resolvedDecision } from '../../src/publication/decisions.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import { prStatus } from '../../src/pr/pr-status.js';
 import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
-import { renderTask } from '../../src/output/task-status.js';
+import { renderTask } from '../../src/task/render-task-status.js';
 import { deliverCandidate } from '../../src/cli/verb-publication.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
@@ -49,7 +49,7 @@ it('carries review and acceptance into status and delivery only with new-head CI
   expect(status.blockers).toEqual([]);
   expect(status.rows.find(r => r.id === 'REVIEW')!.status).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
   const task = projectTaskStatus(settings(), 8);
-  expect(renderTask(task, { project: 'example', config: 'config/i247.yaml' })).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
+  expect(renderTask(task, { project: 'example', config: 'i247.yaml' })).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
   expect(taskStatusMarkdown(task)).toContain('carried from');
   f.checks[0].conclusion = 'failure';
   expect(() => deliverCandidate(config, 17)).toThrow('CI');
@@ -61,7 +61,7 @@ it('offers a narrow re-check after changed resolution in both status formats', (
   changed = true;
   const task = projectTaskStatus(settings(), 8);
   expect(task.decisions.every(d => d.decision === null)).toBe(true);
-  expect(renderTask(task, { project: 'example', config: 'config/i247.yaml' })).toContain('git range-diff');
+  expect(renderTask(task, { project: 'example', config: 'i247.yaml' })).toContain('git range-diff');
   expect(taskStatusMarkdown(task)).toContain('git range-diff');
   const config = readinessForIssue(settings(), 8);
   expect(prStatus(config, observePr(config, 17)).rows.find(r => r.id === 'REVIEW')!.next).toContain('git range-diff');
@@ -107,7 +107,7 @@ function failGit() {
 }
 it('shows current-head review and acceptance from the factory cwd even when carry-over Git fails', async () => {
   const configFile = await import('../../src/config/config-file.js');
-  const { runGithubCommand } = await import('../../src/github/github-cli.js');
+  const { runGithubCommand } = await import('../../src/cli/github-cli.js');
   const root = '/media/blitz/hdd/development/notetaker';
   expect(root).not.toBe(process.cwd());
   f.config.projects.notetaker = { ...f.config.projects.example, root };
@@ -148,14 +148,14 @@ it('retains carry-over and narrow re-check guidance in the current-candidate pro
   changed = true;
   const recheck = current();
   expect(recheck.decisions.every(d => d.recheck?.includes('git range-diff'))).toBe(true);
-  expect(renderTask(recheck, { project: 'example', config: 'config/i247.yaml' }, recheck.ci)).toContain('git range-diff');
+  expect(renderTask(recheck, { project: 'example', config: 'i247.yaml' }, recheck.ci)).toContain('git range-diff');
   const state = f.state(); state.progress!.sha = candidateSha; f.setState(state);
   expect(current().next).toContain('git range-diff');
 });
 
 it('requests only merge-result CI for a current unchanged task head', () => {
   const config = readinessForIssue(settings(), 8);
-  config.delivery = { freshness: 'merge-result' };
+  config.delivery = { ...config.delivery, freshness: 'merge-result' };
   const state = f.state();
   state.progress!.sha = candidateSha;
   f.setState(state);

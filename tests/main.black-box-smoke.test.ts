@@ -23,13 +23,12 @@ afterAll(() => {
 });
 
 // CI and capacity recordings include the workflow-wide occupancy report reads.
-it('runs each recorded verb once and validates success, response schema and recorded requests', async () => {
+it('runs every recorded success and validates response schemas and recorded requests', async () => {
   const started = performance.now();
   const successes = readScenarios().filter(scenario => scenario.kind === 'success');
   const verbs = binaryVerbs();
   expect(verbs).toEqual(commandCatalog.map(command => command.name).sort());
-  const recorded = successes.map(scenario => scenario.verb).sort();
-  expect(new Set(recorded).size).toBe(recorded.length);
+  const recorded = [...new Set(successes.map(scenario => scenario.verb))].sort();
   expect(Object.keys(schemas).sort()).toEqual(recorded);
   for (const verb of recorded) expect(verbs).toContain(verb);
   const queue = [...successes];

@@ -2,7 +2,7 @@ import { markdownRequest } from './markdown-input.js';
 import { positionalRequest, restorePositionals } from './cli-positionals.js';
 import { readFileSync } from 'node:fs';
 import { commandSchema } from './command-schema.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Values = Record<string, string | boolean | undefined>;
 

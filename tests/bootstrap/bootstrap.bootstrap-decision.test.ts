@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import * as bootstrapOwner from '../../src/bootstrap/bootstrap.js';
 import { runCli } from '../../src/cli/cli.js';
 import { commandHelp } from '../../src/cli/command-catalog.js';
-import * as briefingOutput from '../../src/output/briefing.js';
+import * as briefingOutput from '../../src/bootstrap/render-briefing.js';
 import { renderHelp } from '../../src/output/command-help.js';
 import { scopedConfigFile, configuration } from '../fixtures/fixture.js';
 
@@ -20,7 +20,7 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
       for (const instruction of instructions) expect(output).toContain(instruction);
     }
     for (const command of role === 'reviewer' ? ['review', 'decide'] : ['decide']) {
-      const help = commandHelp(config, role, command, 'example', 'config/i247.yaml');
+      const help = commandHelp(config, role, command, 'example', 'i247.yaml');
       expect(help.command).toContain(`i247 ${command} --config`);
       expect(help.command).not.toContain('--project');
       expect(help.command).toContain('--input request.json');
@@ -36,7 +36,7 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
     }
   }
   for (const command of ['review', 'decide']) {
-    expect(() => commandHelp(config, 'implementer', command, 'example', 'config/i247.yaml')).toThrow('Command unavailable');
+    expect(() => commandHelp(config, 'implementer', command, 'example', 'i247.yaml')).toThrow('Command unavailable');
   }
   expect(JSON.parse(bootstrapOwner.startupContext(config, 'implementer', 'example')).decisionGuidance).toBeNull();
 });

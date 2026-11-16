@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { policyNotices } from '../../src/policy/turn-notices.js';
-import { withQuietProgress } from '../../src/cli/command-progress.js';
+import { withQuietProgress } from '../../src/platform/command-progress.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import * as configFile from '../../src/config/config-file.js';
 import { configuration } from '../fixtures/fixture.js';
@@ -34,7 +34,7 @@ it('prints current matching policy notices on stderr and preserves stdout', () =
   policyNotices(cliInput(['ci-status', '--config', 'fixture', '--project', 'example'], stdout));
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining('ci-dispatch-before-wait:'));
   stderr.mockClear();
-  config.projects.example.delivery = { freshness: 'merge-result', batch: { max: 7 } };
+  config.projects.example.delivery = { ...config.projects.example.delivery, freshness: 'merge-result', batch: { max: 7 } };
   policyNotices(cliInput(['board', '--config', 'fixture', '--project', 'example'], stdout));
   expect(stderr.mock.calls.map(call => call[0]).join('')).toContain('up to 7');
   expect(stdout).not.toHaveBeenCalled();

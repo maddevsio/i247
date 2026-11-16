@@ -190,7 +190,7 @@ it.each([{ args: [] }, { args: ['--quiet'] }, { args: ['--config', '/target/conf
     vi.resetModules();
     await import(pathToFileURL(launcherPath).href);
     expect(process.sourceMapsEnabled).toBe(true);
-    expect(process.argv).toEqual([process.execPath, resolve('dist/main.js'), '--default-config', resolve('config/i247.yaml'), ...args]);
+    expect(process.argv).toEqual([process.execPath, resolve('dist/main.js'), '--default-config', resolve('i247.yaml'), ...args]);
     expect(process.env.I247_INVOKED_LAUNCHER).toBe(launcherPath);
   } finally {
     process.argv = argv;

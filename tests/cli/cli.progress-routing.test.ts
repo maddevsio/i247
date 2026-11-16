@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { afterEach, expect, test, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.ts';
-import { commandWaiting } from '../../src/cli/command-progress.ts';
+import { commandWaiting } from '../../src/platform/command-progress.ts';
 import * as ci from '../../src/cli/cli-ci.ts';
 import * as read from '../../src/cli/cli-read.ts';
 import { performance } from 'node:perf_hooks';

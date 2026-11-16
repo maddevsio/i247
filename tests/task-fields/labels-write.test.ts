@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
 import { adoptLabelsPublication } from '../../src/task-fields/labels-write.js';
-import { readBodyState } from '../../src/github/github-body.js';
+import { readBodyState } from '../../src/publication/github-body.js';
 import { nativePlanFixture } from '../fixtures/native-fixture.js';
 
 function planFixture() {

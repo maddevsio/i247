@@ -2,12 +2,12 @@ import { expect, it, vi } from 'vitest';
 import { add, edit, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
-import { readBodyState } from '../../src/github/github-body.js';
+import { readBodyState } from '../../src/publication/github-body.js';
 
 it('tests three ordered merges with one candidate CI and records run and position per PR', async () => {
   const transport = batchTransport();
   add(1); add(2); add(3);
-  delete queueState.config.projects.example.delivery;
+  queueState.config.projects.example.delivery = { ...queueState.config.projects.example.delivery, freshness: 'merge-result' };
   await withQueueRoot(async () => {
     const result = await run();
     expect(result.entries).toEqual(expect.arrayContaining([expect.objectContaining({ status: 'delivered' })]));

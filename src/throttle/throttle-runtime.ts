@@ -1,5 +1,5 @@
 import { limitResetPlans } from '../capacity/capacity-reset-store.js';
-import { commandPhase, commandWaiting } from '../cli/command-progress.js';
+import { commandPhase, commandWaiting } from '../platform/command-progress.js';
 import { repositoryStorageKey } from '../github/repository-alias.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
@@ -9,7 +9,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { evaluateThrottle } from './throttle-evaluate.js';
 import { throttleBuckets } from './throttle-observation.js';
 import { throttleLines } from './throttle-output.js';
-import type { ThrottleStatus } from './throttle-schema.js';
+import type { ThrottleStatus } from '../config/throttle-schema.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from './throttle-store.js';
 import { throttleSource } from './throttle-source.js';
 

@@ -5,7 +5,7 @@ import { afterEach, vi } from 'vitest';
 import { configuration } from '../config-fixture.js';
 import { temporaryDirectory } from '../temp-directory.js';
 import { newTaskState } from '../../../src/task/task-metadata.js';
-import { replaceBodyState } from '../../../src/github/github-body.js';
+import { replaceBodyState } from '../../../src/publication/github-body.js';
 import { boardGraphql } from '../board-graphql-fixture.js';
 const source = `## Problem / goal
 

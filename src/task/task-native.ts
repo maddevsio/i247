@@ -2,11 +2,11 @@ import { taskFieldsDriver, type TaskFieldsIntent } from '../task-fields/task-fie
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import * as requirements from '../github/github-requirements.js';
+import * as requirements from '../publication/github-requirements.js';
 import type { FactoryConfig } from '../config/config.js';
-import { acquireLock } from '../runtime/node-lock.js';
+import { acquireLock } from '../platform/node-lock.js';
 import * as taskTemplate from './task-template.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import * as aliases from '../github/repository-alias.js';
 
 /** Explicit switches are the only relationship input; omission preserves existing native values. */

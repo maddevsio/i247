@@ -6,9 +6,9 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { github } from '../pr/pr-observation.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
-type Settings = FactoryConfig['projects'][string]['deliveryQueue'];
+type Settings = FactoryConfig['projects'][string]['delivery']['queue'];
 type Candidate = { root: string; repository: string; pr: number; head: string; base: string; ref: string; owner: string };
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 

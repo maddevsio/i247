@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import * as mergeArtifacts from '../github/github-merge-result.js';
-import { progressQuiet } from '../cli/command-progress.js';
+import * as mergeArtifacts from '../publication/github-merge-result.js';
+import { progressQuiet } from '../platform/command-progress.js';
 import { repositoryStorageKey } from '../github/repository-alias.js';
-import { withIssueWriter } from '../github/issue-writer.js';
+import { withIssueWriter } from '../publication/issue-writer.js';
 import { admitThrottleCi } from '../throttle/throttle-ci.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as ci from './ci.js';
 import { dispatchContractGuidance } from './ci-dispatch-contract.js';
@@ -27,7 +27,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
   }
   if (['pr_conflicts', 'pr_identity_changed'].includes(initial.reason)) throw new VerbRefusal(`CI dispatch refused: ${initial.reason}; ${initial.reason === 'pr_conflicts' ? 'resolve the actual PR conflicts; push and dispatch the new head' : 'observe the live PR head and newer run'}`);
   const project = config.projects[projectId];
-  const settings = project.deliveryQueue;
+  const settings = project.delivery.queue;
   const retry = initial.status === 'cancelled' || initial.status === 'failure';
   if ((initial.status === 'no-run' || retry) && ref) {
     const guidance = dispatchContractGuidance(initial, ref, lane === 'candidate');
@@ -83,7 +83,7 @@ export async function queueCi(config: FactoryConfig, projectId: string, pr: numb
   if (observed.status === 'failure') return observed;
   const initial = dispatchCi(config, projectId, pr, sha, ref, observed, 'candidate');
   if (!ref && ['no-run', 'cancelled', 'failure'].includes(initial.status)) return initial;
-  const settings = config.projects[projectId].deliveryQueue;
+  const settings = config.projects[projectId].delivery.queue;
   return waitForCi(config, { project: projectId, sha, pr: String(pr) }, message => { if (!progressQuiet()) process.stderr.write(message); }, {
     discover: true, initial, ignoreRun: ['cancelled', 'failure'].includes(initial.status) ? initial.run!.id : undefined, intervalMs: settings.ciPollIntervalMs, timeoutMs: settings.ciWaitTimeoutMs,
   });

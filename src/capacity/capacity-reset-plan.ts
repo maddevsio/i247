@@ -4,7 +4,7 @@ import type { ProductQuota } from './capacity-quota.js';
 import { resetAccount, resetWindowCount, type ResetLedger } from './capacity-reset-store.js';
 import { throttleBuckets } from '../throttle/throttle-observation.js';
 import { thresholdRemedy } from '../throttle/throttle-remedy.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Attempt = ResetLedger['attempts'][number];
 

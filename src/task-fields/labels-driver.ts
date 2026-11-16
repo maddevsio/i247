@@ -1,10 +1,10 @@
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { TaskFieldsDriver } from './task-fields-driver.js';
 import { labelsFieldId, labelsInventory, labelsReadIssue } from './labels-read.js';
 import { labelsPublishBatch } from './labels-write.js';
 import { nativeGraph, resolveNativeReference } from '../native/native-graph.js';
-import { rankedPriorities } from '../task/task-priority.js';
+import { rankedPriorities } from '../config/task-priority.js';
 
 type Selection = { tasks?: FactoryConfig['projects'][string]['tasks']; priorities?: FactoryConfig['projects'][string]['priorities'] };
 

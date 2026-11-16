@@ -3,10 +3,10 @@ import * as ownerBoardFixture from '../fixtures/board-fixture.js';
 import { expect, it } from 'vitest';
 import * as files from 'node:fs';
 import { projectBoard } from '../../src/board/board.js';
-import { renderBoard } from '../../src/output/board.js';
+import { renderBoard } from '../../src/board/render-board.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as taskProjection from '../../src/task/task-status.js';
-import * as taskOutput from '../../src/output/task-status.js';
+import * as taskOutput from '../../src/task/render-task-status.js';
 import * as ownerFixture from '../fixtures/fixture.js';
 import * as ownerGithubFixture from '../fixtures/github-fixture.js';
 
@@ -76,6 +76,6 @@ it.each([
     expect(board.tasks[0].next.action).toContain(status.next);
     expect(board.tasks[0].next.action).toContain('--issue 1 --type <native-type> --priority <configured-priority> --state auto');
   } else expect(status.next).toBe(board.tasks[0].next.action);
-  expect(taskOutput.renderTask(status, { project: 'example', config: 'config/i247.yaml' })).toContain(expected);
+  expect(taskOutput.renderTask(status, { project: 'example', config: 'i247.yaml' })).toContain(expected);
   expect(renderBoard(board)).toContain(expected);
 });

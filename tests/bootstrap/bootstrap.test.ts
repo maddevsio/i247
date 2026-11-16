@@ -3,7 +3,7 @@ import { authorize } from '../../src/config/authorization.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { commandHelp, roleCommands } from '../../src/cli/command-catalog.js';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
-import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { callTool, createGithubTools } from '../../src/tools/tools.js';
 import { targetExample } from '../fixtures/bootstrap-fixture.js';
 import { actors, configuration } from '../fixtures/fixture.js';
@@ -19,8 +19,8 @@ it('shows configured artifact language to every role in JSON and text, and route
       const source = startupContext(config, role, 'example');
       const context = JSON.parse(source);
       const instruction = `Write issues, PRs, review comments, commits and docs in ${language}.`;
-      expect(context.runtime).toContain('/bin/i247');
-      expect(context.runtime).toContain('/bin/i247');
+      expect(context.runtime).toContain("'i247'");
+      expect(context.runtime).toContain("'i247'");
       expect(context.project.language).toBe(language);
       expect(context.artifactGuidance).toBe(instruction);
       const text = renderBriefing(source);
@@ -56,7 +56,7 @@ it('gives the coordinator a concrete queue discovery command and the native five
   const config = configuration();
   const context = JSON.parse(startupContext(config, 'coordinator', 'example'));
   expect(context.queue.command).toBe("i247 board --project 'example'");
-  expect(context.next).toContain("/bin/i247' board");
+  expect(context.next).toContain("'i247' board");
   expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
   expect(JSON.parse(startupContext(config, 'implementer', 'example')).queue).toBeNull();
   delete config.projects.example.githubReadiness;
@@ -95,12 +95,12 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
     expect(()=>startupContext(config,role,'example')).toThrow('Unknown role');
     expect(()=>startupContext(config,'reviewer',role)).toThrow('Unknown project');
   }
-  expect(commandHelp(config,'coordinator','task-update','example','config/i247.yaml').schema).toHaveProperty('input');
-  expect(commandHelp(config,'reviewer','task-decision','example','config/i247.yaml').command).toContain('--session <actual-T3-thread-id>');
-  expect(()=>commandHelp(config,'reviewer','task-update','example','config/i247.yaml')).toThrow('unavailable');
-  expect(commandHelp(config,'reviewer','pr-status','example','config/i247.yaml').schema).toHaveProperty('input');
-  const inventoryHelp = commandHelp(config, 'reviewer', 'github-inventory', 'example', 'config/i247.yaml');
-  expect(inventoryHelp.command).toBe("i247 github-inventory --config 'config/i247.yaml' --input request.json");
+  expect(commandHelp(config,'coordinator','task-update','example','i247.yaml').schema).toHaveProperty('input');
+  expect(commandHelp(config,'reviewer','task-decision','example','i247.yaml').command).toContain('--session <actual-T3-thread-id>');
+  expect(()=>commandHelp(config,'reviewer','task-update','example','i247.yaml')).toThrow('unavailable');
+  expect(commandHelp(config,'reviewer','pr-status','example','i247.yaml').schema).toHaveProperty('input');
+  const inventoryHelp = commandHelp(config, 'reviewer', 'github-inventory', 'example', 'i247.yaml');
+  expect(inventoryHelp.command).toBe("i247 github-inventory --config 'i247.yaml' --input request.json");
   config.projects.example.context.product='я'.repeat(10000);
   expect(JSON.parse(startupContext(config,'reviewer','example')).project.context.product).toBe(config.projects.example.context.product);
   expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');

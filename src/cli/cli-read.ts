@@ -1,22 +1,23 @@
 import * as adrOwner from '../adr/adr-project.js';
 import { briefingRules } from '../bootstrap/briefing-rules.js';
-import * as githubContext from '../github/github-cli-context.js';
+import * as githubContext from './github-cli-context.js';
 import * as taskStatus from '../task/task-status.js';
-import { renderBriefingSection } from '../output/briefing.js';
+import { renderBriefingSection } from '../bootstrap/render-briefing.js';
 import * as boardOwner from '../board/board.js';
 import { throttleBoard } from '../throttle/throttle-board.js';
 import { startupContext } from '../bootstrap/bootstrap.js';
 import * as commands from './command-catalog.js';
 import { loadConfig } from '../config/config-file.js';
 export { showHandover } from './cli-handover.js';
-import { renderBoard } from '../output/board.js';
-import * as cliOutput from '../output/cli.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { renderBoard } from '../board/render-board.js';
+import * as cliOutput from './render-cli.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import * as sensors from '../sensors/sensor-alerts.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 
 import { taskCheckout } from '../task/task-checkout.js';
+import { checkBriefingPlan, renderBriefingPlan, validateBriefingPlan } from '../preflight/cli.js';
 import { assignmentAlias } from '../bootstrap/agent-alias.js';
 
 export function showCommandHelp(context: CliContext) {
@@ -46,7 +47,9 @@ export function showBriefing(invocation: CliContext) {
   const { values, positionals, write } = invocation;
   if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE --project PROJECT');
   if (positionals.length !== 1 || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config, --role and --project; task context is optional separate input');
+  validateBriefingPlan(values);
   const config = loadConfig(values.config);
+  if (values['check-plan']) return checkBriefingPlan(invocation, config);
   const task = values.issue ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
   const alias = assignment ? assignmentAlias(Number(values.issue), assignment) : undefined;
@@ -62,9 +65,11 @@ export function showBriefing(invocation: CliContext) {
   return sensors.withSensorAlerts(config, values.project, values.role, alerts => {
     context.sensorAlerts = alerts;
     const source = JSON.stringify(context, null, 2) + '\n';
+    const rules = briefingRules(config, values.role!, values.project!, values.config!);
+    if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
     const section = values.section as string | undefined;
     if (section) return write(renderBriefingSection(source, section));
-    write(values.format === 'json' ? source : cliOutput.renderBriefing(source, briefingRules(config, values.role!, values.project!, values.config!)));
+    write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules));
   });
 
 }

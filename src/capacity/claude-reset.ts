@@ -6,7 +6,7 @@ import * as paths from 'node:path';
 import { claudeUsage } from './capacity-claude.js';
 import { quotaToken, readQuotaJson, readQuotaUsage } from './capacity-io.js';
 import { postClaudeReset } from './claude-reset-io.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 const credentialSchema = z.object({ claudeAiOauth: z.object({ accessToken: quotaToken, expiresAt: z.number().finite() }) });
 const organisationSchema = z.object({ oauthAccount: z.object({ organizationUuid: z.uuid() }) });

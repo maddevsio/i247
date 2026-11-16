@@ -7,9 +7,9 @@ import * as tracked from '../../src/config/tracked-config.js';
 import { flowFacts, flowBrief } from '../../src/sensors/flow.js';
 import * as boards from '../../src/board/board.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as schedules from '../../src/schedules/schedule-run.js';
-import { schedulingSchema } from '../../src/schedules/schedule-config.js';
+import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { applyOperational } from '../../src/config/operational-values.js';
 
@@ -19,7 +19,8 @@ function setup() {
   Object.assign(project.githubReadiness!, { decisions: alternative.projects.compact.githubReadiness!.decisions, taskDefaults: alternative.projects.compact.githubReadiness!.taskDefaults });
   project.workflow = alternative.projects.compact.workflow;
   Object.assign(config.roles, alternative.roles);
-  project.supervision = { maxActiveImplementers: 4, featureFreeze: false };
+  project.tasks.maxActive = 4;
+  project.supervision = { featureFreeze: false };
   project.ci.runners = 4;
   project.sensors = { flow: sensorConfigSchema.parse({ thresholds: ['greenWaiting', 'decidedWaiting', 'readyWaiting'].map(path => ({ path, above: 0 })) }) };
   vi.useFakeTimers();
@@ -79,9 +80,9 @@ it('counts decided waits and deduplicates running jobs, respecting decision owne
   const job = { id: 1, status: 'in_progress' } as NonNullable<typeof board.tasks[0]['ci']>['jobs'][number];
   board.tasks.forEach(task => { if (task.ci) task.ci.jobs = [job]; });
   expect(flowFacts(config, 'example', board)).toMatchObject({ decidedPrs: [101], greenWaiting: 0, idleRunners: 3, readyWaiting: 1 });
-  config.projects.example.supervision!.maxActiveImplementers = 1;
+  config.projects.example.tasks.maxActive = 1;
   expect(flowFacts(config, 'example', board)).toMatchObject({ freeSlots: 0, readyWaiting: 0 });
-  delete config.projects.example.supervision;
+  delete config.projects.example.tasks.maxActive;
   expect(flowBrief(flowFacts(config, 'example', board))).toContain('unknown implementer slots');
 });
 
@@ -119,7 +120,7 @@ it('reports only deliver-owned markers as delivering, leaving standalone CI acti
   const config = setup(), directory = temporaryDirectory('flow-delivery-');
   const project = config.projects.example;
   project.root = directory.path;
-  const state = join(directory.path, project.deliveryQueue.stateDirectory);
+  const state = join(directory.path, project.delivery.queue.stateDirectory);
   mkdirSync(state, { recursive: true });
   const decided = owned(1, 2);
   decided.decisionAssignments[0].role = 'inspector'; decided.decisions[0].role = 'inspector';

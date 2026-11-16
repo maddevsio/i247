@@ -1,4 +1,4 @@
-import type { BodyState } from '../../src/github/github-body.js';
+import type { BodyState } from '../../src/publication/github-body.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { spawnSync } from 'node:child_process';

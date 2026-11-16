@@ -131,38 +131,35 @@ memory. Factory and project `policy` overrides follow the
 [configuration precedence](configuration.md).
 For multiple targets use [two-target.yaml](../examples/two-target.yaml).
 
-## 4. Install the verified runtime
+## 4. Install the CLI
 
-From clean factory main, with the smoke issue/PR selected above:
-
-```sh
-i247 harness-install --config /srv/factory/notetaker.yaml --ref origin/main --runtime /srv/factory/runtime
-/srv/factory/runtime/bin/i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role coordinator
-```
-
-Installation clones a release, installs locked dependencies, runs read-only smoke
-and activates `current` only on success. Missing smoke selectors refuse activation.
-Smoke's unavailable provider quotas stay unknown. See [runtime details](harness-runtime.md)
-for isolation, comparison and recovery. Explicit updates use the same selectors:
+From the factory checkout on clean main:
 
 ```sh
-i247 harness-update --config /srv/factory/notetaker.yaml --ref origin/main --runtime /srv/factory/runtime
+make install
+i247 --version
+cd /path/to/notetaker
+i247 briefing --project notetaker --role coordinator
 ```
+
+Keep the factory checkout: the installed launcher points to it. Commit the target
+configuration as `i247.yaml` at its repository root; discovery walks upwards from
+cwd. Use `--config` for an explicit override. Maintenance of an older verified
+runtime remains documented in [runtime details](harness-runtime.md).
 
 Before dispatching tasks, the coordinator bootstraps every configured task, issue
 and PR state label (including `needs-update`, `changes-requested` and
 `in-acceptance`). Repeating this command is safe:
 
 ```sh
-/srv/factory/runtime/bin/i247 config labels --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
+i247 config labels --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
 ```
 
 Delivery warns with a label creation command if a configured base label is later
 deleted; branch cleanup and dependent promotion still proceed.
 
-No automatic update follows a merge. Preserve release/state directories and use
-the verified runtime for live verbs. Development branches must never publish to
-live issues. Checkout-bound worker verbs pass `--checkout /absolute/worker-worktree`
+Keep the installed checkout clean on main for live writes. Development branches
+must never publish to live issues. Checkout-bound worker verbs pass `--checkout /absolute/worker-worktree`
 to the runtime; see [write commands](task-verbs.md).
 
 ## 5. Configure T3
@@ -187,7 +184,7 @@ assigning them. Reconcile their body with the factory task template and choose
 the configured priority and enabled native issue type, then run:
 
 ```sh
-/srv/factory/runtime/bin/i247 task-edit --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue 50 --type Task --priority medium --state auto
+i247 task-edit --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue 50 --type Task --priority medium --state auto
 ```
 
 The first edit creates managed metadata and sets the native type and Priority.
@@ -218,8 +215,8 @@ Notetaker users need to understand how to run the application locally.
 In the coordinator's trusted session, dry-run first, then publish:
 
 ```sh
-/srv/factory/runtime/bin/i247 task-new --state auto --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium --dry-run
-/srv/factory/runtime/bin/i247 task-new --state auto --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium
+i247 task-new --state auto --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium --dry-run
+i247 task-new --state auto --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium
 ```
 
 Built-in priorities (higher ranks go first):
@@ -255,7 +252,7 @@ configured effort/options when present. Start it with:
 Act as the supervising agent for --project notetaker, --config /srv/factory/notetaker.yaml.
 Use --role supervisor and your actual T3 thread ID as SESSION on writes.
 Read the runtime principles and run:
-/srv/factory/runtime/bin/i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role supervisor
+i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role supervisor
 Oversee the factory and discuss product/technical questions with the human owner.
 Make scope/priority decisions only within delegated authority, file tasks/findings,
 curate ADRs and relay owner decisions to the coordinator.
@@ -280,8 +277,8 @@ Act as notetaker coordinator. --config /srv/factory/notetaker.yaml,
 --project notetaker. Use only /srv/factory/runtime/current for live commands.
 Use --role coordinator and your actual T3 thread ID as SESSION on writes.
 Start and resume with:
-/srv/factory/runtime/bin/i247 handover --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
-/srv/factory/runtime/bin/i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role coordinator
+i247 handover --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
+i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role coordinator
 Read the returned route and the factory docs/coordinator-entry.md,
 docs/worker-protocol.md and docs/task-verbs.md in the runtime.
 Reconcile board, actual assignments, pending publications and PR facts first.
@@ -310,8 +307,8 @@ Start one bounded assignment first. With `N` replaced by the returned issue numb
 and the implementer's real session selected by T3, the coordinator uses:
 
 ```sh
-/srv/factory/runtime/bin/i247 task-status --config /srv/factory/notetaker.yaml --project notetaker --issue N --format json
-/srv/factory/runtime/bin/i247 task-assign --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue N --target-role implementer --target-session actual-worker-thread-id
+i247 task-status --config /srv/factory/notetaker.yaml --project notetaker --issue N --format json
+i247 task-assign --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue N --target-role implementer --target-session actual-worker-thread-id
 ```
 
 Confirm owner/session readback; assignment alone does not prove execution started.

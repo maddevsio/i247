@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { throttleSchema } from '../../src/throttle/throttle-schema.js';
+import { throttleSchema } from '../../src/config/throttle-schema.js';
 import { evaluateThrottle } from '../../src/throttle/throttle-evaluate.js';
-import { renderCapacity } from '../../src/output/capacity.js';
+import { renderCapacity } from '../../src/capacity/render-capacity.js';
 import { requireThrottle, throttleCapacity, throttleQueueLimit, withThrottle } from '../../src/throttle/throttle-runtime.js';
 import { throttleBucket, throttleNow, throttleScenario } from '../fixtures/throttle-fixture.js';
 

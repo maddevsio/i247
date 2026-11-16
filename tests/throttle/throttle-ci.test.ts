@@ -55,7 +55,7 @@ it('notices active or incomplete CI occupancy without blocking admission', async
 
 it('the shared dispatcher proceeds with a quota stop notice', async () => {
   const execute = vi.spyOn(processOwner, 'githubExec').mockReturnValue('' as never);
-  config.projects.example.deliveryQueue.stateDirectory = scenario.directory + '/dispatch';
+  config.projects.example.delivery.queue.stateDirectory = scenario.directory + '/dispatch';
   scenario.collect.mockResolvedValue(throttleSnapshot(4));
   await withThrottle(config, 'example', () => { expect(dispatchCi(config, 'example', 17, candidateSha, 'feature', initial)).toBe(initial); });
   expect(execute).toHaveBeenCalled();
@@ -70,7 +70,7 @@ it('the shared dispatcher proceeds with a quota stop notice', async () => {
 
 it('ordinary dispatch proceeds with priority notices and retains its throttle reservation across restart', async () => {
   config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
-  config.projects.example.deliveryQueue.stateDirectory = scenario.directory + '/dispatch';
+  config.projects.example.delivery.queue.stateDirectory = scenario.directory + '/dispatch';
   const native = nativeGithubFixture(config.projects.example.githubReadiness!.repository);
   for (const number of [8, 9, 10]) setNativePriority(native.add(number), number === 9 ? 'High' : 'Urgent');
   const pulls = [

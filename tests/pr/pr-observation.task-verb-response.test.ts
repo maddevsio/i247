@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
 import * as ownerTaskVerbs from '../../src/task/task-verbs.js';
 import * as ownerVerbPublication from '../../src/cli/verb-publication.js';
-import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
+import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 
 
 

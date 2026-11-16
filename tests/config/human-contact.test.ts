@@ -3,10 +3,10 @@ import { expect, it } from 'vitest';
 import { parseConfig } from '../../src/config/config.js';
 import { resolveHumanContact } from '../../src/config/human-contact.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
-import * as briefingOutput from '../../src/output/briefing.js';
+import * as briefingOutput from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
-it.each(['config/i247.yaml', 'examples/factory.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('renders configured entry and human modes from %s without operational reads', file => {
+it.each(['i247.yaml', 'examples/factory.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('renders configured entry and human modes from %s without operational reads', file => {
   const config = fixture(file);
   const [projectId, project] = Object.entries(config.projects)[0];
   for (const [roleId, role] of Object.entries(config.roles)) {
@@ -54,13 +54,13 @@ it.each([
   ['entry.roles[0]', (entry: NonNullable<ReturnType<typeof configuration>['projects'][string]['workflow']>['entry']) => { entry!.roles = ['missing']; }],
   ['entry.startsWith.feature', (entry: NonNullable<ReturnType<typeof configuration>['projects'][string]['workflow']>['entry']) => { entry!.startsWith = { feature: 'missing' }; }],
 ] as const)('rejects unknown reference %s', (path, change) => {
-  const config = fixture('config/i247.yaml');
+  const config = fixture('i247.yaml');
   change(config.projects.i247.workflow!.entry);
   expect(() => parseConfig(config)).toThrow(`projects.i247.workflow.${path}`);
 });
 
 it('rejects unsupported contact modes and empty entry methods', () => {
-  const config = fixture('config/i247.yaml');
+  const config = fixture('i247.yaml');
   expect(() => parseConfig({ ...config, roles: { ...config.roles, supervisor: { ...config.roles.supervisor, human: 'sometimes' } } })).toThrow('roles.supervisor.human');
   config.projects.i247.workflow!.entry!.method = ' ';
   expect(() => parseConfig(config)).toThrow('entry.method');
@@ -68,7 +68,7 @@ it('rejects unsupported contact modes and empty entry methods', () => {
 
 
 it.each(['none', 'inform', 'ask'] as const)('keeps the complete supervisor briefing consistent with %s', human => {
-  const config = fixture('config/i247.yaml');
+  const config = fixture('i247.yaml');
   config.roles.supervisor.human = human;
   delete config.projects.i247.supervision;
   const source = startupContext(config, 'supervisor', 'i247');

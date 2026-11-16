@@ -12,7 +12,7 @@ export function twoTargetConfigFile() {
   const config = parse(readFileSync('examples/two-target.yaml', 'utf8'));
   for (const [id, project] of Object.entries(config.projects) as [string, FactoryConfig['projects'][string]][]) {
     project.root = `../targets/${id}`;
-    project.delivery = { freshness: 'head-contains-base' };
+    project.delivery = { ...project.delivery, freshness: 'head-contains-base' };
   }
   writeFileSync(path, stringify(config));
   for (const target of ['alpha', 'beta']) {

@@ -1,7 +1,7 @@
 import { ciSnapshot } from '../ci/ci.js';
 import { decisionCarryover } from '../config/decision-carryover.js';
-import { decisionsFor, resolvedDecision } from '../config/decisions.js';
-import { currentResult } from '../github/github-body.js';
+import { decisionsFor, resolvedDecision } from '../publication/decisions.js';
+import { currentResult } from '../publication/github-body.js';
 import { nativeResult } from './pr-native-evidence.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
 

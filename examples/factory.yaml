@@ -8,7 +8,6 @@ projects:
   # Replace this illustrative project id in commands.
   example:
     # Task metadata uses native GitHub issue fields by default.
-    tasks: { driver: native } # Use labels for personal repos; see docs/onboarding.md.
     # Operational runner capacity and precedence; localCheck selects local verification.
     ci:
       # Available CI runner count, a positive integer.
@@ -23,10 +22,18 @@ projects:
       freshness: merge-result
       batch:
         max: 3 # 1 retains single-PR candidate CI.
+      # Durable queue location, polling limits and merge author identity.
+      queue:
+        stateDirectory: .state/delivery-queue
+        gitTimeoutMs: 30000
+        ciPollIntervalMs: 60000
+        ciWaitTimeoutMs: 1800000
+        commitAuthorName: Example factory
+        commitAuthorEmail: factory@example.invalid
     # Paths resolve from this YAML file; this example points at the parent checkout.
     # handover: { driver: github, issue: 123 } # One dedicated handover issue.
     root: ..
-    sinking: { ownReturns: 3, externalReturns: 3, ageHours: 6 } # Task triage thresholds.
+    tasks: { driver: native, maxActive: 2, stall: { ownReturns: 3, externalReturns: 3, afterHours: 6 } } # Task driver and triage thresholds; use labels for personal repos, see docs/onboarding.md.
     # Ordered priorities; option maps a local name to a GitHub priority option; rank controls ordering.
     # Map priorities[].option to your org's native Priority options; list them with
     # i247 config check --config /path/to/factory.yaml --project example
@@ -137,7 +144,7 @@ projects:
         source: Product owner decision
     # T3 destination for coordinator questions.
     # Optional owner-approved briefing policy; omission stays unknown.
-    supervision: { maxActiveImplementers: 2, featureFreeze: false }
+    supervision: { featureFreeze: false }
     supervisor:
       threadId: example-supervisor-thread
     # Explicit owner delegation; never inferred from the supervisor channel.
@@ -334,14 +341,6 @@ projects:
       taskInputBytes: 60000
     # Decision location here; under readiness: independent review and acceptance purposes.
     decisions: docs/adr
-    # Durable queue location, polling limits and merge author identity.
-    deliveryQueue:
-      stateDirectory: .state/delivery-queue
-      gitTimeoutMs: 30000
-      ciPollIntervalMs: 60000
-      ciWaitTimeoutMs: 1800000
-      commitAuthorName: Example factory
-      commitAuthorEmail: factory@example.invalid
 # Provider/model/effort definitions; select models available in your own account.
 profiles:
   # T3 destination for coordinator questions.

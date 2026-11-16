@@ -3,7 +3,7 @@ import * as inventory from '../../src/bootstrap/handover.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { execFileSync } from 'node:child_process';
 import { runCli } from '../../src/cli/cli.js';
-import { renderTask } from '../../src/output/task-status.js';
+import { renderTask } from '../../src/task/render-task-status.js';
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { projectTaskStatus } from '../../src/task/task-status.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
@@ -75,7 +75,7 @@ it('shows ready and deliver only with current result, CI and all required decisi
   expect(c.project()).toMatchObject({ phase: expect.stringContaining('ready'), next: expect.stringContaining('deliver') });
   const result = c.project();
   expect(result.summary).toBe('result ✅ verified aaaaaaa · CI ✅ · review ✅ · acceptance ✅');
-  const taskText = renderTask(result, { project: 'example', config: 'config/i247.yaml' }, result.ci);
+  const taskText = renderTask(result, { project: 'example', config: 'i247.yaml' }, result.ci);
   const handoverText = inventory.renderHandover({ kind: 'handover', project: 'example', tasks: [{ ...result, candidate: result.pull, pendingPublications: [] }], operatingRules: [], next: 'Use recorded actions' });
   expect(handoverText).toContain(taskText.split('\n').find(line => line.startsWith('summary:'))!);
   for (const purpose of ['review', 'acceptance']) {
@@ -154,7 +154,7 @@ it.each([false, null, undefined])('does not report a fully approved candidate re
 
 it('leaves stale-base CI to guarded delivery instead of requesting a coordinator redispatch', () => {
   const c = candidate();
-  c.config.delivery = { freshness: 'merge-result' };
+  c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
   expect(c.project().next).toBe('coordinator: run guarded deliver (refreshes base CI)');
 });

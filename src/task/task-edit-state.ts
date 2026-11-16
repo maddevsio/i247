@@ -1,6 +1,6 @@
 import { taskLabelEqual } from '../config/policy.js';
 import type { FactoryConfig } from '../config/config.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Omission is refused after observation so the editor can see the current admission state. */
 export function requireEditState(policy: FactoryConfig['projects'][string]['policy'], labels: { name: string }[], requested: string | boolean | undefined) {

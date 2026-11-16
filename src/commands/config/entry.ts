@@ -1,3 +1,3 @@
 import { registerCommand } from '../registration.js';
 import metadata from './metadata.json' with { type: 'json' };
-registerCommand({ ...metadata, load: async () => { const owner = await import('../../config/config-cli.js'); return owner.runConfigCli; } });
+registerCommand({ ...metadata, load: async () => { const owner = await import('../../cli/config-cli.js'); return owner.runConfigCli; } });

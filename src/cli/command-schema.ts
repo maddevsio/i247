@@ -6,7 +6,7 @@ import { constrainCommand, positiveSelector } from './command-constraints.js';
 import { commandOutputSchema } from './command-output-schema.js';
 import { z } from 'zod';
 import { commandRegistrations as metadata } from '../commands/registry.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import { markdownEncoding } from './markdown-input.js';
 
@@ -84,10 +84,10 @@ export function schemaFlags(command: string) {
 
 export function cliOptions(command?: string): Record<string, { type: 'string' | 'boolean' }> {
   const selected = metadata.filter(entry => command === undefined || entry.globalOptions || entry.name === command).map(entry => definitions[entry.name]);
-  const names = new Set(['help', 'schema', 'input', 'input-format', 'default-config', 'all', ...selected.flatMap(schema => Object.keys(schema.shape))]);
+  const names = new Set(['version', 'help', 'schema', 'input', 'input-format', 'default-config', 'all', ...selected.flatMap(schema => Object.keys(schema.shape))]);
   names.delete('command');
   const booleanNames = new Set(selected.flatMap(schema => Object.entries(schema.shape).filter(([, field]) => booleanField(field)).map(([name]) => name)));
-  return Object.fromEntries([...names].map(name => [name, { type: booleanNames.has(name) || ['help', 'schema', 'all'].includes(name) ? 'boolean' : 'string' }]));
+  return Object.fromEntries([...names].map(name => [name, { type: booleanNames.has(name) || ['version', 'help', 'schema', 'all'].includes(name) ? 'boolean' : 'string' }]));
 }
 
 function booleanField(schema: z.ZodType): boolean {

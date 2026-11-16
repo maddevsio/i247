@@ -4,7 +4,7 @@ import { supervisorGuidance } from '../../src/config/supervisor-guidance.js';
 import { expect, it } from 'vitest';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { parseConfig } from '../../src/config/config.js';
-import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
 it('routes coordinator blocking questions to the configured supervisor in JSON and text', () => {
@@ -46,7 +46,7 @@ it('keeps missing channels explicit and project-specific without falling back to
   expect(JSON.parse(startupContext(parseConfig(config), 'coordinator', 'example')).communication).not.toContain('other-supervisor');
 });
 
-it.each([null, {}, { threadId: '' }, { threadId: '   ' }, { threadId: 42 }, { threadId: 'valid', unknown: true }])('rejects invalid supervisor channel %j', supervisor => {
+it.each([null, { threadId: '' }, { threadId: '   ' }, { threadId: 42 }, { threadId: 'valid', unknown: true }])('rejects invalid supervisor channel %j', supervisor => {
   const config = configuration();
   const projects = { ...config.projects, example: { ...config.projects.example, supervisor } };
   expect(() => parseConfig({ ...config, projects })).toThrow();
@@ -81,18 +81,19 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
   for (const phrase of ['make quick', 'ci-status --sha', 'validation.attachments', 'no decision authoring command']) {
     expect(text).not.toContain(phrase);
   }
-  expect(context.supervision.maxActiveImplementers).toContain('unknown');
+  expect(context.supervision.maxActiveImplementers).toBe(4);
   expect(context.supervision.featureFreeze).toContain('unknown');
   config.projects.example.supervision = {};
   expect(JSON.parse(startupContext(config, 'supervisor', 'example')).supervision).toMatchObject({
-    maxActiveImplementers: expect.stringContaining('unknown'), featureFreeze: expect.stringContaining('unknown'),
+    maxActiveImplementers: 4, featureFreeze: expect.stringContaining('unknown'),
   });
 });
 
 it('renders owner policy values from config independently for each project', () => {
   const config = configuration();
-  config.projects.other = { ...config.projects.example, supervision: { maxActiveImplementers: 7, featureFreeze: true } };
-  config.projects.example.supervision = { maxActiveImplementers: 2, featureFreeze: false };
+  config.projects.other = { ...config.projects.example, tasks: { ...config.projects.example.tasks, maxActive: 7 }, supervision: { featureFreeze: true } };
+  config.projects.example.tasks.maxActive = 2;
+  config.projects.example.supervision = { featureFreeze: false };
   const parsed = parseConfig(config);
   for (const [project, cap, freeze] of [['example', 2, false], ['other', 7, true]] as const) {
     const source = startupContext(parsed, 'supervisor', project);

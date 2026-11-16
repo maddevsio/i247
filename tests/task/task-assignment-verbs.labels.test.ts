@@ -3,7 +3,7 @@ import { assignmentProposal } from '../fixtures/task-fields/labels-admission-fix
 import * as graphql from '../../src/github/github-graphql.js';
 import { expect, it, vi } from 'vitest';
 import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
-import { readBodyState, replaceBodyState } from '../../src/github/github-body.js';
+import { readBodyState, replaceBodyState } from '../../src/publication/github-body.js';
 import * as githubProcess from '../../src/github/github-process.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));

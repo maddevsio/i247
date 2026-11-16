@@ -1,5 +1,5 @@
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
-import type { ThrottleStatus } from '../throttle/throttle-schema.js';
+import type { ThrottleStatus } from '../config/throttle-schema.js';
 
 function windowLabel(minutes: number | null) {
   if (minutes === null) return 'window';

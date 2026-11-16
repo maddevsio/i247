@@ -1,10 +1,10 @@
 import { githubExec } from '../github/github-process.js';
 import { github } from '../pr/pr-observation.js';
-import { readBodyState, replaceBodyState } from '../github/github-body.js';
+import { readBodyState, replaceBodyState } from '../publication/github-body.js';
 import { nativeOperationState, nativeOperationValue } from '../native/native-write.js';
 import { nativeTarget, type NativeOperation, type NativePlan } from '../native/native-plan.js';
 import { assertNativeIdentity } from '../native/native-read.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { labelsIssueSchema, labelsReadIssue, labelsRelations } from './labels-read.js';
 
 /** Persisted operations are retried by observing their intended final value first. */

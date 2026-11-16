@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { prepareMergeResult } from './merge-result.js';
 import * as native from '../github/github-process.js';
 import type { QueueContext } from './delivery-queue-context.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 import { github, liveBaseComparison, readinessForIssue } from '../pr/pr-observation.js';
 import * as queue from './delivery-queue-candidate.js';
@@ -31,7 +31,7 @@ export function prepareBatch(context: QueueContext, items: QueueCandidate[], ski
       const head = facts.pull.head.sha;
       const next = prepareMergeResult({ pr: item.pr, base: merge || base, head }, {
         root: project.root, remote: `https://github.com/${settings.repository}.git`,
-        directory: resolve(project.root, project.deliveryQueue.stateDirectory), timeout: project.deliveryQueue.gitTimeoutMs,
+        directory: resolve(project.root, project.delivery.queue.stateDirectory), timeout: project.delivery.queue.gitTimeoutMs,
       }, () => {});
       members.push({ ...item, head, merge: next, baseRef: currentBase.ref }); merge = next;
     } catch (error) { skipped(item, error); }
@@ -46,12 +46,12 @@ export function publishBatch(context: QueueContext, batch: BatchCandidate) {
   const retained = refs.find(value => value.ref === target);
   if (retained && retained.object.sha !== batch.merge) throw new VerbRefusal('Batch ref changed; reconcile before retry');
   if (!retained) native.githubExec('git', ['push', `--force-with-lease=${target}:`, `https://github.com/${context.settings.repository}.git`, `${batch.merge}:${target}`],
-    { cwd: context.project.root, encoding: 'utf8', timeout: context.project.deliveryQueue.gitTimeoutMs });
+    { cwd: context.project.root, encoding: 'utf8', timeout: context.project.delivery.queue.gitTimeoutMs });
   const branch = z.object({ object: z.object({ sha: z.literal(batch.merge) }) });
   branch.parse(github(`${context.root}/git/ref/heads/${batch.ref}`));
 }
 
 export function removeBatch(context: QueueContext, batch: BatchCandidate) {
   native.githubExec('git', ['push', `--force-with-lease=refs/heads/${batch.ref}:${batch.merge}`, `https://github.com/${context.settings.repository}.git`, `:refs/heads/${batch.ref}`],
-    { cwd: context.project.root, encoding: 'utf8', timeout: context.project.deliveryQueue.gitTimeoutMs });
+    { cwd: context.project.root, encoding: 'utf8', timeout: context.project.delivery.queue.gitTimeoutMs });
 }

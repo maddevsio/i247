@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
-import { notificationsSchema } from '../../src/notifications/notification-config.js';
+import { notificationsSchema } from '../../src/config/notification-config.js';
 
 function ownerScheduleFixture(condition = 'changed') {
   const fixture = scheduleFixture(condition);

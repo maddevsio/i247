@@ -1,6 +1,6 @@
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleBucket } from './throttle-evaluate.js';
-import type { ThrottleConfig } from './throttle-schema.js';
+import type { ThrottleConfig } from '../config/throttle-schema.js';
 import { aggregateThrottleWindows } from './throttle-windows.js';
 
 type Quota = CapacitySnapshot['products'][number]['quota'];
