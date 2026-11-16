@@ -4,7 +4,7 @@ import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as ownerTaskCheckout from '../../src/task/task-checkout.js';
 import * as ownerTaskStatus from '../../src/task/task-status.js';
-import * as ownerVerbRefusal from '../../src/cli/verb-refusal.js';
+import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 
 
 it.each(['pending', 'published'])('refuses the second writer during the result %s window before any write', status => {

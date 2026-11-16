@@ -1,0 +1,35 @@
+import { decisionAssignees } from './task-decision-assignees.js';
+import type { ciSnapshot } from '../ci/ci.js';
+import { taskBrief } from './task-brief.js';
+import { taskSummary } from './task-candidate.js';
+import { aliasText } from '../bootstrap/render-agent-identity.js';
+import type { projectTaskStatus } from './task-status.js';
+import { text } from '../output/text.js';
+export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stage?: string; adrs?: { id: string; title: string }[] }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
+  const threadId = status.threadId;
+  const assignees = decisionAssignees(status);
+  const identities: Parameters<typeof aliasText>[1] = [...status.assignmentHistory.map(entry => entry.assignment), ...status.decisionAssignments, ...(status.assignment ? [status.assignment] : [])];
+  if (status.ownerRole && status.cycle) identities.push({ role: status.ownerRole, workCycle: status.cycle, owner: status.owner, sessionId: status.threadId ?? '' });
+  const sanitize = aliasText(status.issue, identities);
+  status = JSON.parse(JSON.stringify(status, (_key, value: unknown) => typeof value === 'string' ? sanitize(value) : value));
+  const summary = taskSummary(status, ci);
+  if (status.phase === '⏳ pending — assigned; execution unverified' && status.execution?.startedAt) {
+    status.phase = `⏳ in progress — started ${status.execution.startedAt}`;
+    status.reason = `Current owner/cycle start recorded at ${status.execution.startedAt}.`;
+    status.next = status.execution.next ?? status.next;
+    status.trigger = 'Owner publishes task-impl for this assignment/cycle';
+  }
+  const brief = taskBrief(status, context);
+  const rendered = text(`#${status.issue} ${status.nativeState} · owner ${status.owner}`, {
+    adrs: status.adrs?.map(adr => `${adr.id} — ${adr.title}`),
+    commands: status.commands.map(command => command.summary),
+    ...(status.sinking?.line ? { sinking: status.sinking.line } : {}),
+    decision_assignees: assignees,
+    stage: status.stage, summary, depends: status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—', cycle: brief.cycle, version: brief.version, phase: brief.phase, reason: brief.reason,
+    wait: brief.wait, trigger: brief.trigger,
+    recheck: status.decisions.flatMap(d => d.recheck ? [`${d.purpose}: ${d.recheck}`] : []),
+    decisions: status.decisions.filter(d => d.decision).map(d => `${d.scope} ${d.decision!.reason}`),
+    advisory: Object.entries(status.advisory).filter(([, a]) => a.state !== 'unknown').map(([kind, a]) => `${kind}: ${a.state} (${a.reason})`), publication: status.publication,
+  }, brief.next);
+  return context.environmentId && threadId ? rendered.replace('\nnext:', `\nthread: t3-thread://v2/${context.environmentId}/${encodeURIComponent(threadId)}\nnext:`) : rendered;
+}

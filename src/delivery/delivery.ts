@@ -1,6 +1,6 @@
-import * as progress from '../cli/command-progress.js';
+import * as progress from '../platform/command-progress.js';
 import type { DeliveryForge } from './delivery-forge.js';
-import { githubDelivery } from '../github/github-delivery.js';
+import { githubDelivery } from './github-delivery.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 

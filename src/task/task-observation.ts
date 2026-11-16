@@ -1,7 +1,7 @@
 import { imageAttachments } from './task-attachments.js';
 import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
-import { readBodyState, requirementsSchema, type BodyState } from '../github/github-body.js';
+import { readBodyState, requirementsSchema, type BodyState } from '../publication/github-body.js';
 import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
 
 const reference = z.string().url();

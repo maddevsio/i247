@@ -1,4 +1,4 @@
-import { effectiveUnits, checkConsistency } from '../policy/resolve.js';
+import { effectiveUnits, checkConsistency } from './policy-resolve.js';
 import { validateWorkflow } from './workflow-validation.js';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';

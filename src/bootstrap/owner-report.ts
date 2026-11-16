@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { capacityResultSchema } from '../capacity/capacity-schema.js';
-import { bodyStateSchema } from '../github/github-body.js';
+import { bodyStateSchema } from '../publication/github-body.js';
 import { requireCliOptions, type CliContext } from '../cli/cli-input.js';
 import { htmlTable, htmlSha, htmlTime } from '../output/html.js';
 import { htmlTabs } from '../output/html-tabs.js';
-import { findingsHtml } from '../output/html-board.js';
-import { projectCapacityHtml } from '../output/html-capacity-projects.js';
+import { findingsHtml } from '../board/render-html-board.js';
+import { projectCapacityHtml } from '../capacity/render-html-capacity-projects.js';
 
 const task = z.looseObject({ issue: z.number().int().positive(), delivery: bodyStateSchema.shape.delivery,
   pull: z.unknown().optional(), ci: z.looseObject({ status: z.string().optional() }).nullish() });

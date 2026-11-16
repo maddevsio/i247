@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as freshness from '../../src/github/github-delivery-freshness.js';
+import * as freshness from '../../src/delivery/github-delivery-freshness.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import { verifyDeliveryFreshness } from '../../src/delivery/delivery-freshness.js';
 import { nativeCiEvidence, configuration, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';

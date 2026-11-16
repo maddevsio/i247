@@ -1,10 +1,10 @@
 import { authorize } from '../config/authorization.js';
 import { throttleCapacity } from '../throttle/throttle-runtime.js';
 import { loadConfig } from '../config/config-file.js';
-import * as cliOutput from '../output/cli.js';
+import * as cliOutput from './render-cli.js';
 import * as occupancy from '../ci/ci-occupancy.js';
-import { VerbRefusal } from './verb-refusal.js';
-import { requireReleasedWriter } from '../github/writer-release.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { requireReleasedWriter } from '../task/writer-release.js';
 import { consumeCapacityReset } from '../capacity/capacity-reset.js';
 import { runVerification } from '../quality/verification.js';
 

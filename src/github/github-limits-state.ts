@@ -1,10 +1,10 @@
-import { storagePath } from '../runtime/storage-path.ts';
+import { storagePath } from '../platform/storage-path.ts';
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { waitForLock } from '../runtime/node-lock.ts';
-import { VerbRefusal } from '../cli/verb-refusal.ts';
+import { waitForLock } from '../platform/node-lock.ts';
+import { VerbRefusal } from '../model/verb-refusal.ts';
 
 export type RequestSlot = { id: string; pid: number; until: number; mutation: boolean };
 export type RequestCharge = { at: number; graphql: boolean; mutation: boolean };

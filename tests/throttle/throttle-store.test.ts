@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
-import * as lock from '../../src/runtime/node-lock.js';
+import * as lock from '../../src/platform/node-lock.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from '../../src/throttle/throttle-store.js';
 import { evaluateThrottle } from '../../src/throttle/throttle-evaluate.js';
 import { throttleBucket, throttleNow } from '../fixtures/throttle-fixture.js';

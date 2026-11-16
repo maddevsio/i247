@@ -1,7 +1,7 @@
 import { batchCi } from '../ci/ci-batch.js';
 import { runTaskVerb } from '../task/task-verbs.js';
 import { GithubRateLimit } from '../github/github-process.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { batchGuard, nextBatchBase } from './delivery-batch-guard.js';
 import { prepareBatch, publishBatch, removeBatch, type BatchCandidate } from './delivery-batch-candidate.js';
 import { withDeliveryMarker } from './delivery-marker.js';

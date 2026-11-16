@@ -88,13 +88,13 @@ async function seedCacheProject(scratch: string) {
 
   // Execute the shipped dependency-free install adapter inside the isolated consumer.
   await files.mkdir(paths.join(project, 'src'));
-  for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality']) await files.mkdir(paths.join(project, 'src', directory));
+  for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality', 'platform', 'model']) await files.mkdir(paths.join(project, 'src', directory));
 
   for (const name of ['ci/ci-runner-main', 'ci/ci-runner', 'ci/ci-identity', 'ci/ci-merge-identity', 'quality/check-result', 'quality/check-result-parse', 'quality/check-markdown', 'quality/check-execution']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
 
-  for (const name of ['cli/command-progress-context', 'cli/command-progress-wait', 'cli/command-progress', 'runtime/progress-wait', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'runtime/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'cli/verb-refusal', 'runtime/node-lock']) {
+  for (const name of ['platform/command-progress-context', 'platform/command-progress-wait', 'platform/command-progress', 'platform/progress-wait', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'platform/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'model/verb-refusal', 'platform/node-lock']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
   await files.copyFile('Makefile', paths.join(project, 'Makefile'));

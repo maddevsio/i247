@@ -1,4 +1,4 @@
-import { withPhaseProgress, withQuietProgress } from './command-progress.js';
+import { withPhaseProgress, withQuietProgress } from '../platform/command-progress.js';
 import { githubProgressCounters } from '../github/github-progress.js';
 import type { CliContext } from './cli-input.js';
 

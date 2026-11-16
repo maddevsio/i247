@@ -1,10 +1,10 @@
 import { discoverConfig } from '../config/config-discovery.js';
-import { htmlOutput } from '../output/html-output.js';
+import { htmlOutput } from '../bootstrap/render-html-output.js';
 import { validateCliFormat } from './cli-formats.js';
 import { cliOptions } from './command-schema.js';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { validatedRequest }  from './cli-request.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 export function cliInput(args: string[], write: (text: string) => void, validate = false) {
   const options = { args, allowPositionals: true, options: cliOptions() } satisfies ParseArgsConfig;

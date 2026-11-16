@@ -1,6 +1,6 @@
 import { onTestFinished } from 'vitest';
 import { scheduleFixture } from './schedule-fixture.js';
-import { notificationsSchema } from '../../src/notifications/notification-config.js';
+import { notificationsSchema } from '../../src/config/notification-config.js';
 
 export function notificationFixture() {
   const fixture = scheduleFixture('changed');

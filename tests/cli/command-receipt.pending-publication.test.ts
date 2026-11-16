@@ -1,6 +1,6 @@
 import { commandReceipt, finishCommand, refuseUnfinishedCommand } from '../../src/cli/command-receipt.js';
 import { expect, it, vi } from 'vitest';
-import { refusePendingPublication } from '../../src/github/github-body.js';
+import { refusePendingPublication } from '../../src/publication/github-body.js';
 import { retirePublications, supersedePublications } from '../../src/publication/publication-state.js';
 import { canonicalState, githubFixture, pendingPublicationState } from '../fixtures/github-fixture.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';

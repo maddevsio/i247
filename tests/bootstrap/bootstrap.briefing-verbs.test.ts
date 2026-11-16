@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
-import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 import { ciNext } from '../../src/ci/ci.js';
 import { ciActionableBrief } from '../../src/ci/ci-brief.js';
-import { renderCi } from '../../src/output/ci-status.js';
+import { renderCi } from '../../src/ci/render-ci-status.js';
 
 import { roleCommands } from '../../src/cli/command-catalog.js';
 

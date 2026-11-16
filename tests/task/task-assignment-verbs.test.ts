@@ -10,7 +10,7 @@ import { operationalScenario } from '../fixtures/operational-config-fixture.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configFile from '../../src/config/config-file.js';
 import * as graphql from '../../src/github/github-graphql.js';
-import * as released from '../../src/github/writer-release.js';
+import * as released from '../../src/task/writer-release.js';
 import * as ownerTaskStatus from '../../src/task/task-status.js';
 
 

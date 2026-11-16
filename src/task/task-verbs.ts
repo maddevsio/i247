@@ -8,7 +8,7 @@ import { deliverTask, markTaskReady } from './task-delivery-verbs.js';
 import { prepareVerbCandidate } from './task-verb-candidate.js';
 import { type VerbContext, observeVerb } from './task-verb-context.js';
 import { githubProgressCounters } from '../github/github-progress.js';
-import * as progressReporter from '../cli/command-progress.js';
+import * as progressReporter from '../platform/command-progress.js';
 import { verbInput, type ActiveVerbInput } from './task-verb-input.js';
 import { verbOperation } from './task-verb-operation.js';
 import { prepareVerbPublication, publishVerb } from './task-verb-publication.js';

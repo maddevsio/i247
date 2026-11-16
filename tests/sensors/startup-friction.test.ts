@@ -2,7 +2,7 @@ import recorded from '../fixtures/sensors/startup-recorded.json' with { type: 'j
 import { expect, it } from 'vitest';
 import { startupFriction } from '../../src/sensors/startup-friction.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { sense } from '../../src/sensors/sense.js';
 import { renderSensorAlerts, sensorAlerts } from '../../src/sensors/sensor-alerts.js';
 

@@ -6,7 +6,7 @@ import * as trackedConfig from '../../src/config/tracked-config.js';
 import * as configFile from '../../src/config/config-file.js';
 import * as verbs from '../../src/cli/verb-cli.js';
 import os from 'node:os';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import * as admission from '../../src/cli/cli-admission.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';

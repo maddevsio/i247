@@ -2,7 +2,7 @@ import { githubDownload } from '../github/github-process.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 type ImageSource = { body_html?: string | null; created_at?: string; user?: { login: string } };
 type Attachment = { url: string; source: string };

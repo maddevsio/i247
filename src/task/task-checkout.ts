@@ -4,9 +4,9 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import type { BodyState } from '../github/github-body.js';
+import type { BodyState } from '../publication/github-body.js';
 import type { Actor } from '../config/authorization.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 export const checkoutCommands = ['task-start', 'task-impl', 'review', 'decide', 'task-cleanup'];
 

@@ -2,7 +2,7 @@ import { sinkingSignal } from './task-sinking.js';
 import { createHash } from 'node:crypto';
 import { retirePublications } from '../publication/publication-state.js';
 import { issueRequirements } from './task-observation.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { CandidateContext } from './task-verb-candidate.js';
 import { hash } from './task-verb-input.js';

@@ -1,10 +1,10 @@
 import { commandReceipt, finishCommand, refuseUnfinishedCommand } from '../../src/cli/command-receipt.js';
-import { refusePendingPublication } from '../../src/github/github-body.js';
+import { refusePendingPublication } from '../../src/publication/github-body.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
 import { expect, it, vi } from 'vitest';
 import { waitForAdmission } from '../../src/runtime/retry-command.js';
-import { AdmissionBusy, VerbRefusal } from '../../src/cli/verb-refusal.js';
+import { AdmissionBusy, VerbRefusal } from '../../src/model/verb-refusal.js';
 
 it('reobserves admission until a foreign receipt completes, reporting the wait once', async () => {
   let now = 0;

@@ -4,7 +4,7 @@ import { supervisorGuidance } from '../../src/config/supervisor-guidance.js';
 import { expect, it } from 'vitest';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { parseConfig } from '../../src/config/config.js';
-import { renderBriefingDetails as renderBriefing } from '../../src/output/briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
 it('routes coordinator blocking questions to the configured supervisor in JSON and text', () => {

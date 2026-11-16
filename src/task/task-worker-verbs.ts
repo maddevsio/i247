@@ -1,12 +1,12 @@
 import { acceptanceCriteria, conciseProse } from '../pr/pr-body-input.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';
-import { taskHeadings } from './task-headings.js';
+import { taskHeadings } from '../config/task-headings.js';
 
 function resultOperation(context: ReceiptContext, input: Extract<OwnedVerbInput, { command: 'task-impl' }>, observations: PublicationObservations) {
   const { config, pull, assignment, common, settings } = context;

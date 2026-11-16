@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configOwner from '../../src/config/config.js';
-import * as briefingOutput from '../../src/output/briefing.js';
+import * as briefingOutput from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 

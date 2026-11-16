@@ -1,4 +1,4 @@
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
 import type { ReadinessConfig } from './pr-observation.js';

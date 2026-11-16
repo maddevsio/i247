@@ -5,7 +5,7 @@ import * as tasks from '../../src/task/task-status.js';
 import { taskCandidate } from '../../src/task/task-candidate.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import * as workflowModel from '../../src/config/workflow.js';
-import { renderTask } from '../../src/output/task-status.js';
+import { renderTask } from '../../src/task/render-task-status.js';
 
 it.each([false, true])('shows active aliases until a decision is published (workflow: %s)', workflow => {
   configured(); assign();

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 export const githubPage = z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable().default(null) });
 export const githubConnection = <T extends z.ZodType>(node: T) => z.object({ nodes: z.array(node), pageInfo: githubPage });

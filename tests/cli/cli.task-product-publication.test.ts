@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-import { recordGithubDecision } from '../../src/github/github-update.js';
+import { recordGithubDecision } from '../../src/task/github-update.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 

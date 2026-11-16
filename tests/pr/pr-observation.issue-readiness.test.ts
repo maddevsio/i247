@@ -1,6 +1,6 @@
 import { assign, configured, data, decide, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it } from 'vitest';
-import { requirements } from '../../src/github/github-requirements.js';
+import { requirements } from '../../src/publication/github-requirements.js';
 import { managedSection } from '../../src/cli/markdown-source.js';
 
 it('publishes issue readiness through results, decisions, delivery and later proof without changing requirements', () => {
