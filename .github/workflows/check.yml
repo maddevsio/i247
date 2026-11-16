@@ -44,10 +44,10 @@ on:
         description: Actual PR number if available (validated against GitHub)
         required: false
         type: string
-# Normalize dispatch branch names to the push ref namespace.
+# Only main pushes coalesce; dispatches must never wait in the main-push group.
 concurrency:
-  group: ${{ (inputs.candidate_ref || github.ref) == 'main' && 'check-main' || (inputs.candidate_ref || github.ref) == 'refs/heads/main' && 'check-main' || format('check-{0}', inputs.candidate_ref && format('refs/heads/{0}', inputs.candidate_ref) || github.ref) }}
-  cancel-in-progress: ${{ (inputs.candidate_ref || github.ref) != 'main' && (inputs.candidate_ref || github.ref) != 'refs/heads/main' }}
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'check-main' || format('check-dispatch-{0}', inputs.candidate_ref || github.run_id) }}
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
 permissions:
   checks: write
   actions: read
