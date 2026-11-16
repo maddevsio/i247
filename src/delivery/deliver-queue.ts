@@ -54,7 +54,7 @@ async function deliverSerial(context: QueueContext, candidates: QueueCandidate[]
           const reread = (last: ReturnType<typeof ciSnapshot> | undefined) => ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha,
             pr: String(item.pr), ...(last?.run ? { run: String(last.run.id) } : {}) });
           const ci = await observeWithRetry(observe, reread, value => value.status === 'unavailable' && value.reason !== 'wait_timeout',
-            value => value.reason, reason => step('retry', { reason }));
+            value => value.reason, reason => step('retry', { reason }), Date.now() + context.project.delivery.queue.ciWaitTimeoutMs);
           if (ci.status === 'success') step('candidate-green', { reason: ci.reason, run: ci.run?.id });
           else if (ci.status === 'failure') step('candidate-red', { reason: ci.reason, run: ci.run?.id });
           requireQueueCi(context, item, ci, facts, status);

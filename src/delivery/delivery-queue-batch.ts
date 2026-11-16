@@ -54,7 +54,8 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
             run => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'candidate-dispatched', run: run.id })),
           last => ciSnapshotCi(context, batch, last?.run?.id),
           value => value.status === 'unavailable' && value.reason !== 'wait_timeout', value => value.reason,
-          reason => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'retry', reason }));
+          reason => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'retry', reason }),
+          Date.now() + context.project.delivery.queue.ciWaitTimeoutMs);
         if (ci.status === 'success' || ci.status === 'failure') for (const member of batch.members) {
           deliveryStep(context.config, context.projectId, { pr: member.pr, issue: member.issue, sha: member.head,
             step: ci.status === 'success' ? 'candidate-green' : 'candidate-red', reason: ci.reason, run: ci.run?.id });

@@ -166,8 +166,10 @@ it('re-reads a mid-wait serial transient without restarting the discovery deadli
   add(1);
   const waitSpy = await midWaitRun(false, true);
   await withQueueRoot(async () => {
-    expect((await runWithTimers(() => run())).delivered).toBe(1);
+    const result = await runWithTimers(() => run());
+    expect(result).toMatchObject({ delivered: 0, skipped: 1 });
     expect(waitSpy).toHaveBeenCalledTimes(1);
     expect(queueState.dispatches).toHaveLength(1);
+    expect(loggedSteps()).toEqual(['start', 'candidate-dispatched', 'retry', 'dropped']);
   });
 });

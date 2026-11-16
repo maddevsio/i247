@@ -198,11 +198,12 @@ it('re-reads an unavailable batch observation without inventing a run identity',
 
 it('re-reads a mid-wait transient without restarting the batch discovery deadline', async () => {
   const transport = batchTransport(); add(1); add(2);
-  const waitSpy = await midWaitRun(true, false);
+  const waitSpy = await midWaitRun(true, false, true);
   await withQueueRoot(async () => {
-    const result = await runWithTimers(() => run());
-    expect(result).toMatchObject({ delivered: 2 });
+    expect(await runWithTimers(() => run())).toMatchObject({ delivered: 0, skipped: 2 });
     expect(waitSpy).toHaveBeenCalledTimes(1);
     expect(transport.runs).toHaveLength(1);
+    const steps = deliverySteps(queueState.config, 'example').map(step => step.step);
+    expect(steps).toContain('retry'); expect(steps).not.toContain('candidate-green'); expect(steps).not.toContain('merged');
   });
 });

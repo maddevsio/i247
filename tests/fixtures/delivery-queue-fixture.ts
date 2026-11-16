@@ -67,30 +67,32 @@ export function staleCi(count: number, status: 'no-run' | 'unavailable', keepRun
 }
 
 /** First observation dispatches, the next read is transient, later reads succeed. */
-export function midWaitTransient(headOnly = false, firstNoRun = false) {
+export function midWaitTransient(headOnly = false, firstNoRun = false, candidateOnly = false) {
   midWaitImplementation((value, calls, request) => {
     if (firstNoRun && calls === 1) return { ...value, status: 'no-run', run: null };
     if (headOnly && request.mode !== 'head' || value.status === 'no-run') return value;
     return calls <= 2 ? { ...value, status: 'unavailable', reason: 'github_or_payload_unavailable' } : value;
-  });
+  }, request => !candidateOnly || !request.pr);
 }
 
-function midWaitImplementation(transform: (value: ReturnType<typeof ci.ciSnapshot>, calls: number, request: Parameters<typeof ci.ciSnapshot>[1]) => ReturnType<typeof ci.ciSnapshot>) {
+function midWaitImplementation(transform: (value: ReturnType<typeof ci.ciSnapshot>, calls: number, request: Parameters<typeof ci.ciSnapshot>[1]) => ReturnType<typeof ci.ciSnapshot>, matches: (request: Parameters<typeof ci.ciSnapshot>[1]) => boolean = () => true) {
   const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
   let calls = 0;
   vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
+    const value = observe(config, request);
+    if (!matches(request)) return value;
     calls++;
-    return transform(observe(config, request), calls, request);
+    return transform(value, calls, request);
   });
 }
 
 /** Run with a controlled 2s deadline and expose the waitForCi spy. */
-export async function midWaitRun(headOnly: boolean, firstNoRun: boolean) {
+export async function midWaitRun(headOnly: boolean, firstNoRun: boolean, candidateOnly = false) {
   queueState.config.projects.example.delivery.queue.ciWaitTimeoutMs = 2000;
   queueState.config.projects.example.delivery.queue.ciPollIntervalMs = 500;
   const wait = await import('../../src/ci/ci-wait.js');
   const waitSpy = vi.spyOn(wait, 'waitForCi');
-  midWaitTransient(headOnly, firstNoRun);
+  midWaitTransient(headOnly, firstNoRun, candidateOnly);
   return waitSpy;
 }
 

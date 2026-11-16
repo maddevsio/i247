@@ -10,22 +10,27 @@ function wait(delay: number) {
 }
 
 /**
- * The first observation owns the CI discovery deadline. Retries only re-read the exact candidate/run,
- * so a timeout is never turned into another full wait or a second dispatch.
+ * The first observation owns one overall CI discovery deadline. Retries only re-read the exact
+ * candidate/run within the remaining budget; an expired budget is returned as an unresolved timeout.
  */
-export async function observeWithRetry<T>(
+export async function observeWithRetry<T extends { status: string; reason: string }>(
   observe: () => T | Promise<T>,
   reread: (last: T | undefined) => T,
   unavailable: (value: T) => boolean,
   reason: (value: T) => string,
   onRetry: CiRetry,
+  deadline: number,
 ) {
   let last: T | undefined;
+  let lastError: unknown;
   let lastReason = '';
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     if (attempt > 0) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
       onRetry(lastReason);
-      await wait(RETRY_DELAYS_MS[attempt - 1]);
+      await wait(Math.min(RETRY_DELAYS_MS[attempt - 1], remaining));
+      if (Date.now() >= deadline) break;
     }
     try {
       last = attempt === 0 ? await observe() : reread(last);
@@ -33,8 +38,10 @@ export async function observeWithRetry<T>(
       lastReason = reason(last);
     } catch (error) {
       if (!(error instanceof GithubTransient) || attempt === RETRY_DELAYS_MS.length) throw error;
+      lastError = error;
       lastReason = error.message.replace(/[\r\n]+/g, ' ');
     }
   }
-  return last!;
+  if (last) return { ...last, status: 'unavailable', reason: 'wait_timeout' };
+  throw lastError;
 }
