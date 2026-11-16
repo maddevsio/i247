@@ -33,6 +33,19 @@ function utilization(previous: Sample, current: Sample) {
   return total > 0 ? 100 * (total - idle) / total : null;
 }
 
+/** Exclusive creation establishes ownership before cleanup of this one write artifact. */
+function publishSample(path: string, current: Sample) {
+  const temporary = `${path}.${process.pid}.tmp`;
+  const descriptor = fs.openSync(temporary, 'wx', 0o600);
+  try {
+    try { fs.writeFileSync(descriptor, JSON.stringify(current)); }
+    finally { fs.closeSync(descriptor); }
+    fs.renameSync(temporary, path);
+  } finally {
+    try { fs.unlinkSync(temporary); } catch { /* Already renamed, or cleanup unavailable; never touch another path. */ }
+  }
+}
+
 /** One previous OS counter snapshot survives the existing short-lived sensor processes. */
 export function hostCpu(cpus: os.CpuInfo[]) {
   const unknown = { cpuPercent: null, cpuIntervalMs: null };
@@ -45,9 +58,7 @@ export function hostCpu(cpus: os.CpuInfo[]) {
     let previous: Sample | undefined;
     try { previous = sampleSchema.parse(JSON.parse(fs.readFileSync(path, 'utf8'))); } catch { /* First/missing/invalid sample is unknown. */ }
     fs.mkdirSync(dirname(path), { recursive: true });
-    const temporary = `${path}.${process.pid}.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify(current), { mode: 0o600 });
-    fs.renameSync(temporary, path);
+    publishSample(path, current);
     if (!previous || current.uptimeMs <= previous.uptimeMs) return unknown;
     const cpuPercent = utilization(previous, current);
     return cpuPercent === null ? unknown : { cpuPercent, cpuIntervalMs: current.uptimeMs - previous.uptimeMs };

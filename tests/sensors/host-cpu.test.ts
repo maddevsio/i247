@@ -64,3 +64,50 @@ it.each(['', 'relative'])('uses the account home cache when XDG_CACHE_HOME=%s', 
   expect(hostCpu([cpu()])).toEqual(unknown);
   expect(readFileSync(join(directory.path, '.cache', 'i247', 'host-cpu.json'), 'utf8')).toContain('fixture');
 });
+
+it('removes only its incomplete snapshot across three failed processes', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const cache = join(directory.path, 'i247');
+  fs.mkdirSync(cache);
+  const preserved = { 'host-cpu.json': 'previous sample', 'host-cpu.json.other.tmp': 'other writer', 'owner-cache': 'owner data' };
+  for (const [name, value] of Object.entries(preserved)) writeFileSync(join(cache, name), value);
+  const module = new URL('../../src/sensors/host-cpu.ts', import.meta.url).href;
+  const script = `import fs from 'node:fs'; import os from 'node:os'; import { hostCpu } from ${JSON.stringify(module)};
+    os.hostname = () => 'fixture'; os.platform = () => 'darwin'; os.uptime = () => 10;
+    fs.renameSync = () => { throw new Error('ENOSPC'); };
+    console.log(JSON.stringify(hostCpu([{model:'fixture',speed:1,times:{user:100,nice:0,sys:0,idle:100,irq:0}}])));`;
+  const entries: string[][] = [];
+  for (let invocation = 0; invocation < 3; invocation++) {
+    const result = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { env: process.env, encoding: 'utf8' });
+    expect(JSON.parse(result)).toEqual(unknown);
+    entries.push(fs.readdirSync(cache).sort());
+  }
+  expect(entries).toEqual(Array(3).fill(Object.keys(preserved).sort()));
+  for (const [name, value] of Object.entries(preserved)) expect(readFileSync(join(cache, name), 'utf8')).toBe(value);
+});
+
+it('removes a partially written owned artifact and closes its descriptor', () => {
+  hostCpu([cpu()]);
+  const cache = join(directory.path, 'i247');
+  const previous = readFileSync(join(cache, 'host-cpu.json'), 'utf8');
+  const close = vi.spyOn(fs, 'closeSync');
+  vi.spyOn(fs, 'writeFileSync').mockImplementation(file => {
+    fs.writeSync(file as number, 'partial');
+    throw new Error('ENOSPC');
+  });
+  expect(hostCpu([cpu(120)])).toEqual(unknown);
+  expect(close).toHaveBeenCalledOnce();
+  expect(fs.readdirSync(cache)).toEqual(['host-cpu.json']);
+  expect(readFileSync(join(cache, 'host-cpu.json'), 'utf8')).toBe(previous);
+});
+
+it('does not modify or delete a pre-existing temporary path it cannot own', () => {
+  const cache = join(directory.path, 'i247');
+  fs.mkdirSync(cache);
+  const path = join(cache, `host-cpu.json.${process.pid}.tmp`);
+  writeFileSync(path, 'pre-existing artifact');
+  const unlink = vi.spyOn(fs, 'unlinkSync');
+  expect(hostCpu([cpu()])).toEqual(unknown);
+  expect(readFileSync(path, 'utf8')).toBe('pre-existing artifact');
+  expect(unlink).not.toHaveBeenCalled();
+});
