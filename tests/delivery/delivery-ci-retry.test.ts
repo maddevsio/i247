@@ -69,3 +69,18 @@ it.each([{ budget: 2000, retries: ['mid_wait_transient'] }, { budget: 1000, retr
     await expect(pending).resolves.toEqual({ status: 'unavailable', reason: 'wait_timeout' });
     expect(rereads).toBe(0); expect(retries).toEqual(expected);
   });
+
+it('retains a transient read failure that consumes the original budget without starting recovery', async () => {
+  vi.useFakeTimers();
+  const failure = new GithubTransient('getaddrinfo EAI_AGAIN');
+  const reread = vi.fn();
+  const retry = vi.fn();
+  const deadline = Date.now() + 1000;
+  await expect(observeWithRetry(() => {
+    vi.setSystemTime(deadline);
+    throw failure;
+  }, reread, () => false, () => '', retry, deadline)).rejects.toBe(failure);
+  expect(reread).not.toHaveBeenCalled();
+  expect(retry).not.toHaveBeenCalled();
+  expect(Date.now()).toBe(deadline);
+});
