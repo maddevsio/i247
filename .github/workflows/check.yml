@@ -78,7 +78,8 @@ jobs:
       NAPI_RS_FORCE_WASI: error
     steps:
       # Network setup must release the shared runner promptly when hung.
-      - uses: actions/checkout@v4
+      - name: Check out candidate source
+        uses: actions/checkout@v4
         timeout-minutes: 5
         with:
           ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
@@ -92,7 +93,8 @@ jobs:
           [[ "$EXPECTED_MERGE" =~ ^[a-f0-9]{40}$ ]]
           git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
           git checkout --detach "$EXPECTED_MERGE"
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
         timeout-minutes: 5
         with:
           node-version: '22'
@@ -131,7 +133,7 @@ jobs:
         id: delivered
         timeout-minutes: 1
         run: node --experimental-strip-types src/ci/ci-runner-main.ts main-push
-      - name: plan
+      - name: Plan required checks
         if: steps.delivered.outputs.shortpass != 'true'
         id: plan
         run: make ci-check PHASE=plan
@@ -204,36 +206,36 @@ jobs:
           printf '%s\n' "$CACHE_KEY" > "$CACHE_ROOT/install-complete.next"
           mv "$CACHE_ROOT/install-complete.next" "$CACHE_ROOT/install-complete"
           printf 'npm ci duration_seconds=%s; successful-install hint recorded, gates still required\n' "$((SECONDS-started))"
-      - name: organisation
+      - name: Check repository structure
         if: steps.delivered.outputs.shortpass != 'true'
         run: make ci-check PHASE=organisation
-      - name: adr
+      - name: Validate architecture decisions
         if: steps.delivered.outputs.shortpass != 'true'
         run: make ci-check PHASE=adr
-      - name: typecheck
+      - name: Check TypeScript types
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=typecheck
-      - name: lint
+      - name: Lint source and tests
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=lint
-      - name: duplicates
+      - name: Check for duplicate code
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=duplicates
-      - name: deadcode
+      - name: Check for dead code
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=deadcode
-      - name: healthgate
+      - name: Enforce code quality limits
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=healthgate
-      - name: tests
+      - name: Run tests with full coverage
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         env:
           VITEST_MAX_WORKERS: '2'
         run: make ci-check PHASE=tests
-      - name: build
+      - name: Build CLI
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=build
-      - name: smoke
+      - name: Smoke test built CLI
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=smoke
       - name: Launcher package and timing smoke
@@ -241,7 +243,7 @@ jobs:
         env:
           NPM_CONFIG_CACHE: ${{ steps.local.outputs.root }}
         run: make ci-check PHASE=launcher
-      - name: conformance
+      - name: Run conformance matrix
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.conformance == 'true')
         # Explicit exact-head dispatch is the factory's delivery-candidate run.
         # The plan records docs/ADR skips; main pushes always select the matrix.
