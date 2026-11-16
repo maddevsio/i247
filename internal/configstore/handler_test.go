@@ -48,6 +48,12 @@ func TestHandlerShowSetUnset(t *testing.T) {
 	if err := RegisterCommands(registry); err != nil {
 		t.Fatal(err)
 	}
+	if err := registry.Bind("config", NewHandler(environment)); err != nil {
+		t.Fatal(err)
+	}
+	if _, ready := registry.Handler("config"); ready {
+		t.Fatal("binding bypassed incomplete-slice readiness")
+	}
 	if len(registry.Capabilities()) != 0 {
 		t.Fatal("incomplete slice advertised")
 	}

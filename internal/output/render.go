@@ -33,7 +33,7 @@ func Render(document Document, format Format) (string, error) {
 	switch format {
 	case Compact:
 		return document.Compact, nil
-	case Human:
+	case Human, Text:
 		return strings.Join(append([]string{document.Title}, document.Lines...), "\n"), nil
 	case TelegramHTML:
 		lines := []string{"<b>" + html.EscapeString(document.Title) + "</b>"}
