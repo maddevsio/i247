@@ -53,12 +53,13 @@ function observeVerification(settings: ReadinessConfig, pr: number, pull: Delive
   const actualTree = commitTree(actual), testedTree = commitTree(tested);
   const status = verificationStatus(expectedBase, actualParent, actualTree, testedTree);
   const evidence: DeliveryVerification = { pr, head: pull.head.sha, expectedBase, testedMerge: saved?.testedMerge ?? null, mergeCommit, actualParent, testedTree, actualTree, status, warning: null };
-  evidence.warning = status === 'matched' ? null : verificationWarning(evidence);
+  evidence.warning = status === 'matched' ? null : verificationWarning(evidence, settings.repository);
   return evidence;
 }
 
-function verificationWarning(evidence: DeliveryVerification) {
-  return `WARNING: merged PR #${evidence.pr}: merge-parent verification ${evidence.status}; expected base ${evidence.expectedBase ?? 'unknown'}, actual parent ${evidence.actualParent ?? 'unknown'}, commit ${evidence.mergeCommit ?? 'unknown'}. Report safety occurrence to #148 (https://github.com/maddevsio/i247/issues/148), delivered tree ${evidence.actualTree ?? 'unknown'}, tested tree ${evidence.testedTree ?? 'unknown'}; no auto-revert. Full main-push CI runs; inspect that run before further delivery.`;
+/** The selected project's finding inventory is the incident destination, never this installation's issue number. */
+function verificationWarning(evidence: DeliveryVerification, repository: string) {
+  return `WARNING: merged PR #${evidence.pr}: merge-parent verification ${evidence.status}; expected base ${evidence.expectedBase ?? 'unknown'}, actual parent ${evidence.actualParent ?? 'unknown'}, commit ${evidence.mergeCommit ?? 'unknown'}. Report safety occurrence as a finding in ${repository} (label finding: https://github.com/${repository}/issues?q=label%3Afinding), delivered tree ${evidence.actualTree ?? 'unknown'}, tested tree ${evidence.testedTree ?? 'unknown'}; no auto-revert. Full main-push CI runs; inspect that run before further delivery.`;
 }
 
 function observeCommit(settings: ReadinessConfig, commit: string | null) {
