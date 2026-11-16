@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { run, currentBuild, savedStamp, lockHash } from './launcher-state.mjs';
 import { build } from './build.mjs';
 
-export function prepare(root, config = join(root, 'config/i247.yaml')) {
+export function prepare(root, config = join(root, 'i247.yaml')) {
   if (existsSync(join(root, '.verified-runtime.json'))) {
     if (!existsSync(join(root, 'dist/main.js')) || !existsSync(join(root, 'node_modules/.package-lock.json'))) {
       throw new Error(`Incomplete verified runtime at ${root}; repair from a clean factory checkout: bin/i247 harness-install --config ${config} --runtime ${dirname(root)} --ref origin/main`);
@@ -27,11 +27,15 @@ export function prepare(root, config = join(root, 'config/i247.yaml')) {
 
 if (realpathSync(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   const root = dirname(dirname(fileURLToPath(import.meta.url)));
+  if (process.argv.includes('--version')) {
+    process.stdout.write(`${run(root, 'git', ['rev-parse', 'HEAD']).trim()}\n`);
+    process.exit(0);
+  }
   process.env.I247_INVOKED_LAUNCHER = resolve(process.argv[1]);
   if (process.argv.includes('--quiet')) process.env.I247_QUIET_PROGRESS = '1';
   process.setSourceMapsEnabled(true);
   const configIndex = process.argv.indexOf('--config');
   prepare(root, configIndex === -1 ? undefined : process.argv[configIndex + 1]);
-  process.argv = [process.execPath, join(root, 'dist/main.js'), '--default-config', join(root, 'config/i247.yaml'), ...process.argv.slice(2)];
+  process.argv = [process.execPath, join(root, 'dist/main.js'), '--default-config', join(root, 'i247.yaml'), ...process.argv.slice(2)];
   await import(pathToFileURL(join(root, 'dist/main.js')).href);
 }

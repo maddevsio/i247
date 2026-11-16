@@ -18,8 +18,8 @@ function candidate(short = false) {
   settings.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Merge CI', source: 'ci', next: 'Run merge CI', requiredForDelivery: true });
   assign(); review(); assign('acceptor'); decide(); assign('business'); decide('business');
   f.pull.draft = false;
-  f.config.projects.example.delivery = { freshness: 'merge-result' };
-  settings.delivery = f.config.projects.example.delivery;
+  f.config.projects.example.delivery = { ...f.config.projects.example.delivery, freshness: 'merge-result' };
+  settings.delivery = { freshness: 'merge-result' };
   const merge = 'c'.repeat(40), actual = 'e'.repeat(40), base = data.previousSha;
   f.pull.base.sha = base;
   f.pull.merge_commit_sha = merge;
@@ -222,7 +222,7 @@ it('direct deliver refuses missing decisions and foreign identity before request
 it('publishes direct delivery JSON after waiting and preserves head-policy delivery', async () => {
   const c = candidate();
   const queue = vi.spyOn(ci, 'queueCi').mockResolvedValue(ciSnapshot(c.f.config, { project: 'example', sha: c.head, pr: '17' }));
-  delete c.f.config.projects.example.delivery;
+  c.f.config.projects.example.delivery = { ...c.f.config.projects.example.delivery, freshness: 'merge-result' };
   expect(await cliJson(c, 'deliver', ['--role', 'coordinator', '--session', 'director', '--pr', '17'])).toMatchObject({ merged: true, closed: true, head: c.head });
   expect(queue).toHaveBeenCalledTimes(1);
   c.f.config.projects.example.githubReadiness!.delivery = { freshness: 'head-contains-base' };

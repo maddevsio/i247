@@ -47,7 +47,7 @@ it('renders missing, stale, exhausted and credit observations without inventing 
 
 it('keeps schemas in JSON and summarizes operation parameters in text', () => {
   for (const command of ['task-update', 'task-decision']) {
-    const result = commandHelp(configuration(), command === 'task-update' ? 'implementer' : 'reviewer', command, 'example', 'config/i247.yaml');
+    const result = commandHelp(configuration(), command === 'task-update' ? 'implementer' : 'reviewer', command, 'example', 'i247.yaml');
     const rendered = helpOutput.renderHelp(result);
     expect(rendered.split('\n').find(line => line.startsWith('parameters:'))).toBe('parameters: project, config, input-file, quiet, format, text');
     const input = z.fromJSONSchema(result.schema.input);
@@ -128,7 +128,7 @@ it('renders deterministic aliases for canonical, historical and reviewer identit
     binding: null, progress: null, disposition: 'stopped', reason: 'Released', reference: state.issue, at: state.updatedAt }];
   f.setState(state);
   const { observer, settings, status, renderTask: taskRenderer } = await taskView(f);
-  const context = { project: 'example', config: 'config/i247.yaml' };
+  const context = { project: 'example', config: 'i247.yaml' };
   const task = taskRenderer(status, context);
   expect(task).toContain('owner implementer-8-c2');
   expect(task).not.toContain(worker);
@@ -226,7 +226,7 @@ it('keeps verdict distinctions and configured criterion labels without claiming 
   const { settings: config, status, renderTask, observer } = await taskView(f);
   const before = JSON.stringify(status);
   status.advisory.overdue.state = 'unknown';
-  const rendered = renderTask(status, { project: 'example', config: 'config/i247.yaml' });
+  const rendered = renderTask(status, { project: 'example', config: 'i247.yaml' });
   expect(rendered).toContain('summary: result ❔ missing · CI ❔ unobserved');
   expect(rendered).not.toContain('overdue: unknown');
   expect(JSON.stringify(status)).toBe(before);

@@ -32,17 +32,17 @@ See the [principles](docs/principles.md) for the design and role boundaries.
 
 Linux and macOS are supported natively; use WSL on Windows.
 
-## Get started
+## Install
 
-From this repository's checkout:
-
-```sh
-make -s setup
-export PATH="$PWD/bin:$PATH"
-gh auth status
-i247 briefing --role implementer --project i247
-i247 help
-```
+Clone this repository, then run `make install` (Node.js and npm are required).
+It installs a launcher into the first writable directory on PATH; keep the checkout.
+Use `make install BINDIR=/your/bin` to choose another directory on PATH.
+Run `i247 --version` from any directory to print the installed Git revision.
+Commit `i247.yaml` at your target repository root; the CLI discovers it upwards from cwd.
+Use `--config /path/to/i247.yaml` to override discovery.
+Paths in the configuration resolve relative to its location.
+Run `gh auth status`, then `i247 briefing --role implementer --project i247`.
+Run `i247 help` for commands. Use your assigned role when joining a factory.
 
 This reads startup guidance for the implementer role; it does not assign work.
 Use your assigned role when joining an existing factory. Agents start with

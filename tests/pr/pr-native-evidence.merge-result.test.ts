@@ -5,7 +5,7 @@ import { configuration, nativeCiEvidence, candidateSha as head, previousSha as b
 
 it('requires exact merge evidence and names merge/head/base in readiness', () => {
   const config = readinessForIssue(configuration().projects.example.githubReadiness!, 8);
-  config.delivery = { freshness: 'merge-result' };
+  config.delivery = { ...config.delivery, freshness: 'merge-result' };
   const facts = { pull: { number: 17, head: { sha: head }, base: { sha: base } } } as PrObservation;
   const merge = 'c'.repeat(40);
   const evidence = { ...nativeCiEvidence(), identity: 'merge-result' as const, pr: '17', tested_sha: merge, base_sha: base };
@@ -24,7 +24,7 @@ it('requires exact merge evidence and names merge/head/base in readiness', () =>
 
 it('binds batch CI to the admitted heads and retains the exact candidate run', () => {
   const config = readinessForIssue(configuration().projects.example.githubReadiness!, 8);
-  config.delivery = { freshness: 'merge-result' };
+  config.delivery = { ...config.delivery, freshness: 'merge-result' };
   const facts = { pull: { number: 17, head: { sha: head }, base: { sha: base } } } as PrObservation;
   const evidence = { ...nativeCiEvidence(), tested_sha: 'c'.repeat(40), batch: { base, members: [{ pr: 18, head: base }, { pr: 17, head }] } };
   expect(nativeResult('ci', config, facts, evidence).verdict).toBe('passed');

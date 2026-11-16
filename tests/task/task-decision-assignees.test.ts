@@ -11,7 +11,7 @@ it.each([false, true])('shows active aliases until a decision is published (work
   configured(); assign();
   const project = verbState.f.config.projects.example;
   if (workflow) {
-    project.workflow = readTrackedConfig('config/i247.yaml').projects.i247.workflow;
+    project.workflow = readTrackedConfig('i247.yaml').projects.i247.workflow;
     project.workflow!.stages.implementation.criteria = ['SCOPE'];
     project.workflow!.stages.ci.criteria = [];
   }

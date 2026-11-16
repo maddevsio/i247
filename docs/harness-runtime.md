@@ -89,7 +89,7 @@ old runtime launcher. For this installation the exact invocation is:
 ```sh
 cd /path/to/project-24-7
 /path/to/project-24-7/bin/i247 harness-update \
-  --config /path/to/project-24-7/config/i247.yaml \
+  --config /path/to/project-24-7/i247.yaml \
   --runtime /home/example/.local/share/project-24-7/runtime \
   --ref origin/main
 ```
