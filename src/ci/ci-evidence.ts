@@ -1,3 +1,4 @@
+import { ciIdentityTitle } from './ci-identity.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 
@@ -6,7 +7,7 @@ const id = z.number().int().positive();
 const timestamp = z.iso.datetime();
 const state = { status: z.string(), conclusion: z.string().nullable() };
 export const runSchema = z.object({
-  display_title: z.string().optional(), id, head_sha: sha, head_branch: z.string(), path: z.string(), event: z.string(), run_attempt: id,
+  display_title: z.string().transform(ciIdentityTitle).optional(), id, head_sha: sha, head_branch: z.string(), path: z.string(), event: z.string(), run_attempt: id,
   ...state, created_at: timestamp, updated_at: timestamp, html_url: z.url(),
 });
 export const jobSchema = z.object({

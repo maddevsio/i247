@@ -79,7 +79,7 @@ it('keeps the short title and full input identity separate', async () => {
   const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
   const inputs = { candidate_pr: '17', expected_merge: 'c'.repeat(40), expected_sha: 'a'.repeat(40), expected_base: 'b'.repeat(40),
     merge_short_sha: 'ccccccc', candidate_short_sha: 'aaaaaaa', base_short_sha: 'bbbbbbb' };
-  const format = /format\('([^']+)', ([^)]+)\)/.exec(workflow['run-name'])!;
+  const format = /format\('(PR #[^']+)', ([^)]+)\)/.exec(workflow['run-name'])!;
   const args = format[2].split(', ').map((key: string) => inputs[key.replace('inputs.', '') as keyof typeof inputs]);
   expect(format[1].replace(/\{(\d+)\}/g, (_: string, index: string) => args[Number(index)]))
     .toBe(mergeResultTitle('17', inputs.expected_merge, inputs.expected_sha, inputs.expected_base));
@@ -113,7 +113,8 @@ it('omits the SHA on main pushes and preserves short head dispatch titles', () =
   const title = new Function('inputs', 'github', 'format', `return ${expression}`);
   const github = { ref_name: 'main', sha: 'a'.repeat(40) };
   expect(title({}, github, format)).toBe('main · Checks');
-  expect(title({ candidate_pr: '17', candidate_short_sha: 'aaaaaaa' }, github, format)).toBe('PR #17 · aaaaaaa · Checks');
+  expect(title({ runner_lane: 'candidate' }, github, format)).toBe('main · Checks · delivery');
+  expect(title({ candidate_pr: '17', candidate_short_sha: 'aaaaaaa' }, github, format)).toBe('PR #17 · aaaaaaa · Checks · ordinary');
 });
 
 it('cleans the retained launcher install after failed jobs and reports disk without gating', () => {
