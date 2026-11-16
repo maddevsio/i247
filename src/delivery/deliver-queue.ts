@@ -18,8 +18,9 @@ import * as queuePreparation from './delivery-queue-candidate.js';
 type QueueCandidate = queueSelection.QueueCandidate;
 
 /** Explicit bounded coordinator batch. Existing publishers retain ownership and retry guards. */
-export function deliverQueue(config: FactoryConfig, projectId: string, actor: Actor, max?: number) {
+export function deliverQueue(config: FactoryConfig, projectId: string, actor: Actor, max?: number, adopted?: () => void) {
   const context = queueContext(config, projectId, actor, max);
+  adopted?.();
   const { limit, settings } = context;
   const { candidates, entries } = queueSelection.queueCandidates(context);
   return (async () => {
