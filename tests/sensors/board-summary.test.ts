@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
-import { boardSensor, boardBrief } from '../../src/sensors/board-summary.js';
+import { boardSensor, boardBrief, boardHumanBrief } from '../../src/sensors/board-summary.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 
@@ -34,4 +34,24 @@ it('reports observed zero and names every configured stage without task detail',
   expect(data).toMatchObject({ tasks: 0, openPrs: 0, stages: { implementation: 0, ci: 0, review: 0, delivery: 0 }, ready: 0, waiting: 0, backlog: 0 });
   expect(boardBrief(data)).toContain('open tasks=0');
   expect(boardBrief({ ...data, stages: { implementation: 2, audit: 1 } }, 'ru')).toContain('разработка=2 audit=1');
+});
+
+it('renders the owner board block with colons, two-column stage pairs and localized labels', () => {
+  const data = { tasks: 26, actionable: 7, openPrs: 3,
+    stages: { implementation: 25, ci: 0, review: 1, delivery: 0 }, ready: 3, waiting: 1, backlog: 22 };
+  expect(boardHumanBrief(data, 'ru')).toBe(`Задачи · открыто 26
+Разработка: 25 · Ревью: 1
+CI: 0 · Доставка: 0
+Готовы: 3 · Ожидают: 1
+Бэклог: 22 · Открытые PR: 3`);
+  expect(boardHumanBrief(data, 'en')).toBe(`Board · open 26
+Implementation: 25 · Review: 1
+CI: 0 · Delivery: 0
+Ready: 3 · Waiting: 1
+Backlog: 22 · Open PRs: 3`);
+  expect(boardHumanBrief({ ...data, tasks: 3, stages: { implementation: 2, ci: 1, audit: 1 } }, 'ru')).toBe(`Задачи · открыто 3
+Разработка: 2 · audit: 1
+CI: 1
+Готовы: 3 · Ожидают: 1
+Бэклог: 22 · Открытые PR: 3`);
 });

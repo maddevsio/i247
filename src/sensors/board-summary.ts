@@ -28,3 +28,21 @@ export function boardBrief(data: z.infer<typeof schema>, language = 'en') {
   const stages = Object.entries(data.stages).map(([stage, count]) => `${names[stage] ?? stage}=${count}`).join(' ');
   return `${ru ? 'Открытые задачи' : 'open tasks'}=${data.tasks}; ${stages}\n${ru ? 'Готовы' : 'ready'}=${data.ready}; ${ru ? 'ожидают' : 'waiting'}=${data.waiting}; ${ru ? 'бэклог' : 'backlog'}=${data.backlog}; ${ru ? 'открытые PR' : 'open PRs'}=${data.openPrs}`;
 }
+
+/** Owner-facing block: short localized lines with colons, never equals signs. */
+export function boardHumanBrief(data: z.infer<typeof schema>, language = 'en') {
+  const ru = language.startsWith('ru');
+  const names: Record<string, string> = ru
+    ? { implementation: 'Разработка', ci: 'CI', review: 'Ревью', delivery: 'Доставка' }
+    : { implementation: 'Implementation', ci: 'CI', review: 'Review', delivery: 'Delivery' };
+  const stages = Object.entries(data.stages).map(([stage, count]) => `${names[stage] ?? stage}: ${count}`);
+  const half = Math.ceil(stages.length / 2);
+  const pairs = stages.slice(half).map((right, index) => `${stages[index]} · ${right}`);
+  if (stages.length % 2 === 1) pairs.push(stages[half - 1]);
+  return [
+    `${ru ? 'Задачи' : 'Board'} · ${ru ? 'открыто' : 'open'} ${data.tasks}`,
+    ...pairs,
+    `${ru ? 'Готовы' : 'Ready'}: ${data.ready} · ${ru ? 'Ожидают' : 'Waiting'}: ${data.waiting}`,
+    `${ru ? 'Бэклог' : 'Backlog'}: ${data.backlog} · ${ru ? 'Открытые PR' : 'Open PRs'}: ${data.openPrs}`,
+  ].join('\n');
+}
