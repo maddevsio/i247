@@ -1,7 +1,7 @@
 import { retryDisplacedRuns } from './ci-priority-retry.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as ci from './ci.js';
-import { candidateTitle } from './ci-identity.js';
+import { batchPrs, candidateTitle } from './ci-identity.js';
 import { admitThrottleCi } from '../throttle/throttle-ci.js';
 import * as writers from '../publication/issue-writer.js';
 import type { QueueContext } from '../delivery/delivery-queue-context.js';
@@ -13,7 +13,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import type { BatchCandidate } from '../delivery/delivery-batch-candidate.js';
 
 /** Native exact-commit CI tests the complete merge chain on an immutable candidate branch. */
-export async function batchCi(context: QueueContext, batch: BatchCandidate, whileQueued?: (snapshot: ReturnType<typeof ci.ciSnapshot>) => Promise<void>) {
+export async function batchCi(context: QueueContext, batch: BatchCandidate, whileQueued?: (snapshot: ReturnType<typeof ci.ciSnapshot>) => Promise<void>, onRun?: (run: NonNullable<ReturnType<typeof ci.ciSnapshot>['run']>) => void) {
   const { config, projectId, project } = context;
   const request = { project: projectId, sha: batch.merge, mode: 'head' };
   const initial = ci.ciSnapshot(config, request);
@@ -29,12 +29,14 @@ export async function batchCi(context: QueueContext, batch: BatchCandidate, whil
       try { writeFileSync(join(directory, `${batch.merge}.batch-dispatch`), JSON.stringify(batch), { flag: 'wx', mode: 0o600, flush: true }); }
       catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return; throw error; }
       if (admitCiDispatch(config, projectId, batch.members[0].pr, 'candidate')) cancelPriorityRuns(config, projectId, batch.members[0].pr, batch.merge, 'candidate');
-      const fields = { expected_sha: batch.merge, ...candidateTitle(batch.merge, batch.ref), runner_lane: 'candidate' };
+      const fields = { expected_sha: batch.merge, ...candidateTitle(batch.merge, batch.ref), ...batchPrs(batch.members.map(member => member.pr)),
+        base_short_sha: batch.base.slice(0, 7), runner_lane: 'candidate' };
       native.githubExec('gh', ['workflow', 'run', initial.workflow!, '--repo', initial.repository!, '--ref', batch.ref,
         ...Object.entries(fields).flatMap(([key, value]) => ['--field', `${key}=${value}`])],
       { encoding: 'utf8', timeout: project.delivery.queue.gitTimeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
     });
   }
   return waitForCi(config, request, message => process.stderr.write(message), { initial, discover: true, whileQueued, onStarted: () => retryDisplacedRuns(config, projectId, batch.merge),
+    onRun: initial.status === 'no-run' ? onRun : undefined,
     intervalMs: project.delivery.queue.ciPollIntervalMs, timeoutMs: project.delivery.queue.ciWaitTimeoutMs });
 }

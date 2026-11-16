@@ -49,7 +49,7 @@ it('names selected remedies and explains skipped earlier remedies in text and JS
   const bucket = throttleBucket();
   bucket.remedy = { order: ['credits', 'reset', 'narrow'], resets: 3, keep: 1, usable: true, credits: true };
   const evaluate = () => evaluateThrottle([bucket], [], throttleNow);
-  expect(throttleLines(evaluate())).toContain('remedy: codex/300 selected credits');
+  expect(throttleLines(evaluate())).toContain('remedy: codex/300 selected credits; continue configured profile; no operator action');
   expect(throttleLines(evaluate()).join('\n')).not.toContain('spendCredits=true');
   bucket.remedy.credits = false;
   const reset = evaluate();

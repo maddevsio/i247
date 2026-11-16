@@ -1,6 +1,7 @@
 import type { ThrottleConfig } from '../config/throttle-schema.js';
 import type { ThrottleBucket } from '../throttle/throttle-evaluate.js';
 import { aggregateThrottleWindows } from '../throttle/throttle-windows.js';
+import { providerBucket } from '../throttle/throttle-observation.js';
 import type { CapacitySnapshot } from './capacity-schema.js';
 
 type Quota = CapacitySnapshot['products'][number]['quota'];
@@ -18,14 +19,15 @@ export function candidateBuckets(policy: ThrottleConfig, snapshot: CapacitySnaps
 
 function candidateBucket(name: string, provider: Provider, duration: number | null, quota: Quota | undefined, freshMs: number, now: number): ThrottleBucket {
   const fallback = provider.windows.reduce((highest, rule) => rule.thresholds[0].belowPercent > highest.thresholds[0].belowPercent ? rule : highest);
-  const levels = (provider.windows.find(rule => rule.windowMinutes === duration) ?? fallback).thresholds;
+  const rule = provider.windows.find(rule => rule.windowMinutes === duration) ?? fallback;
+  const effective = providerBucket(name, provider, rule, quota, freshMs, now);
+  const levels = rule.thresholds;
   const windows = quota?.pools.flatMap(pool => pool.windows).filter(window => window.window_minutes === duration) ?? [];
   const aggregate = aggregateThrottleWindows(windows, now);
   const exhausted = windows.filter(window => window.remaining_percent !== null && window.remaining_percent < levels[0].belowPercent && (window.resets_at === null || Date.parse(window.resets_at) > now));
   const binding = exhausted.length ? aggregateThrottleWindows(exhausted, now) : aggregate;
-  const observedAt = quota?.observed_at ?? null;
-  const fresh = quota?.status === 'available' && quota.freshness !== 'last_known' && observedAt !== null && Date.parse(observedAt) <= now && now - Date.parse(observedAt) <= freshMs;
-  return { key: `${name}/${duration ?? 'monthly'}`, levels, ...aggregate, reset: binding.reset,
+  return { ...effective, key: `${name}/${duration ?? 'monthly'}`, levels, ...aggregate, reset: binding.reset,
     complete: aggregate.complete && windows.every(window => window.resets_at === null || Date.parse(window.resets_at) > now),
-    fresh: fresh && aggregate.remaining !== null, observedAt, visibilityOnly: false };
+    fresh: effective.fresh && aggregate.remaining !== null };
+
 }

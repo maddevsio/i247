@@ -8,7 +8,7 @@ import { ciSnapshot } from './ci.js';
 export async function waitForCi(
   config: Parameters<typeof ciSnapshot>[0] & { policy?: Policy }, request: Parameters<typeof ciSnapshot>[1],
   progress: (message: string) => void,
-  options: { discover?: boolean; ignoreRun?: number; initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number; onStarted?: () => void; untilStarted?: boolean; whileQueued?: (snapshot: ReturnType<typeof ciSnapshot>) => Promise<void> } = {},
+  options: { discover?: boolean; ignoreRun?: number; initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number; onStarted?: () => void; onRun?: (run: NonNullable<ReturnType<typeof ciSnapshot>['run']>) => void; untilStarted?: boolean; whileQueued?: (snapshot: ReturnType<typeof ciSnapshot>) => Promise<void> } = {},
 ) {
   const policy = request.project === undefined ? config.policy ?? defaultPolicy : config.projects![request.project].policy;
   const deadline = Date.now() + (options.timeoutMs ?? policy.ciWaitTimeoutMs);
@@ -20,6 +20,7 @@ export async function waitForCi(
   const reported = new Set<string>();
   for (;;) {
     if (notifyStarted(snapshot, options.onStarted, options.untilStarted)) return snapshot;
+    reportRun(snapshot, reported, options.onRun);
     reportAttempt(snapshot, progress, reported);
     reportCiFailure(snapshot, progress, reported);
     reportTestProgress(snapshot, progress, reported);
@@ -63,6 +64,14 @@ function reportAttempt(snapshot: ReturnType<typeof ciSnapshot>, progress: (messa
   if (reported.has(key)) return;
   reported.add(key);
   progress(`CI run ${snapshot.run.id} · attempt ${snapshot.run.run_attempt} · ${snapshot.run.status}\n`);
+}
+
+function reportRun(snapshot: ReturnType<typeof ciSnapshot>, reported: Set<string>, notify?: (run: NonNullable<ReturnType<typeof ciSnapshot>['run']>) => void) {
+  if (!snapshot.run) return;
+  const key = `run:${snapshot.run.id}`;
+  if (reported.has(key)) return;
+  reported.add(key);
+  notify?.(snapshot.run);
 }
 
 function notifyStarted(snapshot: ReturnType<typeof ciSnapshot>, notify?: () => void, untilStarted = false) {

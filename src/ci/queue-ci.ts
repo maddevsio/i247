@@ -80,14 +80,15 @@ function requestWorkflow(initial: ReturnType<typeof ci.ciSnapshot>, ref: string,
 }
 
 /** Queue polling remains read-only after the shared recoverable dispatch. */
-export async function queueCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string) {
+export async function queueCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, onRun?: (run: NonNullable<ReturnType<typeof ci.ciSnapshot>['run']>) => void) {
   const observed = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
   if (observed.status === 'failure') return observed;
   const initial = dispatchCi(config, projectId, pr, sha, ref, observed, 'candidate');
   if (!ref && ['no-run', 'cancelled', 'failure'].includes(initial.status)) return initial;
   const settings = config.projects[projectId].delivery.queue;
   return waitForCi(config, { project: projectId, sha, pr: String(pr) }, message => { if (!progressQuiet()) process.stderr.write(message); }, {
-    discover: true, initial, onStarted: () => retryDisplacedRuns(config, projectId, sha), ignoreRun: ['cancelled', 'failure'].includes(initial.status) ? initial.run!.id : undefined, intervalMs: settings.ciPollIntervalMs, timeoutMs: settings.ciWaitTimeoutMs,
+    discover: true, initial, onRun: ['no-run', 'cancelled', 'failure'].includes(observed.status) ? onRun : undefined,
+    onStarted: () => retryDisplacedRuns(config, projectId, sha), ignoreRun: ['cancelled', 'failure'].includes(initial.status) ? initial.run!.id : undefined, intervalMs: settings.ciPollIntervalMs, timeoutMs: settings.ciWaitTimeoutMs,
   });
 }
 

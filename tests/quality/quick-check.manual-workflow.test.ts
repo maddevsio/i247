@@ -74,12 +74,27 @@ it('retains the tuple title and selects the exact merge artifact before identity
 });
 
 
+it('names a batch candidate run and identity step with every member PR', () => {
+  const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
+  expect(workflow.on.workflow_dispatch.inputs.candidate_batch).toMatchObject({ type: 'string', required: false });
+  expect(workflow.jobs.check.env.CANDIDATE_BATCH).toBe('${{ inputs.candidate_batch }}');
+  const format = (template: string, ...args: string[]) => template.replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)]);
+  const replace = (value: string, search: string, replacement: string) => value.split(search).join(replacement);
+  const expression = workflow['run-name'].slice(3, -2);
+  const title = new Function('inputs', 'github', 'format', 'replace', `return ${expression}`);
+  const inputs = { candidate_batch: '#682 #678 #684', candidate_short_sha: 'abcdef1', base_short_sha: 'deadbee', runner_lane: 'candidate' };
+  expect(title(inputs, { ref_name: 'main' }, format, replace)).toBe('Batch PR #682 #678 #684 · merge abcdef1 · base deadbee · Checks · delivery');
+  const step = workflow.jobs.check.steps.find((item: { run?: string }) => item.run === 'make ci-check PHASE=identity');
+  const name = new Function('inputs', 'format', 'replace', `return ${step.name.slice(3, -2)}`);
+  expect(name({ candidate_batch: '#682 #678 #684' }, format, replace)).toBe('Verify candidate identity · Batch PR #682 #678 #684');
+});
+
 it('keeps the short title and full input identity separate', async () => {
   const { mergeResultTitle } = await import('../../src/ci/ci-merge-result.js');
   const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
   const inputs = { candidate_pr: '17', expected_merge: 'c'.repeat(40), expected_sha: 'a'.repeat(40), expected_base: 'b'.repeat(40),
     merge_short_sha: 'ccccccc', candidate_short_sha: 'aaaaaaa', base_short_sha: 'bbbbbbb' };
-  const format = /format\('(PR #[^']+)', ([^)]+)\)/.exec(workflow['run-name'])!;
+  const format = /inputs\.expected_merge && format\('(PR #[^']+)', ([^)]+)\)/.exec(workflow['run-name'])!;
   const args = format[2].split(', ').map((key: string) => inputs[key.replace('inputs.', '') as keyof typeof inputs]);
   expect(format[1].replace(/\{(\d+)\}/g, (_: string, index: string) => args[Number(index)]))
     .toBe(mergeResultTitle('17', inputs.expected_merge, inputs.expected_sha, inputs.expected_base));
