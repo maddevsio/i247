@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { candidateTitle, verifyCandidate } from '../../src/ci/ci-identity.js';
-import { candidateSha } from '../fixtures/fixture.js';
+import { batchPrs, candidateTitle, verifyCandidate } from '../../src/ci/ci-identity.js';import { candidateSha } from '../fixtures/fixture.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 
@@ -71,4 +70,27 @@ it('checks out and validates the merge candidate without confusing it with the r
     { head: { ...pull.head, ref: 'other' } }, { head: { ...pull.head, repo: { full_name: 'fork/repo' } } }]) {
     expect(() => verifyCandidate(env, merge, () => ({ ...pull, ...change }))).toThrow('PR mismatch');
   }
+});
+
+it('uses the ordered member list for batch identity and validates every member', () => {
+  expect(batchPrs([682, 678, 684])).toEqual({ candidate_batch: '#682 #678 #684' });
+  for (const members of [[], [0], [1, 1]]) expect(() => batchPrs(members)).toThrow('Invalid batch PR list');
+  const merge = 'c'.repeat(40);
+  const env = { GITHUB_SHA: merge, GITHUB_EVENT_NAME: 'workflow_dispatch', EXPECTED_SHA: merge, GITHUB_REF_NAME: `i247/batch/${merge}`,
+    GITHUB_REPOSITORY: 'owner/repo', CANDIDATE_SHORT_SHA: merge.slice(0, 7), CANDIDATE_REF: `i247/batch/${merge}`, CANDIDATE_PR: '', CANDIDATE_BATCH: '#39 #40' };
+  const pull = (number: number, sha: string) => ({ number, state: 'open', head: { sha, ref: `feature-${number}`, repo: { full_name: 'owner/repo' } } });
+  const pulls = new Map([['39', pull(39, 'a'.repeat(40))], ['40', pull(40, 'b'.repeat(40))]]);
+  const read = vi.fn((_repository: string, pr: string) => pulls.get(pr)!);
+  vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: '' } as ReturnType<typeof spawnSync>);
+  verifyCandidate(env, merge, read);
+  expect(read).toHaveBeenCalledWith('owner/repo', '39');
+  expect(read).toHaveBeenCalledWith('owner/repo', '40');
+  for (const CANDIDATE_BATCH of ['#39 #39', '#0', '39']) expect(() => verifyCandidate({ ...env, CANDIDATE_BATCH }, merge, read)).toThrow('Batch PR list mismatch');
+  for (const change of [{ state: 'closed' }, { number: 41 }, { head: { ...pulls.get('39')!.head, repo: { full_name: 'fork/repo' } } }]) {
+    expect(() => verifyCandidate(env, merge, () => ({ ...pulls.get('39')!, ...change }))).toThrow('Batch PR mismatch');
+  }
+  vi.mocked(spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof spawnSync>);
+  expect(() => verifyCandidate(env, merge, read)).toThrow('Batch member not in merge: PR #39');
+  vi.mocked(spawnSync).mockReturnValue({ status: 0, error: new Error('timeout') } as ReturnType<typeof spawnSync>);
+  expect(() => verifyCandidate(env, merge, read)).toThrow('Batch member not in merge: PR #39');
 });

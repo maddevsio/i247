@@ -1,6 +1,6 @@
 name: Check
 # Push titles omit the SHA; the Actions list already shows the commit.
-run-name: "${{ format('{0}{1}', inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.merge_short_sha, inputs.candidate_short_sha, inputs.base_short_sha) || inputs.candidate_short_sha && format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha) || format('{0} · Checks', github.ref_name), inputs.runner_lane == 'candidate' && ' · delivery' || inputs.candidate_pr && ' · ordinary' || '') }}"
+run-name: "${{ format('{0}{1}', inputs.candidate_batch && format('Batch PR {0} · merge {1} · base {2} · Checks', inputs.candidate_batch, inputs.candidate_short_sha, inputs.base_short_sha) || inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.merge_short_sha, inputs.candidate_short_sha, inputs.base_short_sha) || inputs.candidate_short_sha && format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha) || format('{0} · Checks', github.ref_name), inputs.runner_lane == 'candidate' && ' · delivery' || inputs.candidate_pr && ' · ordinary' || '') }}"
 on:
   push:
     branches: [main]
@@ -11,6 +11,10 @@ on:
         type: choice
         options: [ordinary, candidate]
         default: ordinary
+        required: false
+      candidate_batch:
+        description: Batch member PR references in merge order, for example #682 #678 #684
+        type: string
         required: false
       merge_short_sha:
         description: Generated from expected_merge by ci-dispatch
@@ -69,6 +73,7 @@ jobs:
       CANDIDATE_SHORT_SHA: ${{ inputs.candidate_short_sha }}
       CANDIDATE_REF: ${{ inputs.candidate_ref }}
       CANDIDATE_PR: ${{ inputs.candidate_pr }}
+      CANDIDATE_BATCH: ${{ inputs.candidate_batch }}
       GH_TOKEN: ${{ github.token }}
       NAPI_RS_FORCE_WASI: error
     steps:
@@ -91,7 +96,7 @@ jobs:
         timeout-minutes: 5
         with:
           node-version: '22'
-      - name: "${{ inputs.expected_merge && format('Verify candidate identity · PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || 'Verify candidate identity' }}"
+      - name: "${{ inputs.candidate_batch && format('Verify candidate identity · Batch PR {0}', inputs.candidate_batch) || inputs.expected_merge && format('Verify candidate identity · PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || 'Verify candidate identity' }}"
         timeout-minutes: 5
         run: make ci-check PHASE=identity
       # Dispatch uses main's workflow, so lint the checked-out candidate explicitly.

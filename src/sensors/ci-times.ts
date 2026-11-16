@@ -47,7 +47,8 @@ function candidateSha(repository: string, run: z.infer<typeof runSchema>) {
   for (const step of jobs.jobs.flatMap(job => job.steps)) {
     const claim = /^Verify candidate identity · PR #([1-9][0-9]*) · merge ([a-f0-9]{40}) · head ([a-f0-9]{40}) · base ([a-f0-9]{40}) · Checks$/.exec(step.name);
     if (claim) return claim[2];
-    if (step.name === 'Verify candidate identity' && run.head_branch === `i247/batch/${run.head_sha}`) return run.head_sha;
+    if ((step.name === 'Verify candidate identity' || step.name.startsWith('Verify candidate identity · Batch PR #'))
+      && run.head_branch === `i247/batch/${run.head_sha}`) return run.head_sha;
   }
   return null;
 }

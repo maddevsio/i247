@@ -143,3 +143,20 @@ it.each([1, 10, null])('bounds cancellation discovery and retains supersession p
     : { status: 'stale', reason: 'superseded_by_newer_run', superseding_run: { id: 43 } });
   expect(pages).toEqual(Array.from({ length: hitPage ?? 10 }, (_, index) => index + 1));
 });
+
+it('reports zero jobs and a discovery timeout as unresolved without dispatch advice', () => {
+  const evidence = { ...nativeCiEvidence(), status: 'pending' as const, reason: 'not_terminal', run: { ...nativeCiEvidence().run, status: 'queued' }, jobs: [] };
+  const waiting = ciNext(evidence, 'feature', '17');
+  expect(waiting).toMatchObject({ state: 'wait', command: null });
+  expect([waiting.next.includes('zero jobs'), waiting.next.includes('Do not re-dispatch'), waiting.next.includes('i247 ci-status --project')]).toEqual([true, true, true]);
+  const timedOut = ciNext({ ...evidence, status: 'unavailable', reason: 'wait_timeout' }, 'feature', '17');
+  expect(timedOut).toMatchObject({ state: 'unresolved', command: null });
+  expect([timedOut.next.includes('does not prove a failed or successful dispatch'), timedOut.next.includes('original dispatch receipt and identity'),
+    timedOut.next.includes('Observe again with')]).toEqual([true, true, true]);
+  expect(JSON.stringify(timedOut)).not.toContain('ci-dispatch');
+});
+
+it('labels an unobserved pending run as unknown rather than inferring identity', () => {
+  const evidence = { ...nativeCiEvidence(), status: 'pending' as const, reason: 'not_terminal', run: null, jobs: [] };
+  expect(ciNext(evidence, 'feature', '17').next).toContain('Run unknown has zero jobs');
+});

@@ -42,7 +42,7 @@ it('refuses a changed delivered tree when advancing the batch base', async () =>
   const transport = batchTransport(); add(1); queueState.pulls.get(1)!.merged = true;
   queueState.pulls.get(1)!.merge_commit_sha = 'e'.repeat(40); transport.mismatch();
   const context = contextOwner.queueContext(queueState.config, 'example', actors.coordinator);
-  expect(() => guard.nextBatchBase(context, { issue: 1, pr: 1, head: 'a'.repeat(40), baseRef: 'main', merge: 'c'.repeat(40), priority: 0, at: '' })).toThrow('Delivered tree differs');
+  expect(() => guard.nextBatchBase(context, { issue: 1, pr: 1, sha: 'a'.repeat(40), head: 'a'.repeat(40), baseRef: 'main', merge: 'c'.repeat(40), priority: 0, at: '' })).toThrow('Delivered tree differs');
 });
 
 it('preserves unexpected decision-observation failures', async () => {
@@ -52,7 +52,7 @@ it('preserves unexpected decision-observation failures', async () => {
   const check = vi.spyOn(readiness, 'requireQueueEvidence').mockImplementation(() => { throw new Error('observation failed'); });
   try {
     expect(() => guard.batchGuard(context, { base: 'b'.repeat(40), merge: '', ref: '', members: [
-      { issue: 1, pr: 1, head: queueState.pulls.get(1)!.head.sha, baseRef: 'main', merge: '', priority: 0, at: '' },
+      { issue: 1, pr: 1, sha: queueState.pulls.get(1)!.head.sha, head: queueState.pulls.get(1)!.head.sha, baseRef: 'main', merge: '', priority: 0, at: '' },
     ] }, new Set(), 'b'.repeat(40))).toThrow('observation failed');
   } finally { check.mockRestore(); }
 });
