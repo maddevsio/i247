@@ -34,6 +34,7 @@ export async function observeWithRetry<T extends { status: string; reason: strin
     }
     try {
       last = attempt === 0 ? await observe() : reread(last);
+      if (Date.now() >= deadline) break;
       if (!unavailable(last)) return last;
       lastReason = reason(last);
     } catch (error) {
