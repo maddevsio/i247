@@ -41,23 +41,21 @@ superseded_by: null
 - History — keep no history, log comments or service issue for now, by explicit owner decision.
 - References — use the illustrative example and on-demand schema view; reference rendering never reads live operational stores.
 
-- First slice — `delivery.strategy` reuses the loader, stores, invocation snapshots,
-  delivery selector/policy rendering and existing queued configured coordinator route.
+- First slice — `delivery.strategy` reuses existing loader, stores, snapshots, selector, policy renderer and queued transport.
 - Compatibility — direct set/unset and next-load adoption remain; apply adds no activation gate.
-- Evidence — one safe current revision/projection, pending recipients and latest
-  queue-consumed revision in selected-project local state; no change/action/candidate
-  history or alternate desired-config store. The existing no-history decision remains.
-- Baseline — old effective comes from observed queue adoption, otherwise unknown;
-  report readiness, queued notification and actual consumption separately. All
-  presentations share one safe report; arbitrary/secret old and new values are excluded.
-- Recovery — persist pending sends before transport, retry uncertain recipients with
-  the same revision, and restate current revision at relevant context injection.
-  Queued delivery never proves consumer adoption; exactly-once delivery is not claimed.
-- Lifecycle — preserve active snapshots; scheduler restart is diagnostic only with
-  old unknown absent evidence. No scheduler instrumentation, automatic restart or
-  STEER; manual agent STEER remains allowed. No generic registry, event bus or rollout.
-- Portability — resolve roles, session and command from selected topology/config;
-  local receipts do not certify other hosts. Natural factory acceptance follows delivery.
+- Evidence — retain current safe revision/projection, pending coordinator recipients and latest queue-consumed revision only.
+- History — revision recovery evidence adds no change/action/candidate history or alternate desired-config store.
+- Baseline — old effective comes from observed queue adoption, otherwise unknown.
+- Reports — readiness, queued notification and actual consumption remain separate in one shared safe report.
+- Secrets — exclude arbitrary and secret old/new values from the safe projection and all presentations.
+- Recovery — persist pending sends before transport; retry uncertain recipients with the same revision.
+- Context — restate current revision at relevant context injection to repair missed announcements.
+- Transport — queued delivery never proves adoption; exactly-once delivery is not claimed.
+- Snapshots — active actions retain their invocation configuration and candidate identity.
+- Restart — scheduler restart is diagnostic only; old effective remains unknown absent evidence; no startup instrumentation.
+- Control — no automatic restart or STEER, generic registry, event bus or rollout; manual agent STEER remains allowed.
+- Portability — roles, session and command come from selected topology/config; local receipts do not certify other hosts.
+- Acceptance — natural factory acceptance follows delivery under separate authorization.
 
 ## Why
 
