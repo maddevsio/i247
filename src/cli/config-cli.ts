@@ -1,10 +1,9 @@
-import { loadConfig } from '../config/config-file.js';
-import { applyConfig } from './config-application/apply.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { bootstrapLabels } from '../bootstrap/config-labels.js';
 import type { FactoryConfig } from '../config/config.js';
 import { renderConfigReference } from '../output/config-reference-output.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
+import { loadConfig } from '../config/config-file.js';
 import {
   readOperational,
   writeOperational,
@@ -12,6 +11,7 @@ import {
 } from '../config/operational-store.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { CliContext } from './cli-input.js';
+import { applyConfig } from './config-application/apply.js';
 import {
   applyOperational,
   operationalValues,
