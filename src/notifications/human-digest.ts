@@ -1,5 +1,7 @@
 import type { DigestMessage } from '../schedules/schedule-driver.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import { boardBrief } from '../sensors/board-summary.js';
+import { hostLoadBrief } from '../sensors/host-load.js';
 import { renderSense } from '../sensors/sense-render.js';
 
 function escapeHtml(text: string) {
@@ -49,6 +51,10 @@ export function humanDigest(message: DigestMessage, language: string, timezone?:
   const time = (value: string) => localTime(value, language, timezone);
   const lines = report.sensors.flatMap(sensor => sensor.id === 'capacity' && sensor.status === 'observed'
     ? capacityLines(sensor.data as CapacitySnapshot, words, time)
+    : sensor.id === 'board' && sensor.status === 'observed'
+      ? [`${language.startsWith('ru') ? 'Задачи' : 'Board'}:\n${boardBrief(sensor.data as Parameters<typeof boardBrief>[0], language)}`]
+      : sensor.id === 'host-load' && sensor.status === 'observed'
+        ? [`${language.startsWith('ru') ? 'Нагрузка хоста' : 'Host load'}:\n${hostLoadBrief(sensor.data as Parameters<typeof hostLoadBrief>[0], sensor.thresholds)}`]
     : [renderSense({ ...report, sensors: [sensor] }).trim().replace(/ · act-now=(?:no|yes|unknown)$/, '').replaceAll(' · ', '; ')]);
   if (report.sensors.some(sensor => sensor.actNow)) lines.push(`⚠️ ${words.action}`);
   return `<b>${escapeHtml(`${words.title} · ${report.project}`)}</b>\n${escapeHtml(lines.join('\n\n'))}`;

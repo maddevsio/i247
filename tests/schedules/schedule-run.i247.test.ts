@@ -1,3 +1,4 @@
+import { boardDigestData } from '../fixtures/digest-fixture.js';
 import * as operational from '../../src/config/operational-values.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
   const send = vi.fn();
   vi.spyOn(builtinSensors.capacity, 'read').mockResolvedValue({ source: 'builtin', status: 'unknown', reason: 'unconnected', observed_at: null, freshness: 'unknown', cached: false, products: [] });
   vi.spyOn(builtinSensors.flow, 'read').mockReturnValue({ waitingMinutes: 20, greenWaiting: 0, greenPrs: [], decidedWaiting: 0, decidedPrs: [], deliveringPrs: [], readyWaiting: 0, freeSlots: 4, idleRunners: 2, runners: 2 });
+  vi.spyOn(builtinSensors.board, 'read').mockReturnValue(boardDigestData());
   vi.spyOn(builtinSensors['delivery-waste'], 'read').mockReturnValue({ runsPerDelivery: 0 } as never);
   let matches = 30;
   vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ thread: { threadId: config.projects.i247.scheduling!.threads.coordinator }, messages: Array.from({ length: matches }, () => ({ role: 'user', text: 'assign' })) }));
@@ -27,7 +29,10 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();
     expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'coordinator', 'owner']);
-    expect(quiet.messages.every(row => row.message.includes('automation] i247 · quotas'))).toBe(true);
+    expect(quiet.messages.slice(0, 2).every(row => row.message.includes('automation] i247 · quotas'))).toBe(true);
+    expect(quiet.messages[2].message).toContain('i247 · owner-digest');
+    expect(quiet.messages[2].message).toContain('board: open tasks=7');
+    expect(quiet.messages.slice(0, 2).every(row => !row.message.includes('board:'))).toBe(true);
     matches = 31;
     const crossed = await pass();
     expect(crossed.messages).toHaveLength(5);

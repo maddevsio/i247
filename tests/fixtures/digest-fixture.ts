@@ -17,3 +17,7 @@ export function digestFixture(): DigestMessage {
   ] };
   return { role: 'owner', threadId: 'owner', message: `[scheduler] ${digest.project} · quotas\n${compactDigest(digest)}`, digest };
 }
+
+export function boardDigestData() {
+  return { tasks: 7, actionable: 3, openPrs: 2, stages: { implementation: 4, ci: 1, review: 1, delivery: 1 }, ready: 2, waiting: 1, backlog: 0 };
+}

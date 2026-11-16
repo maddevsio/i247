@@ -50,7 +50,7 @@ it('projects identical text and JSON state in board and capacity, including visi
   const config = scenario.config;
   const snapshot = throttleSnapshot(4);
   scenario.collect.mockResolvedValue(snapshot);
-  const board = { version: 1, kind: 'board', project: 'example', repository: 'owner/repo', tasks: [], findings: [], actionable: [] };
+  const board = { version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'owner/repo', tasks: [], findings: [], actionable: [] };
   delete config.projects.example.capacity.throttle;
   expect(boardProjection.throttleBoard(config, 'example', board)).toBe(board);
   expect(await runtime.throttleCapacity(config, 'example')).toBe(snapshot);
