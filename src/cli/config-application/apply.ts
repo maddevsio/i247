@@ -1,23 +1,14 @@
-import * as configFile from '../../config/config-file.js';
-import * as authorization from '../../config/authorization.js';
+import type { FactoryConfig } from '../../config/config.js';
 import * as application from '../../config/config-application.js';
 import * as applicationState from '../../config/config-application-store.js';
 import * as notifications from '../../notifications/config-change.js';
-import * as writerRelease from '../../task/writer-release.js';
 import * as refusals from '../../model/verb-refusal.js';
 import type { CliContext } from '../cli-input.js';
 
-export function applyConfig({ values, output }: CliContext) {
-  if (!values.role || !values.session || values.value !== undefined) throw new refusals.VerbRefusal('config apply requires --role --session and accepts no --value');
-  let config;
-  try { config = configFile.loadConfig(values.config!); }
-  catch { throw new refusals.VerbRefusal('Invalid or unavailable configuration; application state unchanged'); }
+/** The config dispatcher validates configuration and trusted operational-writer authority first. */
+export function applyConfig({ values, output }: CliContext, config: FactoryConfig) {
   const id = values.project!;
-  authorization.authorize(config, { role: values.role, sessionId: values.session }, 'github.update');
-  authorization.authorize(config, { role: values.role, sessionId: values.session }, 'config.operational');
   const project = config.projects[id];
-  if (!project) throw new refusals.VerbRefusal('Unknown project');
-  writerRelease.requireReleasedWriter(project.githubReadiness?.testFixture === true, values.config!, id);
   if (values.key && values.key !== 'delivery.strategy') {
     const result = restartDiagnostic(values.key);
     output(result, () => JSON.stringify(result) + '\n');
