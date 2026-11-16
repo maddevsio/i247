@@ -21,17 +21,27 @@ type process struct {
 	payload    string
 	result     *ports.ProcessResult
 	request    ports.ProcessRequest
+	response   string
+	diagnostic string
+	args       []string
 }
 
 func (p *process) Run(_ context.Context, request ports.ProcessRequest) ports.ProcessResult {
 	p.calls++
 	p.executable = request.Command
+	p.args = append([]string{}, request.Arguments...)
 	data, err := io.ReadAll(request.Stdin)
 	if err != nil {
 		return ports.ProcessResult{WaitError: fmt.Errorf("controlled process IO: %w", err)}
 	}
 	p.payload = string(data)
 	result := ports.ProcessResult{ExitStatus: &p.exit, Stdout: []byte("response"), Stderr: []byte("private-token")}
+	if p.response != "" {
+		result.Stdout = []byte(p.response)
+	}
+	if p.diagnostic != "" {
+		result.Stderr = []byte(p.diagnostic)
+	}
 	if p.err != nil {
 		result.ExitStatus = nil
 		result.WaitError = p.err

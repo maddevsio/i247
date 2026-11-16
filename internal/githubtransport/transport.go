@@ -73,6 +73,9 @@ func (c Client) Execute(ctx context.Context, request Request) ([]byte, error) {
 	}
 	c.Accounting.Record(request.Mutation, exit)
 
+	if isRateLimited(result.Stdout, result.Stderr, !processSucceeded(result)) {
+		return nil, RateLimit{Cause: fmt.Errorf("quota exhausted; observe rate limits before explicitly retrying")}
+	}
 	if !processSucceeded(result) {
 		cause := fmt.Errorf("GitHub request failed; observe outcome before explicitly retrying")
 		if request.Mutation {
