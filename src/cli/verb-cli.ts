@@ -22,18 +22,20 @@ function commandFields(command: string) {
 
 function meaningInput(command: string, values: Record<string, string | undefined>, positionals: string[]) {
   const fields = commandFields(command);
-  const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', 'text', ...(checkoutCommands.includes(command) ? ['checkout'] : []), ...fields, ...(command === 'task-impl' ? ['notes', 'ac-evidence'] : [])];
+  const allowed = ['config', 'project', 'role', 'session', 'issue', 'format', 'text', ...(checkoutCommands.includes(command) ? ['checkout'] : []), ...fields, ...(command === 'decide' ? ['purpose'] : []), ...(command === 'task-impl' ? ['notes', 'ac-evidence'] : [])];
   if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || ['config', 'project', 'role', 'session', 'issue', ...fields].some(key => !(key === 'notes' ? values.notes || values.text : values[key]))) throw new VerbRefusal('Verb requires configured project, trusted role/session, issue and meaning arguments only');
   const input: Record<string, unknown> = { command, projectId: values.project, issue: Number(values.issue!) };
   for (const field of fields) {
     const value = values[field]!;
     input[field === 'target-role' ? 'targetRole' : field === 'target-session' ? 'targetSession' : field] = field === 'pr' ? Number(value) : field === 'notes' ? values.text ?? readFileSync(value, 'utf8') : value;
   }
-  if (command === 'task-impl') implementationFields(input, values);
+  optionalFields(command, input, values);
   return input;
 }
 
-function implementationFields(input: Record<string, unknown>, values: Record<string, string | undefined>) {
+function optionalFields(command: string, input: Record<string, unknown>, values: Record<string, string | undefined>) {
+  if (command === 'decide' && values.purpose !== undefined) input.purpose = values.purpose;
+  if (command !== 'task-impl') return;
   if (values.notes !== undefined) input.notes = values.notes;
   if (values['ac-evidence'] !== undefined) {
     try { input.acEvidence = JSON.parse(values['ac-evidence']); } catch { throw new VerbRefusal('ac-evidence requires a JSON array'); }

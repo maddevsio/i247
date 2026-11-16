@@ -16,7 +16,7 @@ export const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-cleanup') }),
   z.strictObject({ ...base, command: z.literal('task-impl'), pr: positive, summary: text, notes: z.string().optional(), acEvidence: acEvidence.optional() }),
   z.strictObject({ ...base, command: z.literal('review'), pr: positive, verdict: text, notes: z.string() }),
-  z.strictObject({ ...base, command: z.literal('decide'), pr: positive, verdict: text, notes: z.string() }),
+  z.strictObject({ ...base, command: z.literal('decide'), purpose: text.optional(), pr: positive, verdict: text, notes: z.string() }),
   z.strictObject({ ...base, command: z.literal('deliver'), pr: positive }),
 ]);
 export const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');

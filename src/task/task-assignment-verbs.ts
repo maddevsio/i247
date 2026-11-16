@@ -40,9 +40,10 @@ function threadReference(config: FactoryConfig, session: string) {
   return `t3-thread://${config.t3?.environmentId ? `v2/${encodeURIComponent(config.t3.environmentId)}/` : 'thread/'}${encodeURIComponent(session)}`;
 }
 
-function assignmentScope(context: VerbContext, purpose: string | undefined) {
+function assignmentScope(context: VerbContext, purpose: string | undefined, role: string) {
   const { settings, policies } = context;
-  return settings.outcomes.filter(row => !purpose || (policies[purpose].criterion ? row.id === policies[purpose].criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))).map(row => row.id);
+  const purposes = Object.keys(policies).filter(p => policies[p].roles.includes(role));
+  return settings.outcomes.filter(row => !purpose || purposes.some(p => policies[p].criterion ? row.id === policies[p].criterion : row.source === (p === 'review' ? 'review' : 'decision'))).map(row => row.id);
 }
 
 export function assignOperation(context: ReceiptContext, input: AssignmentInput) {
@@ -52,7 +53,7 @@ export function assignOperation(context: ReceiptContext, input: AssignmentInput)
   if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
   return { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
     targetOwner: assignmentOwner(context, input, purpose), targetRole: input.targetRole, targetSession: input.targetSession, targetReference: threadReference(config, input.targetSession),
-    scope: assignmentScope(context, purpose) };
+    scope: assignmentScope(context, purpose, input.targetRole) };
 }
 
 export function releaseOperation(context: ReceiptContext, input: Extract<OwnedVerbInput, { command: 'task-release' }>) {
@@ -69,7 +70,7 @@ export function alreadyAssigned(context: VerbContext) {
   if (input.command !== 'task-assign' || !state?.assignment?.active) return;
   const purpose = Object.keys(policies).find(p => policies[p].roles.includes(input.targetRole));
   if (!purpose) requireWorkflowRole(settings, input.targetRole);
-  const scope = assignmentScope(context, purpose);
+  const scope = assignmentScope(context, purpose, input.targetRole);
   const assignment = (purpose ? state.decisionAssignments : [state.assignment]).find(a =>
     a.active && a.workCycle === state.assignment!.workCycle && a.role === input.targetRole
     && a.sessionId === input.targetSession && a.scope.length === scope.length && scope.every(id => a.scope.includes(id)));
