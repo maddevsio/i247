@@ -173,7 +173,7 @@ it('uses recorded REST commit.tree nesting and refuses a fabricated top-level tr
 it('retains exact batch candidate, position and attempt, and replaces a shared pending prefix on retry', () => {
   const base = 'b'.repeat(40);
   const ci = nativeCiEvidence();
-  const batch = { candidate: { base, merge, members: [{ issue: 8, pr: 17, head: head, base, merge, tree: merge }] }, position: 0, ci, expectedBase: base };
+  const batch = { projectId: 'example', candidate: { base, merge, members: [{ issue: 8, pr: 17, head: head, base, merge, tree: merge }] }, position: 0, ci, expectedBase: base };
   vi.spyOn(batchFreshness, 'verifyBatchFreshness').mockReturnValue({ base, merge });
   verification.prepareDeliveryMerge(settings(), 17, head, batch);
   expect(f.state().deliveryVerification).toMatchObject({ head: head, testedMerge: merge,

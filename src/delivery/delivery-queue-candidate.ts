@@ -8,7 +8,7 @@ import type { QueueContext } from './delivery-queue-context.js';
 import { requireQueueEvidence } from './delivery-queue-readiness.js';
 import type { QueueCandidate } from './delivery-queue-selection.js';
 
-export function prepareQueueCandidate(context: QueueContext, item: QueueCandidate, contract: ReadinessConfig) {
+export function prepareQueueCandidate(context: QueueContext, item: Pick<QueueCandidate, 'issue' | 'pr'>, contract: ReadinessConfig) {
   const { project, settings, projectId } = context;
   const blocker = observeDeliveryAdmission(project, item.issue);
   if (blocker) throw new VerbRefusal(blocker);

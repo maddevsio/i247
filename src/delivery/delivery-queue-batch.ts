@@ -1,3 +1,4 @@
+import { batchMemberActive, verifyBatchFreshness } from './delivery-batch-freshness.js';
 import { withDeliveryMarkers } from './delivery-marker.js';
 import { resolve } from 'node:path';
 import { queueBatchCi } from '../ci/queue-batch-ci.js';
@@ -48,8 +49,9 @@ async function runQueueBatch(context: QueueContext, group: BatchMember[], entrie
   let expectedBase = '';
   await withDeliveryMarkers(project, group, () => deliverBatch(group, {
     compose: members => {
-      expectedBase = liveBaseComparison(settings, members[0].head).sha;
-      return composeBatch(expectedBase, members, options, reject, (ref, candidate) => {
+      const base = liveBaseComparison(settings, members[0].head);
+      expectedBase = base.sha;
+      return composeBatch(expectedBase, refreshMembers(context, members, reject, base.ref), options, reject, (ref, candidate) => {
         publishBatch(context, ref, candidate);
         refs.set(candidate.merge, ref.slice('refs/heads/'.length));
       });
@@ -61,11 +63,14 @@ async function runQueueBatch(context: QueueContext, group: BatchMember[], entrie
     },
     deliver: (candidate, position) => {
       const member = candidate.members[position], ci = checks.get(candidate.merge)!;
-      const observations = { ci: new Map([[member.head, { ...ci, batch: { candidate: candidate.merge, head: member.head, pr: member.pr, position: position + 1 } }]]), briefs: new Map(), batch: { candidate, position, ci, expectedBase } };
+      const batch = { projectId, candidate, position, ci, expectedBase };
+      // Reject drift before publication; delivery checks again immediately before its merge effect.
+      verifyBatchFreshness(readinessForIssue(settings, member.issue), member.pr, member.head, batch);
+      const observations = { ci: new Map([[member.head, { ...ci, batch: { candidate: candidate.merge, head: member.head, pr: member.pr, position: position + 1 } }]]), briefs: new Map(), batch };
       const result = taskVerbs.runTaskVerb(config, actor, { command: 'deliver', projectId, issue: member.issue, pr: member.pr }, undefined, observations);
-      const verified = result.verification?.status === 'matched' && Boolean(result.verification.mergeCommit);
+      const verified = result.verification!.status === 'matched';
       entries.push({ issue: member.issue, pr: member.pr, status: 'delivered', next: `${verified ? 'Verified' : 'Unverified'} batch ${candidate.merge}, position ${position + 1}, CI ${ci.run!.html_url}` });
-      if (!verified) throw new VerbRefusal('Batch post-merge verification unavailable or mismatched; stop delivery');
+      if (!result.verification!.mergeCommit || !verified) throw new VerbRefusal('Batch post-merge verification unavailable or mismatched; stop delivery');
       expectedBase = result.verification!.mergeCommit!;
     },
     reject,
@@ -83,3 +88,13 @@ function publishBatch(context: QueueContext, ref: string, candidate: BatchCandid
 }
 function queueError(error: unknown) { if (error instanceof GithubRateLimit) throw error; }
 function message(error: unknown) { return error instanceof VerbRefusal ? error.message : 'Batch observation or effect uncertain; inspect retained evidence before explicitly retrying'; }
+
+function refreshMembers(context: QueueContext, members: BatchMember[], reject: (member: BatchMember, reason: string) => void, target: string) {
+  return members.flatMap(member => {
+    try {
+      const { facts } = prepareQueueCandidate(context, member, readinessForIssue(context.settings, member.issue));
+      if (!batchMemberActive(facts, target)) throw new VerbRefusal('Batch member no longer active on the target base; recover delivery before recomposing');
+      return [{ ...member, head: facts.pull.head.sha }];
+    } catch (error) { queueError(error); reject(member, message(error)); return []; }
+  });
+}
