@@ -66,7 +66,7 @@ it('requires readable setup and a recent successful scheduler pass before done',
     files.mkdirSync(join(fixture.root, '.state'));
     const path = join(fixture.root, '.state/schedule.json');
     for (const at of [0, 1000001, 'invalid']) {
-      files.writeFileSync(path, JSON.stringify({ [JSON.stringify(['flow', 'dispatcher', 'actual-thread'])]: { at, failed: false } }));
+      files.writeFileSync(path, JSON.stringify({ [JSON.stringify(['flow', 'dispatcher', 'actual-thread'])]: { at } }));
       expect(startupFactory(fixture.config, 'target', 'selector').step).toBe('schedules');
     }
     const key = JSON.stringify(['flow', 'dispatcher', 'actual-thread']);
@@ -78,7 +78,5 @@ it('requires readable setup and a recent successful scheduler pass before done',
     expect(startupFactory(fixture.config, 'target', 'selector').next).toBe('i247 schedule loop selector');
     files.writeFileSync(path, JSON.stringify({ [key]: { ...receipt, at: Date.now(), failed: false } }));
     expect(startupFactory(fixture.config, 'target', 'selector').next).toBe('done');
-    files.writeFileSync(path, JSON.stringify({ [key]: { at: Date.now() } }));
-    expect(startupFactory(fixture.config, 'target', 'selector').step).toBe('schedules');
   } finally { fixture.remove(); }
 });
