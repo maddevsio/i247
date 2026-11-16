@@ -1,24 +1,25 @@
 import { expect, it } from 'vitest';
-import * as files from 'node:fs';
-import * as paths from 'node:path';
-import * as cli from '../../src/cli/cli.js';
-import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { runCli } from '../../src/cli/cli.js';
+import { ownerReportFixture } from '../fixtures/output/owner-report.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 
 it('preserves saved report facts through text and JSON without observations', async () => {
-  const directory = temporaryDirectory('owner-report-');
-  const path = paths.join(directory.path, 'snapshot.json');
-  const report = { day: '2026-11-13', tasks: [], board: { findings: [{ number: 99, rows: [{ state: 'fixing' }] }] } };
-  files.writeFileSync(path, JSON.stringify(report));
+  const fixture = ownerReportFixture();
   const writes: string[] = [];
   try {
     for (const format of ['text', 'json']) {
-      await assertBudget('saved owner report without observations', () => cli.runCli(['owner-report', '--input-file', path, '--format', format], text => writes.push(text)));
+      await assertBudget('saved owner report without observations', () => runCli(['owner-report', '--input-file', fixture.path, '--format', format], text => writes.push(text)));
     }
     expect(writes[0]).toBe(writes[1]);
-    expect(JSON.parse(writes[0])).toEqual(report);
-    expect(() => cli.runCli(['owner-report'], () => {})).toThrow('requires schema-valid input');
-    files.writeFileSync(path, '{"day":"yesterday"}');
-    expect(() => cli.runCli(['owner-report', '--input-file', path], () => {})).toThrow();
-  } finally { directory.remove(); }
+    expect(JSON.parse(writes[0])).toEqual(fixture.report);
+  } finally { fixture.remove(); }
+});
+
+it('refuses a missing snapshot and invalid saved report facts', () => {
+  const fixture = ownerReportFixture();
+  try {
+    expect(() => runCli(['owner-report'], () => {})).toThrow('requires schema-valid input');
+    fixture.write({ day: 'yesterday' });
+    expect(() => runCli(['owner-report', '--input-file', fixture.path], () => {})).toThrow();
+  } finally { fixture.remove(); }
 });

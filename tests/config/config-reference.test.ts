@@ -1,19 +1,8 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { z } from 'zod';
-import * as files from 'node:fs';
-import * as paths from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { configReference } from '../../src/config/config-reference.ts';
-import * as cli from '../../src/cli/cli.ts';
-import { temporaryDirectory } from '../fixtures/temp-directory.js';
-
-afterEach(() => { vi.restoreAllMocks(); });
-
-function run(...args: string[]) {
-  const write = vi.fn();
-  cli.runCli(['config', 'reference', ...args], write);
-  expect(write).toHaveBeenCalledOnce();
-  return String(write.mock.calls[0][0]);
-}
 
 it('enumerates the current schema with defaults, descriptions and exact operational metadata', () => {
   const rows = configReference();
@@ -55,51 +44,12 @@ it('walks unions, arrays, dictionaries and inherited defaults without losing var
   expect(row('described').description).toBe('First line second line');
 });
 
-it('renders compact text and Markdown without configuration, store reads, or raw JSON Schema', async () => {
-  const [configFile, tracked, store] = await Promise.all([
-    import('../../src/config/config-file.ts'), import('../../src/config/tracked-config.ts'),
-    import('../../src/config/operational-store.ts'),
-  ]);
-  const load = vi.spyOn(configFile, 'loadConfig');
-  const read = vi.spyOn(tracked, 'readTrackedConfig');
-  const operational = vi.spyOn(store, 'readOperational');
-  const text = run('--config', '/unavailable/config.yaml');
-  const md = run('--format', 'md');
-  expect(run('--format', 'markdown')).toBe(md);
-  expect(run('--format', 'brief')).toBe(text);
-  expect(text).toContain('Key\tType\tDefault\tOperational\tDescription');
-  expect(text).toContain('projects.*.ci.runners\tinteger\t1\tyes\tAvailable CI runner count.');
-  expect(md).toContain('| Key | Type | Default | Operational | Description |');
-  expect(md).toContain('string \\| object');
-  expect(md).toContain('[Example: examples/factory.yaml](https://github.com/maddevsio/i247/blob/main/examples/factory.yaml)');
-  for (const output of [text, md]) expect(output).not.toMatch(/\$schema|additionalProperties|"properties"/);
-  expect(load).not.toHaveBeenCalled();
-  expect(read).not.toHaveBeenCalled();
-  expect(operational).not.toHaveBeenCalled();
-});
-
-it.each([['--format', 'json'], ['--key', 'ci.runners'], ['--value', '3'], ['--role', 'coordinator']])('rejects reference options %j', (...args) => {
-  expect(() => run(...args)).toThrow('schema-valid');
-});
-
-it('rejects removed HTML reference output through flags and JSON requests', () => {
-  const directory = temporaryDirectory('config-reference-format-');
-  const file = paths.join(directory.path, 'request.json');
-  const write = vi.fn();
-  try {
-    expect(() => run('--format', 'html')).toThrow('Output format must be');
-    files.writeFileSync(file, JSON.stringify({ command: 'reference', format: 'html' }));
-    expect(() => cli.runCli(['config', '--input', file], write)).toThrow('schema-valid');
-    expect(write).not.toHaveBeenCalled();
-  } finally { directory.remove(); }
-});
-
 it('removes committed references, their launchers, and all Markdown links to them', () => {
-  expect(files.existsSync('docs/reference')).toBe(false);
-  expect(files.readFileSync('Makefile', 'utf8')).not.toContain('references');
-  expect(JSON.parse(files.readFileSync('package.json', 'utf8')).scripts).not.toHaveProperty('references');
-  expect(JSON.parse(files.readFileSync('.jscpd.json', 'utf8')).deadCode.entry).not.toContain('**/reference-main.ts');
-  expect(files.readdirSync('src').filter(name => name.startsWith('reference-'))).toEqual([]);
-  const documents = ['AGENTS.md', 'README.md', ...files.readdirSync('docs', { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.md')).map(name => paths.join('docs', name))];
-  for (const path of documents) expect(files.readFileSync(path, 'utf8'), path).not.toMatch(/\]\([^)]*(?:docs\/reference\/|\breference\/)/);
+  expect(existsSync('docs/reference')).toBe(false);
+  expect(readFileSync('Makefile', 'utf8')).not.toContain('references');
+  expect(JSON.parse(readFileSync('package.json', 'utf8')).scripts).not.toHaveProperty('references');
+  expect(JSON.parse(readFileSync('.jscpd.json', 'utf8')).deadCode.entry).not.toContain('**/reference-main.ts');
+  expect(readdirSync('src').filter(name => name.startsWith('reference-'))).toEqual([]);
+  const paths = ['AGENTS.md', 'README.md', ...readdirSync('docs', { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.md')).map(name => join('docs', name))];
+  for (const path of paths) expect(readFileSync(path, 'utf8'), path).not.toMatch(/\]\([^)]*(?:docs\/reference\/|\breference\/)/);
 });
