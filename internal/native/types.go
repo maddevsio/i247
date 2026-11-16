@@ -1,5 +1,7 @@
 package native
 
+import "github.com/maddevsio/i247/internal/githubtransport"
+
 // Reference identifies one native GitHub issue independently of its task body.
 type Reference struct {
 	ID     string `json:"id"`
@@ -14,17 +16,11 @@ type Named struct {
 	Name string `json:"name"`
 }
 
-// PageInfo retains completeness evidence for a native connection.
-type PageInfo struct {
-	HasNextPage bool    `json:"hasNextPage"`
-	EndCursor   *string `json:"endCursor"`
-}
+// PageInfo uses the platform completeness contract.
+type PageInfo = githubtransport.PageInfo
 
-// Connection retains both the received nodes and pagination evidence.
-type Connection[T any] struct {
-	Nodes    []T      `json:"nodes"`
-	PageInfo PageInfo `json:"pageInfo"`
-}
+// Connection uses the shared platform envelope, specialized to native DTOs.
+type Connection[T any] = githubtransport.Connection[T]
 
 // FieldValue retains single-select identity rather than trusting display text.
 type FieldValue struct {
