@@ -81,7 +81,6 @@ projects:
         # Incoming keyword matches in the latest 100 messages, not unique agents.
         thresholds: [{ path: maxGroupMessages, above: 30 }]
       delivery-waste:
-        windowDays: 1
         at: [board]
         audience: [supervisor, coordinator]
         thresholds: [{ path: runsPerDelivery, above: 2 }]

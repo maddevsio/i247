@@ -256,7 +256,7 @@ for the latest successful full candidate and main runs. Short main passes are
 skipped; unavailable artifacts stay unknown. JSON retains millisecond fields
 for existing thresholds and exposes separate `candidate` and `main` profiles.
 
-The built-in `delivery-waste` sensor uses `windowDays` (default 7), retained
+The built-in `delivery-waste` sensor uses `windowDays` (default 1), retained
 canonical delivery/decision receipts and candidate workflow runs. It reports
 `runsPerDelivery`, observed base changes for an unchanged delivered head,
 decided→merged median/max and observed delivered batch positions. Runs count

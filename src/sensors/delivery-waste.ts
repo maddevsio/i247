@@ -16,7 +16,7 @@ type Candidate = { run: number; pr: number; head: string; base: string; at: stri
 export function deliveryWaste(config: FactoryConfig, projectId: string) {
   const project = config.projects[projectId], source = project.githubReadiness?.ciSource;
   const until = new Date().toISOString();
-  const since = new Date(Date.parse(until) - (project.sensors?.['delivery-waste']?.windowDays ?? 7) * 86400000).toISOString();
+  const since = new Date(Date.parse(until) - (project.sensors?.['delivery-waste']?.windowDays ?? 1) * 86400000).toISOString();
   const unknown = { since, until, runsPerDelivery: null, baseMoveReruns: null, medianDecidedToMergedMs: null, maxDecidedToMergedMs: null, medianBatchSize: null, maxBatchSize: null };
   if (!source) return { ...unknown, reason: 'CI source not configured.' };
   const root = `repos/${source.repository}`;
