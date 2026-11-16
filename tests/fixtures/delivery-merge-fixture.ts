@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
 import { nativeCiEvidence } from './fixture.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
-import * as delivery from '../../src/github/github-delivery-snapshot.js';
+import * as delivery from '../../src/delivery/github-delivery-snapshot.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 import { mergeResultRef } from '../../src/delivery/merge-result.js';

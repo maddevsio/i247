@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { taskText } from '../../src/task/task-template.js';
-import { english } from '../../src/task/task-headings.js';
+import { english } from '../../src/config/task-headings.js';
 import { configuration } from '../fixtures/fixture.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 it('requires the configured local quality gate and keeps exact-head CI and review mandatory', () => {

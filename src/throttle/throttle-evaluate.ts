@@ -1,4 +1,4 @@
-import type { ThrottleLevel, ThrottleReason, ThrottleStatus } from './throttle-schema.js';
+import type { ThrottleLevel, ThrottleReason, ThrottleStatus } from '../config/throttle-schema.js';
 import { thresholdRemedy, type RemedyContext } from './throttle-remedy.js';
 import { throttleResetHorizon } from './throttle-windows.js';
 

@@ -1,8 +1,8 @@
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
 import { retirePublications, supersedePublications } from '../publication/publication-state.js';
-import { readBodyState, refusePendingPublication } from '../github/github-body.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { readBodyState, refusePendingPublication } from '../publication/github-body.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { githubExec as execFileSync } from '../github/github-process.js';
 import { z } from 'zod';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';

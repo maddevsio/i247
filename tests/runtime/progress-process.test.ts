@@ -4,8 +4,8 @@ import { EventEmitter } from 'node:events';
 import * as childProcess from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 import { progressProcess } from '../../src/runtime/progress-process.ts';
-import { progressWait } from '../../src/runtime/progress-wait.ts';
-import { commandWaiting, withPhaseProgress, withQuietProgress } from '../../src/cli/command-progress.ts';
+import { progressWait } from '../../src/platform/progress-wait.ts';
+import { commandWaiting, withPhaseProgress, withQuietProgress } from '../../src/platform/command-progress.ts';
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); process.exitCode = 0; });

@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 
 it('compares compact quota briefs, ignoring observation times and ages but sending percentage and state changes', async () => {

@@ -5,10 +5,10 @@ import * as observation from '../../src/pr/pr-observation.js';
 import * as receipts from '../fixtures/github-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { sense, renderSense } from '../../src/sensors/sense.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import { replaceBodyState } from '../../src/github/github-body.js';
+import { replaceBodyState } from '../../src/publication/github-body.js';
 
 function fixture() {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-16T12:00:00Z'));

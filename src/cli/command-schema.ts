@@ -6,7 +6,7 @@ import { constrainCommand, positiveSelector } from './command-constraints.js';
 import { commandOutputSchema } from './command-output-schema.js';
 import { z } from 'zod';
 import { commandRegistrations as metadata } from '../commands/registry.js';
-import { VerbRefusal } from './verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 import { markdownEncoding } from './markdown-input.js';
 

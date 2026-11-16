@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { readBodyState, type BodyState } from '../github/github-body.js';
+import { readBodyState, type BodyState } from '../publication/github-body.js';
 import { githubPages } from '../pr/pr-observation.js';
 import { ciCollection } from '../ci/ci-collection.js';
 import { runSchema, type CiRun } from '../ci/ci-evidence.js';

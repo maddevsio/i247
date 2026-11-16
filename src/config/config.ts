@@ -1,17 +1,17 @@
-import { taskSectionsSchema } from '../task/task-headings.js';
-import { notificationsSchema } from '../notifications/notification-config.js';
-import { schedulingSchema } from '../schedules/schedule-config.js';
+import { taskSectionsSchema } from './task-headings.js';
+import { notificationsSchema } from './notification-config.js';
+import { schedulingSchema } from './schedule-config.js';
 import { workflowSchema } from './workflow-schema.js';
-import { sensorConfigSchema } from '../sensors/sensor-config.js';
+import { sensorConfigSchema } from './sensor-config.js';
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { configProblem, schemaConfigError } from './config-diagnostics.js';
 import { deliveryBatchSchema } from './delivery-config.js';
-import { policiesSchema } from '../policy/policy-config.js';
+import { policiesSchema } from './policy-config.js';
 import { validateConfigReferences } from './config-validation.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
 import { z } from 'zod';
-import { throttleSchema } from '../throttle/throttle-schema.js';
+import { throttleSchema } from './throttle-schema.js';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record', 'config.operational', 'task.create', 'task.edit', 'task.backlog', 'finding.write', 'task.triage', 'supervision.read']);
 const language = z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).max(64);

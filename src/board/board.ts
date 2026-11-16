@@ -5,7 +5,7 @@ import { boardRow } from './board-row.js';
 
 import type { FactoryConfig } from '../config/config.js';
 import { findingsProjection } from '../findings/findings-projection.js';
-import { rankedPriorities } from '../task/task-priority.js';
+import { rankedPriorities } from '../config/task-priority.js';
 
 /** One bounded issue list and PR list plus one detail per linked PR; CI is scoped to each candidate identity. No writes. */
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {

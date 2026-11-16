@@ -2,11 +2,11 @@ import * as quotaBoundary from '../fixtures/native-quota-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as https from 'node:https';
 import { throttleCapacity, withThrottle } from '../../src/throttle/throttle-runtime.js';
-import { renderCapacity } from '../../src/output/capacity.js';
+import { renderCapacity } from '../../src/capacity/render-capacity.js';
 import { configuration } from '../fixtures/fixture.js';
 import * as github from '../../src/github/github-process.js';
 import * as graphql from '../../src/github/github-graphql.js';
-import { throttleSchema } from '../../src/throttle/throttle-schema.js';
+import { throttleSchema } from '../../src/config/throttle-schema.js';
 
 it.each(['usable', 'reserve', 'missing', 'malformed'])('carries native Claude grants through capacity into the weekly reset plan: %s', async kind => {
   vi.spyOn(github, 'githubCore').mockReturnValue(null);

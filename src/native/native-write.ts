@@ -6,7 +6,7 @@ import type { NativeOperation, NativePlan } from './native-plan.js';
 import { nativeTarget } from './native-plan.js';
 import { nativeCost } from './native-schema.js';
 import type { NativeIssue } from './native-schema.js';
-import { VerbRefusal } from '../cli/verb-refusal.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Every operation is independently observable; acknowledgements alone never mark completion. */
 export function nativeOperationState(issue: NativeIssue, operation: NativeOperation) {

@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { telegramDriver } from '../../src/notifications/telegram-driver.js';
 import { notificationDriver } from '../../src/notifications/notification-driver.js';
-import { notificationsSchema } from '../../src/notifications/notification-config.js';
+import { notificationsSchema } from '../../src/config/notification-config.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 

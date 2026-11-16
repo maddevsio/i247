@@ -1,4 +1,4 @@
-import type { ThrottleStatus } from './throttle-schema.js';
+import type { ThrottleStatus } from '../config/throttle-schema.js';
 
 export function throttleLines(status: ThrottleStatus | undefined): string[] {
   if (!status) return [];

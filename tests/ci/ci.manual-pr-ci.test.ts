@@ -2,7 +2,7 @@ import type { ciSnapshot } from '../../src/ci/ci.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { runGithubCommand } from '../../src/github/github-cli.js';
+import { runGithubCommand } from '../../src/cli/github-cli.js';
 import * as configFile from '../../src/config/config-file.js';
 import { prCheck, publishReadiness } from '../../src/pr/pr-status.js';
 import { githubFixture } from '../fixtures/github-fixture.js';

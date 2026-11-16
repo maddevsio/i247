@@ -1,4 +1,4 @@
-import { english } from '../../src/task/task-headings.js';
+import { english } from '../../src/config/task-headings.js';
 
 /** Localized, complete task source shared by dependency and integration scenarios. */
 export const dependencyHeader = (value: string, label = 'Depends on') => {

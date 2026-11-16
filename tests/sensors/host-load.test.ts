@@ -3,7 +3,7 @@ import { sensorAlerts, withSensorAlerts } from '../../src/sensors/sensor-alerts.
 import { afterEach, expect, it, vi } from 'vitest';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import { sensorConfigSchema } from '../../src/sensors/sensor-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { configReference } from '../../src/config/config-reference.js';
 
 afterEach(() => vi.restoreAllMocks());

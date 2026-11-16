@@ -3,7 +3,7 @@ import type { FactoryConfig } from '../config/config.js';
 import * as deliveryMarker from '../delivery/delivery-marker.js';
 import { readWorkflow, workflowStages } from '../config/workflow.js';
 import { projectBoard } from '../board/board.js';
-import { sensorConfigSchema } from './sensor-config.js';
+import { sensorConfigSchema } from '../config/sensor-config.js';
 import { taskLabelEqual } from '../config/policy.js';
 
 type Board = ReturnType<typeof projectBoard>;

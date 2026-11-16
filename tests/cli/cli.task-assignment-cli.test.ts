@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
-import { VerbRefusal } from '../../src/cli/verb-refusal.js';
+import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import { bindTaskCheckout } from '../../src/task/task-checkout.js';
 import { runCli } from '../../src/cli/cli.js';
 import { literalText } from '../fixtures/literal-text.js';

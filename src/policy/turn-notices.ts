@@ -1,8 +1,8 @@
-import { progressQuiet } from '../cli/command-progress.js';
+import { progressQuiet } from '../platform/command-progress.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { loadConfig } from '../config/config-file.js';
-import { policyRegistry } from './registry.js';
-import { resolvePolicies } from './resolve.js';
+import { policyRegistry } from '../config/policy-registry.js';
+import { resolvePolicies } from '../config/policy-resolve.js';
 
 /** Notices use effective config and stderr, preserving machine-readable results. */
 export function policyNotices({ values, command }: CliContext) {

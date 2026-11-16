@@ -1,4 +1,4 @@
-import { english } from './task-headings.js';
+import { english } from '../config/task-headings.js';
 import type { markdownLines } from '../cli/markdown-source.js';
 
 /** Select template sections by structural headings, retaining their original text. */

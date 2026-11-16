@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { policyNotices } from '../../src/policy/turn-notices.js';
-import { withQuietProgress } from '../../src/cli/command-progress.js';
+import { withQuietProgress } from '../../src/platform/command-progress.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import * as configFile from '../../src/config/config-file.js';
 import { configuration } from '../fixtures/fixture.js';
