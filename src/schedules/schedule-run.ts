@@ -33,7 +33,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const send = report.sensors.length > 0 && (previous?.failed || (settings.condition === 'threshold' ? active && !previous?.active : comparison.data !== previous?.data));
   if (!dryRun) { state[key] = { at: now, ...comparison, active, failed: send }; store.save(state); }
   if (!send) return;
-  const message = { role, threadId, message: `${config.projects[project].scheduling!.senderTag} ${project} · ${id}\n${data}` };
+  const message = { role, threadId, message: `${config.projects[project].scheduling!.alias} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
   await deliverDigest(scheduleDriver(config, project, role, active, driver), { ...message, digest: report }, previous);
   state[key].failed = false;

@@ -1,6 +1,7 @@
+import { alias as roleAlias } from '../bootstrap/message-alias.js';
+import type { FactoryConfig } from '../config/config.js';
 import { sha } from '../task/github-update-input.js';
-import { agentAlias, assignmentAlias } from '../bootstrap/agent-alias.js';
-import { commandReceipt } from '../cli/command-receipt.js';
+import * as receipts from '../cli/command-receipt.js';
 import { z } from 'zod';
 import type { Actor } from '../config/authorization.js';
 import type { BodyState } from './github-body.js';
@@ -21,11 +22,11 @@ export function mutationPublication(input: Update | Decision, state: BodyState, 
   }  return publication;
 }
 
-export function mutationReceipt(input: Update | Decision, actor: Actor, state: BodyState, hash: string, publication: BodyState['requests'][number]['publication'], now: string): BodyState['requests'][number] {
+export function mutationReceipt(config: FactoryConfig, input: Update | Decision, actor: Actor, state: BodyState, hash: string, publication: BodyState['requests'][number]['publication'], now: string): BodyState['requests'][number] {
   const verb = input.action === 'record' ? input.purpose === 'review' ? 'review' : 'decide' : ({ progress: 'task-impl', start: 'task-start', triage: 'task-triage', assign: 'task-assign', 'assign-decision': 'task-assign', release: 'task-release' } as Record<string, string>)[input.action] ?? 'task-update';
   const owner = [state.assignment, ...state.decisionAssignments].find(assigned => assigned?.role === actor.role && assigned.sessionId === actor.sessionId);
-  const command = commandReceipt(actor, { verb, issue: input.issue, pr: publication?.pr ?? null, head: publication?.sha ?? null,
-    alias: owner ? assignmentAlias(input.issue, owner) : agentAlias(actor.role, input.issue, state.assignment!.workCycle),
+  const command = receipts.commandReceipt(actor, { verb, issue: input.issue, pr: publication?.pr ?? null, head: publication?.sha ?? null,
+    alias: owner ? owner.owner : roleAlias(config, actor.role),
     recovery: `Repeat the original ${verb} command with requestId=${input.requestId}` }, input, now).command;
   return { id: input.requestId, digest: hash, publication, command, operation: JSON.stringify(input), tool: ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update' };
 }

@@ -111,13 +111,14 @@ resolved languages without translating the rule catalog. In i247 the supervisor
 replies to the owner in Russian, agents communicate in English, and artifacts
 remain in English. See the [configuration](../i247.yaml).
 
-Role `senderTag` templates label agent messages; `{N}` expands to the assignment
-alias suffix, preserving cycle and replacement (for example `REV-8-c2-2`).
-Without an assignment alias, the shared formatter removes `-{N}` and any
-remaining `{N}`, so `CRD-{N}` becomes `CRD` in both briefing and notifications.
-Project `senderNames` can override a full alias with a per-agent name. Briefings
-show the resolved tag when assigned, or the template without task context. These
-labels guide communication; trusted CLI identity still determines authority.
+Role `alias` is a short word, defaulting to the role ID. Assignment names use
+`<role alias>-<issue>[-cN][-k]` everywhere: ownership, thread titles, handover and
+message prefixes. Unassigned roles use the role alias alone. Names guide
+communication; trusted role/session identity still determines authority.
+
+The `message-header`, `no-duplicate-notices` and `steer-only-urgent` policy units
+render the message contract from `projects.<project>.communication.intents` and
+configured urgent priorities. See `i247 briefing` for current guidance.
 
 Transport cancellation is tracked separately; the briefing points to the
 [current workaround](coordinator-entry.md#tool-cancellation).

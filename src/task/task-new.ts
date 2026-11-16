@@ -1,3 +1,4 @@
+import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import * as nativeTasks from './task-native.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { newTaskState } from './task-metadata.js';
@@ -15,7 +16,7 @@ import { taskHeadings } from '../config/task-headings.js';
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export const runTaskNew: TaskCommand = (values, positionals, write) => {
-  const { role, project, readiness, title, repository, body, label, payload, intent, requestedState } = prepareCreation(values, positionals);
+  const { config, role, project, readiness, title, repository, body, label, payload, intent, requestedState } = prepareCreation(values, positionals);
   if (values['dry-run']) {
     const preview = { dryRun: true, repository, language: project.language, native: nativeTasks.taskNativeKey(intent), ...payload, labels: [label] };
     write(values.format === 'json' ? `${JSON.stringify({ dryRun: true, label, repository, body, native: nativeTasks.taskNativeKey(intent), next: 'Inspect the body below; run without --dry-run to create the issue.' })}\n` : renderTaskNew(preview));
@@ -23,7 +24,7 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   }
   const now = new Date().toISOString();
   let command = commandReceipt({ role, sessionId: String(values.session) }, {
-    verb: 'task-new', issue: 0, pr: null, head: null, alias: role,
+    verb: 'task-new', issue: 0, pr: null, head: null, alias: roleAlias(config, role),
     recovery: `Inspect GitHub for the created issue before explicitly repeating the original task-new request (--input-file ${String(values['input-file'])})`,
   }, { title, body, requestedState, native: nativeTasks.taskNativeKey(intent) }, now);
   let state = newTaskState(`https://github.com/${repository}/issues/0`, body, now);
@@ -67,7 +68,7 @@ function requireCreationFields(values: Parameters<TaskCommand>[0], positionals: 
 function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string[]) {
   requireCreationFields(values, positionals);
   const requestedState = creationState(values.state);
-  const { role, project, readiness } = issueWriter(values, 'task.create');
+  const { config, role, project, readiness } = issueWriter(values, 'task.create');
   const priority = requestedState === 'backlog' && values.priority === undefined ? null : requestedPriority(project.priorities, values.priority ?? '');
   const title = String(values.title).trim();
   if (!title || title.length > 256 || Array.from(title).some(character => character.charCodeAt(0) < 32)) throw new VerbRefusal('Title must be non-empty, single-line and at most 256 characters');
@@ -77,7 +78,7 @@ function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string
   const { intent, ready } = nativeTasks.prepareTaskNative(project, { ...values, ...(priority === null ? {} : { priority }) });
   const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
   const payload = { title, body, labels: [requestedState === 'backlog' ? project.policy.taskBacklogLabel : project.policy.taskWaitingLabel] };
-  return { role, project, readiness, title, repository, body, label, payload, intent, requestedState };
+  return { config, role, project, readiness, title, repository, body, label, payload, intent, requestedState };
 }
 
 function creationState(value: string | boolean | undefined) {

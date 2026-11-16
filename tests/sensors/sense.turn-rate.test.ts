@@ -17,7 +17,7 @@ console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:12,createdAt
     vi.stubEnv('PATH', directory);
     vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
     const config = configuration();
-    config.projects.example.scheduling = { command: [process.execPath, cli, 'prefix'], threads: { coordinator: 'coordinator' }, schedules: {}, senderTag: '[test]' };
+    config.projects.example.scheduling = { command: [process.execPath, cli, 'prefix'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
     const report = await sense(config, 'example', 'coordinator-turn-rate');
     expect(report.sensors[0].data).toMatchObject({ turnsPerHour: 6, source: 'coordinator', window: 'lifetime', runCount: 12 });
     expect(renderSense(report)).toBe('coordinator-turn-rate: 6 turns/h (lifetime) · act-now=no\n');
@@ -45,7 +45,7 @@ console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:${runCount},
     vi.stubEnv('PATH', pathBin);
     vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
     const config = configuration();
-    config.projects.example.scheduling = { command: ['t3'], threads: { coordinator: 'coordinator' }, schedules: {}, senderTag: '[test]' };
+    config.projects.example.scheduling = { command: ['t3'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
     const read = async () => (await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data;
     expect(await read()).toMatchObject({ turnsPerHour: 12, window: 'lifetime' });
     vi.stubEnv('PATH', directory);
