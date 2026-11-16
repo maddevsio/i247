@@ -83,6 +83,15 @@ function evaluatePrepared(config: FactoryConfig, projectId: string, prepared: Pr
   });
 }
 
+/** Project policy from one observed snapshot for human display; no probe, state write or admission effect. */
+export function projectedThrottle(config: FactoryConfig, projectId: string, snapshot: CapacitySnapshot): ThrottleStatus | undefined {
+  const project = config.projects[projectId];
+  const policy = project?.capacity.throttle;
+  if (!policy) return undefined;
+  const now = Date.now();
+  return evaluateThrottle(throttleBuckets(policy, snapshot, project.policy.capacityFreshMs, now, now), [], now);
+}
+
 export function requireThrottle(config: FactoryConfig, projectId: string): ThrottleStatus | undefined {
   const status = currentThrottle(config, projectId);
   if (status?.mode === 'stop') process.stderr.write(`notice: ${throttleLines(status).join('; ')}; proceeding\n`);
