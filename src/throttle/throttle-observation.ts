@@ -20,7 +20,7 @@ export function throttleBuckets(policy: ThrottleConfig, snapshot: CapacitySnapsh
   return buckets;
 }
 
-function providerBucket(name: string, provider: NonNullable<ThrottleConfig['providers']['codex']>, rule: WindowRule, quota: Quota | undefined, freshMs: number, now: number): ThrottleBucket {
+export function providerBucket(name: string, provider: NonNullable<ThrottleConfig['providers']['codex']>, rule: WindowRule, quota: Quota | undefined, freshMs: number, now: number): ThrottleBucket {
   const windows = quota?.pools.flatMap(pool => pool.windows).filter(window => window.window_minutes === rule.windowMinutes);
   const aggregate = aggregateThrottleWindows(windows ?? [], now);
   const fresh = quota?.status === 'available' && quota.freshness !== 'last_known' && recent(quota.observed_at, freshMs, now);

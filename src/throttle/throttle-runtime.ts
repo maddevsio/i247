@@ -123,8 +123,9 @@ export function candidateLaunch(config: FactoryConfig, projectId: string, role: 
     const identity = digest(config, projectId);
     const previous = readThrottleState(path + '.candidates', identity);
     const buckets = candidateBuckets(project.capacity.throttle!, snapshot, project.policy.capacityFreshMs, Date.now());
-    // Candidate cooldowns end at reset, even if a same-window sample rises again.
-    for (const bucket of buckets) bucket.levels = bucket.levels.map(level => ({ ...level, recoverPercent: 101 }));
+    // Only effective restrictions bind candidate cooldowns until reset.
+    for (const bucket of buckets) bucket.levels = bucket.levels.map(level => ({ ...level, recoverPercent: previous.some(reason => reason.key === bucket.key + '/' + level.id
+      && !reason.visibilityOnly && (reason.strategy === 'stop' || reason.strategy === 'narrow')) ? 101 : level.recoverPercent }));
     const restrictions = evaluateThrottle(buckets, previous, Date.now()).reasons;
     saveThrottleState(path + '.candidates', identity, restrictions);
     return selectCandidate(config, projectId, role, snapshot, Date.now(), restrictions);

@@ -23,8 +23,9 @@ superseded_by: null
 ## Decision
 
 - Base — retain configured profiles for roles without candidates; ordered direct provider/model/effort candidates supply worker launch choices.
-- Selection — require fresh complete quota above or equal to every applicable threshold; include all observed windows.
-- Cooldown — persist exhausted-provider exclusion until the latest binding reset; require fresh quota after reset.
+- Selection — require fresh complete quota across configured and all observed windows, including unknown durations.
+- Remedies — use shared effective decisions; notify and authorized credits do not exclude a candidate.
+- Cooldown — persist effective restrictive-provider exclusion until the latest binding reset; require fresh quota after reset.
 - Unknown — skip unknown candidates; if none qualify, assignment still proceeds with a notice for coordinator launch selection.
 
 ## Why

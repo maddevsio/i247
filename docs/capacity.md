@@ -259,3 +259,21 @@ workflow/head/event/run attempt through GraphQL. Since CheckRun has no attempt
 field, candidate jobs retain a REST attempt-membership check; that fallback adds
 one request per inspected run, rather than rediscovering CI for unrelated PRs.
 The board preserves unknown facts and refuses incomplete GraphQL collections.
+
+### Effective candidate advice
+
+Quota observations do not authorize actions. Candidate selection and capacity advice
+use the same existing ordered remedy facts from the selected installation policy.
+Fresh available authorized credits allow continuation of the configured profile with
+no operator action; notify requires only configured coordinator notification handling.
+A true stop or applicable implementation narrow can select the next configured ordered
+candidate without another owner approval. Unconfigured provider/model changes require
+explicit authority. All configured and observed windows, including unknown durations,
+still participate; unknown candidates remain unverified, not newly stopped.
+
+Retained decisions preserve identity and hysteresis, but retained credits are last known
+and never fresh spending permission. Unknown/stale facts create no new restriction.
+A scoped stop uses existing recovery/owner decisions; assignment stays advisory and
+provider capacity never creates a CI gate. Reset planning remains a notice; only the
+trusted coordinator may consume via existing reset safety checks. A threshold alone
+grants no provider/model change, credits or RESET permission.
