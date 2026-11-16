@@ -1,11 +1,10 @@
 import { assertBudget } from '../fixtures/github-budget.js';
-import { vi } from 'vitest';
 import * as github from '../../src/github/github-process.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { config, directory, execute, external } from '../fixtures/capacity-command-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import * as cli from '../../src/cli/cli.js';
 

@@ -7,7 +7,6 @@ import { requireCliOptions, type CliContext } from '../cli/cli-input.js';
 const task = z.looseObject({ issue: z.number().int().positive(), delivery: bodyStateSchema.shape.delivery,
   pull: z.unknown().optional(), ci: z.looseObject({ status: z.string().optional() }).nullish() });
 const reportSchema = z.object({ day: z.iso.date(), tasks: z.array(task).optional(), board: z.looseObject({ tasks: z.array(z.looseObject({ issue: z.number(), pr: z.looseObject({ number: z.number(), head: z.string().optional() }).nullable(), readiness: z.looseObject({ readiness: z.string().optional() }).nullish() })).optional(), findings: z.array(z.looseObject({ number: z.number(), rows: z.array(z.looseObject({ state: z.string().optional() })) })).optional() }).optional(), capacity: capacityResultSchema.optional() });
-export type OwnerReport = z.infer<typeof reportSchema>;
 
 /** Saved CLI facts only: no GitHub, provider, clock or scheduler observation. */
 export function showOwnerReport(context: CliContext) {
