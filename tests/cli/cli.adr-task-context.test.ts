@@ -25,7 +25,7 @@ it('task status and specialist briefing show matching active IDs/titles only', (
   expect(output).toContain('owned-cli — Owned CLI decision');
   for (const role of ['implementer', 'reviewer', 'acceptor']) {
     runCli(['briefing', ...args, '--role', role, '--format', 'json'], write);
-    expect(JSON.parse(output).senderTag).toBe(role === 'implementer' ? 'IMP-8' : role === 'reviewer' ? 'REV' : 'ACC');
+    expect(JSON.parse(output).alias).toBe(role === 'implementer' ? 'worker' : role === 'reviewer' ? 'reviewer' : 'acceptor');
     expect(JSON.parse(output).adrs).toEqual([...expected].sort((a, b) => a.id.localeCompare(b.id)));
     runCli(['briefing', ...args, '--role', role], write);
     expect(output).toContain('owned-cli — Owned CLI decision');
@@ -37,15 +37,15 @@ it('task status and specialist briefing show matching active IDs/titles only', (
   state.decisionAssignments = [{ ...state.assignment!, role: 'reviewer', owner: 'reviewer-8-c2-2', workCycle: 2, active: false }];
   f.setState(state);
   runCli(['briefing', ...args, '--role', 'reviewer', '--format', 'json'], write);
-  expect(JSON.parse(output).senderTag).toBe('REV');
+  expect(JSON.parse(output).alias).toBe('reviewer');
   state.decisionAssignments[0].active = true;
   f.setState(state);
   runCli(['briefing', ...args, '--role', 'reviewer', '--format', 'json'], write);
-  expect(JSON.parse(output).senderTag).toBe('REV-8-c2-2');
+  expect(JSON.parse(output).alias).toBe('reviewer-8-c2-2');
   state.assignment = null;
   f.setState(state);
   runCli(['briefing', ...args, '--role', 'implementer', '--format', 'json'], write);
-  expect(JSON.parse(output).senderTag).toBe('IMP');
+  expect(JSON.parse(output).alias).toBe('implementer');
   f.issues.get(8)!.labels = [{ name: 'area:unknown' }];
   runCli(['task-status', ...args, '--format', 'json'], write);
   expect(JSON.parse(output).adrs).toEqual([]);

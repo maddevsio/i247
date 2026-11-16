@@ -1,0 +1,110 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { parseConfig } from '../../src/config/config.js';
+import { parse } from 'yaml';
+import { renderInitialConfig, runInit } from '../../src/onboarding/init.js';
+import { cliInput } from '../../src/cli/cli-input.js';
+import { probe } from '../../src/onboarding/process.js';
+vi.mock('../../src/onboarding/process.js', () => ({ probe: vi.fn() }));
+vi.mock('node:readline/promises', () => ({ createInterface: vi.fn() }));
+import { createInterface } from 'node:readline/promises';
+
+afterEach(() => vi.restoreAllMocks());
+
+function fixture() {
+  const directory = temporaryDirectory('init-');
+  mkdirSync(join(directory.path, '.github/workflows'), { recursive: true });
+  writeFileSync(join(directory.path, '.github/workflows/check.yml'), 'jobs:\n  check: {}\n  lint: { name: Lint }\n');
+  vi.mocked(probe).mockImplementation((_command, args) => {
+    if (args[0] === 'repo') return JSON.stringify({ nameWithOwner: 'team/project', defaultBranchRef: { name: 'trunk' }, primaryLanguage: { name: 'TypeScript' } });
+    if (args.includes('user')) return 'publisher';
+    return JSON.stringify({ workflows: [{ path: '.github/workflows/check.yml' }] });
+  });
+  return directory;
+}
+
+it('renders the standard topology with detected facts and valid root-relative context', () => {
+  const directory = fixture();
+  try {
+    writeFileSync(join(directory.path, 'README.md'), 'Target');
+    const result = renderInitialConfig(directory.path);
+    const config = parseConfig(parse(result.text), directory.path);
+    expect(result.id).toBe('project');
+    expect(result.text).toContain('default branch: trunk; source language: TypeScript');
+    expect(config.projects.project.githubReadiness).toMatchObject({ repository: 'team/project', bodyWriter: 'publisher', requiredChecks: ['check', 'Lint'] });
+    expect(config.projects.project.scheduling?.threads).toEqual({});
+    expect(config.projects.project.deliveryAuthority).toBeUndefined();
+    expect(config.roles.implementer.context).toBeUndefined();
+    expect(config.topology.coordinator).toBe('coordinator');
+  } finally { directory.remove(); }
+});
+
+it('supports explicit project ids, absent readme/language and the first discovered workflow', () => {
+  const directory = fixture();
+  try {
+    vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'team/1.App', defaultBranchRef: { name: 'main' }, primaryLanguage: null }));
+    expect(renderInitialConfig(directory.path).id).toBe('project-app');
+    expect(renderInitialConfig(directory.path, 'custom').id).toBe('custom');
+    expect(parse(renderInitialConfig(directory.path).text).projects.project.context).toEqual({});
+  } finally { directory.remove(); }
+});
+
+it.each([0, 1, 2])('refuses unavailable repository facts at probe %s', index => {
+  const directory = fixture();
+  try {
+    const original = vi.mocked(probe).getMockImplementation()!;
+    let call = 0;
+    vi.mocked(probe).mockImplementation((...args) => call++ === index ? undefined : original(...args));
+    expect(() => renderInitialConfig(directory.path)).toThrow(/Cannot detect/);
+  } finally { directory.remove(); }
+});
+
+it('uses explicit check defaults when CI still needs bootstrapping', () => {
+  const directory = fixture();
+  try {
+    const original = vi.mocked(probe).getMockImplementation()!;
+    for (const workflows of [[], [{ path: '.github/workflows/absent.yml' }]]) {
+      vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[1]?.includes('actions/workflows') ? JSON.stringify({ workflows }) : original(cmd, args, cwd));
+      expect(parse(renderInitialConfig(directory.path).text).projects.project.githubReadiness.requiredChecks.length).toBeGreaterThan(0);
+    }
+  } finally { directory.remove(); }
+});
+
+it('requires confirmation, writes exclusively with defaults, and refuses alternate locations or overwrites', async () => {
+  const directory = fixture();
+  const cwd = process.cwd();
+  vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  try {
+    process.chdir(directory.path);
+    const output: string[] = [];
+    await expect(runInit(cliInput(['init', '--config', '/elsewhere'], text => output.push(text)))).rejects.toThrow('only');
+    await expect(runInit(cliInput(['init'], () => {}))).rejects.toThrow('terminal');
+    expect(existsSync('i247.yaml')).toBe(false);
+    await runInit(cliInput(['init', '--defaults', '--project', 'custom'], text => output.push(text), true));
+    expect(readFileSync('i247.yaml', 'utf8')).toContain('custom:');
+    expect(output.join('')).toContain('i247 start --project custom');
+    await expect(runInit(cliInput(['init', '--defaults'], () => {}))).rejects.toThrow('overwrite');
+  } finally { process.chdir(cwd); directory.remove(); }
+});
+
+it.each(['y', 'n'])('honors interactive answer %s and closes its reader', async answer => {
+  const directory = fixture();
+  const cwd = process.cwd();
+  const tty = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
+  const close = vi.fn();
+  vi.mocked(createInterface).mockReturnValue({ question: vi.fn().mockResolvedValue(answer), close } as unknown as ReturnType<typeof createInterface>);
+  try {
+    process.chdir(directory.path);
+    Object.defineProperty(process.stdin, 'isTTY', { configurable: true, value: true });
+    vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    await runInit(cliInput(['init'], () => {}));
+    expect(existsSync('i247.yaml')).toBe(answer === 'y');
+    expect(close).toHaveBeenCalledOnce();
+  } finally {
+    if (tty) Object.defineProperty(process.stdin, 'isTTY', tty);
+    else Reflect.deleteProperty(process.stdin, 'isTTY');
+    process.chdir(cwd); directory.remove();
+  }
+});

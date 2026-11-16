@@ -16,7 +16,7 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
     if (receipt?.publication?.status !== status || receipt.command!.finishedAt !== null) return;
     observed = true;
     const before = verbState.f.calls.filter(c => c.patch).length;
-    expect(() => review()).toThrow(`wait for implementer-8 task-impl ${receipt.id} to finish since`);
+    expect(() => review()).toThrow(`wait for worker task-impl ${receipt.id} to finish since`);
     expect(verbState.f.calls.filter(c => c.patch)).toHaveLength(before);
     expect(verbState.comments).toHaveLength(0);
     expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.projects.example.githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
@@ -50,7 +50,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   expect(verbState.f.state().decisions).toHaveLength(1);
   expect(verbState.comments).toHaveLength(1);
   expect(verbState.comments[0].body.split('\n')[0]).toBe(`Review: APPROVE @ ${data.candidateSha}`);
-  expect(decision).toMatchObject({ senderTag: 'REV-8' });
+  expect(decision).toMatchObject({ alias: 'reviewer-8' });
   expect(decision.requestId).toBe(verbState.f.state().decisions[0].id);
   verbState.f.pull.draft = false;
   verbState.f.issues.get(11)!.body = data.header('—');
@@ -190,4 +190,12 @@ it('preserves an explicit trusted-runtime checkout through worker publication', 
   const calls = vi.mocked(ownerTaskCheckout.bindTaskCheckout).mock.calls;
   expect(calls).toHaveLength(2);
   expect(calls.every(call => call[4] === '/worker')).toBe(true);
+});
+
+it('persists the configured role alias as the single assignment owner and output name', () => {
+  verbState.f.config.roles.reviewer.alias = 'rev';
+  const assigned = assign();
+  expect(assigned.alias).toBe('rev-8');
+  expect(verbState.f.state().decisionAssignments[0].owner).toBe('rev-8');
+  expect(assign().alias).toBe('rev-8');
 });

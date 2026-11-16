@@ -29,7 +29,7 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();
     expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'coordinator', 'owner']);
-    expect(quiet.messages.slice(0, 2).every(row => row.message.includes('automated, no agent, no LLM tokens] i247 · quotas'))).toBe(true);
+    expect(quiet.messages.slice(0, 2).every(row => row.message.includes('automation] i247 · quotas'))).toBe(true);
     expect(quiet.messages[2].message).toContain('i247 · owner-digest');
     expect(quiet.messages[2].message).toContain('board: open tasks=7');
     expect(quiet.messages.slice(0, 2).every(row => !row.message.includes('board:'))).toBe(true);

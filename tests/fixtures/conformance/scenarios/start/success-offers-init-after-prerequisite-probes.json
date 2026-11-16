@@ -1,0 +1,51 @@
+{
+  "verb": "start",
+  "kind": "success",
+  "name": "offers init after prerequisite probes",
+  "args": [
+    "--format",
+    "json"
+  ],
+  "processes": {
+    "node": [
+      {
+        "args": [
+          "--version"
+        ],
+        "stdout": "v22.13.0"
+      }
+    ],
+    "t3": [
+      {
+        "args": [
+          "--version"
+        ],
+        "stdout": "t3 fixture"
+      }
+    ],
+    "i247": [
+      {
+        "args": [
+          "--version"
+        ],
+        "stdout": "fixture-revision"
+      }
+    ]
+  },
+  "transport": [
+    {
+      "args": [
+        "auth",
+        "status"
+      ],
+      "stdout": "Authenticated fixture"
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "step": "config",
+      "next": "i247 init"
+    }
+  }
+}

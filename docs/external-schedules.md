@@ -9,7 +9,7 @@ Configure one trial first. Add this under `projects.<project>` in your config:
 ```yaml config=projects.example
 scheduling:
   command: [t3]
-  senderTag: '[i247 scheduler]'
+  alias: '[i247 scheduler · automation]'
   threads:
     supervisor: actual-supervisor-thread-id
     coordinator: actual-coordinator-thread-id
@@ -36,7 +36,7 @@ interval is the minimum between observations, not an internal timer.
 Run `i247 schedule run --config /absolute/factory.yaml --project example
 --dry-run --format json` first. Dry-run prints the intended queue messages and
 leaves observation/delivery state unchanged. Then run without `--dry-run`.
-The configurable `senderTag` prefixes each digest; its default is `[i247 scheduler]`.
+The configurable `alias` prefixes each digest; its default is `[i247 scheduler · automation]`.
 The message also names the project and schedule.
 `t3 thread send <thread> <message>` queues by default (no `--wait`); this sends to existing threads only; it never launches agents.
 
@@ -149,10 +149,10 @@ a channel selecting both events receives one message for that pass. Sensor
 
 `i247 notify --project example --role supervisor --session actual-thread-id
 --to owner --text 'Operator attention requested'` sends an explicit message with
-the configured role sender tag. The tag resolves active canonical assignments by
-trusted role/session, preserves cycle and replacement suffixes, and applies
-`senderNames`. Without a task alias, briefing and notifications share the same
-formatter fallback (`CRD-{N}` becomes `CRD`). No message payload supplies an alias.
+the configured role alias. The prefix resolves active canonical assignments by
+trusted role/session and uses the canonical assignment owner, or the configured role
+alias when no task is assigned. No message payload supplies an alias.
+
 The trusted startup role controls human contact:
 `human: none` (including an omitted rule) refuses before saving intent or sending;
 `human: inform` and `human: ask` permit this outbound notification.

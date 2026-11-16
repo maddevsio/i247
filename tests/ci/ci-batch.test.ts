@@ -9,6 +9,9 @@ import { prepareBatch } from '../../src/delivery/delivery-batch-candidate.js';
 import { actors } from '../fixtures/fixture.js';
 import * as fs from 'node:fs';
 
+import * as snapshots from '../fixtures/ci-evidence.js';
+import * as priorityRetries from '../../src/ci/ci-priority-retry.js';
+
 vi.mock('node:fs', async original => ({ ...await original<typeof fs>() }));
 
 async function preparedBatch(action: (context: ReturnType<typeof observeQueue>, batch: NonNullable<ReturnType<typeof prepareBatch>>, transport: ReturnType<typeof batchTransport>) => Promise<void>) {
@@ -20,8 +23,9 @@ async function preparedBatch(action: (context: ReturnType<typeof observeQueue>, 
   });
 }
 
-it.each(['success', 'unavailable'] as const)('reuses observed CI or retained uncertain intent without dispatching twice: %s', async status => {
+it.each(['success', 'unavailable'] as const)('reuses observed CI or retained intent with precedence disabled: %s', async status => {
   await preparedBatch(async (context, batch, transport) => {
+    context.project.ci.precedence = 'never';
     if (status === 'unavailable') {
       const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
       vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => ({ ...observe(config, request), status: 'no-run' }));
@@ -46,5 +50,27 @@ it.each(['workflow', 'repository', 'disk'])('refuses unavailable dispatch requir
     try { await expect(batchOwner.batchCi(context, batch)).rejects.toThrow(field === 'disk' ? 'disk full' : 'workflow is unavailable'); }
     finally { write.mockRestore(); }
     expect(transport.runs).toHaveLength(0);
+  });
+});
+
+it('drains the batch SHA retries when queued CI fails between observations', async () => {
+  await preparedBatch(async (context, batch, transport) => {
+    vi.useFakeTimers();
+    const evidence = snapshots.nativeCiEvidence();
+    const initial = snapshots.queuedCiEvidence();
+    vi.mocked(ci.ciSnapshot).mockReturnValueOnce(initial).mockReturnValue({ ...evidence, status: 'failure',
+      run: { ...evidence.run, status: 'completed', conclusion: 'failure' },
+      jobs: evidence.jobs.map(job => ({ ...job, status: 'completed', conclusion: 'failure' })) });
+    priorityRetries.recordDisplacedRun(context.config, context.projectId, batch.merge, 99);
+    transport.displaced.add(99);
+    const waiting = batchOwner.batchCi(context, batch);
+    expect(transport.retries).toEqual([]);
+    await vi.advanceTimersByTimeAsync(context.project.delivery.queue.ciPollIntervalMs);
+    expect(await waiting).toMatchObject({ status: 'failure' });
+    expect(batch.merge).not.toBe(batch.members[0].head);
+    const path = `${context.project.root}/${context.project.delivery.queue.stateDirectory}/${batch.merge}-99.ci-retry`;
+    expect(JSON.parse(fs.readFileSync(path, 'utf8')).phase).toBe('retry-uncertain');
+    expect((await batchOwner.batchCi(context, batch)).status).toBe('failure');
+    expect(transport.retries).toEqual([99]);
   });
 });
