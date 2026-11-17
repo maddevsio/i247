@@ -6,11 +6,22 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { observationAudience } from './thread-observation/subjects.js';
 import { builtinSensors } from './builtin-sensors.js';
 import { sensorProcess } from './sensor-process.js';
-import { sensorConfigSchema, type SensorConfig } from '../config/sensor-config.js';
+import { sensorConfigSchema, teamAdviceSettings, type SensorConfig } from '../config/sensor-config.js';
+import { evaluateTeamAdvice } from './team-advice.js';
 
 import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 
 const commandOutput = z.record(z.string(), z.json());
+type AdviceSnapshots = Omit<Parameters<typeof evaluateTeamAdvice>[0], 'config' | 'settings'>;
+type AdviceResult = ReturnType<typeof evaluateTeamAdvice>;
+
+/** Compose once from the caller's acquired cycle; absent snapshots never trigger retrieval. */
+export function augmentSenseReport<T extends object>(config: FactoryConfig, report: T, snapshots?: AdviceSnapshots, role?: string): T & { teamAdvice?: AdviceResult } {
+  const settings = teamAdviceSettings(config);
+  if (!settings || !snapshots) return report;
+  const result = evaluateTeamAdvice({ ...snapshots, config, settings });
+  return { ...report, teamAdvice: { ...result, advice: result.advice.filter(item => !role || item.role === role) } };
+}
 
 function commandData(command: string[], cwd: string) {
   const resolved = cliCommand(command);
@@ -28,8 +39,7 @@ function crossedThresholds(data: unknown, thresholds: SensorConfig['thresholds']
 }
 
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */
-export async function sense(config: FactoryConfig, project: string, sensor?: string, role?: string) {
-  if (!(config.id === project)) throw new VerbRefusal('Unknown project');
+async function observeSense(config: FactoryConfig, project: string, sensor?: string, role?: string) {
   const configured = config.sensors ?? {};
   const registry = { ...Object.fromEntries(Object.entries(builtinSensors).map(([id, builtin]) => [id, sensorConfigSchema.parse({ enabled: 'defaultEnabled' in builtin ? builtin.defaultEnabled : true })])), ...configured };
   if (sensor && !Object.hasOwn(registry, sensor)) throw new VerbRefusal(`Unknown sensor: ${sensor}`);
@@ -50,6 +60,30 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
     return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0 ? true : id === 'thread-observation' ? null : false, thresholds };
   }));
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
+}
+
+type AcquiredReport = Awaited<ReturnType<typeof observeSense>>;
+
+function forAudience(config: FactoryConfig, report: AcquiredReport, role?: string, selected?: string): AcquiredReport {
+  if (!role && !selected) return report;
+  const sensors = report.sensors.filter(sensor => (!selected || sensor.id === selected) && (!role || !sensor.audience.length || sensor.audience.includes(role))
+    && (sensor.id !== 'thread-observation' || !role || observationAudience(config, sensor.audience).includes(role)))
+    .map(sensor => {
+      if (sensor.id !== 'thread-observation' || sensor.status !== 'observed' || !role) return sensor;
+      const data = commandOutput.parse(threadObservationForAudience(sensor.data, role));
+      const thresholds = crossedThresholds(data, config.sensors?.[sensor.id]?.thresholds ?? []);
+      return { ...sensor, data, thresholds, actNow: thresholds.length ? true : null };
+    });
+  return { ...report, sensors };
+}
+
+/** A supplied cycle reuses both its report and owning facts; it never runs any collector. */
+export async function sense(config: FactoryConfig, project: string, sensor?: string, role?: string,
+  cycle?: { report: AcquiredReport; snapshots: AdviceSnapshots }) {
+  if (config.id !== project || cycle && cycle.report.project !== project) throw new VerbRefusal('Unknown project');
+  teamAdviceSettings(config);
+  const report = cycle ? forAudience(config, cycle.report, role, sensor) : await observeSense(config, project, sensor, role);
+  return augmentSenseReport(config, report, cycle?.snapshots, role);
 }
 
 export { renderSense } from './sense-render.js';
