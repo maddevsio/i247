@@ -13,7 +13,7 @@ for (const stage of ['initial', 'late'] as const) it.each(cases)(`${stage} batch
   const bad = stage === 'initial' ? 1 : 2;
   const peer = stage === 'initial' ? 2 : 3;
   const introduce = () => {
-    add(bad); add(peer);
+    add(bad); if (stage === 'initial') add(peer);
     if (scenario === 'stale-decision' || scenario === 'clean-base') {
       const head = 'f'.repeat(40);
       queueState.pulls.get(bad)!.head.sha = head;
@@ -21,7 +21,7 @@ for (const stage of ['initial', 'late'] as const) it.each(cases)(`${stage} batch
       queueState.cleanBaseMerge = scenario === 'clean-base';
     }
   };
-  if (stage === 'initial') introduce(); else add(1);
+  if (stage === 'initial') introduce(); else { add(1); add(peer); }
   let waiting: string | undefined;
   let readback = false;
   interceptBatchCi((value, request) => {
@@ -47,11 +47,11 @@ for (const stage of ['initial', 'late'] as const) it.each(cases)(`${stage} batch
     await vi.advanceTimersByTimeAsync(10);
     const result = await waiting;
     const rejected = scenario === 'failure' || scenario === 'stale-decision';
-    const expected = stage === 'initial' ? rejected ? [peer] : [bad, peer] : rejected ? [1, peer] : [1, bad, peer];
+    const expected = stage === 'initial' ? rejected ? [peer] : [bad, peer] : rejected ? [1, peer] : [1, peer, bad];
     expect(queueState.merged, JSON.stringify(result)).toEqual(expected);
     expect(result.delivered).toBe(expected.length);
     expect(result.entries.filter(entry => entry.status === 'skipped').map(entry => entry.pr)).toEqual(rejected ? [bad] : []);
     if (scenario === 'failure') expect(result.entries.find(entry => entry.pr === bad)!.next).toContain('failed CI for current head and base');
-    expect(transport.runs).toHaveLength(stage === 'initial' ? 1 : 2);
+    expect(transport.runs).toHaveLength(stage === 'initial' ? rejected ? 0 : 1 : rejected ? 1 : 2);
   });
 });

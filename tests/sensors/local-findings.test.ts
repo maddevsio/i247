@@ -1,3 +1,6 @@
+import { sense, renderSense } from '../../src/sensors/sense.js';
+import { compactDigest } from '../../src/notifications/compact-digest.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -53,9 +56,6 @@ it('does not report unobserved directory health as zero and refuses a foreign in
 });
 
 it('runs the registered sensor through sense, audience thresholds, text rendering and compact digests', async () => {
-  const { sense, renderSense } = await import('../../src/sensors/sense.js');
-  const { compactDigest } = await import('../../src/notifications/compact-digest.js');
-  const { sensorConfigSchema } = await import('../../src/config/sensor-config.js');
   vi.useFakeTimers(); vi.setSystemTime(base + 2 * day);
   const s = initializedInstallation();
   const values = { role: 'coordinator', session: 'actual' };
@@ -78,9 +78,6 @@ it('runs the registered sensor through sense, audience thresholds, text renderin
 });
 
 it('renders known empty inventory separately from unavailable counts and health without false zeroes', async () => {
-  const { sense, renderSense } = await import('../../src/sensors/sense.js');
-  const { compactDigest } = await import('../../src/notifications/compact-digest.js');
-  const { sensorConfigSchema } = await import('../../src/config/sensor-config.js');
   const s = stateInstallation();
   s.config.sensors = { 'local-findings': sensorConfigSchema.parse({ thresholds: [{ path: 'counts.unresolved', above: 0 }] }) };
   const missing = await sense(s.config, s.config.id, 'local-findings');
@@ -99,8 +96,6 @@ it('renders known empty inventory separately from unavailable counts and health 
 });
 
 it('signals observed state-health violations while preserving unknown entity counts in the digest', async () => {
-  const { sense, renderSense } = await import('../../src/sensors/sense.js');
-  const { sensorConfigSchema } = await import('../../src/config/sensor-config.js');
   const s = initializedInstallation(); s.config.state.maxAreaBytes = 1;
   s.config.sensors = { 'local-findings': sensorConfigSchema.parse({ thresholds: [{ path: 'health.violationCount', above: 0 }] }) };
   const report = await sense(s.config, s.config.id, 'local-findings');
@@ -108,4 +103,26 @@ it('signals observed state-health violations while preserving unknown entity cou
   expect(report.sensors[0].thresholds[0]).toMatchObject({ path: 'health.violationCount', value: expect.any(Number) });
   expect(renderSense(report)).toContain('counts unknown; health invalid');
   expect(renderSense(report)).toContain('act-now=yes');
+});
+
+it('collects and renders both real sensor cases together without a thread-runtime fallback or authority mutation', async () => {
+  const s = initializedInstallation(), before = s.store.read();
+  delete s.config.scheduling;
+  const audience = [s.config.topology.entrypoint];
+  s.config.sensors = {
+    'local-findings': sensorConfigSchema.parse({ audience }),
+    'thread-observation': sensorConfigSchema.parse({ audience }),
+  };
+  const local = await sense(s.config, s.config.id, 'local-findings', audience[0]);
+  const threads = await sense(s.config, s.config.id, 'thread-observation', audience[0]);
+  const report = { ...local, sensors: [...local.sensors, ...threads.sensors] };
+  expect(report.sensors.map(sensor => sensor.id)).toEqual(['local-findings', 'thread-observation']);
+  expect(report.sensors.every(sensor => sensor.status === 'observed')).toBe(true);
+  const text = renderSense(report), digest = compactDigest(report);
+  for (const rendered of [text, digest]) {
+    expect(rendered).toContain('local-findings: observed; unresolved=0 repeated=0 stale=0');
+    expect(rendered).toContain('thread-observation:');
+    expect(rendered).toContain('unknown');
+  }
+  expect(s.store.read()).toEqual(before);
 });

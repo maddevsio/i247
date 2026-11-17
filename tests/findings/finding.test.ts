@@ -1,3 +1,4 @@
+import { assertBudget } from '../fixtures/github-budget.js';
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
@@ -5,7 +6,8 @@ import { localRecords } from '../../src/findings/local-store.js';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { z } from 'zod';
-import { schemaDocument } from '../../src/cli/command-schema.js';
+import { commandSchema, schemaDocument } from '../../src/cli/command-schema.js';
+import { requestValues } from '../../src/cli/cli-request.js';
 
 const evidence = 'Observed lost work in the triggering live path';
 const outputSchema = z.fromJSONSchema(schemaDocument('finding').output);
@@ -28,7 +30,7 @@ function scenario() {
 }
 
 it('creates canonical entities, appends evidence and queries the same local findings without GitHub', () => {
-  const s = scenario(), before = s.store.read(), record = s.create();
+  const s = scenario(), before = s.store.read(), record = assertBudget('create local finding without GitHub', () => s.create());
   expect(record).toMatchObject({ kind: 'finding', status: 'open', title: 'Lost update', class: 'race' });
   expect(record.id).toMatch(/^F-/);
   const observation = s.run(['--operation', 'observe', '--text', 'Unclassified signal', '--finding-ids', record.id]);
@@ -107,4 +109,21 @@ it('accepts evidence files and human output and refuses contradictory inputs', (
     ['--class', 'invalid'], ['--class', ' '], ['extra'], ['--operation', 'create', '--class', 'race', '--text', evidence] ]) {
     expect(() => s.run(args)).toThrow();
   }
+});
+
+it('uses stable-ID status requests in flags and JSON and requires evidence before lifecycle writes', () => {
+  const s = scenario(), record = s.create();
+  const payload = { project: s.config.id, operation: 'status', id: record.id, status: 'fixing', text: evidence };
+  const trusted = { config: s.file, role: 'coordinator', session: 'actual-worker', format: 'json' };
+  expect(z.fromJSONSchema(schemaDocument('finding').input).safeParse(payload).success).toBe(true);
+  expect(commandSchema('finding').safeParse({ ...trusted, ...payload }).success).toBe(true);
+  const file = s.temp.path + '/status.json'; writeFileSync(file, JSON.stringify(payload));
+  expect(requestValues('finding', { ...trusted, input: file }, ['finding'])).toEqual(requestValues('finding', { ...trusted, ...payload }, ['finding']));
+  expect(() => s.run(['--operation', 'status', '--id', record.id, '--status', 'fixing'])).toThrow('requires evidence');
+  expect(localRecords(s.config).findings[0]).toEqual(record);
+  let output = '';
+  const startupFlags = Object.entries(trusted).flatMap(([key, value]) => [`--${key}`, value]);
+  runCli(['finding', ...startupFlags, '--input', file], text => { output += text; });
+  expect(JSON.parse(output)).toMatchObject({ id: record.id, status: 'fixing' });
+  expect(localRecords(s.config).findings[0].history.at(-1)).toMatchObject({ type: 'status', evidence, status: 'fixing' });
 });

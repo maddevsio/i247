@@ -152,6 +152,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `scheduling.threads`: `{}`
 - `sensors.*.audience`: `[]`
 - `sensors.*.enabled`: `true`
+- `sensors.*.threadObservation.workerRoles`: `[]`
 - `sensors.*.thresholds`: `[]`
 - `sensors.*.waitingMinutes`: `20`
 - `state`: `{}`
