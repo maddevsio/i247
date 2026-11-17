@@ -15,11 +15,13 @@ profiles:
   default:
     provider: codex
     model: gpt-6.1-sol
-    effort: high
+    effort: medium
+    options: { serviceTier: default }
   decision:
     provider: codex
     model: gpt-6.1-sol
     effort: medium
+    options: { serviceTier: default }
 
 roles:
   supervisor:
@@ -62,7 +64,7 @@ roles:
     language: en
     profile: default
     candidates:
-      - { provider: codex, model: gpt-6.1-sol, effort: high }
+      - { provider: codex, model: gpt-6.1-sol, effort: medium }
       - { provider: opencode, model: opencode-go/deepseek-v4.1-flash }
       - { provider: opencode, model: opencode-go/deepseek-v4-pro }
     permissions:
