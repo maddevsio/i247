@@ -66,6 +66,20 @@ it('signals at the age threshold and clamps future timestamps', () => {
   expect(sinkingSignal(state, limits, Date.parse(bodyTime) - 1000)!.ageHours).toBe(0);
   expect(sinkingSignal(state, limits, Date.parse(bodyTime) + 6 * 3600000)!.line).toContain('6.0h');
 });
+it('adds advice to the same detector facts while retaining total age after triage', () => {
+  const config = configuration(); const state = canonicalState();
+  const settings = readinessForIssue(config.githubReadiness!, 8);
+  recordTriage(config, actors.coordinator, { requestId: 'triaged', decision: 'keep', reason: 'Finish the remaining outcome' }, state, settings, after);
+  const policy = { ...limits, advice: { rules: [{ level: 1, metric: 'ageHours' as const, at: 6, action: 'Identify the remaining outcome.' }] } };
+  const snapshot = structuredClone(state);
+  const now = Date.parse(after) + 6 * 3600000;
+  expect(sinkingSignal(state, policy, now)).toMatchObject({ ageHours: 6, totalAgeHours: 8, since: after, ageBaseline: 'triage', advice: { level: 1 } });
+  expect(sinkingSignal(state, { ...policy, advice: { enabled: false } }, now)).toMatchObject({ ageHours: 6, totalAgeHours: 8, advice: null, line: expect.stringContaining('stalled') });
+  expect(sinkingSignal(state, policy, Date.parse(after))!.advice).toBeNull();
+  expect(state).toEqual(snapshot);
+  state.triage!.assignmentId = 'previous-assignment';
+  expect(sinkingSignal(state, policy, now)).toMatchObject({ ageHours: 8, totalAgeHours: 8, ageBaseline: 'assignment' });
+});
 it('records each triage action, resets every counter and allows the next crossing', () => {
   const config = configuration(); const settings = readinessForIssue(config.githubReadiness!, 8);
   for (const action of ['keep', 'split', 'restart', 'reprioritize'] as const) {
