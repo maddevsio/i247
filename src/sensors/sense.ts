@@ -1,3 +1,4 @@
+import { threadObservationForAudience } from './thread-observation/sensor.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
@@ -44,6 +45,7 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
       if (sensor) throw error;
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, status: error instanceof Error && 'killed' in error && error.killed ? 'pending/slow' : 'unavailable', actNow: null, thresholds: [] };
     }
+    if (id === 'thread-observation') data = commandOutput.parse(threadObservationForAudience(data, role));
     const thresholds = crossedThresholds(data, settings.thresholds);
     return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0 ? true : id === 'thread-observation' ? null : false, thresholds };
   }));

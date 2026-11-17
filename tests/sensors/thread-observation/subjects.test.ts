@@ -7,6 +7,7 @@ import { registerBinding, sessionBindingKey } from '../../../src/config/state/bi
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
 import { sense, renderSense } from '../../../src/sensors/sense.js';
 import { compactDigest } from '../../../src/notifications/compact-digest.js';
+import { threadObservationForAudience } from '../../../src/sensors/thread-observation/sensor.js';
 import { observationSubjects } from '../../../src/sensors/thread-observation/subjects.js';
 
 it('acquires actual task-instance metadata through configured executable, graph audience and digest', async () => {
@@ -57,4 +58,29 @@ it('reports missing or unreadable task-instance receipts without using global wo
   setup.store.initialize();
   writeFileSync(join(setup.config.state.directory!, 'state.json'), '{');
   expect(observationSubjects(setup.config)).toEqual([]);
+});
+
+it('selects opt-in worker task instances and shows actionable observations only to their actual parent', async () => {
+  const setup = stateInstallation(); renameRoles(setup.config, { coordinator: 'planner', supervisor: 'observer', implementer: 'builder' });
+  setup.store.initialize();
+  registerBinding(setup.config, 'planner', 'parent-thread', 'host receipt');
+  const key = sessionBindingKey('builder', 'worker-thread', 'task-42');
+  registerBinding(setup.config, key, 'worker-thread', 'host task receipt', {
+    kind: 'delegate', role: 'builder', parentRole: 'planner', parentThreadId: 'parent-thread', task: 'task-42' });
+  const cli = join(setup.temp.path, 'worker.cjs');
+  writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'waiting',
+pendingRequestCount:1,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`);
+  setup.config.scheduling = { command: [process.execPath, cli], threads: {}, schedules: {}, alias: '[test]' };
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['planner', 'observer'],
+    threadObservation: { workerRoles: ['builder', 'missing', 'observer'], freshnessMs: 10000, contextSourcePath: '/configured/source' } }) };
+  const read = async (role?: string) => (await sense(setup.config, setup.config.id, 'thread-observation', role)).sensors[0].data as unknown as { subjects: Array<{ key: string }> };
+  const parentView = await read('planner');
+  expect(parentView.subjects.some(subject => subject.key === key)).toBe(true);
+  const workerOnly = { ...parentView, subjects: parentView.subjects.filter(subject => subject.key === key) };
+  expect(threadObservationForAudience(workerOnly, 'observer')).toMatchObject({ subjects: [], brief: expect.stringContaining('no actionable') });
+  expect((await read('observer')).subjects.some(subject => subject.key === key)).toBe(false);
+  expect((await read()).subjects.some(subject => subject.key === key)).toBe(false);
+  writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'completed',
+pendingRequestCount:0,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`);
+  expect((await read('planner')).subjects.some(subject => subject.key === key)).toBe(false);
 });

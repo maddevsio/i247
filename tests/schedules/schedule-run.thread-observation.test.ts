@@ -1,0 +1,41 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, expect, it, vi } from 'vitest';
+import { stateInstallation } from '../fixtures/configuration/state-installation.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
+import { runSchedules } from '../../src/schedules/schedule-run.js';
+import { sense } from '../../src/sensors/sense.js';
+
+afterEach(() => vi.useRealTimers());
+
+it('retains bounded latest observations only in the existing scheduled writer, preserving dry-run and STOP', async () => {
+  const setup = stateInstallation(); setup.store.initialize();
+  setup.store.update((state, save) => { state!.recovery.hold = false; save(state!); });
+  const recipient = setup.config.topology.entrypoint, coordinator = setup.config.topology.coordinator;
+  const cli = join(setup.temp.path, 'metadata.cjs');
+  writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'completed',
+pendingRequestCount:0,blockedOnThreadWait:false,pendingBackgroundTasks:[]},messages:[]}));`);
+  setup.config.scheduling = { command: [process.execPath, cli], threads: { [coordinator]: 'observed', [recipient]: 'recipient' }, alias: '[test]',
+    schedules: { context: { audience: [recipient], sensors: ['thread-observation'], intervalSeconds: 1, condition: 'changed' } } };
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [recipient], threadObservation: { freshnessMs: 300000 } }) };
+  const path = join(setup.store.directory, 'thread-observation', 'latest.json');
+  vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
+  await sense(setup.config, setup.config.id, 'thread-observation', recipient);
+  expect(existsSync(path)).toBe(false);
+  await runSchedules(setup.config, setup.config.id, true);
+  expect(existsSync(path)).toBe(false);
+  const send = vi.fn();
+  await runSchedules(setup.config, setup.config.id, false, { driver: { send } });
+  const first = JSON.parse(readFileSync(path, 'utf8'));
+  expect(Object.keys(first.subjects)).toHaveLength(2);
+  vi.setSystemTime(new Date('2030-01-01T12:00:02Z'));
+  await runSchedules(setup.config, setup.config.id, false, { driver: { send } });
+  const second = JSON.parse(readFileSync(path, 'utf8'));
+  expect(Object.keys(second.subjects)).toHaveLength(2);
+  expect(second.expiresAt).toBeGreaterThan(first.expiresAt);
+  expect(send).toHaveBeenCalledTimes(1);
+  const original = readFileSync(path, 'utf8');
+  setup.store.update((state, save) => { state!.stop = { active: true, source: 'controlled OWNER stop' }; save(state!); });
+  expect(await runSchedules(setup.config, setup.config.id, false, { driver: { send } })).toMatchObject({ messages: [] });
+  expect(readFileSync(path, 'utf8')).toBe(original);
+});
