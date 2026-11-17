@@ -48,3 +48,12 @@ function describeField(field: Field, required: boolean): string {
   if (field.const !== undefined) descriptions.push(`Must equal ${JSON.stringify(field.const)}.`);
   return descriptions.join(' ') || (required ? 'Required configuration field.' : 'Optional configuration field.');
 }
+
+/** Dotted command paths follow the actual schema, including configured dictionaries. */
+export function knownConfigPath(key: string): boolean {
+  const parts = key.split('.');
+  return configReference().some(row => {
+    const schema = row.key.split('.');
+    return schema.length === parts.length && schema.every((part, index) => part === '*' || part === parts[index]);
+  });
+}

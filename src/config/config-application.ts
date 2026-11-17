@@ -1,42 +1,36 @@
+import { resolveBinding } from './state/bindings.js';
 import { resolvePolicies } from './policy-resolve.js';
 import { createHash } from 'node:crypto';
 import type { FactoryConfig } from './config.js';
 import { deliveryExecution } from './delivery-config.js';
-import { z } from 'zod';
 
-const deliveryProjectionSchema = z.strictObject({
-  strategy: z.enum(['serial', 'batch']).nullable(), mode: z.enum(['serial', 'batch']), batchMax: z.number().int().positive(),
-});
-const snapshotSchema = z.strictObject({ revision: z.string(), projection: deliveryProjectionSchema });
-export const applicationStateSchema = z.strictObject({
-  current: snapshotSchema.extend({ before: snapshotSchema.nullable(), recipient: z.strictObject({ role: z.string(), threadId: z.string().nullable() }), rule: z.string() }),
-  pending: z.array(z.strictObject({ role: z.string(), threadId: z.string().nullable() })),
-  latestConsumedRevision: z.string().nullable(),
-});
-export type ApplicationState = z.infer<typeof applicationStateSchema>;
+import type { ApplicationState } from './state/application-schema.js';
+export { applicationStateSchema } from './state/application-schema.js';
+export type { ApplicationState } from './state/application-schema.js';
 
 /** This allowlist contains no executable argv, credentials or arbitrary config values. */
-function deliveryProjection(config: FactoryConfig, project: string) {
-  const delivery = config.projects[project].delivery;
+function deliveryProjection(config: FactoryConfig) {
+
+  const delivery = config.delivery;
   const execution = deliveryExecution(delivery);
   const batchMax = delivery.freshness === 'head-contains-base' ? 1 : execution.batchMax;
   return { strategy: delivery.strategy ?? null, mode: (batchMax > 1 ? 'batch' : 'serial') as 'serial' | 'batch', batchMax };
 }
 
 /** Revision identities describe only safe delivery policy, never a full-config hash. */
-export function applicationSnapshot(config: FactoryConfig, project: string) {
-  const projection = deliveryProjection(config, project);
+export function applicationSnapshot(config: FactoryConfig) {
+  const projection = deliveryProjection(config);
   return { revision: createHash('sha256').update(JSON.stringify(projection)).digest('hex'), projection };
 }
 
-export function reconcileApplication(config: FactoryConfig, project: string, previous?: ApplicationState): ApplicationState {
-  const snapshot = applicationSnapshot(config, project);
+export function reconcileApplication(config: FactoryConfig, previous?: ApplicationState): ApplicationState {
+  const snapshot = applicationSnapshot(config);
   const role = config.topology.coordinator;
-  const threadId = config.projects[project].scheduling?.threads[role] ?? null;
+  const threadId = resolveBinding(config, role).threadId ?? null;
   const recipient = { role, threadId };
   const ruleConfig = structuredClone(config);
-  ruleConfig.projects[project].delivery = { ...config.projects[project].delivery, strategy: snapshot.projection.mode };
-  const rule = resolvePolicies(ruleConfig, project, { role, verb: 'deliver-queue', point: 'turn' }).find(line => line.startsWith('delivery-batching:')) ?? '';
+  ruleConfig.delivery = { ...config.delivery, strategy: snapshot.projection.mode };
+  const rule = resolvePolicies(ruleConfig, { role, verb: 'deliver-queue', point: 'turn' }).find(line => line.startsWith('delivery-batching:')) ?? '';
   if (previous?.current.revision === snapshot.revision) {
     const changedRoute = JSON.stringify(previous.current.recipient) !== JSON.stringify(recipient);
     return { ...previous, current: { ...previous.current, recipient, rule }, pending: changedRoute || previous.pending.length ? [recipient] : [] };

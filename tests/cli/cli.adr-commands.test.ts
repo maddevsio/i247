@@ -14,9 +14,9 @@ function fixture() {
   const root = adrDirectory();
   fs.writeFileSync(join(root, 'template.md'), fs.readFileSync('docs/adr/template.md', 'utf8'));
   const config = configuration();
-  config.projects.example.root = root;
-  config.projects.example.context = {};
-  config.projects.example.decisions = '.';
+  config.root = root;
+  config.context = {};
+  config.decisions = '.';
   fs.writeFileSync(join(root, 'config.yaml'), stringify(config));
   validateAdrCatalog(root);
   const call = (...args: string[]) => {
@@ -90,7 +90,7 @@ it('renders empty lists and normalizes multiline metadata to one text row only',
 
 it('matches only active vocabulary areas and exposes only ids and titles', () => {
   const { root, config } = fixture();
-  const project = config.projects.example;
+  const project = config;
   saveAdr(root, adrRecord({ id: 'next-fixture', tags: ['cli'] }));
   saveAdr(root, adrRecord({ status: 'deprecated' }), 'archived');
   expect(matchedAdrs(project, ['area:cli'])).toEqual([{ id: 'next-fixture', title: 'Fixture decision' }]);

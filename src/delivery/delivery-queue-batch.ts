@@ -20,7 +20,7 @@ function reasonOf(error: unknown) {
 function skipped(context: QueueContext, entries: Entries, item: QueueCandidate, error: unknown) {
   if (error instanceof GithubRateLimit) throw error;
   const next = reasonOf(error);
-  deliveryStep(context.config, context.projectId, { pr: item.pr, issue: item.issue, sha: item.sha, step: 'dropped', reason: next });
+  deliveryStep(context.config, { pr: item.pr, issue: item.issue, sha: item.sha, step: 'dropped', reason: next });
   entries.push({ issue: item.issue, pr: item.pr, status: 'skipped', next });
 }
 
@@ -30,7 +30,7 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
   let replacement: BatchCandidate | undefined;
   for (let offset = 0; offset < items.length; offset += size) {
     const selected = items.slice(offset, offset + size);
-    for (const item of selected) deliveryStep(context.config, context.projectId, { pr: item.pr, issue: item.issue, sha: item.sha, step: 'start' });
+    for (const item of selected) deliveryStep(context.config, { pr: item.pr, issue: item.issue, sha: item.sha, step: 'start' });
 
     const recovery: QueueCandidate[] = [];
     const batch = replacement ?? prepareBatch(context, selected, (item, error) => {
@@ -40,9 +40,9 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
     replacement = undefined;
     await serial(recovery);
     if (!batch) continue;
-    deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge,
+    deliveryStep(context.config, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge,
       step: 'batch-composed', members: batch.members.map(member => member.pr) });
-    if (replaced) carryDisplacedRuns(context.config, context.projectId, replaced, batch.merge);
+    if (replaced) carryDisplacedRuns(context.config, replaced, batch.merge);
     replaced = undefined;
     let published = false;
     try {
@@ -51,13 +51,13 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
         publishBatch(context, batch); published = true;
         const ci = await observeWithRetry(
           () => batchCi(context, batch, snapshot => admission.expandQueuedBatch(context, batch, items, entries, size, snapshot, (item, error) => skipped(context, entries, item, error)),
-            run => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'candidate-dispatched', run: run.id })),
+            run => deliveryStep(context.config, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'candidate-dispatched', run: run.id })),
           last => ciSnapshotCi(context, batch, last?.run?.id),
           value => value.status === 'unavailable' && value.reason !== 'wait_timeout', value => value.reason,
-          reason => deliveryStep(context.config, context.projectId, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'retry', reason }),
+          reason => deliveryStep(context.config, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'retry', reason }),
           Date.now() + context.project.delivery.queue.ciWaitTimeoutMs);
         if (ci.status === 'success' || ci.status === 'failure') for (const member of batch.members) {
-          deliveryStep(context.config, context.projectId, { pr: member.pr, issue: member.issue, sha: member.head,
+          deliveryStep(context.config, { pr: member.pr, issue: member.issue, sha: member.head,
             step: ci.status === 'success' ? 'candidate-green' : 'candidate-red', reason: ci.reason, run: ci.run?.id });
         }
         if (ci.status === 'failure') { await serial(batch.members); removeBatch(context, batch); return; }
@@ -101,7 +101,7 @@ async function mergeBatch(context: QueueContext, batch: BatchCandidate, ci: Awai
       },
     });
     delivered.add(member.pr);
-    deliveryStep(context.config, context.projectId, { pr: member.pr, issue: member.issue, sha: member.head, step: 'merged' });
+    deliveryStep(context.config, { pr: member.pr, issue: member.issue, sha: member.head, step: 'merged' });
     entries.push({ issue: member.issue, pr: member.pr, status: 'delivered', next: result.next });
     if (result.verification?.warning) throw new VerbRefusal(result.verification.warning);
     base = nextBatchBase(context, member);

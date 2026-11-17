@@ -33,11 +33,12 @@ function makeSchema(entry: typeof metadata[number]) {
     }
     if (token.includes(']')) optional = false;
   }
+  if (shape.project) shape.project = z.string().min(1).optional();
   shape.config = z.string().min(1).optional();
   shape.quiet = z.boolean().optional();
   shape.format = fieldSchema('format', entry.name).optional();
   if (['task-start', 'task-impl', 'review', 'decide', 'task-cleanup'].includes(entry.name)) shape.checkout = z.string().min(1).optional();
-  if (entry.name === 'config') shape.command = z.enum(['show', 'set', 'unset', 'apply', 'reference', 'check', 'labels']);
+  if (entry.name === 'config') shape.command = z.enum(['show', 'status', 'set', 'unset', 'apply', 'reference', 'check', 'labels']);
   if (entry.name === 'adr') {
     shape.command = z.enum(['list', 'show', 'new', 'supersede', 'check']);
     shape.id = z.string().regex(/^[0-9]{4}$/).optional();

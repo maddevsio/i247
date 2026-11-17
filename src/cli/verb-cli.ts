@@ -1,3 +1,4 @@
+import { recordStartedSession } from '../task/session-binding.js';
 import { deliverWithCi } from '../task/task-delivery-ci.js';
 import { progressQuiet } from '../platform/command-progress.js';
 import { checkoutCommands } from '../task/task-checkout.js';
@@ -10,9 +11,14 @@ export function runVerbCommand(command: string, values: Record<string, string | 
   const input = meaningInput(command, values, positionals);
   const config = loadConfig(values.config!);
   const actor = { role: values.role!, sessionId: values.session! };
-  const output = (result: ReturnType<typeof runTaskVerb>) => write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
-  const project = config.projects[values.project!];
-  if (command === 'deliver' && project && project.delivery?.freshness !== 'head-contains-base') return deliverWithCi(config, actor, input).then(output);
+  const output = (result: ReturnType<typeof runTaskVerb>) => {
+    if (command === 'task-start' && result.requestId) {
+      try { recordStartedSession(config, actor, values.issue!, result.requestId); }
+      catch { process.stderr.write('Session registry unavailable; assignment publication succeeded. Observe state status and explicitly register the actual session.\n'); }
+    }
+    write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
+  };
+  if (command === 'deliver' && config.delivery.freshness !== 'head-contains-base') return deliverWithCi(config, actor, input).then(output);
   output(runTaskVerb(config, actor, input, message => { if (!progressQuiet()) process.stderr.write(message); }, undefined, values.checkout));
 }
 

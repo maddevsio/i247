@@ -9,7 +9,7 @@ import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
 it('tests three ordered merges with one candidate CI and records run and position per PR', async () => {
   const transport = batchTransport();
   add(1); add(2); add(3);
-  queueState.config.projects.example.delivery = { ...queueState.config.projects.example.delivery, freshness: 'merge-result' };
+  queueState.config.delivery = { ...queueState.config.delivery, freshness: 'merge-result' };
   await withQueueRoot(async () => {
     const result = await run();
     expect(result.entries).toEqual(expect.arrayContaining([expect.objectContaining({ status: 'delivered' })]));
@@ -60,7 +60,7 @@ it.each(['head', 'closed', 'decision', 'base'])('rechecks every member after CI 
 
 it('keeps max 1 on the existing serial path and bounds batches to the configured size', async () => {
   const transport = batchTransport(); add(1); add(2);
-  queueState.config.projects.example.delivery!.batch!.max = 1;
+  queueState.config.delivery!.batch!.max = 1;
   await withQueueRoot(async () => {
     expect((await run()).delivered).toBe(2);
     expect(transport.runs).toHaveLength(0);
@@ -150,7 +150,7 @@ it('logs batch members, dispatch, green and per-member merges', async () => {
   batchTransport(); add(1); add(2);
   await withQueueRoot(async () => {
     expect((await run()).delivered).toBe(2);
-    const steps = deliverySteps(queueState.config, 'example');
+    const steps = deliverySteps(queueState.config);
     expect(steps.find(step => step.step === 'batch-composed')).toMatchObject({ pr: 1, issue: 1, members: [1, 2], sha: expect.any(String) });
     expect(steps.filter(step => step.step === 'candidate-dispatched')).toHaveLength(1);
     expect(steps.filter(step => step.step === 'candidate-green').map(step => step.pr)).toEqual([1, 2]);
@@ -160,8 +160,8 @@ it('logs batch members, dispatch, green and per-member merges', async () => {
 
 it('keeps a jobless batch unresolved without replaying the original dispatch', async () => {
   const transport = batchTransport(); add(1); add(2);
-  queueState.config.projects.example.delivery.queue.ciWaitTimeoutMs = 50;
-  queueState.config.projects.example.delivery.queue.ciPollIntervalMs = 1;
+  queueState.config.delivery.queue.ciWaitTimeoutMs = 50;
+  queueState.config.delivery.queue.ciPollIntervalMs = 1;
   const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
   vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
     const value = observe(config, request);
@@ -171,12 +171,12 @@ it('keeps a jobless batch unresolved without replaying the original dispatch', a
     const result = await runWithTimers(() => run());
     expect(result).toMatchObject({ delivered: 0, skipped: 2 });
     expect(transport.runs).toHaveLength(1);
-    expect(fs.readdirSync(`${queueState.config.projects.example.root}/.state/delivery-queue`).some(name => name.endsWith('.batch-dispatch'))).toBe(true);
-    const steps = deliverySteps(queueState.config, 'example').map(step => step.step);
+    expect(fs.readdirSync(`${queueState.config.root}/.state/delivery-queue`).some(name => name.endsWith('.batch-dispatch'))).toBe(true);
+    const steps = deliverySteps(queueState.config).map(step => step.step);
     expect(steps).toEqual(expect.arrayContaining(['batch-composed', 'candidate-dispatched', 'dropped']));
     expect(steps).not.toContain('candidate-red');
     expect(steps).not.toContain('retry');
-    expect(deliverySteps(queueState.config, 'example').find(step => step.step === 'dropped')!.reason).toContain('original dispatch receipt');
+    expect(deliverySteps(queueState.config).find(step => step.step === 'dropped')!.reason).toContain('original dispatch receipt');
   });
 });
 
@@ -191,7 +191,7 @@ it('re-reads an unavailable batch observation without inventing a run identity',
   await withQueueRoot(async () => {
     expect(await runWithTimers(() => run())).toMatchObject({ delivered: 0, skipped: 2 });
     expect(transport.runs).toHaveLength(1);
-    const steps = deliverySteps(queueState.config, 'example').map(step => step.step);
+    const steps = deliverySteps(queueState.config).map(step => step.step);
     expect(steps).toContain('retry'); expect(steps).not.toContain('candidate-red');
   });
 });

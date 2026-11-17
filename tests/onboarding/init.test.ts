@@ -33,9 +33,9 @@ it('renders the standard topology with detected facts and valid root-relative co
     const config = parseConfig(parse(result.text), directory.path);
     expect(result.id).toBe('project');
     expect(result.text).toContain('default branch: trunk; source language: TypeScript');
-    expect(config.projects.project.githubReadiness).toMatchObject({ repository: 'team/project', bodyWriter: 'publisher', requiredChecks: ['check', 'Lint'] });
-    expect(config.projects.project.scheduling?.threads).toEqual({});
-    expect(config.projects.project.deliveryAuthority).toBeUndefined();
+    expect(config.githubReadiness).toMatchObject({ repository: 'team/project', bodyWriter: 'publisher', requiredChecks: ['check', 'Lint'] });
+    expect(config.scheduling?.threads).toEqual({});
+    expect(config.deliveryAuthority).toBeUndefined();
     expect(config.roles.implementer.context).toBeUndefined();
     expect(config.topology.coordinator).toBe('coordinator');
   } finally { directory.remove(); }
@@ -47,7 +47,7 @@ it('supports explicit project ids, absent readme/language and the first discover
     vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'team/1.App', defaultBranchRef: { name: 'main' }, primaryLanguage: null }));
     expect(renderInitialConfig(directory.path).id).toBe('project-app');
     expect(renderInitialConfig(directory.path, 'custom').id).toBe('custom');
-    expect(parse(renderInitialConfig(directory.path).text).projects.project.context).toEqual({});
+    expect(parse(renderInitialConfig(directory.path).text).context).toEqual({});
   } finally { directory.remove(); }
 });
 
@@ -67,7 +67,7 @@ it('uses explicit check defaults when CI still needs bootstrapping', () => {
     const original = vi.mocked(probe).getMockImplementation()!;
     for (const workflows of [[], [{ path: '.github/workflows/absent.yml' }]]) {
       vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[1]?.includes('actions/workflows') ? JSON.stringify({ workflows }) : original(cmd, args, cwd));
-      expect(parse(renderInitialConfig(directory.path).text).projects.project.githubReadiness.requiredChecks.length).toBeGreaterThan(0);
+      expect(parse(renderInitialConfig(directory.path).text).githubReadiness.requiredChecks.length).toBeGreaterThan(0);
     }
   } finally { directory.remove(); }
 });

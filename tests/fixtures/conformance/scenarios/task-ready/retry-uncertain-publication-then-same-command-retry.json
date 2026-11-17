@@ -17,7 +17,7 @@
     "json"
   ],
   "files": {
-    "$fixture": "4891e5392916c47d"
+    "$fixture": "b1a9f2d4058a012b"
   },
   "transport": [
     {
@@ -28,7 +28,7 @@
       "input": "",
       "stdout": {
         "number": 8,
-        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "body": "## Problem / goal\nDone (Depends on: —)\n\n## In scope\nDone (Depends on: —)\n\n## Out of scope\nDone (Depends on: —)\n\n## Acceptance criteria\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review",
         "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
         "title": "Task 8",
         "updated_at": "2026-11-10T20:00:00Z",
@@ -50,7 +50,7 @@
       "input": "",
       "stdout": {
         "number": 8,
-        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "body": "## Problem / goal\nDone (Depends on: —)\n\n## In scope\nDone (Depends on: —)\n\n## Out of scope\nDone (Depends on: —)\n\n## Acceptance criteria\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review",
         "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
         "title": "Task 8",
         "updated_at": "2026-11-10T20:00:00Z",
@@ -75,7 +75,7 @@
       "input": "",
       "stdout": {
         "number": 8,
-        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "body": "## Problem / goal\nDone (Depends on: —)\n\n## In scope\nDone (Depends on: —)\n\n## Out of scope\nDone (Depends on: —)\n\n## Acceptance criteria\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review",
         "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
         "title": "Task 8",
         "updated_at": "2026-11-10T20:00:00Z",
@@ -111,7 +111,7 @@
       "input": "",
       "stdout": {
         "number": 8,
-        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "body": "## Problem / goal\nDone (Depends on: —)\n\n## In scope\nDone (Depends on: —)\n\n## Out of scope\nDone (Depends on: —)\n\n## Acceptance criteria\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review",
         "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
         "title": "Task 8",
         "updated_at": "2026-11-10T20:00:00Z",
@@ -136,7 +136,7 @@
       "input": "",
       "stdout": {
         "number": 8,
-        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "body": "## Problem / goal\nDone (Depends on: —)\n\n## In scope\nDone (Depends on: —)\n\n## Out of scope\nDone (Depends on: —)\n\n## Acceptance criteria\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review",
         "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
         "title": "Task 8",
         "updated_at": "2026-11-10T20:00:00Z",
@@ -164,7 +164,7 @@
       "input": "",
       "stdout": {
         "number": 8,
-        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "body": "## Problem / goal\nDone (Depends on: —)\n\n## In scope\nDone (Depends on: —)\n\n## Out of scope\nDone (Depends on: —)\n\n## Acceptance criteria\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review",
         "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
         "title": "Task 8",
         "updated_at": "2026-11-10T20:00:00Z",
@@ -189,7 +189,7 @@
       "input": "",
       "stdout": {
         "number": 8,
-        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "body": "## Problem / goal\nDone (Depends on: —)\n\n## In scope\nDone (Depends on: —)\n\n## Out of scope\nDone (Depends on: —)\n\n## Acceptance criteria\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review",
         "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
         "title": "Task 8",
         "updated_at": "2026-11-10T20:00:00Z",
@@ -226,7 +226,7 @@
       "input": "",
       "stdout": {
         "number": 8,
-        "body": "## Problem / goal\nDone (Depends on: \u2014)\n\n## In scope\nDone (Depends on: \u2014)\n\n## Out of scope\nDone (Depends on: \u2014)\n\n## Acceptance criteria\n- [ ] **AC-01** \u2014 make check and CI check green on the head SHA; independent review",
+        "body": "## Problem / goal\nDone (Depends on: —)\n\n## In scope\nDone (Depends on: —)\n\n## Out of scope\nDone (Depends on: —)\n\n## Acceptance criteria\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review",
         "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
         "title": "Task 8",
         "updated_at": "2026-11-10T20:00:00Z",

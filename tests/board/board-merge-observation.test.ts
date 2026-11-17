@@ -7,7 +7,7 @@ import * as graphql from '../../src/github/github-graphql.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 
 function scenario() {
-  const settings = configuration().projects.example.githubReadiness!;
+  const settings = configuration().githubReadiness!;
   const native = nativeCiEvidence(), merge = 'c'.repeat(40);
   const run = { ...native.run!, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base) as string | undefined };
   const jobs = native.jobs.map(job => ({ ...job, steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, head, base, false)}`, status: 'completed', conclusion: 'success' }] }));

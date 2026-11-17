@@ -1,3 +1,4 @@
+import { acceptConfiguration } from '../config/state/config-adoption.js';
 import type { FactoryConfig } from '../config/config.js';
 import { scheduleRunner } from './schedule-run.js';
 
@@ -10,6 +11,7 @@ export async function loopSchedules(config: FactoryConfig, project: string, repo
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   try {
+    if (!dryRun) acceptConfiguration(config, 'schedule-loop');
     while (!stopped) {
       const started = Date.now();
       let failed = false;

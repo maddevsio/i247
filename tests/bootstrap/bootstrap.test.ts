@@ -14,7 +14,7 @@ it('shows configured artifact language to every role in JSON and text, and route
   delete config.roles.coordinator;
   config.topology.coordinator = 'dispatcher';
   for (const language of ['en', 'ru']) {
-    config.projects.example.language = language;
+    config.language = language;
     for (const role of Object.keys(config.roles)) {
       const source = startupContext(config, role, 'example');
       const context = JSON.parse(source);
@@ -59,7 +59,7 @@ it('gives the coordinator a concrete queue discovery command and the native five
   expect(context.next).toContain("'i247' board");
   expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
   expect(JSON.parse(startupContext(config, 'implementer', 'example')).queue).toBeNull();
-  delete config.projects.example.githubReadiness;
+  delete config.githubReadiness;
   expect(JSON.parse(startupContext(config, 'coordinator', 'example')).queue).toBeNull();
 });
 
@@ -81,8 +81,8 @@ it('publishes supported role commands and scoped authority without ghost endpoin
   expect(coordinator.coordinationPolicy.events.join(' ')).not.toContain('production.overview');
   expect(coordinator.profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
   expect(JSON.parse(startupContext(config, 'implementer', 'example')).profile.provider).toBe('codex');
-  delete config.projects.example.deliveryAuthority;
-  delete config.projects.example.githubReadiness;
+  delete config.deliveryAuthority;
+  delete config.githubReadiness;
   expect(JSON.parse(startupContext(config, 'reviewer', 'example'))).toMatchObject({deliveryAuthority:{kind:'user'},prReadiness:null,coordinationPolicy:null});
   config.capacitySource={command:['capacity'],cwd:'/tmp',cacheFile:'/tmp/capacity'};
   expect(JSON.parse(startupContext(config,'coordinator','example')).capacity.source).toBe('command');
@@ -101,8 +101,8 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
   expect(commandHelp(config,'reviewer','pr-status','example','i247.yaml').schema).toHaveProperty('input');
   const inventoryHelp = commandHelp(config, 'reviewer', 'github-inventory', 'example', 'i247.yaml');
   expect(inventoryHelp.command).toBe("i247 github-inventory --config 'i247.yaml' --input request.json");
-  config.projects.example.context.product='я'.repeat(10000);
-  expect(JSON.parse(startupContext(config,'reviewer','example')).project.context.product).toBe(config.projects.example.context.product);
+  config.context.product='я'.repeat(10000);
+  expect(JSON.parse(startupContext(config,'reviewer','example')).project.context.product).toBe(config.context.product);
   expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');
   expect(()=>authorize(config,{role:'coordinator',sessionId:' '},'github.update')).toThrow('Forbidden');
   expect(()=>authorize(config,actors.reviewer,'github.update')).toThrow('Forbidden');
@@ -113,9 +113,9 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
 
 it('briefs example and notetaker implementers on one project-neutral local and exact-SHA CI check', () => {
   const config = configuration();
-  config.projects.notetaker = { ...config.projects.example, root: '/projects/notetaker' };
+  Object.assign(config, { ...config, root: '/projects/notetaker' });
   for (const project of ['example', 'notetaker']) {
-    const source = startupContext(config, 'implementer', project);
+    const source = startupContext({ ...config, id: project }, 'implementer', project);
     const context = JSON.parse(source);
     expect(context.validation.local).toBe('Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.');
     expect(context.validation.failure).toBe('Read ci-status brief, fix, run make check in the project root and push.');
@@ -167,7 +167,7 @@ it.each(['factory', 'two-target'])('configures an independent supervisor profile
   const config = loadConfig(name === 'factory' ? 'tests/fixtures/factory.yaml' : targetExample);
   expect(config.roles.supervisor.profile).toBe('supervisor');
   expect(config.profiles.supervisor).toEqual({ provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
-  const project = Object.keys(config.projects)[0];
+  const project = [config.id][0];
   const source = startupContext(config, 'supervisor', project);
   const context = JSON.parse(source);
   const commands = context.commands.map((c: { command: string }) => c.command);

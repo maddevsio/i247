@@ -28,7 +28,7 @@ export type Status = 'no-run' | 'pending' | 'success' | 'failure' | 'cancelled' 
 export type CiRun = z.infer<typeof runSchema>;
 export type CiJob = z.infer<typeof jobSchema>;
 export type CiInput = z.infer<typeof requestSchema>;
-export type CiConfig = { localCheck?: 'quick' | 'full'; delivery?: { freshness: 'merge-result' | 'head-contains-base' };  ciSource?: NonNullable<FactoryConfig['projects'][string]['githubReadiness']>['ciSource'] } & { requiredChecks?: string[] } & Partial<Pick<FactoryConfig, 'projects'>>;
+export type CiConfig = { localCheck?: 'quick' | 'full'; delivery?: { freshness: 'merge-result' | 'head-contains-base' };  ciSource?: NonNullable<FactoryConfig['githubReadiness']>['ciSource'] } & { requiredChecks?: string[] } & Partial<Pick<FactoryConfig, 'id' | 'githubReadiness' | 'ci' | 'policy'>>;
 export type CiRequest = { allowPreviousBase?: boolean; merge?: { merge: string; base: string }; sha?: string; run?: string; mode?: string; pr?: string; project?: string };
 
 export function ciEvidence(config: CiConfig, request: CiRequest, input: CiInput) {
@@ -54,11 +54,11 @@ export function ciResult(evidence: CiEvidence, status: Status, reason: string) {
 }
 
 export function selectedReadiness(config: CiConfig, request: CiRequest) {
-  if (request.project !== undefined && (!request.project || !config.projects || !Object.hasOwn(config.projects, request.project))) throw new Error('Unknown project');
-  return  request.project === undefined ? config : config.projects![request.project].githubReadiness;
+  if (request.project !== undefined && (!request.project || !(config.id === request.project))) throw new Error('Unknown project');
+  return  request.project === undefined ? config : config.githubReadiness;
 }
 
 function localCheck(config: CiConfig, request: CiRequest) {
-  const setting = request.project === undefined ? config.localCheck : config.projects![request.project].ci.localCheck;
+  const setting = request.project === undefined ? config.localCheck : config.ci!.localCheck;
   return setting === 'quick' ? 'quick' : 'check';
 }

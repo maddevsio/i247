@@ -68,7 +68,7 @@ it('recovers uncertain canonical writes after another age crossing with the same
 });
 
 it('projects exactly one status signal without adding transport reads and suppresses closed tasks', () => {
-  const settings = verbState.f.config.projects.example.githubReadiness!;
+  const settings = verbState.f.config.githubReadiness!;
   const now = Date.parse(data.canonicalState().assignment!.at);
   const before = verbState.f.calls.length;
   const quiet = projectTaskStatus(settings, 8, now);

@@ -24,7 +24,7 @@ it('renders compact text and Markdown without configuration, store reads, or raw
   expect(run('--format', 'markdown')).toBe(md);
   expect(run('--format', 'brief')).toBe(text);
   expect(text).toContain('Key\tType\tDefault\tOperational\tDescription');
-  expect(text).toContain('projects.*.ci.runners\tinteger\t1\tyes\tAvailable CI runner count.');
+  expect(text).toContain('ci.runners\tinteger\t1\tyes\tAvailable CI runner count.');
   expect(md).toContain('| Key | Type | Default | Operational | Description |');
   expect(md).toContain('string \\| object');
   expect(md).toContain('[Example: examples/factory.yaml](https://github.com/maddevsio/i247/blob/main/examples/factory.yaml)');

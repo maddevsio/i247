@@ -9,6 +9,7 @@ const targets = twoTargetConfigFile();
 afterAll(() => targets.remove());
 
 export const targetExample = targets.path;
+export const targetConfigs = targets.paths;
 
 export function handoffTransport() {
   const temp = temporaryDirectory('handoff-gh-');

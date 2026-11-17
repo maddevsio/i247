@@ -5,7 +5,7 @@ export function renameRoles(config: FactoryConfig) {
   const names: Record<string, string> = { supervisor: 'steward', coordinator: 'dispatcher', implementer: 'builder', reviewer: 'auditor', acceptor: 'validator' };
   config.roles = Object.fromEntries(Object.entries(config.roles).map(([name, value]) => [names[name], value]));
   config.topology = { coordinator: names[config.topology.coordinator] };
-  for (const project of Object.values(config.projects)) {
+  for (const project of [config]) {
     const settings = project.githubReadiness!;
     if (settings.decisionRoles) settings.decisionRoles = { review: settings.decisionRoles.review.map(name => names[name]), acceptance: settings.decisionRoles.acceptance.map(name => names[name]) };
     for (const policy of Object.values(settings.decisions ?? {})) policy.roles = policy.roles.map(name => names[name]);

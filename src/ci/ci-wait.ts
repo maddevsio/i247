@@ -10,7 +10,7 @@ export async function waitForCi(
   progress: (message: string) => void,
   options: { discover?: boolean; ignoreRun?: number; initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number; onStarted?: () => void; onRun?: (run: NonNullable<ReturnType<typeof ciSnapshot>['run']>) => void; untilStarted?: boolean; whileQueued?: (snapshot: ReturnType<typeof ciSnapshot>) => Promise<void> } = {},
 ) {
-  const policy = request.project === undefined ? config.policy ?? defaultPolicy : config.projects![request.project].policy;
+  const policy = config.policy ?? defaultPolicy;
   const deadline = Date.now() + (options.timeoutMs ?? policy.ciWaitTimeoutMs);
   let interval = options.intervalMs ?? policy.ciWaitInitialMs;
   const observe = (snapshot: ReturnType<typeof ciSnapshot>) => snapshot.run?.id === options.ignoreRun && options.ignoreRun !== undefined

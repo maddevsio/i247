@@ -10,7 +10,7 @@ it('accepts CLI selectors and renders text and JSON through the registered comma
   const directory = temporaryDirectory('sense-cli-');
   const path = directory.path + '/factory.json';
   const config = configuration();
-  config.projects.example.sensors = { custom: { enabled: true, waitingMinutes: 20, audience: [], thresholds: [], command: [process.execPath, '-e', 'console.log("{\\"value\\":2}")'] } };
+  config.sensors = { custom: { enabled: true, waitingMinutes: 20, audience: [], thresholds: [], command: [process.execPath, '-e', 'console.log("{\\"value\\":2}")'] } };
   files.writeFileSync(path, JSON.stringify(config));
   try {
     for (const format of ['text', 'json']) {
@@ -27,24 +27,24 @@ it('shows crossings on board and briefing without showing uncrossed readings', a
   const boardOwner = await import('../../src/board/board.js');
   const { showBoard, showBriefing } = await import('../../src/cli/cli-read.js');
   const config = configuration();
-  config.projects.example.sensors = { board: { enabled: true, waitingMinutes: 20, audience: [], thresholds: [{ path: 'tasks', above: 0 }] } };
+  config.sensors = { board: { enabled: true, waitingMinutes: 20, audience: [], thresholds: [{ path: 'tasks', above: 0 }] } };
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ project: 'example', repository: 'fixture/repo', openPrs: 0, tasks: [], actionable: [], findings: [] } as never);
   try {
     const write = vi.fn();
     await showBoard(input.cliInput(['board', '--config', 'fixture', '--project', 'example'], write));
     expect(write.mock.calls.at(-1)![0]).not.toContain('ACT NOW');
-    config.projects.example.sensors.board.thresholds[0].above = -1;
+    config.sensors.board.thresholds[0].above = -1;
     await showBoard(input.cliInput(['board', '--config', 'fixture', '--project', 'example'], write));
     expect(write.mock.calls.at(-1)![0]).toContain('ACT NOW · board: tasks=0 > -1');
     for (const role of ['implementer', 'reviewer']) {
       await showBriefing(input.cliInput(['briefing', '--config', 'fixture', '--project', 'example', '--role', role], write));
       expect(write.mock.calls.at(-1)![0]).toContain('ACT NOW · board: tasks=0 > -1');
     }
-    config.projects.example.sensors.board.enabled = false;
+    config.sensors.board.enabled = false;
     expect(showBoard(input.cliInput(['board', '--config', 'fixture', '--project', 'example'], write))).toBeUndefined();
-    config.projects.example.sensors.board.enabled = true;
-    config.projects.example.sensors.board.thresholds = [];
+    config.sensors.board.enabled = true;
+    config.sensors.board.thresholds = [];
     expect(showBoard(input.cliInput(['board', '--config', 'fixture', '--project', 'example'], write))).toBeUndefined();
   } finally { vi.restoreAllMocks(); }
 });

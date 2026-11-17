@@ -12,11 +12,11 @@ function setup() {
   scenario = throttleScenario();
   const config = scenario.config;
   config.roles.implementer.candidates = [first, second];
-  config.projects.example.capacity.throttle!.providers.opencode = config.projects.example.capacity.throttle!.providers.codex;
+  config.capacity.throttle!.providers.opencode = config.capacity.throttle!.providers.codex;
   const snapshot = throttleSnapshot(9);
   snapshot.products.push({ ...throttleSnapshot(80).products[0], product: 'opencode' });
   scenario.collect.mockResolvedValue(snapshot);
-  return { config, snapshot, select: () => selectCandidate(config, 'example', 'implementer', snapshot, Date.now()) };
+  return { config, snapshot, select: () => selectCandidate(config, 'implementer', snapshot, Date.now()) };
 }
 
 it('selects the first verified candidate, skips low quota, and returns after reset with renewed evidence', async () => {
@@ -53,8 +53,8 @@ it('reports exhausted and unknown candidates without treating reset or missing p
   expect(select()?.reasons).toEqual(['codex quota unknown; not selected', 'opencode quota unknown; not selected']);
   snapshot.products[1].quota.pools[0].windows.push({ ...snapshot.products[1].quota.pools[0].windows[0], remaining_percent: 80 });
   expect(select()?.candidate).toBeNull();
-  expect(selectCandidate(config, 'example', 'implementer', undefined, throttleNow)?.candidate).toBeNull();
-  delete config.projects.example.capacity.throttle;
+  expect(selectCandidate(config, 'implementer', undefined, throttleNow)?.candidate).toBeNull();
+  delete config.capacity.throttle;
   expect(select()?.candidate).toBeNull();
   expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toBeNull();
   delete config.roles.implementer.candidates;
@@ -68,13 +68,13 @@ it('retains a low observation with unknown reset and leaves unconfigured roles a
     expect(runtime.candidateLaunch(config, 'example', 'implementer')?.reasons[0]).toContain('unknown reset');
     expect(runtime.candidateLaunch(config, 'example', 'reviewer')).toBeUndefined();
   });
-  expect(selectCandidate(config, 'example', 'absent', snapshot, throttleNow)).toBeUndefined();
+  expect(selectCandidate(config, 'absent', snapshot, throttleNow)).toBeUndefined();
 });
 
 it('checks Codex 5h even when only 7d policy is configured and binds to the latest exhausted reset', async () => {
   const { config, snapshot, select } = setup();
-  config.projects.example.capacity.throttle!.providers.codex = { ...config.projects.example.capacity.throttle!.providers.codex!, windows: [
-    { ...config.projects.example.capacity.throttle!.providers.codex!.windows[0], windowMinutes: 10080 },
+  config.capacity.throttle!.providers.codex = { ...config.capacity.throttle!.providers.codex!, windows: [
+    { ...config.capacity.throttle!.providers.codex!.windows[0], windowMinutes: 10080 },
   ] };
   const windows = snapshot.products[0].quota.pools[0].windows;
   const later = '2026-11-13T02:00:00Z';
@@ -133,7 +133,7 @@ it('checks OpenCode monthly quota, unknown windows and reset recovery across ano
 
 it('requires observed fresh quota for each provider and applies explicit window thresholds', () => {
   const { config, snapshot, select } = setup();
-  const provider = config.projects.example.capacity.throttle!.providers.codex!;
+  const provider = config.capacity.throttle!.providers.codex!;
   provider.windows.push({ ...provider.windows[0], windowMinutes: 10080, thresholds: [{ id: 'weekly', belowPercent: 30, recoverPercent: 35, strategy: 'notify' }] });
   const quota = snapshot.products[0].quota;
   quota.pools[0].windows.push({ ...quota.pools[0].windows[0], window_minutes: 10080, remaining_percent: 80 });

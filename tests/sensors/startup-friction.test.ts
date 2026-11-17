@@ -41,7 +41,7 @@ it('preserves unknown sources, empty periods and unfinished startup observations
 
 it('uses existing argv sensors and supervisor thresholds without a polling loop', async () => {
   const config = configuration();
-  config.projects.example.sensors = { 'startup-friction': sensorConfigSchema.parse({
+  config.sensors = { 'startup-friction': sensorConfigSchema.parse({
     command: [process.execPath, '--input-type=module', '-e',
       "import {startupFriction} from './dist/sensors/startup-friction.js'; console.log(JSON.stringify(startupFriction(JSON.parse(process.argv[1]))))", JSON.stringify(snapshot)],
     audience: ['supervisor'], thresholds: [{ path: 'maxQuestions', above: 1 }],

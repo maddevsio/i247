@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 
-type Project = FactoryConfig['projects'][string];
+type Project = FactoryConfig;
 export type Scope = { audience?: 'coordination' | 'supervision'; roles?: string[]; stages?: string[]; verbs?: string[] };
 type Claim = { scope: Scope; action: string; effect: 'required' | 'forbidden' }
   | { lower: string; upper: string };

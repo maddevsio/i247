@@ -12,7 +12,7 @@ it('accounts the actual GitHub-variable show and set transports, including opaqu
   const temp = temporaryDirectory('config-budget-');
   try {
     const config = configuration();
-    config.projects.example.operational = { driver: 'github-variables' };
+    config.operational = { driver: 'github-variables' };
     writeFileSync(temp.path + '/config.json', JSON.stringify(config));
     vi.mocked(child.execFileSync).mockReturnValue('');
     const args = ['config', '--config', temp.path + '/config.json', '--project', 'example'];

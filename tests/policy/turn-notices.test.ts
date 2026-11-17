@@ -36,7 +36,7 @@ it('prints current matching policy notices on stderr and preserves stdout', () =
   policyNotices(cliInput(['ci-status', '--config', 'fixture', '--project', 'example'], stdout));
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining('ci-dispatch-before-wait:'));
   stderr.mockClear();
-  config.projects.example.delivery = { ...config.projects.example.delivery, freshness: 'merge-result', batch: { max: 7 } };
+  config.delivery = { ...config.delivery, freshness: 'merge-result', batch: { max: 7 } };
   policyNotices(cliInput(['board', '--config', 'fixture', '--project', 'example'], stdout));
   expect(stderr.mock.calls.map(call => call[0]).join('')).toContain('up to 7');
   expect(stdout).not.toHaveBeenCalled();
@@ -44,8 +44,8 @@ it('prints current matching policy notices on stderr and preserves stdout', () =
 
 it('repairs relevant coordinator context without turning a notice into adoption', () => {
   const s = applicationScenario();
-  const adopted = consumeDeliveryConfiguration(s.config, 'example', s.file);
-  s.config.projects.example.delivery.strategy = 'batch';
+  const adopted = consumeDeliveryConfiguration(s.config, 'example');
+  s.config.delivery.strategy = 'batch';
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(s.config);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   policyNotices(cliInput(['board', '--config', s.file, '--project', 'example', '--role', 'coordinator'], () => {}));

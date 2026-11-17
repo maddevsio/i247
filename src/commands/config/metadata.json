@@ -1,7 +1,7 @@
 {
   "name": "config",
   "inputs": "<subcommand> [--project id] [--config path] [--role id --session actual-thread-id --key path --value yaml]",
-  "description": "Check configuration, show/set/unset operational values, apply delivery.strategy revisions, or reference the live configuration schema (text, md)",
+  "description": "Validate one project configuration; edit desired values, reconcile application, inspect consumer status, or reference the live schema (text, md)",
   "permission": null,
   "order": 1,
   "globalOptions": true

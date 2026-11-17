@@ -13,7 +13,7 @@ export const boardSensor = {
   schema,
   read: (config: FactoryConfig, project: string) => {
     const board = projectBoard(config, project);
-    const policy = config.projects[project].policy;
+    const policy = config.policy;
     const stages = boardStageCounts(board.tasks, board.workflowStages ?? ['implementation', 'ci', 'review', 'delivery']);
     const labeled = (label: string) => board.tasks.filter(task => task.labels.some(name => taskLabelEqual(name, label))).length;
     return { tasks: board.tasks.length, actionable: board.actionable.length, openPrs: board.openPrs, stages,

@@ -10,3 +10,9 @@ coverage/
 .i247-build-output/
 .npm-cache/
 .verified-runtime.json
+
+.i247/
+
+.i247.snapshot/
+.i247.recovery-original/
+*.migration-original

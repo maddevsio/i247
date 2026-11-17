@@ -31,7 +31,7 @@ it('bounds a persistent high load to ten minutes', async () => {
 });
 
 function policy(thresholds = [{ path: 'load5', above: 15 }], enabled = true) {
-  vi.mocked(loadConfig).mockReturnValue({ projects: { i247: { sensors: { 'host-load': { enabled, thresholds } } } } } as unknown as FactoryConfig);
+  vi.mocked(loadConfig).mockReturnValue({  ...{ sensors: { 'host-load': { enabled, thresholds } } } , id: "i247"} as unknown as FactoryConfig);
   vi.mocked(discoverConfig).mockReturnValue('/repo/i247.yaml');
 }
 
@@ -60,7 +60,7 @@ it('skips CI, absent configuration, disabled/missing sensors and missing load5 p
   await waitForLocalLoad({});
   policy([]);
   await waitForLocalLoad({});
-  vi.mocked(loadConfig).mockReturnValue({ projects: { i247: {} } } as unknown as FactoryConfig);
+  vi.mocked(loadConfig).mockReturnValue({  ...{} , id: "i247"} as unknown as FactoryConfig);
   await waitForLocalLoad({});
 });
 

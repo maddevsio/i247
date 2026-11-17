@@ -14,11 +14,7 @@
     "--dry-run"
   ],
   "files": {
-    "config.json": {
-      "$fixture": "544cd5ddfd585dea"
-    },
-    "common/.keep": "",
-    "main/.keep": ""
+    "$fixture": "5bc6c446bd225ec0"
   },
   "expected": {
     "exit": 0,

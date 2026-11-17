@@ -70,7 +70,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
 
 it('blocks every publishing CLI route before GitHub access and leaves reads available', () => {
   const temp = temporaryDirectory('writer-cli-');
-  const config = configuration(); config.projects.example.githubReadiness!.testFixture = false;
+  const config = configuration(); config.githubReadiness!.testFixture = false;
   const path = paths.join(temp.path, 'config.json'); fs.writeFileSync(path, JSON.stringify(config));
   vi.mocked(processes.spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof processes.spawnSync>);
   const delivery = vi.spyOn(queue, 'deliverQueue').mockResolvedValue({ kind: 'deliver-queue', project: 'example', entries: [], delivered: 0, skipped: 0, remaining: 0 });
@@ -85,7 +85,7 @@ it('blocks every publishing CLI route before GitHub access and leaves reads avai
     const write = vi.fn();
     runCli(['briefing', '--config', path, '--project', 'example', '--role', 'implementer'], write);
     expect(write).toHaveBeenCalled();
-    config.projects.example.githubReadiness = undefined;
+    config.githubReadiness = undefined;
     fs.writeFileSync(path, JSON.stringify(config));
     expect(() => runCli(['task-start', '--config', path, '--project', 'example'], write)).toThrow('schema-valid input');
   } finally { temp.remove(); }

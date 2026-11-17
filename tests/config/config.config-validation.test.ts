@@ -40,13 +40,13 @@ it.each(['github.decision', 'verification.run', 'work.submit', 'review.record', 
 
 it.each(['check;touch', '--eval', '../outside', 'check other'])('rejects non-identifier verification target %s', target => {
   const config = configuration();
-  config.projects.example.verification!.quality.target = target;
+  config.verification!.quality.target = target;
   expect(() => ownerConfig.parseConfig(config)).toThrow();
 });
 
 
 it.each([0, 1200001])('rejects unbounded verification timeout %s', timeoutMs => {
   const config = configuration();
-  config.projects.example.verification!.quality.timeoutMs = timeoutMs;
+  config.verification!.quality.timeoutMs = timeoutMs;
   expect(() => ownerConfig.parseConfig(config)).toThrow();
 });

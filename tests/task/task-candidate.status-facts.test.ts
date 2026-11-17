@@ -15,10 +15,10 @@ const fixtureFile = fixtureConfigFile();
 afterAll(fixtureFile.remove);
 const context = { project: 'example', config: fixtureFile.path };
 const verb = (command: string, fields = {}, actor = actors.implementer) => runTaskVerb(f.config, actor, { command, projectId: 'example', issue: 8, ...fields });
-beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixtures.githubFixture(); f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'REVIEW', meaning: 'Review', source: 'review', next: 'Review', requiredForDelivery: true }); });
+beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixtures.githubFixture(); f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'REVIEW', meaning: 'Review', source: 'review', next: 'Review', requiredForDelivery: true }); });
 it('renders the current-cycle start receipt while keeping JSON facts unchanged and respecting stronger phases', () => {
   verb('task-start');
-  const status = projectTaskStatus(f.config.projects.example.githubReadiness!, 8);
+  const status = projectTaskStatus(f.config.githubReadiness!, 8);
   const original = structuredClone(status);
   expect(renderTask(status, context)).toContain(`phase: ⏳ in progress — started ${status.execution!.startedAt}`);
   expect(renderTask(status, context)).not.toContain('execution unverified');
@@ -30,7 +30,7 @@ it('renders the current-cycle start receipt while keeping JSON facts unchanged a
 });
 it('observes the live candidate for JSON and text and renders all CI outcomes without claiming missing observations green', () => {
   verb('task-impl', { pr: 17, summary: 'Done' });
-  const status = projectTaskStatus(f.config.projects.example.githubReadiness!, 8);
+  const status = projectTaskStatus(f.config.githubReadiness!, 8);
   for (const [state, icon] of [['success', '✅'], ['failure', '❌'], ['pending', '⏳'], ['cancelled', '❌ cancelled'], ['no-run', '❔ no run'], ['stale', '❔ stale'], ['unavailable', '❔ unavailable']] as const) {
     expect(renderTask(status, context, { ...nativeCiEvidence(), status: state })).toContain(`CI ${icon}`);
   }
@@ -63,7 +63,7 @@ function candidate() {
   const state = f.state();
   state.progress = { sha: candidateSha, requirementsHash: state.requirements.hash, at: githubFixtures.bodyTime, reason: 'Reported work', next: 'Independent review and acceptance', trigger: 'Decision', evidence: [f.pull.html_url], slices: [] };
   f.setState(state);
-  const config = readinessForIssue(f.config.projects.example.githubReadiness!, 8);
+  const config = readinessForIssue(f.config.githubReadiness!, 8);
   const status = projectTaskStatus(config, 8);
   const decision = { id: 'decision', pr: 17, assignmentId: 'reviewer', purpose: 'review', sha: candidateSha, requirementsHash: state.requirements.hash, workCycle: 1, scope: ['review'], at: githubFixtures.bodyTime, revokedAt: null, verdict: 'passed' as const, role: 'reviewer', sessionId: 'reviewer', reason: 'Checked', evidence: [] };
   status.decisions = ['review', 'acceptance'].map(purpose => ({ purpose, scope: purpose, decision, carriedFrom: null, recheck: null }));
@@ -76,7 +76,7 @@ it('shows ready and deliver only with current result, CI and all required decisi
   const result = c.project();
   expect(result.summary).toBe('result ✅ verified aaaaaaa · CI ✅ · review ✅ · acceptance ✅');
   const taskText = renderTask(result, { project: 'example', config: 'i247.yaml' }, result.ci);
-  const handoverText = inventory.renderHandover({ kind: 'handover', project: 'example', tasks: [{ ...result, candidate: result.pull, pendingPublications: [] }], operatingRules: [], next: 'Use recorded actions' });
+  const handoverText = inventory.renderHandover({ kind: 'handover', project: 'example', installationState: { status: 'unknown', next: 'state status' }, tasks: [{ ...result, candidate: result.pull, pendingPublications: [] }], operatingRules: [], next: 'Use recorded actions' });
   expect(handoverText).toContain(taskText.split('\n').find(line => line.startsWith('summary:'))!);
   for (const purpose of ['review', 'acceptance']) {
     const saved = c.status.decisions.find(d => d.purpose === purpose)!;

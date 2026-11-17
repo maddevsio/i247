@@ -1,3 +1,4 @@
+import { coreStore } from '../../../src/config/state/core-store.js';
 import { dirname, resolve } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
@@ -7,19 +8,22 @@ import { runConfigCli } from '../../../src/cli/config-cli.js';
 
 export function applicationScenario() {
   const s = operationalScenario();
-  s.config.projects.example.root = resolve(s.temp.path, 'project');
-  mkdirSync(s.config.projects.example.root);
-  s.config.projects.example.delivery = { ...s.config.projects.example.delivery, strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } };
-  s.config.projects.example.scheduling = { command: ['fake-t3'], alias: 'scheduler', threads: { coordinator: 'configured-thread' }, schedules: {} };
+  s.config.root = resolve(s.temp.path, 'project');
+  mkdirSync(s.config.root);
+  s.config.delivery = { ...s.config.delivery, strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } };
+  s.config.scheduling = { command: ['fake-t3'], alias: 'scheduler', threads: { coordinator: 'configured-thread' }, schedules: {} };
   const persist = () => {
-    for (const [key, path] of Object.entries(s.config.projects.example.context)) {
-      const target = resolve(s.config.projects.example.root, path);
+    for (const [key, path] of Object.entries(s.config.context)) {
+      const target = resolve(s.config.root, path);
       mkdirSync(key === 'directory' ? target : dirname(target), { recursive: true });
       if (key !== 'directory') writeFileSync(target, 'Consumer context');
     }
     for (const role of Object.values(s.config.roles)) role.context = [];
     writeFileSync(s.file, stringify(s.config));
   };
+  s.config.state.directory = resolve(s.temp.path, 'installation-state');
+  delete s.config.operational;
+  coreStore(s.config).initialize();
   persist();
   const apply = (extra: string[] = []) => {
     let result = '';

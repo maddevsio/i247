@@ -61,7 +61,7 @@ it('drains the batch SHA retries when queued CI fails between observations', asy
     vi.mocked(ci.ciSnapshot).mockReturnValueOnce(initial).mockReturnValue({ ...evidence, status: 'failure',
       run: { ...evidence.run, status: 'completed', conclusion: 'failure' },
       jobs: evidence.jobs.map(job => ({ ...job, status: 'completed', conclusion: 'failure' })) });
-    priorityRetries.recordDisplacedRun(context.config, context.projectId, batch.merge, 99);
+    priorityRetries.recordDisplacedRun(context.config, batch.merge, 99);
     transport.displaced.add(99);
     const waiting = batchOwner.batchCi(context, batch);
     expect(transport.retries).toEqual([]);

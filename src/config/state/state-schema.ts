@@ -1,0 +1,30 @@
+import { isAbsolute } from 'node:path';
+import { z } from 'zod';
+import { applicationStateSchema } from './application-schema.js';
+export const handoverRecordSchema = z.object({
+  role: z.string().trim().min(1), session: z.string().trim().min(1),
+  recordedAt: z.iso.datetime(), text: z.string().trim().min(1).max(16000),
+});
+
+const text = z.string().trim().min(1).max(16000);
+const ownedPath = z.string().min(1).max(4096).refine(path => !isAbsolute(path) && path.split(/[\\/]/).every(part => part.length > 0 && part !== '.' && part !== '..'), 'Owned path must stay inside the managed directory');
+const binding = z.strictObject({ threadId: text, source: text, observedAt: z.iso.datetime(), status: z.enum(['registered', 'stale']) });
+export const coreStateSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  lifecycle: z.enum(['initialized', 'uninitialized']).default('initialized'),
+  installation: z.strictObject({ id: z.uuid(), project: text, root: text, directory: text, config: text.nullable().default(null) }),
+  application: applicationStateSchema.optional(),
+  configuration: z.strictObject({ desired: text.nullable(), accepted: z.record(text, text), pending: z.array(text).max(1024) }),
+  bindings: z.record(text, binding),
+  recovery: z.strictObject({ status: z.enum(['unknown', 'operator-reconciled']), source: text, at: z.iso.datetime().nullable(), hold: z.boolean().default(false) }).default({ status: 'unknown', source: 'External obligations have not been reconciled', at: null, hold: true }),
+  stop: z.strictObject({ active: z.boolean(), source: text }).nullable(),
+  pending: z.array(z.strictObject({ id: text, source: text, obligation: text })).max(1024),
+  handovers: z.record(text, handoverRecordSchema.extend({ source: text })),
+  migration: z.array(z.strictObject({ source: text, digest: text, importedAt: z.iso.datetime(), bindings: z.record(text, text).optional() })).max(128),
+  resolutions: z.record(text, z.strictObject({ id: text, source: text, obligation: text, disposition: z.enum(['observed-resolved', 'handed-off']), evidence: text, at: z.iso.datetime() })).refine(records => Object.keys(records).length <= 128, 'Resolution receipt bound exceeded').optional(),
+  restoration: z.strictObject({ source: text, files: z.array(ownedPath).max(100000) }).optional(),
+  relocation: z.strictObject({ from: text, to: text, config: text }).optional(),
+  maintenance: z.strictObject({ selection: z.enum(['all', 'handovers', 'bindings']), snapshot: text, phase: z.enum(['snapshot', 'apply']), files: z.array(ownedPath).max(100000) }).optional(),
+  guards: z.record(text, z.strictObject({ pid: z.number().int().positive(), source: text, observedAt: z.iso.datetime() })),
+});
+export type CoreState = z.infer<typeof coreStateSchema>;

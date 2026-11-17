@@ -11,7 +11,7 @@ const fixtureFile = scopedConfigFile();
 vi.mock('node:child_process', () => ({ spawnSync:vi.fn() }));
 vi.mock('node:fs', async original => ({...await original<object>(),realpathSync:vi.fn()}));
 const input=()=>({projectId:'example',revision:candidateSha,check:'quality',checkout:'/checkout'});
-const config=()=>{const c=configuration();c.projects.example.root='/checkout';return c;};
+const config=()=>{const c=configuration();c.root='/checkout';return c;};
 beforeEach(()=>{
  vi.mocked(realpathSync).mockImplementation(p=>String(p));
  vi.mocked(spawnSync).mockImplementation((command,args)=>({pid:1,output:[],signal:null,status:0,stderr:'',stdout:command==='git'?(args!.includes('--porcelain')?'':args!.includes('HEAD')?candidateSha:'/checkout'): 'passed'}));
@@ -30,9 +30,9 @@ it('rejects unknown targets, foreign identity and nonexact selectors before exec
 });
 it('isolates verification to the selected project root and target',()=>{
  const settings=config();
- settings.projects.other=structuredClone(settings.projects.example);
- settings.projects.other.root='/other';
- settings.projects.other.verification!.quality.target='other-check';
+ Object.assign(settings, structuredClone(settings));
+ settings.root='/other';
+ settings.verification!.quality.target='other-check';
  vi.mocked(spawnSync).mockClear();
  vi.mocked(spawnSync).mockImplementation((command,args)=>({pid:1,output:[],signal:null,status:0,stderr:'',stdout:command==='git'?(args!.includes('--porcelain')?'':args!.includes('HEAD')?candidateSha:String(args![1])):'passed'}));
  for(const [projectId,checkout,target] of [['example','/checkout','check'],['other','/other','other-check']]){

@@ -26,8 +26,8 @@ beforeEach(() => {
   vi.spyOn(policy, 'cancelPriorityRuns').mockImplementation(() => {});
   vi.spyOn(contract, 'dispatchContractGuidance').mockReturnValue(null);
   vi.useFakeTimers(); vi.setSystemTime(new Date(green.observed_at));
-  temp = temporaryDirectory('queue-ci-'); config = configuration(); config.projects.example.root = temp.path; vi.stubEnv('XDG_CACHE_HOME', temp.path);
-  Object.assign(config.projects.example.delivery.queue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
+  temp = temporaryDirectory('queue-ci-'); config = configuration(); config.root = temp.path; vi.stubEnv('XDG_CACHE_HOME', temp.path);
+  Object.assign(config.delivery.queue, { ciPollIntervalMs: 100, ciWaitTimeoutMs: 250 });
   vi.mocked(fs.writeFileSync).mockImplementation(actualFs.writeFileSync);
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);
@@ -110,9 +110,9 @@ it('leaves missing branch identity for owner reconciliation without polling', as
 it.each(['ordinary', 'candidate'] as const)('records queued PR displacement and retries after runner admission: %s', async lane => {
   const total = 4;
   let cancelled = false;
-  if (lane === 'candidate') config.projects.example.ci = { ...config.projects.example.ci, runners: 2, precedence: 'cancel-when-saturated' };
+  if (lane === 'candidate') config.ci = { ...config.ci, runners: 2, precedence: 'cancel-when-saturated' };
   vi.mocked(policy.cancelPriorityRuns).mockRestore();
-  config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
+  config.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   const calls: string[] = [];
   const native = nativeGithubFixture('maddevsio/i247');
@@ -269,12 +269,12 @@ it.each(['ordinary', 'candidate'] as const)('ci-dispatch requests %s CI and note
   const { runCli } = await import('../../src/cli/cli.js');
   const loader = await import('../../src/config/config-file.js');
   vi.spyOn(loader, 'loadConfig').mockReturnValue(config);
-  config.projects.example.ci.precedence = 'cancel-when-saturated';
+  config.ci.precedence = 'cancel-when-saturated';
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);
   vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ total_count: 1, workflow_runs: [] }));
   const output: string[] = [];
   const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'feature', '--format', 'json', '--lane', lane], value => output.push(value));
-  await vi.advanceTimersByTimeAsync(config.projects.example.policy.ciWaitInitialMs);
+  await vi.advanceTimersByTimeAsync(config.policy.ciWaitInitialMs);
   await waiting;
   expect(requests().filter(call => call[1]![0] === 'workflow')).toHaveLength(1);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('count/list mismatch for queued (reported 1, received 0)'));

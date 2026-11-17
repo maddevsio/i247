@@ -15,7 +15,7 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
 const prUrl = 'https://github.com/maddevsio/i247/pull/16';
 
-export const example = () => ownerPrObservation.readinessForIssue(ownerFixture.configuration().projects.example.githubReadiness!, 8);
+export const example = () => ownerPrObservation.readinessForIssue(ownerFixture.configuration().githubReadiness!, 8);
 
 export function pull(body: string | null = 'Human introduction.\n\nClosing notes.\n') {
   return { base: { sha: ownerFixture.previousSha, ref: 'main' }, draft: true, state: 'open', merged: false, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null, number: 16, body, html_url: prUrl, head: { sha: ownerFixture.candidateSha }, user: { login: 'writer' } };

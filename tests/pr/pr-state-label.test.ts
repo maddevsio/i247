@@ -18,7 +18,7 @@ afterEach(() => vi.restoreAllMocks());
 
 function labeled() {
   const f = githubFixture();
-  const example = loadConfig(new URL('../fixtures/factory.yaml', import.meta.url).pathname).projects.i247.githubReadiness!;
+  const example = loadConfig(new URL('../fixtures/factory.yaml', import.meta.url).pathname).githubReadiness!;
   example.delivery = { ...example.delivery, freshness: 'head-contains-base' };
   const config = observation.readinessForIssue(example, 8);
   const facts = observation.observePr(config, 17);
@@ -102,7 +102,7 @@ it('reuses readiness publication facts for labels and reports later drift withou
 it('prints a project-specific existing publisher as the drift repair command in text and JSON', () => {
   const { f, config } = labeled();
   const file = fixtureConfigFile();
-  f.config.projects.example.githubReadiness!.stateLabels = config.stateLabels;
+  f.config.githubReadiness!.stateLabels = config.stateLabels;
   writeFileSync(file.path, JSON.stringify(f.config));
   try {
     for (const format of ['text', 'json']) {
@@ -115,7 +115,7 @@ it('prints a project-specific existing publisher as the drift repair command in 
 
 it('retains canonical results through label failure and recovers with the original publication retry', () => {
   const { f, config } = labeled();
-  f.config.projects.example.githubReadiness!.stateLabels = config.stateLabels;
+  f.config.githubReadiness!.stateLabels = config.stateLabels;
   f.pull.draft = false;
   const real = execute.getMockImplementation()!;
   let fail = true;
@@ -141,7 +141,7 @@ it('retains canonical results through label failure and recovers with the origin
 
 function fixture() {
   const f = githubFixture();
-  const contract = f.config.projects.example.githubReadiness!;
+  const contract = f.config.githubReadiness!;
   contract.issueStateLabels = { 'in-progress': { name: 'working', color: 'ededed' } };
   const settings = observation.readinessForIssue(contract, 8);
   const issue = f.issues.get(8)!;
@@ -236,7 +236,7 @@ it('keeps a clean behind merge-result candidate eligible without head integratio
 it('uses workflow edges for labels when a decision precedes CI', () => {
   const { config, facts, rows } = labeled();
   const installation = loadConfig(new URL('../../i247.yaml', import.meta.url).pathname);
-  const model = readWorkflow(installation, installation.projects.i247)!;
+  const model = readWorkflow(installation, installation)!;
   model.stages.implementation.transitions = [{ to: 'review', when: 'Result' }];
   model.stages.review.transitions = [{ to: 'ci', when: 'Approved' }];
   model.stages.ci.transitions = [{ to: 'delivery', when: 'Green' }];

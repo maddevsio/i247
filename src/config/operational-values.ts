@@ -1,3 +1,4 @@
+import { copyConfigSource } from './config-source.js';
 import { schemaConfigError } from './config-diagnostics.js';
 import { z } from 'zod';
 import { parse } from 'yaml';
@@ -8,7 +9,7 @@ type Field = { operational?: boolean; properties?: Record<string, Field>; additi
 
 /** Operational eligibility comes from schema metadata, including dictionary members. */
 export function operationalValues(config: FactoryConfig, project: string) {
-  if (!Object.hasOwn(config.projects, project)) throw new VerbRefusal(`Unknown project: ${project}`);
+  if (!(config.id === project)) throw new VerbRefusal(`Unknown project: ${project}`);
   const schema = z.toJSONSchema(configSchema, { io: 'input' }) as Field;
   const result: Record<string, unknown> = {};
   function visit(field: Field, value: unknown, path: string) {
@@ -21,7 +22,7 @@ export function operationalValues(config: FactoryConfig, project: string) {
       if (next) visit(next, child, path ? `${path}.${key}` : key);
     }
   }
-  visit(schema.properties!.projects.additionalProperties as Field, config.projects[project], '');
+  visit(schema, config, '');
   return result;
 }
 
@@ -31,13 +32,13 @@ export function applyOperational(config: FactoryConfig, project: string, values:
   for (const [key, value] of Object.entries(values)) {
     if (!Object.hasOwn(allowed, key)) throw new VerbRefusal(`Not an operational key: ${key}`);
     const parts = key.split('.');
-    let target = changed.projects[project] as unknown as Record<string, unknown>;
+    let target = changed as unknown as Record<string, unknown>;
     for (const part of parts.slice(0, -1)) target = target[part] as Record<string, unknown>;
     target[parts.at(-1)!] = value;
   }
   const parsed = configSchema.safeParse(changed);
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, changed);
-  return parsed.data;
+  return copyConfigSource(config, parsed.data);
 }
 
 /** YAML input errors are refusals, without parser excerpts or subprocess data. */

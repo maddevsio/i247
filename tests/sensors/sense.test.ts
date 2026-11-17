@@ -11,13 +11,13 @@ it('ports the existing observation owners and exposes schemas', async () => {
   vi.spyOn(board, 'projectBoard').mockReturnValue({ tasks: [{ labels: ['ready'], stage: 'implementation' }, { labels: [], stage: undefined }], actionable: [1], openPrs: 1 } as never);
   vi.spyOn(conflicts, 'conflictHotspots').mockReturnValue({ since: '1d', files: [] });
   try {
-    config.projects.example.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
+    config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
     vi.spyOn(processes, 'sensorProcess').mockImplementation(async (config, project, id) => (await sense(config, project, id)).sensors[0].data);
     const report = await sense(config, 'example');
     expect(report.sensors.filter(row => row.id !== 'startup-friction').map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1, openPrs: 1, stages: { implementation: 1, ci: 0, review: 0, delivery: 0 }, ready: 1, waiting: 0, backlog: 0 }, { since: '1d', files: [] }]);
     expect(report.sensors.every(row => row.schema.type === 'object' && !row.actNow)).toBe(true);
     expect(capacity.throttleCapacity).toHaveBeenCalledWith(config, 'example');
-    expect(conflicts.conflictHotspots).toHaveBeenCalledWith('1d', config.projects.example.root);
+    expect(conflicts.conflictHotspots).toHaveBeenCalledWith('1d', config.root);
     expect(renderSense(report)).toContain('board: open tasks=2; implementation=1 ci=0 review=0 delivery=0');
   } finally { vi.restoreAllMocks(); }
 });
@@ -26,11 +26,11 @@ it('runs an argv command, signals numeric thresholds and filters enablement and 
   const config = configuration();
   const settings = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({load:{turns:4},nil:null,text:"5",cwd:process.cwd()}))'], audience: ['supervisor'],
     thresholds: [{ path: 'load.turns', above: 3 }, { path: 'load.turns', above: 4 }, { path: 'nil.x', above: 0 }, { path: 'missing', above: 0 }, { path: 'text', above: 0 }] });
-  config.projects.example.sensors = Object.fromEntries(['delivery-waste', 'flow', 'capacity', 'board', 'conflicts', 'startup-friction', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
-  config.projects.example.sensors.turns = settings;
+  config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'capacity', 'board', 'conflicts', 'startup-friction', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
+  config.sensors.turns = settings;
   const report = await sense(config, 'example', 'turns', 'supervisor');
   expect(report.sensors).toHaveLength(1);
-  expect(report.sensors[0]).toMatchObject({ id: 'turns', actNow: true, data: { cwd: config.projects.example.root }, thresholds: [{ path: 'load.turns', above: 3, value: 4 }] });
+  expect(report.sensors[0]).toMatchObject({ id: 'turns', actNow: true, data: { cwd: config.root }, thresholds: [{ path: 'load.turns', above: 3, value: 4 }] });
   expect(renderSense(report)).toContain('act-now=yes');
   expect((await sense(config, 'example', 'turns', 'reviewer')).sensors).toEqual([]);
   expect((await sense(config, 'example', 'capacity')).sensors).toEqual([]);
@@ -41,10 +41,10 @@ it('refuses unknown selectors, absent command, malformed output and failed proce
   const config = configuration();
   await expect(sense(config, 'missing')).rejects.toThrow('Unknown project');
   await expect(sense(config, 'example', 'missing')).rejects.toThrow('Unknown sensor');
-  config.projects.example.sensors = { custom: sensorConfigSchema.parse({}) };
+  config.sensors = { custom: sensorConfigSchema.parse({}) };
   await expect(sense(config, 'example', 'custom')).rejects.toThrow('requires a command');
   for (const script of ['console.log("bad")', 'console.log("[]")', 'process.exit(1)']) {
-    config.projects.example.sensors.custom = sensorConfigSchema.parse({ command: [process.execPath, '-e', script] });
+    config.sensors.custom = sensorConfigSchema.parse({ command: [process.execPath, '-e', script] });
     await expect(sense(config, 'example', 'custom')).rejects.toThrow();
   }
 });
@@ -53,7 +53,7 @@ it('renders measured turn rates including zero and explains unavailable rates', 
   const config = configuration();
   for (const turnsPerHour of [12.5, 0, null]) {
     const data = { turnsPerHour, reason: 'T3 timestamps unavailable' };
-    config.projects.example.sensors = { 'coordinator-turn-rate': sensorConfigSchema.parse({
+    config.sensors = { 'coordinator-turn-rate': sensorConfigSchema.parse({
       command: [process.execPath, '-e', `console.log(${JSON.stringify(JSON.stringify(data))})`],
     }) };
     expect(renderSense(await sense(config, 'example', 'coordinator-turn-rate'))).toBe(
@@ -67,7 +67,7 @@ it('shows only crossed thresholds for explicitly configured sensors', async () =
   const config = configuration();
   expect(await sensorAlerts(config, 'example')).toEqual([]);
   const command = [process.execPath, '-e', 'console.log("{\\"active\\":5}")'];
-  config.projects.example.sensors = {
+  config.sensors = {
     cold: sensorConfigSchema.parse({ command }),
     warm: sensorConfigSchema.parse({ command, thresholds: [{ path: 'active', above: 10 }] }),
     hot: sensorConfigSchema.parse({ command, thresholds: [{ path: 'active', above: 4 }] }),
@@ -79,7 +79,7 @@ it('shows only crossed thresholds for explicitly configured sensors', async () =
 
 it('collects independent sensors concurrently and preserves unknown results on deadlines or failures', async () => {
   const config = configuration();
-  config.projects.example.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'startup-friction', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
+  config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'startup-friction', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
   const read = vi.spyOn(processes, 'sensorProcess');
   let complete!: (value: unknown) => void;
   read.mockImplementation((_config, _project, id) => {
@@ -93,7 +93,7 @@ it('collects independent sensors concurrently and preserves unknown results on d
     expect(report.sensors.map(row => row.status)).toEqual(['observed', 'pending/slow', 'unavailable']);
     expect(report.sensors[1]).toMatchObject({ data: null, actNow: null });
     expect(renderSense(report)).toBe('capacity: GitHub REST unknown · GitHub GraphQL unknown · act-now=no\nboard: pending/slow · act-now=unknown\nconflicts: unavailable · act-now=unknown\n');
-    config.projects.example.sensors = { empty: sensorConfigSchema.parse({ command: ['unused'] }) };
+    config.sensors = { empty: sensorConfigSchema.parse({ command: ['unused'] }) };
     read.mockRejectedValue(new Error('unavailable'));
     expect((await sense(config, 'example')).sensors[0].status).toBe('unavailable');
     read.mockResolvedValue({});

@@ -42,7 +42,7 @@ it('uses configured decision purposes and supports projects without a workflow',
   const live = readTrackedConfig('i247.yaml');
   expect(preflightExpectations(live, 'reviewer', 'i247', 'i247.yaml').expected).toContain('review');
   expect(preflightExpectations(live, 'coordinator', 'i247', 'i247.yaml').contact).toBe('supervisor');
-  const project = live.projects.i247;
+  const project = live;
   project.workflow!.stages.review.owner = { decision: 'acceptance' };
   project.githubReadiness!.decisions!.acceptance = { ...project.githubReadiness!.decisions!.review, roles: ['acceptor'] };
   expect(preflightExpectations(live, 'acceptor', 'i247', 'i247.yaml').expected).toContain('decide');

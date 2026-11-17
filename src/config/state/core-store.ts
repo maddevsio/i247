@@ -1,0 +1,171 @@
+import { selectedConfigSource } from '../config-source.js';
+import { requireStopped, requireStoppedWriters } from './state-admission.js';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import type { FactoryConfig } from '../config.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
+import { acquireLock } from '../../platform/node-lock.js';
+import { coreStateSchema, type CoreState } from './state-schema.js';
+import { safePath, stateLocation } from './state-path.js';
+
+type StoreConfig = Pick<FactoryConfig, 'id' | 'root' | 'state'>;
+type Environment = ReturnType<typeof environment>;
+type Save = (state: CoreState) => void;
+
+function environment(config: StoreConfig) {
+  const location = stateLocation(config);
+  return { config, selected: selectedConfigSource(config), ...location, path: join(location.directory, 'state.json') };
+}
+
+function selectedSourceMatches(state: CoreState, env: Environment) {
+  return !env.selected || !state.installation.config || env.selected === state.installation.config;
+}
+
+function validateIdentity(state: CoreState, env: Environment) {
+  if (!selectedSourceMatches(state, env)) throw new VerbRefusal('Selected configuration belongs to another installation store; choose a dedicated state.directory instead of sharing defaults across configs');
+  if (state.installation.root !== env.root || state.installation.project !== env.config.id || state.installation.directory !== env.directory) throw new VerbRefusal('State installation/path mismatch; use explicit stopped state relocation, never initialize an empty replacement');
+}
+
+function readRawCore(env: Environment): CoreState | undefined {
+  safePath(env.path);
+  const info = lstatSync(env.path, { throwIfNoEntry: false });
+  if (info && info.size > Math.min(env.config.state.maxAreaBytes, env.config.state.maxBytes)) throw new VerbRefusal('Core state exceeds its finite area byte budget; preserve original and recover explicitly');
+  let source;
+  try { source = readFileSync(env.path, 'utf8'); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error; }
+  let input: unknown;
+  try { input = JSON.parse(source); }
+  catch { throw new VerbRefusal('Corrupt managed state; preserve original and restore/import explicitly; local-only records unknown'); }
+  const parsed = coreStateSchema.safeParse(input);
+  if (!parsed.success) throw new VerbRefusal('Invalid managed state schema; preserve originals and use state restore/import; consumption, bindings and local-only records are unknown');
+  return parsed.data;
+}
+
+function stagedWrites(env: Environment) {
+  if (!existsSync(env.directory)) return [];
+  const names = readdirSync(env.directory);
+  if (names.length > env.config.state.maxFiles) throw new VerbRefusal('Managed directory entry budget exceeded; inspect before recovery');
+  return names.filter(name => name.endsWith('.tmp'));
+}
+
+function readCore(env: Environment) {
+  if (stagedWrites(env).length) throw new VerbRefusal('Interrupted atomic write present; STOP and pending changes unknown. Preserve originals and restore an inspected snapshot explicitly');
+  const current = readRawCore(env);
+  if (current) validateIdentity(current, env);
+  return current;
+}
+
+function locked<T>(env: Environment, operation: (save: Save) => T): T {
+  stateLocation(env.config, true);
+  safePath(env.directory);
+  mkdirSync(env.directory, { recursive: true, mode: 0o700 });
+  if (lstatSync(env.directory).mode & 0o077) throw new VerbRefusal('Managed directory must be private (0700); inspect the selected dedicated directory before correcting permissions');
+  const release = acquireLock(join(env.directory, 'writer.lock'));
+  if (!release) throw new VerbRefusal('Managed state writer active or unknown; retry after its owner finishes');
+  const temporary = join(env.directory, `${randomUUID()}.tmp`);
+  let admitted = true;
+  const save: Save = state => {
+    if (!admitted) throw new VerbRefusal('State writer admission ended; acquire a new serialized writer before saving');
+    const validated = coreStateSchema.parse(state);
+    if (!validated.installation.config) validated.installation.config = env.selected;
+    validateIdentity(validated, env);
+    const contents = JSON.stringify(validated) + '\n';
+    if (Buffer.byteLength(contents) > Math.min(env.config.state.maxAreaBytes, env.config.state.maxBytes)) throw new VerbRefusal('Core state area byte budget exceeded; reconcile bounded records before writing');
+    safePath(env.path);
+    writeFileSync(temporary, contents, { mode: 0o600, flag: 'wx' });
+    renameSync(temporary, env.path);
+  };
+  try { return operation(save); }
+  finally { admitted = false; rmSync(temporary, { force: true }); release(); }
+}
+
+function preserveRecoveryOriginals(env: Environment, resuming: boolean, staged: string[]) {
+  const directory = safePath(`${env.directory}.recovery-original`);
+  const names = [...(!resuming && existsSync(env.path) ? ['state.json'] : []), ...staged];
+  if (!names.length) return existsSync(directory) ? directory : null;
+  const sizes = names.map(name => {
+    const info = lstatSync(safePath(join(env.directory, name)));
+    if (!info.isFile() || info.size > env.config.state.maxAreaBytes) throw new VerbRefusal('Recovery original has invalid type or exceeds byte budget; preserve it manually before retry');
+    return info.size;
+  });
+  if (sizes.reduce((sum, size) => sum + size, 0) > env.config.state.maxBytes) throw new VerbRefusal('Recovery originals exceed bounded snapshot budget; preserve/export before retry');
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  if (lstatSync(directory).mode & 0o077) throw new VerbRefusal('Recovery originals must be private');
+  if (readdirSync(directory).some(name => !names.includes(name) && name !== 'copy.pending' && !(resuming && name === 'state.json'))) throw new VerbRefusal('Prior recovery originals exist; preserve/export before another recovery');
+  for (const name of names) {
+    const source = safePath(join(env.directory, name)), target = safePath(join(directory, name));
+    if (existsSync(target)) {
+      if (!readFileSync(source).equals(readFileSync(target))) throw new VerbRefusal('Recovery original differs; preserve both versions before retry');
+      continue;
+    }
+    const temporary = safePath(join(directory, 'copy.pending'));
+    copyFileSync(source, temporary); chmodSync(temporary, 0o600); renameSync(temporary, target);
+  }
+  return directory;
+}
+
+function restoreCore(env: Environment, imported: CoreState) {
+  validateIdentity(imported, env);
+  return locked(env, save => {
+    let current;
+    try { current = readRawCore(env); }
+    catch { /* Explicit recovery preserves the corrupt original below. */ }
+    if (current) {
+      if (!selectedSourceMatches(current, env)) throw new VerbRefusal('Foreign selected configuration; restore refused');
+      if (current.installation.project !== env.config.id || current.installation.root !== env.root) throw new VerbRefusal('Foreign active state; restore refused');
+      const relocation = current.relocation?.to === env.directory;
+      const restoring = current.restoration?.source === imported.restoration?.source && current.restoration !== undefined;
+      if (!relocation && !restoring && current.lifecycle !== 'uninitialized') throw new VerbRefusal('Valid active state exists; reconcile obligations before restore');
+      if (restoring) requireStoppedWriters(current);
+      else requireStopped(current);
+      if (current.stop?.active) imported.stop = current.stop;
+    }
+    requireStoppedWriters(imported);
+    const staged = stagedWrites(env);
+    const original = preserveRecoveryOriginals(env, current?.restoration !== undefined, staged);
+    save(imported);
+    for (const name of staged) rmSync(safePath(join(env.directory, name)));
+    return { restored: 'core', original };
+
+  });
+}
+
+function initializeCore(env: Environment) {
+  return locked(env, save => {
+    const previous = readCore(env);
+    if (previous) {
+      if (previous.maintenance || previous.relocation || previous.restoration) throw new VerbRefusal('Initialization cannot bypass pending maintenance; resume the recorded operation');
+      const initialized = previous.lifecycle === 'uninitialized';
+      if (initialized) { previous.lifecycle = 'initialized'; save(previous); }
+      return { state: previous, initialized };
+    }
+    if (readdirSync(env.directory).some(name => name !== 'writer.lock')) throw new VerbRefusal('Uninitialized directory contains local-only or unknown data; preserve it and restore/import explicitly');
+    if (existsSync(`${env.directory}.snapshot`) || existsSync(`${env.directory}.recovery-original`)) throw new VerbRefusal('Prior installation snapshot exists; restore or resume relocation instead of initializing an empty replacement');
+    const state: CoreState = { schemaVersion: 1, lifecycle: 'initialized', installation: { id: randomUUID(), project: env.config.id, root: env.root, directory: env.directory, config: env.selected },
+      recovery: { status: 'unknown', source: 'Explicit initialization cannot reconstruct external obligations', at: null, hold: true },
+      configuration: { desired: null, accepted: {}, pending: [] }, bindings: {}, stop: null, pending: [], handovers: {}, migration: [], guards: {} };
+    save(state);
+    return { state, initialized: true, loss: 'Prior local-only data, STOP, obligations and bindings unknown; restore a snapshot or explicitly import observed sources. No consumption or ownership inferred.' };
+  });
+}
+
+/** One atomic core record and one writer lock; absent/corrupt never means initialized. */
+export function coreStore(config: StoreConfig) {
+  const env = environment(config);
+  return {
+    directory: env.directory,
+    read: () => readCore(env),
+    update<T>(operation: (state: CoreState | undefined, save: Save) => T, resumeMaintenance?: 'reset' | 'relocation' | 'restore'): T {
+      return locked(env, save => {
+        const current = readCore(env);
+        if (current?.maintenance && resumeMaintenance !== 'reset') throw new VerbRefusal('Installation maintenance pending; resume the exact reset');
+        if (current?.relocation && resumeMaintenance !== 'relocation') throw new VerbRefusal('Installation relocation pending; resume its exact target/config');
+        if (current?.restoration && resumeMaintenance !== 'restore') throw new VerbRefusal('Installation restore pending; resume its exact snapshot');
+        return operation(current, save);
+      });
+    },
+    restore: (imported: CoreState) => restoreCore(env, imported),
+    initialize: () => initializeCore(env),
+  };
+}

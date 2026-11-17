@@ -5,7 +5,7 @@ import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
 import { prStatus, readinessMarkdown } from '../../src/pr/pr-status.js';
 
 it('records bounded per-AC implementation evidence and keeps gate outcomes separate', () => {
-  const settings = verbState.f.config.projects.example.githubReadiness!;
+  const settings = verbState.f.config.githubReadiness!;
   settings.prBody = { summaryLimit: 20, notesLimit: 10 };
   expect(() => run('task-impl', { pr: 17, summary: 'x'.repeat(21) })).toThrow('Summary limit is 20');
   expect(() => run('task-impl', { pr: 17, summary: 'Done', notes: 'x'.repeat(11) })).toThrow('Notes limit is 10');
@@ -38,7 +38,7 @@ it('renders current AC evidence and clears verification when the candidate chang
   expect(body.replace(/\]\([^)]*\)/g, ']')).not.toMatch(/[a-f0-9]{40}|<!--|Scope:|Publication:/);
   expect(body).toContain(`[${data.candidateSha.slice(0, 7)}](https://github.com/org/repo/commit/${data.candidateSha})`);
   verbState.f.pull.head.sha = data.previousSha;
-  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
   const markdown = readinessMarkdown(prStatus(settings, observePr(settings, 17)));
   expect(markdown).not.toContain('🟢 Verified');
   expect(markdown).toContain('- [ ] Full CI green');
@@ -47,7 +47,7 @@ it('renders current AC evidence and clears verification when the candidate chang
 it('unticks independent final acceptance when exact-head decisions become stale', () => {
   configured();
   assign(); review(); assign('acceptor'); decide(); assign('business'); decide('business');
-  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
   const render = () => readinessMarkdown(prStatus(settings, observePr(settings, 17)));
   expect(render()).toContain('- [x] Independent review passed');
   expect(render()).toContain('- [x] Product acceptance passed');
@@ -57,7 +57,7 @@ it('unticks independent final acceptance when exact-head decisions become stale'
 });
 
 it('publishes configured Russian AC evidence through task-impl and issue readiness', () => {
-  const settings = verbState.f.config.projects.example.githubReadiness!;
+  const settings = verbState.f.config.githubReadiness!;
   settings.taskSections = ['Проблема / цель', 'В рамках', 'Вне рамок', 'Критерии готовности'];
   const snapshot = settings.taskSections.map((name, index) => `## ${name}\n${index === 3 ? '- [ ] **AC-01** — Проверка' : 'Описание'}`).join('\n\n');
   const state = verbState.f.state();

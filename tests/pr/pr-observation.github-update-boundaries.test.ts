@@ -117,7 +117,7 @@ const mutators = [
 const baseline = ownerGithubUpdateFixture.updateState.f.state();
 for (const change of mutators) { const state = structuredClone(baseline); change(state); ownerGithubUpdateFixture.updateState.f.setState(state); expect(() => ownerGithubUpdateFixture.decide(ownerGithubUpdateFixture.decision('invalid'))).toThrow('assignment/cycle/scope'); }
 ownerGithubUpdateFixture.updateState.f.setState(baseline);
-ownerGithubUpdateFixture.updateState.f.config.projects.example.githubReadiness!.decisionRoles = undefined;
+ownerGithubUpdateFixture.updateState.f.config.githubReadiness!.decisionRoles = undefined;
 expect(() => ownerGithubUpdateFixture.decide(ownerGithubUpdateFixture.decision('no-role-contract'))).toThrow('assignment/cycle/scope');
 });
 

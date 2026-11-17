@@ -8,7 +8,7 @@ import { checkpointRequest } from '../fixtures/github-fixture.js';
 
 it.each([false, true])('reads pre-rename metadata and resumes an old receipt (interrupted initial write: %s)', pending => {
   const f = updateState.f;
-  f.config.projects = { i247: f.config.projects.example };
+  f.config.id = 'i247';
   const input = { ...checkpointRequest(f.state(), 'before-rename'), projectId: 'i247' };
   let fail = pending;
   f.hook((endpoint, patch) => { if (fail && patch && endpoint.endsWith('/issues/8')) throw new Error('Interrupted write'); });
@@ -22,7 +22,7 @@ it.each([false, true])('reads pre-rename metadata and resumes an old receipt (in
   receipt.operation = JSON.stringify(legacy);
   receipt.digest = createHash('sha256').update(JSON.stringify({ actor: actors.implementer, input: legacy })).digest('hex');
   f.setState(state);
-  const settings = f.config.projects.i247.githubReadiness!;
+  const settings = f.config.githubReadiness!;
   expect(projection.projectTaskStatus(settings, 8).owner).toBe('worker');
   const retry = { projectId: 'i247', issue: 8, requestId: input.requestId, action: 'retry' };
   expect(mutation.updateGithubTask(f.config, actors.implementer, retry)).toMatchObject({ changed: false });
@@ -35,6 +35,6 @@ it.each([false, true])('reads pre-rename metadata and resumes an old receipt (in
   delete oldReceipt.requests.find(r => r.id === 'after-rename')!.operation;
   f.setState(oldReceipt);
   expect(mutation.updateGithubTask(f.config, actors.implementer, afterInput)).toMatchObject({ changed: true });
-  f.config.projects.example = f.config.projects.i247;
+  f.config.id = 'example';
   expect(() => mutation.updateGithubTask(f.config, actors.implementer, { ...retry, projectId: 'example' })).toThrow('Project has no GitHub BODY contract');
 });

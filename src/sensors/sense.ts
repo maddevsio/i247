@@ -27,8 +27,8 @@ function crossedThresholds(data: unknown, thresholds: SensorConfig['thresholds']
 
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */
 export async function sense(config: FactoryConfig, project: string, sensor?: string, role?: string) {
-  if (!Object.hasOwn(config.projects, project)) throw new VerbRefusal('Unknown project');
-  const configured = config.projects[project].sensors ?? {};
+  if (!(config.id === project)) throw new VerbRefusal('Unknown project');
+  const configured = config.sensors ?? {};
   const registry = { ...Object.fromEntries(Object.keys(builtinSensors).map(id => [id, sensorConfigSchema.parse({})])), ...configured };
   if (sensor && !Object.hasOwn(registry, sensor)) throw new VerbRefusal(`Unknown sensor: ${sensor}`);
   const selected = Object.entries(registry).filter(([id, settings]) => (!sensor || sensor === id) && settings.enabled && (!role || !settings.audience.length || settings.audience.includes(role)));
@@ -38,7 +38,7 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
     const schema = settings.command ? commandOutput : builtin!.schema;
     let data;
     try {
-      data = schema.parse(!sensor ? await sensorProcess(config, project, id) : settings.command ? commandData(settings.command, config.projects[project].root) : await builtin!.read(config, project));
+      data = schema.parse(!sensor ? await sensorProcess(config, project, id) : settings.command ? commandData(settings.command, config.root) : await builtin!.read(config, project));
     } catch (error) {
       if (sensor) throw error;
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, status: error instanceof Error && 'killed' in error && error.killed ? 'pending/slow' : 'unavailable', actNow: null, thresholds: [] };

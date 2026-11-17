@@ -17,7 +17,7 @@ it('supports text and JSON CLI, rejects extra selectors and unavailable projects
     expect(output.join('')).toContain(format === 'json' ? '"tasks": []' : 'Actionable:');
   }
   expect(() => ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'missing')).toThrow('readiness');
-  delete ownerBoardFixture.boardState.config.projects.example.githubReadiness;
+  delete ownerBoardFixture.boardState.config.githubReadiness;
   expect(() => ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example')).toThrow('readiness');
 });
 

@@ -3,7 +3,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { github } from '../pr/pr-observation.js';
 
 /** Expiry is observed from GitHub; failed observations never imply expiration. */
-export function operatingRules(project: FactoryConfig['projects'][string], role: string) {
+export function operatingRules(project: FactoryConfig, role: string) {
   return (project.operatingRules ?? []).filter(rule => rule.appliesTo.includes(role)).map(rule => {
     let state: 'active' | 'expired' | 'unknown' = 'active';
     if (rule.until) {

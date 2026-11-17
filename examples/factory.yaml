@@ -3,348 +3,6 @@
 #   --session <actual-thread-id> --key ci.runners --value 2
 # Configuration format version.
 version: 1
-# Independent target repositories keyed by project id.
-projects:
-  # Replace this illustrative project id in commands.
-  example:
-    # Task metadata uses native GitHub issue fields by default.
-    # Operational runner capacity and precedence; localCheck selects local verification.
-    ci:
-      # Available CI runner count, a positive integer.
-      runners: 1
-      # always, cancel-when-saturated or never.
-      precedence: always
-      # full runs make check; quick runs the configured local subset.
-      staleQueuedMinutes: 60 # Queued runs older than this count only if they have jobs.
-      localCheck: full
-    # Validate composition without changing the reviewed head; alternative: head-contains-base.
-    delivery:
-      # serial sends one decided PR per candidate CI; batch groups up to batch.max.
-      strategy: serial
-      freshness: merge-result
-      batch:
-        max: 3 # Applies to explicit batch; omitted strategy uses legacy max-based behavior.
-      # Durable queue location, polling limits and merge author identity.
-      queue:
-        stateDirectory: .state/delivery-queue
-        gitTimeoutMs: 30000
-        ciPollIntervalMs: 60000
-        ciWaitTimeoutMs: 1800000
-        commitAuthorName: Example factory
-        commitAuthorEmail: factory@example.invalid
-    # Paths resolve from this YAML file; this example points at the parent checkout.
-    # handover: { driver: github, issue: 123 } # One dedicated handover issue.
-    root: ..
-    tasks: { driver: native, maxActive: 2, stall: { ownReturns: 3, externalReturns: 3, afterHours: 6 } } # Task driver and triage thresholds; use labels for personal repos, see docs/onboarding.md.
-    # Ordered priorities; option maps a local name to a GitHub priority option; rank controls ordering.
-    # Map priorities[].option to your org's native Priority options; list them with
-    # i247 config check --config /path/to/factory.yaml --project example
-    # Match option names to the target native Priority field; list and validate with
-    # i247 config check --config /path/to/factory.yaml --project example
-    priorities:
-      - name: critical
-        option: Critical
-        rank: 100
-        urgentMessages: true # Messages assigning, unblocking or reporting on these tasks may use steer.
-        blocksOtherDeliveries: true
-        ciPrecedence: true
-        useCapacityReserve: true
-      - name: high
-        rank: 80
-      - name: medium
-        rank: 50
-      - name: low
-        rank: 20
-    language: en
-    communication:
-      intents: { act: act, ask: ask, fyi: fyi, ack: ack, declined: declined }
-    # Allowed finding categories; choose stable ids for recurring operational defects.
-    findingClasses: [race, stall, status-lie, contract, env, process, safety]
-    # GitHub reserves and opt-in throttle policy.
-    capacity:
-      # GitHub REST/core and GraphQL observation reserves and thresholds.
-      github:
-        # REST points held back for priority work.
-        reserve: 1500
-        # Independent GraphQL points held back for priority work.
-        graphqlReserve: 1500
-      # Operational quota controls; omitted policy leaves admission unchanged.
-      throttle:
-        # Provider-level quota controls; unobserved capacity remains unknown.
-        providers:
-          codex:
-            # Whether paid Codex credits may bypass the depleted subscription window.
-            spendCredits: false
-            # Window lengths in minutes and ordered entry/recovery thresholds.
-            windows:
-              - windowMinutes: 10080
-                # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
-                thresholds:
-                  - id: low
-                    belowPercent: 20
-                    recoverPercent: 25
-                    strategy: notify
-                  - id: empty
-                    belowPercent: 1
-                    recoverPercent: 8
-                    strategy: stop
-          opencode:
-            windows:
-              - windowMinutes: 300
-                thresholds:
-                  - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
-                  - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
-              - windowMinutes: 10080
-                thresholds:
-                  - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
-                  - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
-          claude:
-            # Whether paid Codex credits may bypass the depleted subscription window.
-            spendCredits: false
-            # Window lengths in minutes and ordered entry/recovery thresholds.
-            windows:
-              - windowMinutes: 300
-                # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
-                thresholds:
-                  - id: low
-                    belowPercent: 20
-                    recoverPercent: 25
-                    strategy: notify
-                  - id: empty
-                    belowPercent: 1
-                    recoverPercent: 8
-                    strategy: stop
-        # GitHub REST/core and GraphQL observation reserves and thresholds.
-        github:
-          core:
-            # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
-            thresholds:
-              - id: low
-                belowPercent: 30
-                recoverPercent: 35
-                strategy: notify
-              - id: empty
-                belowPercent: 1
-                recoverPercent: 8
-                strategy: stop
-          graphql:
-            # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
-            thresholds:
-              - id: low
-                belowPercent: 30
-                recoverPercent: 35
-                strategy: notify
-              - id: empty
-                belowPercent: 1
-                recoverPercent: 8
-                strategy: stop
-    # Temporary role-specific operating instructions with explicit expiry.
-    operatingRules:
-      - id: example-rule
-        text: Use the agreed release checklist.
-        appliesTo:
-          - coordinator
-        until: "#1"
-        source: Product owner decision
-    # T3 destination for coordinator questions.
-    # Optional owner-approved briefing policy; omission stays unknown.
-    supervision: { featureFreeze: false }
-    supervisor:
-      threadId: example-supervisor-thread
-    # Explicit owner delegation; never inferred from the supervisor channel.
-    deliveryAuthority:
-      kind: delegated-product-owner
-      threadId: example-supervisor-thread
-      scope: Approved tasks for example-repo
-    # Named Make checks and bounded timeouts.
-    verification:
-      quality:
-        target: check
-        timeoutMs: 1200000
-    # GitHub identity, native CI, labels and independent decision gates.
-    githubReadiness:
-      # Optional ordered heading names; English defaults, independent of language.
-      # taskSections: ["Problem / goal", "In scope", "Out of scope", "Acceptance criteria"]
-      repository: example-org/example-repo
-      bodyWriter: example-bot
-      # Optional managed issue ownership label.
-      issueStateLabels:
-        in-progress:
-          name: in-progress
-          color: ededed
-      # Optional managed PR state labels; unrelated labels are preserved.
-      stateLabels:
-        in-progress:
-          name: state:in-progress
-          color: ededed
-        in-review:
-          name: state:in-review
-          color: fbca04
-        changes-requested:
-          name: state:changes-requested
-          color: d73a4a
-        in-acceptance:
-          name: state:in-acceptance
-          color: 1d76db
-        ready-to-deliver:
-          name: state:ready-to-deliver
-          color: 0e8a16
-        needs-update:
-          name: state:needs-update
-          color: d93f0b
-      requiredChecks:
-        - check
-      # Exact CI repository, workflow file and required jobs.
-      ciSource:
-        repository: example-org/example-repo
-        workflow: check.yml
-        requiredJobs:
-          - check
-      # Decision location here; under readiness: independent review and acceptance purposes.
-      decisions:
-        review:
-          # Profile selection, optional ordered candidates and allowed capabilities.
-          roles:
-            - reviewer
-          criterion: TASK-REVIEW
-          marker: Review
-          verdicts:
-            positive: approve
-            negative: changes
-          required: all
-          kind: agent
-          guidance: code-review
-          carryOverOnBaseMerge: true
-        acceptance:
-          # Profile selection, optional ordered candidates and allowed capabilities.
-          roles:
-            - acceptor
-          criterion: TASK-ACCEPTANCE
-          marker: Acceptance
-          verdicts:
-            positive: accept
-            negative: reject
-          required: all
-          kind: agent
-          guidance: product
-          humanHandoff: false
-          carryOverOnBaseMerge: true
-      # Required issue outcomes; each independent decision criterion must match one.
-      taskDefaults:
-        scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
-        outcomes:
-          - id: TASK-IMPL
-            meaning: Assigned worker result for this issue and exact candidate
-            source: result
-            next: Assigned owner records scoped evidence through task-update
-            # False makes an informational outcome; true gates delivery.
-            requiredForDelivery: true
-          - id: TASK-CHECK
-            meaning: Configured native CI passes for the exact candidate
-            source: ci
-            next: Observe configured native checks
-            # False makes an informational outcome; true gates delivery.
-            requiredForDelivery: true
-          - id: TASK-REVIEW
-            meaning: Independent current-cycle review for this issue
-            source: review
-            next: Assigned reviewer records own scoped decision
-            # False makes an informational outcome; true gates delivery.
-            requiredForDelivery: true
-          - id: TASK-ACCEPTANCE
-            meaning: Independent scoped acceptance for this issue and candidate
-            source: decision
-            next: Assigned acceptor records own scoped decision
-            # False makes an informational outcome; true gates delivery.
-            requiredForDelivery: true
-      testFixture: false
-      metadataBudgetBytes: 60000
-      progressLimitMs: 1800000
-      # Legacy alternative to decisions; use decisions for new installations.
-      decisionRoles:
-        review:
-          - reviewer
-        acceptance:
-          - acceptor
-    # Existing project documents: entry first, directory on demand, then named files.
-    # Descriptive model; decision owners inherit existing roles and criteria.
-    workflow:
-      # Process entry precedes assignment; initial remains the per-task default stage.
-      entry:
-        roles: [supervisor]
-        method: Owner delegates scope to supervisor; supervisor creates tasks with task-new; coordinator picks ready tasks from board.
-        startsWith: { feature: implementation }
-      initial: implementation
-      stages:
-        implementation:
-          owner: { roles: [implementer] }
-          entry: [Approved scope and active implementer assignment]
-          output: Scoped result for the exact candidate
-          criteria: [TASK-IMPL]
-          transitions:
-            - { to: ci, when: Candidate pushed and local gate passes }
-        ci:
-          owner: { roles: [implementer] }
-          entry: [Exact candidate available for configured CI]
-          output: Green exact-revision CI
-          criteria: [TASK-CHECK]
-          transitions:
-            - { to: review, when: Required CI passes }
-            - { to: implementation, when: CI fails and code needs correction }
-        review:
-          owner: { decision: review }
-          entry: [Independent reviewer assigned and exact candidate CI green]
-          output: Independent exact-revision code review decision
-          transitions:
-            - { to: acceptance, when: Review approves }
-            - { to: implementation, when: Review requests changes }
-        acceptance:
-          owner: { decision: acceptance }
-          entry: [Review passes and independent acceptor assigned]
-          output: Independent exact-revision product acceptance
-          transitions:
-            - { to: delivery, when: Product acceptance passes }
-            - { to: implementation, when: Product acceptance rejects }
-        delivery:
-          owner: { coordinator: true }
-          entry: [All required outcomes pass and current-base delivery gate passes]
-          output: Verified merge and issue closure
-          transitions:
-            - { to: done, when: Merge and issue closure verified }
-            - { to: ci, when: Current-base CI needs refresh }
-            - { to: implementation, when: Candidate needs conflict resolution or correction }
-        done:
-          owner: { coordinator: true }
-          entry: [Delivery verified]
-          output: Durable delivered record
-          terminal: true
-    context:
-      entry: README.md
-      directory: docs
-      product: README.md
-      architecture: docs/architecture.md
-      reference: docs/interfaces.md
-    # Selected operational store; alternative: { driver: github-variables }.
-    operational:
-      # file keeps local values outside git; github-variables uses repository Actions variables.
-      driver: file
-      # Ignored local overlay, relative to this YAML file.
-      path: ../.state/example.local.yaml
-    # Timing, label and input defaults; structural policy stays reviewed.
-    policy:
-      ciWaitInitialMs: 15000
-      ciWaitMaxMs: 60000
-      ciWaitTimeoutMs: 1800000
-      capacityReuseMs: 60000
-      capacityFreshMs: 300000
-      capacityHistoryMs: 3600000
-      taskReadyLabel: ready
-      taskWaitingLabel: waiting
-      taskBacklogLabel: backlog
-      decisionNotesCharacters: 16000
-      taskInputBytes: 60000
-    # Decision location here; under readiness: independent review and acceptance purposes.
-    decisions: docs/adr
 # Provider/model/effort definitions; select models available in your own account.
 profiles:
   # T3 destination for coordinator questions.
@@ -369,7 +27,7 @@ profiles:
 # Profile selection, optional ordered candidates and allowed capabilities.
 
 roles:
-# Short role aliases name agents in assignments, thread titles and messages.
+  # Short role aliases name agents in assignments, thread titles and messages.
   # T3 destination for coordinator questions.
   supervisor:
     human: ask
@@ -404,7 +62,10 @@ roles:
     human: none
     alias: "imp"
     context:
-      - { path: docs/worker-protocol.md, why: Follow the assigned implementation and verification route. }
+      - {
+          path: docs/worker-protocol.md,
+          why: Follow the assigned implementation and verification route.
+        }
     language: en
     profile: default
     candidates:
@@ -419,8 +80,15 @@ roles:
     human: none
     alias: "rev"
     context:
-      - { path: docs/worker-protocol.md, why: Check independent review and exact revision evidence. }
-      - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Publish the assigned review through the supported command. }
+      - {
+          path: docs/worker-protocol.md,
+          why: Check independent review and exact revision evidence.
+        }
+      - {
+          path: docs/task-verbs.md,
+          section: Meaning-only write commands,
+          why: Publish the assigned review through the supported command.
+        }
     language: en
     profile: decision
     permissions:
@@ -430,7 +98,11 @@ roles:
     human: none
     alias: "acc"
     context:
-      - { path: docs/task-verbs.md, section: Meaning-only write commands, why: Verify acceptance criteria and publish product acceptance evidence. }
+      - {
+          path: docs/task-verbs.md,
+          section: Meaning-only write commands,
+          why: Verify acceptance criteria and publish product acceptance evidence.
+        }
     language: en
     profile: decision
     permissions:
@@ -468,3 +140,313 @@ capacitySource:
     - --json
   cwd: ..
   cacheFile: ../.state/example-capacity.json
+id: example
+ci:
+  # Available CI runner count, a positive integer.
+  runners: 1
+  # always, cancel-when-saturated or never.
+  precedence: always
+  # full runs make check; quick runs the configured local subset.
+  staleQueuedMinutes: 60 # Queued runs older than this count only if they have jobs.
+  localCheck: full
+delivery:
+  # serial sends one decided PR per candidate CI; batch groups up to batch.max.
+  strategy: serial
+  freshness: merge-result
+  batch:
+    max: 3 # Applies to explicit batch; omitted strategy uses legacy max-based behavior.
+  # Durable queue location, polling limits and merge author identity.
+  queue:
+    stateDirectory: .state/delivery-queue
+    gitTimeoutMs: 30000
+    ciPollIntervalMs: 60000
+    ciWaitTimeoutMs: 1800000
+    commitAuthorName: Example factory
+    commitAuthorEmail: factory@example.invalid
+root: ..
+tasks:
+  {
+    driver: native,
+    maxActive: 2,
+    stall: { ownReturns: 3, externalReturns: 3, afterHours: 6 }
+  } # Task driver and triage thresholds; use labels for personal repos, see docs/onboarding.md.
+priorities:
+  - name: critical
+    option: Critical
+    rank: 100
+    urgentMessages: true # Messages assigning, unblocking or reporting on these tasks may use steer.
+    blocksOtherDeliveries: true
+    ciPrecedence: true
+    useCapacityReserve: true
+  - name: high
+    rank: 80
+  - name: medium
+    rank: 50
+  - name: low
+    rank: 20
+language: en
+communication:
+  intents: { act: act, ask: ask, fyi: fyi, ack: ack, declined: declined }
+findingClasses: [ race, stall, status-lie, contract, env, process, safety ]
+capacity:
+  # GitHub REST/core and GraphQL observation reserves and thresholds.
+  github:
+    # REST points held back for priority work.
+    reserve: 1500
+    # Independent GraphQL points held back for priority work.
+    graphqlReserve: 1500
+  # Operational quota controls; omitted policy leaves admission unchanged.
+  throttle:
+    # Provider-level quota controls; unobserved capacity remains unknown.
+    providers:
+      codex:
+        # Whether paid Codex credits may bypass the depleted subscription window.
+        spendCredits: false
+        # Window lengths in minutes and ordered entry/recovery thresholds.
+        windows:
+          - windowMinutes: 10080
+            # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
+            thresholds:
+              - id: low
+                belowPercent: 20
+                recoverPercent: 25
+                strategy: notify
+              - id: empty
+                belowPercent: 1
+                recoverPercent: 8
+                strategy: stop
+      opencode:
+        windows:
+          - windowMinutes: 300
+            thresholds:
+              - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
+              - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
+          - windowMinutes: 10080
+            thresholds:
+              - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
+              - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
+      claude:
+        # Whether paid Codex credits may bypass the depleted subscription window.
+        spendCredits: false
+        # Window lengths in minutes and ordered entry/recovery thresholds.
+        windows:
+          - windowMinutes: 300
+            # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
+            thresholds:
+              - id: low
+                belowPercent: 20
+                recoverPercent: 25
+                strategy: notify
+              - id: empty
+                belowPercent: 1
+                recoverPercent: 8
+                strategy: stop
+    # GitHub REST/core and GraphQL observation reserves and thresholds.
+    github:
+      core:
+        # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
+        thresholds:
+          - id: low
+            belowPercent: 30
+            recoverPercent: 35
+            strategy: notify
+          - id: empty
+            belowPercent: 1
+            recoverPercent: 8
+            strategy: stop
+      graphql:
+        # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
+        thresholds:
+          - id: low
+            belowPercent: 30
+            recoverPercent: 35
+            strategy: notify
+          - id: empty
+            belowPercent: 1
+            recoverPercent: 8
+            strategy: stop
+operatingRules:
+  - id: example-rule
+    text: Use the agreed release checklist.
+    appliesTo:
+      - coordinator
+    until: "#1"
+    source: Product owner decision
+supervision: { featureFreeze: false }
+supervisor:
+  threadId: example-supervisor-thread
+deliveryAuthority:
+  kind: delegated-product-owner
+  threadId: example-supervisor-thread
+  scope: Approved tasks for example-repo
+verification:
+  quality:
+    target: check
+    timeoutMs: 1200000
+githubReadiness:
+  # Optional ordered heading names; English defaults, independent of language.
+  # taskSections: ["Problem / goal", "In scope", "Out of scope", "Acceptance criteria"]
+  repository: example-org/example-repo
+  bodyWriter: example-bot
+  # Optional managed issue ownership label.
+  issueStateLabels:
+    in-progress:
+      name: in-progress
+      color: ededed
+  # Optional managed PR state labels; unrelated labels are preserved.
+  stateLabels:
+    in-progress:
+      name: state:in-progress
+      color: ededed
+    in-review:
+      name: state:in-review
+      color: fbca04
+    changes-requested:
+      name: state:changes-requested
+      color: d73a4a
+    in-acceptance:
+      name: state:in-acceptance
+      color: 1d76db
+    ready-to-deliver:
+      name: state:ready-to-deliver
+      color: 0e8a16
+    needs-update:
+      name: state:needs-update
+      color: d93f0b
+  requiredChecks:
+    - check
+  # Exact CI repository, workflow file and required jobs.
+  ciSource:
+    repository: example-org/example-repo
+    workflow: check.yml
+    requiredJobs:
+      - check
+  # Decision location here; under readiness: independent review and acceptance purposes.
+  decisions:
+    review:
+      # Profile selection, optional ordered candidates and allowed capabilities.
+      roles:
+        - reviewer
+      criterion: TASK-REVIEW
+      marker: Review
+      verdicts:
+        positive: approve
+        negative: changes
+      required: all
+      kind: agent
+      guidance: code-review
+      carryOverOnBaseMerge: true
+    acceptance:
+      # Profile selection, optional ordered candidates and allowed capabilities.
+      roles:
+        - acceptor
+      criterion: TASK-ACCEPTANCE
+      marker: Acceptance
+      verdicts:
+        positive: accept
+        negative: reject
+      required: all
+      kind: agent
+      guidance: product
+      humanHandoff: false
+      carryOverOnBaseMerge: true
+  # Required issue outcomes; each independent decision criterion must match one.
+  taskDefaults:
+    scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
+    outcomes:
+      - id: TASK-IMPL
+        meaning: Assigned worker result for this issue and exact candidate
+        source: result
+        next: Assigned owner records scoped evidence through task-update
+        # False makes an informational outcome; true gates delivery.
+        requiredForDelivery: true
+      - id: TASK-CHECK
+        meaning: Configured native CI passes for the exact candidate
+        source: ci
+        next: Observe configured native checks
+        # False makes an informational outcome; true gates delivery.
+        requiredForDelivery: true
+      - id: TASK-REVIEW
+        meaning: Independent current-cycle review for this issue
+        source: review
+        next: Assigned reviewer records own scoped decision
+        # False makes an informational outcome; true gates delivery.
+        requiredForDelivery: true
+      - id: TASK-ACCEPTANCE
+        meaning: Independent scoped acceptance for this issue and candidate
+        source: decision
+        next: Assigned acceptor records own scoped decision
+        # False makes an informational outcome; true gates delivery.
+        requiredForDelivery: true
+  testFixture: false
+  metadataBudgetBytes: 60000
+  progressLimitMs: 1800000
+  # Legacy alternative to decisions; use decisions for new installations.
+  decisionRoles:
+    review:
+      - reviewer
+    acceptance:
+      - acceptor
+workflow:
+  # Process entry precedes assignment; initial remains the per-task default stage.
+  entry:
+    roles: [ supervisor ]
+    method: Owner delegates scope to supervisor; supervisor creates tasks with
+      task-new; coordinator picks ready tasks from board.
+    startsWith: { feature: implementation }
+  initial: implementation
+  stages:
+    implementation:
+      owner: { roles: [ implementer ] }
+      entry: [ Approved scope and active implementer assignment ]
+      output: Scoped result for the exact candidate
+      criteria: [ TASK-IMPL ]
+      transitions:
+        - { to: ci, when: Candidate pushed and local gate passes }
+    ci:
+      owner: { roles: [ implementer ] }
+      entry: [ Exact candidate available for configured CI ]
+      output: Green exact-revision CI
+      criteria: [ TASK-CHECK ]
+      transitions:
+        - { to: review, when: Required CI passes }
+        - { to: implementation, when: CI fails and code needs correction }
+    review:
+      owner: { decision: review }
+      entry: [ Independent reviewer assigned and exact candidate CI green ]
+      output: Independent exact-revision code review decision
+      transitions:
+        - { to: acceptance, when: Review approves }
+        - { to: implementation, when: Review requests changes }
+    acceptance:
+      owner: { decision: acceptance }
+      entry: [ Review passes and independent acceptor assigned ]
+      output: Independent exact-revision product acceptance
+      transitions:
+        - { to: delivery, when: Product acceptance passes }
+        - { to: implementation, when: Product acceptance rejects }
+    delivery:
+      owner: { coordinator: true }
+      entry: [ All required outcomes pass and current-base delivery gate passes ]
+      output: Verified merge and issue closure
+      transitions:
+        - { to: done, when: Merge and issue closure verified }
+        - { to: ci, when: Current-base CI needs refresh }
+        - { to: implementation, when: Candidate needs conflict resolution or correction }
+    done:
+      owner: { coordinator: true }
+      entry: [ Delivery verified ]
+      output: Durable delivered record
+      terminal: true
+context:
+  entry: README.md
+  directory: docs
+  product: README.md
+  architecture: docs/architecture.md
+  reference: docs/interfaces.md
+operational:
+  # file keeps local values outside git; github-variables uses repository Actions variables.
+  driver: file
+  # Ignored local overlay, relative to this YAML file.
+  path: ../.state/example.local.yaml
+decisions: docs/adr

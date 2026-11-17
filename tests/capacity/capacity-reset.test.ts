@@ -68,12 +68,12 @@ check.it('refuses missing, expired, recovered, incomplete or unconfigured quota 
 
 check.it('enforces trusted identity and configured policy before starting a provider process', async () => {
   const config = fixture.resetConfig();
-  await check.expect(owner.consumeCapacityReset(config, { role: 'implementer', sessionId: 'x' }, 'example', 'codex')).rejects.toThrow('Forbidden');
-  await check.expect(owner.consumeCapacityReset(config, { role: 'supervisor', sessionId: 'x' }, 'example', 'codex')).rejects.toThrow('Only the coordinator');
-  await check.expect(owner.consumeCapacityReset(config, fixture.resetCoordinator, 'example', 'kimi')).rejects.toThrow('display-only');
-  await check.expect(owner.consumeCapacityReset(config, fixture.resetCoordinator, 'missing', 'codex')).rejects.toThrow('Configured');
-  delete config.projects.example.capacity.throttle;
-  await check.expect(owner.consumeCapacityReset(config, fixture.resetCoordinator, 'example', 'codex')).rejects.toThrow('Configured');
+  await check.expect(owner.consumeCapacityReset(config, { role: 'implementer', sessionId: 'x' }, 'codex')).rejects.toThrow('Forbidden');
+  await check.expect(owner.consumeCapacityReset(config, { role: 'supervisor', sessionId: 'x' }, 'codex')).rejects.toThrow('Only the coordinator');
+  await check.expect(owner.consumeCapacityReset(config, fixture.resetCoordinator, 'kimi')).rejects.toThrow('display-only');
+  await check.expect(owner.consumeCapacityReset(config, fixture.resetCoordinator, 'codex')).rejects.toThrow('Configured');
+  delete config.capacity.throttle;
+  await check.expect(owner.consumeCapacityReset(config, fixture.resetCoordinator, 'codex')).rejects.toThrow('Configured');
   check.expect(boundary.nativeState.sent).toEqual([]);
 });
 

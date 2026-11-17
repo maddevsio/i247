@@ -11,7 +11,7 @@ export function actionTopologyFixture() {
   config.roles.auditor = config.roles.reviewer;
   delete config.roles.reviewer;
   delete config.roles.acceptor;
-  const settings = config.projects.example.githubReadiness!;
+  const settings = config.githubReadiness!;
   const policy = { marker: 'Audit', verdicts: { positive: 'approve', negative: 'changes' }, required: 'any' as const, kind: 'agent' as const, guidance: 'code-review' as const, humanHandoff: false };
   settings.decisions = {
     audit: { ...policy, roles: ['auditor'], criterion: 'TASK-ACCEPTANCE' },

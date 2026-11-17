@@ -9,9 +9,9 @@ import { stageCommands } from '../../src/cli/stage-help.js';
 it.each([
   ['examples/factory.yaml', 'example', 'implementer', 'reviewer', 'coordinator', 'implementation', 'review', 'delivery'],
   ['tests/fixtures/workflow-no-acceptor.yaml', 'compact', 'builder', 'inspector', 'lead', 'build', 'inspect', 'ship'],
-])('derives focused verbs from %s evidence and ownership', (file, project, implementer, reviewer, coordinator, implementation, review, delivery) => {
+])('derives focused verbs from %s evidence and ownership', (file, _project, implementer, reviewer, coordinator, implementation, review, delivery) => {
   const config = parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
-  const model = readWorkflow(config, config.projects[project])!;
+  const model = readWorkflow(config, config)!;
   const commands = (role: string, stage: string | undefined) => stageCommands(config, role, model, stage).map(row => row.command);
   expect(observedWorkflowStage(model, () => false)).toBe(implementation);
   const build = commands(implementer, implementation);

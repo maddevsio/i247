@@ -14,7 +14,7 @@ const fixtureFile = scopedConfigFile();
 const waitPolicy = { ciWaitInitialMs: 15000, ciWaitMaxMs: 60000, ciWaitTimeoutMs: 1800000 };
 function waitConfig() {
   const config = configuration();
-  Object.assign(config.projects.example.policy, waitPolicy);
+  Object.assign(config.policy, waitPolicy);
   return config;
 }
 writeFileSync(fixtureFile.path, JSON.stringify(waitConfig()));
@@ -139,7 +139,7 @@ it.each([
 it('uses resolved project CI wait policy and controlled clock for initial delay, cap and deadline', async () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date(run.created_at));
   const config = configuration();
-  Object.assign(config.projects.example.policy, { ciWaitInitialMs: 2, ciWaitMaxMs: 3, ciWaitTimeoutMs: 10 });
+  Object.assign(config.policy, { ciWaitInitialMs: 2, ciWaitMaxMs: 3, ciWaitTimeoutMs: 10 });
   github('queued', null);
   const delays = vi.spyOn(globalThis, 'setTimeout');
   const waiting = waitForCi(config, { project: 'example', sha: candidateSha }, vi.fn());
@@ -152,7 +152,7 @@ it.each([false, true])('resolves factory policy or legacy defaults without a pro
   vi.useFakeTimers(); vi.setSystemTime(new Date(run.created_at));
   github('queued', null);
   const factory = configuration();
-  const config = { ciSource: factory.projects.example.githubReadiness!.ciSource,
+  const config = { ciSource: factory.githubReadiness!.ciSource,
     ...(configured ? { policy: { ...factory.policy, ciWaitInitialMs: 1 } } : {}) };
   const delays = vi.spyOn(globalThis, 'setTimeout');
   const waiting = waitForCi(config, { sha: candidateSha }, vi.fn());

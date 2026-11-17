@@ -2,13 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 import * as bootstrapOwner from '../../src/bootstrap/bootstrap.js';
 import * as configOwner from '../../src/config/config-file.js';
-import { targetExample, handoffTransport } from '../fixtures/bootstrap-fixture.js';
+import { targetConfigs, handoffTransport } from '../fixtures/bootstrap-fixture.js';
 
 it('routes generated status and delivery handoffs to each selected repository', () => {
   const transport = handoffTransport();
   try {
     for (const project of ['alpha', 'beta']) {
-      const bootstrap = JSON.parse(bootstrapOwner.startupContext(configOwner.loadConfig(targetExample), 'implementer', project, targetExample));
+      const bootstrap = JSON.parse(bootstrapOwner.startupContext(configOwner.loadConfig(targetConfigs[project]), 'implementer', project, targetConfigs[project]));
       for (const handoff of [bootstrap.prReadiness.start, bootstrap.prReadiness.check]) {
         transport.reset();
         const command = handoff.replace(/^'[^']+' /, `'${process.cwd()}/bin/i247' --format json `).replace('--issue N', '--issue 8').replace('--pr N', '--pr 17')

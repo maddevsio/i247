@@ -4,8 +4,8 @@ The per-project key githubReadiness.metadataBudgetBytes sets the target for the
 entire serialized issue body, including requirements and execution projections.
 The fallback comes from the owning budget constant:
 
-<!-- defaults:start projects.*.githubReadiness.metadataBudgetBytes -->
-- `projects.*.githubReadiness.metadataBudgetBytes`: `60000`
+<!-- defaults:start githubReadiness.metadataBudgetBytes -->
+- `githubReadiness.metadataBudgetBytes`: `60000`
 <!-- defaults:end -->
 
 The supported range is 1 through 61440 bytes, leaving
@@ -85,6 +85,56 @@ Refresh these values with `make docs-refresh`; `make check` verifies the block.
 Values describe schema defaults, rather than installation-specific policy.
 
 <!-- defaults:start * -->
+- `capacity`: `{}`
+- `capacity.github`: `{}`
+- `capacity.github.graphqlReserve`: `1500`
+- `capacity.github.reserve`: `1500`
+- `capacity.throttle.github`: `{}`
+- `capacity.throttle.github.core.thresholds[].strategy`: `"notify"`
+- `capacity.throttle.github.graphql.thresholds[].strategy`: `"notify"`
+- `capacity.throttle.providers`: `{}`
+- `capacity.throttle.providers.*.spendCredits`: `false`
+- `capacity.throttle.providers.*.windows[].thresholds[].strategy`: `"notify"`
+- `ci`: `{}`
+- `ci.localCheck`: `"full"`
+- `ci.precedence`: `"always"`
+- `ci.runners`: `1`
+- `ci.staleQueuedMinutes`: `60`
+- `communication`: `{}`
+- `communication.intents`: `{}`
+- `communication.intents.ack`: `"ack"`
+- `communication.intents.act`: `"act"`
+- `communication.intents.ask`: `"ask"`
+- `communication.intents.declined`: `"declined"`
+- `communication.intents.fyi`: `"fyi"`
+- `decisions`: `"docs/adr"`
+- `delivery`: `{}`
+- `delivery.batch`: `{}`
+- `delivery.batch.max`: `3`
+- `delivery.freshness`: `"merge-result"`
+- `delivery.queue`: `{}`
+- `delivery.queue.ciPollIntervalMs`: `60000`
+- `delivery.queue.ciWaitTimeoutMs`: `1800000`
+- `delivery.queue.commitAuthorEmail`: `"factory@i247.invalid"`
+- `delivery.queue.commitAuthorName`: `"Project 24-7 factory"`
+- `delivery.queue.gitTimeoutMs`: `30000`
+- `delivery.queue.stateDirectory`: `".state/delivery-queue"`
+- `findingClasses`: `["race","stall","status-lie","contract","env","process","safety"]`
+- `githubReadiness.decisions.*.carryOverOnBaseMerge`: `true`
+- `githubReadiness.decisions.*.guidance`: `"code-review"`
+- `githubReadiness.decisions.*.humanHandoff`: `false`
+- `githubReadiness.decisions.*.kind`: `"agent"`
+- `githubReadiness.decisions.*.marker`: `"Review"`
+- `githubReadiness.decisions.*.required`: `"any"`
+- `githubReadiness.decisions.*.verdicts`: `{"positive":"approve","negative":"changes"}`
+- `githubReadiness.decisions.*.verdicts.negative`: `"changes"`
+- `githubReadiness.decisions.*.verdicts.positive`: `"approve"`
+- `githubReadiness.delivery.batch.max`: `3`
+- `githubReadiness.delivery.freshness`: `"merge-result"`
+- `githubReadiness.metadataBudgetBytes`: `60000`
+- `githubReadiness.taskDefaults.outcomes[].requiredForDelivery`: `true`
+- `githubReadiness.testFixture`: `false`
+- `language`: `"en"`
 - `policy`: `{"ciWaitInitialMs":15000,"ciWaitMaxMs":60000,"ciWaitTimeoutMs":1800000,"capacityReuseMs":60000,"capacityFreshMs":300000,"capacityHistoryMs":3600000,"taskReadyLabel":"ready","taskWaitingLabel":"waiting","taskBacklogLabel":"backlog","decisionNotesCharacters":16000,"taskInputBytes":60000}`
 - `policy.capacityFreshMs`: `300000`
 - `policy.capacityHistoryMs`: `3600000`
@@ -97,85 +147,29 @@ Values describe schema defaults, rather than installation-specific policy.
 - `policy.taskInputBytes`: `60000`
 - `policy.taskReadyLabel`: `"ready"`
 - `policy.taskWaitingLabel`: `"waiting"`
-- `projects.*.capacity`: `{}`
-- `projects.*.capacity.github`: `{}`
-- `projects.*.capacity.github.graphqlReserve`: `1500`
-- `projects.*.capacity.github.reserve`: `1500`
-- `projects.*.capacity.throttle.github`: `{}`
-- `projects.*.capacity.throttle.github.core.thresholds[].strategy`: `"notify"`
-- `projects.*.capacity.throttle.github.graphql.thresholds[].strategy`: `"notify"`
-- `projects.*.capacity.throttle.providers`: `{}`
-- `projects.*.capacity.throttle.providers.*.spendCredits`: `false`
-- `projects.*.capacity.throttle.providers.*.windows[].thresholds[].strategy`: `"notify"`
-- `projects.*.ci`: `{}`
-- `projects.*.ci.localCheck`: `"full"`
-- `projects.*.ci.precedence`: `"always"`
-- `projects.*.ci.runners`: `1`
-- `projects.*.ci.staleQueuedMinutes`: `60`
-- `projects.*.communication`: `{}`
-- `projects.*.communication.intents`: `{}`
-- `projects.*.communication.intents.ack`: `"ack"`
-- `projects.*.communication.intents.act`: `"act"`
-- `projects.*.communication.intents.ask`: `"ask"`
-- `projects.*.communication.intents.declined`: `"declined"`
-- `projects.*.communication.intents.fyi`: `"fyi"`
-- `projects.*.decisions`: `"docs/adr"`
-- `projects.*.delivery`: `{}`
-- `projects.*.delivery.batch`: `{}`
-- `projects.*.delivery.batch.max`: `3`
-- `projects.*.delivery.freshness`: `"merge-result"`
-- `projects.*.delivery.queue`: `{}`
-- `projects.*.delivery.queue.ciPollIntervalMs`: `60000`
-- `projects.*.delivery.queue.ciWaitTimeoutMs`: `1800000`
-- `projects.*.delivery.queue.commitAuthorEmail`: `"factory@i247.invalid"`
-- `projects.*.delivery.queue.commitAuthorName`: `"Project 24-7 factory"`
-- `projects.*.delivery.queue.gitTimeoutMs`: `30000`
-- `projects.*.delivery.queue.stateDirectory`: `".state/delivery-queue"`
-- `projects.*.findingClasses`: `["race","stall","status-lie","contract","env","process","safety"]`
-- `projects.*.githubReadiness.decisions.*.carryOverOnBaseMerge`: `true`
-- `projects.*.githubReadiness.decisions.*.guidance`: `"code-review"`
-- `projects.*.githubReadiness.decisions.*.humanHandoff`: `false`
-- `projects.*.githubReadiness.decisions.*.kind`: `"agent"`
-- `projects.*.githubReadiness.decisions.*.marker`: `"Review"`
-- `projects.*.githubReadiness.decisions.*.required`: `"any"`
-- `projects.*.githubReadiness.decisions.*.verdicts`: `{"positive":"approve","negative":"changes"}`
-- `projects.*.githubReadiness.decisions.*.verdicts.negative`: `"changes"`
-- `projects.*.githubReadiness.decisions.*.verdicts.positive`: `"approve"`
-- `projects.*.githubReadiness.delivery.batch.max`: `3`
-- `projects.*.githubReadiness.delivery.freshness`: `"merge-result"`
-- `projects.*.githubReadiness.metadataBudgetBytes`: `60000`
-- `projects.*.githubReadiness.taskDefaults.outcomes[].requiredForDelivery`: `true`
-- `projects.*.githubReadiness.testFixture`: `false`
-- `projects.*.language`: `"en"`
-- `projects.*.policy`: `{"ciWaitInitialMs":15000,"ciWaitMaxMs":60000,"ciWaitTimeoutMs":1800000,"capacityReuseMs":60000,"capacityFreshMs":300000,"capacityHistoryMs":3600000,"taskReadyLabel":"ready","taskWaitingLabel":"waiting","taskBacklogLabel":"backlog","decisionNotesCharacters":16000,"taskInputBytes":60000}`
-- `projects.*.policy.capacityFreshMs`: `300000`
-- `projects.*.policy.capacityHistoryMs`: `3600000`
-- `projects.*.policy.capacityReuseMs`: `60000`
-- `projects.*.policy.ciWaitInitialMs`: `15000`
-- `projects.*.policy.ciWaitMaxMs`: `60000`
-- `projects.*.policy.ciWaitTimeoutMs`: `1800000`
-- `projects.*.policy.decisionNotesCharacters`: `16000`
-- `projects.*.policy.taskBacklogLabel`: `"backlog"`
-- `projects.*.policy.taskInputBytes`: `60000`
-- `projects.*.policy.taskReadyLabel`: `"ready"`
-- `projects.*.policy.taskWaitingLabel`: `"waiting"`
-- `projects.*.priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
-- `projects.*.scheduling.alias`: `"[i247 scheduler · automation]"`
-- `projects.*.scheduling.threads`: `{}`
-- `projects.*.sensors.*.audience`: `[]`
-- `projects.*.sensors.*.enabled`: `true`
-- `projects.*.sensors.*.thresholds`: `[]`
-- `projects.*.sensors.*.waitingMinutes`: `20`
-- `projects.*.tasks`: `{}`
-- `projects.*.tasks.driver`: `"native"`
-- `projects.*.tasks.stall`: `{}`
-- `projects.*.tasks.stall.afterHours`: `6`
-- `projects.*.tasks.stall.externalReturns`: `3`
-- `projects.*.tasks.stall.ownReturns`: `3`
-- `projects.*.tasks.types`: `["Task","Feature","Bug","Epic"]`
-- `projects.*.workflow.stages.*.criteria`: `[]`
-- `projects.*.workflow.stages.*.terminal`: `false`
-- `projects.*.workflow.stages.*.transitions`: `[]`
+- `priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
+- `scheduling.alias`: `"[i247 scheduler · automation]"`
+- `scheduling.threads`: `{}`
+- `sensors.*.audience`: `[]`
+- `sensors.*.enabled`: `true`
+- `sensors.*.thresholds`: `[]`
+- `sensors.*.waitingMinutes`: `20`
+- `state`: `{}`
+- `state.directory`: `".i247"`
+- `state.maxAreaBytes`: `16777216`
+- `state.maxBytes`: `67108864`
+- `state.maxFiles`: `10000`
+- `state.maxHandovers`: `128`
+- `tasks`: `{}`
+- `tasks.driver`: `"native"`
+- `tasks.stall`: `{}`
+- `tasks.stall.afterHours`: `6`
+- `tasks.stall.externalReturns`: `3`
+- `tasks.stall.ownReturns`: `3`
+- `tasks.types`: `["Task","Feature","Bug","Epic"]`
+- `workflow.stages.*.criteria`: `[]`
+- `workflow.stages.*.terminal`: `false`
+- `workflow.stages.*.transitions`: `[]`
 <!-- defaults:end -->
 
 ## Documentation checks
@@ -185,7 +179,7 @@ YAML files in examples. The always-run organisation gate invokes it in local
 quick checks, full checks and selective CI. Diagnostics name file and line.
 
 YAML fences are config examples. For a fragment, annotate its insertion path
-in the fence info, for example `yaml config=projects.example`. Fragments overlay
+in the fence info, for example `yaml config=delivery`. Fragments overlay
 `examples/factory.yaml` and pass through the production config schema; standalone
 example files must satisfy the complete schema. These checks do not access the
 network or require the illustrative project's filesystem paths to exist.
@@ -206,7 +200,7 @@ are excluded from Markdown link interpretation.
 
 ## Process entry and human contact
 
-Optional `projects.<project>.workflow.entry` names configured `roles` that
+Optional `workflow.entry` names configured `roles` that
 start the process and a descriptive `method` (for example task-new followed by
 the coordinator's board pickup). Its optional `startsWith` maps task-type names
 to existing stage IDs as guidance. It does not replace `workflow.initial` or
@@ -235,14 +229,14 @@ The live default config is [i247.yaml](../i247.yaml). For another
 repository, copy it and set the project root, repository, body writer, CI workflow,
 roles and profiles. Roots are relative to the config file. Pass `--config path`
 and the same `PROJECT` to each project command. The
-[two-target example](../examples/two-target.yaml) shows separate projects.
+[independent alpha configuration](../examples/two-target.yaml) shows another installation; each project has its own config and state directory.
 Both examples use `claude` / `claude-opus-5-5` for the coordinator profile.
 Both examples define a separate `supervisor` profile on the same provider/model.
 Bootstrap lists the role's commands and context; it does not claim an assignment.
 
 Project `context` accepts optional reserved keys and named documents:
 
-```yaml config=projects.example
+```yaml
 context:
   entry: README.md
   directory: docs
@@ -279,7 +273,7 @@ role and channel languages.
 
 Supervisor startup and operating guidance comes from
 `i247 briefing --role supervisor --project i247`.
-Optional `projects.<project>.tasks.maxActive` (positive integer)
+Optional `tasks.maxActive` (positive integer)
 and `featureFreeze` (boolean) declare owner policy for that briefing; omitted
 values remain unknown. They guide supervision and do not add assignment enforcement.
 The [supervisor briefing decision](adr/active/supervisor-briefing-owns-startup-and-supervision-guidance.md)
@@ -324,7 +318,7 @@ Generated reference documents are not committed or generated during delivery.
 
 ### Task section headings
 
-`projects.<id>.githubReadiness.taskSections` sets four unique heading names in
+`githubReadiness.taskSections` sets four unique heading names in
 order: problem/goal, in scope, out of scope, acceptance criteria. Omit it for the
 English task template. Artifact `language` does not select heading names.
 Creation, editing/adoption, AC evidence publication and readiness use this setting.

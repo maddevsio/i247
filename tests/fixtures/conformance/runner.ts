@@ -122,10 +122,10 @@ async function checkInvocation(scenario: Scenario, expected: Scenario['expected'
     if (expected.operational) {
       const reference = await launch(['config', 'reference', '--format', 'text'], root);
       expect(reference.status, reference.stderr).toBe(0);
-      const { config, project, overrides } = expected.operational;
+      const { config, overrides } = expected.operational;
       const fixture = JSON.parse(readFileSync(join(root, config), 'utf8'));
       const byKey = (left: { key: string }, right: { key: string }) => left.key.localeCompare(right.key);
-      expect([...output.values].sort(byKey)).toEqual(operationalRows(reference.stdout, fixture.projects[project], overrides).sort(byKey));
+      expect([...output.values].sort(byKey)).toEqual(operationalRows(reference.stdout, fixture, overrides).sort(byKey));
     }
   } else expect(expected.exit).not.toBe(0);
 }

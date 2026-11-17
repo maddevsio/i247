@@ -9,8 +9,9 @@ import { github } from '../pr/pr-observation.js';
 const receipt = z.object({ run: z.number().int().positive(), phase: z.enum(['displaced', 'retry-uncertain']) });
 
 /** Record the explicit retry before a queued run can be displaced. */
-export function recordDisplacedRun(config: Pick<FactoryConfig, 'projects'>, projectId: string, sha: string, run: number) {
-  const project = config.projects[projectId];
+export function recordDisplacedRun(config: FactoryConfig, sha: string, run: number) {
+
+  const project = config;
   const directory = resolve(project.root, project.delivery.queue.stateDirectory);
   fs.mkdirSync(directory, { recursive: true });
   const path = join(directory, `${sha}-${run}.ci-retry`);
@@ -19,8 +20,9 @@ export function recordDisplacedRun(config: Pick<FactoryConfig, 'projects'>, proj
 }
 
 /** A retry request with an uncertain outcome is never automatically sent twice. */
-export function retryDisplacedRuns(config: Pick<FactoryConfig, 'projects'>, projectId: string, sha: string) {
-  const project = config.projects[projectId];
+export function retryDisplacedRuns(config: FactoryConfig, sha: string) {
+
+  const project = config;
   const directory = resolve(project.root, project.delivery.queue.stateDirectory);
   let names: string[];
   try { names = fs.readdirSync(directory); } catch { return; }
@@ -40,8 +42,9 @@ export function retryDisplacedRuns(config: Pick<FactoryConfig, 'projects'>, proj
 }
 
 /** Superseding a queued batch retains its outstanding explicit retries. */
-export function carryDisplacedRuns(config: Pick<FactoryConfig, 'projects'>, projectId: string, previous: string, next: string) {
-  const project = config.projects[projectId];
+export function carryDisplacedRuns(config: FactoryConfig, previous: string, next: string) {
+
+  const project = config;
   const directory = resolve(project.root, project.delivery.queue.stateDirectory);
   for (const name of fs.readdirSync(directory).filter(name => name.startsWith(`${previous}-`) && name.endsWith('.ci-retry'))) {
     const path = join(directory, name);

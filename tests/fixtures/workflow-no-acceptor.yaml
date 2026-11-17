@@ -1,57 +1,72 @@
 # Alternative installation: one independent decision, no separate acceptance role.
 version: 1
-projects:
-  compact:
-    root: ../..
-    context: {}
-    githubReadiness:
-      repository: example/compact
-      bodyWriter: example-bot
-      requiredChecks: [check]
-      decisions:
-        review:
-          roles: [inspector]
-          criterion: TASK-REVIEW
-      taskDefaults:
-        scopeLabel: Compact process
-        outcomes:
-          - { id: TASK-IMPL, meaning: Scoped implementation, source: result, next: Publish result }
-          - { id: TASK-CHECK, meaning: Candidate CI, source: ci, next: Observe CI }
-          - { id: TASK-REVIEW, meaning: Independent review, source: review, next: Record decision }
-    workflow:
-      entry:
-        roles: [lead, builder]
-        method: Lead creates approved tasks; builder proposes candidates; lead selects tasks from board.
-        startsWith: { maintenance: build }
-      initial: build
-      stages:
-        build:
-          owner: { roles: [builder] }
-          entry: [Assigned approved task]
-          output: Tested candidate
-          criteria: [TASK-IMPL, TASK-CHECK]
-          transitions: [{ to: inspect, when: Result and CI pass }]
-        inspect:
-          owner: { decision: review }
-          entry: [Independent inspector assigned]
-          output: Review decision
-          transitions:
-            - { to: build, when: Changes requested }
-            - { to: ship, when: Approved }
-        ship:
-          owner: { coordinator: true }
-          entry: [All required outcomes pass]
-          output: Verified delivery
-          transitions: [{ to: done, when: Delivery verified }]
-        done:
-          owner: { coordinator: true }
-          entry: [Delivered]
-          output: Closed task
-          terminal: true
 profiles:
   default: { provider: codex, model: example, effort: high }
 roles:
-  lead: { human: ask, profile: default, permissions: [github.update] }
-  builder: { human: inform, profile: default, permissions: [github.update, work.submit] }
-  inspector: { human: none, profile: default, permissions: [github.decision] }
+  lead: { human: ask, profile: default, permissions: [ github.update ] }
+  builder:
+    {
+      human: inform,
+      profile: default,
+      permissions: [ github.update, work.submit ]
+    }
+  inspector: { human: none, profile: default, permissions: [ github.decision ] }
 topology: { coordinator: lead }
+id: compact
+root: ../..
+context: {}
+githubReadiness:
+  repository: example/compact
+  bodyWriter: example-bot
+  requiredChecks: [ check ]
+  decisions:
+    review:
+      roles: [ inspector ]
+      criterion: TASK-REVIEW
+  taskDefaults:
+    scopeLabel: Compact process
+    outcomes:
+      - {
+          id: TASK-IMPL,
+          meaning: Scoped implementation,
+          source: result,
+          next: Publish result
+        }
+      - { id: TASK-CHECK, meaning: Candidate CI, source: ci, next: Observe CI }
+      - {
+          id: TASK-REVIEW,
+          meaning: Independent review,
+          source: review,
+          next: Record decision
+        }
+workflow:
+  entry:
+    roles: [ lead, builder ]
+    method: Lead creates approved tasks; builder proposes candidates; lead selects
+      tasks from board.
+    startsWith: { maintenance: build }
+  initial: build
+  stages:
+    build:
+      owner: { roles: [ builder ] }
+      entry: [ Assigned approved task ]
+      output: Tested candidate
+      criteria: [ TASK-IMPL, TASK-CHECK ]
+      transitions: [ { to: inspect, when: Result and CI pass } ]
+    inspect:
+      owner: { decision: review }
+      entry: [ Independent inspector assigned ]
+      output: Review decision
+      transitions:
+        - { to: build, when: Changes requested }
+        - { to: ship, when: Approved }
+    ship:
+      owner: { coordinator: true }
+      entry: [ All required outcomes pass ]
+      output: Verified delivery
+      transitions: [ { to: done, when: Delivery verified } ]
+    done:
+      owner: { coordinator: true }
+      entry: [ Delivered ]
+      output: Closed task
+      terminal: true

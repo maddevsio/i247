@@ -9,39 +9,7 @@
     "json"
   ],
   "files": {
-    "config.json": {
-      "version": 1,
-      "projects": {
-        "example": {
-          "root": ".",
-          "context": {}
-        }
-      },
-      "profiles": {
-        "default": {
-          "provider": "claude",
-          "model": "fixture",
-          "effort": "medium"
-        }
-      },
-      "roles": {
-        "coordinator": {
-          "profile": "default",
-          "permissions": []
-        }
-      },
-      "topology": {
-        "coordinator": "coordinator"
-      },
-      "harnessSmoke": [
-        {
-          "project": "example",
-          "config": "config.json",
-          "issue": 8,
-          "pr": 17
-        }
-      ]
-    }
+    "$fixture": "e0baa52a0046ceb9"
   },
   "links": {},
   "transport": [],

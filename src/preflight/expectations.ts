@@ -6,7 +6,7 @@ import { startupContext } from '../bootstrap/bootstrap.js';
 /** Resolve intent from the same graph, permissions and context as startup. */
 export function preflightExpectations(config: FactoryConfig, role: string, project: string, configPath: string) {
   const context = JSON.parse(startupContext(config, role, project, configPath));
-  const model = readWorkflow(config, config.projects[project]);
+  const model = readWorkflow(config, config);
   const stages = model ? workflowStages(model).filter(stage => stage.roles.includes(role)) : [];
   const allowed = roleCommands(config, role).map(row => row.command.slice(5));
   const verbs = new Set(['briefing', 'task-status']);
@@ -20,7 +20,7 @@ export function preflightExpectations(config: FactoryConfig, role: string, proje
   const expected = [...verbs].filter(verb => allowed.includes(verb));
   return {
     allowed, expected,
-    files: [...new Set<string>([...Object.values(config.projects[project].context).filter(path => path !== config.projects[project].context.directory), ...(config.roles[role].context ?? []).map(row => row.path)])],
+    files: [...new Set<string>([...Object.values(config.context).filter(path => path !== config.context.directory), ...(config.roles[role].context ?? []).map(row => row.path)])],
     human: context.humanContact as 'none' | 'inform' | 'ask',
     contact: role === config.topology.coordinator ? Object.entries(config.roles).find(([, settings]) => settings.permissions.includes('supervision.read'))?.[0] ?? 'operator' : config.topology.coordinator,
     stages,

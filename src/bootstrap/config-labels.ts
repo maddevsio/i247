@@ -3,7 +3,7 @@ import { githubExec } from '../github/github-process.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Explicit onboarding step: create missing labels and reconcile configured colors. */
-export function bootstrapLabels(project: FactoryConfig['projects'][string]) {
+export function bootstrapLabels(project: FactoryConfig) {
   const settings = project.githubReadiness;
   if (!settings) throw new VerbRefusal('Project has no configured GitHub readiness contract');
   const policy = project.policy;

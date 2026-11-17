@@ -1,7 +1,7 @@
 import type { FactoryConfig } from './config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-type Priorities = FactoryConfig['projects'][string]['priorities'];
+type Priorities = FactoryConfig['priorities'];
 
 /** Numeric rank wins; stable config order breaks ties and supplies legacy ranks. */
 export function rankedPriorities(priorities: Priorities) {

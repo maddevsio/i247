@@ -11,7 +11,7 @@ export function withActionSensors<T>(context: CliContext, action: () => T | Prom
   try { tracked = readTrackedConfig(values.config); }
   catch { return action(); }
   const project = values.project;
-  const selected = Object.entries(tracked.projects[project]?.sensors ?? {})
+  const selected = Object.entries(tracked?.sensors ?? {})
     .filter(([, settings]) => settings.enabled && settings.at?.includes(command));
   if (!selected.length) return action();
   let config;
