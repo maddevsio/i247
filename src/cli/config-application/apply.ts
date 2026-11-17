@@ -33,7 +33,8 @@ function changeAdoption(key: string, config: FactoryConfig) {
     applicationStatus: 'pending', restartRequired: true, adoption,
     reason: 'A running loop captures desired configuration at startup; its current process state is unobserved',
     next: 'Existing process owner: stop at a safe pass boundary and relaunch with the same selected --config. Preserve the active pass snapshot; no restart performed.' };
-  if (['roles', 'profiles', 'topology'].includes(area)) return { key, adoption, applicationStatus: 'unknown', restartRequired: false, sessionReplacementRequired: true,
+  if (['roles', 'profiles', 'topology'].includes(area)) return { key, adoption, affectedSessions: adoption.sessionTransitions,
+    applicationStatus: adoption.sessionTransitions.some(row => row.action === 'reconcile-placement') ? 'pending' : 'unknown', restartRequired: false, sessionReplacementRequired: true,
     next: 'Have the existing session owner verify the desired profile/topology at a safe boundary. Announcement or routing registration does not prove session consumption; no session replaced.' };
   if (['id', 'root', 'operational'].includes(area) || ['state', 'state.directory'].includes(key)) return { key, adoption, applicationStatus: 'pending', migrationRequired: true,
     next: 'Preview an explicit stopped installation migration; active identity/storage cannot be changed by config apply.' };
