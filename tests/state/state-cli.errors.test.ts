@@ -24,11 +24,24 @@ it('refuses missing configuration, mismatched identity, unsupported commands and
   expect(() => s.invoke('status', ['--project', 'foreign'], false)).toThrow('identity mismatch');
   expect(() => s.invoke('unsupported')).toThrow('Unknown state');
   for (const command of ['bind', 'guard', 'resume', 'reconcile']) expect(() => s.invoke(command)).toThrow();
+  expect(() => s.invoke('reconcile', ['--key', 'loan'])).toThrow();
   expect(() => s.invoke('reset', ['--apply'])).toThrow('selection');
   expect(() => s.invoke('reset', ['--key', 'all', '--apply'])).toThrow('Confirm');
   expect(() => s.invoke('relocate')).toThrow('ancestor');
   expect(() => s.invoke('restore', ['--apply'])).toThrow('snapshot-directory');
   expect(() => s.invoke('export')).toThrow('external file');
+  expect(readFileSync(join(s.store.directory, 'state.json'), 'utf8')).toBe(before);
+});
+
+it('renders normal text status and requires the operational actor before any mutation', () => {
+  const s = operator(), before = readFileSync(join(s.store.directory, 'state.json'), 'utf8');
+  let text = '';
+  runStateCli(cliInput(['state', 'status', '--config', s.file], value => { text += value; }));
+  expect(JSON.parse(text).valid).toBe(true);
+  for (const flags of [[], ['--role', 'coordinator']]) {
+    const request = cliInput(['state', 'bind', '--config', s.file, '--key', 'audience', '--value', 'actual', '--text', 'Observed source', ...flags], () => {});
+    expect(() => runStateCli(request)).toThrow();
+  }
   expect(readFileSync(join(s.store.directory, 'state.json'), 'utf8')).toBe(before);
 });
 
