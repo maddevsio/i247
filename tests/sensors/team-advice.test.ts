@@ -22,7 +22,7 @@ const at = new Date(throttleNow).toISOString();
 function setup(numbers = [1]): Input {
   const config = boardState.config;
   delete config.tasks.maxActive;
-  config.roles.builder = { ...config.roles.implementer, candidates: [{ provider: 'codex', model: 'gpt-6.1-sol' }] };
+  config.roles.builder = { ...config.roles.implementer, candidates: ['default'] };
   config.capacity.throttle = throttlePolicy();
   boardState.issues = numbers.map(number => issue(number));
   return { config, now: throttleNow, board: projectBoard(config, config.id, throttleNow), capacity: throttleSnapshot(80),

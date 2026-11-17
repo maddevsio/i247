@@ -123,7 +123,7 @@ it('escalates a supplied verified opportunity once on the next observation, neve
   const s = setup();
   s.enable();
   s.config.capacity.throttle = throttlePolicy();
-  s.config.roles.implementer.candidates = [{ provider: 'codex', model: 'gpt-6.1-sol' }];
+  s.config.roles.implementer.candidates = ['default'];
   s.config.sensors!.board.teamAdvice!.routes.push(
     { condition: 'confirmed-opportunity', advice: 'action-or-reason', enabled: true, recipients: ['coordinator'] },
     { condition: 'persistent-unhandled-opportunity', advice: 'escalate-unhandled', enabled: true, recipients: ['supervisor'] });

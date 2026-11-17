@@ -111,7 +111,9 @@ it('keeps exhausted and unverified capacity distinct while omitting measurements
   expect(humanDigest(message, 'en')).toContain('codex: unavailable');
   window.remaining_percent = null;
   expect(humanDigest(message, 'en')).toContain('codex: unverified');
-  window.remaining_percent = 50; quota.status = 'unknown';
+  window.remaining_percent = 50; window.state = 'unknown';
+  expect(humanDigest(message, 'en')).toContain('codex: unverified');
+  window.state = 'open'; quota.status = 'unknown';
   expect(humanDigest(message, 'en')).toContain('codex: unverified');
   quota.status = 'available'; quota.ordinary_usage_allowed = false;
   expect(humanDigest(message, 'en')).toContain('codex: unavailable');

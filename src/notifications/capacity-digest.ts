@@ -6,7 +6,7 @@ type Data = CapacitySnapshot & { throttling?: Record<string, ThrottleStatus | un
 function availability(quota: CapacitySnapshot['products'][number]['quota']) {
   const windows = quota.pools.flatMap(pool => pool.windows);
   if (quota.ordinary_usage_allowed === false || windows.some(window => window.state === 'exhausted' || window.remaining_percent === 0)) return 'unavailable';
-  if (!windows.length || windows.some(window => window.remaining_percent === null)) return 'unverified';
+  if (!windows.length || windows.some(window => window.state === 'unknown' || window.remaining_percent === null)) return 'unverified';
   return 'available';
 }
 
@@ -14,7 +14,7 @@ function productStatus(data: Data, product: Data['products'][number], policy: Th
   const { quota } = product;
   if (data.freshness === 'stale' || quota.freshness === 'last_known' || quota.status !== 'available') return 'unverified';
   const status = availability(quota);
-  const continued = policy?.reasons.some(reason => reason.bucket.startsWith(product.product + '/')
+  const continued = policy?.reasons?.some(reason => reason.bucket.startsWith(product.product + '/')
     && reason.selectedRemedy === 'credits' && reason.freshness === 'fresh');
   return status === 'unavailable' && continued ? 'credits continuation' : status;
 }
