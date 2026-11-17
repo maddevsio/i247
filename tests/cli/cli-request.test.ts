@@ -27,7 +27,7 @@ it('skips request validation only for discovery, compatibility tools and parse-o
   for (const [enabled, command, flags] of [[false, 'board', {}], [true, undefined, {}], [true, 'help', {}], [true, 'github-call', {}], [true, 'board', { help: true }], [true, 'board', { schema: true }]] as const) {
     expect(validatedRequest(enabled, command, flags, [])).toBe(flags);
   }
-  expect(() => validatedRequest(true, 'board', {}, [])).toThrow('requires');
+  expect(() => validatedRequest(true, 'task-start', {}, [])).toThrow('requires');
 });
 
 it.each([

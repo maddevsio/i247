@@ -8,13 +8,14 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Attempt = ResetLedger['attempts'][number];
 
-export function prepareReset(config: FactoryConfig, project: string, provider: 'codex' | 'claude', identity: string, observed: ProductQuota['quota'], ledger: ResetLedger, retry: boolean): { attempt: Attempt; replay: boolean } {
+export function prepareReset(config: FactoryConfig, provider: 'codex' | 'claude', identity: string, observed: ProductQuota['quota'], ledger: ResetLedger, retry: boolean): { attempt: Attempt; replay: boolean } {
+
   const quota = freshQuota(observed);
-  const policy = config.projects[project].capacity.throttle!;
+  const policy = config.capacity.throttle!;
   const now = Date.now();
   const snapshot = { source: 'builtin' as const, status: 'available' as const, reason: null, observed_at: quota.observed_at,
     freshness: 'fresh' as const, cached: false, products: [{ product: provider, quota }] };
-  const buckets = throttleBuckets(policy, snapshot, config.projects[project].policy.capacityFreshMs, now);
+  const buckets = throttleBuckets(policy, snapshot, config.policy.capacityFreshMs, now);
   const account = resetAccount(provider, identity);
   const pending = pendingReset(ledger, account, retry);
   if (pending) return { attempt: retryReset(pending, buckets, provider, retry), replay: true };

@@ -18,10 +18,9 @@ export function inspectStartup(path?: string, selected?: string): StartupStep {
   let config;
   try { config = loadConfig(path); }
   catch (error) { return step('config-check', `Configuration is invalid: ${String(error)}`, `i247 config check --config ${quote(path)}`); }
-  const ids = Object.keys(config.projects);
-  const id = selected ?? (ids.length === 1 ? ids[0] : undefined);
-  if (!id || !config.projects[id]) return step('project', `Select one configured project: ${ids.join(', ')}`, `i247 start --config ${quote(path)} --project ${quote(ids[0])}`);
-  const project = config.projects[id];
+  const id = selected ?? config.id;
+  if (id !== config.id) return step('project', `Select one configured project: ${config.id}`, `i247 start --config ${quote(path)} --project ${quote(config.id)}`);
+  const project = config;
   const selector = `--config ${quote(path)} --project ${quote(id)}`;
   if (!project.githubReadiness) return step('readiness', 'No repository CI/publication contract is configured; reconcile githubReadiness in i247.yaml.', `i247 config reference`);
   try {
@@ -29,7 +28,7 @@ export function inspectStartup(path?: string, selected?: string): StartupStep {
     const catalog = driver.catalog(project.githubReadiness.repository);
     for (const [, option] of Object.entries(driver.priorityOptions(project.priorities))) driver.option(catalog, option);
   } catch (error) { return step('task-fields', `Native task fields are unavailable or Priority options need mapping: ${String(error)}. Only the native driver is currently supported; personal repositories need the labels driver from #587.`, `i247 config check ${selector}`); }
-  return startupFactory(config, id, selector);
+  return startupFactory(config, selector);
 }
 
 export function runStart({ values, output }: CliContext) {

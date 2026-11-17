@@ -45,7 +45,7 @@ it('skips short passes, missing reports and missing candidate identities; retain
   expect((await sense(config, 'example', 'ci-times')).sensors[0].data).toMatchObject({ candidate: null });
   read.mockReturnValue({ workflow_runs: [] });
   await sense(config, 'example', 'ci-times');
-  config.projects.example.githubReadiness = undefined;
+  config.githubReadiness = undefined;
   await sense(config, 'example', 'ci-times');
 });
 

@@ -5,7 +5,7 @@ import { verifyDeliveryFreshness } from '../../src/delivery/delivery-freshness.j
 import { nativeCiEvidence, configuration, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 
 function fixture() {
-  const settings = observation.readinessForIssue(configuration().projects.example.githubReadiness!, 8);
+  const settings = observation.readinessForIssue(configuration().githubReadiness!, 8);
   const comparison = { ref: 'main', sha: base, behind: 3 };
   const evidence = { ...nativeCiEvidence(), identity: 'merge-result' as const, tested_sha: 'c'.repeat(40), base_sha: base };
   vi.spyOn(observation, 'liveBaseComparison').mockReturnValue(comparison);

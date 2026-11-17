@@ -37,7 +37,7 @@ function actionableOutcomes(contract: ReturnType<typeof readinessForIssue>, mark
   return incomplete ? [incomplete.criterion] : [];
 }
 
-export function rowAction(facts: BoardFacts, marks: Record<string, string>, project: FactoryConfig['projects'][string], config: FactoryConfig) {
+export function rowAction(facts: BoardFacts, marks: Record<string, string>, project: FactoryConfig, config: FactoryConfig) {
   const { task, candidates, pull, readiness, integration, contract } = facts;
   const fallback = { actor: task.owner, next: task.execution?.next ?? task.next, actionable: false };
   if (task.advisory.admission.reason === 'invalid_factory_task') return { ...fallback, actor: config.topology.coordinator,

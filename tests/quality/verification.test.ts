@@ -9,9 +9,9 @@ import { scopedConfigFile, actors, candidateSha, configuration } from '../fixtur
 const fixtureFile = scopedConfigFile();
 
 vi.mock('node:child_process', () => ({ spawnSync:vi.fn() }));
-vi.mock('node:fs', async original => ({...await original<object>(),realpathSync:vi.fn()}));
+vi.mock('node:fs', { spy: true });
 const input=()=>({projectId:'example',revision:candidateSha,check:'quality',checkout:'/checkout'});
-const config=()=>{const c=configuration();c.projects.example.root='/checkout';return c;};
+const config=()=>{const c=configuration();c.root='/checkout';return c;};
 beforeEach(()=>{
  vi.mocked(realpathSync).mockImplementation(p=>String(p));
  vi.mocked(spawnSync).mockImplementation((command,args)=>({pid:1,output:[],signal:null,status:0,stderr:'',stdout:command==='git'?(args!.includes('--porcelain')?'':args!.includes('HEAD')?candidateSha:'/checkout'): 'passed'}));
@@ -30,14 +30,14 @@ it('rejects unknown targets, foreign identity and nonexact selectors before exec
 });
 it('isolates verification to the selected project root and target',()=>{
  const settings=config();
- settings.projects.other=structuredClone(settings.projects.example);
- settings.projects.other.root='/other';
- settings.projects.other.verification!.quality.target='other-check';
+ const other=structuredClone(settings); other.id='other';
+ other.root='/other';
+ other.verification!.quality.target='other-check';
  vi.mocked(spawnSync).mockClear();
  vi.mocked(spawnSync).mockImplementation((command,args)=>({pid:1,output:[],signal:null,status:0,stderr:'',stdout:command==='git'?(args!.includes('--porcelain')?'':args!.includes('HEAD')?candidateSha:String(args![1])):'passed'}));
  for(const [projectId,checkout,target] of [['example','/checkout','check'],['other','/other','other-check']]){
   vi.mocked(spawnSync).mockClear();
-  const result=verificationOwner.runVerification(settings,actors.implementer,{...input(),projectId,checkout});
+  const result=verificationOwner.runVerification(projectId==='other'?other:settings,actors.implementer,{...input(),projectId,checkout});
   expect(result).toMatchObject({passed:true,checkout,command:['make','--no-print-directory',target]});
   for(const [command,args,options] of vi.mocked(spawnSync).mock.calls){
    if(command==='git')expect(args?.slice(0,2)).toEqual(['-C',checkout]);
@@ -52,8 +52,9 @@ it('rejects foreign checkout, dirty or moving revisions and failed git inspectio
  expect(verificationOwner.runVerification(config(),actors.implementer,{...input(),checkout:'/other'}).passed).toBe(false);
  vi.mocked(spawnSync).mockReturnValueOnce({pid:1,output:[],signal:null,status:1,stdout:'',stderr:''});
  expect(verificationOwner.runVerification(config(),actors.implementer,input()).error).toContain('Unable to inspect');
+ const selected=config();
  vi.mocked(realpathSync).mockImplementationOnce(()=>{throw new Error('missing');});
- expect(verificationOwner.runVerification(config(),actors.implementer,input()).error).toContain('missing');
+ expect(verificationOwner.runVerification(selected,actors.implementer,input()).error).toContain('missing');
  const original=vi.mocked(spawnSync).getMockImplementation()!;
  for (const which of ['HEAD','--porcelain']){
   vi.mocked(spawnSync).mockImplementation((command,args,options)=>args?.includes(which)?{pid:1,output:[],signal:null,status:0,stderr:'',stdout:'changed'}:original(command,args,options));
@@ -77,6 +78,6 @@ it('CLI verify returns JSON result and fails clearly without SQLite persistence'
  runCli(args,output);expect(output.mock.calls.at(-1)![0]).toContain('verify ✅ passed');
  vi.mocked(spawnSync).mockImplementation(()=>{throw new Error('failed');});
  expect(()=>runCli(['--format','json',...args],output)).toThrow('Verification failed');
- for(const selector of ['--config','--role','--session','--project','--revision','--check','--checkout']){const missing=args.slice();missing.splice(missing.indexOf(selector),2);expect(()=>runCli(missing,output)).toThrow('requires');}
+ for(const selector of ['--config','--role','--session','--revision','--check','--checkout']){const missing=args.slice();missing.splice(missing.indexOf(selector),2);expect(()=>runCli(missing,output)).toThrow('requires');}
  expect(()=>runCli(['--format', 'json', ...args,'--summary','irrelevant'],output)).toThrow('schema-valid input');
 });

@@ -17,14 +17,14 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
     'supervisor.threadId': 'test-supervisor', 'scheduling.threads': { supervisor: 'test-supervisor', coordinator: 'test-coordinator' },
   });
   const directory = temporaryDirectory('schedule-i247-');
-  config.projects.i247.root = directory.path;
+  config.root = directory.path;
   const send = vi.fn();
   vi.spyOn(builtinSensors.capacity, 'read').mockResolvedValue({ source: 'builtin', status: 'unknown', reason: 'unconnected', observed_at: null, freshness: 'unknown', cached: false, products: [] });
   vi.spyOn(builtinSensors.flow, 'read').mockReturnValue({ waitingMinutes: 20, greenWaiting: 0, greenPrs: [], decidedWaiting: 0, decidedPrs: [], deliveringPrs: [], readyWaiting: 0, freeSlots: 4, idleRunners: 2, runners: 2 });
   vi.spyOn(builtinSensors.board, 'read').mockReturnValue(boardDigestData());
   vi.spyOn(builtinSensors['delivery-waste'], 'read').mockReturnValue({ runsPerDelivery: 0 } as never);
   let matches = 30;
-  vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ thread: { threadId: config.projects.i247.scheduling!.threads.coordinator }, messages: Array.from({ length: matches }, () => ({ role: 'user', text: 'super · fyi: assign' })) }));
+  vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ thread: { threadId: config.scheduling!.threads.coordinator }, messages: Array.from({ length: matches }, () => ({ role: 'user', text: 'super · fyi: assign' })) }));
   try {
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();
@@ -36,11 +36,11 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
     matches = 31;
     const crossed = await pass();
     expect(crossed.messages).toHaveLength(5);
-    expect(crossed.messages[3]).toMatchObject({ role: 'supervisor', threadId: config.projects.i247.supervisor!.threadId, status: 'dry-run' });
+    expect(crossed.messages[3]).toMatchObject({ role: 'supervisor', threadId: config.supervisor!.threadId, status: 'dry-run' });
     expect(crossed.messages[3].message).toContain('i247 · act-now');
     expect(crossed.messages[3].message).toContain('act-now=yes');
     expect(crossed.messages[4]).toMatchObject({ role: 'owner', threadId: 'owner', status: 'dry-run' });
-    expect(config.projects.i247.notifications!.channels['owner-telegram']).toMatchObject({ tokenFile: '~/.config/i247/telegram.token', chatIdFile: '~/.config/i247/telegram.chat' });
+    expect(config.notifications!.channels['owner-telegram']).toMatchObject({ tokenFile: '~/.config/i247/telegram.token', chatIdFile: '~/.config/i247/telegram.chat' });
     expect(send).not.toHaveBeenCalled();
     expect(existsSync(directory.path + '/.state/schedule.json')).toBe(false);
   } finally { directory.remove(); }

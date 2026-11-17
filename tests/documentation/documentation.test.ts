@@ -36,7 +36,7 @@ it.each(cases)('$name', ({ source, expected = [], prefixes = [], absent = [], va
   for (const prefix of absent) expect(errors.some(error => error.startsWith(prefix))).toBe(false);
 });
 it('checks and refreshes generated blocks and leaves matching files unchanged', () => {
-  const root = fixture('<!-- defaults:start projects.*.ci.runners -->\nstale\n<!-- defaults:end -->');
+  const root = fixture('<!-- defaults:start ci.runners -->\nstale\n<!-- defaults:end -->');
   expect(checkDocs(root, false)[0]).toContain('README.md:1: Stale defaults');
   expect(readFileSync(join(root, 'README.md'), 'utf8')).toContain('stale');
   expect(checkDocs(root, true)).toEqual([]);

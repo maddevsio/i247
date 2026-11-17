@@ -33,7 +33,7 @@ export function resetCliCapacity(context: CliContext) {
   const { values, output } = context;
   if (!values.config || !values.project || !values.provider || !values.role || !values.session) throw new VerbRefusal('capacity-reset requires config, project, provider, role and session');
   const config = loadConfig(values.config);
-  requireReleasedWriter(config.projects[values.project]?.githubReadiness?.testFixture === true, values.config, values.project);
-  return consumeCapacityReset(config, { role: values.role, sessionId: values.session }, values.project, values.provider, values.retry === true)
+  requireReleasedWriter(config?.githubReadiness?.testFixture === true, values.config, values.project);
+  return consumeCapacityReset(config, { role: values.role, sessionId: values.session }, values.provider, values.retry === true)
     .then(result => { output(result, () => result.report + '\n'); });
 }

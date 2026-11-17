@@ -15,9 +15,9 @@ import { applyOperational } from '../../src/config/operational-values.js';
 
 function setup() {
   const alternative = tracked.readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
-  const config = boardState.config, project = config.projects.example;
-  Object.assign(project.githubReadiness!, { decisions: alternative.projects.compact.githubReadiness!.decisions, taskDefaults: alternative.projects.compact.githubReadiness!.taskDefaults });
-  project.workflow = alternative.projects.compact.workflow;
+  const config = boardState.config, project = config;
+  Object.assign(project.githubReadiness!, { decisions: alternative.githubReadiness!.decisions, taskDefaults: alternative.githubReadiness!.taskDefaults });
+  project.workflow = alternative.workflow;
   Object.assign(config.roles, alternative.roles);
   project.tasks.maxActive = 4;
   project.supervision = { featureFreeze: false };
@@ -31,7 +31,7 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 it('counts recently readied unassigned sub-issues and tasks with removed dependencies', async () => {
   const config = setup();
-  config.projects.example.policy.taskReadyLabel = 'Ready';
+  config.policy.taskReadyLabel = 'Ready';
   const parent = issue(536), child = issue(633), unblocked = issue(634);
   child.native.parent = parent.native;
   unblocked.native.parent = parent.native;
@@ -42,14 +42,14 @@ it('counts recently readied unassigned sub-issues and tasks with removed depende
   boardState.issues = [parent, child, unblocked, backlog, waiting, issue(636, owned(636)), issue(637, null, undefined, 'closed')];
   const board = boards.projectBoard(config, 'example');
   expect(board.tasks.find(task => task.issue === 634)!.dependencies).toEqual({ complete: true, items: [] });
-  expect(flowFacts(config, 'example', board)).toMatchObject({ readyWaiting: 2, freeSlots: 3 });
+  expect(flowFacts(config, board)).toMatchObject({ readyWaiting: 2, freeSlots: 3 });
   expect(renderSense(await sense(config, 'example', 'flow'))).toContain('2 ready unassigned · 3 implementer slots free · act-now=yes');
 });
 
 it('delivers a threshold digest from a green undecided board and stays quiet without waiting work', async () => {
   const config = setup(), directory = temporaryDirectory('flow-');
-  config.projects.example.root = directory.path;
-  config.projects.example.scheduling = schedulingSchema.parse({ command: ['t3'], threads: { coordinator: 'thread-c' }, schedules: {
+  config.root = directory.path;
+  config.scheduling = schedulingSchema.parse({ command: ['t3'], threads: { coordinator: 'thread-c' }, schedules: {
     flow: { sensors: ['flow'], audience: ['coordinator'], condition: 'threshold', intervalSeconds: 10 },
   } });
   boardState.issues = [issue(1, owned(1, 1)), issue(2)]; boardState.pulls = [pull(1)];
@@ -79,11 +79,11 @@ it('counts decided waits and deduplicates running jobs, respecting decision owne
   const board = boards.projectBoard(config, 'example');
   const job = { id: 1, status: 'in_progress' } as NonNullable<typeof board.tasks[0]['ci']>['jobs'][number];
   board.tasks.forEach(task => { if (task.ci) task.ci.jobs = [job]; });
-  expect(flowFacts(config, 'example', board)).toMatchObject({ decidedPrs: [101], greenWaiting: 0, idleRunners: 3, readyWaiting: 1 });
-  config.projects.example.tasks.maxActive = 1;
-  expect(flowFacts(config, 'example', board)).toMatchObject({ freeSlots: 0, readyWaiting: 0 });
-  delete config.projects.example.tasks.maxActive;
-  expect(flowBrief(flowFacts(config, 'example', board))).toContain('unknown implementer slots');
+  expect(flowFacts(config, board)).toMatchObject({ decidedPrs: [101], greenWaiting: 0, idleRunners: 3, readyWaiting: 1 });
+  config.tasks.maxActive = 1;
+  expect(flowFacts(config, board)).toMatchObject({ freeSlots: 0, readyWaiting: 0 });
+  delete config.tasks.maxActive;
+  expect(flowBrief(flowFacts(config, board))).toContain('unknown implementer slots');
 });
 
 it('keeps recent, unknown, non-green and unconfigured decision observations quiet', () => {
@@ -92,33 +92,33 @@ it('keeps recent, unknown, non-green and unconfigured decision observations quie
   const board = boards.projectBoard(config, 'example');
   const task = board.tasks[0];
   task.readiness!.rows[0].requiredForDelivery = false;
-  delete config.projects.example.workflow;
-  expect(flowFacts(config, 'example', board).decidedWaiting).toBe(0);
+  delete config.workflow;
+  expect(flowFacts(config, board).decidedWaiting).toBe(0);
   task.ci!.run!.updated_at = new Date().toISOString();
   board.tasks[1].updatedAt = 'unknown';
-  expect(flowFacts(config, 'example', board).greenWaiting).toBe(0);
+  expect(flowFacts(config, board).greenWaiting).toBe(0);
   task.ci!.run = null;
-  expect(flowFacts(config, 'example', board).greenWaiting).toBe(0);
+  expect(flowFacts(config, board).greenWaiting).toBe(0);
   task.ci = null;
-  expect(flowFacts(config, 'example', board).greenWaiting).toBe(0);
+  expect(flowFacts(config, board).greenWaiting).toBe(0);
   task.readiness = null;
-  expect(flowFacts(config, 'example', board).greenWaiting).toBe(0);
-  delete config.projects.example.workflow;
-  delete config.projects.example.sensors;
-  expect(flowFacts(config, 'example', board).greenWaiting).toBe(0);
+  expect(flowFacts(config, board).greenWaiting).toBe(0);
+  delete config.workflow;
+  delete config.sensors;
+  expect(flowFacts(config, board).greenWaiting).toBe(0);
 });
 
 it('validates operational waiting age and count thresholds', () => {
   const config = setup();
   const changed = applyOperational(config, 'example', { 'sensors.flow.waitingMinutes': 5, 'sensors.flow.thresholds': [{ path: 'greenWaiting', above: 2 }] });
-  expect(changed.projects.example.sensors!.flow.waitingMinutes).toBe(5);
+  expect(changed.sensors!.flow.waitingMinutes).toBe(5);
   expect(() => applyOperational(config, 'example', { 'sensors.flow.waitingMinutes': -1 })).toThrow();
 });
 
 
 it('reports only deliver-owned markers as delivering, leaving standalone CI actionable', async () => {
   const config = setup(), directory = temporaryDirectory('flow-delivery-');
-  const project = config.projects.example;
+  const project = config;
   project.root = directory.path;
   const state = join(directory.path, project.delivery.queue.stateDirectory);
   mkdirSync(state, { recursive: true });

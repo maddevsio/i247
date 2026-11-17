@@ -7,7 +7,8 @@ import { readBodyState } from './github-body.js';
 import { github } from '../pr/pr-observation.js';
 
 export function retainedOperation(config: FactoryConfig, input: z.infer<typeof retryInput>, tool: 'github.update' | 'github.decision'): unknown {
-  const settings = config.projects[input.projectId]?.githubReadiness;
+  if (config.id !== input.projectId) throw new Error('Project identity mismatch; no GitHub BODY contract for another installation');
+  const settings = config.githubReadiness;
   if (!settings) throw new Error('Project has no GitHub BODY contract');
   const issue = issueResponse.parse(github(`repos/${settings.repository}/issues/${input.issue}`));
   const state = readBodyState(issue.body, issue.html_url);

@@ -13,7 +13,7 @@ function current() {
 
 it.each(['i247.yaml', 'examples/factory.yaml'])('validates the current process in %s and resolves existing policy', file => {
   const config = parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
-  const project = Object.values(config.projects)[0];
+  const project = [config][0];
   const model = readWorkflow(config, project)!;
   expect(model.initial).toBe('implementation');
   expect(model.stages.review.roles).toEqual(project.githubReadiness!.decisions!.review.roles);
@@ -33,7 +33,7 @@ it.each(['i247.yaml', 'examples/factory.yaml'])('validates the current process i
 it('validates an alternative topology without a separate acceptor', () => {
   const file = 'tests/fixtures/workflow-no-acceptor.yaml';
   const config = parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
-  const model = readWorkflow(config, config.projects.compact)!;
+  const model = readWorkflow(config, config)!;
   expect(observedWorkflowStage(model, () => false)).toBe('build');
   expect(observedWorkflowStage(model, () => true)).toBe('ship');
   expect(observedWorkflowStage(model, () => true, true)).toBe('done');
@@ -45,8 +45,8 @@ it('validates an alternative topology without a separate acceptor', () => {
 
 it('keeps legacy configuration without a workflow and supports stages without readiness', () => {
   const config = configuration();
-  expect(readWorkflow(parseConfig(config), config.projects.example)).toBeUndefined();
-  const project = config.projects.example;
+  expect(readWorkflow(parseConfig(config), config)).toBeUndefined();
+  const project = config;
   delete project.githubReadiness;
   project.workflow = { initial: 'done', stages: { done: {
     owner: { coordinator: true }, entry: ['Assigned'], output: 'Finished', criteria: [], terminal: true, transitions: [],
@@ -58,14 +58,14 @@ it('keeps legacy configuration without a workflow and supports stages without re
 
 it('resolves delivery stage roles from the configured workflow without role-name literals', () => {
   const config = current();
-  expect(deliveryStageRoles(readWorkflow(config, config.projects.i247)!)).toEqual(['coordinator']);
+  expect(deliveryStageRoles(readWorkflow(config, config)!)).toEqual(['coordinator']);
   const alternative = parseConfig(parse(readFileSync('tests/fixtures/workflow-no-acceptor.yaml', 'utf8')), dirname(resolve('tests/fixtures/workflow-no-acceptor.yaml')));
-  expect(deliveryStageRoles(readWorkflow(alternative, alternative.projects.compact)!)).toEqual(['lead']);
+  expect(deliveryStageRoles(readWorkflow(alternative, alternative)!)).toEqual(['lead']);
 });
 
 it('returns no delivery roles for a workflow without a terminal or delivery stage', () => {
   const config = configuration();
-  const project = config.projects.example;
+  const project = config;
   delete project.githubReadiness;
   project.workflow = { initial: 'done', stages: { done: { owner: { coordinator: true }, entry: ['Assigned'], output: 'Finished', criteria: [], terminal: true, transitions: [] } } };
   expect(deliveryStageRoles(readWorkflow(parseConfig(config), project)!)).toEqual([]);
@@ -75,20 +75,20 @@ it('returns no delivery roles for a workflow without a terminal or delivery stag
 
 it.each([
   ['unreachable', 'stages.orphan', (config: ReturnType<typeof current>) => {
-    config.projects.i247.workflow!.stages.orphan = { ...config.projects.i247.workflow!.stages.done };
+    config.workflow!.stages.orphan = { ...config.workflow!.stages.done };
   }],
   ['role', 'stages.implementation.owner.roles[0]', (config: ReturnType<typeof current>) => {
-    config.projects.i247.workflow!.stages.implementation.owner = { roles: ['missing'] };
+    config.workflow!.stages.implementation.owner = { roles: ['missing'] };
   }],
   ['destination', 'stages.review.transitions[0].to', (config: ReturnType<typeof current>) => {
-    config.projects.i247.workflow!.stages.review.transitions[0].to = 'missing';
+    config.workflow!.stages.review.transitions[0].to = 'missing';
   }],
   ['criterion', 'stages.ci.criteria[0]', (config: ReturnType<typeof current>) => {
-    config.projects.i247.workflow!.stages.ci.criteria = ['MISSING'];
+    config.workflow!.stages.ci.criteria = ['MISSING'];
   }],
-  ['initial', 'initial', (config: ReturnType<typeof current>) => { config.projects.i247.workflow!.initial = 'missing'; }],
+  ['initial', 'initial', (config: ReturnType<typeof current>) => { config.workflow!.initial = 'missing'; }],
   ['decision', 'stages.review.owner.decision', (config: ReturnType<typeof current>) => {
-    config.projects.i247.workflow!.stages.review.owner = { decision: 'missing' };
+    config.workflow!.stages.review.owner = { decision: 'missing' };
   }],
 ] as const)('rejects invalid %s with path, problem and correction', (_name, suffix, change) => {
   const config = current();
@@ -99,7 +99,7 @@ it.each([
   } catch (error) {
     expect(error).toBeInstanceOf(ConfigValidationError);
     const problem = (error as ConfigValidationError).problems[0];
-    expect(problem.path).toBe(`projects.i247.workflow.${suffix}`);
+    expect(problem.path).toBe(`$.workflow.${suffix}`);
     expect(problem.problem).toMatch(/Unknown|Missing|Unreachable/);
     expect(problem.expected).toMatch(/Name|Add/);
     expect(problem.example).toBeDefined();
@@ -109,8 +109,8 @@ it.each([
 it('reports missing criteria and decision policies even without readiness', () => {
   for (const owner of [{ roles: ['implementer'] }, { decision: 'review' }]) {
     const config = current();
-    delete config.projects.i247.githubReadiness;
-    config.projects.i247.workflow!.stages.implementation.owner = owner;
+    delete config.githubReadiness;
+    config.workflow!.stages.implementation.owner = owner;
     expect(() => parseConfig(config)).toThrow(/expected: Name a configured/);
   }
 });
@@ -118,6 +118,6 @@ it('reports missing criteria and decision policies even without readiness', () =
 
 it('rejects an empty stage registry through shared schema diagnostics', () => {
   const config = current();
-  config.projects.i247.workflow!.stages = {};
+  config.workflow!.stages = {};
   expect(() => parseConfig(config)).toThrow('At least one workflow stage is required');
 });

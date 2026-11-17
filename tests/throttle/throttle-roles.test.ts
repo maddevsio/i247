@@ -9,7 +9,7 @@ test.afterEach(() => { scenario.close(); });
 
 test.it('coordination-provider narrow leaves other implementers and CI lanes unchanged and names affected roles', async () => {
   const { config } = scenario;
-  const policy = config.projects.example.capacity.throttle!;
+  const policy = config.capacity.throttle!;
   policy.providers.claude = policy.providers.codex;
   delete policy.providers.codex;
   const snapshot = await scenario.collect(config, 'example');

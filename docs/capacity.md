@@ -146,7 +146,7 @@ it never authorizes launches or supplies independent task evidence.
 Each project accepts `capacity.github.reserve`, a non-negative integer;
 zero disables the reserve. See [generated defaults](configuration.md#generated-schema-defaults). For example, under a project's config:
 
-```yaml config=projects.example
+```yaml
 capacity:
   github:
     reserve: 1500
@@ -249,7 +249,7 @@ GraphQL transport (`--format json` for fixture data). Each row names a tested
 scenario; pagination, retries and CI attempt verification can add work. Commands
 print REST/GraphQL request counts and observed GraphQL primary points; `+unknown`
 means a charged request did not return a usable cost. GraphQL admission uses
-`projects.<project>.capacity.github.graphqlReserve` (see [generated defaults](configuration.md#generated-schema-defaults)), independently
+`capacity.github.graphqlReserve` (see [generated defaults](configuration.md#generated-schema-defaults)), independently
 of the existing core reserve. Configured priority reserve authority applies to
 both buckets. `capacity` reports each bucket's reserve and low/available status.
 

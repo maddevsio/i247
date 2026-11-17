@@ -4,7 +4,7 @@ import { readinessForIssue, type PrObservation } from '../../src/pr/pr-observati
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 
 it('requires exact merge evidence and names merge/head/base in readiness', () => {
-  const config = readinessForIssue(configuration().projects.example.githubReadiness!, 8);
+  const config = readinessForIssue(configuration().githubReadiness!, 8);
   config.delivery = { ...config.delivery, freshness: 'merge-result' };
   const facts = { pull: { number: 17, head: { sha: head }, base: { sha: base } } } as PrObservation;
   const merge = 'c'.repeat(40);
@@ -23,7 +23,7 @@ it('requires exact merge evidence and names merge/head/base in readiness', () =>
 });
 
 it('binds batch CI to the admitted heads and retains the exact candidate run', () => {
-  const config = readinessForIssue(configuration().projects.example.githubReadiness!, 8);
+  const config = readinessForIssue(configuration().githubReadiness!, 8);
   config.delivery = { ...config.delivery, freshness: 'merge-result' };
   const facts = { pull: { number: 17, head: { sha: head }, base: { sha: base } } } as PrObservation;
   const evidence = { ...nativeCiEvidence(), tested_sha: 'c'.repeat(40), batch: { base, members: [{ pr: 18, head: base }, { pr: 17, head }] } };

@@ -6,7 +6,7 @@ export function notificationFixture() {
   const fixture = scheduleFixture('changed');
   onTestFinished(fixture.directory.remove);
   fixture.config.roles.supervisor.human = 'ask';
-  fixture.config.projects.example.notifications = notificationsSchema.parse({ channels: {
+  fixture.config.notifications = notificationsSchema.parse({ channels: {
     owner: { driver: 'telegram', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'UNSET_CREDENTIAL_REFERENCE', events: ['message', 'schedule-digest', 'sensor-alert'] },
   } });
   return fixture;

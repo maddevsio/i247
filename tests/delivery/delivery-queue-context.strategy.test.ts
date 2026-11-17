@@ -4,7 +4,7 @@ import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 
 function configure(strategy: 'serial' | 'batch', freshness?: 'merge-result' | 'head-contains-base') {
-  const project = queueState.config.projects.example;
+  const project = queueState.config;
   project.delivery = { ...project.delivery, strategy, ...(freshness ? { freshness } : {}), batch: { max: 3 } };
   return project;
 }
@@ -18,7 +18,7 @@ it('keeps explicit serial single-PR while a retained batch cap of 3 remains conf
 
 it('falls back to the documented default cap when optional batch state is absent', async () => {
   batchTransport();
-  const project = queueState.config.projects.example;
+  const project = queueState.config;
   delete (project.delivery as { batch?: { max: number } }).batch;
   add(1); add(2);
   expect(await run()).toMatchObject({ delivered: 2 });

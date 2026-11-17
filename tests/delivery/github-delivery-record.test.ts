@@ -6,7 +6,7 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn()
 afterEach(() => vi.restoreAllMocks());
 it('refuses unmanaged evidence and leaves no-op state untouched', () => {
   const f = githubFixture();
-  const settings = readinessForIssue(f.config.projects.example.githubReadiness!, 8);
+  const settings = readinessForIssue(f.config.githubReadiness!, 8);
   const update = vi.fn(() => false);
   expect(() => recordOwner.writeDeliveryState(settings, 'Human issue only', update)).toThrow('managed issue metadata');
   expect(update).not.toHaveBeenCalled();
@@ -18,7 +18,7 @@ it('refuses unmanaged evidence and leaves no-op state untouched', () => {
 
 it('refuses evidence rewrites from a newer metadata schema before any write', () => {
   const f = githubFixture();
-  const settings = readinessForIssue(f.config.projects.example.githubReadiness!, 8);
+  const settings = readinessForIssue(f.config.githubReadiness!, 8);
   const issue = f.issues.get(8)!;
   issue.body = issue.body.replace(/"schemaVersion":\s*1/, '"schemaVersion": 2');
   const body = f.issues.get(8)!.body;

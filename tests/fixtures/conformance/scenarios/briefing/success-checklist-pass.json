@@ -15,12 +15,7 @@
     "checklist.md"
   ],
   "files": {
-    "config.json": {
-      "$fixture": "544cd5ddfd585dea"
-    },
-    "common/.keep": "",
-    "main/.keep": "",
-    "checklist.md": "i247 briefing; i247 task-status; ask coordinator if blocked.\n"
+    "$fixture": "f514699b34035130"
   },
   "expected": {
     "exit": 0,

@@ -13,7 +13,7 @@ beforeEach(() => vi.spyOn(fs, 'statfsSync').mockReturnValue({ bsize: 4096, block
 afterEach(() => vi.restoreAllMocks());
 it.each(['linux', 'darwin', 'win32'] as const)('preserves zero load on Linux and unknown on Windows (%s)', async platform => {
   const config = configuration();
-  config.projects.example.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 10 }] }) };
+  config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 10 }] }) };
   const read = vi.spyOn(os, 'loadavg').mockReturnValue([0, 0, 0]);
   vi.spyOn(os, 'platform').mockReturnValue(platform);
   vi.spyOn(os, 'cpus').mockReturnValue(Array(8).fill({}));
@@ -25,12 +25,12 @@ it.each(['linux', 'darwin', 'win32'] as const)('preserves zero load on Linux and
 it('validates and documents action verb lists in the config reference', () => {
   expect(sensorConfigSchema.safeParse({ at: [42] }).success).toBe(false);
   expect(sensorConfigSchema.safeParse({ at: ['bad verb'] }).success).toBe(false);
-  expect(configReference().find(row => row.key === 'projects.*.sensors.*.at')?.description).toContain('NOTICE');
+  expect(configReference().find(row => row.key === 'sensors.*.at')?.description).toContain('NOTICE');
 });
 
 it('avoids a second reading through legacy board and briefing alerts for action sensors', async () => {
   const config = configuration();
-  config.projects.example.sensors = { 'host-load': sensorConfigSchema.parse({ at: ['board'], thresholds: [{ path: 'load5', above: 10 }] }) };
+  config.sensors = { 'host-load': sensorConfigSchema.parse({ at: ['board'], thresholds: [{ path: 'load5', above: 10 }] }) };
   const read = vi.spyOn(os, 'loadavg');
   expect(await sensorAlerts(config, 'example')).toEqual([]);
   const consume = vi.fn();
@@ -41,7 +41,7 @@ it('avoids a second reading through legacy board and briefing alerts for action 
 
 it('uses one structured CPU observation for thresholds and both audiences', async () => {
   const config = configuration();
-  config.projects.example.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'cpuPercent', above: 50 }, { path: 'load5', above: 15 }] }) };
+  config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'cpuPercent', above: 50 }, { path: 'load5', above: 15 }] }) };
   vi.spyOn(os, 'loadavg').mockReturnValue([99, 10, 99]);
   vi.spyOn(os, 'cpus').mockReturnValue(Array(4).fill({}));
   vi.spyOn(os, 'platform').mockReturnValue('darwin');

@@ -1,3 +1,4 @@
+import { selectInstallation } from './cli-installation.js';
 import { withConfigSnapshot } from '../config/config-file.js';
 import { runContext } from './cli-dispatch.js';
 import * as help from './cli-help.js';
@@ -15,5 +16,8 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     return;
   }
   if (context.values.schema) { context.write(JSON.stringify(schemaDocument(context.command, context.values), null, 2) + '\n'); return; }
-  return withConfigSnapshot(() => cliProgress.withCliProgress(context, () => withThrottleCommand(context, () => runContext(context))));
+  return withConfigSnapshot(() => {
+    selectInstallation(context);
+    return cliProgress.withCliProgress(context, () => withThrottleCommand(context, () => runContext(context)));
+  });
 }

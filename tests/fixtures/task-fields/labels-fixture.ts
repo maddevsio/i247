@@ -33,7 +33,7 @@ export function labelsFixture() {
   const temp = temporaryDirectory('labels-driver-');
   cleanup.push(() => temp.remove());
   const config = configuration();
-  const project = config.projects.example;
+  const project = config;
   project.githubReadiness!.testFixture = true;
   delete config.capacitySource;
   project.root = temp.path;

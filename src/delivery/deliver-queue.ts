@@ -42,7 +42,7 @@ async function deliverSerial(context: QueueContext, candidates: QueueCandidate[]
   const { config, projectId, settings, actor } = context;
   for (const item of candidates) {
     const step = (name: string, extra: Partial<Omit<DeliveryStep, 'at' | 'pr' | 'issue' | 'sha' | 'step'>> = {}) =>
-      deliveryStep(config, projectId, { pr: item.pr, issue: item.issue, sha: item.sha, step: name, ...extra });
+      deliveryStep(config, { pr: item.pr, issue: item.issue, sha: item.sha, step: name, ...extra });
     step('start');
     const contract = readinessForIssue(settings, item.issue);
     try {

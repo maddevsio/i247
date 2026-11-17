@@ -1,0 +1,65 @@
+{
+  "verb": "config",
+  "kind": "retry",
+  "name": "repeated desired edit remains local and idempotent",
+  "args": [
+    "set",
+    "--project",
+    "example",
+    "--config",
+    "config.json",
+    "--role",
+    "coordinator",
+    "--session",
+    "actual-thread",
+    "--key",
+    "ci.runners",
+    "--value",
+    "2",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "daf7d99aa2d470df"
+  },
+  "transport": [],
+  "attempts": [
+    {
+      "exit": 0,
+      "output": {
+        "project": "example"
+      },
+      "operational": {
+        "config": "config.json",
+        "project": "example",
+        "overrides": [
+          {
+            "key": "ci.runners",
+            "value": 2,
+            "source": "desired-config"
+          }
+        ]
+      }
+    },
+    {
+      "exit": 0,
+      "output": {
+        "project": "example"
+      },
+      "operational": {
+        "config": "config.json",
+        "project": "example",
+        "overrides": [
+          {
+            "key": "ci.runners",
+            "value": 2,
+            "source": "desired-config"
+          }
+        ]
+      }
+    }
+  ],
+  "expected": {
+    "exit": 0
+  }
+}

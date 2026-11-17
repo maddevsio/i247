@@ -55,23 +55,23 @@ it('notices active or incomplete CI occupancy without blocking admission', async
 
 it('the shared dispatcher proceeds with a quota stop notice', async () => {
   const execute = vi.spyOn(processOwner, 'githubExec').mockReturnValue('' as never);
-  config.projects.example.delivery.queue.stateDirectory = scenario.directory + '/dispatch';
+  config.delivery.queue.stateDirectory = scenario.directory + '/dispatch';
   scenario.collect.mockResolvedValue(throttleSnapshot(4));
   await withThrottle(config, 'example', () => { expect(dispatchCi(config, 'example', 17, candidateSha, 'feature', initial)).toBe(initial); });
   expect(execute).toHaveBeenCalled();
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('proceeding'));
-  config.projects.example.capacity.throttle!.providers.codex!.spendCredits = true;
-  config.projects.example.capacity.throttle!.github = {};
+  config.capacity.throttle!.providers.codex!.spendCredits = true;
+  config.capacity.throttle!.github = {};
   await withThrottle(config, 'example', () => { admitThrottleCi(config, 'example', 17, candidateSha, initial); });
   expect(observation.github).not.toHaveBeenCalled();
-  delete config.projects.example.capacity.throttle;
+  delete config.capacity.throttle;
   admitThrottleCi(config, 'example', 17, candidateSha, initial);
 });
 
 it('ordinary dispatch proceeds with priority notices and retains its throttle reservation across restart', async () => {
-  config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
-  config.projects.example.delivery.queue.stateDirectory = scenario.directory + '/dispatch';
-  const native = nativeGithubFixture(config.projects.example.githubReadiness!.repository);
+  config.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
+  config.delivery.queue.stateDirectory = scenario.directory + '/dispatch';
+  const native = nativeGithubFixture(config.githubReadiness!.repository);
   for (const number of [8, 9, 10]) setNativePriority(native.add(number), number === 9 ? 'High' : 'Urgent');
   const pulls = [
     { number: 17, body: 'Closes #9', head: { ref: 'ordinary', sha: 'b'.repeat(40) } },

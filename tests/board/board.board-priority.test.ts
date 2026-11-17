@@ -58,7 +58,7 @@ it('orders ready tasks by configured priority, dependency readiness and age in b
   expect(board.tasks.map(task => task.issue)).toEqual([4, 5, 7, 3, 2, 1, 6]);
   expect(board.tasks.map(task => task.priority)).toEqual(['high', 'high', 'high', 'high', 'low', 'unprioritized', 'unprioritized']);
   expect(ownerOutputBoard.renderBoard(board)).toContain('priority: unprioritized');
-  ownerBoardFixture.boardState.config.projects.example.priorities = ['low', 'high'];
+  ownerBoardFixture.boardState.config.priorities = ['low', 'high'];
   expect(ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example').tasks[0].issue).toBe(2);
   for (const format of ['json', 'text']) {
     const output: string[] = [];
@@ -70,7 +70,7 @@ it('orders ready tasks by configured priority, dependency readiness and age in b
 
 
 it('shows rank order and the priority delivery gate first in board and coordinator briefing', () => {
-  ownerBoardFixture.boardState.config.projects.example.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', option: 'Custom', rank: 90 }, { name: 'high', rank: 80 }];
+  ownerBoardFixture.boardState.config.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', option: 'Custom', rank: 90 }, { name: 'high', rank: 80 }];
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, ownerBoardFixture.owned(1, 1)), { ...ownerBoardFixture.issue(3), labels: [{ name: 'priority:critical' }] }, { ...ownerBoardFixture.issue(2), labels: [{ name: 'priority:custom' }] }];
   setNativePriority(ownerBoardFixture.native(3), 'Urgent'); setNativePriority(ownerBoardFixture.native(2), 'Custom');
   ownerBoardFixture.boardState.pulls = [ownerBoardFixture.pull(1)];

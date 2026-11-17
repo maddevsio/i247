@@ -7,7 +7,7 @@ it.each(['text', 'json'])('reconciles changed requirements through the registere
   const output: string[] = [];
   const write = (text: string) => output.push(text);
   const command = [...args, '--format', format, 'task-reconcile'];
-  const settings = verbState.f.config.projects.example.githubReadiness!;
+  const settings = verbState.f.config.githubReadiness!;
   const original = verbState.f.state();
   expect(() => runCli(command, write)).toThrow('Requirements have not changed');
   expect(output).toEqual([]);

@@ -5,7 +5,7 @@ import { withThrottle } from '../../src/throttle/throttle-runtime.js';
 import { throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 beforeEach(() => {
-  queueState.config.projects.example.capacity.throttle = throttlePolicy();
+  queueState.config.capacity.throttle = throttlePolicy();
   vi.spyOn(Date, 'now').mockReturnValue(throttleNow);
   vi.spyOn(capacity, 'capacitySnapshot').mockResolvedValue(throttleSnapshot(9));
 });
@@ -22,7 +22,7 @@ it('quota stop emits a notice and permits delivery through the existing safety g
 });
 
 it('GitHub narrow drains at most one queue attempt, then permits the next explicit invocation', async () => {
-  const policy = queueState.config.projects.example.capacity.throttle!;
+  const policy = queueState.config.capacity.throttle!;
   policy.github.core = { thresholds: policy.providers.codex!.windows[0].thresholds };
   const snapshot = throttleSnapshot(9);
   snapshot.github = { remaining: 9, limit: 100, resets_at: '2026-11-13T01:00:00Z' };

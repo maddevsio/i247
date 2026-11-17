@@ -45,7 +45,7 @@ function editInputs(values: EditValues, positionals: string[]) {
   const actor = { role: String(values.role), sessionId: String(values.session) };
   authorize(config, actor, 'github.update');
   authorize(config, actor, 'task.edit');
-  const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
+  const project = (config.id === String(values.project)) ? config : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
   const priority = values.priority === undefined ? undefined : requestedTaskPriority(project.priorities, values.priority);
   const settings = readinessForIssue({ ...project.githubReadiness, tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy }, number);

@@ -6,7 +6,7 @@ import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 
 it('compares compact quota briefs, ignoring observation times and ages but sending percentage and state changes', async () => {
   const { config, directory } = scheduleFixture('changed');
-  const target = config.projects.example;
+  const target = config;
   target.scheduling!.schedules.quota.sensors = ['capacity'];
   target.sensors = { capacity: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(require("fs").readFileSync("capacity.json","utf8"))'] }) };
   const window = { window_minutes: 10080, remaining_percent: 68.1, state: 'open', resets_at: '2026-11-01T00:00:00Z' };

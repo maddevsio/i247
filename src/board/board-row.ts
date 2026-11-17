@@ -18,8 +18,8 @@ import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 export type Task = ReturnType<typeof projectTaskFacts>;
 type BoardContext = {
   config: FactoryConfig;
-  project: FactoryConfig['projects'][string];
-  settings: NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { policy: FactoryConfig['projects'][string]['policy'] };
+  project: FactoryConfig;
+  settings: NonNullable<FactoryConfig['githubReadiness']> & { policy: FactoryConfig['policy'] };
   issues: z.infer<typeof boardIssue>[];
   pulls: (z.infer<typeof pullSchema> & { merged: boolean })[];
   fieldId: string;

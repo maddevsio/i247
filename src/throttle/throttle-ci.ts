@@ -18,7 +18,7 @@ export function admitThrottleCi(config: FactoryConfig, projectId: string, pr: nu
       return !(['success', 'failure', 'cancelled'].includes(observed.status) && observed.run && observed.run.id !== slot.run);
     });
     const own = ledger.ci.find(slot => slot.pr === pr && slot.sha === sha);
-    const active = ciOccupancy(config, projectId).active;
+    const active = ciOccupancy(config).active;
     if (active.length || ledger.ci.some(slot => slot !== own)) process.stderr.write('notice: CI lane occupied or dispatch outcome uncertain; proceeding with dispatch\n');
     if (!own) ledger.ci.push({ pr, sha, run: initial.run?.id ?? null });
     saveThrottleLedger(ledgerPath, ledger);

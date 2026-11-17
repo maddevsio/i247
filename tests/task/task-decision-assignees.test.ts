@@ -9,9 +9,9 @@ import { renderTask } from '../../src/task/render-task-status.js';
 
 it.each([false, true])('shows active aliases until a decision is published (workflow: %s)', workflow => {
   configured(); assign();
-  const project = verbState.f.config.projects.example;
+  const project = verbState.f.config;
   if (workflow) {
-    project.workflow = readTrackedConfig('i247.yaml').projects.i247.workflow;
+    project.workflow = readTrackedConfig('i247.yaml').workflow;
     project.workflow!.stages.implementation.criteria = ['SCOPE'];
     project.workflow!.stages.ci.criteria = [];
   }

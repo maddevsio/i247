@@ -1,0 +1,53 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { onTestFinished, vi } from 'vitest';
+import { stringify } from 'yaml';
+import { coreStore } from '../../../src/config/state/core-store.js';
+import { readTrackedConfig } from '../../../src/config/tracked-config.js';
+import { configuration } from '../config-fixture.js';
+import { temporaryDirectory } from '../temp-directory.js';
+
+/** Real isolated single-project file and core store, with no external installation state. */
+export function stateInstallation() {
+  const temp = temporaryDirectory('consumer-state-'); onTestFinished(temp.remove);
+  const desired = configuration();
+  desired.id = 'consumer'; desired.root = join(temp.path, 'project'); mkdirSync(desired.root);
+  desired.context = {}; desired.state.directory = join(temp.path, 'managed'); delete desired.operational;
+  for (const role of Object.values(desired.roles)) role.context = [];
+  const file = join(temp.path, 'config.yaml'); writeFileSync(file, stringify(desired));
+  const config = readTrackedConfig(file), store = coreStore(config);
+  return { temp, file, config, store };
+}
+
+export function initializedInstallation() {
+  const s = stateInstallation();
+  s.store.initialize();
+  return s;
+}
+
+/** Interrupt the actual writer's directory admission after the preceding preview. */
+export async function removeCoreBeforeAdmission(directory: string) {
+  const mkdir = vi.mocked(mkdirSync), original = (await vi.importActual<typeof import('node:fs')>('node:fs')).mkdirSync;
+  mkdir.mockImplementationOnce((...args) => {
+    const result = original(...args);
+    rmSync(join(directory, 'state.json'));
+    return result;
+  });
+}
+
+/** Observed stopped writer and reconciled external boundary, using the real core writer. */
+export function stoppedInstallation() {
+  const s = initializedInstallation();
+  const originalKill = process.kill.bind(process);
+  const kill = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+    if (pid !== 112233) return originalKill(pid, signal);
+    throw Object.assign(new Error('observed absent'), { code: 'ESRCH' });
+  });
+  onTestFinished(() => kill.mockRestore());
+  s.store.update((state, save) => {
+    state!.guards.writer = { pid: 112233, source: 'Observed before controlled stop', observedAt: new Date().toISOString() };
+    state!.recovery = { hold: true, status: 'operator-reconciled', source: 'External boundary verified stopped', at: new Date().toISOString() };
+    state!.stop = { active: true, source: 'OWNER STOP' }; save(state!);
+  });
+  return s;
+}

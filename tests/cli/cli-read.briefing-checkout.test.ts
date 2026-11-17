@@ -20,6 +20,6 @@ it('uses only the active assignment binding, keeping unavailable or cleaning che
     lookup.mockReturnValue({ record } as ReturnType<typeof checkouts.taskCheckout>);
     expect(read()).toBe(record && !record.plan ? 'Your bound worktree is /workers/656; never edit the primary checkout.' : neutral);
   }
-  expect(lookup).toHaveBeenLastCalledWith({ repository: f.config.projects.example.githubReadiness!.repository, issue: 8, assignmentId: f.state().assignment!.id, role: 'implementer', sessionId: f.state().assignment!.sessionId });
+  expect(lookup).toHaveBeenLastCalledWith({ repository: f.config.githubReadiness!.repository, issue: 8, assignmentId: f.state().assignment!.id, role: 'implementer', sessionId: f.state().assignment!.sessionId });
   lookup.mockRestore();
 });

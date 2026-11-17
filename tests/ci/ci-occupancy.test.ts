@@ -23,42 +23,42 @@ beforeEach(() => {
   });
 });
 it('ignores old jobless main runs and reports their id and age; configured threshold controls admission', () => {
-  expect(ciOccupancy(config, 'example')).toEqual({ active: [], ignored: [{ id: 42, age_minutes: 120 }] });
+  expect(ciOccupancy(config)).toEqual({ active: [], ignored: [{ id: 42, age_minutes: 120 }] });
   expect(ciOccupancyReport(config, 'example').example).toMatchObject({ status: 'available', ignored: [{ id: 42, age_minutes: 120 }] });
-  config.projects.example.ci.precedence = 'cancel-when-saturated';
+  config.ci.precedence = 'cancel-when-saturated';
   expect(admitCiDispatch(config, 'example', 17)).toBe(false);
-  config.projects.example.ci.staleQueuedMinutes = 120;
-  expect(ciOccupancy(config, 'example').active).toEqual([42]);
+  config.ci.staleQueuedMinutes = 120;
+  expect(ciOccupancy(config).active).toEqual([42]);
 });
 it.each([
   { created_at: '2026-11-14T11:59:00Z' }, { created_at: 'invalid' }, { created_at: undefined },
   { created_at: '2026-11-15T10:00:00Z' }, { status: 'in_progress' }, { status: undefined },
 ])('keeps fresh, undated and non-queued runs occupied: %j', changes => {
   runs = [{ ...runs[0], ...changes }];
-  expect(ciOccupancy(config, 'example')).toEqual({ active: [42], ignored: [] });
+  expect(ciOccupancy(config)).toEqual({ active: [42], ignored: [] });
   expect(observation.github).not.toHaveBeenCalledWith(expect.stringContaining('/jobs?'));
 });
 it.each([{ total_count: 1, jobs: [{}] }, { total_count: 1, jobs: [] }, { total_count: 0, jobs: [{}] }])('counts old runs with job evidence %j', evidence => {
   jobs = evidence;
-  expect(ciOccupancy(config, 'example')).toEqual({ active: [42], ignored: [] });
+  expect(ciOccupancy(config)).toEqual({ active: [42], ignored: [] });
 });
 it('counts a ghost that starts running between reads only once', () => {
   vi.mocked(observation.github).mockImplementation(endpoint => {
     if (endpoint.includes('/jobs?')) return jobs;
     return { total_count: 1, workflow_runs: [{ ...runs[0], status: endpoint.includes('status=queued') ? 'queued' : 'in_progress' }] };
   });
-  expect(ciOccupancy(config, 'example')).toEqual({ active: [42], ignored: [] });
-  expect(ciOccupancy(config, 'example', ['in_progress', 'queued'])).toEqual({ active: [42], ignored: [] });
+  expect(ciOccupancy(config)).toEqual({ active: [42], ignored: [] });
+  expect(ciOccupancy(config, ['in_progress', 'queued'])).toEqual({ active: [42], ignored: [] });
 });
 it('preserves unknown on malformed or failed jobs and failed run reads', () => {
   const boundary = vi.mocked(observation.github);
   boundary.mockImplementation(() => { throw new Error('offline'); });
   expect(ciOccupancyReport(config)).toEqual({ example: { status: 'unavailable', active: null, ignored: [] } });
   boundary.mockReturnValue({ total_count: 1, workflow_runs: runs });
-  expect(() => ciOccupancy(config, 'example')).toThrow();
-  delete config.projects.example.githubReadiness!.ciSource;
+  expect(() => ciOccupancy(config)).toThrow();
+  delete config.githubReadiness!.ciSource;
   expect(ciOccupancyReport(config)).toEqual({});
-  delete config.projects.example.githubReadiness;
+  delete config.githubReadiness;
   expect(ciOccupancyReport(config)).toEqual({});
   expect(ciOccupancyReport(configuration(), 'absent')).toEqual({});
 });

@@ -70,13 +70,13 @@ it('exposes CLI help/schema and rejects retired runtime or malformed startup', (
   const args=['--config', fixtureFile.path,'--role','reviewer','--project','example'];
   runCli(['--format', 'json', ...args,'briefing'],write);  expect(JSON.parse(output.pop()!).role).toBe('reviewer');
   runCli(['--format', 'json', ...args,'command-help','task-decision'],write);  expect(JSON.parse(output.pop()!).schema).toBeDefined();
-  expect(()=>runCli(['--format', 'json', '--config', fixtureFile.path,'--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow('Unknown project');
+  expect(()=>runCli(['--format', 'json', '--config', fixtureFile.path,'--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow('identity mismatch');
   expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('Unknown project');
   const handoff=JSON.parse(bootstrapOwner.startupContext(configuration(),'reviewer','example','alternate config.yaml'));
   expect(handoff.next).toContain(`--project 'example' --config '${process.cwd()}/alternate config.yaml'`);
   expect(handoff.prReadiness.start).toContain(`--project 'example' --config '${process.cwd()}/alternate config.yaml'`);
   expect(commandHelp(configuration(),'reviewer','task-decision','example','alternate config.yaml').command).toContain("--config 'alternate config.yaml'");
-  for (const flag of ['--config','--role','--project']) {
+  for (const flag of ['--config','--role']) {
     const missing=args.slice();missing.splice(missing.indexOf(flag),2);
     expect(()=>runCli(['--format', 'json', ...missing,'briefing'],write)).toThrow('requires');
     expect(()=>runCli(['--format', 'json', ...missing,'command-help','task-decision'],write)).toThrow('requires');

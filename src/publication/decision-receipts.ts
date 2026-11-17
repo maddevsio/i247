@@ -2,7 +2,7 @@ import { decisionsFor } from '../config/decision-policy.js';
 import { currentDecision, type BodyState } from './github-body.js';
 import { decisionCarryover } from '../config/decision-carryover.js';
 import type { FactoryConfig } from '../config/config.js';
-type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string };
+type Contract = NonNullable<FactoryConfig['githubReadiness']> & { root?: string };
 
 /** Aggregate only current independent receipts, once for each active assigned role. */
 export function configuredDecision(config: Contract, state: BodyState | null, purpose: string, scope: string, sha: string) {

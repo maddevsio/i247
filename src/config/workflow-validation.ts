@@ -2,7 +2,7 @@ import type { FactoryConfig } from './config.js';
 import { configProblem } from './config-diagnostics.js';
 import { readWorkflow } from './workflow.js';
 
-type Project = FactoryConfig['projects'][string];
+type Project = FactoryConfig;
 
 /** Validate only configured references and reachability, not runtime process state. */
 export function validateWorkflow(config: FactoryConfig, project: Project, path: string) {

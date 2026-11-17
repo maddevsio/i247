@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import * as ownerConfigFile from '../../src/config/tracked-config.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { renameRoles } from './role-capability-fixture.js';
@@ -5,15 +7,16 @@ import { renameRoles } from './role-capability-fixture.js';
 
 export function configuration(path = 'tests/fixtures/factory.yaml'): FactoryConfig {
   const config = ownerConfigFile.readTrackedConfig(path);
-  config.projects = { example: config.projects.i247 ?? config.projects.example };
-  Object.assign(config.projects.example, { delivery: { ...config.projects.example.delivery, freshness: 'head-contains-base' } });
-  Object.assign(config.projects.example.githubReadiness!, { delivery: { freshness: config.projects.example.delivery.freshness } });
-  config.projects.example.ci = { runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full' };
-  delete config.projects.example.workflow;
-  delete config.projects.example.operatingRules;
-  delete config.projects.example.operational;
-  delete config.projects.example.sensors;
-  delete config.projects.example.capacity.throttle;
+  config.id = 'example';
+  config.state.directory = join(process.env.XDG_CACHE_HOME ?? tmpdir(), 'installation-state');
+  Object.assign(config, { delivery: { ...config.delivery, freshness: 'head-contains-base' } });
+  Object.assign(config.githubReadiness!, { delivery: { freshness: config.delivery.freshness } });
+  config.ci = { runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full' };
+  delete config.workflow;
+  delete config.operatingRules;
+  delete config.operational;
+  delete config.sensors;
+  delete config.capacity.throttle;
   return config;
 }
 
@@ -21,7 +24,7 @@ export const consumerRepository = 'acme/warehouse';
 export const consumerConfigPath = '/tmp/consumer/factory.yaml';
 
 /** Unrelated project facts: no copied internal docs, issue ids or repository names. */
-export function consumerProjectConfig(project: FactoryConfig['projects'][string]): FactoryConfig['projects'][string] {
+export function consumerProjectConfig(project: FactoryConfig): FactoryConfig {
   const copy = structuredClone(project);
   copy.root = '/tmp/consumer';
   copy.handover = { driver: 'github', issue: 77 };
@@ -38,7 +41,7 @@ export function consumerProjectConfig(project: FactoryConfig['projects'][string]
 /** Rename roles and topology so a default installation role cannot satisfy the smoke. */
 export function consumerConfig() {
   const base = configuration();
-  const config = { ...base, projects: { consumer: consumerProjectConfig(base.projects.example) } };
+  const config = { ...base,  ...consumerProjectConfig(base) , id: "consumer"};
   renameRoles(config);
   return config;
 }

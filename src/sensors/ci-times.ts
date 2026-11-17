@@ -9,8 +9,9 @@ const filesSchema = z.object({ final: z.literal(true), files: z.array(z.object({
 const unknown = { run: null, steps: null, slowestTests: null, maxStepMs: null, maxTestMs: null };
 
 /** Latest green full candidate and main runs; short passes cannot supply a test profile. */
-export function ciTimes(config: FactoryConfig, project: string) {
-  const source = config.projects[project].githubReadiness?.ciSource;
+export function ciTimes(config: FactoryConfig) {
+
+  const source = config.githubReadiness?.ciSource;
   if (!source) return { ...unknown, candidate: null, main: null };
   const root = `repos/${source.repository}`;
   const latest = (event: string) => {

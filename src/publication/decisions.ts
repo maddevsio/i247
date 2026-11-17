@@ -8,7 +8,7 @@ import type { ReadinessConfig } from '../pr/pr-observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { BodyState } from './github-body.js';
-type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']> & { root?: string };
+type Contract = NonNullable<FactoryConfig['githubReadiness']> & { root?: string };
 
 /** Later purposes use the same prerequisites for assignment and recording. */
 export function earlierDecisionScopes(config: ReadinessConfig, purpose: string) {

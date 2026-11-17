@@ -23,7 +23,7 @@ runs the same reports through `healthgate`. The owner's decision of 2026-11-13
 (#316) makes overall health and complexity informational. The summary still lists
 every file above CX 50; responsibility reasons are not required.
 
-The gate enforces exactly four absolute raw counts in
+The gate enforces exactly four absolute blocking counts in
 `contracts/health-baseline.json`: clone count, cloned lines, dead-code finding
 count and dead-code lines. Each ceiling may only decrease or stay equal relative
 to the candidate's main ancestor; missing history refuses the gate. Scores,
@@ -52,7 +52,7 @@ recorded GitHub, Git, npm and runtime-smoke process boundaries. Their imports an
 entry exports remain analyzed.
 
 The health script collects the dashboard and gate-scope duplicate JSON reports
-without applying a percentage threshold; `healthgate` validates and enforces all four raw counts.
+without applying a percentage threshold; `healthgate` validates and enforces all four blocking counts.
 Repository-wide duplicate and dead-code scans remain separate required checks
 with zero findings. A PR that breaks any count ceiling fixes it in that PR:
 no exceptions, debt or relaxed ceilings. To tighten after a pass, lower the
@@ -67,7 +67,28 @@ the owner's per-dimension decision in #316.
 
 ## Shared scanner configuration
 
-All three scripts use `.jscpd.json` for paths, duplicate tuning and dead-code entry declarations, with a separate `--output` directory per run. Health duplicate counts use exactly the duplicate gate paths and tuning.
+All three scripts use `.jscpd.json` for paths, duplicate tuning and dead-code entry declarations, with a separate `--output` directory per run. Health duplicate counts use exactly the duplicate gate paths, tuning and semantic classification.
+
+The OWNER's simplified #747 policy uses the scanner's native `ignorePattern`
+for ordinary single-line static import statements, including type-only imports.
+These lines are omitted from duplicate token matching before clones are formed.
+There is no preparser, source projection or post-match filter. Original source
+files, locations, scanner paths and numeric thresholds remain unchanged.
+
+This is deliberately a line-based heuristic: an import-shaped line inside a
+multiline test template may also match; multiline imports and import attributes
+are not covered. Dynamic imports and `require` do not match the configured
+pattern. Non-import function headers and bodies remain in the scanner input.
+All resulting findings are blocking. The original JSON report supplies the
+same clone/line counts to the gate, health and check-execution metrics.
+
+This exception affects duplicate matching only. Unused imports, declarations
+and exports remain subject to the unchanged dead-code gate and lint rules.
+Existing declaration/import-ordering rules remain in force; this policy adds
+no style exceptions. The owning controlled scanner regression verifies that
+identical import blocks with distinct following functions pass, repeated
+non-import bodies fail with original source locations, and unused imports,
+declarations and exports in the same fixture fail the actual dead-code command.
 
 Health and `make deadcode` scan the whole repository with
 `.jscpd.json`, including tests and entry exports, across unused files,
@@ -124,7 +145,7 @@ GitHub Actions must pass `check` for the exact candidate SHA.
 ESLint limits complexity to 15, function length to 60, nesting depth to 4 and
 module length to 300 for source and tests; blank lines and comments do not count
 toward length. `make health` prints source health and complexity with the files driving the score.
-`make check` enforces four committed raw-count ceilings (clones, cloned lines,
+`make check` enforces four committed blocking-count ceilings (clones, cloned lines,
 dead-code findings and dead-code lines); the baseline may only tighten. Health
 and complexity scores are informational. See [code structure and reports](code-quality.md)
 for the rule boundaries and the dead-code analysis scope.

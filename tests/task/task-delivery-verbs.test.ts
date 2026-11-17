@@ -135,8 +135,8 @@ it.each(['pr', 'issue'])('observes applied %s writes after a transient 503 befor
 
 it.each([true, false])('handles post-delivery label failure with transient=%s', transient => {
   deliveryCandidate();
-  const settings = verbState.f.config.projects.example.githubReadiness!;
-  settings.stateLabels = loadConfig(new URL('../fixtures/factory.yaml', import.meta.url).pathname).projects.i247.githubReadiness!.stateLabels;
+  const settings = verbState.f.config.githubReadiness!;
+  settings.stateLabels = loadConfig(new URL('../fixtures/factory.yaml', import.meta.url).pathname).githubReadiness!.stateLabels;
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (args?.includes('graphql') && verbState.f.pull.merged) throw Object.assign(new Error('private'), { stderr: transient ? 'HTTP 502' : 'invalid request' });
@@ -179,7 +179,7 @@ it('repairs a transient closed-issue label failure through the warned deliver co
   deliveryCandidate();
   const labels = await import('../../src/pr/pr-state-label.js');
   const { GithubTransient } = await import('../../src/github/github-limit-error.js');
-  verbState.f.config.projects.example.githubReadiness!.issueStateLabels = {
+  verbState.f.config.githubReadiness!.issueStateLabels = {
     'in-progress': { name: 'in-progress', color: 'ededed' },
   };
   verbState.f.issues.get(8)!.labels.push({ name: 'in-progress' });
@@ -199,8 +199,8 @@ it('warns on a missing base label and still cleans the branch and promotes depen
   const graphql = await import('../../src/github/github-graphql.js');
   const branch = await import('../../src/delivery/delivery-branch.js');
   const dependencies = await import('../../src/task/task-dependencies.js');
-  const settings = verbState.f.config.projects.example.githubReadiness!;
-  settings.stateLabels = { ...loadConfig('tests/fixtures/factory.yaml').projects.i247.githubReadiness!.stateLabels!, 'needs-update': { name: 'needs-update', color: 'ededed' } };
+  const settings = verbState.f.config.githubReadiness!;
+  settings.stateLabels = { ...loadConfig('tests/fixtures/factory.yaml').githubReadiness!.stateLabels!, 'needs-update': { name: 'needs-update', color: 'ededed' } };
   const original = graphql.githubGraphqlRequest;
   vi.spyOn(graphql, 'githubGraphqlRequest').mockImplementation((query, variables) => query.includes('label(name:$label)')
     ? { repository: { label: null, pullRequests: { pageInfo: { hasNextPage: false }, nodes: [] } } }

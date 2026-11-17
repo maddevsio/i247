@@ -37,9 +37,9 @@ export function nativeProcess(respond: (query: string, variables: Record<string,
 export function nativeProjectFixture(prefix: string) {
   const temp = temporaryDirectory(prefix);
   const config = configuration();
-  config.projects.example.root = temp.path; config.projects.example.context = {};
-  config.projects.example.githubReadiness!.repository = 'org/repo';
-  config.projects.example.githubReadiness!.ciSource!.repository = 'org/repo';
+  config.root = temp.path; config.context = {};
+  config.githubReadiness!.repository = 'org/repo';
+  config.githubReadiness!.ciSource!.repository = 'org/repo';
   const configPath = `${temp.path}/factory.json`;
   writeFileSync(configPath, JSON.stringify(config));
   return { temp, config, configPath };

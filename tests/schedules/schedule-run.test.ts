@@ -4,7 +4,7 @@ import { runSchedules } from '../../src/schedules/schedule-run.js';
 import * as files from 'node:fs';
 it('sends only rising thresholds, respects intervals, and persists across passes for both roles', async () => {
   const { config, directory, set } = scheduleFixture();
-  config.projects.example.scheduling!.alias = '[quota timer]';
+  config.scheduling!.alias = '[quota timer]';
   const driver = { send: vi.fn() };
   const pass = (time: number) => runSchedules(config, 'example', false, { driver, now: () => time });
   try {
@@ -32,7 +32,7 @@ it('dry-runs changed digests without advancing state and filters sensor audience
     expect((await runSchedules(config, 'example', false, { driver, now: () => 10000 })).messages).toEqual([]);
     set(4);
     expect((await runSchedules(config, 'example', false, { driver, now: () => 20000 })).messages).toHaveLength(2);
-    config.projects.example.sensors!.load.audience = ['other'];
+    config.sensors!.load.audience = ['other'];
     expect((await runSchedules(config, 'example', true, { driver, now: () => 30000 })).messages).toEqual([]);
     expect(driver.send).toHaveBeenCalledTimes(4);
   } finally { directory.remove(); }
@@ -40,7 +40,7 @@ it('dry-runs changed digests without advancing state and filters sensor audience
 
 it.each(['threshold', 'changed'] as const)('retries an uncertain %s digest only when due, including after restart', async condition => {
   const { config, directory, set } = scheduleFixture(condition);
-  config.projects.example.scheduling!.schedules.quota.audience = ['supervisor'];
+  config.scheduling!.schedules.quota.audience = ['supervisor'];
   set(5);
   const log = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const driver = { send: vi.fn().mockImplementationOnce(() => {

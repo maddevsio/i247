@@ -17,9 +17,7 @@
     "json"
   ],
   "files": {
-    "config.json": {
-      "$fixture": "a82bcbd6dab36157"
-    }
+    "$fixture": "155cddd61e7868e7"
   },
   "transport": [],
   "processes": {

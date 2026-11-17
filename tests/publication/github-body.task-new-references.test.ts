@@ -54,7 +54,7 @@ it('returns the same issue when completion PATCH persisted but its response was 
 
 it('uses configured task labels and input byte limits before creation', () => {
   const s = scenario();
-  Object.assign(s.config.projects.example.policy, { taskReadyLabel: 'custom-ready', taskWaitingLabel: 'custom-wait', taskBacklogLabel: 'custom-backlog' });
+  Object.assign(s.config.policy, { taskReadyLabel: 'custom-ready', taskWaitingLabel: 'custom-wait', taskBacklogLabel: 'custom-backlog' });
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
   s.run(['--dry-run']);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ label: 'custom-ready' });
@@ -63,7 +63,7 @@ it('uses configured task labels and input byte limits before creation', () => {
   s.native.issues.get(2)!.state = 'OPEN';
   s.run(['--dry-run', '--depends', '#2']);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ label: 'custom-wait' });
-  s.config.projects.example.policy.taskInputBytes = Buffer.byteLength(source.trim()) - 1;
+  s.config.policy.taskInputBytes = Buffer.byteLength(source.trim()) - 1;
   files.writeFileSync(s.configPath, JSON.stringify(s.config)); s.gh.mockClear();
   expect(() => s.run(['--dry-run'])).toThrow('Task input exceeds');
   expect(s.gh).not.toHaveBeenCalled();
@@ -82,8 +82,8 @@ it('adds a validated Found in reference without changing dependency readiness', 
 
 it('validates configured priorities before observation and creates one selected label', () => {
   const s = scenario();
-  s.config.projects.example.priorities = [{ name: 'urgent', option: 'Urgent' }, 'medium'];
-  s.config.projects.example.policy.taskReadyLabel = 'Ready';
+  s.config.priorities = [{ name: 'urgent', option: 'Urgent' }, 'medium'];
+  s.config.policy.taskReadyLabel = 'Ready';
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
   expect(() => s.run(['--priority', 'high'])).toThrow('PRIORITY must be one of: urgent, medium');
   expect(s.gh).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ it('validates configured priorities before observation and creates one selected 
 
 it.each([undefined, 'auto', 'ready'])('refuses missing priority in state %s before any GitHub call', state => {
   const s = scenario();
-  s.config.projects.example.priorities = [{ name: 'urgent', option: 'Urgent' }, 'medium'];
+  s.config.priorities = [{ name: 'urgent', option: 'Urgent' }, 'medium'];
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
   for (const dryRun of [false, true]) {
     expect(() => s.own({ priority: undefined, ...(state ? { state } : {}), 'dry-run': dryRun })).toThrow(/^PRIORITY must be one of: urgent, medium$/);

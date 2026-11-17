@@ -64,8 +64,10 @@ it('routes standalone CLI CI through the selected target and rejects missing sel
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ repository: 'example/alpha', workflow: 'alpha.yml', status: 'no-run' });
   expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain(`repos/example/alpha/actions/workflows/alpha.yml/runs?head_sha=${head}&per_page=100`);
   vi.mocked(childProcess.spawnSync).mockClear();
-  expect(() => cli.runCli(['--format', 'json', '--config', targets.path, 'ci-status', '--sha', head], write)).toThrow('requires');
-  expect(() => cli.runCli(['--format', 'json', '--config', targets.path, '--project', 'missing', 'ci-status', '--sha', head], write)).toThrow('Unknown project');
+  cli.runCli(['--format', 'json', '--config', targets.path, 'ci-status', '--sha', head], write);
+  expect(JSON.parse(write.mock.calls.at(-1)![0]).repository).toBe('example/alpha');
+  vi.mocked(childProcess.spawnSync).mockClear();
+  expect(() => cli.runCli(['--format', 'json', '--config', targets.path, '--project', 'missing', 'ci-status', '--sha', head], write)).toThrow('identity mismatch');
   expect(childProcess.spawnSync).not.toHaveBeenCalled();
 });
 
@@ -74,7 +76,7 @@ it('isolates identical PR and SHA observations across both configured targets', 
   for (const project of ['alpha', 'beta']) {
     vi.mocked(childProcess.spawnSync).mockClear();
     reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { total_count: 0, workflow_runs: [] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
-    cli.runCli(['--format', 'json', '--config', targets.path, '--project', project, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
+    cli.runCli(['--format', 'json', '--config', targets.paths[project], '--project', project, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
     const observed = JSON.parse(write.mock.calls.at(-1)![0]);
     expect(observed).toMatchObject({ repository: `example/${project}`, workflow: `${project}.yml`, candidate_sha: head, pr: '4', status: 'no-run' });
     expect(observed.next.command).toContain(`--project '${project}'`);

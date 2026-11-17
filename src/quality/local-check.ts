@@ -10,7 +10,7 @@ import { hostLoadSensor } from '../sensors/host-load.js';
 function loadThreshold(env: NodeJS.ProcessEnv) {
   const path = env.CONFIG || discoverConfig();
   if (!path) return undefined;
-  const sensor = loadConfig(path).projects.i247.sensors?.['host-load'];
+  const sensor = loadConfig(path).sensors?.['host-load'];
   if (!sensor?.enabled) return undefined;
   const values = sensor.thresholds.filter(row => row.path === 'load5').map(row => row.above);
   return values.length ? Math.min(...values) : undefined;

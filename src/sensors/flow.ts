@@ -14,8 +14,9 @@ const schema = z.object({
 });
 
 /** Pure projection of the board snapshot: no extra CI, runner or task polling. */
-export function flowFacts(config: FactoryConfig, projectId: string, board: Board, now = Date.now(), deliveries: { pr: number; head: string }[] = []) {
-  const project = config.projects[projectId];
+export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(), deliveries: { pr: number; head: string }[] = []) {
+
+  const project = config;
   const settings = project.sensors?.flow ?? sensorConfigSchema.parse({});
   const workflow = readWorkflow(config, project);
   const stages = workflow ? workflowStages(workflow) : [];
@@ -53,7 +54,7 @@ function waitingPull(task: Board['tasks'][number], stages: ReturnType<typeof wor
 
 export const flowSensor = {
   schema,
-  read: (config: FactoryConfig, project: string) => flowFacts(config, project, projectBoard(config, project), Date.now(), deliveryMarker.localDeliveries(config.projects[project])),
+  read: (config: FactoryConfig, project: string) => flowFacts(config, projectBoard(config, project), Date.now(), deliveryMarker.localDeliveries(config)),
 };
 
 /** Runner counts are configured slots less observed running board jobs, not a pool health probe. */

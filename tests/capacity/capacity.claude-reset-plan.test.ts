@@ -13,7 +13,7 @@ it.each(['usable', 'reserve', 'missing', 'malformed'])('carries native Claude gr
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
   const post = vi.spyOn(https, 'request').mockImplementation(() => { throw new Error('Observation must never consume a reset'); });
   const config = configuration();
-  config.projects.example.capacity.throttle = throttleSchema.parse({ providers: { claude: {
+  config.capacity.throttle = throttleSchema.parse({ providers: { claude: {
     onThreshold: ['reset', 'narrow'], keepResets: 1,
     windows: [{ windowMinutes: 10080, thresholds: [
       { id: 'weekly', belowPercent: 2, recoverPercent: 5, strategy: 'narrow', maxImplementers: 1 },

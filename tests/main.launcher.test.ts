@@ -233,7 +233,7 @@ it('rebuilds after a revision bump inside a minimal-PATH loop pass using absolut
   prepare(temp.path);
   commands = [];
   revision = 'b'.repeat(40);
-  config.projects.example.sensors!.load.command = ['node', 'bin/i247', 'sense'];
+  config.sensors!.load.command = ['node', 'bin/i247', 'sense'];
   vi.mocked(child.execFileSync).mockImplementation(command => {
     expect(command).toBe(process.execPath);
     prepare(temp.path);

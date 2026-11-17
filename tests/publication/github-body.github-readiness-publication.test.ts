@@ -7,7 +7,7 @@ import { confirmPrCheck, prCheck, prStatus, publishReadiness, readinessMarkdown 
 import * as ownerTaskStatus from '../../src/task/task-status.js';
 
 it('publishes the issue 12 result and independent review from its own configured facts', () => {
-  ownerGithubUpdateFixture.updateState.f.config.projects.example.githubReadiness!.taskDefaults = ownerGithubUpdateFixture.configuration().projects.example.githubReadiness!.taskDefaults;
+  ownerGithubUpdateFixture.updateState.f.config.githubReadiness!.taskDefaults = ownerGithubUpdateFixture.configuration().githubReadiness!.taskDefaults;
   const state = ownerGithubUpdateFixture.canonicalState(12);
   state.assignment!.scope = ['TASK-IMPL'];
   const text = ownerGithubUpdateFixture.canonicalText + '\n## Acceptance criteria\n- [ ] **AC-01** — Independent decisions\n- [ ] **AC-02** — Live measurements after landing\n';
