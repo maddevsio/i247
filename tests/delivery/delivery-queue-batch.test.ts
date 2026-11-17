@@ -83,11 +83,11 @@ function onGreenBatch(action: (value: ReturnType<typeof ci.ciSnapshot>) => void)
   });
 }
 
-it('keeps the tail open to late admission after a full batch', async () => {
+it('uses serial delivery for the singleton tail after a full batch', async () => {
   const transport = batchTransport(); for (const number of [1, 2, 3, 4]) add(number);
   await withQueueRoot(async () => {
     expect((await run()).delivered).toBe(4);
-    expect(queueState.merged).toEqual([1, 2, 3, 4]); expect(transport.runs).toHaveLength(2);
+    expect(queueState.merged).toEqual([1, 2, 3, 4]); expect(transport.runs).toHaveLength(1);
   });
 });
 
@@ -104,20 +104,23 @@ it('propagates rate limits and reports uncertain preparation failures', async ()
   });
 });
 
-it('requeues when the base moves before publication without deleting an unpublished ref', async () => {
+it.each([1, 2])('handles a base move after member %s without deleting an unpublished ref', async afterMember => {
   const transport = batchTransport(); add(1); add(2);
-  transport.hooks.onCommit = () => { queueState.liveBase = 'a'.repeat(40); };
+  let prepared = 0;
+  transport.hooks.onCommit = () => { if (++prepared === afterMember) queueState.liveBase = 'a'.repeat(40); };
   await withQueueRoot(async () => {
     const result = await run();
     expect(result.entries).toHaveLength(2);
+    expect(result).toMatchObject({ delivered: afterMember, skipped: 2 - afterMember });
+    if (afterMember === 1) expect(result.entries.find(entry => entry.pr === 2)!.next).toContain('Batch base changed during preparation');
     expect(transport.refs.size).toBe(0); expect(transport.runs).toHaveLength(0);
   });
 });
 
 it.each(['late', 'race', 'bounded', 'none', 'full', 'conflict', 'invalid'])('fixes queued batch membership at runner start: %s', async mode => {
   const transport = batchTransport(); add(1); add(2);
-  if (mode === 'full') add(3);
-  else edit(2, state => { state.decisions[0].verdict = 'failed'; });
+  add(3);
+  if (mode !== 'full') edit(2, state => { state.decisions[0].verdict = 'failed'; });
   let waiting: string | undefined;
   let readback = false;
   interceptBatchCi((value, request) => {
@@ -138,10 +141,10 @@ it.each(['late', 'race', 'bounded', 'none', 'full', 'conflict', 'invalid'])('fix
   });
   await withQueueRoot(async () => {
     const result = await run(mode === 'bounded' ? 1 : undefined);
-    const expected = mode === 'invalid' ? [] : mode === 'late' ? [1, 2] : mode === 'full' ? [1, 2, 3] : [1];
+    const expected = mode === 'invalid' ? [] : mode === 'late' ? [1, 3, 2] : mode === 'full' ? [1, 2, 3] : mode === 'bounded' ? [1] : [1, 3];
     expect(queueState.merged).toEqual(expected);
     expect(result.delivered).toBe(expected.length);
-    expect(transport.runs).toHaveLength(mode === 'late' ? 2 : 1);
+    expect(transport.runs).toHaveLength(mode === 'bounded' ? 0 : mode === 'late' ? 2 : 1);
     expect(transport.refs.size).toBe(mode === 'invalid' ? 1 : 0);
   });
 });
