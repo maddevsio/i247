@@ -14,7 +14,6 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
 beforeEach(() => {
   vi.mocked(execFileSync).mockReset(); vi.useFakeTimers(); vi.setSystemTime(new Date(bodyTime)); f = githubFixture();
-  f.config.roles.coordinator.permissions.push('task.assign', 'task.release');
 });
 afterEach(() => { vi.useRealTimers(); });
 const release = () => ({ projectId: 'example', issue: 8, expectedVersion: f.state().version, requestId: 'release-old-owner', action: 'release',
