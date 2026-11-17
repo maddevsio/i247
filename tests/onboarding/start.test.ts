@@ -38,7 +38,7 @@ it('asserts one explicit project identity and requires a readiness contract', ()
     expect(inspectStartup(fixture.path, 'missing').step).toBe('project');
     const config = fixture.config;
     files.writeFileSync(fixture.path, YAML.stringify(config));
-    expect(inspectStartup(fixture.path).step).toBe('coordinator-launch');
+    expect(inspectStartup(fixture.path).step).toBe('standalone-launch');
     delete config.githubReadiness;
     files.writeFileSync(fixture.path, YAML.stringify(config));
     expect(inspectStartup(fixture.path, 'target').step).toBe('readiness');
@@ -48,7 +48,7 @@ it('asserts one explicit project identity and requires a readiness contract', ()
 it('checks native field mappings, explains unsupported personal repositories and proceeds to bootstrap', () => {
   ready();
   withStartupFixture(fixture => {
-    expect(inspectStartup(fixture.path).step).toBe('coordinator-launch');
+    expect(inspectStartup(fixture.path).step).toBe('standalone-launch');
     expect(nativeOption).toHaveBeenCalled();
     vi.mocked(nativeCatalog).mockImplementation(() => { throw new Error('no fields'); });
     expect(inspectStartup(fixture.path)).toMatchObject({ step: 'task-fields', checked: expect.stringContaining('#587') });
@@ -63,7 +63,7 @@ it('renders text and JSON, discovers root config and ignores the installed runti
   try {
     process.chdir(fixture.root);
     runStart(cliInput(['start'], text => output.push(text), true));
-    expect(output.join('')).toContain('step: coordinator-launch');
+    expect(output.join('')).toContain('step: standalone-launch');
     output.length = 0;
     runStart(cliInput(['start', '--config', '/absent', '--format', 'json'], text => output.push(text), true));
     expect(JSON.parse(output.join('')).step).toBe('config');
@@ -74,4 +74,23 @@ it('renders text and JSON, discovers root config and ignores the installed runti
     runStart(missing);
     expect(output.join('')).toContain('step: config');
   } finally { process.chdir(cwd); fixture.remove(); }
+});
+
+it('exposes the canonical entrypoint host request and exact profile in text and JSON', () => {
+  ready();
+  withStartupFixture(fixture => {
+    const config = { ...fixture.config, topology: { roles: {
+      dispatcher: { placement: 'standalone', coordinating: true, entrypoint: true },
+    } } };
+    files.writeFileSync(fixture.path, YAML.stringify(config));
+    const output: string[] = [];
+    runStart(cliInput(['start', '--config', fixture.path], text => output.push(text), true));
+    expect(output.join('')).toContain('host-action:');
+    expect(output.join('')).toContain('"model":"configured"');
+    output.length = 0;
+    runStart(cliInput(['start', '--config', fixture.path, '--format', 'json'], text => output.push(text), true));
+    expect(JSON.parse(output.join(''))).toMatchObject({ step: 'standalone-launch', hostAction: {
+      tool: 't3_thread_launch', role: 'dispatcher', profile: config.profiles.worker,
+    } });
+  });
 });

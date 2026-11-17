@@ -1,3 +1,4 @@
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { expect, it } from 'vitest';
 import type { FactoryConfig } from '../../src/config/config.js';
 import * as ownerConfig from '../../src/config/config.js';
@@ -5,12 +6,12 @@ import { configuration } from '../fixtures/config-fixture.js';
 
 
 it.each([
-  ['profile', (config: FactoryConfig) => { config.roles.implementer.profile = 'absent'; }],
-  ['coordinator role', (config: FactoryConfig) => { config.topology.coordinator = 'absent'; }],
-] as const)('rejects a dangling %s reference', (label, mutate) => {
+  ['profile', (config: FactoryConfig) => { config.roles.implementer.profile = 'absent'; }, 'Unknown profile'],
+  ['configured role', (config: FactoryConfig) => { config.topology.roles = { ...config.topology.roles, absent: { placement: 'standalone' } }; }, 'Unknown configured role absent'],
+] as const)('rejects a dangling %s reference', (_label, mutate, problem) => {
   const config = configuration();
   mutate(config);
-  expect(() => ownerConfig.parseConfig(config)).toThrow(`Unknown ${label}`);
+  expect(() => ownerConfig.parseConfig(config)).toThrow(problem);
 });
 
 
@@ -30,9 +31,7 @@ it('rejects duplicate permissions', () => {
 
 it.each(['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'] as const)('rejects specialist capability %s for a renamed coordinator', (capability) => {
   const config = configuration();
-  config.roles.dispatcher = config.roles.coordinator;
-  delete config.roles.coordinator;
-  config.topology.coordinator = 'dispatcher';
+  renameRoles(config, { coordinator: 'dispatcher' });
   config.roles.dispatcher.permissions.push(capability);
   expect(() => ownerConfig.parseConfig(config)).toThrow('Coordinator cannot');
 });

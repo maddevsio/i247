@@ -8,6 +8,7 @@ import { loadConfig, withConfigSnapshot } from '../../src/config/config-file.js'
 import { writeDesired } from '../../src/config/desired-config.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { operationalScenario } from '../fixtures/operational-config-fixture.js';
+import { requireSessionPlacement, sessionBindingKey } from '../../src/config/state/bindings.js';
 
 function consumer() {
   const s = operationalScenario();
@@ -51,11 +52,15 @@ function verifyDesired({ s, run, operator }: Consumer) {
 
  }
 
-function verifyStoppedBoundary({ s, mutate, store }: Consumer) {
+function importStoppedBoundary({ s, mutate }: Pick<Consumer, 's' | 'mutate'>) {
   const source = join(s.temp.path, 'observed.json');
   writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: 'consumer', source: 'OWNER and Guard records', observedAt: new Date().toISOString(),
     stop: { active: true, source: 'OWNER STOP' }, pending: [{ id: 'loan', source: 'Guard', obligation: 'return' }] }));
   mutate('import', '--value', source, '--apply');
+}
+
+function verifyStoppedBoundary({ s, mutate, store }: Consumer) {
+  importStoppedBoundary({ s, mutate });
   mutate('guard', '--key', 'scheduler', '--value', String(process.pid), '--text', 'Observed controlled process');
   expect(() => mutate('reset', '--key', 'all', '--value', 'destroy:consumer:all', '--apply')).toThrow('Active writer');
   const guard = vi.spyOn(process, 'kill').mockImplementation(() => { throw Object.assign(new Error('absent'), { code: 'ESRCH' }); });
@@ -108,6 +113,7 @@ it('adopts finite budget changes on the next invocation and permits desired repa
 it('keeps runtime routing separate from GitHub authority and preserves the legacy variable-writer capability', () => {
   const { s, run } = consumer();
   s.config.roles.maintenance = { ...s.config.roles.implementer, permissions: ['config.operational'] };
+  s.config.topology.roles = { ...s.config.topology.roles, maintenance: { placement: 'standalone' } };
   writeFileSync(s.file, stringify(s.config));
   const operator = ['--role', 'maintenance', '--session', 'actual-restricted-thread'];
   run('state', 'bind', '--key', 'delivery-authority', '--value', 'actual-restricted-thread', '--text', 'Observed fixture thread', ...operator);
@@ -116,4 +122,26 @@ it('keeps runtime routing separate from GitHub authority and preserves the legac
   const before = readFileSync(s.file, 'utf8');
   expect(() => run('state', 'migrate', '--apply', '--key', 'adopt-runtime-bindings', '--value', 'remove-legacy-bindings', ...operator)).toThrow('Forbidden: github.update');
   expect(readFileSync(s.file, 'utf8')).toBe(before);
+});
+
+it('transports actual delegate receipts through flags and typed JSON requests without changing caller identity or STOP', () => {
+  const { s, run, mutate, operator, store } = consumer();
+  mutate('bind', '--key', 'coordinator', '--value', 'parent-thread', '--text', 'Observed parent host receipt');
+  importStoppedBoundary({ s, mutate });
+  const before = store.read();
+  const placement = { kind: 'delegate', role: 'implementer', parentRole: 'coordinator', parentThreadId: 'parent-thread', task: '749' };
+  const first = sessionBindingKey('implementer', 'worker-a', '749');
+  expect(mutate('bind', '--key', first, '--value', 'worker-a', '--text', 'Actual T3 delegate receipt A', '--placement', JSON.stringify(placement)))
+    .toMatchObject({ key: first, registered: { threadId: 'worker-a', source: 'Actual T3 delegate receipt A', placement } });
+  const second = sessionBindingKey('implementer', 'worker-b', '749');
+  const request = join(s.temp.path, 'receipt.json');
+  writeFileSync(request, JSON.stringify({ command: 'bind', key: second, value: 'worker-b', text: 'Actual T3 delegate receipt B', placement }));
+  expect(run('state', '--input', request, ...operator)).toMatchObject({ key: second, registered: { placement } });
+  const config = loadConfig(s.file);
+  expect(requireSessionPlacement(config, { role: 'implementer', sessionId: 'worker-b' }, '749')?.placement).toEqual(placement);
+  expect(store.read()).toMatchObject({ stop: before!.stop, pending: before!.pending, recovery: before!.recovery, guards: before!.guards });
+  expect(store.read()?.bindings).not.toHaveProperty('implementer');
+  expect(() => authorize(config, { role: 'implementer', sessionId: 'worker-b' }, 'config.operational')).toThrow('Forbidden');
+  writeFileSync(request, JSON.stringify({ command: 'bind', key: second, value: 'worker-b', text: 'Forged identity', placement, role: 'coordinator' }));
+  expect(() => run('state', '--input', request, ...operator)).toThrow('Input cannot select trusted role/session');
 });

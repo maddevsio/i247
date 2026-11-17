@@ -19,7 +19,7 @@
     "json"
   ],
   "files": {
-    "$fixture": "24bedf22137041de"
+    "$fixture": "f49384a93decf0a5"
   },
   "transport": [
     {
@@ -123,51 +123,25 @@
     "git": [
       {
         "args": [
-          "rev-parse",
-          "--git-common-dir"
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
         ],
-        "stdout": "$ROOT/common"
+        "stdout": ""
       },
       {
         "args": [
-          "remote",
-          "get-url",
-          "origin"
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
         ],
-        "stdout": "https://github.com/maddevsio/project-24-7.git"
-      },
-      {
-        "args": [
-          "worktree",
-          "list",
-          "--porcelain",
-          "-z"
-        ],
-        "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
-      },
-      {
-        "args": [
-          "rev-parse",
-          "--git-common-dir"
-        ],
-        "stdout": "$ROOT/common"
-      },
-      {
-        "args": [
-          "remote",
-          "get-url",
-          "origin"
-        ],
-        "stdout": "https://github.com/maddevsio/project-24-7.git"
-      },
-      {
-        "args": [
-          "worktree",
-          "list",
-          "--porcelain",
-          "-z"
-        ],
-        "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
+        "stdout": ""
       },
       {
         "args": [
@@ -192,6 +166,87 @@
           "-z"
         ],
         "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
+      },
+      {
+        "args": [
+          "rev-parse",
+          "--git-common-dir"
+        ],
+        "stdout": "$ROOT/common"
+      },
+      {
+        "args": [
+          "remote",
+          "get-url",
+          "origin"
+        ],
+        "stdout": "https://github.com/maddevsio/project-24-7.git"
+      },
+      {
+        "args": [
+          "worktree",
+          "list",
+          "--porcelain",
+          "-z"
+        ],
+        "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "rev-parse",
+          "--git-common-dir"
+        ],
+        "stdout": "$ROOT/common"
+      },
+      {
+        "args": [
+          "remote",
+          "get-url",
+          "origin"
+        ],
+        "stdout": "https://github.com/maddevsio/project-24-7.git"
+      },
+      {
+        "args": [
+          "worktree",
+          "list",
+          "--porcelain",
+          "-z"
+        ],
+        "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
       }
     ]
   },
@@ -203,5 +258,8 @@
     {
       "exit": 0
     }
-  ]
+  ],
+  "modes": {
+    ".i247": 448
+  }
 }

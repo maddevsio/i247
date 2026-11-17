@@ -3,9 +3,11 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { recordStartedSession } from '../../src/task/session-binding.js';
+import { registerBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
 
 it('atomically records the verified actual role/session without granting authority or dropping STOP and obligations', () => {
   const s = stateInstallation(), actor = { role: 'implementer', sessionId: 'actual-thread' };
+  s.config.topology.roles = { ...s.config.topology.roles, implementer: { placement: 'standalone' } };
   expect(recordStartedSession(s.config, actor, '747', 'verified-readback')).toMatchObject({ status: 'unknown' });
   s.store.initialize();
   s.store.update((state, save) => {
@@ -22,4 +24,23 @@ it('atomically records the verified actual role/session without granting authori
   writeFileSync(path, '{corrupt');
   expect(() => recordStartedSession(s.config, actor, '747', 'verified-readback')).toThrow('Corrupt');
   expect(readFileSync(path, 'utf8')).toBe('{corrupt');
+});
+
+it('links verified starts to existing task-specific host placement receipts without global worker bindings', () => {
+  const s = stateInstallation(); s.store.initialize();
+  s.config.topology.roles = Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
+    role === 'implementer' ? { placement: 'delegate', parent: 'coordinator' } : { placement: 'standalone' },
+  ]));
+  registerBinding(s.config, 'coordinator', 'parent', 'Observed parent receipt');
+  const actor = { role: 'implementer', sessionId: 'actual-worker' };
+  expect(() => recordStartedSession(s.config, actor, '749', 'readback')).toThrow('Missing current delegate placement receipt');
+  const key = sessionBindingKey(actor.role, actor.sessionId, '749');
+  const placement = { kind: 'delegate' as const, role: actor.role, parentRole: 'coordinator', parentThreadId: 'parent', task: '749' };
+  registerBinding(s.config, key, actor.sessionId, 'Actual delegate host receipt', placement);
+  const before = s.store.read();
+  expect(recordStartedSession(s.config, actor, '749', 'verified-readback')).toMatchObject({ status: 'registered', key, authority: expect.stringContaining('External verified assignment') });
+  expect(s.store.read()?.bindings[key]).toMatchObject({ placement, source: 'task-start:749:verified-readback' });
+  expect(s.store.read()?.pending).toEqual(before?.pending);
+  expect(s.store.read()?.stop).toEqual(before?.stop);
+  expect(s.store.read()?.bindings).not.toHaveProperty('implementer');
 });
