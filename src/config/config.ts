@@ -19,7 +19,6 @@ import { resolveExecutionTopology, validateConfigReferences } from './config-val
 import { executionTopologySchema } from './execution-topology/schema.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
 import { z } from 'zod';
-import { migrateLegacyConfig } from './legacy-config.js';
 import { throttleSchema } from './throttle-schema.js';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record', 'config.operational', 'task.create', 'task.edit', 'task.backlog', 'finding.write', 'task.triage', 'supervision.read']);
@@ -196,7 +195,6 @@ export type FactoryConfig = z.infer<typeof configSchema>;
 
 /** Parse trusted factory configuration and reject invalid topology before command execution. */
 export function parseConfig(input: unknown, baseDirectory = process.cwd()): FactoryConfig {
-  input = migrateLegacyConfig(input);
   const parsed = configSchema.safeParse(input);
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
   const config = parsed.data;
