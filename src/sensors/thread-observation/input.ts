@@ -22,7 +22,8 @@ export const observationInput = z.object({
     runs: z.array(z.object({ runId: id, threadId: id })),
   }).nullable(),
   runtime: z.object({
-    observedAt: id, thread: z.object({ threadId: id, activeRunId: id.nullable(), status: id,
+    source: id.optional(), observedAt: id, thread: z.object({ threadId: id, activeRunId: id.nullable(), latestRunId: id.nullable().optional(), status: id,
+      providerInstanceId: id.optional(), model: id.optional(),
       pendingRequestCount: count, blockedOnThreadWait: z.boolean().nullable(),
       pendingBackgroundTasks: z.array(z.object({ taskId: id, kind: id })).nullable(),
     }),

@@ -9,7 +9,7 @@ describe('research DATA context cases through production projection', () => {
       fillRatio: 0.8, fidelity: 'observed', freshness: 'fresh-by-age' });
     expect(threadObservationBrief(facts)).toContain('planner/external (runtime-registered)');
     expect(threadObservationBrief(facts)).toContain('ratio=0.8');
-    expect(facts.acquisition).toBe('unsupported');
+    expect(facts.acquisition).toBe('supplied-snapshots-only');
   });
   it('stale: retains last reported facts without actionable current ratio', () => {
     const input = snapshot();

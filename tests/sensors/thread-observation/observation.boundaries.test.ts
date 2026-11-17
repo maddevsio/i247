@@ -90,6 +90,6 @@ describe('bounded queue coverage and independent source freshness', () => {
   it('human brief retains unknown values without implying health', () => {
     const input = snapshot(); input.context = null; input.queue = null; input.runtime = null;
     expect(threadObservationBrief(projectThreadObservation(input))).toContain('context unknown/unknown');
-    expect(threadObservationBrief(projectThreadObservation(input))).toContain('Execution=unknown');
+    expect(threadObservationBrief(projectThreadObservation(input))).toContain('execution=unknown');
   });
 });
