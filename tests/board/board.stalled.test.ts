@@ -10,6 +10,7 @@ import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { boardSensor, boardBrief, boardHumanBrief } from '../../src/sensors/board-summary.js';
 
@@ -81,13 +82,16 @@ it('composes stalled advice independently of team advice from one acquisition an
   } finally { vi.useRealTimers(); }
 });
 
-it('delivers first and changed stalled thresholds to both audiences while suppressing ticking ages', async () => {
+it('delivers stalled thresholds through renamed audiences with team advice off and suppresses ticking ages', async () => {
   const fixture = scheduleFixture('threshold');
   const config = boardState.config;
   config.root = fixture.config.root;
   config.scheduling = fixture.config.scheduling;
+  renameRoles(config, { coordinator: 'execution-lead', supervisor: 'planning-lead' });
+  config.scheduling!.threads = { 'execution-lead': 'thread-c', 'planning-lead': 'thread-s' };
   const schedule = config.scheduling!.schedules.quota;
   if (schedule.backend === 'i247') schedule.contents.sensors = ['board'];
+  schedule.owner = 'execution-lead'; schedule.audience = ['planning-lead', 'execution-lead'];
   config.sensors = { board: sensorConfigSchema.parse({}) };
   config.tasks.stall = { ownReturns: 3, externalReturns: 3, afterHours: 1, advice: { enabled: true, rules: [
     { level: 1, metric: 'ageHours', at: 1, action: 'Handoff the stable contract.' },
@@ -104,7 +108,7 @@ it('delivers first and changed stalled thresholds to both audiences while suppre
   };
   try {
     const first = await pass(start);
-    expect(first.messages.map(message => message.role)).toEqual(['supervisor', 'coordinator']);
+    expect(first.messages.map(message => message.role)).toEqual(['planning-lead', 'execution-lead']);
     expect(first.messages.every(message => message.message.includes('Handoff the stable contract.'))).toBe(true);
     const delivered: DigestMessage[] = send.mock.calls.map(([message]) => message);
     const boards = delivered.map(message => message.digest!.sensors.find(sensor => sensor.id === 'board')!.data as ReturnType<typeof boardSensor.read>);
@@ -118,12 +122,12 @@ it('delivers first and changed stalled thresholds to both audiences while suppre
     expect((await pass(start + 3600000)).messages.every(message => message.message.includes('Remove unnecessary scope.'))).toBe(true);
     expect(send).toHaveBeenCalledTimes(4);
     state.triage = { requestId: 'reaction', assignmentId: state.assignment!.id, at: new Date(start + 3600000).toISOString(),
-      action: 'keep', reason: 'Await stable contract', role: 'coordinator', sessionId: 'thread-c',
+      action: 'keep', reason: 'Await stable contract', role: 'execution-lead', sessionId: 'thread-c',
       counts: { ownReturns: 0, externalReturns: 0, ageHours: 3 } };
     boardState.issues = [issue(1, state)];
     const reaction = await pass(start + 3610000);
-    expect(reaction.messages).toHaveLength(2);
-    expect(reaction.messages.every(message => message.message.includes('Await stable contract'))).toBe(true);
+    expect(reaction.messages.map(message => message.role)).toEqual(['planning-lead', 'execution-lead']);
+    expect(reaction.messages.every(message => message.message.includes('Await stable contract') && message.message.includes('next proof: unknown; outcome: unknown'))).toBe(true);
     expect((await pass(start + 3620000)).messages).toEqual([]);
   } finally { vi.useRealTimers(); fixture.directory.remove(); }
 });
