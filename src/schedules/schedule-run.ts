@@ -14,6 +14,7 @@ import { scheduleComparison } from './schedule-comparison.js';
 import { scheduleStore, type ScheduleState } from './schedule-store.js';
 import { pendingScheduleObligation, recordRunnerObservation, runnerScheduleCompleted } from './schedule-observations.js';
 import type { CoreState } from '../config/state/state-schema.js';
+import { resolveBinding } from '../config/state/bindings.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
@@ -21,6 +22,14 @@ type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
 type Schedule = Extract<NonNullable<FactoryConfig['scheduling']>['schedules'][string], { backend: 'i247' }>;
 type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver };
+
+function currentAudienceThread(config: FactoryConfig, id: string, role: string) {
+  const binding = resolveBinding(config, role);
+  if (binding.mismatch || binding.registered?.status === 'stale' || binding.stateStatus !== 'available') throw new VerbRefusal(`Schedule ${id}: reconcile obsolete or unavailable binding for ${role} before acquisition or delivery`);
+  const threadId = scheduleThread(config, role);
+  if (!threadId) throw new VerbRefusal(`Schedule ${id}: no thread for ${role}`);
+  return threadId;
+}
 
 async function observe(config: FactoryConfig, project: string, settings: Schedule, role: string) {
   // Sequential: a later synchronous reader such as the board must not block an earlier asynchronous collector's deadline callbacks.
@@ -46,8 +55,7 @@ function withCapacityPolicy(config: FactoryConfig, project: string, report: Repo
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
   context: AudienceContext) {
   const { state, store, now, dryRun, driver } = context;
-  const threadId = scheduleThread(config, role);
-  if (!threadId) throw new VerbRefusal(`Schedule ${id}: no thread for ${role}`);
+  const threadId = currentAudienceThread(config, id, role);
   const key = audienceKey(id, settings, role, threadId);
   const previous = state[key];
   if (!scheduleDue(settings, previous, now)) return;

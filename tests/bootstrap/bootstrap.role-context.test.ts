@@ -7,6 +7,7 @@ import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
+import { schedulingSchema } from '../../src/config/schedule-config.js';
 
 function executionConfig(entrypoint = 'observer') {
   const base = configuration();
@@ -149,4 +150,28 @@ it('preserves explicit human-contact permissions for standalone and delegated ro
   config.roles.builder.human = 'ask';
   expect(JSON.parse(startupContext(config, 'observer', config.id)).communication).toContain('Inform the human owner without waiting');
   expect(JSON.parse(startupContext(config, 'builder', config.id)).communication).toContain('you may ask the user and wait for an answer');
+});
+
+it('renders only configured role schedules and their backend procedure without creating independent wakeups', () => {
+  const config = executionConfig(), temp = temporaryDirectory('role-schedules-');
+  config.state.directory = temp.path;
+  config.scheduling = schedulingSchema.parse({ command: ['unused'], schedules: {
+    supervise: { backend: 't3', owner: 'observer', audience: ['observer'], timing: { kind: 'interval', intervalSeconds: 900 },
+      contents: { kind: 'prompt', prompt: 'Observe outstanding owner obligations.' } },
+    dispatch: { backend: 'i247', owner: 'planner', audience: ['planner'], timing: { kind: 'interval', intervalSeconds: 300 },
+      contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } },
+  } });
+  try {
+    const read = (role: string) => JSON.parse(startupContext(config, role, config.id)).scheduling as string;
+    expect(read('observer')).toContain('supervise [t3]');
+    expect(read('observer')).toContain('Observe outstanding owner obligations.');
+    expect(read('observer')).toContain('schedule_task');
+    expect(read('observer')).not.toContain('dispatch [i247]');
+    expect(read('planner')).toContain('dispatch [i247]');
+    expect(read('planner')).toContain('existing i247 schedule run/loop');
+    expect(read('builder')).toContain('No schedules configured for this role; do not create independent ticks');
+    expect(read('builder')).not.toContain('supervise [t3]');
+    expect(read('observer')).toContain('observed unknown');
+    expect(coreStore(config).read()).toBeUndefined();
+  } finally { temp.remove(); }
 });

@@ -1,13 +1,12 @@
 import { coreStore } from '../config/state/core-store.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { z } from 'zod';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
 import { cliCommand } from '../runtime/cli-command.js';
 import { probe, quote } from './process.js';
 import { step, type StartupStep } from './start.js';
-import type { ScheduleState } from '../schedules/schedule-store.js';
+import { scheduleStatus } from '../schedules/schedule-observations.js';
+import { renderScheduleHealth } from '../schedules/schedule-health.js';
 
 type Project = FactoryConfig;
 
@@ -74,20 +73,8 @@ function observeThread(raw: string | undefined, thread: string) {
 }
 
 function schedulerStep(project: Project, selector: string): StartupStep {
-  if (Object.values(project.scheduling!.schedules).some(schedule => schedule.backend === 't3')) {
-    return step('schedules', 'T3 schedules are declared, but no actual host task observation has been verified here. A declaration is not an installed timer. Use the configured model input/context and the existing host schedule_task tool in the verified recipient thread, then bind/read back its actual receipt; preserve STOP and disabled intent.', 'i247 config reference');
-  }
-  // schedule.lock alone cannot prove a live process; the scheduler has no owner receipt.
-  let state: ScheduleState;
-  try { state = JSON.parse(readFileSync(join(project.root, '.state/schedule.json'), 'utf8')) as ScheduleState; }
-  catch { state = {}; }
-  const receipts = Object.entries(project.scheduling!.schedules).filter(([, schedule]) => schedule.backend === 'i247' && schedule.enabled).flatMap(([id, schedule]) =>
-    schedule.audience.map(audience => ({
-      receipt: state[JSON.stringify(schedule.timing.kind === 'once' ? [id, audience, 'once', schedule.timing.at] : [id, audience, resolveBinding(project, audience).threadId])],
-      intervalMs: schedule.timing.kind === 'interval' ? schedule.timing.intervalSeconds * 1000 : Infinity,
-    })));
-  if (receipts.some(({ receipt }) => receipt?.failed === true)) return step('schedules', 'A scheduler receipt records failed or uncertain delivery. Check the scheduler error and repair its destination/access, then run the foreground loop in a dedicated terminal/service. It retries when the schedule is due; an uncertain send may be delivered twice. Rerun start after a successful pass clears the failure.', `i247 schedule loop ${selector}`);
-  const recent = receipts.every(({ receipt, intervalMs }) =>
-    receipt && Number.isFinite(receipt.at) && receipt.at <= Date.now() && Date.now() - receipt.at < intervalMs);
-  return step(recent ? 'done' : 'schedules', recent ? 'Required standalone sessions are readable and a recent scheduler pass is recorded. This observation does not prove an active agent turn or perpetual scheduler liveness.' : 'Required standalone sessions are readable; no recent successful scheduler pass is recorded. Run the foreground loop in a dedicated terminal/service.', recent ? 'done' : `i247 schedule loop ${selector}`);
+  const status = scheduleStatus(project);
+  return step(status.healthy ? 'done' : 'schedules',
+    `${renderScheduleHealth(status)}. A declaration is not an installed timer. Read actual receipts and per-backend plans; reconcile existing owners without creating a second loop or inferring perpetual liveness.`,
+    status.healthy ? 'done' : `i247 schedule status ${selector}`);
 }

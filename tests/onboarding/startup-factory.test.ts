@@ -12,6 +12,7 @@ import { registerBinding } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 import { parseConfig } from '../../src/config/config.js';
+import { recordRunnerObservation } from '../../src/schedules/schedule-observations.js';
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 function graph(fixture: ReturnType<typeof startupFixture>, entrypoint = 'observer') {
   const role = fixture.config.roles.dispatcher;
@@ -40,6 +41,13 @@ function withBoundGraph(action: (fixture: ReturnType<typeof startupFixture>) => 
     registerBinding(fixture.config, 'planner', 'planner-thread', 'Host receipt');
     action(fixture);
   });
+}
+
+function observedScheduler(fixture: ReturnType<typeof startupFixture>, failed: boolean) {
+  const settings = fixture.config.scheduling!.schedules.flow;
+  if (settings.backend !== 'i247') throw new Error('Expected the fixture sensor schedule');
+  recordRunnerObservation(fixture.config, 'flow', settings, { now: Date.now(), enabled: true,
+    nextRunAt: new Date(Date.now() + 300000).toISOString(), lastAttempt: { at: new Date().toISOString(), result: failed ? 'failed' : 'success' } });
 }
 
 function withObservedGraph(response: string | undefined, action: (fixture: ReturnType<typeof startupFixture>) => void) {
@@ -107,7 +115,7 @@ it('requires readable setup and a recent successful scheduler pass before done',
     expect(startupFactory(fixture.config, 'selector').step).toBe('scheduling');
     project.scheduling.schedules.flow = scheduleDeclarationSchema.parse({ backend: 'i247', owner: project.topology.coordinator,
       timing: { kind: 'interval', intervalSeconds: 300 }, audience: ['dispatcher'], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } });
-    expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
+    expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule status selector');
     files.mkdirSync(join(fixture.root, '.state'));
     const path = join(fixture.root, '.state/schedule.json');
     for (const at of [0, 1000001, 'invalid']) {
@@ -117,11 +125,14 @@ it('requires readable setup and a recent successful scheduler pass before done',
     const key = JSON.stringify(['flow', 'dispatcher', 'actual-thread']);
     const receipt = { at: 999999, data: 'digest', active: true, failed: true };
     files.writeFileSync(path, JSON.stringify({ [key]: receipt }));
-    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', next: 'i247 schedule loop selector', checked: expect.stringContaining('failed or uncertain delivery') });
-    expect(startupFactory(fixture.config, 'selector').checked).toContain('when the schedule is due');
+    expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
+    observedScheduler(fixture, true);
+    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', next: 'i247 schedule status selector', checked: expect.stringContaining('Last execution or delivery failed') });
     vi.advanceTimersByTime(300001);
-    expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
+    expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule status selector');
     files.writeFileSync(path, JSON.stringify({ [key]: { ...receipt, at: Date.now(), failed: false } }));
+    expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
+    observedScheduler(fixture, false);
     expect(startupFactory(fixture.config, 'selector').next).toBe('done');
   } finally { fixture.remove(); }
 });
@@ -216,6 +227,8 @@ it('continues from the canonical standalone graph to existing scheduler receipts
     files.writeFileSync(join(fixture.root, '.state/schedule.json'), JSON.stringify({
       [JSON.stringify(['flow', 'planner', 'planner-thread'])]: { at: Date.now(), failed: false },
     }));
+    expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
+    observedScheduler(fixture, false);
     expect(startupFactory(fixture.config, 'selector').step).toBe('done');
   });
 });

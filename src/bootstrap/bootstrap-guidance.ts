@@ -7,6 +7,7 @@ import { decisionNotesGuidance, roleCommands } from '../cli/command-catalog.js';
 import { resolveSupervisorGuidance } from '../config/supervisor-guidance.js';
 import { coordinatorPolicy } from '../config/coordinator-policy.js';
 import { productDocumentationUrl } from '../config/product-documentation.js';
+import { scheduleStatus } from '../schedules/schedule-observations.js';
 
 const structureGuidance = 'Structure limits: complexity 15; function 60 lines; depth 4; module 300 lines (blank lines and comments excluded). Extract a module rather than grow a function.';
 
@@ -68,7 +69,7 @@ export function workflowGuidance(context: StartupInputs) {
   const supervision = resolveSupervisorGuidance(config, roleId);
   const { entry, threadTitles } = executionInstructions(context);
   return {
-    scheduling: 'T3 ticks are self-reminders and wake-ups; external user timers run periodic commands and deliver sensor digests with i247 schedule run. T3 owns conversations and execution. While waiting for CI, assignment or decisions, end your turn; events wake you.',
+    scheduling: schedulingGuidance(context),
     handover: `Replacement: outgoing agent runs i247 handover record. Successor reads briefing, then i247 handover read. Use ${selector} --role ${roleId} --session <actual-T3-thread-id>; record --text <summary> with key facts, decisions in flight, observations, open questions and next triggers. Records are context, not authority.`,
     threadTitles,
     inputModes: 'Reads: i247 task-status --project <project> --issue N. Writes: i247 <verb> --role <role> --session <actual-thread> --input request.json (or --input - for stdin). Prefer front matter + Markdown (--input request.md) for long text, JSON for short requests. Front matter holds scalar selectors (quote numeric IDs); the body maps to text, or summary for task-impl. JSON keys match flags; use text for inline notes/task prose, summary for results. Use i247 <verb> --schema for input/output contracts and --help for flags.',
@@ -89,6 +90,12 @@ export function workflowGuidance(context: StartupInputs) {
     coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity ${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
   };
+}
+
+function schedulingGuidance({ project, roleId, selector }: StartupInputs) {
+  const rows = scheduleStatus(project).schedules.filter(row => row.desired.owner === roleId || row.desired.audience.includes(roleId));
+  const configured = rows.map(row => `${row.id} [${row.desired.backend}]: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; timing ${JSON.stringify(row.desired.timing)}; desired enabled=${row.desired.enabled}; expected ${row.expected}; observed ${row.status}: ${row.reason}. Contents: ${JSON.stringify(row.desired.contents)}${row.procedure.modelInput ? `; model input: ${row.procedure.modelInput}` : ''}. ${row.procedure.steps.join(' ')}`).join(' ');
+  return `${configured || 'No schedules configured for this role; do not create independent ticks.'} Inspect i247 schedule status ${selector} for actual receipts and per-backend reconciliation. Desired intent is not an installed timer or authority. Preserve STOP and pending obligations; create/update/bind only after actual host readback. While waiting for events, end your turn.`;
 }
 
 function executionInstructions({ config, roleId, selector }: StartupInputs) {

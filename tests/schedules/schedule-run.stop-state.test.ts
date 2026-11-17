@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { expect, it, vi, onTestFinished } from 'vitest';
 import { stringify } from 'yaml';
 import { runSchedules, scheduleRunner } from '../../src/schedules/schedule-run.js';
@@ -11,6 +11,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { bindScheduleObservation, scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
+import { registerBinding } from '../../src/config/state/bindings.js';
 
 function managedSchedule() {
   const s = scheduleFixture('changed');
@@ -37,6 +38,24 @@ it('records actual recurring process/revision/attempt receipts without treating 
     }] }] });
     await runSchedules(s.config, 'example', false, { driver: { send }, now: () => now + 1000 });
     expect(scheduleStatus(s.config, now + 1000).schedules[0].observations[0].lastAttempt!.at).toBe(new Date(now).toISOString());
+    expect(send).toHaveBeenCalledTimes(1);
+  } finally { s.directory.remove(); }
+});
+
+it('refuses an obsolete explicit pin before acquisition, preserving unknown liveness and actual current routing', async () => {
+  const s = managedSchedule(), send = vi.fn(), now = Date.parse('2026-11-17T17:00:00Z');
+  const pass = () => runSchedules(s.config, 'example', false, { driver: { send }, now: () => now });
+  try {
+    registerBinding(s.config, 'supervisor', 'replacement-thread', 'Actual recipient replacement');
+    await expect(pass()).rejects.toThrow('obsolete or unavailable binding');
+    expect(send).not.toHaveBeenCalled();
+    expect(existsSync(s.directory.path + '/.state/schedule.json')).toBe(false);
+    registerBinding(s.config, 'supervisor', 'thread-s', 'Explicit pin reconciled against host receipt');
+    s.store.update((state, save) => { state!.bindings.supervisor.status = 'stale'; save(state!); });
+    await expect(pass()).rejects.toThrow('obsolete or unavailable binding');
+    expect(send).not.toHaveBeenCalled();
+    registerBinding(s.config, 'supervisor', 'thread-s', 'Current recipient observed');
+    expect((await pass()).messages).toHaveLength(1);
     expect(send).toHaveBeenCalledTimes(1);
   } finally { s.directory.remove(); }
 });
