@@ -1,7 +1,10 @@
+import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
+import { localHandovers } from '../../src/state/local-handovers.js';
+import { join } from 'node:path';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { runCli } from '../../src/cli/cli.js';
 import { expect, it, vi } from 'vitest';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { latestHandovers, recordHandover, type HandoverRecord } from '../../src/bootstrap/handover-records.js';
 import * as process from '../../src/github/github-process.js';
@@ -58,9 +61,7 @@ it('routes read and record for every configured role with trusted startup identi
   } finally { temp.remove(); }
 });
 
-it('reads bounded local checkpoints with provenance and preserves STOP, pending and binding authority', async () => {
-  const { initializedInstallation } = await import('../fixtures/configuration/state-installation.js');
-  const { localHandovers } = await import('../../src/state/local-handovers.js');
+it('reads bounded local checkpoints with provenance and preserves STOP, pending and binding authority', () => {
   const s = initializedInstallation();
   s.config.state.maxHandovers = 1;
   s.store.update((state, save) => {
@@ -76,4 +77,30 @@ it('reads bounded local checkpoints with provenance and preserves STOP, pending 
   expect(driver.read()).toMatchObject([{ ...record, source: 'handover record:old' }]);
   expect(() => driver.append({ ...record, session: 'another' })).toThrow('Handover bound');
   expect(s.store.read()).toMatchObject({ stop: before!.stop, pending: before!.pending, bindings: before!.bindings });
+});
+
+it.each([
+  { restoration: { source: 'controlled snapshot', files: ['state.json'] } },
+  { relocation: { from: '/controlled/source', to: '/controlled/destination', config: '/controlled/config' } },
+  { maintenance: { selection: 'handovers', snapshot: '/controlled/snapshot', phase: 'apply', files: ['state.json'] } },
+] as const)('reports checkpoints unknown through the actual CLI during pending core operation %j', operation => {
+  const s = initializedInstallation();
+  const driver = localHandovers(s.config);
+  const checkpoint = { role: 'coordinator', session: 'actual', text: 'STOP; source readback still owed', recordedAt: '2026-11-17T00:00:00.000Z' };
+  driver.append(checkpoint);
+  s.store.update((state, save) => {
+    state!.stop = { active: true, source: 'OWNER STOP' };
+    state!.pending = [{ id: 'readback', source: 'owner', obligation: 'Verify checkpoints after the recorded operation' }];
+    Object.assign(state!, operation); save(state!);
+  });
+  const path = join(s.store.directory, 'state.json'), before = readFileSync(path, 'utf8');
+  let output = '';
+  runCli(['handover', 'read', '--config', s.file, '--project', s.config.id, '--role', 'coordinator', '--session', 'actual', '--format', 'json'], text => { output += text; });
+  const result = JSON.parse(output);
+  expect(result).toMatchObject({ checkpointState: 'unknown', records: [], installationState: {
+    stop: { active: true, source: 'OWNER STOP' }, pending: s.store.read()!.pending, maintenance: Object.values(operation)[0],
+  } });
+  expect(result.checkpointReason).toContain('installation maintenance pending');
+  expect(readFileSync(path, 'utf8')).toBe(before);
+  expect(Object.values(s.store.read()!.handovers)).toEqual([{ ...checkpoint, source: 'handover record:actual' }]);
 });

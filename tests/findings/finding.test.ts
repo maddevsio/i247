@@ -150,3 +150,15 @@ it('renders stale findings and known or unknown observation times and reports un
   expect(output).toContain('unknown · 2026-11-17T00:00:00.000Z · Timestamp observed');
   expect(() => s.run(['--class', 'race', '--title', 'Lost update', '--input-file', s.temp.path + '/missing.md'])).toThrow('ENOENT');
 });
+
+it('selects recurring findings by later evidence provenance without losing the original source or history', () => {
+  const s = scenario();
+  const record = s.run(['--class', 'race', '--title', 'Lost update', '--text', evidence, '--source', 'original-source']);
+  s.run(['--operation', 'occurrence', '--id', record.id, '--source', 'recurrence-source', '--text', 'Evidence B']);
+  const selected = s.run(['--operation', 'list', '--source', 'recurrence-source']);
+  expect(selected).toMatchObject({ status: 'observed', counts: { total: 1, unresolved: 1, repeated: 1 } });
+  expect(selected.items[0]).toMatchObject({ id: record.id, sources: record.sources });
+  expect(selected.items[0].history.at(-1)).toMatchObject({ type: 'occurrence', source: 'recurrence-source', evidence: 'Evidence B' });
+  expect(s.run(['--operation', 'list', '--source', 'original-source']).items[0].id).toBe(record.id);
+  expect(s.run(['--operation', 'list', '--source', 'unrelated-source']).counts.total).toBe(0);
+});
