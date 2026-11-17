@@ -51,3 +51,61 @@ it('does not report unobserved directory health as zero and refuses a foreign in
   expect(localFindingsSensor.read(s.config, s.config.id)).toMatchObject({ status: 'unknown', counts: null, health: null, top: [] });
   expect(() => localFindingsSensor.read(s.config, 'foreign')).toThrow('identity mismatch');
 });
+
+it('runs the registered sensor through sense, audience thresholds, text rendering and compact digests', async () => {
+  const { sense, renderSense } = await import('../../src/sensors/sense.js');
+  const { compactDigest } = await import('../../src/notifications/compact-digest.js');
+  const { sensorConfigSchema } = await import('../../src/config/sensor-config.js');
+  vi.useFakeTimers(); vi.setSystemTime(base + 2 * day);
+  const s = initializedInstallation();
+  const values = { role: 'coordinator', session: 'actual' };
+  const record = service.changeLocalFinding(s.config, { ...values, operation: 'create', class: 'race', title: 'Lost update' }, 'Observed failure', base);
+  service.changeLocalFinding(s.config, { ...values, operation: 'occurrence', id: record.id }, 'Recurred', base);
+  s.config.sensors = { 'local-findings': sensorConfigSchema.parse({ audience: ['coordinator'], thresholds: [{ path: 'counts.repeated', above: 0 }, { path: 'counts.stale', above: 0 }] }) };
+  const query = vi.spyOn(service, 'localInventory').mockClear();
+  const report = await sense(s.config, s.config.id, 'local-findings', 'coordinator');
+  expect(query).toHaveBeenCalledOnce();
+  expect(report.sensors[0].thresholds).toEqual([{ path: 'counts.repeated', above: 0, value: 1 }, { path: 'counts.stale', above: 0, value: 1 }]);
+  const text = renderSense(report);
+  expect(text).toContain('local-findings: observed; unresolved=1 repeated=1 stale=1 observations-recent=0 time-unknown=0; health ok');
+  expect(text).toContain(`top: ${record.id} stale`);
+  expect(text).toContain('act-now=yes');
+  expect(compactDigest(report)).toContain(text.trim().replaceAll(' · ', '; '));
+  expect((await sense(s.config, s.config.id, 'local-findings', 'reviewer')).sensors).toEqual([]);
+  s.config.sensors['local-findings'].enabled = false;
+  expect((await sense(s.config, s.config.id, 'local-findings', 'coordinator')).sensors).toEqual([]);
+  expect(query).toHaveBeenCalledOnce();
+});
+
+it('renders known empty inventory separately from unavailable counts and health without false zeroes', async () => {
+  const { sense, renderSense } = await import('../../src/sensors/sense.js');
+  const { compactDigest } = await import('../../src/notifications/compact-digest.js');
+  const { sensorConfigSchema } = await import('../../src/config/sensor-config.js');
+  const s = stateInstallation();
+  s.config.sensors = { 'local-findings': sensorConfigSchema.parse({ thresholds: [{ path: 'counts.unresolved', above: 0 }] }) };
+  const missing = await sense(s.config, s.config.id, 'local-findings');
+  expect(renderSense(missing)).toContain('local-findings: unknown; counts unknown; health invalid');
+  expect(renderSense(missing)).toContain('act-now=unknown');
+  expect(compactDigest(missing)).not.toContain('unresolved=0');
+  s.store.initialize();
+  const empty = await sense(s.config, s.config.id, 'local-findings');
+  expect(renderSense(empty)).toContain('local-findings: observed; unresolved=0 repeated=0 stale=0');
+  expect(renderSense(empty)).toContain('health ok · act-now=no');
+  const link = join(s.temp.path, 'unobservable'); symlinkSync(s.temp.path, link); s.config.state.directory = link;
+  const unknown = await sense(s.config, s.config.id, 'local-findings');
+  expect(renderSense(unknown)).toContain('counts unknown; health unknown');
+  expect(unknown.sensors[0].thresholds).toEqual([]);
+  expect(renderSense({ ...unknown, sensors: [{ ...unknown.sensors[0], actNow: null }] })).toContain('act-now=unknown');
+});
+
+it('signals observed state-health violations while preserving unknown entity counts in the digest', async () => {
+  const { sense, renderSense } = await import('../../src/sensors/sense.js');
+  const { sensorConfigSchema } = await import('../../src/config/sensor-config.js');
+  const s = initializedInstallation(); s.config.state.maxAreaBytes = 1;
+  s.config.sensors = { 'local-findings': sensorConfigSchema.parse({ thresholds: [{ path: 'health.violationCount', above: 0 }] }) };
+  const report = await sense(s.config, s.config.id, 'local-findings');
+  expect(report.sensors[0].actNow).toBe(true);
+  expect(report.sensors[0].thresholds[0]).toMatchObject({ path: 'health.violationCount', value: expect.any(Number) });
+  expect(renderSense(report)).toContain('counts unknown; health invalid');
+  expect(renderSense(report)).toContain('act-now=yes');
+});
