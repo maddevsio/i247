@@ -123,7 +123,7 @@ it('honors persisted STOP at new work and natural pass boundaries, then records 
     config.context = {}; for (const role of Object.values(config.roles)) role.context = [];
     config.state.directory = temp.path + '/managed';
     config.scheduling = schedulingSchema.parse({ command: ['unused-t3'], alias: 'factory', threads: {}, schedules: {
-      wakeup: { backend: 't3', owner: config.topology.coordinator, audience: ['supervisor'],
+      wakeup: { backend: 't3', owner: 'coordinator', audience: ['supervisor'],
         timing: { kind: 'once', at: '2026-11-17T00:00:00Z' }, contents: { kind: 'prompt', prompt: 'Observe only.' } },
     } });
     config.githubReadiness!.testFixture = true;

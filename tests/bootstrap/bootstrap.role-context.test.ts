@@ -31,7 +31,7 @@ it.each([false, true])('briefs shared then addressed context in list order (cust
   ];
   config.roles.reviewer.context = [{ path: 'docs/architecture.md', why: 'Review boundaries' }];
   const parsed = parseConfig(config);
-  for (const role of [worker, 'reviewer', config.topology.coordinator]) {
+  for (const role of [worker, 'reviewer', 'coordinator']) {
     const source = startupContext(parsed, role, 'example');
     const json = JSON.parse(source);
     expect(json.project.context).toEqual(parsed.context);

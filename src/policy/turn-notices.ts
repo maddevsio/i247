@@ -21,7 +21,9 @@ export function policyNotices({ values, command }: CliContext) {
     const context = role ? configurationContext(config, values.project, values.config, role) : undefined;
     if (context) process.stderr.write(context.text);
   }
-  for (const line of resolvePolicies(config, { role: values.role ?? config.topology.coordinator, verb: command, point: 'turn' })) {
+  const workflow = readWorkflow(config, config);
+  const roles = values.role ? [values.role] : [...new Set([...(config.workflow?.entry?.roles ?? []), ...(workflow ? deliveryStageRoles(workflow) : [])])];
+  for (const line of new Set((roles.length ? roles : ['']).flatMap(role => resolvePolicies(config, { role, verb: command, point: 'turn' })))) {
     process.stderr.write(`NOTICE · ${line}\n`);
   }
 }

@@ -12,11 +12,11 @@ import { scheduleStatus } from '../schedules/schedule-observations.js';
 const structureGuidance = 'Structure limits: complexity 15; function 60 lines; depth 4; module 300 lines (blank lines and comments excluded). Extract a module rather than grow a function.';
 
 export function startupValidation(context: StartupInputs) {
-  const { roleId, config, trusted, decision, decisionVerb, role, project } = context;
+  const { roleId, trusted, decision, decisionVerb, role, project } = context;
   return {
     validation: role.permissions.includes('supervision.read') ? { identity: `Factory writes require explicit trusted --role ${roleId} and --session <actual-T3-thread-id>; use the clean primary CLI or verified runtime.` } : { attachments: 'When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images (signed URLs expire in about five minutes).', identity: 'Compatibility publishers pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION; Pass explicit --role and --session selectors.', ...validationChecks(context),
       ...(role.permissions.includes('work.submit') ? { checkout: 'Run from your worktree; never edit the primary checkout.', structure: structureGuidance, acEvidence: acEvidenceGuidance(context) } : {}),
-      ...(roleId === config.topology.coordinator ? { stalled: 'Stalled tasks come with a board hint; follow it once per signal.', throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, advance the configured workflow using task-status prerequisites and assigned owners, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
+      ...(role.permissions.includes('task.assign') ? { stalled: 'Stalled tasks come with a board hint; follow it once per signal.', throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act on actionable events using only your permitted assignment and workflow commands; follow task-status prerequisites and actual assigned owners. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
     communication: communicationGuidance(context),
     runtime: `${trusted} ${decision ? `${decisionVerb} --role ${roleId} --session <actual-T3-thread-id> --issue N --pr N --verdict ${decision.verdicts.positive} --notes /absolute/decision.txt --checkout <absolute-worker-worktree>` : role.permissions.includes('work.submit') ? `task-start --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : `briefing --role ${roleId}`}`,
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
@@ -74,11 +74,11 @@ export function workflowGuidance(context: StartupInputs) {
     threadTitles,
     inputModes: 'Reads: i247 task-status --project <project> --issue N. Writes: i247 <verb> --role <role> --session <actual-thread> --input request.json (or --input - for stdin). Prefer front matter + Markdown (--input request.md) for long text, JSON for short requests. Front matter holds scalar selectors (quote numeric IDs); the body maps to text, or summary for task-impl. JSON keys match flags; use text for inline notes/task prose, summary for results. Use i247 <verb> --schema for input/output contracts and --help for flags.',
     commands: roleCommands(config, roleId).filter(c => !decision || !['i247 review', 'i247 decide'].includes(c.command) || c.command === `i247 ${context.decisionVerb}`),
-    queue: roleId === config.topology.coordinator && project.githubReadiness ? {
+    queue: role.permissions.includes('task.assign') && project.githubReadiness ? {
       command: `i247 board ${selector}`,
       next: 'Select the next ready task in board priority/dependency/age order, then i247 task-status --issue N for its actual owner, criteria, version and next action.',
     } : null,
-    cleanup: roleId === config.topology.coordinator ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: i247 task-cleanup --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : null,
+    cleanup: role.permissions.includes('delivery.execute') ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: i247 task-cleanup --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : null,
     supervision: role.permissions.includes('supervision.read') ? {
       ...supervision,
       control: configuredScheduleControl(context, supervision.control),
@@ -86,9 +86,9 @@ export function workflowGuidance(context: StartupInputs) {
       maxActiveImplementers: project.tasks.maxActive ?? supervision.maxActiveImplementers,
       featureFreeze: project.supervision?.featureFreeze ?? supervision.featureFreeze,
     } : null,
-    next: entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : roleId === config.topology.coordinator ? `On start or compaction run i247 handover ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`),
+    next: entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : role.permissions.includes('task.assign') ? `On start or compaction run i247 handover ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`),
     prReadiness: readinessHandoff(context),
-    coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,
+    coordinationPolicy: role.permissions.includes('task.assign') && !role.permissions.includes('work.submit') && !decision ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity ${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
   };
 }
@@ -101,7 +101,7 @@ function schedulingGuidance({ project, roleId, selector }: StartupInputs) {
 }
 
 function configuredScheduleControl({ project, roleId }: StartupInputs, control: ReturnType<typeof resolveSupervisorGuidance>['control']) {
-  const roles = new Set([roleId, project.topology.coordinator]);
+  const roles = new Set([roleId, ...(project.workflow?.entry?.roles ?? [])]);
   const rows = scheduleStatus(project).schedules.filter(row => roles.has(row.desired.owner) || row.desired.audience.some(role => roles.has(role)));
   const inventory = rows.map(row => `${row.id} [${row.desired.backend}]: desired ${row.expected}; observed ${row.status}`).join('; ');
   return { ...control,
@@ -119,16 +119,16 @@ function executionInstructions({ config, roleId, selector }: StartupInputs) {
 }
 
 function readinessHandoff(context: StartupInputs) {
-  const { project, decision, role, roleId, config, decisionVerb } = context;
-  return project.githubReadiness ? { protocol: productDocumentationUrl('docs/worker-protocol.md'), start: 'i247 task-status --issue N', completion: decision ? `i247 ${decisionVerb} --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : role.permissions.includes('work.submit') ? 'i247 task-impl --role <role> --session <bound-session> --issue N --pr N --summary <verified-result>' : null, check: 'i247 pr-status --pr N --issue N', delivery: roleId === config.topology.coordinator && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null;
+  const { project, decision, role, roleId, decisionVerb } = context;
+  return project.githubReadiness ? { protocol: productDocumentationUrl('docs/worker-protocol.md'), start: 'i247 task-status --issue N', completion: decision ? `i247 ${decisionVerb} --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : role.permissions.includes('work.submit') ? 'i247 task-impl --role <role> --session <bound-session> --issue N --pr N --summary <verified-result>' : null, check: 'i247 pr-status --pr N --issue N', delivery: role.permissions.includes('delivery.execute') && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null;
 }
 
 function communicationGuidance({ roleId, role, config, project }: StartupInputs): string {
   const human = resolveHumanContact(config, roleId);
   if (role.permissions.includes('supervision.read') && human !== 'none') return human === 'ask'
-    ? 'Discuss product/technical questions directly with the human owner; relay owner decisions to the coordinator. Route routine work through the coordinator.'
-    : 'Inform the human owner without waiting for an answer; route questions and routine work through the coordinator.';
-  if (roleId !== config.topology.coordinator) return `Questions go to your ${config.topology.coordinator} via t3_thread_send (thread named in your assignment); ${human === 'none' ? 'never ask the user' : human === 'inform' ? 'you may inform the user without waiting, but cannot ask' : 'you may ask the user and wait for an answer'}. Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.`;
+    ? 'Discuss product/technical questions directly with the human owner; relay owner decisions to the explicit workflow entry actors. Route routine work through the configured workflow.'
+    : 'Inform the human owner without waiting for an answer; route questions and routine work through the explicit workflow entry actors.';
+  if (!role.permissions.includes('task.assign')) return `Questions go to your ${project.workflow?.entry?.roles.join(', ') || 'configured planning actor (workflow.entry.roles is missing)'} via t3_thread_send (thread named in your assignment); ${human === 'none' ? 'never ask the user' : human === 'inform' ? 'you may inform the user without waiting, but cannot ask' : 'you may ask the user and wait for an answer'}. Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.`;
   const supervisor = resolveBinding(project, 'supervision');
   return supervisor.threadId
     ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${supervisor.threadId}.`

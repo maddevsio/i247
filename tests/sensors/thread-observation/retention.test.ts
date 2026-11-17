@@ -12,7 +12,7 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 
 it('preserves latest data on budgets/foreign identity and never changes pending or STOP', async () => {
-  const setup = stateInstallation(), role = setup.config.topology.coordinator;
+  const setup = stateInstallation(), role = 'coordinator';
   setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [setup.config.topology.entrypoint] }) };
   setup.config.scheduling = { command: ['/controlled-cli'], threads: { [role]: 'thread-A' }, schedules: {}, alias: '[test]' };
   vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: snapshot().runtime!.thread }));

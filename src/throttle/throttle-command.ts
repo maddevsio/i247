@@ -11,7 +11,7 @@ export function withThrottleCommand<T>(context: CliContext, operation: () => T |
   if (!commands.includes(command) || !values.config) return operation();
   if (command === 'board' && (!values.project || context.positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'format'].includes(key)))) return operation();
   const config = loadConfig(values.config);
-  if (command === 'briefing' && values.role !== config.topology.coordinator) return operation();
+  if (command === 'briefing' && !config.roles[values.role ?? '']?.permissions.includes('task.assign')) return operation();
   if (command === 'capacity') {
     if (!values.role || !values.session) throw new VerbRefusal('capacity requires role and session');
     authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');

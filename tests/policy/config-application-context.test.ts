@@ -51,8 +51,8 @@ it('keeps damaged evidence from gating unrelated actions or exposing state conte
   consumption.consumeDeliveryConfiguration(s.config, 'example');
   const directory = s.config.state.directory;
   fs.writeFileSync(paths.join(directory, 'state.json'), 'secret invalid state');
-  expect(contextOwner.configurationContext(s.config, 'example', s.file, s.config.topology.coordinator)).toMatchObject({ status: 'unavailable' });
-  expect(contextOwner.configurationContext(s.config, 'example', s.file, s.config.topology.coordinator)!.text).not.toContain('secret');
+  expect(contextOwner.configurationContext(s.config, 'example', s.file, 'coordinator')).toMatchObject({ status: 'unavailable' });
+  expect(contextOwner.configurationContext(s.config, 'example', s.file, 'coordinator')!.text).not.toContain('secret');
 });
 
 it('selects configuration context from explicit delivery ownership rather than coordinator identity', () => {

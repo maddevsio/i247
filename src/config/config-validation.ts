@@ -73,10 +73,6 @@ export function validateConfigReferences(config: FactoryConfig, baseDirectory: s
   }
   validateRoles(config);
   if (config.scheduling) resolveScheduleDeclarations(config, config.scheduling.schedules);
-  const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role', 'topology.coordinator');
-  if (coordinator.permissions.some(tool => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
-    configProblem(`roles.${config.topology.coordinator}.permissions`, 'Coordinator cannot own specialist assignments, read domain context or submit specialist evidence', 'Coordinator capabilities', ['github.update', 'capacity.snapshot']);
-  }
 }
 
 function validateContext(project: Project, prefix: string) {

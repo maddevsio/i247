@@ -22,7 +22,7 @@ export function scheduleInventory(config: Config, declarations: unknown, context
   const desired = resolveScheduleDeclarations(config, declarations);
   const core = context.core?.installation.project === config.id ? context.core : null;
   return { project: config.id, installationId: core?.installation.id ?? null, available: context.availability === 'observed' && core?.lifecycle === 'initialized' && !core.recovery.hold,
-    audience: [...new Set([config.topology.coordinator, ...Object.keys(config.roles).filter(role => config.roles[role].permissions.includes('supervision.read'))])],
+    audience: [...new Set(Object.values(desired).flatMap(entry => [entry.owner, ...entry.audience]))],
     revision: core?.configuration.desired ?? null,
     schedules: Object.entries(desired).map(([id, entry]) => {
       const observations = core ? context.observations.filter(value => value.installationId === core.installation.id

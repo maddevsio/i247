@@ -1,8 +1,8 @@
 import { resumeOwnerStop } from '../../../src/state/state-resume.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { dirname, resolve } from 'node:path';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { stringify } from 'yaml';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { parse, stringify } from 'yaml';
 import { operationalScenario } from '../operational-config-fixture.js';
 import { cliInput } from '../../../src/cli/cli-input.js';
 import { runConfigCli } from '../../../src/cli/config-cli.js';
@@ -12,6 +12,7 @@ export function applicationScenario() {
   s.config.root = resolve(s.temp.path, 'project');
   mkdirSync(s.config.root);
   s.config.delivery = { ...s.config.delivery, strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } };
+  s.config.workflow = parse(readFileSync('examples/factory.yaml', 'utf8')).workflow;
   s.config.scheduling = { command: ['fake-t3'], alias: 'scheduler', threads: { coordinator: 'configured-thread' }, schedules: {} };
   const persist = () => {
     for (const [key, path] of Object.entries(s.config.context)) {
@@ -29,7 +30,7 @@ export function applicationScenario() {
   persist();
   const apply = (extra: string[] = []) => {
     let result = '';
-    runConfigCli(cliInput(['config', 'apply', '--project', 'example', '--config', s.file, '--role', s.config.topology.coordinator, '--session', 'actual', '--format', 'json', ...extra], text => { result += text; }, true));
+    runConfigCli(cliInput(['config', 'apply', '--project', 'example', '--config', s.file, '--role', s.config.workflow!.entry!.roles[0], '--session', 'actual', '--format', 'json', ...extra], text => { result += text; }, true));
     return JSON.parse(result);
   };
   return { ...s, apply, persist };

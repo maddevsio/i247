@@ -35,11 +35,11 @@ it('rejects duplicate permissions', () => {
 });
 
 
-it.each(['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'] as const)('rejects specialist capability %s for a renamed coordinator', (capability) => {
+it.each(['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'] as const)('retains explicitly combined capability %s for a renamed planning role', (capability) => {
   const config = configuration();
   renameRoles(config, { coordinator: 'dispatcher' });
   config.roles.dispatcher.permissions.push(capability);
-  expect(() => ownerConfig.parseConfig(config)).toThrow('Coordinator cannot');
+  expect(ownerConfig.parseConfig(config).roles.dispatcher.permissions).toContain(capability);
 });
 
 
@@ -84,7 +84,7 @@ it.each([
 
 it('preserves the existing i247 owner destination without inventing a role or allowing a T3 notification recipient', () => {
   const config = configuration();
-  const digest = { backend: 'i247', owner: config.topology.coordinator, audience: ['owner'],
+  const digest = { backend: 'i247', owner: 'coordinator', audience: ['owner'],
     timing: { kind: 'interval', intervalSeconds: 60 }, contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } };
   config.scheduling = schedulingSchema.parse({ command: ['t3'], threads: { owner: 'observed-owner-thread' }, schedules: { digest } });
   expect(ownerConfig.parseConfig(config).scheduling!.schedules.digest.audience).toEqual(['owner']);

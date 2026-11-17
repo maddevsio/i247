@@ -16,13 +16,13 @@ export function preflightExpectations(config: FactoryConfig, role: string, proje
     if ('decision' in stage.owner) verbs.add(stage.owner.decision === 'review' && allowed.includes('review') ? 'review' : 'decide');
   }
   if (model && deliveryStageRoles(model).includes(role)) verbs.add('deliver');
-  if (role === config.topology.coordinator) { verbs.add('board'); verbs.add('task-assign'); }
+  if (config.roles[role].permissions.includes('task.assign')) { verbs.add('board'); verbs.add('task-assign'); }
   const expected = [...verbs].filter(verb => allowed.includes(verb));
   return {
     allowed, expected,
     files: [...new Set<string>([...Object.values(config.context).filter(path => path !== config.context.directory), ...(config.roles[role].context ?? []).map(row => row.path)])],
     human: context.humanContact as 'none' | 'inform' | 'ask',
-    contact: role === config.topology.coordinator ? Object.entries(config.roles).find(([, settings]) => settings.permissions.includes('supervision.read'))?.[0] ?? 'operator' : config.topology.coordinator,
+    contact: config.roles[role].permissions.includes('task.assign') ? 'configured supervision route' : config.workflow?.entry?.roles.join(', ') ?? 'Missing workflow.entry.roles; configure explicit planning actors',
     stages,
     help: expected.map(verb => commandHelp(config, role, verb, project, configPath)),
   };

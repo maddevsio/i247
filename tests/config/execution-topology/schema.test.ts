@@ -19,17 +19,17 @@ function input() {
     auditor: { placement: 'delegate', parent: 'planner' },
     validator: { placement: 'delegate', parent: 'planner' },
   };
-  return { ...base, roles, githubReadiness: undefined, topology: { actors: placements, coordinator: 'planner', entrypoint: 'observer' } };
+  return { ...base, roles, githubReadiness: undefined, topology: { actors: placements, entrypoint: 'observer' } };
 }
 
 it('loads the canonical graph through parseConfig and preserves independent role policy', () => {
   const source = input();
   const parsed = parseConfig(source);
-  expect(parsed.topology).toEqual({ actors: source.topology.actors, coordinator: 'planner', entrypoint: 'observer' });
+  expect(parsed.topology).toEqual({ actors: source.topology.actors, entrypoint: 'observer' });
   expect(parsed.roles).toEqual(source.roles);
   expect(parsed.profiles).toEqual(source.profiles);
   expect(parseConfig(parsed).topology).toEqual(parsed.topology);
-  expect(source.topology.coordinator).toBe('planner');
+  expect(source.topology).not.toHaveProperty('coordinator');
 });
 
 it('uses the single entrypoint selector without changing actor placement', () => {
@@ -40,9 +40,7 @@ it('uses the single entrypoint selector without changing actor placement', () =>
 });
 
 it.each([
-  ['coordinator', 'outsider', 'Unknown coordinator actor outsider'],
   ['entrypoint', 'outsider', 'Unknown entrypoint actor outsider'],
-  ['coordinator', undefined, 'topology.coordinator'],
   ['entrypoint', undefined, 'topology.entrypoint'],
 ] as const)('rejects invalid %s selector %s', (key, selected, diagnostic) => {
   const source = input();
@@ -51,7 +49,7 @@ it.each([
 
 it('rejects coordinator-only topology without a canonical actor graph', () => {
   const source = configuration();
-  expect(() => parseConfig({ ...source, topology: { coordinator: source.topology.coordinator } })).toThrow('topology.actors');
+  expect(() => parseConfig({ ...source, topology: { coordinator: 'coordinator' } })).toThrow('topology.actors');
 });
 
 it('revalidates the same graph while applying an independent operational override', () => {
@@ -91,19 +89,19 @@ it.each([
   for (const problem of problems) expect(() => parseConfig(source)).toThrow(problem);
 });
 
-it('keeps placement independent of existing coordinator capability restrictions', () => {
+it('keeps placement independent of combined non-review capabilities', () => {
   const source = input();
   source.topology.actors.planner = { placement: 'delegate', parent: 'observer' };
   source.topology.actors.builder = { placement: 'delegate', parent: 'observer' };
-  expect(parseConfig(source).topology.coordinator).toBe('planner');
+  expect(parseConfig(source).topology.actors.planner.placement).toBe('delegate');
   source.roles.planner.permissions = ['work.submit'];
-  expect(() => parseConfig(source)).toThrow('Coordinator cannot own specialist assignments');
+  expect(parseConfig(source).roles.planner.permissions).toEqual(['work.submit']);
 });
 
 it('rejects malformed schema fields before graph validation', () => {
   expect(executionTopologySchema.safeParse({ actors: { planner: { placement: 'process' } } }).success).toBe(false);
   expect(executionTopologySchema.safeParse({ coordinator: 'planner', entrypoint: 'planner' }).success).toBe(false);
-  expect(executionTopologySchema.safeParse({ actors: { planner: { placement: 'standalone', permissions: [] } }, coordinator: 'planner', entrypoint: 'planner' }).success).toBe(false);
+  expect(executionTopologySchema.safeParse({ actors: { planner: { placement: 'standalone', permissions: [] } }, entrypoint: 'planner' }).success).toBe(false);
 });
 
 it.each(['coordinating', 'entrypoint'])('rejects old per-actor %s booleans instead of adding another selector source', field => {

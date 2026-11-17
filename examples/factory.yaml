@@ -66,6 +66,7 @@ roles:
       - task.release
       - task.ready
       - delivery.execute
+      - capacity.reset
       - config.operational
       - task.create
       - task.edit
@@ -138,7 +139,6 @@ topology:
     acceptor:
       placement: delegate
       parent: coordinator
-  coordinator: coordinator
   entrypoint: supervisor
 # Timing, label and input defaults; structural policy stays reviewed.
 policy:
@@ -427,6 +427,9 @@ githubReadiness:
     acceptance:
       - acceptor
 workflow:
+  entry:
+    roles: [ coordinator ]
+    method: Approved scope is assigned by the configured planning actor.
   # Process entry precedes assignment; initial remains the per-task default stage.
   initial: implementation
   stages:
@@ -460,7 +463,7 @@ workflow:
         - { to: delivery, when: Product acceptance passes }
         - { to: implementation, when: Product acceptance rejects }
     delivery:
-      owner: { coordinator: true }
+      owner: { roles: [ coordinator ] }
       entry: [ All required outcomes pass and current-base delivery gate passes ]
       output: Verified merge and issue closure
       transitions:
@@ -468,7 +471,7 @@ workflow:
         - { to: ci, when: Current-base CI needs refresh }
         - { to: implementation, when: Candidate needs conflict resolution or correction }
     done:
-      owner: { coordinator: true }
+      owner: { roles: [ coordinator ] }
       entry: [ Delivery verified ]
       output: Durable delivered record
       terminal: true

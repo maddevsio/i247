@@ -52,7 +52,7 @@ it('refuses each worker rule with recovery guidance', () => {
   const start = { ...base('start', 'start'), assignmentId: state.assignment!.id, workCycle: 1, facts: {} } as Extract<Update, { action: 'start' }>;
   const apply = (operation: Update, snapshot = structuredClone(state), actor = actors.implementer) =>
     () => worker.applyWorkerUpdate(updateState.f.config, actor, operation, snapshot, settings(), bodyTime);
-  refusal(apply(input, undefined, actors.coordinator), 'Coordinator cannot author');
+  expect(apply(input, undefined, actors.coordinator)).toThrow('Forbidden: work.submit');
   refusal(apply(input, undefined, { ...actors.implementer, sessionId: 'foreign' }), 'ownership required');
   refusal(apply({ ...start, assignmentId: 'foreign' }), 'Current primary assignment');
   const execution = { assignmentId: state.assignment!.id, workCycle: 1, input: null, output: null, resources: null, checkpointDue: null, wait: null, next: null, startedAt: bodyTime, progressedAt: null, progress: null };

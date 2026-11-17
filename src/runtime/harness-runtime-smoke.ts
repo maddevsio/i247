@@ -62,10 +62,10 @@ function smokeSelectors(entry: SmokeEntry) {
   if (selected.id !== entry.project || selected.capacitySource) throw new Error('Smoke requires a configured project and built-in read-only capacity source');
   const projectArgs = ['--project', entry.project];
   const selectors: Record<string, string[]> = {
-    briefing: [...projectArgs, '--role', selected.topology.coordinator],
+    briefing: [...projectArgs, '--role', selected.topology.entrypoint],
     'task-status': [...projectArgs, '--issue', String(entry.issue)],
     'pr-status': [...projectArgs, '--pr', String(entry.pr), '--issue', String(entry.issue)],
-    capacity: ['--role', selected.topology.coordinator, '--session', 'runtime-smoke'],
+    capacity: ['--role', selected.topology.entrypoint, '--session', 'runtime-smoke'],
     board: projectArgs,
   };
   return selectors;

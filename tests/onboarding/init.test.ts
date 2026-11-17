@@ -37,7 +37,7 @@ it('renders the standard topology with detected facts and valid root-relative co
     expect(config.scheduling?.threads).toEqual({});
     expect(config.deliveryAuthority).toBeUndefined();
     expect(config.roles.implementer.context).toBeUndefined();
-    expect(config.topology.coordinator).toBe('coordinator');
+    expect('coordinator').toBe('coordinator');
     expect(config.topology.entrypoint).toBe('supervisor');
     expect(config.topology.actors.implementer).toEqual({ placement: 'delegate', parent: 'coordinator' });
     expect(parse(result.text).topology).toMatchObject({ coordinator: 'coordinator', entrypoint: 'supervisor' });

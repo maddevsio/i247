@@ -39,5 +39,5 @@ export function showGithubPr(context: GithubCliContext, selector: string, values
 
   const facts = observePr(settings, Number(selector));
   const status = prStatus(settings, facts, observeCi(settings, facts));
-  if (status.stateLabel) status.stateLabel.fix = status.stateLabel.fix.replace('--project <project>', `--project ${values.project}`).replace('--role <body-writer-role>', `--role ${config.topology.coordinator}`);
+  if (status.stateLabel) status.stateLabel.fix = status.stateLabel.fix.replace('--project <project>', `--project ${values.project}`);
   write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : prOutput.renderPr(status, facts.metadata));}

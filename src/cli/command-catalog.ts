@@ -17,6 +17,7 @@ function availableCommands(config: FactoryConfig, role: string) {
   const permissions = config.roles[role].permissions;
   const issueWrites = ['task-new', 'task-edit', 'task-triage', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue'];
   return commandCatalog.filter(command => (!issueWrites.includes(command.name) || permissions.includes('github.update'))
+    && (command.name !== 'capacity-reset' || permissions.includes('capacity.snapshot'))
     && (command.permission === null || permissions.includes(command.permission)));
 }
 

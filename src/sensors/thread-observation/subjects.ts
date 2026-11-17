@@ -4,11 +4,10 @@ import { coreStore } from '../../config/state/core-store.js';
 
 /** Select configured semantic subjects; placement never creates identity or authority. */
 export function observationSubjects(config: FactoryConfig) {
-  const coordinator = config.topology.coordinator;
   const workers = config.sensors?.['thread-observation']?.threadObservation?.workerRoles ?? [];
-  const roles = [...new Set([coordinator, ...workers.filter(role => Object.hasOwn(config.topology.actors, role)
-    && config.topology.actors[role].placement === 'delegate' && config.topology.actors[role].parent === coordinator), ...Object.keys(config.topology.actors).filter(role => role !== coordinator
-    && config.topology.actors[role].placement === 'standalone' && config.roles[role].permissions.includes('supervision.read'))])];
+  const audience = observationAudience(config, config.sensors?.['thread-observation']?.audience ?? []);
+  const roles = [...new Set([...audience, ...workers.filter(role => Object.hasOwn(config.topology.actors, role)
+    && config.topology.actors[role].placement === 'delegate')])];
   return roles.flatMap(role => {
     const placement = config.topology.actors[role];
     if (placement.placement === 'standalone') return [{ role, key: role, placement, recipientRole: null, recipientThreadId: null, binding: resolveBinding(config, role) }];

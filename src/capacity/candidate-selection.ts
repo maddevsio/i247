@@ -28,7 +28,7 @@ export function selectCandidate(config: FactoryConfig, role: string, snapshot: C
       return { candidate, reasons, notice: null };
     }
   }
-  return { candidate: null, reasons, notice: 'No candidate has verified quota; assignment proceeds; coordinator chooses launch explicitly' };
+  return { candidate: null, reasons, notice: 'No candidate has verified quota; assignment proceeds; assigned planning actor chooses launch explicitly' };
 }
 
 function lowReason(reason: ThrottleReason) {

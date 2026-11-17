@@ -40,6 +40,7 @@ roles:
       - task.release
       - task.ready
       - delivery.execute
+      - capacity.reset
       - config.operational
       - task.create
       - task.edit
@@ -80,7 +81,6 @@ topology:
     acceptor:
       placement: delegate
       parent: coordinator
-  coordinator: coordinator
   entrypoint: supervisor
 id: alpha
 root: ..

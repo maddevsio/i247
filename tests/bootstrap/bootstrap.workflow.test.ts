@@ -26,7 +26,7 @@ it.each([false, true])('briefs every role from the no-acceptor workflow (renamed
     for (const output of [source, renderBriefing(source)]) {
       expect(output).not.toMatch(/acceptor|reviewer|assign review after results/i);
       expect(output).toContain('inspect (inspector)');
-      expect(output).toContain(`ci (${config.topology.coordinator})`);
+      expect(output).toContain(`ci (${config.workflow!.entry!.roles[0]})`);
       expect(output).toContain('ci when Approved');
       expect(output).toContain('build when Changes requested');
     }
@@ -41,7 +41,7 @@ it.each([false, true])('briefs every role from the no-acceptor workflow (renamed
     }
     expect(sequence.indexOf('inspect (')).toBeLessThan(sequence.indexOf('ci ('));
     expect(sequence.indexOf('ci (')).toBeLessThan(sequence.indexOf('ship ('));
-    if (role !== config.topology.coordinator) expect(JSON.parse(source).communication).toContain(`your ${config.topology.coordinator}`);
+    if (role !== config.workflow!.entry!.roles[0]) expect(JSON.parse(source).communication).toContain(`your ${config.workflow!.entry!.roles[0]}`);
   }
 });
 

@@ -23,7 +23,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     ...JSON.parse(output),
     profile: { id: role.profile, ...config.profiles[role.profile] },
     executionTopology: {
-      entrypoint: config.topology.entrypoint, coordinator: config.topology.coordinator,
+      entrypoint: config.topology.entrypoint,
       actors: config.topology.actors, current: config.topology.actors[roleId],
     },
     launch: launchProfiles(config, roleId),

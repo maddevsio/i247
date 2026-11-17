@@ -37,13 +37,13 @@ export function threadObservationSensor(config: FactoryConfig, project: string) 
   const settings = config.sensors?.['thread-observation'];
   const audience = observationAudience(config, settings?.audience ?? []);
   if (!settings?.enabled || !audience.length) {
-    return { status: 'unknown', subjectRole: config.topology.coordinator,
+    return { status: 'unknown', subjectRole: null,
       brief: 'unknown; explicit configured standalone audience required; binding=unknown', audience, subjects: [] };
   }
   const workers = settings.threadObservation?.workerRoles ?? [];
   const subjects = observationSubjects(config).map(subject => {
     const facts = observeThread(config, subject, settings.threadObservation);
-    const worker = workers.includes(subject.role) && subject.role !== config.topology.coordinator;
+    const worker = workers.includes(subject.role) && subject.placement.placement === 'delegate';
     return { ...facts, worker, actionable: !worker || (facts.observation?.queue.runtime?.pendingRuntimeRequests ?? 0) > 0,
       recipientRole: worker ? subject.recipientRole : null,
       recipientThreadId: worker ? subject.recipientThreadId : null, brief: formatSensorResult(facts) };

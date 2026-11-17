@@ -14,7 +14,7 @@ type Attempt = ResetLedger['attempts'][number];
 /** Only this explicit coordinator operation may cross the provider's write boundary. */
 export async function consumeCapacityReset(config: FactoryConfig, actor: Actor, provider: string, retry = false) {
   authorize(config, actor, 'capacity.snapshot');
-  if (actor.role !== config.topology.coordinator) throw new VerbRefusal('Only the coordinator may consume a reset');
+  authorize(config, actor, 'capacity.reset');
   if (provider !== 'codex' && provider !== 'claude') throw new VerbRefusal('Provider reset consumption unavailable; keep display-only and apply fallback');
   if (!config.capacity.throttle?.providers[provider]) throw new VerbRefusal('Configured reset policy required');
   if (provider === 'claude') return consumeClaude(config, retry);
