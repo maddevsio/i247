@@ -17,6 +17,7 @@ import { cleanState, resetState } from './state-maintenance.js';
 import { registerBinding, resolveBinding } from '../config/state/bindings.js';
 import { migrateInstallation } from './state-migration.js';
 import { exportState, restoreState } from './state-recovery.js';
+import { bindingPlacementSchema } from '../config/state/state-schema.js';
 
 type Values = CliContext['values'];
 
@@ -35,6 +36,18 @@ function initializeState(config: FactoryConfig, values: Values) {
   return coreStore(config).initialize();
 }
 
+/** Decode transport only; the owning placement schema and binding writer validate the receipt. */
+function bindingPlacement(input: unknown) {
+  if (input === undefined) return undefined;
+  if (typeof input === 'string') {
+    try { input = JSON.parse(input); }
+    catch { throw new VerbRefusal('Invalid placement receipt JSON; supply the actual host placement observation'); }
+  }
+  const result = bindingPlacementSchema.safeParse(input);
+  if (!result.success) throw new VerbRefusal(`Invalid placement receipt: ${result.error.issues.map(issue => issue.path.join('.')).join(', ')}; inspect state --schema`);
+  return result.data;
+}
+
 function stateOperation(config: FactoryConfig, command: string, values: Values) {
   const operations: Record<string, () => unknown> = {
     status: () => inspectState(config, command), check: () => inspectState(config, command),
@@ -42,7 +55,7 @@ function stateOperation(config: FactoryConfig, command: string, values: Values) 
     migrate: () => migrateInstallation(values.config!, values.apply === true, values.key ?? 'preserve-pins', values.value === 'remove-legacy-bindings'),
     clean: () => cleanState(config, values.apply === true),
     reset: () => resetState(config, values.key ?? '', values.apply ? values.value ?? '' : undefined),
-    bind: () => registerBinding(config, values.key ?? '', values.value ?? '', values.text ?? ''),
+    bind: () => registerBinding(config, values.key ?? '', values.value ?? '', values.text ?? '', bindingPlacement(values.placement)),
     resume: () => resumeOwnerStop(config, values.value ?? '', values.text ?? ''),
     reconcile: () => values.key ? resolveObligation(config, values.key, values.value ?? '', values.text ?? '') : reconcileExternal(config, values.value ?? '', values.text ?? ''),
     guard: () => registerGuard(config, values.key ?? '', values.value ?? '', values.text ?? ''),
@@ -61,6 +74,7 @@ export function runStateCli({ values, positionals, output }: CliContext) {
   const config = readTrackedConfig(values.config);
   if (values.project) assertProject(config, values.project);
   const command = positionals[1];
+  if (values.placement !== undefined && command !== 'bind') throw new VerbRefusal('Placement receipts are supported only by state bind');
   const preview = ['clean', 'reset', 'migrate', 'relocate', 'import', 'restore'].includes(command) && !values.apply;
   if (!['status', 'check'].includes(command) && !preview) {
     const actor = { role: values.role ?? '', sessionId: values.session ?? '' };

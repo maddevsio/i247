@@ -28,7 +28,13 @@
         }
       },
       "topology": {
-        "coordinator": "coordinator"
+        "actors": {
+          "coordinator": {
+            "placement": "standalone"
+          }
+        },
+        "coordinator": "coordinator",
+        "entrypoint": "coordinator"
       },
       "state": {
         "directory": "$ROOT/managed"

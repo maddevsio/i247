@@ -1,0 +1,8 @@
+{
+  "file-0.json": {
+    "$fixture": "ec6a709446c66968"
+  },
+  "file-16.json": "## Checked\ndouble \" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\nПривет",
+  "common/.keep": "",
+  "main/.keep": ""
+}

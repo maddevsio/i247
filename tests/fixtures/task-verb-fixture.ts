@@ -8,7 +8,7 @@ import { canonicalState, githubFixture } from './github-fixture.js';
 const { actors, candidateSha, fixtureConfigFile, previousSha } = fixtureData;
 export const verbState = {} as { f: ReturnType<typeof githubFixture>; comments: { html_url: string; body: string; user: { login: string } }[]; uncertain: string; readback: boolean; branchExists: boolean };
 
-export const fixtureFile = fixtureConfigFile();
+export const fixtureFile = fixtureConfigFile({ taskStartReceipt: true });
 
 afterAll(fixtureFile.remove);
 
@@ -70,6 +70,7 @@ export function configured(withResult = true) {
     acceptance: { roles: ['acceptor', 'business'], criterion: 'ACCEPTANCE', marker: 'Product', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all', kind: 'agent', guidance: 'product', humanHandoff: false },
   };
   verbState.f.config.roles.business = { ...verbState.f.config.roles.acceptor };
+  verbState.f.config.topology.actors = { ...verbState.f.config.topology.actors, business: { ...verbState.f.config.topology.actors.acceptor } };
   for (const row of settings.taskDefaults!.outcomes) row.requiredForDelivery = true;
   if (withResult) run('task-impl', { pr: 17, summary: 'Verified candidate for independent decisions' });
   return settings;

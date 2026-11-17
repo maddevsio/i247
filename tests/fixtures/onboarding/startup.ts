@@ -14,7 +14,7 @@ export function startupFixture(initialized = true) {
      ...{ root: '.', context: {}, githubReadiness: { repository: 'team/target', bodyWriter: 'writer', requiredChecks: ['check'] } },
     profiles: { worker: { provider: 'codex', model: 'configured', effort: 'high' } },
     roles: { dispatcher: { profile: 'worker', permissions: ['github.update'] } },
-    topology: { coordinator: 'dispatcher' }
+    topology: { actors: { dispatcher: { placement: 'standalone' } }, coordinator: 'dispatcher', entrypoint: 'dispatcher' }
   , id: "target"};
   const path = join(directory.path, 'i247.yaml');
   writeFileSync(path, stringify(input));

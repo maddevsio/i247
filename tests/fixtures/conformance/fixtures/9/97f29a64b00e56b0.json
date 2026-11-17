@@ -1,0 +1,232 @@
+{
+  "config.json": {
+    "version": 1,
+    "policy": {
+      "ciWaitInitialMs": 15000,
+      "ciWaitMaxMs": 60000,
+      "ciWaitTimeoutMs": 1800000,
+      "capacityReuseMs": 60000,
+      "capacityFreshMs": 300000,
+      "capacityHistoryMs": 3600000,
+      "taskReadyLabel": "ready",
+      "taskWaitingLabel": "waiting",
+      "taskBacklogLabel": "backlog",
+      "decisionNotesCharacters": 16000,
+      "taskInputBytes": 60000
+    },
+    "profiles": {
+      "supervisor": {
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium"
+      },
+      "coordinator": {
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium"
+      },
+      "default": {
+        "provider": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "high"
+      },
+      "decision": {
+        "provider": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "medium"
+      }
+    },
+    "roles": {
+      "supervisor": {
+        "profile": "supervisor",
+        "permissions": [
+          "capacity.snapshot",
+          "github.update",
+          "config.operational",
+          "task.create",
+          "task.edit",
+          "finding.write",
+          "task.triage",
+          "task.backlog",
+          "supervision.read"
+        ]
+      },
+      "coordinator": {
+        "profile": "coordinator",
+        "permissions": [
+          "github.update",
+          "capacity.snapshot",
+          "config.operational",
+          "task.create",
+          "task.edit",
+          "finding.write",
+          "task.triage"
+        ]
+      },
+      "implementer": {
+        "profile": "default",
+        "permissions": [
+          "github.update",
+          "verification.run",
+          "work.submit"
+        ]
+      },
+      "reviewer": {
+        "profile": "decision",
+        "permissions": [
+          "github.decision",
+          "review.record"
+        ]
+      },
+      "acceptor": {
+        "profile": "decision",
+        "permissions": [
+          "github.decision",
+          "acceptance.record"
+        ]
+      }
+    },
+    "topology": {
+      "actors": {
+        "supervisor": {
+          "placement": "standalone"
+        },
+        "coordinator": {
+          "placement": "standalone"
+        },
+        "implementer": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        },
+        "reviewer": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        },
+        "acceptor": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        }
+      },
+      "coordinator": "coordinator",
+      "entrypoint": "supervisor"
+    },
+    "root": ".",
+    "decisions": "adrs",
+    "priorities": [
+      "high",
+      "medium",
+      "low"
+    ],
+    "findingClasses": [
+      "race",
+      "stall",
+      "status-lie",
+      "contract",
+      "env",
+      "process",
+      "safety"
+    ],
+    "language": "en",
+    "context": {},
+    "verification": {
+      "quality": {
+        "target": "check",
+        "timeoutMs": 1200000
+      }
+    },
+    "capacity": {
+      "github": {
+        "reserve": 1000,
+        "graphqlReserve": 1500
+      }
+    },
+    "githubReadiness": {
+      "testFixture": true,
+      "repository": "maddevsio/project-24-7",
+      "bodyWriter": "blitz-1306",
+      "requiredChecks": [
+        "check"
+      ],
+      "ciSource": {
+        "repository": "maddevsio/project-24-7",
+        "workflow": "check.yml",
+        "requiredJobs": [
+          "check"
+        ]
+      },
+      "taskDefaults": {
+        "scopeLabel": "Issue-scoped task delivery; native closure does not prove criteria",
+        "outcomes": [
+          {
+            "id": "SCOPE",
+            "meaning": "Bounded proof",
+            "source": "result",
+            "next": "Owner supplies proof",
+            "requiredForDelivery": true
+          }
+        ]
+      },
+      "decisionRoles": {
+        "review": [
+          "reviewer"
+        ],
+        "acceptance": [
+          "acceptor"
+        ]
+      }
+    },
+    "supervisor": {
+      "threadId": "d69972c8-156d-496e-a796-b03d90d7ad44"
+    },
+    "deliveryAuthority": {
+      "kind": "delegated-product-owner",
+      "threadId": "d69972c8-156d-496e-a796-b03d90d7ad44",
+      "scope": "Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions."
+    },
+    "delivery": {
+      "freshness": "head-contains-base",
+      "queue": {
+        "stateDirectory": ".state/delivery-queue",
+        "gitTimeoutMs": 30000,
+        "ciPollIntervalMs": 60000,
+        "ciWaitTimeoutMs": 1800000,
+        "commitAuthorName": "Project 24-7 factory",
+        "commitAuthorEmail": "factory@project-24-7.invalid"
+      }
+    },
+    "sensors": {
+      "load": {
+        "command": [
+          "sensor"
+        ],
+        "thresholds": [
+          {
+            "path": "value",
+            "above": 3
+          }
+        ]
+      }
+    },
+    "scheduling": {
+      "command": [
+        "t3"
+      ],
+      "threads": {
+        "supervisor": "thread-s"
+      },
+      "schedules": {
+        "quota": {
+          "intervalSeconds": 60,
+          "sensors": [
+            "load"
+          ],
+          "audience": [
+            "supervisor"
+          ],
+          "condition": "threshold"
+        }
+      }
+    },
+    "id": "example"
+  }
+}

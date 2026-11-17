@@ -19,7 +19,7 @@
     "json"
   ],
   "files": {
-    "$fixture": "24bedf22137041de"
+    "$fixture": "781f916277d6aa96"
   },
   "transport": [
     {
@@ -96,6 +96,28 @@
     "git": [
       {
         "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
           "rev-parse",
           "--git-common-dir"
         ],
@@ -141,7 +163,21 @@
           "-z"
         ],
         "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
       }
     ]
+  },
+  "modes": {
+    ".i247": 448
   }
 }

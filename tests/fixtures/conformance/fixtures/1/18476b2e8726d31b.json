@@ -1,0 +1,8 @@
+{
+  "file-1.json": {
+    "$fixture": "1101e22dbcfd6ee2"
+  },
+  "file-11.json": "## Problem / goal\n\nNew requirements.\n\n## In scope\n\nSafe editing.\n\n## Out of scope\n\nMigration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n",
+  "common/.keep": "",
+  "main/.keep": ""
+}

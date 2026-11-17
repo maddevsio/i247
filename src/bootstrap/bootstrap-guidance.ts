@@ -31,7 +31,7 @@ export function taskHandoffs(context: StartupInputs) {
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ? { ...project.deliveryAuthority, ...resolveBinding(project, 'delivery-authority') } : { kind: 'user' },
     installationState: stateContext(project),
-    runtimeBindings: ['supervision', 'delivery-authority', project.topology.coordinator].map(key => resolveBinding(project, key)),
+    runtimeBindings: [...new Set(['supervision', 'delivery-authority', ...Object.keys(project.topology.actors).filter(id => project.topology.actors[id].placement === 'standalone')])].map(key => resolveBinding(project, key)),
   };
 }
 export function policyGuidance() {
@@ -66,10 +66,11 @@ export function decisionGuidance(context: StartupInputs) {
 export function workflowGuidance(context: StartupInputs) {
   const { roleId, config, role, project, selector, decision } = context;
   const supervision = resolveSupervisorGuidance(config, roleId);
+  const { entry, threadTitles } = executionInstructions(context);
   return {
     scheduling: 'T3 ticks are self-reminders and wake-ups; external user timers run periodic commands and deliver sensor digests with i247 schedule run. T3 owns conversations and execution. While waiting for CI, assignment or decisions, end your turn; events wake you.',
     handover: `Replacement: outgoing agent runs i247 handover record. Successor reads briefing, then i247 handover read. Use ${selector} --role ${roleId} --session <actual-T3-thread-id>; record --text <summary> with key facts, decisions in flight, observations, open questions and next triggers. Records are context, not authority.`,
-    threadTitles: 'Read i247 task-status --issue N --next-alias <role>; launch delegate_task with title/clientRequestId=alias (reuse it unchanged on retry); task-assign with returned child session. Never invent aliases.',
+    threadTitles,
     inputModes: 'Reads: i247 task-status --project <project> --issue N. Writes: i247 <verb> --role <role> --session <actual-thread> --input request.json (or --input - for stdin). Prefer front matter + Markdown (--input request.md) for long text, JSON for short requests. Front matter holds scalar selectors (quote numeric IDs); the body maps to text, or summary for task-impl. JSON keys match flags; use text for inline notes/task prose, summary for results. Use i247 <verb> --schema for input/output contracts and --help for flags.',
     commands: roleCommands(config, roleId).filter(c => !decision || !['i247 review', 'i247 decide'].includes(c.command) || c.command === `i247 ${context.decisionVerb}`),
     queue: roleId === config.topology.coordinator && project.githubReadiness ? {
@@ -83,10 +84,19 @@ export function workflowGuidance(context: StartupInputs) {
       maxActiveImplementers: project.tasks.maxActive ?? supervision.maxActiveImplementers,
       featureFreeze: project.supervision?.featureFreeze ?? supervision.featureFreeze,
     } : null,
-    next: role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : roleId === config.topology.coordinator ? `On start or compaction run i247 handover ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`,
+    next: entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : roleId === config.topology.coordinator ? `On start or compaction run i247 handover ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`),
     prReadiness: readinessHandoff(context),
     coordinationPolicy: roleId === config.topology.coordinator ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity ${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
+  };
+}
+
+function executionInstructions({ config, roleId, selector }: StartupInputs) {
+  const placement = config.topology.actors[roleId];
+  const entry = roleId === config.topology.entrypoint
+    ? `You are the preferred cold-start entrypoint. Run i247 start ${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';
+  return { entry,
+    threadTitles: `${entry}This role has ${placement.placement} placement${placement.parent ? ` owned by configured parent role ${placement.parent}` : ''}. Read i247 task-status --issue N --next-alias <role>; launch delegate_task with title/clientRequestId=alias (reuse it unchanged on retry); task-assign with the actual returned child session. Standalone sessions use t3_thread_launch; delegate specialists from their configured parent only when work is assigned. Keep actual task/thread/parent receipts; a worker role ID is not a global session binding. If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement and coordinating responsibility grant no permissions, task ownership or independent decision authority.`,
   };
 }
 
