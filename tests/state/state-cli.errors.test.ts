@@ -45,6 +45,16 @@ it('renders normal text status and requires the operational actor before any mut
   expect(readFileSync(join(s.store.directory, 'state.json'), 'utf8')).toBe(before);
 });
 
+it('rejects malformed receipt transport and receipt fields on other operations without changing state', () => {
+  const s = operator(), before = readFileSync(join(s.store.directory, 'state.json'), 'utf8');
+  const bind = ['--key', 'audience', '--value', 'actual-thread', '--text', 'Observed host receipt'];
+  expect(() => s.invoke('bind', [...bind, '--placement', '{invalid'])).toThrow('Invalid placement receipt JSON');
+  expect(() => s.invoke('bind', [...bind, '--placement', JSON.stringify({ kind: 'delegate', role: 'implementer' })])).toThrow('Invalid placement receipt');
+  expect(() => s.invoke('status', ['--placement', '{}'], false)).toThrow('only by state bind');
+  expect(() => s.invoke('bind', [...bind, '--placement', '{}'], false)).toThrow('Forbidden');
+  expect(readFileSync(join(s.store.directory, 'state.json'), 'utf8')).toBe(before);
+});
+
 it('exposes actual health failures, export and explicit guarded snapshot restore through the command surface', () => {
   const s = operator(), baseline = s.store.read()!;
   const prior = process.exitCode; onTestFinished(() => { process.exitCode = prior; });
