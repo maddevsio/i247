@@ -2,7 +2,7 @@ import { assign, configured, data, review, run, verbState } from '../fixtures/ta
 import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
 import { prStatus } from '../../src/pr/pr-status.js';
 import { execFileSync } from 'node:child_process';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
 import * as fs from 'node:fs';
 import * as yaml from 'yaml';
@@ -12,10 +12,6 @@ import * as configFile from '../../src/config/config-file.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import * as released from '../../src/task/writer-release.js';
 import * as ownerTaskStatus from '../../src/task/task-status.js';
-
-beforeEach(() => {
-  verbState.f.config.roles.coordinator.permissions.push('task.assign', 'task.release');
-});
 
 it('assigns and releases through an alternative role with explicit operation permissions', () => {
   const config = verbState.f.config;
