@@ -2,6 +2,7 @@ import { observeInvocation } from '../state/state-guards.js';
 import { loadConfig } from '../config/config-file.js';
 import { commandRegistrations } from '../commands/registry.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
+import { requireSessionPlacement } from '../config/state/bindings.js';
 
 import type { FactoryConfig } from '../config/config.js';
 import type { CliContext } from './cli-input.js';
@@ -13,6 +14,7 @@ export function admitCliWriter(context: CliContext) {
     const settings = config?.githubReadiness;
     if (settings) requireReleasedWriter(settings.testFixture, values.config, values.project);
     invalidateStoppedBoundary(config, command);
+    if (values.role && values.session) requireSessionPlacement(config, { role: values.role, sessionId: values.session }, values.issue);
     return settings ? config : undefined;
   }
 }
