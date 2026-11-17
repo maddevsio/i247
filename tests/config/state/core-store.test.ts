@@ -4,7 +4,7 @@ import { restoreState } from '../../../src/state/state-recovery.js';
 import { mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
+import { seedStoppedObligations, stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { directoryHealth } from '../../../src/state/directory-health.js';
 import { registerBinding, resolveBinding } from '../../../src/config/state/bindings.js';
@@ -124,11 +124,7 @@ it('resets only after observed guard death, snapshots losses and restores with f
     throw Object.assign(new Error('observed absent'), { code: 'ESRCH' });
   });
   registerGuard(config, 'scheduler-process', '112233', 'observed guard before controlled stop');
-  store.update((state, save) => {
-    state!.stop = { active: true, source: 'OWNER STOP' };
-    state!.pending = [{ id: 'loan', source: 'guard', obligation: 'return external loan' }];
-    save(state!);
-  });
+  seedStoppedObligations(config, [{ id: 'loan', source: 'guard', obligation: 'return external loan' }], 'OWNER STOP');
   alive = false;
   expect(() => resetState(config, 'all', `destroy:${config.id}:all`)).toThrow('obligations');
   resolveObligation(config, 'loan', 'observed-resolved', 'Verified Guard fulfilled receipt');

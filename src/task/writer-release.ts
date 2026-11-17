@@ -1,7 +1,7 @@
 import { repositoryDefaultBranch } from '../github/repository-default.js';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runtimeRoot } from '../runtime/harness-runtime.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -14,17 +14,17 @@ function git(source: string, ...args: string[]): string {
   return result.stdout.trim();
 }
 
-function releasedWriter(source: string, wait = false): boolean {
+function releasedWriter(source: string, wait = false, desiredConfig?: string): boolean {
   try {
     const head = git(source, 'rev-parse', 'HEAD');
-    if (git(source, 'status', '--porcelain', '--untracked-files=no') === '') {
+    if (cleanWriterSource(source, desiredConfig)) {
       const marker = join(source, '.verified-runtime.json');
       if (existsSync(marker) && ['current', 'previous'].some(name => {
         const link = join(runtimeRoot(), name);
         return existsSync(link) && realpathSync(link) === source;
       }) && (JSON.parse(readFileSync(marker, 'utf8')) as { sha: string }).sha === head) return true;
       const branch = repositoryDefaultBranch(source);
-      if (cleanPrimary(source, branch)) {
+      if (cleanPrimary(source, branch, desiredConfig)) {
         if (git(source, 'rev-parse', `origin/${branch}`) === head) return true;
         if (wait) return waitForPrimary(source, branch);
       }
@@ -33,8 +33,18 @@ function releasedWriter(source: string, wait = false): boolean {
   return false;
 }
 
-function cleanPrimary(source: string, branch: string): boolean {
-  return git(source, 'status', '--porcelain', '--untracked-files=no') === ''
+/** Only a desired-config operation may separate its exact tracked target from executing code. */
+function cleanWriterSource(source: string, desiredConfig?: string): boolean {
+  if (git(source, 'status', '--porcelain', '--untracked-files=no') === '') return true;
+  if (!desiredConfig) return false;
+  const target = relative(source, realpathSync(desiredConfig));
+  if (target.startsWith('..')) return false;
+  if (git(source, 'diff', '--name-only', '--diff-filter=M', 'HEAD', '--', target) !== target) return false;
+  return git(source, 'status', '--porcelain', '--untracked-files=no', '--', '.', `:(top,literal,exclude)${target}`) === '';
+}
+
+function cleanPrimary(source: string, branch: string, desiredConfig?: string): boolean {
+  return cleanWriterSource(source, desiredConfig)
     && git(source, 'symbolic-ref', '--short', 'HEAD') === branch
     && resolve(source, git(source, 'rev-parse', '--git-common-dir')) === join(source, '.git');
 }
@@ -77,7 +87,7 @@ export function trustedLauncher(): string {
 }
 
 /** Check the executing source, not the target checkout or caller supplied identity. */
-export function requireReleasedWriter(testFixture: boolean, config: string, project: string): void {
-  if (testFixture || releasedWriter(sourceRoot, true)) return;
+export function requireReleasedWriter(testFixture: boolean, config: string, project: string, scope?: 'desired-config'): void {
+  if (testFixture || releasedWriter(sourceRoot, true, scope === 'desired-config' ? config : undefined)) return;
   throw new VerbRefusal(`Live writes require a verified release; use ${trustedLauncher()} --config ${resolve(config)} --project ${project} <command>; checked runtime root ${runtimeRoot()} (override with HARNESS_RUNTIME)`);
 }
