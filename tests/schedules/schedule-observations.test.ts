@@ -116,3 +116,54 @@ it('records unresolved owner/recipient facts as unknown while preserving the exi
   expect(Object.values(s.store.read()!.schedules!)[0]).toMatchObject({ ownerSession: null, recipients: { owner: 'owner' } });
   expect(scheduleStatus(s.config, now).healthy).toBe(false);
 });
+
+
+it('retires only a verified absent registered process without losing history or external obligations', () => {
+  const s = scenario('i247');
+  const kill = vi.spyOn(process, 'kill').mockReturnValue(true); onTestFinished(() => kill.mockRestore());
+  const old = { ...s.receipt, availability: 'unavailable' as const, enabled: null, obligationId: 'loan' };
+  s.bind(old); s.bind({ ...s.receipt, schedulerId: '223344' });
+  s.store.update((state, save) => { state!.pending.push({ id: 'loan', source: 'Observed loan', obligation: 'Return capacity' }); save(state!); });
+  kill.mockImplementation(pid => {
+    if (pid === 112233) throw Object.assign(new Error('Observed absent old process'), { code: 'ESRCH' });
+    return true;
+  });
+  expect(scheduleStatus(s.config, now).schedules[0].status).toBe('unknown');
+  const before = s.store.read()!, retired = { ...old, observedAt: new Date(now + 1000).toISOString(),
+    source: 'Controlled shutdown readback; process absent ESRCH', availability: 'observed' as const, enabled: false, nextRunAt: null };
+  const bind = () => bindScheduleObservation(s.config, { role: 'supervisor', sessionId: 'supervisor-thread' }, retired, now + 1000);
+  expect(bind().changed).toBe(true);
+  const after = s.store.read()!;
+  expect(after).toEqual({ ...before, schedules: { ...before.schedules, [JSON.stringify(['i247', 'wake', '112233'])]: retired } });
+  expect(bind().changed).toBe(false);
+  expect(s.store.read()).toEqual(after);
+  expect(scheduleStatus(s.config, now + 1000)).toMatchObject({ healthy: true, schedules: [{ status: 'active' }] });
+});
+
+it('refuses supervisory creation, mutation and uncertain retirement without weakening caller or clock checks', () => {
+  const s = scenario('i247'), old = { ...s.receipt, availability: 'unavailable' as const, enabled: null };
+  s.bind(old);
+  const retired = { ...old, availability: 'observed' as const, enabled: false, nextRunAt: null }, actor = { role: 'supervisor', sessionId: 'supervisor-thread' };
+  const bind = (value: unknown = retired) => bindScheduleObservation(s.config, actor, value, now);
+  const kill = vi.spyOn(process, 'kill').mockImplementation(() => { throw Object.assign(new Error('Absent'), { code: 'ESRCH' }); });
+  onTestFinished(() => kill.mockRestore());
+  const before = s.store.read();
+  expect(() => bind({ ...retired, schedulerId: '445566' })).toThrow('existing i247 receipt');
+  expect(() => bind({ ...retired, contents: { kind: 'sensors', sensors: ['flow'], condition: 'changed' },
+    ownerSession: 'replacement', recipients: {}, acceptedRevision: 'new', obligationId: 'resolved', completedAt: at })).toThrow('unchanged identity');
+  expect(() => bind({ ...retired, availability: 'unavailable' })).toThrow('disabled observed');
+  expect(() => bind({ ...retired, nextRunAt: at })).toThrow('disabled observed');
+  expect(() => bind({ ...retired, installationId: '00000000-0000-4000-8000-000000000000' })).toThrow('Foreign installation');
+  expect(() => bind({ ...retired, observedAt: '2026-11-17T16:59:00Z' })).toThrow('Older scheduler');
+  expect(() => bind({ ...retired, observedAt: '2026-11-17T17:01:00Z' })).toThrow('Future scheduler');
+  expect(() => bindScheduleObservation(s.config, { ...actor, sessionId: 'unobserved' }, retired, now)).toThrow('current caller');
+  kill.mockReturnValue(true);
+  expect(bind).toThrow('verified absent process');
+  expect(() => bind({ ...retired, enabled: true })).toThrow('disabled observed');
+  for (const error of [Object.assign(new Error('Permission denied'), { code: 'EPERM' }), new Error('Unknown process observation')]) {
+    kill.mockImplementation(() => { throw error; }); expect(bind).toThrow('verified absent process');
+  }
+  const t3 = scenario(); t3.bind();
+  expect(() => bindScheduleObservation(t3.config, actor, { ...t3.receipt, enabled: false, nextRunAt: null }, now)).toThrow('existing i247 receipt');
+  expect(s.store.read()).toEqual(before);
+});
