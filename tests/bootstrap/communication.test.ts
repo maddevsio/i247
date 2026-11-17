@@ -1,3 +1,4 @@
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -10,9 +11,7 @@ import { configuration } from '../fixtures/fixture.js';
 
 it('renders common and only applicable role rules in JSON and every text format', () => {
   const config = configuration();
-  const { coordinator, ...otherRoles } = config.roles;
-  config.roles = { ...otherRoles, dispatcher: coordinator };
-  config.topology.coordinator = 'dispatcher';
+  renameRoles(config, { coordinator: 'dispatcher' });
   for (const role of Object.keys(config.roles)) {
     const source = bootstrap.startupContext(config, role, 'example');
     const status = JSON.parse(source);

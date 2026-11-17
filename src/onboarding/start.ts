@@ -6,8 +6,13 @@ import { cliCommand } from '../runtime/cli-command.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { probe, quote } from './process.js';
 import { startupFactory } from './startup-factory.js';
+import type { FactoryConfig } from '../config/config.js';
 
-export interface StartupStep { step: string; checked: string; next: string; prompt?: string }
+export interface StartupStep {
+  step: string; checked: string; next: string; prompt?: string;
+  hostAction?: { tool: 't3_thread_launch'; role: string; profile: FactoryConfig['profiles'][string];
+    clientRequestId: string; bindingKey: string; root: string };
+}
 export const step = (name: string, checked: string, next: string): StartupStep => ({ step: name, checked, next });
 
 /** Stop at the first missing prerequisite; never perform the suggested action. */
@@ -33,7 +38,7 @@ export function inspectStartup(path?: string, selected?: string): StartupStep {
 
 export function runStart({ values, output }: CliContext) {
   const result = inspectStartup(values.config ?? (existsSync(join(process.cwd(), 'i247.yaml')) ? join(process.cwd(), 'i247.yaml') : undefined), values.project);
-  output(result, () => `checked: ${result.checked}\nstep: ${result.step}\nnext: ${result.next}\n${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
+  output(result, () => `checked: ${result.checked}\nstep: ${result.step}\nnext: ${result.next}\n${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
 }
 
 function startupPrerequisite(): StartupStep | undefined {

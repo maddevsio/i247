@@ -15,7 +15,8 @@ import {
   operationalDeliveryStrategySchema,
 } from './delivery-config.js';
 import { policiesSchema } from './policy-config.js';
-import { validateConfigReferences } from './config-validation.js';
+import { resolveExecutionTopology, validateConfigReferences } from './config-validation.js';
+import { executionTopologySchema } from './execution-topology/schema.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
 import { z } from 'zod';
 import { migrateLegacyConfig } from './legacy-config.js';
@@ -167,12 +168,14 @@ export const configSchema = z.strictObject({
     candidates: z.array(z.strictObject({ provider: z.enum(['codex', 'claude', 'opencode', 'kimi']).describe("Configured provider identifier."), model: z.string().trim().min(1).describe("Exact configured model identifier."), effort: text.optional().describe("Optional reasoning effort.") })).min(1).max(32).optional().describe("Ordered provider/model candidates selected by observed quota."),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),
-  topology: z.strictObject({
-    coordinator: identifier.describe("Configured coordinating role."),
-  }).describe("Coordinating role name."),
-}).transform(config => ({ ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
+  topology: executionTopologySchema,
+}).transform(config => {
+  if (Object.hasOwn(config.roles, 'root')) configProblem('roles.root', 'Role root was renamed; use supervisor', 'The supervisor role name', 'supervisor');
+  return { ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
+  topology: resolveExecutionTopology(config.roles, config.topology),
   githubReadiness: config.githubReadiness ? { ...config.githubReadiness, localCheck: config.ci.localCheck,
-    delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch } as z.output<typeof contractDeliverySchema> } : undefined }));
+    delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch } as z.output<typeof contractDeliverySchema> } : undefined };
+});
 
 export type Capability = z.infer<typeof capabilitySchema>;
 export type FactoryConfig = z.infer<typeof configSchema>;
@@ -183,7 +186,6 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   const parsed = configSchema.safeParse(input);
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
   const config = parsed.data;
-  if (Object.hasOwn(config.roles, 'root')) configProblem('roles.root', 'Role root was renamed; use supervisor', 'The supervisor role name', 'supervisor');
   validateConfigReferences(config, baseDirectory);
   return config;
 }

@@ -104,16 +104,30 @@ roles:
       - github.decision
       - acceptance.record
 topology:
+  actors:
+    supervisor:
+      placement: standalone
+    coordinator:
+      placement: standalone
+    implementer:
+      placement: delegate
+      parent: coordinator
+    reviewer:
+      placement: delegate
+      parent: coordinator
+    acceptor:
+      placement: delegate
+      parent: coordinator
   coordinator: coordinator
+  entrypoint: supervisor
 id: i247
-operational: { driver: github-variables }
 handover: { driver: github, issue: 461 }
 ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
-delivery: { strategy: serial, freshness: merge-result, batch: { max: 3 } }
+delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 } }
 tasks:
   {
     driver: native,
-    maxActive: 4,
+    maxActive: 8,
     stall: { afterHours: 1, ownReturns: 2, externalReturns: 2 }
   }
 root: .
@@ -139,7 +153,7 @@ capacity:
   throttle:
     providers:
       codex:
-        onThreshold: [ credits, reset ]
+        onThreshold: [ credits, narrow ]
         keepResets: 1
         windows:
           - windowMinutes: 10080
@@ -155,17 +169,15 @@ capacity:
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
       claude:
-        onThreshold: [ reset ]
+        onThreshold: [ narrow ]
         keepResets: 1
         windows:
           - windowMinutes: 300
             thresholds:
-              - { id: low, belowPercent: 20, recoverPercent: 25, strategy: notify }
               - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
           - windowMinutes: 10080
             thresholds:
-              - { id: low, belowPercent: 2, recoverPercent: 5, strategy: notify }
-              - { id: empty, belowPercent: 1, recoverPercent: 5, strategy: stop }
+              - { id: low, belowPercent: 2, recoverPercent: 5, strategy: narrow, maxImplementers: 1 }
     github:
       core:
         thresholds:
@@ -185,7 +197,7 @@ operatingRules:
 sensors:
   host-load:
     at: [ task-assign, board ]
-    thresholds: [ { path: load5, above: 10 } ]
+    thresholds: [ { path: load5, above: 15 } ]
   flow:
     at: [ task-assign, board ]
     audience: [ coordinator ]
@@ -220,6 +232,7 @@ notifications:
       events: [ schedule-digest, sensor-alert, message ]
 scheduling:
   command: [ t3 ]
+  threads: {}
   alias: '[i247 scheduler · automation]'
   schedules:
     flow:
@@ -297,11 +310,6 @@ githubReadiness:
         next: Assigned reviewer records own scoped decision
 workflow:
   # Process entry precedes assignment; initial remains the per-task default stage.
-  entry:
-    roles: [ supervisor ]
-    method: Owner delegates scope to supervisor; supervisor creates tasks with
-      task-new; coordinator picks ready tasks from board.
-    startsWith: { feature: implementation }
   initial: implementation
   stages:
     implementation:

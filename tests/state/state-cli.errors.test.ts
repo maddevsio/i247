@@ -18,8 +18,8 @@ function operator() {
   return { ...s, invoke };
 }
 
-it('refuses missing configuration, mismatched identity, unsupported commands and incomplete destructive arguments', () => {
-  const s = operator(), before = readFileSync(join(s.store.directory, 'state.json'), 'utf8');
+it.each([
+  ['refuses missing configuration, mismatched identity, unsupported commands and incomplete destructive arguments', (s: ReturnType<typeof operator>) => {
   expect(() => runStateCli(cliInput(['state', 'status'], () => {}))).toThrow('requires --config');
   expect(() => s.invoke('status', ['--project', 'foreign'], false)).toThrow('identity mismatch');
   expect(() => s.invoke('unsupported')).toThrow('Unknown state');
@@ -30,11 +30,8 @@ it('refuses missing configuration, mismatched identity, unsupported commands and
   expect(() => s.invoke('relocate')).toThrow('ancestor');
   expect(() => s.invoke('restore', ['--apply'])).toThrow('snapshot-directory');
   expect(() => s.invoke('export')).toThrow('external file');
-  expect(readFileSync(join(s.store.directory, 'state.json'), 'utf8')).toBe(before);
-});
-
-it('renders normal text status and requires the operational actor before any mutation', () => {
-  const s = operator(), before = readFileSync(join(s.store.directory, 'state.json'), 'utf8');
+  }],
+  ['renders normal text status and requires the operational actor before any mutation', (s: ReturnType<typeof operator>) => {
   let text = '';
   runStateCli(cliInput(['state', 'status', '--config', s.file], value => { text += value; }));
   expect(JSON.parse(text).valid).toBe(true);
@@ -42,6 +39,17 @@ it('renders normal text status and requires the operational actor before any mut
     const request = cliInput(['state', 'bind', '--config', s.file, '--key', 'audience', '--value', 'actual', '--text', 'Observed source', ...flags], () => {});
     expect(() => runStateCli(request)).toThrow();
   }
+  }],
+  ['rejects malformed receipt transport and receipt fields on other operations without changing state', (s: ReturnType<typeof operator>) => {
+  const bind = ['--key', 'audience', '--value', 'actual-thread', '--text', 'Observed host receipt'];
+  expect(() => s.invoke('bind', [...bind, '--placement', '{invalid'])).toThrow('Invalid placement receipt JSON');
+  expect(() => s.invoke('bind', [...bind, '--placement', JSON.stringify({ kind: 'delegate', role: 'implementer' })])).toThrow('Invalid placement receipt');
+  expect(() => s.invoke('status', ['--placement', '{}'], false)).toThrow('only by state bind');
+  expect(() => s.invoke('bind', [...bind, '--placement', '{}'], false)).toThrow('Forbidden');
+  }],
+] as const)('%s; preserves the state file', (_name, check) => {
+  const s = operator(), before = readFileSync(join(s.store.directory, 'state.json'), 'utf8');
+  check(s);
   expect(readFileSync(join(s.store.directory, 'state.json'), 'utf8')).toBe(before);
 });
 

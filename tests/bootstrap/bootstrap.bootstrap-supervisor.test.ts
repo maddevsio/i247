@@ -1,3 +1,4 @@
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { supervisorGuidance } from '../../src/config/supervisor-guidance.js';
@@ -11,8 +12,7 @@ it('routes coordinator blocking questions to the configured supervisor in JSON a
   const config = configuration();
   config.supervisor = { threadId: ' supervisor-role-thread ' };
   config.deliveryAuthority!.threadId = 'different-product-owner';
-  config.roles.dispatcher = config.roles.coordinator;
-  config.topology.coordinator = 'dispatcher';
+  renameRoles(config, { coordinator: 'dispatcher' });
   const parsed = parseConfig(config);
   expect(parsed.supervisor).toEqual({ threadId: 'supervisor-role-thread' });
   const source = startupContext(parsed, 'dispatcher', 'example');

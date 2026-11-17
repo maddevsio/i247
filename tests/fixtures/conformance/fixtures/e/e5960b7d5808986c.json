@@ -1,0 +1,47 @@
+{
+  "config.json": {
+    "version": 1,
+    "profiles": {
+      "default": {
+        "provider": "claude",
+        "model": "fixture",
+        "effort": "medium"
+      }
+    },
+    "roles": {
+      "coordinator": {
+        "profile": "default",
+        "permissions": [
+          "github.update",
+          "config.operational",
+          "task.create",
+          "task.edit",
+          "finding.write",
+          "task.triage"
+        ]
+      }
+    },
+    "topology": {
+      "actors": {
+        "coordinator": {
+          "placement": "standalone"
+        }
+      },
+      "coordinator": "coordinator",
+      "entrypoint": "coordinator"
+    },
+    "root": ".",
+    "context": {},
+    "tasks": {
+      "stall": {}
+    },
+    "scheduling": {
+      "command": [
+        "t3"
+      ],
+      "schedules": {}
+    },
+    "id": "example",
+    "policy": {}
+  }
+}

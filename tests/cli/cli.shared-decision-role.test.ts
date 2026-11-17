@@ -9,6 +9,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 function auditorFixture() {
   const settings = configured();
   verbState.f.config.roles.auditor = { ...verbState.f.config.roles.reviewer };
+  verbState.f.config.topology.actors = { ...verbState.f.config.topology.actors, auditor: { ...verbState.f.config.topology.actors.reviewer } };
   for (const policy of Object.values(settings.decisions!)) policy.roles = ['auditor'];
   return settings;
 }

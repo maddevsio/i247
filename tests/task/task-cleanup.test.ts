@@ -10,7 +10,7 @@ import { runCli } from '../../src/cli/cli.js';
 import { githubFixture } from '../fixtures/github-fixture.js';
 import { actors, candidateSha, fixtureConfigFile } from '../fixtures/fixture.js';
 
-const fixtureFile = fixtureConfigFile();
+const fixtureFile = fixtureConfigFile({ taskStartReceipt: true });
 afterAll(fixtureFile.remove);
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));

@@ -3,9 +3,21 @@ import { validateWorkflow } from './workflow-validation.js';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';
 import type { FactoryConfig } from './config.js';
-import { configProblem } from './config-diagnostics.js';
+import { ConfigValidationError, configProblem } from './config-diagnostics.js';
+import { validateExecutionTopology } from './execution-topology/validate.js';
+import type { ExecutionTopologyConfig } from './execution-topology/schema.js';
 
 type Project = FactoryConfig;
+
+/** Validate the single canonical actor graph and its explicit selectors. */
+export function resolveExecutionTopology(roles: Record<string, unknown>, topology: ExecutionTopologyConfig) {
+  const result = validateExecutionTopology({ configuredRoles: Object.keys(roles), ...topology });
+  if (!result.valid) throw new ConfigValidationError(result.diagnostics.map(row => ({
+    path: `topology.${row.path}`, problem: row.problem, expected: row.correction,
+    example: 'Correct the referenced role placement or selection',
+  })));
+  return { ...result.graph };
+}
 
 function reference<T>(items: Record<string, T>, key: string, label: string, path: string): T {
   if (!Object.hasOwn(items, key)) configProblem(path, `Unknown ${label}: ${key}`, `A configured ${label}`, Object.keys(items)[0]);

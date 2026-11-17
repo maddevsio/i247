@@ -62,7 +62,22 @@ roles:
       - github.decision
       - acceptance.record
 topology:
+  actors:
+    supervisor:
+      placement: standalone
+    coordinator:
+      placement: standalone
+    implementer:
+      placement: delegate
+      parent: coordinator
+    reviewer:
+      placement: delegate
+      parent: coordinator
+    acceptor:
+      placement: delegate
+      parent: coordinator
   coordinator: coordinator
+  entrypoint: supervisor
 id: alpha
 root: ..
 context:
