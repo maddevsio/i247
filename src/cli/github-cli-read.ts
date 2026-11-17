@@ -35,7 +35,7 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
 }
 
 export function showGithubPr(context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
-  const { config, settings } = context;
+  const { settings } = context;
 
   const facts = observePr(settings, Number(selector));
   const status = prStatus(settings, facts, observeCi(settings, facts));
