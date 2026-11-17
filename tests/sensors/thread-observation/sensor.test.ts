@@ -36,6 +36,7 @@ function installation() {
       binding: { threadId: 'pin-thread', provenance: 'config-pin', mismatch: true, liveness: 'unknown' },
       observation: { context: { usedTokens: null }, queue: { visibleQueuedCount: null,
         runtime: { pendingRuntimeRequests: 9, execution: 'runtime-request-wait-unclassified', observedAt: '2030-01-01T12:00:00.000Z' } } } });
+    if (!('brief' in data) || typeof data.brief !== 'string') throw new Error('Expected the owning observation brief');
     expect(data.brief).toContain('planner/planner (config-pin)');
     expect(data.brief).toContain('Queue visible=unknown');
     expect(report.sensors[0].actNow).toBeNull();
