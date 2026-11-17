@@ -1,16 +1,13 @@
 import { expect, it } from 'vitest';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
 import { scheduleInventory, type ScheduleObservation } from '../../src/schedules/schedule-inventory.js';
+import { schedulePair } from '../fixtures/schedule-fixture.js';
 
 it('projects both backends from the canonical graph and actual core without creating or exposing host tasks', () => {
   const s = initializedInstallation(), core = s.store.read()!;
   core.recovery.hold = false; core.configuration.desired = 'revision-1';
   s.config.context.entry = 'AGENTS.md';
-  const common = { owner: 'supervisor', audience: ['coordinator'], timing: { kind: 'interval', intervalSeconds: 60 } };
-  const declarations = {
-    wakeup: { ...common, backend: 't3', contents: { kind: 'context', reference: 'entry' } },
-    digest: { ...common, backend: 'i247', contents: { kind: 'sensors', sensors: ['capacity'], condition: 'threshold' } },
-  };
+  const declarations = schedulePair('supervisor', ['coordinator'], 'threshold');
   const receipt: ScheduleObservation & { webhookUrl: string } = { installationId: core.installation.id, scheduleId: 'wakeup',
     backend: 't3', schedulerId: 'actual-task', source: 'Controlled host readback', observedAt: '2026-11-17T17:00:00Z', availability: 'observed',
     enabled: true, nextRunAt: null, ownerSession: null, recipients: {}, acceptedRevision: null, timing: null, contents: null, webhookUrl: 'private' };

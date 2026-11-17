@@ -6,6 +6,7 @@ import { configuration } from '../fixtures/config-fixture.js';
 import { resolveScheduleDeclarations } from '../../src/config/config-validation.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { ConfigValidationError } from '../../src/config/config-diagnostics.js';
+import { schedulePair } from '../fixtures/schedule-fixture.js';
 
 
 it.each([
@@ -58,11 +59,7 @@ it('resolves schedule ownership and audience through renamed canonical actors wi
   renameRoles(config, { supervisor: 'observer', coordinator: 'planner' });
   config.context.entry = 'AGENTS.md';
   const before = structuredClone(config);
-  const common = { owner: 'observer', audience: ['planner'], timing: { kind: 'interval', intervalSeconds: 60 } };
-  const declarations = {
-    wakeup: { ...common, backend: 't3', contents: { kind: 'context', reference: 'entry' } },
-    digest: { ...common, backend: 'i247', contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } },
-  };
+  const declarations = schedulePair('observer', ['planner'], 'changed');
   expect(resolveScheduleDeclarations(config, declarations)).toMatchObject({ wakeup: { owner: 'observer', audience: ['planner'] }, digest: { backend: 'i247' } });
   expect(config).toEqual(before);
 });

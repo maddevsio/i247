@@ -32,6 +32,16 @@ function observeGraph() {
     ? JSON.stringify({ thread: { threadId: args[2], runCount: 0, archived: false } }) : original(cmd, args, cwd));
 }
 
+function withBoundGraph(action: (fixture: ReturnType<typeof startupFixture>) => void) {
+  observeGraph();
+  withStartupFixture(fixture => {
+    graph(fixture);
+    registerBinding(fixture.config, 'observer', 'observer-thread', 'Host receipt');
+    registerBinding(fixture.config, 'planner', 'planner-thread', 'Host receipt');
+    action(fixture);
+  });
+}
+
 function withObservedGraph(response: string | undefined, action: (fixture: ReturnType<typeof startupFixture>) => void) {
   ready();
   withStartupFixture(fixture => {
@@ -196,11 +206,7 @@ it('preserves initialized-state admission, recovery hold and explicit STOP befor
 });
 
 it('continues from the canonical standalone graph to existing scheduler receipts', () => {
-  observeGraph();
-  withStartupFixture(fixture => {
-    graph(fixture);
-    registerBinding(fixture.config, 'observer', 'observer-thread', 'Host receipt');
-    registerBinding(fixture.config, 'planner', 'planner-thread', 'Host receipt');
+  withBoundGraph(fixture => {
     fixture.config.scheduling = { command: ['t3'], alias: 'target', threads: {}, schedules: {
       flow: scheduleDeclarationSchema.parse({ backend: 'i247', owner: fixture.config.topology.coordinator,
         timing: { kind: 'interval', intervalSeconds: 300 }, audience: ['planner'], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } }),
@@ -216,11 +222,7 @@ it('continues from the canonical standalone graph to existing scheduler receipts
 
 
 it('does not report declared T3 wakeups as installed timers without actual observations', () => {
-  observeGraph();
-  withStartupFixture(fixture => {
-    graph(fixture);
-    registerBinding(fixture.config, 'observer', 'observer-thread', 'Host receipt');
-    registerBinding(fixture.config, 'planner', 'planner-thread', 'Host receipt');
+  withBoundGraph(fixture => {
     fixture.config.scheduling = { command: ['t3'], alias: 'target', threads: {}, schedules: {
       wakeup: scheduleDeclarationSchema.parse({ backend: 't3', owner: 'planner', audience: ['observer'],
         timing: { kind: 'interval', intervalSeconds: 60 }, contents: { kind: 'prompt', prompt: 'Observe approved work.' } }),

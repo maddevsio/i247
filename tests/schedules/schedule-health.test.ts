@@ -43,8 +43,6 @@ it.each(['t3', 'i247'] as const)('uses the same desired/observed health projecti
   }
   expect(scheduleHealth(s.project([]), now)).toMatchObject({ healthy: false, schedules: [{ status: 'missing' }] });
   expect(scheduleHealth(s.project([s.observation, { ...s.observation, schedulerId: 'duplicate' }]), now).schedules[0].status).toBe('duplicate');
-  delete s.bindings.coordinator;
-  expect(scheduleHealth(s.project(), now).schedules[0].status).toBe('unknown');
 });
 
 it('preserves STOP and explicit one-shot obligations without reviving completed obligations', () => {
@@ -61,15 +59,21 @@ it('preserves STOP and explicit one-shot obligations without reviving completed 
   expect(scheduleHealth(s.project([{ ...outstanding, enabled: false }]), now)).toMatchObject({ healthy: true, schedules: [{ status: 'completed' }] });
 });
 
-it('does not call missing, foreign, disabled-without-observation or unknown-clock facts healthy', () => {
+it('does not call missing, foreign or disabled-without-observation facts healthy', () => {
   const s = scenario('i247');
   s.declaration.enabled = false;
   expect(scheduleHealth(s.project(), now).schedules[0].status).toBe('pending');
   expect(scheduleHealth(s.project([{ ...s.observation, enabled: false }]), now).schedules[0].status).toBe('disabled');
   expect(scheduleHealth(s.project([{ ...s.observation, installationId: 'foreign' }]), now).healthy).toBe(false);
-  expect(scheduleHealth(s.project(), NaN).healthy).toBe(false);
-  s.core.recovery.hold = true;
-  expect(scheduleHealth(s.project(), now).schedules[0].status).toBe('unknown');
+});
+
+it.each([
+  ['unresolved-recipient', 't3'], ['unresolved-recipient', 'i247'], ['recovery-hold', 'i247'], ['unknown-clock', 'i247'],
+] as const)('keeps %s unknown for %s through the owning health projection', (reason, backend) => {
+  const s = scenario(backend);
+  if (reason === 'unresolved-recipient') delete s.bindings.coordinator;
+  if (reason === 'recovery-hold') s.core.recovery.hold = true;
+  expect(scheduleHealth(s.project(), reason === 'unknown-clock' ? NaN : now)).toMatchObject({ healthy: false, schedules: [{ status: 'unknown' }] });
 });
 
 

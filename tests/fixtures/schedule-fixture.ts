@@ -2,7 +2,24 @@ import { writeFileSync } from 'node:fs';
 import { configuration } from './config-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
-import { schedulingSchema } from '../../src/config/schedule-config.js';
+import { scheduleDeclarationSchema, schedulingSchema } from '../../src/config/schedule-config.js';
+import { initializedInstallation } from './configuration/state-installation.js';
+import type { CoreState } from '../../src/config/state/state-schema.js';
+
+/** Shared initialized scheduler boundary; pending obligations remain real core records. */
+export function scheduleInstallation(pending: CoreState['pending'] = []) {
+  const s = initializedInstallation();
+  s.store.update((state, save) => { state!.recovery.hold = false; state!.pending = pending; save(state!); });
+  return s;
+}
+
+export function schedulePair(owner: string, audience: string[], condition: 'changed' | 'threshold') {
+  const common = { owner, audience, timing: { kind: 'interval', intervalSeconds: 60 } };
+  return {
+    wakeup: scheduleDeclarationSchema.parse({ ...common, backend: 't3', contents: { kind: 'context', reference: 'entry' } }),
+    digest: scheduleDeclarationSchema.parse({ ...common, backend: 'i247', contents: { kind: 'sensors', sensors: ['capacity'], condition } }),
+  };
+}
 
 export function scheduleFixture(condition = 'threshold') {
   const directory = temporaryDirectory('schedule-');

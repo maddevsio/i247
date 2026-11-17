@@ -1,5 +1,5 @@
 import { expect, it, vi, onTestFinished } from 'vitest';
-import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
+import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
@@ -8,14 +8,13 @@ import type { ScheduleObservation } from '../../src/config/state/state-schema.js
 
 const at = '2026-11-17T17:00:00Z', now = Date.parse(at);
 function scenario(backend: 't3' | 'i247' = 't3') {
-  const s = initializedInstallation();
+  const s = scheduleInstallation();
   s.config.scheduling = schedulingSchema.parse({ command: ['t3'], schedules: {
     wake: { backend, owner: 'coordinator', audience: ['supervisor'], timing: { kind: 'interval', intervalSeconds: 60 },
       contents: backend === 't3' ? { kind: 'prompt', prompt: 'Read actual current status.' }
         : { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } },
   } });
   for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-thread`, 'Controlled actual thread receipt');
-  s.store.update((state, save) => { state!.recovery.hold = false; save(state!); });
   const receipt: ScheduleObservation = { installationId: s.store.read()!.installation.id, scheduleId: 'wake', backend,
     schedulerId: backend === 't3' ? 'actual-host-task' : '112233', source: 'Controlled backend readback', observedAt: at,
     availability: 'observed', enabled: true, nextRunAt: '2026-11-17T17:01:00Z', ownerSession: 'coordinator-thread',
