@@ -10,15 +10,22 @@ import { compactDigest } from '../../../src/notifications/compact-digest.js';
 import { threadObservationForAudience } from '../../../src/sensors/thread-observation/sensor.js';
 import { observationSubjects } from '../../../src/sensors/thread-observation/subjects.js';
 
+function registerInstance(setup: ReturnType<typeof stateInstallation>, role: string, threadId: string, task: string,
+  parentRole: string, [parentSource, source]: [string, string]) {
+  setup.store.initialize();
+  registerBinding(setup.config, parentRole, 'parent-thread', parentSource);
+  const key = sessionBindingKey(role, threadId, task);
+  registerBinding(setup.config, key, threadId, source, {
+    kind: 'delegate', role, parentRole, parentThreadId: 'parent-thread', task,
+  });
+  return key;
+}
+
 it('acquires actual task-instance metadata through configured executable, graph audience and digest', async () => {
   const setup = stateInstallation(); renameRoles(setup.config, { coordinator: 'planner', supervisor: 'observer' });
   setup.config.topology.actors = { ...setup.config.topology.actors, planner: { placement: 'delegate', parent: 'observer' } };
-  setup.store.initialize();
-  registerBinding(setup.config, 'observer', 'parent-thread', 'controlled host receipt');
-  const key = sessionBindingKey('planner', 'child-thread', 'task-751');
-  registerBinding(setup.config, key, 'child-thread', 'controlled delegate receipt', {
-    kind: 'delegate', role: 'planner', parentRole: 'observer', parentThreadId: 'parent-thread', task: 'task-751',
-  });
+  const key = registerInstance(setup, 'planner', 'child-thread', 'task-751', 'observer',
+    ['controlled host receipt', 'controlled delegate receipt']);
   const executable = join(setup.temp.path, 'metadata.cjs');
   writeFileSync(executable, `const a=process.argv.slice(2);
 if(a[0]!=='thread'||a[1]!=='show'||a[3]!=='--messages'||a[4]!=='0'||a[5]!=='--json')process.exit(2);
@@ -62,11 +69,7 @@ it('reports missing or unreadable task-instance receipts without using global wo
 
 it('selects opt-in worker task instances and shows actionable observations only to their actual parent', async () => {
   const setup = stateInstallation(); renameRoles(setup.config, { coordinator: 'planner', supervisor: 'observer', implementer: 'builder' });
-  setup.store.initialize();
-  registerBinding(setup.config, 'planner', 'parent-thread', 'host receipt');
-  const key = sessionBindingKey('builder', 'worker-thread', 'task-42');
-  registerBinding(setup.config, key, 'worker-thread', 'host task receipt', {
-    kind: 'delegate', role: 'builder', parentRole: 'planner', parentThreadId: 'parent-thread', task: 'task-42' });
+  const key = registerInstance(setup, 'builder', 'worker-thread', 'task-42', 'planner', ['host receipt', 'host task receipt']);
   const cli = join(setup.temp.path, 'worker.cjs');
   writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'waiting',
 pendingRequestCount:1,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`);

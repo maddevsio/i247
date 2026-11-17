@@ -18,12 +18,17 @@ function installation() {
   return setup;
 }
 
+function registeredInstallation(threadId: string, source: string) {
+  const setup = installation(); setup.store.initialize();
+  setup.store.update((state, save) => {
+    state!.bindings.planner = { threadId, status: 'registered', source, observedAt: '2030-01-01T12:00:00Z' };
+    save(state!);
+  });
+  return setup;
+}
+
   it('reads pin over runtime binding through sense and preserves state plus unknown capabilities', async () => {
-    const setup = installation(); setup.store.initialize();
-    setup.store.update((state, save) => {
-      state!.bindings.planner = { threadId: 'registered-thread', status: 'registered',
-        source: 'controlled host receipt', observedAt: '2030-01-01T12:00:00Z' }; save(state!);
-    });
+    const setup = registeredInstallation('registered-thread', 'controlled host receipt');
     setup.config.scheduling!.threads.planner = 'pin-thread';
     const original = setup.store.read();
     vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
@@ -76,26 +81,18 @@ function installation() {
       .toContain('unknown; observation brief unavailable');
   });
   it('uses runtime binding without creating bindings or state', () => {
-    const setup = installation(); setup.store.initialize();
-    setup.store.update((state, save) => {
-      state!.bindings.planner = { threadId: 'runtime-thread', status: 'registered',
-        source: 'host receipt', observedAt: '2030-01-01T12:00:00Z' }; save(state!);
-    });
+    const setup = registeredInstallation('runtime-thread', 'host receipt');
     vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: { ...snapshot().runtime!.thread, threadId: 'runtime-thread' } }));
     expect(telemetrySensors['thread-observation'].read(setup.config, setup.config.id)).toMatchObject({
       binding: { provenance: 'runtime-registered', mismatch: false }, observation: { acquisition: 'thread-metadata-only' } });
   });
   it.each(['unconfigured', 'disabled', 'empty-audience', 'missing-binding', 'missing-command'])(
     'does not execute or register for %s', condition => {
-      const setup = installation();
+      const setup = condition === 'missing-command' ? registeredInstallation('pin-thread', 'host receipt') : installation();
       if (condition === 'unconfigured') delete setup.config.sensors;
       if (condition === 'disabled') setup.config.sensors!['thread-observation'].enabled = false;
       if (condition === 'empty-audience') setup.config.sensors!['thread-observation'].audience = [];
       if (condition === 'missing-command') {
-        setup.store.initialize();
-        setup.store.update((state, save) => {
-          state!.bindings.planner = { threadId: 'pin-thread', status: 'registered', source: 'host receipt', observedAt: '2030-01-01T12:00:00Z' }; save(state!);
-        });
         delete setup.config.scheduling;
       }
       expect(JSON.stringify(telemetrySensors['thread-observation'].read(setup.config, setup.config.id))).toContain('unknown');
