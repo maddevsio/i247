@@ -110,3 +110,24 @@ it.each(['t3', 'i247'] as const)('distinguishes verified retirement from active 
   expect(scheduleHealth(s.project([retired, { ...retired, schedulerId: 'earlier-retirement', observedAt: '2026-11-17T16:59:59Z' }]), now).schedules[0].status).toBe('pending');
   expect(s.core).toEqual(before);
 });
+
+it.each(['t3', 'i247'] as const)('keeps a rescheduled %s one-shot unconfirmed without discarding its completed history', backend => {
+  const s = scenario(backend);
+  const previousTiming = { kind: 'once' as const, at: '2026-11-17T16:00:00Z' };
+  s.declaration.timing = { kind: 'once', at: '2026-11-18T16:00:00Z' };
+  s.core.pending = [{ id: 'external-loan', source: 'Actual loan receipt', obligation: 'Return outstanding capacity' }];
+  const previous: ScheduleObservation = { ...s.observation, enabled: false, timing: previousTiming,
+    contents: backend === 't3' ? { kind: 'prompt', prompt: 'Previous reminder.' }
+      : { kind: 'sensors', sensors: ['flow'], condition: 'threshold' },
+    completedAt: previousTiming.at, lastAttempt: { at: previousTiming.at, result: 'success' },
+    acceptedRevision: 'previous-revision', ownerSession: 'previous-owner', recipients: { coordinator: 'previous-recipient' } };
+  delete s.bindings.supervisor; delete s.bindings.coordinator;
+  const before = structuredClone(s.core);
+  expect(scheduleHealth(s.project([previous]), now)).toMatchObject({ healthy: false,
+    schedules: [{ expected: 'enabled', status: 'unknown', observations: [previous] }] });
+  // The same occurrence stays discharged after config/session replacement; it must not run again.
+  s.declaration.timing = previousTiming;
+  expect(scheduleHealth(s.project([previous]), now)).toMatchObject({ healthy: true,
+    schedules: [{ expected: 'completed', status: 'completed', observations: [previous] }] });
+  expect(s.core).toEqual(before);
+});

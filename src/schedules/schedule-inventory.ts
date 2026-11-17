@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { ScheduleDeclaration } from '../config/schedule-config.js';
 import { resolveScheduleDeclarations } from '../config/config-validation.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -26,7 +27,7 @@ export function scheduleInventory(config: Config, declarations: unknown, context
     schedules: Object.entries(desired).map(([id, entry]) => {
       const observations = core ? context.observations.filter(value => value.installationId === core.installation.id
         && value.scheduleId === id && value.backend === entry.backend) : [];
-      const completed = entry.timing.kind === 'once' && observations.some(value => completedOnce(value, core!));
+      const completed = entry.timing.kind === 'once' && observations.some(value => isDeepStrictEqual(value.timing, entry.timing) && completedOnce(value, core!));
       const mandatory = entry.timing.kind === 'once' && observations.some(value => value.obligationId
         && core!.pending.some(pending => pending.id === value.obligationId));
       const expected: 'unknown' | 'completed' | 'disabled' | 'stopped' | 'enabled' = !core || core.lifecycle !== 'initialized' || core.recovery.hold ? 'unknown'
