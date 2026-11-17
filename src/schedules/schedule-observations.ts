@@ -16,12 +16,11 @@ export function bindScheduleObservation(config: FactoryConfig, actor: Actor, inp
   const receipt = scheduleObservationSchema.parse(input);
   const desired = config.scheduling?.schedules[receipt.scheduleId];
   if (!desired || desired.backend !== receipt.backend) throw new VerbRefusal('Schedule receipt must name a configured schedule and its backend');
-  const retirementOnly = ![desired.owner, config.topology.coordinator].includes(actor.role);
-  if (retirementOnly && !config.roles[actor.role].permissions.includes('supervision.read')) throw new VerbRefusal('Only the schedule owner or configured coordinator may bind its observed receipt');
+  if (![desired.owner, config.topology.coordinator].includes(actor.role)) throw new VerbRefusal('Only the schedule owner or configured coordinator may bind its observed receipt');
   const caller = resolveBinding(config, actor.role);
   if (caller.threadId !== actor.sessionId || caller.stateStatus !== 'available' || caller.mismatch) throw new VerbRefusal('Observe/register the current caller session before binding scheduler receipts; routing grants no authority');
   if (Date.parse(receipt.observedAt) > now) throw new VerbRefusal('Future scheduler observation refused; establish the actual observation clock');
-  return saveObservation(config, receipt, retirementOnly);
+  return saveObservation(config, receipt);
 }
 
 function verifyProcess(receipt: ScheduleObservation) {
@@ -33,31 +32,19 @@ function verifyProcess(receipt: ScheduleObservation) {
   }
 }
 
-function saveObservation(config: FactoryConfig, receipt: ScheduleObservation, retirementOnly: boolean) {
+function saveObservation(config: FactoryConfig, receipt: ScheduleObservation) {
   return coreStore(config).update((state, save) => {
     if (!state || state.lifecycle !== 'initialized') throw new VerbRefusal('Initialize or restore installation state before binding a scheduler receipt');
     if (receipt.installationId !== state.installation.id) throw new VerbRefusal('Foreign installation scheduler receipt refused');
     if (receipt.backend === 'i247') verifyProcess(receipt);
     const key = JSON.stringify([receipt.backend, receipt.scheduleId, receipt.schedulerId]);
     const previous = state.schedules?.[key];
-    if (retirementOnly) verifyRetirement(receipt, previous);
     if (previous && Date.parse(previous.observedAt) > Date.parse(receipt.observedAt)) throw new VerbRefusal('Older scheduler observation refused; preserve the latest actual receipt');
     if (previous && isDeepStrictEqual(previous, receipt)) return { changed: false, receipt: previous };
     state.schedules = { ...state.schedules, [key]: receipt };
     save(state);
     return { changed: true, receipt };
   });
-}
-
-/** Supervisory retirement changes only observed shutdown facts for an existing, verifiably absent process. */
-function verifyRetirement(receipt: ScheduleObservation, previous: ScheduleObservation | undefined) {
-  if (!previous || receipt.backend !== 'i247' || !isDeepStrictEqual(receipt, { ...previous,
-    observedAt: receipt.observedAt, source: receipt.source, availability: 'observed', enabled: false, nextRunAt: null })) {
-    throw new VerbRefusal('Supervisory retirement requires an existing i247 receipt with unchanged identity, bindings, contents and obligations; only disabled observed shutdown facts may change');
-  }
-  try { process.kill(Number(receipt.schedulerId), 0); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ESRCH') return; }
-  throw new VerbRefusal('Supervisory retirement requires a verified absent process (ESRCH); live or unknown process state is refused');
 }
 
 /** Status observes the selected core; absence/corruption remains unknown, never an empty healthy installation. */
