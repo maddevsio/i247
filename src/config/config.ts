@@ -152,7 +152,7 @@ export const configSchema = z.strictObject({
     cwd: z.string().trim().min(1).describe("External observer working directory."),
     cacheFile: z.string().trim().min(1).describe("Capacity cache file path."),
   }).optional().describe("Optional external capacity observer."),
-  profiles: dictionary(z.strictObject({ provider: text.describe("Configured provider identifier."), model: text.describe("Exact configured model identifier."), effort: z.string().trim().min(1).describe("Explicit reasoning effort."), options: z.record(z.string(), z.unknown()).optional().describe("Provider options passed through unchanged.") }))
+  profiles: dictionary(z.strictObject({ provider: text.describe("Configured provider identifier."), model: text.describe("Exact configured model identifier."), effort: z.string().trim().min(1).optional().describe("Optional explicit reasoning effort."), options: z.record(z.string(), z.unknown()).optional().describe("Provider options passed through unchanged.") }))
     .refine(nonempty, 'At least one profile is required').describe("Provider/model/effort definitions, keyed by profile ID."),
   roles: dictionary(z.strictObject({
     profile: identifier.describe("Configured profile ID."),
@@ -165,7 +165,7 @@ export const configSchema = z.strictObject({
       section: z.string().trim().min(1).max(120).optional().describe("Section to read within the file."),
       why: z.string().trim().min(1).max(200).describe("Short reason this role should read the file or section."),
     })).max(32).optional().describe("Additional context in explicit reading order; shared project context comes first."),
-    candidates: z.array(z.strictObject({ provider: z.enum(['codex', 'claude', 'opencode', 'kimi']).describe("Configured provider identifier."), model: z.string().trim().min(1).describe("Exact configured model identifier."), effort: text.optional().describe("Optional reasoning effort.") })).min(1).max(32).optional().describe("Ordered provider/model candidates selected by observed quota."),
+    candidates: z.array(identifier).min(1).max(32).optional().describe("Ordered configured profile IDs selected by observed quota."),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),
   topology: executionTopologySchema,
