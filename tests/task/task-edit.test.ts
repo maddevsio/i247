@@ -50,7 +50,8 @@ it('dry runs validate references without writes and print the entire resulting b
 });
 
 
-it('rejects malformed selectors, identities and headers before any write', () => {
+it('rejects malformed selectors, identities and headers before any write', async () => {
+  const { runTaskEdit } = await import('../../src/task/task-edit.js');
   const s = editing();
   for (const flag of ['config', 'role', 'session', 'issue']) {
     const at = s.args.indexOf(`--${flag}`);
@@ -64,6 +65,7 @@ it('rejects malformed selectors, identities and headers before any write', () =>
     files.writeFileSync(s.input, source);
     expect(() => s.run()).toThrow();
   }
+  expect(() => runTaskEdit({ config: s.path, project: 'foreign', role: 'coordinator', session: 'root', issue: '8', 'input-file': s.input, state: 'auto' }, ['task-edit'], () => {})).toThrow('repository');
   delete s.f.config.githubReadiness;
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('repository');

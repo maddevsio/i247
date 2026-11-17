@@ -1,11 +1,13 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { stoppedInstallation } from '../fixtures/configuration/state-installation.js';
 import { relocateState } from '../../src/state/state-relocation.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { acquireLock } from '../../src/platform/node-lock.js';
+
+vi.mock('node:fs', { spy: true });
 
 function stopped() {
   const s = stoppedInstallation();
@@ -49,4 +51,62 @@ it('moves schema-owned subdirectories through the same stopped migration without
   relocateState(s.file, s.target, true, 'move:consumer', [area]);
   expect(readFileSync(join(s.target, 'owned', 'record.json'), 'utf8')).toBe('{"value":"retain"}');
   expect(readFileSync(join(`${s.store.directory}.snapshot`, 'owned', 'record.json'), 'utf8')).toBe('{"value":"retain"}');
+});
+
+it('resumes a copied state after interrupted config cutover and verifies snapshot provenance', async () => {
+  const s = stopped(), actual = await vi.importActual<typeof import('node:fs')>('node:fs');
+  let fail = true;
+  vi.mocked(renameSync).mockImplementation((source, target) => {
+    if (String(target) === s.file && fail) { fail = false; throw new Error('cutover interrupted'); }
+    return actual.renameSync(source, target);
+  });
+  onTestFinished(() => { vi.mocked(renameSync).mockImplementation(actual.renameSync); });
+  expect(() => relocateState(s.file, s.target, true, 'move:consumer')).toThrow('cutover interrupted');
+  const snapshot = join(`${s.store.directory}.snapshot`, 'state.json'), original = readFileSync(snapshot, 'utf8');
+  expect(readTrackedConfig(s.file).state.directory).toBe(s.store.directory);
+  const foreign = JSON.parse(original); foreign.relocation.to = '/different'; writeFileSync(snapshot, JSON.stringify(foreign));
+  expect(() => relocateState(s.file, s.target, true, 'move:consumer')).toThrow('provenance mismatch');
+  writeFileSync(snapshot, original);
+  expect(relocateState(s.file, s.target, true, 'move:consumer').applied).toBe(true);
+  expect(coreStore(readTrackedConfig(s.file)).read()?.stop).toEqual({ active: true, source: 'OWNER STOP' });
+});
+
+it('resumes an interrupted copy only for its recorded target and preserves conflicting originals', async () => {
+  const s = stopped(), actual = await vi.importActual<typeof import('node:fs')>('node:fs');
+  vi.mocked(copyFileSync).mockImplementationOnce(() => { throw new Error('copy interrupted'); });
+  expect(() => relocateState(s.file, s.target, true, 'move:consumer')).toThrow('copy interrupted');
+  expect(() => relocateState(s.file, s.target + '-other', true, 'move:consumer')).toThrow('Another relocation');
+  const source = join(s.store.directory, 'state.json'), original = readFileSync(source, 'utf8');
+  const wrongConfig = JSON.parse(original); wrongConfig.relocation.config = '/different'; writeFileSync(source, JSON.stringify(wrongConfig));
+  expect(() => relocateState(s.file, s.target, true, 'move:consumer')).toThrow('Another relocation'); writeFileSync(source, original);
+  mkdirSync(`${s.store.directory}.snapshot`, { mode: 0o700 });
+  expect(() => relocateState(s.file, s.target, true, 'move:consumer')).toThrow('snapshot already exists'); rmSync(`${s.store.directory}.snapshot`, { recursive: true });
+  writeFileSync(join(s.store.directory, 'unknown'), 'preserve');
+  expect(() => relocateState(s.file, s.target, true, 'move:consumer')).toThrow('valid inventory'); rmSync(join(s.store.directory, 'unknown'));
+  const target = join(s.target, 'state.json'); writeFileSync(target, original + ' ');
+  expect(() => relocateState(s.file, s.target, true, 'move:consumer')).toThrow('differing data');
+  expect(readFileSync(source, 'utf8')).toBe(original); expect(readFileSync(target, 'utf8')).toBe(original + ' ');
+  writeFileSync(target, original);
+  expect(relocateState(s.file, s.target, true, 'move:consumer').applied).toBe(true);
+  expect(actual.existsSync(`${s.store.directory}.snapshot`)).toBe(true);
+});
+
+it('refuses a disappearing source instead of adopting an existing destination', async () => {
+  const s = stopped(), actual = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const source = join(s.store.directory, 'state.json');
+  const existing = JSON.parse(actual.readFileSync(source, 'utf8'));
+  existing.relocation = { from: s.store.directory, to: s.target, config: s.file };
+  actual.mkdirSync(s.target, { mode: 0o700 });
+  const destination = join(s.target, 'state.json'), before = JSON.stringify(existing);
+  actual.writeFileSync(destination, before, { mode: 0o600 });
+  let removed = false;
+  vi.mocked(existsSync).mockImplementation(path => {
+    const exists = actual.existsSync(path);
+    if (String(path) === source && !removed) { removed = true; actual.rmSync(source); }
+    return exists;
+  });
+  onTestFinished(() => { vi.mocked(existsSync).mockImplementation(actual.existsSync); });
+  expect(() => relocateState(s.file, s.target, true, 'move:consumer')).toThrow('State disappeared');
+  expect(readTrackedConfig(s.file).state.directory).toBe(s.store.directory);
+  expect(actual.readFileSync(destination, 'utf8')).toBe(before);
 });

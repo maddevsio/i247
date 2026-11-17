@@ -7,7 +7,7 @@ import * as paths from 'node:path';
 import * as yaml from 'yaml';
 import * as cli from '../../src/cli/cli.js';
 import { githubExec } from '../../src/github/github-process.js';
-import { desiredScenario } from '../fixtures/operational-config-fixture.js';
+import { desiredScenario, operationalScenario } from '../fixtures/operational-config-fixture.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -100,4 +100,15 @@ it('shows the resolved batch strategy and effective cap', () => {
   const text = showDelivery({ strategy: 'batch', freshness: 'merge-result', batch: { max: 3 } });
   expect(text).toContain('delivery: batch · 3 per candidate CI');
   expect(text).not.toContain('configured batch.max');
+});
+
+it('reports adoption in text and refuses desired edits until legacy values are migrated', () => {
+  const s = setup();
+  let output = '';
+  cli.runCli(['config', 'status', '--config', s.file], text => { output = text; });
+  expect(JSON.parse(output).consumers).toEqual(expect.any(Array));
+  const legacy = operationalScenario();
+  const before = fs.readFileSync(legacy.file, 'utf8');
+  expect(() => cli.runCli(['config', 'unset', '--config', legacy.file, ...s.flags], () => {})).toThrow('Legacy immediate operational overlay');
+  expect(fs.readFileSync(legacy.file, 'utf8')).toBe(before);
 });
