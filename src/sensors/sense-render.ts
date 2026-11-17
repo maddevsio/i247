@@ -46,7 +46,7 @@ function threadDigestBrief(raw: unknown, actNow: boolean | null) {
     if (pending && pending > 0) return [`${subject.subjectRole}: ${pending} pending runtime requests`];
     return [];
   });
-  if (!attention.length && actNow !== true) return 'Thread visibility is incomplete; inspect status before intervention.\n';
+  if (!attention.length && actNow !== true) return '';
   const summary = attention.length ? attention.join('; ') : 'configured thread threshold crossed';
   return `Thread attention: ${summary}. Queue/approval state is unverified; inspect status before intervention.\n`;
 }

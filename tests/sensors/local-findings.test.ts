@@ -121,7 +121,7 @@ it('collects and renders both real sensor cases together without a thread-runtim
   const text = renderSense(report), digest = compactDigest(report);
   expect(text).toContain('thread-observation:');
   expect(text).toContain('unknown');
-  expect(digest).toContain('Thread visibility is incomplete; inspect status before intervention.');
+  expect(digest).not.toContain('Thread visibility');
   expect(digest).not.toContain('Runtime source=');
   for (const rendered of [text, digest]) {
     expect(rendered).toContain('local-findings: observed; unresolved=0 repeated=0 stale=0');
