@@ -14,7 +14,8 @@ it.each(['unbound', 'pending', 'budget', 'available'] as const)('shares effectiv
   const config = scenario.config;
   const primary = { provider: 'codex' as const, model: 'configured-primary' };
   const alternate = { provider: 'opencode' as const, model: 'configured-alternate' };
-  config.roles.implementer.candidates = [primary, alternate];
+  Object.assign(config.profiles, { primary, alternate });
+  config.roles.implementer.candidates = ['primary', 'alternate'];
   const windows = [{ windowMinutes: 300, thresholds: [{ id: 'empty', belowPercent: 5, recoverPercent: 8, strategy: 'stop' }] }];
   config.capacity.throttle = throttleSchema.parse({ providers: {
     codex: { onThreshold: ['reset', 'stop'], keepResets: 1, maxPerWindow: 1, windows }, opencode: { windows },

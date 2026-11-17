@@ -10,7 +10,8 @@ function setup(credits = false) {
   const config = scenario.config;
   const first = { provider: 'codex' as const, model: 'gpt-6.1-sol', effort: 'high' };
   const alternate = { provider: 'opencode' as const, model: 'configured-alternate' };
-  config.roles.implementer.candidates = [first, alternate];
+  Object.assign(config.profiles, { first, alternate });
+  config.roles.implementer.candidates = ['first', 'alternate'];
   const provider = config.capacity.throttle!.providers.codex!;
   config.capacity.throttle!.providers.opencode = { ...provider, onThreshold: ['stop'] };
   const snapshot = throttleSnapshot(0);
@@ -83,7 +84,7 @@ it('retains credits honestly on stale observations without creating a stop or cl
 it('applies narrow only to implementation candidates and keeps genuine stop hysteresis on unknown data', async () => {
   const { config, first, alternate, provider, snapshot } = setup();
   provider.onThreshold = ['narrow'];
-  config.roles.reviewer.candidates = [first];
+  config.roles.reviewer.candidates = ['first'];
   await withThrottle(config, 'example', () => {
     expect(candidateLaunch(config, 'example', 'implementer')?.candidate).toEqual(alternate);
     expect(candidateLaunch(config, 'example', 'reviewer')?.candidate).toEqual(first);
