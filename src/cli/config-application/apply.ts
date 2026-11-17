@@ -5,12 +5,14 @@ import * as applicationState from '../../config/config-application-store.js';
 import * as notifications from '../../notifications/config-change.js';
 import { adoptionReport } from '../../config/state/config-adoption.js';
 import type { CliContext } from '../cli-input.js';
+import { scheduleStatus } from '../../schedules/schedule-observations.js';
+import { renderScheduleHealth } from '../../schedules/schedule-health.js';
 
 /** Validation and trusted operational-writer authority are checked by the dispatcher. */
 export function applyConfig({ values, output }: CliContext, config: FactoryConfig) {
   const id = values.project!;
   if (values.key && !values.key.startsWith('delivery.')) {
-    const result = changeAdoption(values.key, config);
+    const result = { ...changeAdoption(values.key, config), schedules: scheduleStatus(config) };
     output(result, () => JSON.stringify(result) + '\n');
     return;
   }
@@ -19,9 +21,9 @@ export function applyConfig({ values, output }: CliContext, config: FactoryConfi
     const state = application.reconcileApplication(config, previous);
     save(state);
     notifications.announceConfiguration(config, id, state, save);
-    return { ...application.applicationReport(id, state), adoption: adoptionReport(config) };
+    return { ...application.applicationReport(id, state), adoption: adoptionReport(config), schedules: scheduleStatus(config) };
   });
-  output(result, () => application.renderApplication(result));
+  output(result, () => application.renderApplication(result) + renderScheduleHealth(result.schedules) + '\n');
 }
 
 /** Adoption describes consumer boundaries, without creating or restarting a consumer. */

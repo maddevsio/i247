@@ -15,7 +15,9 @@ it('finishes asynchronous capacity observation before synchronous board reads', 
   config.sensors = { capacity: sensorConfigSchema.parse({}), board: sensorConfigSchema.parse({}) };
   config.scheduling = schedulingSchema.parse({
     command: ['t3'], threads: { owner: 'owner-thread' },
-    schedules: { 'owner-digest': { intervalSeconds: 10, sensors: ['capacity', 'board'], audience: ['owner'], condition: 'changed' } },
+    schedules: { 'owner-digest': { backend: 'i247', owner: config.topology.coordinator,
+      timing: { kind: 'interval', intervalSeconds: 10 }, audience: ['owner'],
+      contents: { kind: 'sensors', sensors: ['capacity', 'board'], condition: 'changed' } } },
   });
   let capacitySettled = false;
   vi.spyOn(builtinSensors.capacity, 'read').mockImplementation(() => Promise.resolve().then(() => {

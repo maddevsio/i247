@@ -6,6 +6,7 @@ import { durationBrief } from './duration-brief.js';
 import { capacityBrief } from './capacity-brief.js';
 import { timingBrief } from './timing-summary.js';
 import type { localFindingsSensor } from './local-findings.js';
+import { renderScheduleHealth } from '../schedules/schedule-health.js';
 
 function localFindingsLine(data: ReturnType<typeof localFindingsSensor.read>, actNow: boolean | null) {
   const counts = data.counts;
@@ -28,7 +29,13 @@ function keyNumbers(data: unknown, prefix = ''): string[] {
   });
 }
 
-export function renderSense(report: Awaited<ReturnType<typeof import('./sense.js').sense>>) {
+type SenseReport = Awaited<ReturnType<typeof import('./sense.js').sense>>;
+
+function numericSensorLine(sensor: SenseReport['sensors'][number]) {
+  return `${sensor.id}: ${(sensor.id === 'capacity' ? capacityBrief(sensor.data as Parameters<typeof capacityBrief>[0]) : sensor.id === 'flow' ? flowBrief(sensor.data as Parameters<typeof flowBrief>[0]) : timingBrief(sensor.id, sensor.data!)) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed')} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`;
+}
+
+export function renderSense(report: SenseReport) {
   return report.sensors.map(sensor => {
     if (sensor.status !== 'observed') return `${sensor.id}: ${sensor.status} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`;
     if (sensor.id === 'thread-observation') {
@@ -37,7 +44,8 @@ export function renderSense(report: Awaited<ReturnType<typeof import('./sense.js
     if (sensor.id === 'board') return `board: ${boardBrief(sensor.data as Parameters<typeof boardBrief>[0])} · act-now=${sensor.actNow ? 'yes' : 'no'}\n`;
     if (sensor.id === 'host-load') return hostLoadBrief(sensor.data as Parameters<typeof hostLoadBrief>[0], sensor.thresholds) + '\n';
     if (sensor.id === 'local-findings') return localFindingsLine(sensor.data as ReturnType<typeof localFindingsSensor.read>, sensor.actNow);
-    return `${sensor.id}: ${(sensor.id === 'capacity' ? capacityBrief(sensor.data as Parameters<typeof capacityBrief>[0]) : sensor.id === 'flow' ? flowBrief(sensor.data as Parameters<typeof flowBrief>[0]) : timingBrief(sensor.id, sensor.data!)) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed')} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`;
+    if (sensor.id === 'schedule-health') return renderScheduleHealth(sensor.data as Parameters<typeof renderScheduleHealth>[0]) + '\n';
+    return numericSensorLine(sensor);
   }).join('');
 
 }
