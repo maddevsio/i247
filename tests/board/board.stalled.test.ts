@@ -1,8 +1,12 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
 import { renderBoard } from '../../src/board/render-board.js';
 import { bodyTime } from '../fixtures/github-fixture.js';
+import { sense, renderSense } from '../../src/sensors/sense.js';
+import { compactDigest } from '../../src/notifications/compact-digest.js';
+import { humanDigest } from '../../src/notifications/human-digest.js';
+import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 
 it('shows one signal per stalled task and selected-advice guidance once without extra reads', () => {
   boardState.issues = [issue(1, owned(1)), issue(2, owned(2)), issue(3)];
@@ -34,4 +38,33 @@ it('keeps the detector and observed triage reaction when advice is disabled, wit
   expect(text).toContain('⚠ stalled');
   expect(text).toContain('Triage keep: Await stable contract; next proof: unknown; outcome: unknown');
   expect(text).not.toContain('Use the selected stalled-task advice');
+});
+
+it('composes stalled advice independently of team advice from one acquisition and compares selected levels rather than clock ages', async () => {
+  boardState.issues = [issue(1, owned(1))];
+  boardState.config.tasks.stall = { ownReturns: 3, externalReturns: 3, afterHours: 1, advice: { enabled: true, rules: [
+    { level: 1, metric: 'ageHours', at: 1, action: 'Handoff the stable contract.' },
+    { level: 2, metric: 'ageHours', at: 3, action: 'Remove unnecessary scope.' },
+  ] } };
+  const at = Date.parse(bodyTime) + 2 * 3600000;
+  vi.useFakeTimers().setSystemTime(at);
+  try {
+    const report = await sense(boardState.config, 'example', 'board');
+    const calls = [...boardState.calls];
+    const rendered = [renderSense(report), compactDigest(report), humanDigest({ role: 'coordinator', threadId: 'c', message: '', digest: report }, 'en')];
+    expect(rendered.every(text => text.includes('#1: ⚠ stalled') && text.includes('Handoff the stable contract.'))).toBe(true);
+    expect(rendered.every(text => !text.includes('Team:'))).toBe(true);
+    expect(boardState.calls).toEqual(calls);
+    const comparison = scheduleComparison(report, undefined, at, 300000).data;
+    vi.setSystemTime(at + 600000);
+    boardState.calls = [];
+    const later = await sense(boardState.config, 'example', 'board');
+    expect(renderSense(later)).not.toBe(renderSense(report));
+    expect(boardState.calls).toEqual(calls);
+    expect(scheduleComparison(later, undefined, at + 600000, 300000).data).toBe(comparison);
+    vi.setSystemTime(at + 3600000);
+    const escalated = await sense(boardState.config, 'example', 'board');
+    expect(renderSense(escalated)).toContain('Remove unnecessary scope.');
+    expect(scheduleComparison(escalated, undefined, at + 3600000, 300000).data).not.toBe(comparison);
+  } finally { vi.useRealTimers(); }
 });
