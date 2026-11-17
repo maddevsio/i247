@@ -1,3 +1,4 @@
+import { observeInvocation } from '../state/state-guards.js';
 import { coreStore } from '../config/state/core-store.js';
 import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
 import { compactDigest } from '../notifications/compact-digest.js';
@@ -80,6 +81,8 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
   if (!scheduling) throw new VerbRefusal('Project has no scheduling configuration');
   const store = scheduleStore(target.root);
   store.lock();
+  try { if (!dryRun) observeInvocation(config, 'Actual foreground schedule writer'); }
+  catch (error) { store.release(); throw error; }
   return {
     release: store.release,
     async pass() {

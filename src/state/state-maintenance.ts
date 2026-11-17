@@ -30,8 +30,8 @@ export function resetState(config: FactoryConfig, selection: string, confirmatio
   const state = store.read();
   if (!state) throw new VerbRefusal('State missing; restore snapshot or explicitly initialize with loss acknowledgement');
   const snapshot = stateSibling(config, 'snapshot');
-  const preview = { selection, files: health.files, handovers: Object.keys(state.handovers), bindings: Object.keys(state.bindings), pending: state.pending,
-    stop: state.stop, snapshot, losses: 'Selected local-only records will be lost from active state. No reconstruction, thread restart, remote CI cancellation or external task deletion.',
+  const preview = { selection, files: health.files, handovers: state.handovers, bindings: state.bindings, pending: state.pending,
+    stop: state.stop, guards: state.guards, recovery: state.recovery, snapshot, losses: 'Selected local-only records will be lost from active state. No reconstruction, thread restart, remote CI cancellation or external task deletion.',
     snapshotRetention: 'One recoverable snapshot; explicitly move/export or delete the prior snapshot before another reset.' };
   if (confirmation === undefined) return { applied: false, ...preview };
   if (confirmation !== `destroy:${config.id}:${selection}`) throw new VerbRefusal(`Confirm explicitly with destroy:${config.id}:${selection}`);

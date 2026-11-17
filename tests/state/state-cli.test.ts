@@ -88,3 +88,16 @@ it('runs an independent consumer configuration through desired changes, adoption
   verifyStoppedBoundary(scenario);
   verifyRecovery(scenario);
 });
+
+it('adopts finite budget changes on the next invocation and permits desired repair while core observations are unavailable', () => {
+  const { s, run, operator, store } = consumer();
+  run('config', 'set', '--key', 'state.maxAreaBytes', '--value', '1', ...operator);
+  expect(loadConfig(s.file).state.maxAreaBytes).toBe(1);
+  expect(run('config', 'status')).toMatchObject({ stateStatus: expect.stringContaining('unavailable'), consumers: expect.arrayContaining([expect.objectContaining({ status: 'unknown' })]) });
+  const original = readFileSync(join(store.directory, 'state.json'), 'utf8');
+  run('config', 'set', '--key', 'state.maxAreaBytes', '--value', '100000', ...operator);
+  expect(readFileSync(join(store.directory, 'state.json'), 'utf8')).toBe(original);
+  expect(loadConfig(s.file).state.maxAreaBytes).toBe(100000);
+  expect(run('config', 'apply', '--key', 'state.maxAreaBytes', ...operator)).toMatchObject({ applicationStatus: 'ready-for-next-invocation', restartRequired: false });
+  for (const key of ['state', 'state.directory']) expect(() => run('config', 'set', '--key', key, '--value', '{}', ...operator)).toThrow('migration');
+});

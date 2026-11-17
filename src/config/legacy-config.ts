@@ -18,5 +18,9 @@ export function migrateLegacyConfig(input: unknown): unknown {
     if (key !== 'policy' && Object.hasOwn(shared, key)) throw new VerbRefusal(`Legacy top-level collision: ${key}; resolve explicitly before migration`);
   }
   const project = settings as Record<string, unknown>;
+  if (Object.hasOwn(project, 'id')) throw new VerbRefusal('Legacy identity collision: the mapping entry is the sole identity; remove the duplicate project id before migration');
+  for (const policy of [shared.policy, project.policy]) {
+    if (policy !== undefined && !object(policy)) throw new VerbRefusal('Invalid legacy policy; preserve both configured policy sources and correct their types before migration');
+  }
   return { ...shared, ...project, id, policy: { ...shared.policy as object, ...project.policy as object } };
 }

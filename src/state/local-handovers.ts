@@ -12,7 +12,7 @@ export function localHandovers(config: FactoryConfig): HandoverDriver {
       store.update((state, save) => {
         if (!state) throw new VerbRefusal('Managed state missing; initialize or restore before recording a handover');
         const key = JSON.stringify([record.role, record.session]);
-        if (state.handovers[key]?.recordedAt > record.recordedAt) return;
+        if (state.handovers[key] && Date.parse(state.handovers[key].recordedAt) > Date.parse(record.recordedAt)) return;
         if (!Object.hasOwn(state.handovers, key) && Object.keys(state.handovers).length >= config.state.maxHandovers) throw new VerbRefusal('Handover bound reached; explicitly reconcile old checkpoints and obligations before removal');
         state.handovers[key] = { ...record, source: `handover record:${record.session}` };
         save(state);

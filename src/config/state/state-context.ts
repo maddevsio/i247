@@ -7,7 +7,7 @@ export function stateContext(config: FactoryConfig) {
     const state = coreStore(config).read();
     if (!state) return { status: 'unknown', next: 'Inspect state status; restore/import or explicitly initialize with loss acknowledgement' };
     return { status: 'observed', lifecycle: state.lifecycle, stop: state.stop, pending: state.pending,
-      recovery: state.recovery, maintenance: state.maintenance ?? state.relocation ?? state.restoration ?? null,
+      recovery: state.recovery, guards: state.guards, maintenance: state.maintenance ?? state.relocation ?? state.restoration ?? null,
       roleSessions: Object.entries(state.bindings).filter(([key]) => key.startsWith('role-session:')),
       handovers: Object.keys(state.handovers).length };
   } catch { return { status: 'unavailable', next: 'Preserve originals; state check and explicit snapshot restore/import are required' }; }

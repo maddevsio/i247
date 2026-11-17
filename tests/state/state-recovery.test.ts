@@ -1,29 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it, vi } from 'vitest';
-import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { configuration } from '../fixtures/config-fixture.js';
-import { coreStore } from '../../src/config/state/core-store.js';
+import { expect, it } from 'vitest';
+import { stoppedInstallation } from '../fixtures/configuration/state-installation.js';
 import { resetState } from '../../src/state/state-maintenance.js';
 import { importStateRecords } from '../../src/state/state-import.js';
 import { restoreState } from '../../src/state/state-recovery.js';
 import { resolveObligation } from '../../src/state/state-reconciliation.js';
 import { finishSnapshot } from '../../src/state/state-snapshot.js';
-import { onTestFinished } from 'vitest';
 
-function stoppedInstallation() {
-  const temp = temporaryDirectory('state-recovery-'); onTestFinished(temp.remove);
-  const config = configuration(); config.state.directory = join(temp.path, 'managed');
-  const store = coreStore(config); store.initialize();
-  const kill = vi.spyOn(process, 'kill').mockImplementation(() => { throw Object.assign(new Error('absent'), { code: 'ESRCH' }); });
-  onTestFinished(() => kill.mockRestore());
-  store.update((state, save) => {
-    state!.guards.writer = { pid: 112233, source: 'observed previous writer', observedAt: new Date().toISOString() };
-    state!.recovery = { hold: true, status: 'operator-reconciled', source: 'External stopped boundary verified', at: new Date().toISOString() };
-    state!.stop = { active: true, source: 'OWNER STOP' }; save(state!);
-  });
-  return { temp, config, store };
-}
 const area = { name: 'owned', validate: (value: unknown) => value !== null && typeof value === 'object', disposable: () => false };
 
 it('restores the complete owned snapshot and resumes an interrupted copy without discarding STOP', () => {
@@ -106,4 +90,22 @@ it('recovers corrupt state from loss-acknowledged observed sources while preserv
   expect(readFileSync(join(`${store.directory}.recovery-original`, 'state.json'), 'utf8')).toBe('{corrupt');
   expect(store.read()).toMatchObject({ stop: { active: true }, pending: [{ id: 'loan' }], recovery: { hold: true, status: 'unknown' }, configuration: { accepted: {} } });
   expect(importStateRecords(config, source, true)).toMatchObject({ alreadyImported: true });
+});
+
+it('resumes source recovery after saving a held baseline without comparing it to the corrupt original', () => {
+  const { temp, config, store } = stoppedInstallation();
+  const guards = store.read()!.guards, source = join(temp.path, 'observed.json');
+  writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: config.id, observedAt: new Date().toISOString(), source: 'Observed source', acknowledgeUnknown: true, guards,
+    stop: { active: true, source: 'OWNER STOP' }, pending: [{ id: 'loan', source: 'Guard', obligation: 'return' }] }));
+  writeFileSync(join(store.directory, 'state.json'), '{broken');
+  const staged = join(store.directory, 'interrupted.tmp'); writeFileSync(staged, 'staged original', { mode: 0o600 });
+  store.recover(guards, `import:${source}`);
+  expect(store.read()?.restoration?.source).toBe(`import:${source}`);
+  expect(() => store.update(() => {})).toThrow('restore pending');
+  // A process can die after atomic baseline save and before removing the original stage.
+  writeFileSync(staged, 'staged original', { mode: 0o600 });
+  importStateRecords(config, source, true);
+  expect(store.read()?.restoration).toBeUndefined();
+  expect(store.read()).toMatchObject({ stop: { active: true }, pending: [{ id: 'loan' }], recovery: { status: 'unknown', hold: true } });
+  expect(readFileSync(join(`${store.directory}.recovery-original`, 'state.json'), 'utf8')).toBe('{broken');
 });

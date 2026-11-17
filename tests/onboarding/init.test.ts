@@ -83,7 +83,7 @@ it('requires confirmation, writes exclusively with defaults, and refuses alterna
     await expect(runInit(cliInput(['init'], () => {}))).rejects.toThrow('terminal');
     expect(existsSync('i247.yaml')).toBe(false);
     await runInit(cliInput(['init', '--defaults', '--project', 'custom'], text => output.push(text), true));
-    expect(readFileSync('i247.yaml', 'utf8')).toContain('custom:');
+    expect(readFileSync('i247.yaml', 'utf8')).toContain('id: custom');
     expect(output.join('')).toContain('i247 start --project custom');
     await expect(runInit(cliInput(['init', '--defaults'], () => {}))).rejects.toThrow('overwrite');
   } finally { process.chdir(cwd); directory.remove(); }

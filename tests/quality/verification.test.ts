@@ -9,7 +9,7 @@ import { scopedConfigFile, actors, candidateSha, configuration } from '../fixtur
 const fixtureFile = scopedConfigFile();
 
 vi.mock('node:child_process', () => ({ spawnSync:vi.fn() }));
-vi.mock('node:fs', async original => ({...await original<object>(),realpathSync:vi.fn()}));
+vi.mock('node:fs', async original => { const actual=await original<typeof import('node:fs')>(); return {...actual,realpathSync:vi.fn(actual.realpathSync)}; });
 const input=()=>({projectId:'example',revision:candidateSha,check:'quality',checkout:'/checkout'});
 const config=()=>{const c=configuration();c.root='/checkout';return c;};
 beforeEach(()=>{
@@ -52,8 +52,9 @@ it('rejects foreign checkout, dirty or moving revisions and failed git inspectio
  expect(verificationOwner.runVerification(config(),actors.implementer,{...input(),checkout:'/other'}).passed).toBe(false);
  vi.mocked(spawnSync).mockReturnValueOnce({pid:1,output:[],signal:null,status:1,stdout:'',stderr:''});
  expect(verificationOwner.runVerification(config(),actors.implementer,input()).error).toContain('Unable to inspect');
+ const selected=config();
  vi.mocked(realpathSync).mockImplementationOnce(()=>{throw new Error('missing');});
- expect(verificationOwner.runVerification(config(),actors.implementer,input()).error).toContain('missing');
+ expect(verificationOwner.runVerification(selected,actors.implementer,input()).error).toContain('missing');
  const original=vi.mocked(spawnSync).getMockImplementation()!;
  for (const which of ['HEAD','--porcelain']){
   vi.mocked(spawnSync).mockImplementation((command,args,options)=>args?.includes(which)?{pid:1,output:[],signal:null,status:0,stderr:'',stdout:'changed'}:original(command,args,options));

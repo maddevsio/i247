@@ -1,3 +1,4 @@
+import { observeInvocation } from './state-guards.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -43,7 +44,9 @@ function legacyApplicationRecords(path: string, config: ReturnType<typeof readTr
   })).filter(candidate => existsSync(candidate));
   const records = paths.map(candidate => {
     if (existsSync(`${candidate}.lock`)) throw new VerbRefusal('Legacy application writer active or unknown; resume migration after its owner finishes');
-    if (lstatSync(candidate).size > config.state.maxAreaBytes) throw new VerbRefusal('Legacy application receipt exceeds area budget; originals preserved');
+    const info = lstatSync(candidate);
+    if (!info.isFile()) throw new VerbRefusal('Legacy application receipt must be a regular file');
+    if (info.size > config.state.maxAreaBytes) throw new VerbRefusal('Legacy application receipt exceeds area budget; originals preserved');
     return applicationStateSchema.parse(JSON.parse(readFileSync(candidate, 'utf8')));
   });
   if (records.some(record => JSON.stringify(record) !== JSON.stringify(records[0]))) throw new VerbRefusal('Conflicting primary/worktree application receipts; preserve all and explicitly reconcile/import observed sources before migration');
@@ -115,6 +118,7 @@ export function migrateInstallation(path: string, apply: boolean, choice: string
   const temporary = `${path}.${randomUUID()}.tmp`;
   try {
     const plan = migrationPlan(path, choice, removeBindings);
+    observeInvocation(plan.desired, 'Actual configuration migration writer');
     importCore(plan);
     verifyBindings(plan);
     if (!existsSync(plan.backup)) writeFileSync(plan.backup, readFileSync(path), { flag: 'wx', mode: 0o600 });

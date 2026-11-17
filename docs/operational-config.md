@@ -21,7 +21,10 @@ i247 config apply --config i247.yaml --project i247 --role coordinator --session
 `set` validates and atomically edits desired YAML. `unset` removes the desired
 field, allowing its schema default; it accepts no value. These writes require the
 trusted configured operational-writer capability and released runtime. A running
-invocation or delivery candidate keeps its captured configuration.
+invocation or delivery candidate keeps its captured configuration. Finite state
+budgets follow the next invocation; the directory path requires explicit stopped
+relocation. An unavailable core leaves consumption unknown and does not prevent
+an authorized desired configuration repair.
 
 `apply` reconciles supported desired settings. Status distinguishes a desired
 revision from each consumer's accepted revision, pending adoption and unknown
@@ -60,6 +63,10 @@ Reset previews the selected scope (`all`, `bindings` or `handovers`), local-only
 losses, pending obligations and the snapshot path. Applying requires `--apply`
 and `--value destroy:<id>:<selection>`, verified stopped registered guards and no
 pending external obligations. Missing guard evidence is unknown and refuses reset.
+Actual CLI writers and foreground schedule execution register their own process
+PIDs in an existing core store; this creates no background process and never
+initializes missing state. A new writer/guard invalidates an older reconciliation.
+Replacing a named guard refuses while its previous process is active or unknown.
 The complete original is retained outside the active directory in one bounded
 `.snapshot` directory. Preserve/export that snapshot before another destructive
 selection. Interrupted reset records its phase in the core and blocks normal

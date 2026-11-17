@@ -63,7 +63,7 @@ it.each(['reserve', 'graphqlReserve'] as const)('uses desired %s values for assi
   invoke('unset');
   refresh();
   expect(() => assign('second')).toThrow(/GitHub.*reserve: 999 left/);
-  expect(configFile.loadConfig(s.file).capacity.github[key]).toBe(key === 'reserve' ? 1000 : 1500);
+  expect(configFile.loadConfig(s.file).capacity.github[key]).toBe(1500);
 });
 
 

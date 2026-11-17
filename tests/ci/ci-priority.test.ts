@@ -73,7 +73,7 @@ it('exposes the shared dispatch without a wait through CLI text and JSON', () =>
     runCli([...args, '--format', 'json'], text => output.push(text));
     expect(JSON.parse(output[1]).status).toBe('success');
     for (const invalid of [args.concat('extra'), args.concat('--role', 'implementer'), ...['--config', '--pr', '--sha', '--ref'].map(flag => args.filter((_, index) => index !== args.indexOf(flag) && index !== args.indexOf(flag) + 1))]) expect(() => runCli(invalid, () => {})).toThrow('requires');
-    expect(() => runCli(args.map(value => value === 'example' ? 'absent' : value), () => {})).toThrow('Unknown project');
+    expect(() => runCli(args.map(value => value === 'example' ? 'absent' : value), () => {})).toThrow('identity mismatch');
   } finally { loader.mockRestore(); }
 });
 

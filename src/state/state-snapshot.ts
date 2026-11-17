@@ -34,6 +34,7 @@ export function verifiedSnapshot(config: FactoryConfig, directory: string, areas
   if (JSON.stringify(manifest.files.map(file => file.path).sort()) !== JSON.stringify(expected)) throw new VerbRefusal('Incomplete or foreign snapshot inventory');
   for (const file of manifest.files) if (digest(join(directory, file.path)) !== file.digest) throw new VerbRefusal('Snapshot digest mismatch; originals preserved');
   const state = coreStateSchema.parse(JSON.parse(readFileSync(safePath(join(directory, 'state.json')), 'utf8')));
+  if (Object.keys(state.handovers).length > config.state.maxHandovers) throw new VerbRefusal('Snapshot handovers exceed configured record budget; raise desired limit or explicitly reconcile sources before restoring');
   if (state.installation.id !== manifest.installation) throw new VerbRefusal('Snapshot installation identity mismatch');
   return { state, manifest };
 }

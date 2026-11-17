@@ -64,7 +64,7 @@ it('renders text and JSON, discovers root config and ignores the installed runti
   try {
     process.chdir(fixture.root);
     runStart(cliInput(['start'], text => output.push(text), true));
-    expect(output.join('')).toContain('step: handover');
+    expect(output.join('')).toContain('step: coordinator-launch');
     output.length = 0;
     runStart(cliInput(['start', '--config', '/absent', '--format', 'json'], text => output.push(text), true));
     expect(JSON.parse(output.join('')).step).toBe('config');

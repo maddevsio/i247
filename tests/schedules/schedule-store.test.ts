@@ -7,7 +7,7 @@ import * as files from 'node:fs';
 it('refuses overlap, bad state, missing configuration and missing destinations', async () => {
   const { config, directory } = scheduleFixture();
   try {
-    await expect(runSchedules(config, 'absent')).rejects.toThrow('Unknown project');
+    await expect(runSchedules(config, 'absent')).rejects.toThrow('identity mismatch');
     const settings = config.scheduling;
     delete config.scheduling;
     await expect(runSchedules(config, 'example')).rejects.toThrow('no scheduling');

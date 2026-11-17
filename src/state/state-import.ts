@@ -34,17 +34,17 @@ function mergeSessions(state: CoreState, records: Records, maxHandovers: number)
   }
   for (const [key, checkpoint] of Object.entries(records.handovers ?? {})) {
     if (key !== JSON.stringify([checkpoint.role, checkpoint.session])) throw new VerbRefusal('Checkpoint key must name its actual role/session');
-    if (!state.handovers[key] || state.handovers[key].recordedAt < checkpoint.recordedAt) state.handovers[key] = checkpoint;
+    if (!state.handovers[key] || Date.parse(state.handovers[key].recordedAt) < Date.parse(checkpoint.recordedAt)) state.handovers[key] = checkpoint;
   }
   if (Object.keys(state.handovers).length > maxHandovers) throw new VerbRefusal('Handover import exceeds configured bound; no checkpoints removed');
 }
 
-function recoverImportTarget(config: FactoryConfig, records: Records) {
+function recoverImportTarget(config: FactoryConfig, records: Records, source: string) {
   const store = coreStore(config);
   let existing;
   try { existing = store.read(); }
   catch (error) { if (!records.acknowledgeUnknown) throw error; }
-  if (!existing && records.acknowledgeUnknown) store.recover(records.guards ?? {});
+  if (!existing && records.acknowledgeUnknown) store.recover(records.guards ?? {}, source);
   return store;
 }
 
@@ -52,22 +52,30 @@ function recoverImportTarget(config: FactoryConfig, records: Records) {
 export function importStateRecords(config: FactoryConfig, source?: string, apply = false) {
   if (!source) throw new VerbRefusal('Import requires an explicit observed-record JSON source');
   const path = safePath(source);
-  if (lstatSync(path).size > config.state.maxAreaBytes) throw new VerbRefusal('Import exceeds the finite area byte budget');
+  const info = lstatSync(path);
+  if (!info.isFile()) throw new VerbRefusal('Import requires a regular observed-source file');
+  if (info.size > config.state.maxAreaBytes) throw new VerbRefusal('Import exceeds the finite area byte budget');
   const content = readFileSync(path, 'utf8');
   const records = importSchema.parse(JSON.parse(content));
   if (records.project !== config.id || Date.parse(records.observedAt) > Date.now()) throw new VerbRefusal('Import project/time does not match observed installation facts');
   const digest = createHash('sha256').update(content).digest('hex');
   const preview = { source: path, provenance: records.source, digest, bindings: Object.keys(records.bindings ?? {}), handovers: Object.keys(records.handovers ?? {}), pending: records.pending ?? [], stop: records.stop ?? null };
   if (!apply) return { applied: false, ...preview };
-  const store = recoverImportTarget(config, records);
+  const recoverySource = `import:${path}`;
+  const store = recoverImportTarget(config, records, recoverySource);
   return store.update((state, save) => {
     if (!state) throw new VerbRefusal('Initialize/restore explicitly before source import; existing loss/unknown must be acknowledged');
-    if (state.migration.some(record => record.digest === digest)) return { applied: false, alreadyImported: true, ...preview };
+    if (state.restoration && state.restoration.source !== recoverySource) throw new VerbRefusal('Another recovery source is pending; resume its recorded snapshot or observed-source import');
+    if (state.migration.some(record => record.digest === digest)) {
+      if (state.restoration) { delete state.restoration; save(state); }
+      return { applied: false, alreadyImported: true, ...preview };
+    }
     mergePending(state, records);
     mergeSessions(state, records, config.state.maxHandovers);
     state.recovery = { hold: state.recovery.hold, status: 'unknown', source: `Imported ${path}; external obligations require reconciliation`, at: null };
     state.migration.push({ source: path, digest, importedAt: new Date().toISOString() });
+    delete state.restoration;
     save(state);
     return { applied: true, ...preview };
-  });
+  }, 'restore');
 }

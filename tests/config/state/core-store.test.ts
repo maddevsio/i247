@@ -141,3 +141,27 @@ it('resets only after observed guard death, snapshots losses and restores with f
   expect(adoptionReport(config).consumers[0].status).toBe('unknown');
   expect(restoreState(config, `${store.directory}.snapshot`, true)).toMatchObject({ alreadyRestored: true });
 });
+
+it('orders role/session checkpoints by their actual instants across ISO fractional formats', () => {
+  const { config, store } = installation(); store.initialize();
+  const handovers = localHandovers(config);
+  const record = { role: 'coordinator', session: 'observed', recordedAt: '2026-11-10T12:00:00Z', text: 'Older checkpoint' };
+  handovers.append(record);
+  handovers.append({ ...record, recordedAt: '2026-11-10T12:00:00.010Z', text: 'STOP; external loan remains pending' });
+  handovers.append({ ...record, recordedAt: '2026-11-10T11:59:59Z', text: 'Out-of-order historical context' });
+  expect(handovers.read()).toMatchObject([{ text: 'STOP; external loan remains pending' }]);
+  handovers.append({ ...record, session: 'second-observed' });
+  config.state.maxHandovers = 1;
+  expect(directoryHealth(config).violations).toContain('Handover record budget exceeded; checkpoints preserved until explicit reconciliation');
+});
+
+it('keeps one-file stores writable and preserves originals when the next core revision exceeds its budget', () => {
+  const { config, store } = installation(); store.initialize(); config.state.maxFiles = 1;
+  store.update((state, save) => { state!.stop = { active: true, source: 'OWNER STOP' }; save(state!); });
+  const path = join(store.directory, 'state.json'), original = readFileSync(path, 'utf8');
+  config.state.maxBytes = Buffer.byteLength(original) + 10;
+  expect(() => store.update((state, save) => { state!.pending.push({ id: 'loan', source: 'observed', obligation: 'return '.repeat(100) }); save(state!); })).toThrow('byte budget');
+  expect(readFileSync(path, 'utf8')).toBe(original);
+  config.state.maxBytes = 100000;
+  expect(store.read()?.stop?.active).toBe(true);
+});

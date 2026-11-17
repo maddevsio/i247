@@ -81,7 +81,10 @@ export function directoryHealth(config: FactoryConfig, areas: OwnedArea[] = [], 
   let initialized = false, parsed = false;
   try { stateLocation(config, true); }
   catch (error) { inventory.violations.push(String(error)); }
-  try { const state = store.read(); parsed = Boolean(state); initialized = state?.lifecycle === 'initialized'; }
+  try {
+    const state = store.read(); parsed = Boolean(state); initialized = state?.lifecycle === 'initialized';
+    if (state && Object.keys(state.handovers).length > config.state.maxHandovers) inventory.violations.push('Handover record budget exceeded; checkpoints preserved until explicit reconciliation');
+  }
   catch (error) { inventory.violations.push(String(error)); }
   if (!parsed) inventory.violations.push('State absent or invalid; local-only records and operational facts unknown. Restore snapshot or explicitly import sources.');
   return { ...inventory, present: inventory.files.some(file => file.path === 'state.json'), initialized, valid: inventory.violations.length === 0 };

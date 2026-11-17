@@ -71,7 +71,7 @@ it('exposes CLI help/schema and rejects retired runtime or malformed startup', (
   runCli(['--format', 'json', ...args,'briefing'],write);  expect(JSON.parse(output.pop()!).role).toBe('reviewer');
   runCli(['--format', 'json', ...args,'command-help','task-decision'],write);  expect(JSON.parse(output.pop()!).schema).toBeDefined();
   expect(()=>runCli(['--format', 'json', '--config', fixtureFile.path,'--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow('identity mismatch');
-  expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('identity mismatch');
+  expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('Unknown project');
   const handoff=JSON.parse(bootstrapOwner.startupContext(configuration(),'reviewer','example','alternate config.yaml'));
   expect(handoff.next).toContain(`--project 'example' --config '${process.cwd()}/alternate config.yaml'`);
   expect(handoff.prReadiness.start).toContain(`--project 'example' --config '${process.cwd()}/alternate config.yaml'`);

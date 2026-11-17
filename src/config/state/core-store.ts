@@ -30,6 +30,7 @@ function validateIdentity(state: CoreState, env: Environment) {
 function readRawCore(env: Environment): CoreState | undefined {
   safePath(env.path);
   const info = lstatSync(env.path, { throwIfNoEntry: false });
+  if (info && !info.isFile()) throw new VerbRefusal('Core state must be a regular file; preserve the unexpected owned type before recovery');
   if (info && info.size > Math.min(env.config.state.maxAreaBytes, env.config.state.maxBytes)) throw new VerbRefusal('Core state exceeds its finite area byte budget; preserve original and recover explicitly');
   let source;
   try { source = readFileSync(env.path, 'utf8'); }
@@ -44,7 +45,7 @@ function readRawCore(env: Environment): CoreState | undefined {
 
 function stagedWrites(env: Environment) {
   if (!existsSync(env.directory)) return [];
-  const names = readdirSync(env.directory);
+  const names = readdirSync(env.directory).filter(name => name !== 'writer.lock');
   if (names.length > env.config.state.maxFiles) throw new VerbRefusal('Managed directory entry budget exceeded; inspect before recovery');
   return names.filter(name => name.endsWith('.tmp'));
 }
@@ -105,9 +106,15 @@ function preserveRecoveryOriginals(env: Environment, resuming: boolean, staged: 
   return directory;
 }
 
-function validateRecoveryBoundary(current: CoreState, imported: CoreState, env: Environment) {
+function validateRecoveryIdentity(current: CoreState, imported: CoreState, env: Environment) {
+  if (current.maintenance) throw new VerbRefusal('Reset maintenance pending; resume the exact reset before recovery');
+  if (current.installation.id !== imported.installation.id) throw new VerbRefusal('Foreign installation snapshot; active identity differs');
   if (!selectedSourceMatches(current, env)) throw new VerbRefusal('Foreign selected configuration; restore refused');
   if (current.installation.project !== env.config.id || current.installation.root !== env.root) throw new VerbRefusal('Foreign active state; restore refused');
+}
+
+function validateRecoveryBoundary(current: CoreState, imported: CoreState, env: Environment) {
+  validateRecoveryIdentity(current, imported, env);
   const relocation = current.relocation?.to === env.directory;
   const restoring = current.restoration?.source === imported.restoration?.source && current.restoration !== undefined;
   if (!relocation && !restoring && current.lifecycle !== 'uninitialized') throw new VerbRefusal('Valid active state exists; reconcile obligations before restore');
@@ -140,7 +147,7 @@ function emptyCore(env: Environment): CoreState {
 }
 
 /** Loss-acknowledged source import preserves originals and requires observed stopped guards. */
-function recoverCore(env: Environment, guards: CoreState['guards']) {
+function recoverCore(env: Environment, guards: CoreState['guards'], source: string) {
   requireStoppedWriters({ guards });
   return locked(env, save => {
     let previous;
@@ -149,11 +156,12 @@ function recoverCore(env: Environment, guards: CoreState['guards']) {
     const staged = stagedWrites(env);
     if (previous) {
       validateIdentity(previous, env);
-      if (!staged.length) throw new VerbRefusal('Readable active state exists; merge observed sources without regeneration');
-      if (previous.maintenance || previous.relocation || previous.restoration) throw new VerbRefusal('Recovery cannot bypass pending maintenance; resume the recorded operation');
+      if (!staged.length && previous.restoration?.source !== source) throw new VerbRefusal('Readable active state exists; merge observed sources without regeneration');
+      if (previous.maintenance || previous.relocation || previous.restoration && previous.restoration.source !== source) throw new VerbRefusal('Recovery cannot bypass pending maintenance; resume the recorded operation');
     }
-    const original = preserveRecoveryOriginals(env, false, staged);
+    const original = preserveRecoveryOriginals(env, previous?.restoration?.source === source, staged);
     const state = previous ?? emptyCore(env);
+    state.restoration = { source, files: [] };
     state.guards = { ...state.guards, ...guards };
     requireStoppedWriters(state);
     state.recovery = { status: 'unknown', source: 'Explicit source import acknowledges lost/unknown local-only data; originals retained', at: null, hold: true };
@@ -193,11 +201,11 @@ export function coreStore(config: StoreConfig) {
         const current = readCore(env);
         if (current?.maintenance && resumeMaintenance !== 'reset') throw new VerbRefusal('Installation maintenance pending; resume the exact reset');
         if (current?.relocation && resumeMaintenance !== 'relocation') throw new VerbRefusal('Installation relocation pending; resume its exact target/config');
-        if (current?.restoration && resumeMaintenance !== 'restore') throw new VerbRefusal('Installation restore pending; resume its exact snapshot');
+        if (current?.restoration && resumeMaintenance !== 'restore') throw new VerbRefusal('Installation restore pending; resume its recorded snapshot or observed-source import');
         return operation(current, save);
       });
     },
-    recover: (guards: CoreState['guards']) => recoverCore(env, guards),
+    recover: (guards: CoreState['guards'], source: string) => recoverCore(env, guards, source),
     restore: (imported: CoreState) => restoreCore(env, imported),
     initialize: () => initializeCore(env),
   };

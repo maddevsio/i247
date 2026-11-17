@@ -30,7 +30,7 @@ it.each(['i247', 'project-24-7'])('rebuilds open-task inventory with %s evidence
   expect(handover(config, 'example', 'implementer', 'bound').kind).toBe('handover');
   expect(() => handover(config, 'example', 'missing', 'bound')).toThrow('configured role');
   expect(() => handover(config, 'example', 'coordinator', ' ')).toThrow('session');
-  expect(() => handover(config, 'missing', 'coordinator', 'bound', true)).toThrow('readiness');
+  expect(() => handover(config, 'missing', 'coordinator', 'bound', true)).toThrow('identity mismatch');
   delete config.githubReadiness;
   expect(() => handover(config, 'example', 'coordinator', 'bound', true)).toThrow('readiness');
 });
