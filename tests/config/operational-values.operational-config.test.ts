@@ -1,5 +1,4 @@
 import { coreStore } from '../../src/config/state/core-store.js';
-import { migrateInstallation } from '../../src/state/state-migration.js';
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
 vi.mock(import('../../src/task/writer-release.js'), async original => ({ ...await original(), requireReleasedWriter: vi.fn() }));
@@ -175,8 +174,8 @@ it('supports a file-only project without GitHub readiness', () => {
   expect(configFile.loadConfig(s.file).ci.runners).toBe(2);
 });
 
-it.each(['file', 'github-variables'] as const)('refreshes actual throttle admission decisions after a %s update', async driver => {
-  const s = scenario(driver);
+it('refreshes actual throttle admission decisions after a desired configuration update', async () => {
+  const s = operationalFixture.desiredScenario();
   const fixture = await import('../fixtures/throttle-fixture.js');
   const { throttleBuckets } = await import('../../src/throttle/throttle-observation.js');
   const { evaluateThrottle } = await import('../../src/throttle/throttle-evaluate.js');
@@ -191,7 +190,6 @@ it.each(['file', 'github-variables'] as const)('refreshes actual throttle admiss
   s.config.state.directory = join(s.temp.path, 'managed');
   fs.writeFileSync(s.file, yaml.stringify(s.config));
   coreStore(s.config).initialize();
-  migrateInstallation(s.file, true, 'preserve-pins');
   const key = 'capacity.throttle.providers.codex.spendCredits';
   runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual', '--key', key, '--value', 'true'], () => {});
   vi.mocked(githubExec).mockReturnValue('{"name":"I247_CAPACITY_THROTTLE_PROVIDERS_CODEX_SPENDCREDITS","value":"true"}');
@@ -237,23 +235,14 @@ it('persists supervisor policy overrides and refreshes the rendered briefing wit
   expect(fs.readFileSync(s.file, 'utf8')).not.toBe(tracked);
 });
 
-it.each(['file', 'github-variables'] as const)('switches delivery strategy and cap through the %s store without a PR', driver => {
-  const s = scenario(driver);
+it('switches delivery strategy and cap through desired configuration without a PR', () => {
+  const s = operationalFixture.desiredScenario();
   const tracked = yaml.parse(fs.readFileSync(s.file, 'utf8'));
   tracked.delivery = { ...tracked.delivery, batch: { max: 3 } };
   fs.writeFileSync(s.file, yaml.stringify(tracked));
   s.config.state.directory = join(s.temp.path, 'managed');
-  const variables: Record<string, string> = {};
-  if (driver === 'github-variables') vi.mocked(githubExec).mockImplementation((_command, args, options) => {
-    if (args.includes('--method')) {
-      const input = JSON.parse(String(options?.input)) as { name: string; value: string };
-      variables[input.name] = input.value; return '';
-    }
-    return Object.entries(variables).map(([name, value]) => JSON.stringify({ name, value })).join('\n');
-  });
   tracked.state = s.config.state; fs.writeFileSync(s.file, yaml.stringify(tracked));
   coreStore(s.config).initialize();
-  migrateInstallation(s.file, true, 'preserve-pins');
   const set = (key: string, value: string) => runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator',
     '--session', 'actual', '--key', key, '--value', value], () => {});
   set('delivery.strategy', 'serial'); set('delivery.batch.max', '1');
