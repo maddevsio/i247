@@ -75,31 +75,25 @@ it('refuses invalid requests without changing the file store', () => {
   expect(() => configFile.loadConfig(legacy.file)).toThrow();
 });
 
-it('reads and updates paginated repository variables with the shared transport', () => {
+it('reads paginated repository variables with the shared transport', () => {
   const s = scenario('github-variables');
+  vi.mocked(githubExec).mockReturnValue('');
+  expect(configFile.loadConfig(s.file).ci.runners).toBe(1);
   vi.mocked(githubExec).mockReturnValue([{ name: 'I247_CI_RUNNERS', value: '4' }, { name: 'CI_RUNS_ON', value: 'ignored' }].map(row => JSON.stringify(row)).join('\n'));
   expect(configFile.loadConfig(s.file).ci.runners).toBe(4);
-  const current = store.readOperational(s.config, 'example', s.file);
-  store.removeOperational(s.config, s.file, 'ci.runners', current);
-  expect(vi.mocked(githubExec).mock.calls.at(-1)![1]).toContain('DELETE');
   vi.mocked(githubExec).mockReturnValue('{"name":"I247_ROOT","value":"/bad"}');
   expect(() => configFile.loadConfig(s.file)).toThrow('Unknown operational variable');
   delete s.config.githubReadiness;
   expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('requires githubReadiness');
 });
 
-it('handles missing stores, no store, unsafe paths and write failures', () => {
+it('handles missing stores, no store and unsafe paths', () => {
   const s = scenario();
   expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
   s.config.operational = { driver: 'file', path: join(s.config.root, 'tracked.yaml') };
   expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('must be outside');
   delete s.config.operational;
   expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
-  expect(() => store.removeOperational(s.config, s.file, 'ci.runners', { 'ci.runners': 2 })).toThrow('No operational store');
-  s.config.operational = { driver: 'file', path: s.store };
-  fs.mkdirSync(s.store);
-  expect(() => store.removeOperational(s.config, s.file, 'ci.runners', { 'ci.runners': 2 })).toThrow();
-  expect(fs.readdirSync(s.temp.path).sort()).toEqual(['config.yaml', 'overlay.yaml']);
 });
 
 it('validates the illustrative example and discovers configured throttle keys', async () => {
@@ -143,12 +137,15 @@ it('keeps one policy snapshot within an invocation and refreshes on the next inv
   expect(configFile.withConfigSnapshot(() => configFile.loadConfig(s.file)).ci.runners).toBe(8);
 });
 
-it('retains shared transport refusals without repeating uncertain GitHub writes', async () => {
+it('retains shared transport refusals and reports unavailable operational reads', async () => {
   const s = scenario('github-variables');
   const { VerbRefusal } = await import('../../src/model/verb-refusal.js');
   const failure = new VerbRefusal('retry the same command');
   vi.mocked(githubExec).mockClear().mockImplementation(() => { throw failure; });
-  expect(() => store.removeOperational(s.config, s.file, 'ci.runners', { 'ci.runners': 2 })).toThrow(failure);
+  expect(() => store.readOperational(s.config, 'example', s.file)).toThrow(failure);
+  expect(githubExec).toHaveBeenCalledTimes(1);
+  vi.mocked(githubExec).mockClear().mockImplementation(() => { throw new Error('controlled unavailable transport'); });
+  expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('Operational GitHub store unavailable');
   expect(githubExec).toHaveBeenCalledTimes(1);
 });
 
@@ -160,8 +157,9 @@ it('uses only ignored .state files within a project and rejects a tracked state 
   execFileSync('git', ['init', '--quiet', s.temp.path]);
   fs.writeFileSync(join(s.temp.path, '.gitignore'), '.state/\n');
   expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
-  store.removeOperational(s.config, s.file, 'ci.runners', { 'ci.runners': 2 });
-  expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
+  fs.mkdirSync(join(s.temp.path, '.state'));
+  fs.writeFileSync(join(s.temp.path, '.state/overlay.yaml'), 'ci.runners: 2\n');
+  expect(store.readOperational(s.config, 'example', s.file)).toEqual({ 'ci.runners': 2 });
   execFileSync('git', ['-C', s.temp.path, 'add', '--force', '.state/overlay.yaml']);
   expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('must be outside');
 });

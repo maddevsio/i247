@@ -1,12 +1,10 @@
 import type { FactoryConfig } from './config.js';
 import * as filesystem from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { stringify } from 'yaml';
 import { githubExec } from '../github/github-process.js';
 import { dirname, resolve, relative } from 'node:path';
 
 type Project = FactoryConfig;
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { operationalValues, parseOperationalValue } from './operational-values.js';
@@ -50,28 +48,4 @@ export function readOperational(config: FactoryConfig, id: string, configPath: s
     else if (variable.name.startsWith('I247_')) throw new VerbRefusal(`Unknown operational variable: ${variable.name}`);
   }
   return values;
-}
-
-export function removeOperational(config: FactoryConfig, configPath: string, key: string, current: Record<string, unknown>) {
-
-  const project = config;
-  if (!project.operational) throw new VerbRefusal('No operational store configured');
-  if (!Object.hasOwn(current, key)) return;
-  if (project.operational.driver === 'github-variables') {
-    github(project, ['--method', 'DELETE'], undefined, `/${variableName(key)}`);
-    return;
-  }
-  const remaining = { ...current };
-  delete remaining[key];
-  persistFile(project, configPath, remaining);
-}
-
-function persistFile(project: Project, configPath: string, values: Record<string, unknown>) {
-  const path = filePath(project, configPath, (project.operational as { path: string }).path);
-  filesystem.mkdirSync(dirname(path), { recursive: true });
-  const temporary = `${path}.${randomUUID()}.tmp`;
-  try {
-    filesystem.writeFileSync(temporary, stringify(values), { flag: 'wx', mode: 0o600 });
-    filesystem.renameSync(temporary, path);
-  } finally { filesystem.rmSync(temporary, { force: true }); }
 }
