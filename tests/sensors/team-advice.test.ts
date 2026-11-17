@@ -14,6 +14,7 @@ import { augmentSenseReport, sense } from '../../src/sensors/sense.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 import { renderBoard } from '../../src/board/render-board.js';
 import { parseConfig } from '../../src/config/config.js';
+import { validateConfigReferences } from '../../src/config/config-validation.js';
 
 type Input = Parameters<typeof evaluateTeamAdvice>[0];
 const at = new Date(throttleNow).toISOString();
@@ -220,6 +221,7 @@ it('validates condition/advice pairs and configured role references before acqui
   const invalid = { ...input.settings, routes: [{ condition: 'planning-need', advice: 'action-or-reason', recipients: ['planner'] }] };
   expect(sensorConfigSchema.safeParse({ teamAdvice: invalid }).success).toBe(false);
   expect(sensorConfigSchema.safeParse({ teamAdvice: { ...input.settings, desiredProductive: -1 } }).success).toBe(false);
+  input.config.sensors!.board.teamAdvice!.routes[0].enabled = false;
   input.config.sensors!.board.teamAdvice!.routes[0].recipients = ['unbound-role'];
   const calls = [...boardState.calls];
   await expect(sense(input.config, input.config.id, 'board')).rejects.toThrow('Unknown team-advice role');
@@ -230,6 +232,7 @@ it('validates condition/advice pairs and configured role references before acqui
   delete actors.builder;
   input.config.topology.actors = actors;
   expect(() => teamAdviceSettings(input.config)).toThrow('Unknown team-advice role');
+  expect(() => validateConfigReferences(input.config, input.config.root)).toThrow('Unknown team-advice role');
   configure(input);
   input.config.sensors!.board.enabled = false;
   expect(teamAdviceSettings(input.config)).toBeUndefined();
