@@ -3,13 +3,46 @@ import { scopedConfigFile } from '../fixtures/fixture.js';
 import { deliveryCandidate, assign, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import * as ownerCli from '../../src/cli/cli.js';
 import * as ownerCommandReceipt from '../../src/cli/command-receipt.js';
 import * as ownerTaskObservation from '../../src/task/task-observation.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 
 const fixtureFile = scopedConfigFile();
+
+beforeEach(() => {
+  const role = verbState.f.config.roles.coordinator;
+  role.permissions = [...new Set([...role.permissions, 'task.ready' as const, 'delivery.execute' as const])];
+});
+
+it('splits direct readiness and delivery authority while preserving dependent promotion in delivery', () => {
+  const f = verbState.f;
+  f.config.roles.planner = { ...f.config.roles.coordinator, permissions: ['github.update', 'task.ready'] };
+  f.config.roles.shipper = { ...f.config.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
+  const planner = { role: 'planner', sessionId: 'planning-session' }, shipper = { role: 'shipper', sessionId: 'delivery-session' };
+  f.issues.get(8)!.labels = [{ name: 'waiting' }];
+  expect(run('task-ready', {}, planner).command).toBe('task-ready');
+  expect(f.issues.get(8)!.labels).toContainEqual({ name: 'ready' });
+  expect(() => run('deliver', { pr: 17 }, planner)).toThrow('Forbidden: delivery.execute');
+  expect(() => run('task-ready', {}, shipper)).toThrow('Forbidden: task.ready');
+  deliveryCandidate();
+  f.issues.get(11)!.labels = [{ name: 'waiting' }];
+  f.native.issues.get(8)!.blocking.nodes = [f.native.issues.get(11)!];
+  f.native.issues.get(11)!.blockedBy.nodes = [f.native.issues.get(8)!];
+  expect(run('deliver', { pr: 17 }, shipper)).toMatchObject({ merged: true, closed: true, promoted: [11] });
+});
+
+it.each(['task-ready', 'deliver'] as const)('requires transport and operation authority before observing %s', command => {
+  const f = verbState.f, permission = command === 'task-ready' ? 'task.ready' : 'delivery.execute';
+  const fields = command === 'deliver' ? { pr: 17 } : {};
+  const before = f.calls.length;
+  f.config.roles.coordinator.permissions = ['github.update'];
+  expect(() => run(command, fields, data.actors.coordinator)).toThrow(`Forbidden: ${permission}`);
+  f.config.roles.coordinator.permissions = [permission];
+  expect(() => run(command, fields, data.actors.coordinator)).toThrow('Forbidden: github.update');
+  expect(f.calls).toHaveLength(before);
+});
 
 
 it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfinished command', command => {

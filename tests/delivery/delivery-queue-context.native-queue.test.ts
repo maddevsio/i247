@@ -1,9 +1,29 @@
-import { expect, it } from 'vitest';
-import type { QueueContext } from '../../src/delivery/delivery-queue-context.js';
+import { expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { queueContext, type QueueContext } from '../../src/delivery/delivery-queue-context.js';
 import { queueCandidates } from '../../src/delivery/delivery-queue-selection.js';
 import { add, queueState } from '../fixtures/delivery-queue-fixture.js';
 import { actors } from '../fixtures/fixture.js';
 import { nativeFixture } from '../fixtures/native-fixture.js';
+
+it('requires explicit queue execution authority independently of coordinator name or placement', () => {
+  const config = queueState.config;
+  const before = vi.mocked(execFileSync).mock.calls.length;
+  config.roles.coordinator.permissions = ['github.update'];
+  expect(() => queueContext(config, 'example', actors.coordinator)).toThrow('Forbidden: delivery.execute');
+  config.roles.planner = { ...config.roles.coordinator };
+  config.topology.entrypoint = 'planner';
+  config.topology.actors.implementer = { placement: 'delegate', parent: 'planner' };
+  const actor = { role: 'planner', sessionId: 'planning-session' };
+  expect(() => queueContext(config, 'example', actor)).toThrow('Forbidden: delivery.execute');
+  config.roles.planner.permissions = ['delivery.execute'];
+  expect(() => queueContext(config, 'example', actor)).toThrow('Forbidden: github.update');
+  expect(vi.mocked(execFileSync).mock.calls).toHaveLength(before);
+  config.roles.planner.permissions.push('github.update');
+  const context = queueContext(config, 'example', actor);
+  expect(context.actor).toEqual(actor);
+  expect(context.project.delivery.batch.max).toBe(3);
+});
 
 it('orders approved queue candidates by native priority and refuses missing native inventory', () => {
   queueState.config.priorities = ['high', 'low'];
