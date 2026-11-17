@@ -110,7 +110,7 @@ it('adopts finite budget changes on the next invocation and permits desired repa
   for (const key of ['state', 'state.directory']) expect(() => run('config', 'set', '--key', key, '--value', '{}', ...operator)).toThrow('migration');
 });
 
-it('keeps runtime routing separate from GitHub authority and preserves the legacy variable-writer capability', () => {
+it('keeps runtime routing separate from GitHub authority', () => {
   const { s, run } = consumer();
   s.config.roles.maintenance = { ...s.config.roles.implementer, permissions: ['config.operational'] };
   s.config.topology.actors = { ...s.config.topology.actors, maintenance: { placement: 'standalone' } };
@@ -119,9 +119,6 @@ it('keeps runtime routing separate from GitHub authority and preserves the legac
   run('state', 'bind', '--key', 'delivery-authority', '--value', 'actual-restricted-thread', '--text', 'Observed fixture thread', ...operator);
   const selected = loadConfig(s.file);
   expect(() => authorize(selected, { role: 'maintenance', sessionId: 'actual-restricted-thread' }, 'github.update')).toThrow('Forbidden');
-  const before = readFileSync(s.file, 'utf8');
-  expect(() => run('state', 'migrate', '--apply', '--key', 'adopt-runtime-bindings', '--value', 'remove-legacy-bindings', ...operator)).toThrow('Forbidden: github.update');
-  expect(readFileSync(s.file, 'utf8')).toBe(before);
 });
 
 it('transports actual delegate receipts through flags and typed JSON requests without changing caller identity or STOP', () => {

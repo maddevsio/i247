@@ -1,8 +1,0 @@
-{
-  "file-1.json": {
-    "$fixture": "b56a103ce7e545ae"
-  },
-  "file-13.json": "## Evidence\nLive path verified in every runtime.\n## Impact\nLost work.\n## Immediate correction\nSerialize.\n## Permanent fix\nGuard writes.",
-  "common/.keep": "",
-  "main/.keep": ""
-}
