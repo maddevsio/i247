@@ -6,6 +6,7 @@ import { throttleCapacity } from '../throttle/throttle-runtime.js';
 import { boardSensor } from './board-summary.js';
 import { conflictHotspots } from '../quality/conflict-hotspots.js';
 import type { FactoryConfig } from '../config/config.js';
+import { localFindingsSensor } from './local-findings.js';
 
 /** Adapters keep observation in the existing owners. */
 export const builtinSensors = {
@@ -17,6 +18,7 @@ export const builtinSensors = {
     read: (config: FactoryConfig, project: string) => throttleCapacity(config, project),
   },
   board: boardSensor,
+  'local-findings': localFindingsSensor,
   conflicts: {
     schema: z.object({ since: z.string(), files: z.array(z.object({ file: z.string(), count: z.number() })) }),
     read: (config: FactoryConfig) => conflictHotspots('1d', config.root),

@@ -6,6 +6,8 @@ import * as output from '../../src/board/render-board.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { bodyTime } from '../fixtures/github-fixture.js';
 import { nativeTaskFixture } from '../fixtures/native-fixture.js';
+import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
+import { changeLocalFinding } from '../../src/findings/local-service.js';
 
 it('aggregates the complete workflow with one read per collection and unique CI head', () => {
   const started = owned(2);
@@ -172,4 +174,27 @@ it('shows active decision ownership in the board row and awaits its decision', (
   expect(board.tasks[0].next.action).toBe('awaiting reviewer-1-2 decision');
   expect(board.tasks[0].actionable).toBe(false);
   expect(output.renderBoard(board)).toContain('decisions: reviewer-1-2');
+});
+
+it('reports an unavailable local finding registry as unknown without querying GitHub finding tables', () => {
+  boardState.issues = [issue(1)];
+  const board = projectBoard(boardState.config, 'example');
+  expect(board.findingState).toMatchObject({ status: 'unknown', counts: null });
+  expect(board.findings).toEqual([]);
+  expect(output.renderBoard(board)).toContain('Findings: unknown');
+  expect(boardState.calls).not.toContainEqual(expect.stringContaining('labels=finding'));
+});
+
+it('renders the canonical local query with stable IDs while retaining historical GitHub references as evidence', () => {
+  const s = initializedInstallation(), now = Date.parse(bodyTime);
+  boardState.config = s.config;
+  const record = changeLocalFinding(s.config, { operation: 'create', role: 'coordinator', session: 'actual', class: 'race', title: 'Lost update', source: 'https://github.com/maddevsio/i247/issues/142' }, 'Actual failure', now);
+  changeLocalFinding(s.config, { operation: 'occurrence', id: record.id, role: 'coordinator', session: 'actual' }, 'Second occurrence', now);
+  const board = projectBoard(boardState.config, s.config.id, now + 86400000);
+  expect(board.findingState).toMatchObject({ status: 'observed', counts: { unresolved: 1, repeated: 1, stale: 1 } });
+  expect(board.findings[0]).toMatchObject({ id: record.id, sources: record.sources });
+  expect(output.renderBoard(board)).toContain(`${record.id} Lost update | race | open | occurrences: 2 | fixes: — | stale`);
+  changeLocalFinding(s.config, { operation: 'update', id: record.id, 'fixed-by': '#753' }, 'Recorded fix; runtime verification remains pending', now + 86400000);
+  const fresh = projectBoard(s.config, s.config.id, now + 86400000);
+  expect(output.renderBoard(fresh)).toContain(`${record.id} Lost update | race | open | occurrences: 2 | fixes: #753\n`);
 });

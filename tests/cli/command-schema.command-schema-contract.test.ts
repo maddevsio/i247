@@ -46,7 +46,7 @@ it('preserves metadata-only edit requests in both schemas', () => {
 });
 
 it('defers finding text admission to the owner for status-only updates', () => {
-  const payload = { project: 'i247', class: 'race', title: 'Finding', row: '1', status: 'fixing' };
+  const payload = { project: 'i247', operation: 'status', id: 'finding-748', status: 'fixing' };
   expect(z.fromJSONSchema(schemas.schemaDocument('finding').input).safeParse(payload).success).toBe(true);
   expect(schemas.commandSchema('finding').safeParse({ ...payload, role: 'coordinator', session: 'trusted' }).success).toBe(true);
 });

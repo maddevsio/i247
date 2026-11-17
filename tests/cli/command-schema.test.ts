@@ -8,7 +8,7 @@ import { runCli } from '../../src/cli/cli.js';
 import { jsonFileFixture } from '../fixtures/input/json-file.js';
 import { fixtureConfigFile } from '../fixtures/config-file.js';
 
-const selectorSamples: Record<string, string> = { mode: 'head', action: 'keep', lane: 'candidate', to: 'owner' };
+const selectorSamples: Record<string, string> = { mode: 'head', action: 'keep', lane: 'candidate', to: 'owner', operation: 'list', entity: 'finding', status: 'open', classification: 'unknown', 'observed-at': '2026-11-17T17:00:00.000Z', 'min-age-hours': '1', 'stale-hours': '24', 'recent-hours': '24' };
 
 it.each(commandCatalog)('uses one schema for both request modes of $name', entry => {
   const fixtureFile = fixtureConfigFile();

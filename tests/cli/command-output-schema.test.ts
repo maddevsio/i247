@@ -7,3 +7,11 @@ it('declares object outputs with additive facts, required result fields and inve
   expect(commandOutputSchema('board').safeParse({ tasks: [] }).success).toBe(true);
   expect(commandOutputSchema('github-inventory').safeParse([{ verb: 'board', REST: 1 }]).success).toBe(true);
 });
+
+it('requires honest local finding results and distinguishes unknown from observed empty inventory', () => {
+  const schema = commandOutputSchema('finding');
+  expect(schema.safeParse({ number: 142, html_url: 'https://github.com/org/repo/issues/142' }).success).toBe(false);
+  const unknown = { status: 'unknown', reason: 'Managed state absent', counts: null, items: [], observations: [] };
+  expect(schema.parse(unknown)).toEqual(unknown);
+  expect(schema.safeParse({ ...unknown, counts: { total: 0 } }).success).toBe(false);
+});

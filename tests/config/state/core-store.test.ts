@@ -25,11 +25,12 @@ function installation() {
 it('initializes explicitly and serializes private atomic writes without losing STOP or obligations', () => {
   const { config, store } = installation();
   expect(store.read()).toBeUndefined();
-  expect(localHandovers(config).read()).toEqual([]);
+  expect(() => localHandovers(config).read()).toThrow('checkpoints unknown');
   expect(() => localHandovers(config).append({ role: 'implementer', session: 'actual', text: 'Pending checkpoint', recordedAt: new Date().toISOString() })).toThrow('Managed state missing');
   expect(() => registerBinding(config, 'audience', 'actual', 'Observed T3 readback')).toThrow('uninitialized');
   const first = store.initialize();
   expect(first.initialized).toBe(true);
+  expect(localHandovers(config).read()).toEqual([]);
   expect(store.initialize().state.installation.id).toBe(first.state.installation.id);
   expect(statSync(join(store.directory, 'state.json')).mode & 0o777).toBe(0o600);
   store.update((state, save) => { state!.stop = { active: true, source: 'OWNER' }; state!.pending = [{ id: 'loan', source: 'external', obligation: 'return loan' }]; save(state!); save(state!); });

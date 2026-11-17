@@ -6,32 +6,20 @@ import { expect, it } from 'vitest';
 import * as ownerBoard from '../../src/board/board.js';
 import * as ownerCli from '../../src/cli/cli.js';
 import * as ownerOutputBoard from '../../src/board/render-board.js';
-import * as ownerGithubFixture from '../fixtures/github-fixture.js';
 
 const fixtureFile = scopedConfigFile();
 
 
-it('renders live-format findings separately and requires every row to be closed', () => {
-  const finding = (number: number, state: string, updated = '2026-11-09T00:00:00Z') => ({
-    ...ownerBoardFixture.issue(number), title: 'Finding [race]: Race', labels: [{name: 'finding'}], updated_at: updated,
-    body: `**Owner:** supervisor.
-
-| # | Problem | Seen | Fix | Status |
-| --- | --- | --- | --- | --- |
-| 1 | Race | 11-09 | #1 | ${state} |
-`,
-  });
-  ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, null, ownerBoardFixture.body, 'closed'), finding(142, 'closed (verified live)'), {...finding(143, 'verifying'),body:finding(143,'verifying').body.replace('| #1 |','| — |')}, finding(144, 'closed', ownerGithubFixture.bodyTime)];
-  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example', Date.parse(ownerGithubFixture.bodyTime));
+it('keeps historical GitHub registries out of local findings and task actions', () => {
+  ownerBoardFixture.boardState.issues = [{ ...ownerBoardFixture.issue(142), labels: [{ name: 'finding' }] }];
+  const board = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
   expect(board.tasks).toEqual([]);
   expect(board.actionable).toEqual([]);
-  expect(board.findings.map(row => row.suggestClosing)).toEqual([true, false, false]);
-  expect(ownerOutputBoard.renderBoard(board)).toContain('Findings:\n#142 Finding [race]: Race | race | occurrences: 1 | fixes: #1 | suggest closing');
-  expect(ownerOutputBoard.renderBoard(board)).toContain('fixes: —');
-  expect(board.findings[1].rows[0].state).toBe('verifying');
+  expect(board.findings).toEqual([]);
+  expect(board.findingState).toMatchObject({ status: 'unknown', counts: null });
+  expect(ownerOutputBoard.renderBoard(board)).toContain('Findings: unknown');
   expect(ownerBoardFixture.boardState.calls).toHaveLength(2);
 });
-
 
 it('shares the bounded detail observation when two task reports reference one PR', () => {
   const shared = ownerBoardFixture.pull(1);

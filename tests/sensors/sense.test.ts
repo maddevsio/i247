@@ -1,3 +1,4 @@
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it, vi } from 'vitest';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 import { configuration } from '../fixtures/config-fixture.js';
@@ -7,6 +8,8 @@ import * as processes from '../../src/sensors/sensor-process.js';
 it('ports the existing observation owners and exposes schemas', async () => {
   const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/throttle-runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
   const config = configuration();
+  const state = temporaryDirectory('sense-local-state-');
+  config.state.directory = state.path;
   vi.spyOn(capacity, 'throttleCapacity').mockResolvedValue({ products: [] } as never);
   vi.spyOn(board, 'projectBoard').mockReturnValue({ tasks: [{ labels: ['ready'], stage: 'implementation' }, { labels: [], stage: undefined }], actionable: [1], openPrs: 1 } as never);
   vi.spyOn(conflicts, 'conflictHotspots').mockReturnValue({ since: '1d', files: [] });
@@ -14,12 +17,13 @@ it('ports the existing observation owners and exposes schemas', async () => {
     config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
     vi.spyOn(processes, 'sensorProcess').mockImplementation(async (config, project, id) => (await sense(config, project, id)).sensors[0].data);
     const report = await sense(config, 'example');
-    expect(report.sensors.filter(row => row.id !== 'startup-friction').map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1, openPrs: 1, stages: { implementation: 1, ci: 0, review: 0, delivery: 0 }, ready: 1, waiting: 0, backlog: 0 }, { since: '1d', files: [] }]);
+    expect(report.sensors.filter(row => !['startup-friction', 'local-findings'].includes(row.id)).map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1, openPrs: 1, stages: { implementation: 1, ci: 0, review: 0, delivery: 0 }, ready: 1, waiting: 0, backlog: 0 }, { since: '1d', files: [] }]);
+    expect(report.sensors.find(row => row.id === 'local-findings')).toMatchObject({ status: 'observed', data: { status: 'unknown', counts: null, top: [] } });
     expect(report.sensors.every(row => row.schema.type === 'object' && !row.actNow)).toBe(true);
     expect(capacity.throttleCapacity).toHaveBeenCalledWith(config, 'example');
     expect(conflicts.conflictHotspots).toHaveBeenCalledWith('1d', config.root);
     expect(renderSense(report)).toContain('board: open tasks=2; implementation=1 ci=0 review=0 delivery=0');
-  } finally { vi.restoreAllMocks(); }
+  } finally { vi.restoreAllMocks(); state.remove(); }
 });
 
 it('runs an argv command, signals numeric thresholds and filters enablement and audience', async () => {
@@ -79,7 +83,7 @@ it('shows only crossed thresholds for explicitly configured sensors', async () =
 
 it('collects independent sensors concurrently and preserves unknown results on deadlines or failures', async () => {
   const config = configuration();
-  config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'startup-friction', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
+  config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'startup-friction', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load', 'local-findings'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
   const read = vi.spyOn(processes, 'sensorProcess');
   let complete!: (value: unknown) => void;
   read.mockImplementation((_config, _project, id) => {

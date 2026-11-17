@@ -1,9 +1,9 @@
 {
   "name": "finding",
-  "inputs": "--project id --role id --session actual-thread-id --class class --title text [--input-file file.md --problem text --row N --status fixing|verifying|closed --fixed-by #N --format json]",
-  "description": "Create a finding, append an occurrence or update row status",
-  "permission": "finding.write",
+  "inputs": "--project id --role id --session actual-thread-id [--operation list|show|create|update|observe|occurrence|status --entity finding|observation --id stable-id --class class --title text --input-file file.md --problem text --status open|fixing|verifying|closed --fixed-by references --source reference --min-age-hours hours --stale-hours hours --recent-hours hours --observed-at timestamp --classification unknown|informational|actionable --finding-ids ids --next-verification text --format json]",
+  "description": "Query local findings and observations; create findings, record evidence and manage verified lifecycle",
+  "permission": null,
   "order": 31,
-  "releasedWriter": true,
+  "releasedWriter": false,
   "globalOptions": true
 }
