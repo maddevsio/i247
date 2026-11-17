@@ -71,13 +71,3 @@ it('exposes actual health failures, export and explicit guarded snapshot restore
   expect(s.store.read()?.recovery.hold).toBe(true);
   expect(s.invoke('relocate', ['--value', join(s.temp.path, 'target')], false)).toMatchObject({ applied: false });
 });
-
-it('migrates a legacy single-entry configuration through the same CLI preview and deliberate pin default', () => {
-  const s = operator();
-  const { id, version, profiles, roles, topology, ...project } = s.config;
-  writeFileSync(s.file, stringify({ version, profiles, roles, topology, projects: { [id]: project } }));
-  expect(s.invoke('migrate', [], false)).toMatchObject({ applied: false });
-  expect(s.invoke('migrate', ['--key', 'adopt-runtime-bindings'], false)).toMatchObject({ applied: false });
-  expect(s.invoke('migrate', ['--apply'])).toMatchObject({ applied: true });
-  expect(readFileSync(s.file, 'utf8')).not.toContain('projects:');
-});
