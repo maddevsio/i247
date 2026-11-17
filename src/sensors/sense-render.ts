@@ -60,7 +60,8 @@ export function renderSense(report: SenseReport, automatic = false) {
     if (sensor.id === 'board') return `board: ${boardBrief(sensor.data as Parameters<typeof boardBrief>[0])} · act-now=${sensor.actNow ? 'yes' : 'no'}\n`;
     if (sensor.id === 'host-load') {
       const data = sensor.data as Parameters<typeof hostLoadBrief>[0];
-      return hostLoadBrief(automatic ? { ...data, disk: undefined, cpuIntervalMs: undefined } : data, sensor.thresholds) + '\n';
+      if (automatic) return sensor.actNow === true ? 'Host: configured threshold crossed; inspect status before intervention.\n' : '';
+      return hostLoadBrief(data, sensor.thresholds) + '\n';
     }
     if (sensor.id === 'local-findings') return localFindingsLine(sensor.data as ReturnType<typeof localFindingsSensor.read>, sensor.actNow);
     if (sensor.id === 'schedule-health') return renderScheduleHealth(sensor.data as Parameters<typeof renderScheduleHealth>[0]) + '\n';
