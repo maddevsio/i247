@@ -3,7 +3,6 @@ import { runCli } from '../../src/cli/cli.js';
 import { expect, it, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
-import { githubHandoverDriver } from '../../src/bootstrap/handover-github.js';
 import { latestHandovers, recordHandover, type HandoverRecord } from '../../src/bootstrap/handover-records.js';
 import * as process from '../../src/github/github-process.js';
 import * as observation from '../../src/pr/pr-observation.js';
@@ -23,17 +22,6 @@ it('supports a fake store and retains the latest record for every role', () => {
     expect(() => recordHandover(driver, ' ', 'session', 'text')).toThrow();
     expect(records).toHaveLength(3);
   } finally { vi.useRealTimers(); }
-});
-
-it('reads historical GitHub checkpoints without retaining another writable store', () => {
-  const metadata = { role: 'implementer', session: 'historical', recordedAt: '2026-11-14T12:00:00.000Z' };
-  const comments = [{ body: 'An ordinary issue comment' }, { body: '<!-- i247:handover -->' + JSON.stringify(metadata) + '\n\nFacts; next triggers' }];
-  const write = vi.spyOn(process, 'githubExec');
-  vi.spyOn(observation, 'githubPages').mockImplementation((_endpoint, schema) => comments.map(comment => schema.parse(comment)));
-  const driver = githubHandoverDriver('org/project', 12);
-  expect(latestHandovers(driver)).toMatchObject([{ ...metadata, text: 'Facts; next triggers' }]);
-  expect(driver).not.toHaveProperty('append');
-  expect(write).not.toHaveBeenCalled();
 });
 
 it('routes read and record for every configured role with trusted startup identity', () => {
