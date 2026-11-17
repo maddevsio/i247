@@ -10,6 +10,7 @@ import { bindScheduleObservation, scheduleStatus } from '../../src/schedules/sch
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 
 it('ports the existing observation owners and exposes schemas', async () => {
   const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/throttle-runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
@@ -120,8 +121,7 @@ it('routes the same read-only schedule health through sense and the natural dige
         contents: { kind: 'prompt', prompt: 'Observe existing obligations.' } },
     } });
     expect((await sense(s.config, s.config.id, 'schedule-health', 'supervisor')).sensors).toEqual([]);
-    s.config.sensors = { 'schedule-health': sensorConfigSchema.parse({ audience: ['supervisor', 'coordinator'],
-      thresholds: [{ path: 'unknown', above: 0 }, { path: 'actionable', above: 0 }] }) };
+    s.config.sensors = { 'schedule-health': readTrackedConfig('i247.yaml').sensors!['schedule-health'] };
     s.store.update((state, save) => {
       state!.recovery.hold = false;
       state!.pending = [{ id: 'external-return', source: 'Actual loan receipt', obligation: 'Return existing allocation' }]; save(state!);

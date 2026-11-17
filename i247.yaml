@@ -196,6 +196,12 @@ operatingRules:
     until: "#125"
     source: "supervisor 2026-11-11"
 sensors:
+  schedule-health:
+    enabled: true
+    audience: [ supervisor, coordinator ]
+    thresholds:
+      - { path: unknown, above: 0 }
+      - { path: actionable, above: 0 }
   host-load:
     at: [ task-assign, board ]
     thresholds: [ { path: load5, above: 15 } ]
@@ -236,6 +242,16 @@ scheduling:
   threads: {}
   alias: '[i247 scheduler · automation]'
   schedules:
+    schedule-health:
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing: { kind: interval, intervalSeconds: 900 }
+      audience: [ supervisor, coordinator ]
+      contents:
+        kind: sensors
+        sensors: [ schedule-health ]
+        condition: threshold
     flow:
       backend: i247
       owner: coordinator
