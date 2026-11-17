@@ -162,17 +162,17 @@ it('renders only configured role schedules and their backend procedure without c
       contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } },
   } });
   try {
-    const read = (role: string) => JSON.parse(startupContext(config, role, config.id)).scheduling as string;
-    expect(read('observer')).toContain('supervise [t3]');
-    expect(read('observer')).toContain('Observe outstanding owner obligations.');
-    expect(read('observer')).toContain('schedule_task');
-    expect(read('observer')).not.toContain('dispatch [i247]');
-    expect(read('planner')).toContain('dispatch [i247]');
-    expect(read('planner')).toContain('existing i247 schedule run/loop');
-    expect(read('builder')).toContain('No schedules configured for this role; do not create independent ticks');
-    expect(read('builder')).not.toContain('supervise [t3]');
-    expect(read('observer')).toContain('observed unknown');
-    expect(JSON.parse(startupContext(config, 'observer', config.id)).supervision.control.ticks).toContain('supervise [t3]');
+    const contexts = Object.fromEntries(['observer', 'planner', 'builder'].map(role => [role, JSON.parse(startupContext(config, role, config.id))]));
+    for (const [role, phrases] of [
+      ['observer', ['supervise [t3]', 'Observe outstanding owner obligations.', 'schedule_task', 'observed unknown']],
+      ['planner', ['dispatch [i247]', 'existing i247 schedule run/loop']],
+      ['builder', ['No schedules configured for this role; do not create independent ticks']],
+    ] as const) {
+      for (const phrase of phrases) expect(contexts[role].scheduling).toContain(phrase);
+    }
+    expect(contexts.observer.scheduling).not.toContain('dispatch [i247]');
+    expect(contexts.builder.scheduling).not.toContain('supervise [t3]');
+    expect(contexts.observer.supervision.control.ticks).toContain('supervise [t3]');
     expect(coreStore(config).read()).toBeUndefined();
   } finally { temp.remove(); }
 });

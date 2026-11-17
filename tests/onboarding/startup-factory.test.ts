@@ -10,7 +10,7 @@ import { startupFixture, withStartupFixture } from '../fixtures/onboarding/start
 import { probe } from '../../src/onboarding/process.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
-import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
+import { scheduleDeclarationSchema, schedulingSchema } from '../../src/config/schedule-config.js';
 import { parseConfig } from '../../src/config/config.js';
 import { recordRunnerObservation } from '../../src/schedules/schedule-observations.js';
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
@@ -33,12 +33,13 @@ function observeGraph() {
     ? JSON.stringify({ thread: { threadId: args[2], runCount: 0, archived: false } }) : original(cmd, args, cwd));
 }
 
-function withBoundGraph(action: (fixture: ReturnType<typeof startupFixture>) => void) {
+function withBoundGraph(schedules: (fixture: ReturnType<typeof startupFixture>) => Record<string, unknown>, action: (fixture: ReturnType<typeof startupFixture>) => void) {
   observeGraph();
   withStartupFixture(fixture => {
     graph(fixture);
     registerBinding(fixture.config, 'observer', 'observer-thread', 'Host receipt');
     registerBinding(fixture.config, 'planner', 'planner-thread', 'Host receipt');
+    fixture.config.scheduling = schedulingSchema.parse({ command: ['t3'], alias: 'target', threads: {}, schedules: schedules(fixture) });
     action(fixture);
   });
 }
@@ -217,11 +218,9 @@ it('preserves initialized-state admission, recovery hold and explicit STOP befor
 });
 
 it('continues from the canonical standalone graph to existing scheduler receipts', () => {
-  withBoundGraph(fixture => {
-    fixture.config.scheduling = { command: ['t3'], alias: 'target', threads: {}, schedules: {
-      flow: scheduleDeclarationSchema.parse({ backend: 'i247', owner: fixture.config.topology.coordinator,
-        timing: { kind: 'interval', intervalSeconds: 300 }, audience: ['planner'], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } }),
-    } };
+  withBoundGraph(fixture => ({ flow: { backend: 'i247', owner: fixture.config.topology.coordinator,
+    timing: { kind: 'interval', intervalSeconds: 300 }, audience: ['planner'], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } },
+  }), fixture => {
     expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
     files.mkdirSync(join(fixture.root, '.state'));
     files.writeFileSync(join(fixture.root, '.state/schedule.json'), JSON.stringify({
@@ -235,11 +234,9 @@ it('continues from the canonical standalone graph to existing scheduler receipts
 
 
 it('does not report declared T3 wakeups as installed timers without actual observations', () => {
-  withBoundGraph(fixture => {
-    fixture.config.scheduling = { command: ['t3'], alias: 'target', threads: {}, schedules: {
-      wakeup: scheduleDeclarationSchema.parse({ backend: 't3', owner: 'planner', audience: ['observer'],
-        timing: { kind: 'interval', intervalSeconds: 60 }, contents: { kind: 'prompt', prompt: 'Observe approved work.' } }),
-    } };
+  withBoundGraph(() => ({ wakeup: { backend: 't3', owner: 'planner', audience: ['observer'],
+    timing: { kind: 'interval', intervalSeconds: 60 }, contents: { kind: 'prompt', prompt: 'Observe approved work.' } },
+  }), fixture => {
     expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', checked: expect.stringContaining('not an installed timer') });
   });
 });
