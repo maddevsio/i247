@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { sense, renderSense } from '../../../src/sensors/sense.js';
+import { changeLocalFinding } from '../../../src/findings/local-service.js';
 import { telemetrySensors } from '../../../src/sensors/telemetry-sensors.js';
 import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
@@ -99,3 +100,25 @@ function registeredInstallation(threadId: string, source: string) {
       expect(execFileSync).not.toHaveBeenCalled();
       if (condition !== 'missing-command') expect(setup.store.read()).toBeUndefined();
     });
+
+it('renders a fresh finding from the actual local inventory without marking it stale', async () => {
+  const setup = installation(); setup.store.initialize();
+  vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
+  const record = changeLocalFinding(setup.config, { role: 'planner', session: 'actual',
+    operation: 'create', class: 'race', title: 'Fresh finding' }, 'Observed fresh failure', Date.now());
+  setup.config.sensors = { 'local-findings': sensorConfigSchema.parse({}) };
+  const human = renderSense(await sense(setup.config, setup.config.id, 'local-findings'));
+  expect(human).toContain('local-findings: observed; unresolved=1 repeated=0 stale=0');
+  expect(human).toContain(`top: ${record.id}`);
+  expect(human).not.toContain(`${record.id} stale`);
+});
+
+it('keeps an unknown action assessment distinct from an observed generic measurement', async () => {
+  const setup = installation();
+  setup.config.sensors = { measurement: sensorConfigSchema.parse({ command: ['/controlled-measurement'] }) };
+  vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ reading: 2, observedAt: '2030-01-01T12:00:00Z' }));
+  const report = await sense(setup.config, setup.config.id, 'measurement');
+  report.sensors[0].actNow = null;
+  expect(renderSense(report)).toBe('measurement: reading=2 · act-now=unknown\n');
+  expect(renderSense(report)).not.toContain('act-now=no');
+});

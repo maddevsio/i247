@@ -194,4 +194,7 @@ it('renders the canonical local query with stable IDs while retaining historical
   expect(board.findingState).toMatchObject({ status: 'observed', counts: { unresolved: 1, repeated: 1, stale: 1 } });
   expect(board.findings[0]).toMatchObject({ id: record.id, sources: record.sources });
   expect(output.renderBoard(board)).toContain(`${record.id} Lost update | race | open | occurrences: 2 | fixes: — | stale`);
+  changeLocalFinding(s.config, { operation: 'update', id: record.id, 'fixed-by': '#753' }, 'Recorded fix; runtime verification remains pending', now + 86400000);
+  const fresh = projectBoard(s.config, s.config.id, now + 86400000);
+  expect(output.renderBoard(fresh)).toContain(`${record.id} Lost update | race | open | occurrences: 2 | fixes: #753\n`);
 });
