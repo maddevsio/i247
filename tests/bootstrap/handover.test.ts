@@ -65,7 +65,8 @@ it('routes CLI text and JSON with strict startup selectors', () => {
     expect(observation.githubPages).toHaveBeenCalledWith(expect.stringContaining('/issues?state=open'), expect.anything());
     config.handover = { driver: 'github', issue: 99 }; writeFileSync(path, stringify(config));
     runCli([...args, '--inventory', '--format', 'json'], write);
-    expect(JSON.parse(write.mock.lastCall![0]).legacy).toMatchObject({ records: [] });
+    expect(JSON.parse(write.mock.lastCall![0])).toMatchObject({ checkpointState: 'unknown', records: [] });
+    expect(observation.githubPages).not.toHaveBeenCalledWith(expect.stringContaining('/comments'), expect.anything());
     delete config.githubReadiness; writeFileSync(path, stringify(config));
     expect(() => runCli([...args, '--inventory'], write)).toThrow('readiness');
     for (const flag of ['--config', '--role', '--session']) {

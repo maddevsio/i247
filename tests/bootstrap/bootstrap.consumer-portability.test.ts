@@ -46,7 +46,7 @@ it('uses the configured supervision role and finding discovery while preserving 
   expect(context.supervision.closedLoop.checklist).toMatch(/sent.*consumed.*effective/);
   expect(context.supervision.closedLoop.effect).toMatch(/sent.*consumed.*effective/);
   expect(context.supervision.startup.tick).toMatch(/reuse a fresh board/);
-  expect(context.supervision.findings.lifecycle).toMatch(/24-hour.*Legacy.*do not change closure code/);
+  expect(context.supervision.findings.lifecycle).toMatch(/24-hour.*runtime verification evidence.*quiet day/);
   expect(JSON.stringify(context.supervision)).not.toContain('#147');
 });
 

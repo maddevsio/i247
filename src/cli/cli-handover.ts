@@ -1,4 +1,3 @@
-import { githubHandoverDriver } from '../bootstrap/handover-github.js';
 import { loadConfig } from '../config/config-file.js';
 import { handover, renderHandover } from '../bootstrap/handover.js';
 import { localHandovers } from '../state/local-handovers.js';
@@ -23,7 +22,9 @@ export function showHandover(context: CliContext) {
     return;
   }
   if (values.text) throw new VerbRefusal('--text requires handover record');
-  const legacy = values.inventory && project.handover && project.githubReadiness ? { source: 'historical GitHub comments; not imported', records: latestHandovers(githubHandoverDriver(project.githubReadiness.repository, project.handover.issue)) } : null;
-  const result = { legacy, ...handover(config, values.project, values.role, values.session, values.inventory === true), records: latestHandovers(driver) };
-  output(result, () => renderHandover(result) + result.records.map(record => `\n${record.role} · ${record.session} · ${record.recordedAt}\n${record.text}\n`).join(''));
+  let checkpoints;
+  try { checkpoints = { status: 'observed', reason: null, records: latestHandovers(driver) }; }
+  catch (error) { checkpoints = { status: 'unknown', reason: String(error), records: [] }; }
+  const result = { ...handover(config, values.project, values.role, values.session, values.inventory === true), checkpointState: checkpoints.status, checkpointReason: checkpoints.reason, records: checkpoints.records };
+  output(result, () => renderHandover(result) + `checkpoints: ${result.checkpointState}${result.checkpointReason ? ` · ${result.checkpointReason}` : ''}\n` + result.records.map(record => `\n${record.role} · ${record.session} · ${record.recordedAt}\n${record.text}\n`).join(''));
 }

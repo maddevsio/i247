@@ -1,4 +1,5 @@
 import { threadObservationAreas } from '../sensors/thread-observation/retention.js';
+import { findingAreas } from '../findings/local-areas.js';
 import { stateContext } from '../config/state/state-context.js';
 import { resumeOwnerStop } from './state-resume.js';
 import { importStateRecords } from './state-import.js';
@@ -23,7 +24,7 @@ import { bindingPlacementSchema } from '../config/state/state-schema.js';
 type Values = CliContext['values'];
 
 function inspectState(config: FactoryConfig, command: string) {
-  const health = directoryHealth(config, threadObservationAreas());
+  const health = directoryHealth(config, [...findingAreas(), ...threadObservationAreas()]);
   if (command === 'check' && !health.valid) process.exitCode = 2;
   return { ...health, operational: stateContext(config), bindings: ['supervision', 'delivery-authority', ...Object.keys(config.roles)].map(key => resolveBinding(config, key)),
     inventory: { core: 'state.json: identity, adoption, bindings, STOP, pending and bounded handovers',
@@ -54,15 +55,15 @@ function stateOperation(config: FactoryConfig, command: string, values: Values) 
     status: () => inspectState(config, command), check: () => inspectState(config, command),
     initialize: () => initializeState(config, values),
     migrate: () => migrateInstallation(values.config!, values.apply === true, values.key ?? 'preserve-pins', values.value === 'remove-legacy-bindings'),
-    clean: () => cleanState(config, values.apply === true, threadObservationAreas()),
-    reset: () => resetState(config, values.key ?? '', values.apply ? values.value ?? '' : undefined, threadObservationAreas()),
+    clean: () => cleanState(config, values.apply === true, [...findingAreas(), ...threadObservationAreas()]),
+    reset: () => resetState(config, values.key ?? '', values.apply ? values.value ?? '' : undefined, [...findingAreas(), ...threadObservationAreas()]),
     bind: () => registerBinding(config, values.key ?? '', values.value ?? '', values.text ?? '', bindingPlacement(values.placement)),
     resume: () => resumeOwnerStop(config, values.value ?? '', values.text ?? ''),
     reconcile: () => values.key ? resolveObligation(config, values.key, values.value ?? '', values.text ?? '') : reconcileExternal(config, values.value ?? '', values.text ?? ''),
     guard: () => registerGuard(config, values.key ?? '', values.value ?? '', values.text ?? ''),
-    relocate: () => relocateState(values.config!, values.value ?? '', values.apply === true, values.text, threadObservationAreas()),
+    relocate: () => relocateState(values.config!, values.value ?? '', values.apply === true, values.text, [...findingAreas(), ...threadObservationAreas()]),
     import: () => importStateRecords(config, values.value, values.apply === true),
-    restore: () => restoreState(config, values.value, values.apply === true, threadObservationAreas(), values.text),
+    restore: () => restoreState(config, values.value, values.apply === true, [...findingAreas(), ...threadObservationAreas()], values.text),
     export: () => exportState(config, values.value),
   };
   if (!Object.hasOwn(operations, command)) throw new VerbRefusal('Unknown state command; use state --help');
