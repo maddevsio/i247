@@ -46,9 +46,16 @@ export function boardComparison(data: z.infer<typeof schema>) {
   return { tasks, actionable, openPrs, stages, ready, waiting, backlog, stalled };
 }
 
+function stageNames(language: string, human: boolean): Record<string, string> {
+  if (human) return language.startsWith('ru')
+    ? { implementation: 'Разработка', ci: 'CI', review: 'Ревью', delivery: 'Доставка', done: 'Завершено' }
+    : { implementation: 'Implementation', ci: 'CI', review: 'Review', delivery: 'Delivery', done: 'Done' };
+  return language.startsWith('ru') ? { implementation: 'разработка', ci: 'CI', review: 'ревью', delivery: 'поставка' } : {};
+}
+
 export function boardBrief(data: z.infer<typeof schema>, language = 'en') {
   const ru = language.startsWith('ru');
-  const names: Record<string, string> = ru ? { implementation: 'разработка', ci: 'CI', review: 'ревью', delivery: 'поставка' } : {};
+  const names = stageNames(language, false);
   const stages = Object.entries(data.stages).map(([stage, count]) => `${names[stage] ?? stage}=${count}`).join(' ');
   const advice = stalledBrief(data);
   return `${ru ? 'Открытые задачи' : 'open tasks'}=${data.tasks}; ${stages}\n${ru ? 'Готовы' : 'ready'}=${data.ready}; ${ru ? 'ожидают' : 'waiting'}=${data.waiting}; ${ru ? 'бэклог' : 'backlog'}=${data.backlog}; ${ru ? 'открытые PR' : 'open PRs'}=${data.openPrs}${advice ? `\n${advice}` : ''}`;
@@ -57,9 +64,7 @@ export function boardBrief(data: z.infer<typeof schema>, language = 'en') {
 /** Owner-facing block: short localized lines with colons, never equals signs. */
 export function boardHumanBrief(data: z.infer<typeof schema>, language = 'en') {
   const ru = language.startsWith('ru');
-  const names: Record<string, string> = ru
-    ? { implementation: 'Разработка', ci: 'CI', review: 'Ревью', delivery: 'Доставка', done: 'Завершено' }
-    : { implementation: 'Implementation', ci: 'CI', review: 'Review', delivery: 'Delivery', done: 'Done' };
+  const names = stageNames(language, true);
   const stages = Object.entries(data.stages).map(([stage, count]) => `${names[stage] ?? stage}: ${count}`);
   // The four pipeline stages keep the accepted two-column rows; extra terminal stages keep their own rows.
   const pipeline = stages.slice(0, 4);
