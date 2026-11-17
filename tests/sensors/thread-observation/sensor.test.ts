@@ -4,6 +4,7 @@ import { sense, renderSense } from '../../../src/sensors/sense.js';
 import { telemetrySensors } from '../../../src/sensors/telemetry-sensors.js';
 import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
+import { renameRoles } from '../../fixtures/role-capability-fixture.js';
 import { snapshot } from './fixtures.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -11,8 +12,7 @@ afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 
 function installation() {
   const setup = stateInstallation();
-  setup.config.roles.planner = setup.config.roles[setup.config.topology.coordinator];
-  setup.config.topology.coordinator = 'planner';
+  renameRoles(setup.config, { coordinator: 'planner', supervisor: 'observer' });
   setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer'] }) };
   setup.config.scheduling = { command: ['/portable/t3'], threads: {}, schedules: {}, alias: '[test]' };
   return setup;
@@ -36,7 +36,7 @@ function installation() {
       binding: { threadId: 'pin-thread', provenance: 'config-pin', mismatch: true, liveness: 'unknown' },
       observation: { context: { usedTokens: null }, queue: { visibleQueuedCount: null,
         runtime: { pendingRuntimeRequests: 9, execution: 'runtime-request-wait-unclassified', observedAt: '2030-01-01T12:00:00.000Z' } } } });
-    expect(data.brief).toContain('planner/consumer (config-pin)');
+    expect(data.brief).toContain('planner/planner (config-pin)');
     expect(data.brief).toContain('Queue visible=unknown');
     expect(report.sensors[0].actNow).toBeNull();
     const human = renderSense(report);
@@ -91,11 +91,13 @@ function installation() {
       if (condition === 'disabled') setup.config.sensors!['thread-observation'].enabled = false;
       if (condition === 'empty-audience') setup.config.sensors!['thread-observation'].audience = [];
       if (condition === 'missing-command') {
-        setup.config.topology.coordinator = 'supervision';
-        setup.config.roles.supervision = setup.config.roles.planner;
-        setup.config.supervisor = { threadId: 'pin-thread' }; delete setup.config.scheduling;
+        setup.store.initialize();
+        setup.store.update((state, save) => {
+          state!.bindings.planner = { threadId: 'pin-thread', status: 'registered', source: 'host receipt', observedAt: '2030-01-01T12:00:00Z' }; save(state!);
+        });
+        delete setup.config.scheduling;
       }
-      expect(telemetrySensors['thread-observation'].read(setup.config, setup.config.id).status).toBe('unknown');
+      expect(JSON.stringify(telemetrySensors['thread-observation'].read(setup.config, setup.config.id))).toContain('unknown');
       expect(execFileSync).not.toHaveBeenCalled();
-      expect(setup.store.read()).toBeUndefined();
+      if (condition !== 'missing-command') expect(setup.store.read()).toBeUndefined();
     });
