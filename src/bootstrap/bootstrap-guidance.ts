@@ -31,9 +31,7 @@ export function taskHandoffs(context: StartupInputs) {
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ? { ...project.deliveryAuthority, ...resolveBinding(project, 'delivery-authority') } : { kind: 'user' },
     installationState: stateContext(project),
-    runtimeBindings: [...new Set(['supervision', 'delivery-authority', ...(project.topology.roles
-      ? Object.keys(project.topology.roles).filter(id => project.topology.roles![id].placement === 'standalone')
-      : [project.topology.coordinator])])].map(key => resolveBinding(project, key)),
+    runtimeBindings: [...new Set(['supervision', 'delivery-authority', ...Object.keys(project.topology.roles).filter(id => project.topology.roles[id].placement === 'standalone')])].map(key => resolveBinding(project, key)),
   };
 }
 export function policyGuidance() {
@@ -94,12 +92,11 @@ export function workflowGuidance(context: StartupInputs) {
 }
 
 function executionInstructions({ config, roleId, selector }: StartupInputs) {
-  const placement = config.topology.roles?.[roleId];
-  const entry = placement && roleId === config.topology.entrypoint
+  const placement = config.topology.roles[roleId];
+  const entry = roleId === config.topology.entrypoint
     ? `You are the preferred cold-start entrypoint. Run i247 start ${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';
   return { entry,
-    threadTitles: placement ? `${entry}This role has ${placement.placement} placement${placement.parent ? ` owned by configured parent role ${placement.parent}` : ''}. Standalone sessions use t3_thread_launch; task-scoped specialists use delegate_task from their configured parent only when work is assigned. Read i247 task-status --issue N --next-alias <role>; reuse that alias as title/clientRequestId on retries. Keep actual task/thread/parent receipts; a worker role ID is not a global session binding. If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement and coordinating responsibility grant no permissions, task ownership or independent decision authority.`
-      : 'Read i247 task-status --issue N --next-alias <role>; launch delegate_task with title/clientRequestId=alias (reuse it unchanged on retry); task-assign with returned child session. Never invent aliases.',
+    threadTitles: `${entry}This role has ${placement.placement} placement${placement.parent ? ` owned by configured parent role ${placement.parent}` : ''}. Read i247 task-status --issue N --next-alias <role>; launch delegate_task with title/clientRequestId=alias (reuse it unchanged on retry); task-assign with the actual returned child session. Standalone sessions use t3_thread_launch; delegate specialists from their configured parent only when work is assigned. Keep actual task/thread/parent receipts; a worker role ID is not a global session binding. If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement and coordinating responsibility grant no permissions, task ownership or independent decision authority.`,
   };
 }
 

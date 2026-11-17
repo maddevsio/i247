@@ -1,3 +1,4 @@
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { expect, it } from 'vitest';
 import { parseConfig, configSchema } from '../../src/config/config.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
@@ -24,11 +25,7 @@ function executionConfig(entrypoint = 'observer') {
 it.each([false, true])('briefs shared then addressed context in list order (custom topology: %s)', custom => {
   const config = configuration();
   if (custom) {
-    config.roles.dispatcher = config.roles.coordinator;
-    delete config.roles.coordinator;
-    config.topology.coordinator = 'dispatcher';
-    config.roles.builder = config.roles.implementer;
-    delete config.roles.implementer;
+    renameRoles(config, { coordinator: 'dispatcher', implementer: 'builder' });
   }
   const worker = custom ? 'builder' : 'implementer';
   config.roles[worker].context = [

@@ -7,6 +7,7 @@ import { registerBinding, sessionBindingKey } from '../../src/config/state/bindi
 
 it('atomically records the verified actual role/session without granting authority or dropping STOP and obligations', () => {
   const s = stateInstallation(), actor = { role: 'implementer', sessionId: 'actual-thread' };
+  s.config.topology.roles = { ...s.config.topology.roles, implementer: { placement: 'standalone' } };
   expect(recordStartedSession(s.config, actor, '747', 'verified-readback')).toMatchObject({ status: 'unknown' });
   s.store.initialize();
   s.store.update((state, save) => {

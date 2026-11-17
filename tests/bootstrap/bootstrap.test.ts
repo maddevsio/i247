@@ -1,18 +1,17 @@
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { expect, it } from 'vitest';
 import { authorize } from '../../src/config/authorization.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { commandHelp, roleCommands } from '../../src/cli/command-catalog.js';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
-import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
+import { renderBriefingDetails as renderBriefing, renderBriefingSection } from '../../src/bootstrap/render-briefing.js';
 import { callTool, createGithubTools } from '../../src/tools/tools.js';
 import { targetExample } from '../fixtures/bootstrap-fixture.js';
 import { actors, configuration } from '../fixtures/fixture.js';
 
 it('shows configured artifact language to every role in JSON and text, and routes the configured coordinator to the template', () => {
   const config = configuration();
-  config.roles.dispatcher = config.roles.coordinator;
-  delete config.roles.coordinator;
-  config.topology.coordinator = 'dispatcher';
+  renameRoles(config, { coordinator: 'dispatcher' });
   for (const language of ['en', 'ru']) {
     config.language = language;
     for (const role of Object.keys(config.roles)) {
@@ -47,7 +46,7 @@ it('shows configured artifact language to every role in JSON and text, and route
   const defaults = loadConfig(targetExample);
   const coordinatorSource = startupContext(defaults, 'coordinator', 'alpha');
   expect(JSON.parse(coordinatorSource).profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
-  expect(renderBriefing(coordinatorSource)).toContain('provider: claude · model: claude-opus-5-5');
+  expect(JSON.parse(renderBriefingSection(coordinatorSource, 'profile'))).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
   expect(JSON.parse(startupContext(defaults, 'implementer', 'alpha')).artifactGuidance)
     .toBe('Write issues, PRs, review comments, commits and docs in en.');
 });
@@ -131,22 +130,22 @@ it('briefs example and notetaker implementers on one project-neutral local and e
   }
 });
 
-it('shows every configured launch profile only to the coordinator in text and JSON', () => {
+it('shows graph-owned delegate profiles to the coordinating parent in text and JSON', () => {
   const config = configuration();
   const source = startupContext(config, 'coordinator', 'example');
   const launch = JSON.parse(source).launch;
   const rendered = renderBriefing(source);
-  expect(launch).toHaveLength(Object.keys(config.roles).length);
-  expect(launch).toContainEqual({ role: 'coordinator', profile: 'coordinator', provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
+  expect(launch).toHaveLength(3);
+  expect(launch.map((row: { role: string }) => row.role)).not.toContain('supervisor');
   for (const [role, profile, effort] of [
     ['implementer', 'default', 'high'],
     ['reviewer', 'decision', 'medium'],
     ['acceptor', 'decision', 'medium'],
   ]) {
-    expect(launch).toContainEqual({ role, profile, provider: 'codex', model: 'gpt-6.1-sol', effort });
+    expect(launch).toContainEqual({ role, profile, provider: 'codex', model: 'gpt-6.1-sol', effort, placement: 'delegate', parent: 'coordinator', hostTool: 'delegate_task' });
     expect(rendered).toContain(`launch: role: ${role} · profile: ${profile} · provider: codex · model: gpt-6.1-sol · effort: ${effort}`);
   }
-  expect(JSON.parse(startupContext(config, 'implementer', 'example')).launch).toBeNull();
+  expect(JSON.parse(startupContext(config, 'implementer', 'example')).launch).toEqual([]);
 });
 
 it('preserves literal Make commands in nested profile and launch options', () => {

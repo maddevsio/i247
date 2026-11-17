@@ -24,17 +24,9 @@ export function startupFactory(config: FactoryConfig, selector: string): Startup
   const project = config;
   const repo = project.githubReadiness!.repository;
   if (!mergedBootstrap(repo, project.root)) return step('bootstrap', 'Root config, Makefile and task template have not all been observed on the default branch. Prepare the CI identity contract, product context, quality gate and labels per docs/onboarding.md in a bootstrap PR. A human OWNER must merge it once; start never merges.', `gh pr list --repo ${quote(repo)} --state open`);
-  const role = config.topology.coordinator;
   const admission = startupAdmission(config, selector);
   if (typeof admission !== 'string') return admission;
-  if (config.topology.roles) return graphStartup(config, selector, admission);
-  const thread = resolveBinding(project, role).threadId;
-  const command = cliCommand(project.scheduling?.command ?? ['t3']);
-  if (!thread) return coordinatorStep(role, selector, command, project.root);
-  const observed = probe(command[0], [...command.slice(1), 'thread', 'show', thread, '--json', '--messages', '1'], project.root);
-  if (!observed || !startedThread(observed, thread)) return step('coordinator-launch', 'Configured coordinator thread could not be read; verify its actual T3 identity.', `${command.map(quote).join(' ')} thread show ${quote(thread)} --json`);
-  if (!Object.keys(project.scheduling?.schedules ?? {}).length) return step('scheduling', 'No sensor schedule exists; configure scheduling.schedules before starting the foreground scheduler.', 'i247 config reference');
-  return schedulerStep(project, selector);
+  return graphStartup(config, selector, admission);
 }
 
 function startupAdmission(config: FactoryConfig, selector: string): string | StartupStep {
@@ -46,8 +38,8 @@ function startupAdmission(config: FactoryConfig, selector: string): string | Sta
 
 /** Plan only: host receipts and binding writes belong to their existing boundaries. */
 function graphStartup(config: FactoryConfig, selector: string, installation: string): StartupStep {
-  const roles = config.topology.roles!;
-  const entrypoint = config.topology.entrypoint!;
+  const roles = config.topology.roles;
+  const entrypoint = config.topology.entrypoint;
   const ordered = [entrypoint, ...Object.keys(roles).filter(id => id !== entrypoint && roles[id].placement === 'standalone')];
   const command = cliCommand(config.scheduling?.command ?? ['t3']);
   for (const role of ordered) {
@@ -69,7 +61,7 @@ function standaloneStep(config: FactoryConfig, role: string, selector: string, i
   return {
     ...step('standalone-launch', `No binding for standalone ${role}. Ask the host for t3_thread_launch with the exact configured profile; if unavailable, report that missing capability. Reuse the request ID after an uncertain reply; record the actual thread only after a host receipt.`, 'Host: t3_thread_launch, then observe its receipt and register the actual thread with state bind'),
     hostAction: { tool: 't3_thread_launch', role, profile: { ...profile }, clientRequestId: `startup:${installation}:${role}`, bindingKey: role, root: config.root },
-    prompt: `Act as ${role}. Run i247 briefing ${selector} --role ${quote(role)} and follow its context. Use your actual T3 thread identity. The configured cold-start entrypoint is ${config.topology.entrypoint}. Reconcile required standalone roles through i247 start ${selector}. Parent placement grants no authority; preserve configured permissions and independent review. Delegate specialists only for assigned work using their configured parents/profiles. Never start all workers at boot. Register an observed actual thread only after a host receipt with i247 state bind ${selector} --key ${quote(role)} --value <actual-thread-id> --text <host-receipt-source>. T3 owns execution; do not infer a launch from this plan.`,
+    prompt: `Act as ${role}. Run i247 briefing ${selector} --role ${quote(role)} and follow its context. Use your actual T3 thread identity. Work only on explicit owner-approved scope. The configured cold-start entrypoint is ${config.topology.entrypoint}. Reconcile required standalone roles through i247 start ${selector}. Parent placement grants no authority; preserve configured permissions and independent review. Delegate specialists only for assigned work using their configured parents/profiles. Never start all workers at boot. Register an observed actual thread only after a host receipt with i247 state bind ${selector} --key ${quote(role)} --value <actual-thread-id> --text <host-receipt-source>. T3 owns execution; do not infer a launch from this plan.`,
   };
 }
 
@@ -94,16 +86,5 @@ function schedulerStep(project: Project, selector: string): StartupStep {
   if (receipts.some(({ receipt }) => receipt?.failed === true)) return step('schedules', 'A scheduler receipt records failed or uncertain delivery. Check the scheduler error and repair its destination/access, then run the foreground loop in a dedicated terminal/service. It retries when the schedule is due; an uncertain send may be delivered twice. Rerun start after a successful pass clears the failure.', `i247 schedule loop ${selector}`);
   const recent = receipts.every(({ receipt, intervalMs }) =>
     receipt && Number.isFinite(receipt.at) && receipt.at <= Date.now() && Date.now() - receipt.at < intervalMs);
-  return step(recent ? 'done' : 'schedules', recent ? 'Coordinator thread is readable and a recent scheduler pass is recorded. This observation does not prove an active agent turn or perpetual scheduler liveness.' : 'Coordinator thread is readable; no recent successful scheduler pass is recorded. Run the foreground loop in a dedicated terminal/service.', recent ? 'done' : `i247 schedule loop ${selector}`);
-}
-
-function coordinatorStep(role: string, selector: string, command: string[], root: string): StartupStep {
-  return { ...step('coordinator-launch', 'No actual coordinator thread is recorded. Open the target in T3, select the configured coordinator profile, paste this prompt, then observe an existing actual thread and register it with state bind. i247 never launches agents.', `${command.map(quote).join(' ')} app ${quote(root)}`),
-    prompt: `Act as the ${role} for this factory. Run i247 briefing ${selector} --role ${quote(role)} and follow its context pointers. Use your actual T3 thread ID for SESSION. Read i247 handover ${selector} --role ${quote(role)} --session "$T3CODE_THREAD_ID". Reconcile board, assignments and pending publications. Work only on explicit owner-approved scope. Ask for missing scope and delivery authority. Assign independent specialists through task-assign; never author their evidence. T3 owns execution. Register the observed thread with i247 state bind --key ${role} --value <actual-thread-id> --text <observation-source>, then run i247 start ${selector}.`,
-  };
-}
-
-function startedThread(raw: string, thread: string) {
-  try { return z.object({ thread: z.object({ threadId: z.literal(thread), runCount: z.number().int().positive() }) }).safeParse(JSON.parse(raw)).success; }
-  catch { return false; }
+  return step(recent ? 'done' : 'schedules', recent ? 'Required standalone sessions are readable and a recent scheduler pass is recorded. This observation does not prove an active agent turn or perpetual scheduler liveness.' : 'Required standalone sessions are readable; no recent successful scheduler pass is recorded. Run the foreground loop in a dedicated terminal/service.', recent ? 'done' : `i247 schedule loop ${selector}`);
 }

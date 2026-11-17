@@ -38,6 +38,9 @@ it('renders the standard topology with detected facts and valid root-relative co
     expect(config.deliveryAuthority).toBeUndefined();
     expect(config.roles.implementer.context).toBeUndefined();
     expect(config.topology.coordinator).toBe('coordinator');
+    expect(config.topology.entrypoint).toBe('supervisor');
+    expect(config.topology.roles.implementer).toEqual({ placement: 'delegate', parent: 'coordinator' });
+    expect(parse(result.text).topology).not.toHaveProperty('coordinator');
   } finally { directory.remove(); }
 });
 

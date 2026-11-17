@@ -42,7 +42,7 @@ function withObservedGraph(response: string | undefined, action: (fixture: Retur
   });
 }
 function ready() {
-  vi.mocked(probe).mockImplementation((cmd, args) => cmd === 'node' ? 'v24.0.0' : args.includes('defaultBranchRef') ? JSON.stringify({ defaultBranchRef: { name: 'main' } }) : args[0] === '--host' ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1 } }) : 'available');
+  vi.mocked(probe).mockImplementation((cmd, args) => cmd === 'node' ? 'v24.0.0' : args.includes('defaultBranchRef') ? JSON.stringify({ defaultBranchRef: { name: 'main' } }) : args[0] === '--host' ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1, archived: false } }) : 'available');
 }
 
 it('requires observed default-branch bootstrap files and an OWNER merge', () => {
@@ -66,7 +66,7 @@ it('requires managed state and recovers actual routing without a GitHub handover
   finally { missing.remove(); }
   withStartupFixture(fixture => {
     const result = startupFactory(fixture.config, 'selector');
-    expect(result.step).toBe('coordinator-launch');
+    expect(result.step).toBe('standalone-launch');
     expect(result.prompt).toContain('--role \'dispatcher\'');
     expect(result.prompt).toContain('state bind');
     expect(result.prompt).toContain('explicit owner-approved scope');
@@ -90,7 +90,7 @@ it('requires readable setup and a recent successful scheduler pass before done',
     expect(startupFactory(fixture.config, 'selector').next).toContain('thread show');
     for (const response of ['invalid', '{}']) {
       vi.mocked(probe).mockImplementation((cmd, args, cwd) => cmd === 'custom-t3' ? response : original(cmd, args, cwd));
-      expect(startupFactory(fixture.config, 'selector').step).toBe('coordinator-launch');
+      expect(startupFactory(fixture.config, 'selector').step).toBe('thread-observation');
     }
     ready();
     expect(startupFactory(fixture.config, 'selector').step).toBe('scheduling');
@@ -121,7 +121,7 @@ it('uses registered coordinator routing with the default command and reports abs
     registerBinding(fixture.config, fixture.config.topology.coordinator, 'actual-thread', 'Observed existing T3 coordinator');
     const original = vi.mocked(probe).getMockImplementation()!;
     vi.mocked(probe).mockImplementation((command, args, cwd) => args[0] === 'thread'
-      ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1 } }) : original(command, args, cwd));
+      ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1, archived: false } }) : original(command, args, cwd));
     expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'scheduling', next: 'i247 config reference' });
   });
 });

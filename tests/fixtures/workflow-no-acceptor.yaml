@@ -11,7 +11,18 @@ roles:
       permissions: [ github.update, work.submit ]
     }
   inspector: { human: none, profile: default, permissions: [ github.decision ] }
-topology: { coordinator: lead }
+topology:
+  roles:
+    lead:
+      placement: standalone
+      coordinating: true
+      entrypoint: true
+    builder:
+      placement: delegate
+      parent: lead
+    inspector:
+      placement: delegate
+      parent: lead
 id: compact
 root: ../..
 context: {}
@@ -40,11 +51,6 @@ githubReadiness:
           next: Record decision
         }
 workflow:
-  entry:
-    roles: [ lead, builder ]
-    method: Lead creates approved tasks; builder proposes candidates; lead selects
-      tasks from board.
-    startsWith: { maintenance: build }
   initial: build
   stages:
     build:

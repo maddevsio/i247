@@ -37,9 +37,9 @@ it.each(['coordinator', 'entrypoint'] as const)('rejects a competing %s projecti
   expect(() => parseConfig({ ...source, topology: { ...source.topology, [key]: 'builder' } })).toThrow(`Conflicting ${key} projection`);
 });
 
-it('retains legacy coordinator-only input without inventing role placements or an entrypoint', () => {
+it('rejects unsupported coordinator-only topology with an explicit canonical graph diagnostic', () => {
   const source = configuration();
-  expect(parseConfig(source).topology).toEqual({ coordinator: source.topology.coordinator });
+  expect(() => parseConfig({ ...source, topology: { coordinator: source.topology.coordinator } })).toThrow('Coordinator-only topology is unsupported');
 });
 
 it('revalidates the same graph while applying an independent operational override', () => {

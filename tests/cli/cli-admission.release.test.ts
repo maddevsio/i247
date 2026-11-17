@@ -49,6 +49,10 @@ it('registers the actual admitted writer, preserves STOP/obligations, and blocks
   const context = (command = 'task-start') => cliInput([command, '--config', s.file, '--project', 'consumer', '--role', 'implementer', '--session', 'actual', '--issue', '1'], () => {});
   expect(() => admitCliWriter(context())).toThrow('OWNER resume');
   resumeOwnerStop(s.config, 'owner-resume:consumer', 'OWNER fixture instruction');
+  registerBinding(s.config, 'coordinator', 'parent', 'Observed parent receipt');
+  registerBinding(s.config, sessionBindingKey('implementer', 'actual', '1'), 'actual', 'Observed delegate receipt', {
+    kind: 'delegate', role: 'implementer', task: '1', parentRole: 'coordinator', parentThreadId: 'parent',
+  });
   s.store.update((state, save) => { state!.recovery.status = 'operator-reconciled'; state!.pending.push({ id: 'loan', source: 'Guard', obligation: 'return' }); save(state!); });
   admitCliWriter(context());
   expect(s.store.read()?.guards[`process:${process.pid}`]).toMatchObject({ pid: process.pid, source: 'Actual CLI writer invocation: task-start' });

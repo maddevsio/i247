@@ -109,6 +109,7 @@ it('adopts finite budget changes on the next invocation and permits desired repa
 it('keeps runtime routing separate from GitHub authority and preserves the legacy variable-writer capability', () => {
   const { s, run } = consumer();
   s.config.roles.maintenance = { ...s.config.roles.implementer, permissions: ['config.operational'] };
+  s.config.topology.roles = { ...s.config.topology.roles, maintenance: { placement: 'standalone' } };
   writeFileSync(s.file, stringify(s.config));
   const operator = ['--role', 'maintenance', '--session', 'actual-restricted-thread'];
   run('state', 'bind', '--key', 'delivery-authority', '--value', 'actual-restricted-thread', '--text', 'Observed fixture thread', ...operator);

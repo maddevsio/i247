@@ -92,9 +92,11 @@ it('preserves existing channel records and deliberate pins while observing place
   expect(resolveBinding(s.config, 'supervision')).toMatchObject({ threadId: 'supervision-pin', mismatch: true });
   expect(resolveBinding(s.config, 'delivery-authority').threadId).toBe('authority-pin');
   registerBinding(s.config, 'coordinator', 'parent-thread', 'Existing observed parent');
+  s.store.update((state, save) => { delete state!.bindings.coordinator.placement; save(state!); });
   s.config.topology.roles = { coordinator: { placement: 'standalone' }, implementer: { placement: 'delegate', parent: 'coordinator' } };
   registerBinding(s.config, sessionBindingKey('implementer', 'worker', '749'), 'worker', 'Host receipt', receipt);
   expect(requireSessionPlacement(s.config, { role: 'implementer', sessionId: 'worker' }, '749')?.placement).toEqual(receipt);
+  expect(requireSessionPlacement(s.config, { role: 'unconfigured', sessionId: 'unknown' })).toBeUndefined();
   const absent = stateInstallation();
   absent.config.topology.roles = { implementer: { placement: 'delegate', parent: 'coordinator' } };
   expect(() => requireSessionPlacement(absent.config, { role: 'implementer', sessionId: 'unknown' }, '749')).toThrow('Missing current delegate placement receipt');

@@ -6,24 +6,25 @@ import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import * as briefingOutput from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
-it.each(['i247.yaml', 'examples/factory.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('renders configured entry and human modes from %s without operational reads', file => {
+it.each(['i247.yaml', 'examples/factory.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('renders canonical cold-start entry and human modes from %s without operational reads', file => {
   const config = fixture(file);
   const [projectId, project] = [[config.id, config] as const][0];
   for (const [roleId, role] of Object.entries(config.roles)) {
     const source = startupContext(config, roleId, projectId);
     const context = JSON.parse(source);
-    expect(context.workflowEntry).toEqual(project.workflow!.entry);
+    expect(context.workflowEntry).toBeNull();
+    expect(context.executionTopology.entrypoint).toBe(config.topology.entrypoint);
     expect(context.humanContact).toBe(role.human);
     const text = briefingOutput.renderBriefingDetails(source);
-    expect(text).toContain(project.workflow!.entry!.method);
+    if (roleId === config.topology.entrypoint) expect(text).toContain('preferred cold-start entrypoint');
     expect(text).toContain(role.human);
     expect(resolveHumanContact(config, roleId)).toBe(role.human);
   }
   if (projectId === 'compact') {
     expect(config.roles.lead.human).toBe('ask');
     expect(config.roles.builder.human).toBe('inform');
-    expect(project.workflow!.entry!.roles).toEqual(['lead', 'builder']);
-    expect(project.workflow!.entry!.startsWith).toEqual({ maintenance: 'build' });
+    expect(config.topology.entrypoint).toBe('lead');
+    expect(project.workflow!.initial).toBe('build');
   } else {
     expect(config.roles.supervisor.human).toBe('ask');
     expect(config.roles.coordinator.human).toBe('inform');
@@ -55,6 +56,7 @@ it.each([
   ['entry.startsWith.feature', (entry: NonNullable<ReturnType<typeof configuration>['workflow']>['entry']) => { entry!.startsWith = { feature: 'missing' }; }],
 ] as const)('rejects unknown reference %s', (path, change) => {
   const config = fixture('i247.yaml');
+  config.workflow!.entry = { roles: ['supervisor'], method: 'Approved task intake', startsWith: { feature: config.workflow!.initial } };
   change(config.workflow!.entry);
   expect(() => parseConfig(config)).toThrow(`$.workflow.${path}`);
 });
@@ -62,7 +64,7 @@ it.each([
 it('rejects unsupported contact modes and empty entry methods', () => {
   const config = fixture('i247.yaml');
   expect(() => parseConfig({ ...config, roles: { ...config.roles, supervisor: { ...config.roles.supervisor, human: 'sometimes' } } })).toThrow('roles.supervisor.human');
-  config.workflow!.entry!.method = ' ';
+  config.workflow!.entry = { roles: ['supervisor'], method: ' ' };
   expect(() => parseConfig(config)).toThrow('entry.method');
 });
 
@@ -81,7 +83,7 @@ it.each(['none', 'inform', 'ask'] as const)('keeps the complete supervisor brief
     expect(output).toContain(questions);
     if (human !== 'ask') {
       expect(output).not.toContain('discuss product/technical questions with the owner');
-      expect(output).not.toContain('ask owner');
+      expect(output).not.toMatch(/\bask owner\b/);
       expect(output).toContain('ask coordinator');
     }
     if (human === 'none') expect(output).not.toContain('send the owner one reminder line');

@@ -1,3 +1,4 @@
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { expect, it } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { parseConfig } from '../../src/config/config.js';
@@ -9,10 +10,7 @@ import { decisionsFor } from '../../src/config/decision-policy.js';
 it.each([false, true])('briefs every role from the no-acceptor workflow (renamed: %s)', renamed => {
   const config = readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
   if (renamed) {
-    config.roles.dispatcher = config.roles.lead;
-    delete config.roles.lead;
-    config.topology.coordinator = 'dispatcher';
-    config.workflow!.entry!.roles = ['dispatcher', 'builder'];
+    renameRoles(config, { lead: 'dispatcher' });
   }
   // Review precedes CI in the observed alternative process.
   const stages = config.workflow!.stages;
