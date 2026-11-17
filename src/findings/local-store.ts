@@ -15,6 +15,8 @@ type Entity = LocalFinding | LocalObservation;
 export function localRecords(config: FactoryConfig, health = directoryHealth(config, findingAreas())) {
   const violations = health.violations.filter(message => message !== 'Writer active or unknown');
   if (!health.initialized || violations.length) throw new VerbRefusal(`Local findings unknown: ${violations.join('; ') || 'installation not initialized'}`);
+  const state = coreStore(config).read();
+  if (!state || state.lifecycle !== 'initialized' || [state.maintenance, state.relocation, state.restoration].some(Boolean)) throw new VerbRefusal('Local findings unknown: installation state changed or maintenance pending; finish the recorded operation before querying entities');
   const findings: LocalFinding[] = [], observations: LocalObservation[] = [];
   for (const file of health.files.filter(file => ['findings', 'observations'].includes(file.kind))) {
     const input: unknown = JSON.parse(readFileSync(safePath(join(health.directory, file.path)), 'utf8'));

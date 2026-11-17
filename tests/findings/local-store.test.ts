@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFile
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { localRecords, writeLocalRecord } from '../../src/findings/local-store.js';
-import { changeLocalFinding } from '../../src/findings/local-service.js';
+import { changeLocalFinding, localInventory } from '../../src/findings/local-service.js';
 import { initializedInstallation, stateInstallation } from '../fixtures/configuration/state-installation.js';
 
 const at = Date.parse('2026-11-17T00:00:00.000Z');
@@ -51,4 +51,19 @@ it('enforces finite file and byte budgets before writes and refuses symlinked en
   symlinkSync(outside, join(s.store.directory, 'findings/linked.json'));
   expect(() => writeLocalRecord(s.config, () => record)).toThrow('symlink');
   expect(s.store.read()).toEqual(before);
+});
+
+it('keeps an unfinished restore inventory unknown instead of reporting zero local findings', () => {
+  const s = initializedInstallation();
+  s.store.update((state, save) => {
+    state!.stop = { active: true, source: 'OWNER STOP retained during restore' };
+    state!.pending = [{ id: 'verify-source', source: 'snapshot', obligation: 'Read back the restored finding' }];
+    state!.restoration = { source: 'verified-snapshot', files: ['findings/F-source.json'] };
+    save(state!);
+  });
+  const before = readFileSync(join(s.store.directory, 'state.json'), 'utf8');
+  const inventory = localInventory(s.config, at);
+  expect(inventory).toMatchObject({ status: 'unknown', counts: null, items: [] });
+  expect(inventory.reason).toContain('maintenance pending');
+  expect(readFileSync(join(s.store.directory, 'state.json'), 'utf8')).toBe(before);
 });
