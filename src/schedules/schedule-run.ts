@@ -8,7 +8,7 @@ import { projectedThrottle } from '../throttle/throttle-runtime.js';
 import { scheduleThread, scheduleDriver } from './schedule-routing.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { sense } from '../sensors/sense.js';
+import { sense, senseSnapshots } from '../sensors/sense.js';
 import { type SendDriver, type DigestMessage } from './schedule-driver.js';
 import { scheduleComparison } from './schedule-comparison.js';
 import { scheduleStore, type ScheduleState } from './schedule-store.js';
@@ -16,7 +16,8 @@ import { pendingScheduleObligation, recordRunnerObservation, runnerScheduleCompl
 import type { CoreState } from '../config/state/state-schema.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { observationAudience } from '../sensors/thread-observation/subjects.js';
-import { teamAdviceBrief } from '../sensors/team-advice.js';
+import { scheduledTeamAdvice } from '../sensors/team-advice.js';
+import { teamAdviceSettings } from '../config/sensor-config.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
@@ -24,7 +25,7 @@ type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
 type Schedule = Extract<NonNullable<FactoryConfig['scheduling']>['schedules'][string], { backend: 'i247' }>;
 type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: Map<string, Report> };
-type Cycle = NonNullable<Parameters<typeof sense>[4]>;
+type Cycle = Extract<NonNullable<Parameters<typeof sense>[4]>, { report: unknown }>;
 
 function currentAudienceThread(config: FactoryConfig, id: string, role: string) {
   const binding = resolveBinding(config, role);
@@ -42,19 +43,40 @@ async function observe(config: FactoryConfig, project: string, settings: Schedul
     if (audience.length && !roles.some(role => audience.includes(role))) continue;
     if (id === 'thread-observation' && !roles.some(role => observationAudience(config, audience).includes(role))) continue;
     let report = acquired.get(id);
-    if (!report) { report = await sense(config, project, id); acquired.set(id, report); }
+    if (!report) { report = await sense(config, project, id, undefined, { shared: true }); acquired.set(id, report); }
     reports.push(report);
   }
   const sensors = reports.flatMap(report => report.sensors);
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }
 
-function acquiredCycle(report: Report, context: AudienceContext): Cycle {
-  const capacity = report.sensors.find(sensor => sensor.id === 'capacity' && sensor.status === 'observed');
-  return { report, snapshots: { now: context.now, core: context.core,
-    capacity: capacity?.data as Cycle['snapshots']['capacity'],
-    // The current board sensor exposes aggregates only. Missing owning projections never cause a second read.
-    board: null, facts: null, runtime: null } };
+function acquiredCycle(config: FactoryConfig, report: Report, context: AudienceContext): Cycle {
+  const acquired = { ...report, sensors: [...context.observations.values()].flatMap(value => value.sensors) };
+  return { report, snapshots: senseSnapshots(config, acquired, context.core, context.now) };
+}
+
+function scheduledAdvice(config: FactoryConfig, report: Report, cycle: Cycle, previous: ScheduleState[string] | undefined, role: string) {
+  const settings = teamAdviceSettings(config);
+  if (!settings || !report.teamAdvice) return { report, memory: undefined, freshAdvice: false };
+  const result = scheduledTeamAdvice({ ...cycle.snapshots, config, settings }, report.teamAdvice, previous, role);
+  return { report: { ...report, teamAdvice: result.evaluation }, memory: result.memory, freshAdvice: result.freshAdvice };
+}
+
+function digestIntent(report: Report, previous: ScheduleState[string] | undefined, condition: string, comparison: string, freshAdvice: boolean) {
+  const advice = Boolean(report.teamAdvice?.advice.length);
+  const active = report.sensors.some(sensor => sensor.actNow) || advice;
+  const changed = condition === 'threshold' ? active && !previous?.active : comparison !== previous?.data;
+  return { active, send: Boolean((report.sensors.length || advice) && (previous?.failed || freshAdvice || changed)) };
+}
+
+function advicePrevious(config: FactoryConfig, state: ScheduleState, previous: ScheduleState[string] | undefined, role: string, thread: string) {
+  if (previous?.failed) return previous;
+  const receipts = Object.entries(config.scheduling!.schedules).flatMap(([id, settings]) => {
+    if (settings.backend !== 'i247' || settings.timing.kind !== 'interval') return [];
+    const receipt = state[audienceKey(id, settings, role, thread)];
+    return receipt?.teamAdvice ? [receipt] : [];
+  }).sort((a, b) => b.at - a.at);
+  return receipts.length ? { ...receipts[0], failed: false } : previous;
 }
 
 /** Enrich only human delivery; compact comparison stays the stable sensor brief. */
@@ -77,14 +99,16 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const key = audienceKey(id, settings, role, threadId);
   const previous = state[key];
   if (!scheduleDue(settings, previous, now)) return;
-  const report = await sense(config, project, undefined, role, cycle);
+  const evaluation = await sense(config, project, undefined, role, cycle);
+  const scheduled = scheduledAdvice(config, evaluation, cycle, advicePrevious(config, state, previous, role, threadId), role);
+  const report = scheduled.report;
   if (!dryRun) retainThreadObservations(config, report);
-  const { teamAdvice, ...observations } = report;
-  const data = compactDigest(observations) + teamAdviceBrief(teamAdvice);
-  const comparison = scheduleComparison(report, previous, now, config.policy.capacityFreshMs);
-  const active = report.sensors.some(sensor => sensor.actNow);
-  const send = report.sensors.length > 0 && (previous?.failed || (settings.contents.condition === 'threshold' ? active && !previous?.active : comparison.data !== previous?.data));
-  if (!dryRun) { state[key] = { at: now, ...comparison, active, failed: send }; store.save(state); }
+  const data = compactDigest(report);
+  const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs);
+  const { active, send } = digestIntent(report, previous, settings.contents.condition, comparison.data, scheduled.freshAdvice);
+  // Dry-run intents live only in this disposable pass, so declarations still share dedupe without persistence.
+  state[key] = { at: now, ...comparison, active, failed: send, teamAdvice: scheduled.memory };
+  if (!dryRun) store.save(state);
   if (!send) return;
   const message = { role, threadId, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
@@ -120,8 +144,8 @@ async function runDeclaration(config: FactoryConfig, project: string, id: string
       return scheduleDue(settings, context.state[audienceKey(id, settings, role, thread)], context.now);
     });
     if (due.length) {
-      const cycle = acquiredCycle(await observe(config, project, settings, due, context.observations), context);
-      for (const role of due) {
+      const cycle = acquiredCycle(config, await observe(config, project, settings, due, context.observations), context);
+      for (const role of new Set(settings.audience)) {
         const result = await runAudience(config, project, id, settings, role, context, cycle);
         if (result) messages.push(result);
       }

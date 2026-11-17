@@ -5,7 +5,7 @@ import { projectBoard } from '../../src/board/board.js';
 import { projectTaskFacts } from '../../src/task/task-status.js';
 import { taskFromIssue } from '../../src/task/task-observation.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
-import { evaluateTeamAdvice } from '../../src/sensors/team-advice.js';
+import { evaluateTeamAdvice, scheduledTeamAdvice } from '../../src/sensors/team-advice.js';
 import { projectThreadObservation } from '../../src/sensors/thread-observation/observation.js';
 import { snapshot } from './thread-observation/fixtures.js';
 import type { CoreState } from '../../src/config/state/state-schema.js';
@@ -72,6 +72,8 @@ it('uses the same acquired board with zero incremental GitHub requests and no hi
     issues: [1, 2, 3], message: 'Check dependencies, capacity and resource ownership for #1, #2, #3 before assignment.' }]);
   expect(evaluateTeamAdvice({ ...input, board: null })).toMatchObject({ productive: null, waiting: null, unknown: null, advice: [] });
   expect(evaluateTeamAdvice({ ...input, capacity: undefined, facts: null, runtime: null }).advice).toEqual(result.advice);
+  const partial = { ...input, facts: null };
+  expect(scheduledTeamAdvice(partial, evaluateTeamAdvice(partial), undefined, 'dispatcher').memory?.response).toBeNull();
   expect(boardState.calls).toEqual(before);
   expect(before.length).toBeGreaterThan(0);
 });
@@ -102,6 +104,8 @@ it('keeps assignment and active-run existence unknown without current owning evi
   expect(evaluateTeamAdvice(input)).toMatchObject({ productive: 0, unknown: 1 });
   runtime.queue.runtime!.execution = 'thread-wait';
   expect(evaluateTeamAdvice(input).waiting).toBe(1);
+  runtime.queue.runtime!.execution = 'runtime-request-wait-unclassified';
+  expect(evaluateTeamAdvice(input).unknown).toBe(1);
   input.runtime = null;
   expect(evaluateTeamAdvice(input).unknown).toBe(1);
   input.facts = null;

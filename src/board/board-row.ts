@@ -47,7 +47,7 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
   return { issue: task.issue, title: task.title, priority: taskFieldsDriver(project).taskPriority(project.priorities, option), priorityPolicy: taskFieldsDriver(project).priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, decisionAssignees: decisionAssignees(task), stage: evidencedStage(task, readiness, contract), phase: task.phase, startedAt: task.execution?.startedAt ?? null,
     pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor: action.actor, action: action.next }, actionable: action.actionable,
     assignment: task.assignment, decisionAssignments: task.decisionAssignments, decisions: task.decisions, updatedAt: issue.updated_at, ci: pull ? rowCi(contract, pull, context.ciByHead) : null,
-    stalled: task.stalled, dependencies: task.dependencies, readiness, source: task.source };
+    stalled: task.stalled, dependencies: task.dependencies, readiness, source: task.source, facts: task };
 }
 
 /** Readiness labels are a separate dimension: only a recorded start, substantive progress, result or linked candidate proves active work. */

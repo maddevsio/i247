@@ -7,6 +7,7 @@ import { sense, renderSense } from '../../src/sensors/sense.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
+import { boardSensor, boardBrief, boardHumanBrief } from '../../src/sensors/board-summary.js';
 
 it('shows one signal per stalled task and selected-advice guidance once without extra reads', () => {
   boardState.issues = [issue(1, owned(1)), issue(2, owned(2)), issue(3)];
@@ -38,6 +39,13 @@ it('keeps the detector and observed triage reaction when advice is disabled, wit
   expect(text).toContain('⚠ stalled');
   expect(text).toContain('Triage keep: Await stable contract; next proof: unknown; outcome: unknown');
   expect(text).not.toContain('Use the selected stalled-task advice');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(bodyTime));
+  try {
+    const data = boardSensor.read(boardState.config, 'example');
+    expect(data.snapshot!.tasks[0].stalled!.line).toBeNull();
+    expect(boardBrief(data)).toContain('Triage keep: Await stable contract; next proof: unknown; outcome: unknown');
+    expect(boardHumanBrief(data)).toContain('Triage keep: Await stable contract; next proof: unknown; outcome: unknown');
+  } finally { clock.mockRestore(); }
 });
 
 it('composes stalled advice independently of team advice from one acquisition and compares selected levels rather than clock ages', async () => {

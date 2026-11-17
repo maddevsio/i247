@@ -4,6 +4,7 @@ import { boardHumanBrief } from '../sensors/board-summary.js';
 import { hostDigest } from './host-digest.js';
 import { renderSense } from '../sensors/sense-render.js';
 import { capacityLines } from './capacity-digest.js';
+import { teamAdviceBrief } from '../sensors/team-advice.js';
 
 function escapeHtml(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -25,7 +26,7 @@ type Labels = ReturnType<typeof labels>;
 export function humanDigest(message: DigestMessage, language: string, timezone?: string) {
   if (!message.digest) return escapeHtml(message.message);
   const words: Labels = labels(language);
-  const report = message.digest;
+  const { teamAdvice, ...report } = message.digest;
   const sections = report.sensors.flatMap(sensor => sensor.id === 'capacity' && sensor.status === 'observed'
     ? capacityLines(sensor.data as CapacitySnapshot, report.project, language, timezone).map(section)
     : sensor.id === 'board' && sensor.status === 'observed'
@@ -33,6 +34,7 @@ export function humanDigest(message: DigestMessage, language: string, timezone?:
       : sensor.id === 'host-load' && sensor.status === 'observed'
         ? [section(hostDigest(sensor.data as Parameters<typeof hostDigest>[0], language, timezone))]
     : [escapeHtml(renderSense({ ...report, sensors: [sensor] }).trim().replace(/ · act-now=(?:no|yes|unknown)$/, '').replaceAll(' · ', '; '))]);
-  if (report.sensors.some(sensor => sensor.actNow)) sections.push(`⚠️ ${words.action}`);
+  if (teamAdvice) sections.push(escapeHtml(teamAdviceBrief(teamAdvice).trimEnd()));
+  if (report.sensors.some(sensor => sensor.actNow) || teamAdvice?.advice.length) sections.push(`⚠️ ${words.action}`);
   return `<b>${escapeHtml(`${words.title} · ${report.project}`)}</b>\n${sections.join('\n\n')}`;
 }
