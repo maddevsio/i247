@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { sense } from '../../../src/sensors/sense.js';
+import { telemetrySensors } from '../../../src/sensors/telemetry-sensors.js';
+import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
+import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
+import { snapshot } from './fixtures.js';
+
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
+
+function installation() {
+  const setup = stateInstallation();
+  setup.config.roles.planner = setup.config.roles[setup.config.topology.coordinator];
+  setup.config.topology.coordinator = 'planner';
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer'] }) };
+  setup.config.scheduling = { command: ['/portable/t3'], threads: {}, schedules: {}, alias: '[test]' };
+  return setup;
+}
+
+describe('real registered sensor metadata consumer', () => {
+  it('reads pin over runtime binding through sense and preserves state plus unknown capabilities', async () => {
+    const setup = installation(); setup.store.initialize();
+    setup.store.update((state, save) => {
+      state!.bindings.planner = { threadId: 'registered-thread', status: 'registered',
+        source: 'controlled host receipt', observedAt: '2030-01-01T12:00:00Z' }; save(state!);
+    });
+    setup.config.scheduling!.threads.planner = 'pin-thread';
+    const original = setup.store.read();
+    vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
+    vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: {
+      ...snapshot().runtime!.thread, threadId: 'pin-thread', pendingRequestCount: 9,
+      updatedAt: '2000-01-01T00:00:00Z' }, messages: [] }));
+    const report = await sense(setup.config, setup.config.id, 'thread-observation', 'observer');
+    const data = report.sensors[0].data!;
+    expect(data).toMatchObject({ status: 'partial', subjectRole: 'planner',
+      binding: { threadId: 'pin-thread', provenance: 'config-pin', mismatch: true, liveness: 'unknown' },
+      observation: { context: { usedTokens: null }, queue: { visibleQueuedCount: null,
+        runtime: { pendingRuntimeRequests: 9, execution: 'runtime-request-wait-unclassified', observedAt: '2030-01-01T12:00:00.000Z' } } } });
+    expect(data.brief).toContain('planner/consumer (config-pin)');
+    expect(data.brief).toContain('Queue visible=unknown');
+    expect(setup.store.read()).toEqual(original);
+    expect(vi.mocked(execFileSync).mock.calls[0][1]).toEqual(['thread', 'show', 'pin-thread', '--messages', '0', '--json']);
+    expect((await sense(setup.config, setup.config.id, 'thread-observation', 'worker')).sensors).toEqual([]);
+    expect(execFileSync).toHaveBeenCalledTimes(1);
+  });
+  it('uses runtime binding without creating bindings or state', () => {
+    const setup = installation(); setup.store.initialize();
+    setup.store.update((state, save) => {
+      state!.bindings.planner = { threadId: 'runtime-thread', status: 'registered',
+        source: 'host receipt', observedAt: '2030-01-01T12:00:00Z' }; save(state!);
+    });
+    vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: { ...snapshot().runtime!.thread, threadId: 'runtime-thread' } }));
+    expect(telemetrySensors['thread-observation'].read(setup.config, setup.config.id)).toMatchObject({
+      binding: { provenance: 'runtime-registered', mismatch: false }, observation: { acquisition: 'thread-metadata-only' } });
+  });
+  it.each(['unconfigured', 'disabled', 'empty-audience', 'missing-binding', 'missing-command'])(
+    'does not execute or register for %s', condition => {
+      const setup = installation();
+      if (condition === 'unconfigured') delete setup.config.sensors;
+      if (condition === 'disabled') setup.config.sensors!['thread-observation'].enabled = false;
+      if (condition === 'empty-audience') setup.config.sensors!['thread-observation'].audience = [];
+      if (condition === 'missing-command') {
+        setup.config.topology.coordinator = 'supervision';
+        setup.config.roles.supervision = setup.config.roles.planner;
+        setup.config.supervisor = { threadId: 'pin-thread' }; delete setup.config.scheduling;
+      }
+      expect(telemetrySensors['thread-observation'].read(setup.config, setup.config.id).status).toBe('unknown');
+      expect(execFileSync).not.toHaveBeenCalled();
+      expect(setup.store.read()).toBeUndefined();
+    });
+});

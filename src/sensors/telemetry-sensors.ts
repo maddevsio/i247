@@ -1,3 +1,4 @@
+import { threadObservationSensor } from './thread-observation/sensor.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { assertProject } from '../config/project-identity.js';
 import { z } from 'zod';
@@ -13,6 +14,7 @@ const telemetry = z.record(z.string(), z.json());
 
 /** Telemetry adapters share the registry contract, retaining their owning readers. */
 export const telemetrySensors = {
+  'thread-observation': { schema: telemetry, read: threadObservationSensor },
   'startup-friction': { schema: telemetry, read: (config: FactoryConfig, project: string) => {
   assertProject(config, project);
     const scheduling = config.scheduling;

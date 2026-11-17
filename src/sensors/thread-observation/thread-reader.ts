@@ -24,7 +24,7 @@ export function readThreadMetadata(cli: string | string[], subject: ObservationI
   } catch {
     reason = 'thread metadata reader unavailable or invalid JSON';
   }
-  const facts = projectThreadObservation({ subject, now: now(), freshMs, runtime,
+  const facts = projectThreadObservation({ subject, now: runtime?.observedAt ?? now(), freshMs, runtime,
     context: null, queue: null, questions: null, control: null });
   return { ...facts, acquisition: runtime ? 'thread-metadata-only' : 'thread-metadata-unavailable',
     acquisitionReason: reason, capabilities: { threadMetadata: runtime ? 'observed' : 'unknown',
