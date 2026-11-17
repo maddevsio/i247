@@ -3,9 +3,31 @@ import { validateWorkflow } from './workflow-validation.js';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';
 import type { FactoryConfig } from './config.js';
-import { configProblem } from './config-diagnostics.js';
+import { ConfigValidationError, configProblem } from './config-diagnostics.js';
+import { validateExecutionTopology, type ExecutionRole } from './execution-topology/validate.js';
 
 type Project = FactoryConfig;
+
+/** Resolve canonical topology once at schema parsing; coordinator is a compatibility projection.
+ * Legacy input stays identifiable by absent roles/entrypoint until explicit migration.
+ */
+export function resolveExecutionTopology(roles: Record<string, unknown>, topology: { coordinator: string } | { roles: Record<string, ExecutionRole>; coordinator?: string; entrypoint?: string }): {
+  coordinator: string; roles?: Readonly<Record<string, ExecutionRole>>; entrypoint?: string;
+} {
+  if (!('roles' in topology)) return { coordinator: topology.coordinator };
+  const result = validateExecutionTopology({ configuredRoles: Object.keys(roles), roles: topology.roles });
+  if (!result.valid) throw new ConfigValidationError(result.diagnostics.map(row => ({
+    path: `topology.${row.path}`, problem: row.problem, expected: row.correction,
+    example: 'Correct the referenced role placement or selection',
+  })));
+  for (const key of ['coordinator', 'entrypoint'] as const) {
+    if (topology[key] !== undefined && topology[key] !== result.graph[key]) configProblem(
+      `topology.${key}`, `Conflicting ${key} projection: ${topology[key]}`,
+      `Remove the redundant selector or match the role graph: ${result.graph[key]}`, result.graph[key],
+    );
+  }
+  return result.graph;
+}
 
 function reference<T>(items: Record<string, T>, key: string, label: string, path: string): T {
   if (!Object.hasOwn(items, key)) configProblem(path, `Unknown ${label}: ${key}`, `A configured ${label}`, Object.keys(items)[0]);
