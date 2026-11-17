@@ -19,9 +19,15 @@ export function stateInstallation() {
   return { temp, file, config, store };
 }
 
+export function initializedInstallation() {
+  const s = stateInstallation();
+  s.store.initialize();
+  return s;
+}
+
 /** Observed stopped writer and reconciled external boundary, using the real core writer. */
 export function stoppedInstallation() {
-  const s = stateInstallation(); s.store.initialize();
+  const s = initializedInstallation();
   const originalKill = process.kill.bind(process);
   const kill = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
     if (pid !== 112233) return originalKill(pid, signal);

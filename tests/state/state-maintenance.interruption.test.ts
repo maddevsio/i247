@@ -18,11 +18,20 @@ function records() {
   return { ...s, area, snapshot: `${s.store.directory}.snapshot`, reset: (selection = 'all') => resetState(s.config, selection, `destroy:${s.config.id}:${selection}`, [area]) };
 }
 
+function interruptOnce(target: string, message: string) {
+  let interrupted = false;
+  return (path: fs.PathLike) => {
+    if (String(path) !== target || interrupted) return;
+    interrupted = true;
+    throw new Error(message);
+  };
+}
+
 it('resumes an interrupted snapshot copy only for the same selection and preserves both differing originals', () => {
   const s = records(), original = vi.mocked(fs.copyFileSync).getMockImplementation()!;
-  let interrupted = false;
+  const interrupt = interruptOnce(join(s.snapshot, 'owned', 'b.json'), 'copy interrupted');
   vi.mocked(fs.copyFileSync).mockImplementation((source, target, flags) => {
-    if (String(target) === join(s.snapshot, 'owned', 'b.json') && !interrupted) { interrupted = true; throw new Error('copy interrupted'); }
+    interrupt(target);
     return original(source, target, flags);
   });
   onTestFinished(() => { vi.mocked(fs.copyFileSync).mockImplementation(original); });
@@ -40,9 +49,9 @@ it('resumes an interrupted snapshot copy only for the same selection and preserv
 
 it('resumes destructive deletion from its saved apply phase without recopying a partial active store', () => {
   const s = records(), original = vi.mocked(fs.rmSync).getMockImplementation()!;
-  let interrupted = false;
+  const interrupt = interruptOnce(join(s.store.directory, 'owned', 'b.json'), 'delete interrupted');
   vi.mocked(fs.rmSync).mockImplementation((path, options) => {
-    if (String(path) === join(s.store.directory, 'owned', 'b.json') && !interrupted) { interrupted = true; throw new Error('delete interrupted'); }
+    interrupt(path);
     return original(path, options);
   });
   onTestFinished(() => { vi.mocked(fs.rmSync).mockImplementation(original); });

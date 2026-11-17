@@ -9,7 +9,7 @@ const reportSchema = z.object({ health: z.object({ score, dimensions: z.array(z.
 const complexitySchema = z.object({ summary: z.object({ files: z.array(z.object({ path: z.string(), complexity: z.number(), lines: count })), totalFiles: count }) });
 const duplicatesSchema = z.object({ statistics: z.object({ total: z.object({ clones: count, duplicatedLines: count }) }) });
 
-/** Scores remain informational; raw source defect counts use independent ceilings. */
+/** Scores remain informational; blocking source defect counts use independent ceilings. */
 export function healthAssessment(report: unknown, complexity: unknown, baseline: unknown, duplicates: unknown) {
   const parsed = reportSchema.parse(report);
   const measured = parsed.health;

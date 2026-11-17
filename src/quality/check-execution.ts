@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { CheckResult, CheckStage } from './check-result.ts';
+import { classifyDuplicates } from './duplicate-policy.ts';
 
 type Execute = (command: string, args: string[]) => { status: number | null; stdout?: string; stderr?: string; error?: Error };
 
@@ -40,7 +41,9 @@ export function collectMetrics(result: CheckResult, directory: string, read = (p
         const tests = read(`${directory}/tests.json`);
         stage.metrics = { ...stage.metrics, tests: metric(tests.numTotalTests), passed: metric(tests.numPassedTests), failed: metric(tests.numFailedTests) };
       } else if (stage.name === 'duplicates') {
-        stage.metrics = { findings: metric(read('dist/code-quality/duplicates/jscpd-report.json').duplicates.length) };
+        stage.metrics = { findings: 'unavailable', rawFindings: 'unavailable', importOnlyFindings: 'unavailable' };
+        const duplicates = classifyDuplicates(read('dist/code-quality/duplicates/jscpd-report.json'));
+        stage.metrics = { findings: duplicates.blocking, rawFindings: duplicates.raw, importOnlyFindings: duplicates.ignored };
       } else if (stage.name === 'deadcode') {
         stage.metrics = { findings: metric(read('dist/code-quality/deadcode/basta-report.json').findings.length) };
       }
