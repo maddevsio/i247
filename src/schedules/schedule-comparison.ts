@@ -4,12 +4,15 @@ import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { capacityBrief, capacityProductBrief } from '../sensors/capacity-brief.js';
 import { renderSense } from '../sensors/sense-render.js';
 import type { ScheduleState } from './schedule-store.js';
+import { boardComparison } from '../sensors/board-summary.js';
 
 /** Comparison memory never substitutes a known value into the delivered observation. */
 export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, previous: ScheduleState[string] | undefined, now: number, freshMs: number) {
   const { teamAdvice, ...observation } = report;
   const known = { ...previous?.known };
   const data = report.sensors.map(sensor => {
+    if (sensor.id === 'board' && sensor.status === 'observed') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
+      thresholds: sensor.thresholds, data: boardComparison(sensor.data as Parameters<typeof boardComparison>[0]) });
     if (sensor.id === 'thread-observation') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
       thresholds: sensor.thresholds.map(({ path, above }) => ({ path, above })),
       data: threadObservationComparison(sensor.data) });
