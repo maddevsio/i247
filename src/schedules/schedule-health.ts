@@ -9,7 +9,7 @@ const finding = (status: Health, action: boolean, reason: string): Finding => ({
 /** One classification for JSON, human briefs and the later built-in sensor; no timer effects. */
 export function scheduleHealth(inventory: ScheduleInventory, now: number) {
   const schedules = inventory.schedules.map(row => ({ ...row, ...classify(inventory, row, now) }));
-  return { project: inventory.project, audience: inventory.audience, available: inventory.available, schedules,
+  return { project: inventory.project, installationId: inventory.installationId, audience: inventory.audience, available: inventory.available, schedules,
     healthy: inventory.available && schedules.every(row => ['active', 'disabled', 'stopped', 'completed'].includes(row.status)),
     actNow: schedules.some(row => row.action),
     unknown: schedules.filter(row => ['unknown', 'missing', 'stale', 'unavailable'].includes(row.status)).length };

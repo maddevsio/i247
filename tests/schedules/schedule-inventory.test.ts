@@ -12,7 +12,7 @@ it('projects both backends from the canonical graph and actual core without crea
     digest: { ...common, backend: 'i247', contents: { kind: 'sensors', sensors: ['capacity'], condition: 'threshold' } },
   };
   const receipt: ScheduleObservation & { webhookUrl: string } = { installationId: core.installation.id, scheduleId: 'wakeup',
-    backend: 't3', schedulerId: 'actual-task', observedAt: '2026-11-17T17:00:00Z', availability: 'observed',
+    backend: 't3', schedulerId: 'actual-task', source: 'Controlled host readback', observedAt: '2026-11-17T17:00:00Z', availability: 'observed',
     enabled: true, nextRunAt: null, ownerSession: null, recipients: {}, acceptedRevision: null, timing: null, contents: null, webhookUrl: 'private' };
   const before = s.store.read();
   const result = scheduleInventory(s.config, declarations, { core, bindings: {}, observations: [receipt], availability: 'observed' });

@@ -12,7 +12,7 @@ function invalidRecord(input: unknown) {
   const raw = input && typeof input === 'object' ? input as Record<string, unknown> : {};
   if (typeof raw.schemaVersion === 'number' && raw.schemaVersion !== 1) throw new VerbRefusal('Unsupported managed state schema version; use its owning migration before recovery');
   const evidence: Record<string, unknown> = {}, identity: Record<string, unknown> = {};
-  for (const key of ['installation', 'guards', 'stop', 'pending', 'application', 'configuration', 'maintenance', 'restoration', 'relocation', 'bindings', 'handovers', 'migration', 'resolutions'] as const) {
+  for (const key of ['installation', 'guards', 'stop', 'pending', 'application', 'configuration', 'maintenance', 'restoration', 'relocation', 'bindings', 'handovers', 'migration', 'resolutions', 'schedules'] as const) {
     const parsed = coreStateSchema.shape[key].safeParse(raw[key]);
     if (parsed.success) evidence[key] = parsed.data;
   }
@@ -63,4 +63,5 @@ function preserveRecoverySessions(target: CoreState, evidence: Partial<CoreState
   }
   for (const record of evidence.migration ?? []) if (!target.migration.some(existing => existing.source === record.source && existing.digest === record.digest)) target.migration.push(record);
   target.resolutions = { ...target.resolutions, ...evidence.resolutions };
+  if (evidence.schedules) target.schedules = { ...target.schedules, ...evidence.schedules };
 }

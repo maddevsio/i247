@@ -3,16 +3,10 @@ import { resolveScheduleDeclarations } from '../config/config-validation.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { CoreState } from '../config/state/state-schema.js';
 import type { resolveBinding } from '../config/state/bindings.js';
+import type { ScheduleObservation } from '../config/state/state-schema.js';
 
 /** Read projection of actual host receipts, not another persisted state or scheduler. */
-export type ScheduleObservation = Readonly<{
-  installationId: string; scheduleId: string; backend: ScheduleDeclaration['backend']; schedulerId: string;
-  observedAt: string; availability: 'observed' | 'unavailable'; enabled: boolean | null; nextRunAt: string | null;
-  ownerSession: string | null; recipients: Readonly<Record<string, string>>; acceptedRevision: string | null;
-  timing: ScheduleDeclaration['timing'] | null; contents: ScheduleDeclaration['contents'] | null;
-  lastAttempt?: { at: string; result: 'success' | 'failed' | 'unknown' };
-  completedAt?: string; obligationId?: string;
-}>;
+export type { ScheduleObservation } from '../config/state/state-schema.js';
 type Binding = ReturnType<typeof resolveBinding>;
 export type ScheduleInventoryContext = Readonly<{
   core: Pick<CoreState, 'installation' | 'configuration' | 'stop' | 'pending' | 'resolutions' | 'lifecycle' | 'recovery'> | null;
@@ -26,7 +20,7 @@ type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context' | 'not
 export function scheduleInventory(config: Config, declarations: unknown, context: ScheduleInventoryContext) {
   const desired = resolveScheduleDeclarations(config, declarations);
   const core = context.core?.installation.project === config.id ? context.core : null;
-  return { project: config.id, available: context.availability === 'observed' && core !== null,
+  return { project: config.id, installationId: core?.installation.id ?? null, available: context.availability === 'observed' && core?.lifecycle === 'initialized' && !core.recovery.hold,
     audience: [...new Set([config.topology.coordinator, ...Object.keys(config.roles).filter(role => config.roles[role].permissions.includes('supervision.read'))])],
     revision: core?.configuration.desired ?? null,
     schedules: Object.entries(desired).map(([id, entry]) => {
@@ -47,7 +41,7 @@ export function scheduleInventory(config: Config, declarations: unknown, context
 
 function publicObservation(value: ScheduleObservation, audience: readonly string[]): ScheduleObservation {
   return { installationId: value.installationId, scheduleId: value.scheduleId, backend: value.backend,
-    schedulerId: value.schedulerId, observedAt: value.observedAt, availability: value.availability,
+    schedulerId: value.schedulerId, observedAt: value.observedAt, source: value.source, availability: value.availability,
     enabled: value.enabled, nextRunAt: value.nextRunAt, ownerSession: value.ownerSession,
     recipients: Object.fromEntries(audience.filter(role => Object.hasOwn(value.recipients, role)).map(role => [role, value.recipients[role]])),
     acceptedRevision: value.acceptedRevision, completedAt: value.completedAt, obligationId: value.obligationId,

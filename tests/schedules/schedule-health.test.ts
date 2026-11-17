@@ -17,7 +17,7 @@ function scenario(backend: 't3' | 'i247') {
     contents: backend === 't3' ? { kind: 'prompt', prompt: 'Read current task status.' }
       : { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } });
   const observation: ScheduleObservation = { installationId: core.installation.id, scheduleId: 'tick', backend,
-    schedulerId: 'actual-task-or-process', observedAt: at, availability: 'observed', enabled: true,
+    schedulerId: backend === 'i247' ? '112233' : 'actual-task', observedAt: at, source: 'Controlled host readback', availability: 'observed', enabled: true,
     nextRunAt: '2026-11-17T17:01:00Z', ownerSession: 'supervisor-thread', recipients: { coordinator: 'coordinator-thread' }, acceptedRevision: 'rev',
     timing: declaration.timing, contents: declaration.contents };
   const project = (observations: readonly ScheduleObservation[] = [observation]) => scheduleInventory(s.config, { tick: declaration }, { core, bindings, observations, availability: 'observed' });
