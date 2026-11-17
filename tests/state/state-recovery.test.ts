@@ -170,3 +170,16 @@ it('keeps the current explicit OWNER resume and pending facts when restoring a d
   restoreState(config, `${store.directory}.snapshot`, true);
   expect(store.read()).toMatchObject({ stop: { active: false, source: 'Later explicit OWNER resume' }, pending: [{ id: 'newer' }], recovery: { hold: true } });
 });
+
+it('does not mistake an old import receipt for successful regeneration of subsequently lost bindings', () => {
+  const s = observedRecovery(), binding = { threadId: 'actual', source: 'Actual T3 readback', observedAt: new Date().toISOString(), status: 'registered' };
+  const records = JSON.parse(readFileSync(s.source, 'utf8')); records.bindings = { audience: binding };
+  writeFileSync(s.source, JSON.stringify(records)); importStateRecords(s.config, s.source, true);
+  writeFileSync(s.path, JSON.stringify({ ...s.store.read()!, bindings: false }));
+  expect(() => importStateRecords(s.config, s.source, true)).toThrow('receipt predates lost state');
+  expect(s.store.read()).toMatchObject({ recovery: { hold: true }, bindings: {}, restoration: { source: `import:${s.source}` } });
+  writeFileSync(s.source, JSON.stringify({ ...records, source: 'Reobserved actual T3 thread after recovery' }));
+  importStateRecords(s.config, s.source, true);
+  expect(s.store.read()?.bindings.audience.threadId).toBe('actual');
+  expect(s.store.read()?.restoration).toBeUndefined();
+});

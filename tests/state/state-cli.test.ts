@@ -47,6 +47,7 @@ function verifyDesired({ s, run, operator }: Consumer) {
   expect(run('config', 'apply', '--key', 'scheduling.alias', ...operator)).toMatchObject({ applicationStatus: 'pending', restartRequired: true });
   expect(run('config', 'apply', '--key', 'profiles.default.model', ...operator)).toMatchObject({ applicationStatus: 'unknown', sessionReplacementRequired: true });
   expect(run('config', 'apply', '--key', 'invented.setting', ...operator).applicationStatus).toBe('unknown');
+  for (const key of ['id', 'state.directory']) expect(run('config', 'apply', '--key', key, ...operator)).toMatchObject({ migrationRequired: true, applicationStatus: 'pending' });
 
  }
 

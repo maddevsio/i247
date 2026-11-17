@@ -1,6 +1,7 @@
 import { fixtureResponder } from './responder.js';
 import { checkPayload } from './requests.js';
 import { operationalRows } from './operational.js';
+import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { execFile, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, symlinkSync, statSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -125,7 +126,7 @@ async function checkInvocation(scenario: Scenario, expected: Scenario['expected'
       const reference = await launch(['config', 'reference', '--format', 'text'], root);
       expect(reference.status, reference.stderr).toBe(0);
       const { config, overrides } = expected.operational;
-      const fixture = JSON.parse(readFileSync(join(root, config), 'utf8'));
+      const fixture = readTrackedConfig(join(root, config));
       const byKey = (left: { key: string }, right: { key: string }) => left.key.localeCompare(right.key);
       expect([...output.values].sort(byKey)).toEqual(operationalRows(reference.stdout, fixture, overrides).sort(byKey));
     }

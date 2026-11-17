@@ -51,7 +51,7 @@ export function resetState(config: FactoryConfig, selection: string, confirmatio
     const preservedStop = current.stop;
     if (selection === 'all') {
       current.lifecycle = 'uninitialized';
-      current.bindings = {}; current.handovers = {}; current.configuration = { desired: null, accepted: {}, pending: [] };
+      current.bindings = {}; current.handovers = {}; current.configuration = { desired: null, accepted: {} };
       current.migration = []; delete current.resolutions; current.recovery.hold = true;
       delete current.application;
     } else if (selection === 'handovers') current.handovers = {};
