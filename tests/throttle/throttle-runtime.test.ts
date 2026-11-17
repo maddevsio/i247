@@ -1,3 +1,4 @@
+import { localInventory } from '../../src/findings/local-service.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as files from 'node:fs';
 import { resetAccount, withResetStore } from '../../src/capacity/capacity-reset-store.js';
@@ -50,7 +51,7 @@ it('projects identical text and JSON state in board and capacity, including visi
   const config = scenario.config;
   const snapshot = throttleSnapshot(4);
   scenario.collect.mockResolvedValue(snapshot);
-  const board = { version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'owner/repo', tasks: [], findings: [], actionable: [] };
+  const board = { version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'owner/repo', tasks: [], findings: [], findingState: localInventory(config, Date.now()), actionable: [] };
   delete config.capacity.throttle;
   expect(boardProjection.throttleBoard(config, 'example', board)).toBe(board);
   expect(await runtime.throttleCapacity(config, 'example')).toBe(snapshot);
