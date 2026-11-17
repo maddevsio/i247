@@ -51,10 +51,12 @@ it('recognizes actual retained thread data alongside canonical findings without 
   const { initializedInstallation } = await import('../fixtures/configuration/state-installation.js');
   const { retainThreadObservations } = await import('../../src/sensors/thread-observation/retention.js');
   const { sensorConfigSchema } = await import('../../src/config/sensor-config.js');
+  const { builtinSensors } = await import('../../src/sensors/builtin-sensors.js');
+  const { z } = await import('zod');
   const { localInventory } = await import('../../src/findings/local-service.js');
   const { vi, onTestFinished } = await import('vitest');
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));
-  onTestFinished(() => vi.useRealTimers());
+  onTestFinished(() => { vi.useRealTimers(); });
   const s = initializedInstallation(), now = Date.now();
   s.config.githubReadiness!.testFixture = true;
   s.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ threadObservation: { freshnessMs: 60000 } }) };
@@ -67,7 +69,7 @@ it('recognizes actual retained thread data alongside canonical findings without 
   const observation = changeLocalFinding(s.config, { operation: 'observe', 'finding-ids': finding.id, role: 'coordinator', session: 'actual' }, 'Linked source evidence', now);
   const core = s.store.read();
   const report = { version: 1, kind: 'sense', project: s.config.id, observedAt: new Date(now).toISOString(), sensors: [{
-    id: 'thread-observation', status: 'observed', audience: [], schema: {}, actNow: false, thresholds: [],
+    id: 'thread-observation', status: 'observed', audience: [], schema: z.toJSONSchema(builtinSensors['thread-observation'].schema), actNow: false, thresholds: [],
     data: { subjects: [{ key: 'controlled-current-thread', source: 'controlled observation boundary' }] },
   }] };
   const path = retainThreadObservations(s.config, report)!;
