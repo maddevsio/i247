@@ -106,7 +106,8 @@ it('propagates rate limits and reports uncertain preparation failures', async ()
 
 it('requeues when the base moves before publication without deleting an unpublished ref', async () => {
   const transport = batchTransport(); add(1); add(2);
-  transport.hooks.onCommit = () => { queueState.liveBase = 'a'.repeat(40); };
+  let prepared = 0;
+  transport.hooks.onCommit = () => { if (++prepared === 2) queueState.liveBase = 'a'.repeat(40); };
   await withQueueRoot(async () => {
     const result = await run();
     expect(result.entries).toHaveLength(2);
