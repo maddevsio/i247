@@ -134,23 +134,14 @@
         },
         "schedules": {
           "quota": {
-            "backend": "i247",
-            "owner": "coordinator",
+            "intervalSeconds": 60,
+            "sensors": [
+              "load"
+            ],
             "audience": [
               "supervisor"
             ],
-            "enabled": true,
-            "timing": {
-              "kind": "interval",
-              "intervalSeconds": 60
-            },
-            "contents": {
-              "kind": "sensors",
-              "sensors": [
-                "load"
-              ],
-              "condition": "threshold"
-            }
+            "condition": "threshold"
           }
         }
       }
