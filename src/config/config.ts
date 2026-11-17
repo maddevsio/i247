@@ -21,7 +21,7 @@ import { metadataBudgetSchema } from './metadata-budget.js';
 import { z } from 'zod';
 import { throttleSchema } from './throttle-schema.js';
 
-export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record', 'config.operational', 'task.create', 'task.edit', 'task.backlog', 'finding.write', 'task.triage', 'supervision.read', 'task.assign', 'task.release']);
+export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record', 'config.operational', 'task.create', 'task.edit', 'task.backlog', 'finding.write', 'task.triage', 'supervision.read', 'task.assign', 'task.release', 'task.ready', 'delivery.execute']);
 const language = z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).max(64);
 const identifier = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 const text = z.string().min(1);

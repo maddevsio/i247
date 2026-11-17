@@ -19,7 +19,8 @@ function authorizeVerb(config: FactoryConfig, actor: Actor, input: ActiveVerbInp
   const coordinator = ['task-triage', 'task-assign', 'task-release', 'deliver', 'task-ready'].includes(input.command);
   if (input.command === 'task-assign') authorize(config, actor, 'task.assign');
   if (input.command === 'task-release') authorize(config, actor, 'task.release');
-  if ((input.command === 'deliver' || input.command === 'task-ready') && actor.role !== config.topology.coordinator) throw new VerbRefusal('Only coordinator may assign, release, deliver or mark ready');
+  if (input.command === 'task-ready') authorize(config, actor, 'task.ready');
+  if (input.command === 'deliver') authorize(config, actor, 'delivery.execute');
   if (input.command === 'task-start' || input.command === 'task-impl') authorize(config, actor, 'work.submit');
   return { decision, coordinator };
 }
