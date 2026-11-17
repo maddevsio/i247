@@ -76,6 +76,6 @@ it('requires the same actor and a current independent decision before linking co
     expect(() => link()).toThrow('Current owned decision');
   }
   verbState.f.pull.head.sha = data.candidateSha; verbState.f.setState(baseline);
-  delete verbState.f.config.projects.example.githubReadiness!.decisions!.review;
+  delete verbState.f.config.githubReadiness!.decisions!.review;
   expect(() => link()).toThrow('Current owned decision');
 });

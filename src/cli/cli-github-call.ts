@@ -10,7 +10,7 @@ export function callGithubTool(context: CliContext) {
   const { values, positionals, name, output } = context;
   if (!values.config || !values.role || !values.session || !values.project) throw new VerbRefusal('GitHub process requires configured immutable startup role/session and project');
   const config = loadConfig(values.config);
-  if (!Object.hasOwn(config.projects, values.project)) throw new VerbRefusal('Unknown project');
+  if (!(config.id === values.project)) throw new VerbRefusal('Unknown project');
   if (positionals.length !== 2 || !(values['input-file'] || values.text)) throw new VerbRefusal('github-call requires tool and input-file');
   const input = readToolInput(values['input-file'] ?? '<inline>', values.text);
   if (!input || typeof input !== 'object' || !('projectId' in input) || input.projectId !== values.project) throw new VerbRefusal('Input projectId must match selected project');

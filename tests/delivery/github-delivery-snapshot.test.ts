@@ -18,7 +18,7 @@ import { commandAccounting, withGithubCommand } from '../../src/github/github-ac
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
 beforeEach(() => { f = githubFixture(); });
-const settings = () => readinessForIssue(f.config.projects.example.githubReadiness!, 8);
+const settings = () => readinessForIssue(f.config.githubReadiness!, 8);
 
 it.each([true, false, null])('keeps readiness identical for mergeability %s in one query', mergeable => {
   f.pull.mergeable = mergeable;
@@ -35,7 +35,7 @@ it.each([true, false, null])('keeps readiness identical for mergeability %s in o
 });
 
 it('retains workflow identity and verifies exact attempt jobs independently', () => {
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
   f.boardCiSpy.mockRestore();
   const evidence = nativeCiEvidence();
   vi.mocked(child.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ total_count: 1, jobs: evidence.jobs }) } as ReturnType<typeof child.spawnSync>);
@@ -103,7 +103,7 @@ it.each(['reviews', 'labels', 'suites', 'checks'].flatMap(field => ['success', '
   if (field === 'labels') pull.labels.pageInfo.hasNextPage = true;
   if (field === 'suites') suites.pageInfo.hasNextPage = true;
   if (field === 'checks') suites.nodes[0].checkRuns.pageInfo.hasNextPage = true;
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => args?.[1] === 'graphql' ? JSON.stringify({ data }) : transport(command, args, options));
   const expected = prStatus(settings(), observePr(settings(), 17), nativeCi.ciSnapshot(settings(), { sha: f.pull.head.sha }));
@@ -112,14 +112,14 @@ it.each(['reviews', 'labels', 'suites', 'checks'].flatMap(field => ['success', '
   expect(prStatus(settings(), snapshot.facts, snapshot.ci)).toEqual(expected);
   const cache = new Map([[f.pull.head.sha, nativeCiEvidence()]]);
   expect(githubDeliverySnapshot(settings(), 17, cache).ci).toBe(cache.get(f.pull.head.sha));
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.pop();
+  f.config.githubReadiness!.taskDefaults!.outcomes.pop();
   expect(githubDeliverySnapshot(settings(), 17).ci).toBeNull();
 });
 
 it('retains the existing stale-CI refusal when attempt identity cannot be proven in bulk', () => {
   f.boardCiSpy.mockRestore();
   f.ciSpy.mockRestore();
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   const evidence = nativeCiEvidence();
   vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
     const endpoint = String(args!.filter(value => value !== '--include').at(-1));
@@ -132,7 +132,7 @@ it('retains the existing stale-CI refusal when attempt identity cannot be proven
 
 it('propagates rate-limit refusals without trying another CI reader', () => {
   vi.mocked(bulkCi.boardCi).mockImplementation(() => { throw new VerbRefusal('rate limited'); });
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   expect(() => githubDeliverySnapshot(settings(), 17)).toThrow('rate limited');
   expect(f.ciSpy).not.toHaveBeenCalled();
 });
@@ -140,7 +140,7 @@ it('propagates rate-limit refusals without trying another CI reader', () => {
 it('rethrows unexpected bulk CI errors without invoking the fallback', () => {
   const error = new TypeError('unexpected programming error');
   vi.mocked(bulkCi.boardCi).mockImplementation(() => { throw error; });
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   expect(() => githubDeliverySnapshot(settings(), 17)).toThrow(error);
   expect(f.ciSpy).not.toHaveBeenCalled();
 });
@@ -150,14 +150,14 @@ it.each(['validation', 'transport', 'json'])('falls back for expected %s observa
   const { CiApiError } = await import('../../src/ci/ci-api.js');
   const errors = { validation: new z.ZodError([]), transport: new CiApiError('github_unavailable'), json: new SyntaxError('Invalid JSON') };
   vi.spyOn(bulkCi, 'boardCi').mockImplementation(() => { throw errors[kind as keyof typeof errors]; });
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   expect(githubDeliverySnapshot(settings(), 17).ci?.status).toBe('success');
   expect(f.ciSpy).toHaveBeenCalledOnce();
 });
 
 it.each(['success', 'pending', 'failure'])('matches legacy %s readiness when extra workflow runs require more reads', status => {
   f.boardCiSpy.mockRestore(); f.ciSpy.mockRestore();
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   const evidence = nativeCiEvidence();
   evidence.run.status = status === 'pending' ? 'in_progress' : 'completed';
   evidence.run.conclusion = status === 'success' ? 'success' : 'failure';
@@ -192,8 +192,8 @@ it.each(['success', 'pending', 'failure'])('matches legacy %s readiness when ext
 });
 
 function incompleteReviewSnapshot(strategy: 'head-contains-base' | 'merge-result') {
-  f.config.projects.example.githubReadiness!.delivery = { freshness: strategy };
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  f.config.githubReadiness!.delivery = { freshness: strategy };
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   const data = snapshotFixture(f);
   data.repository.pullRequest.reviews.pageInfo.hasNextPage = true;
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;

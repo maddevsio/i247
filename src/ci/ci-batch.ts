@@ -28,7 +28,7 @@ export async function batchCi(context: QueueContext, batch: BatchCandidate, whil
       mkdirSync(directory, { recursive: true });
       try { writeFileSync(join(directory, `${batch.merge}.batch-dispatch`), JSON.stringify(batch), { flag: 'wx', mode: 0o600, flush: true }); }
       catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return; throw error; }
-      if (admitCiDispatch(config, projectId, batch.members[0].pr, 'candidate')) cancelPriorityRuns(config, projectId, batch.members[0].pr, batch.merge, 'candidate');
+      if (admitCiDispatch(config, projectId, batch.members[0].pr, 'candidate')) cancelPriorityRuns(config, batch.members[0].pr, batch.merge, 'candidate');
       const fields = { expected_sha: batch.merge, ...candidateTitle(batch.merge, batch.ref), ...batchPrs(batch.members.map(member => member.pr)),
         base_short_sha: batch.base.slice(0, 7), runner_lane: 'candidate' };
       native.githubExec('gh', ['workflow', 'run', initial.workflow!, '--repo', initial.repository!, '--ref', batch.ref,
@@ -36,7 +36,7 @@ export async function batchCi(context: QueueContext, batch: BatchCandidate, whil
       { encoding: 'utf8', timeout: project.delivery.queue.gitTimeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
     });
   }
-  return waitForCi(config, request, message => process.stderr.write(message), { initial, discover: true, whileQueued, onStarted: () => retryDisplacedRuns(config, projectId, batch.merge),
+  return waitForCi(config, request, message => process.stderr.write(message), { initial, discover: true, whileQueued, onStarted: () => retryDisplacedRuns(config, batch.merge),
     onRun: initial.status === 'no-run' ? onRun : undefined,
     intervalMs: project.delivery.queue.ciPollIntervalMs, timeoutMs: project.delivery.queue.ciWaitTimeoutMs });
 }

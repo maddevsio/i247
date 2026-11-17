@@ -9,7 +9,7 @@ vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
 
 
 it('creates every configured label idempotently with configured colors', () => {
-  const project = configuration().projects.example;
+  const project = configuration();
   project.githubReadiness!.stateLabels = { 'needs-update': { name: 'update', color: '123456' } } as never;
   project.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'working', color: 'abcdef' } };
   const labels = bootstrapLabels(project);

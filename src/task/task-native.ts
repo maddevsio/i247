@@ -10,7 +10,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import * as aliases from '../github/repository-alias.js';
 
 /** Explicit switches are the only relationship input; omission preserves existing native values. */
-export function taskNativeIntent(repository: string, values: Record<string, string | boolean | undefined>, priorities: FactoryConfig['projects'][string]['priorities'], creating: boolean, fields = taskFieldsDriver()): TaskFieldsIntent {
+export function taskNativeIntent(repository: string, values: Record<string, string | boolean | undefined>, priorities: FactoryConfig['priorities'], creating: boolean, fields = taskFieldsDriver()): TaskFieldsIntent {
   const intent: TaskFieldsIntent = {};
   for (const [key, field] of [['parent', 'parent'], ['depends', 'blockedBy'], ['blocks', 'blocking']] as const) {
     if (values[key] === undefined && !creating) continue;
@@ -32,7 +32,7 @@ export function taskNativeIntent(repository: string, values: Record<string, stri
 }
 
 /** Reuse the durable native journal for task publication; never re-plan an uncertain write. */
-export function publishTaskNative(project: FactoryConfig['projects'][string], number: number, intent: TaskFieldsIntent, requestId: string, session: string) {
+export function publishTaskNative(project: FactoryConfig, number: number, intent: TaskFieldsIntent, requestId: string, session: string) {
   const repository = project.githubReadiness!.repository;
   const path = join(project.root, '.state', 'native-metadata', requirements.digest({ repository: aliases.repositoryStorageKey(repository), requestId }) + '.json');
   let manifest;
@@ -68,7 +68,7 @@ export function taskNativeKey(intent: TaskFieldsIntent) {
 }
 
 /** Prepare all native facts before the caller persists its first publication boundary. */
-export function prepareTaskNative(project: FactoryConfig['projects'][string], values: Record<string, string | boolean | undefined>, number?: number) {
+export function prepareTaskNative(project: FactoryConfig, values: Record<string, string | boolean | undefined>, number?: number) {
   const repository = project.githubReadiness!.repository;
   const intent = taskNativeIntent(repository, values, project.priorities, number === undefined, taskFieldsDriver(project));
   const catalog = taskFieldsDriver(project).catalog(repository);
@@ -82,7 +82,7 @@ export function prepareTaskNative(project: FactoryConfig['projects'][string], va
     ready: dependencies.every(issue => issue.state === 'CLOSED') };
 }
 
-export function taskAdmissionLabels(project: FactoryConfig['projects'][string], number: number, labels: { name: string }[], requestedState: string, native = taskFieldsDriver(project).readIssue(project.githubReadiness!.repository, number)) {
+export function taskAdmissionLabels(project: FactoryConfig, number: number, labels: { name: string }[], requestedState: string, native = taskFieldsDriver(project).readIssue(project.githubReadiness!.repository, number)) {
   taskFieldsDriver(project).requireIssueType(native);
   const policy = project.policy;
   const ready = native.blockedBy.nodes.every(issue => issue.state === 'CLOSED');

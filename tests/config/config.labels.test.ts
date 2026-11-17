@@ -4,10 +4,10 @@ import { configuration } from '../fixtures/config-fixture.js';
 
 it.each([
   ['policy', 'taskReadyLabel'],
-  ['projects', 'example', 'policy', 'taskWaitingLabel'],
-  ['projects', 'example', 'policy', 'taskBacklogLabel'],
-  ['projects', 'example', 'githubReadiness', 'issueStateLabels', 'in-progress', 'name'],
-  ['projects', 'example', 'githubReadiness', 'stateLabels', 'in-progress', 'name'],
+  ['policy', 'taskWaitingLabel'],
+  ['policy', 'taskBacklogLabel'],
+  ['githubReadiness', 'issueStateLabels', 'in-progress', 'name'],
+  ['githubReadiness', 'stateLabels', 'in-progress', 'name'],
 ])('rejects native-field duplicates in configured labels at %j', (...path) => {
   const config = configuration();
   let target = config as unknown as Record<string, unknown>;

@@ -12,7 +12,7 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const mode = join(directory.path, 'mode');
   const input = join(directory.path, 'task.md');
   const config = configFile.readTrackedConfig(fixtureFile.path);
-  config.projects.example.root = directory.path; config.projects.example.context = {};
+  config.root = directory.path; config.context = {};
   const configPath = join(directory.path, 'config.json'); writeFileSync(configPath, JSON.stringify(config));
   writeFileSync(join(directory.path, 'git'), `#!${process.execPath}\nconsole.log('${'a'.repeat(40)}');\n`, { mode: 0o700 });
   const catalog = catalogFixture();

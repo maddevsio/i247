@@ -12,7 +12,7 @@ it.each([1499, 1500, 1501])('checks GraphQL reserve at %s without borrowing REST
 });
 it('preserves configured priority reserve authority and unknown quota', () => {
   const observe = vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue({ remaining: 0, limit: 5000, resets_at: '2026-11-13T00:00:00Z' });
-  verbState.f.config.projects.example.priorities = [{ name: 'critical', useCapacityReserve: true }];
+  verbState.f.config.priorities = [{ name: 'critical', useCapacityReserve: true }];
   setNativePriority(verbState.f.native.issues.get(8)!, 'Urgent');
   expect(() => assign()).not.toThrow();
   observe.mockReturnValue(null);

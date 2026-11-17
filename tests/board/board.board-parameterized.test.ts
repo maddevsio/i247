@@ -30,7 +30,7 @@ it.each([
 
 
 it.each([['available', 'available'], ['Ready', 'Ready'], ['Ready', 'ready']])('orders board and coordinator briefing by priority for configured %s and native %s labels', (configured, native) => {
-  ownerBoardFixture.boardState.config.projects.example.policy.taskReadyLabel = configured;
+  ownerBoardFixture.boardState.config.policy.taskReadyLabel = configured;
   ownerBoardFixture.boardState.issues = [1, 2].map(number => ({ ...ownerBoardFixture.issue(number), labels: [{ name: native }, { name: `priority:${number === 1 ? 'low' : 'high'}` }] }));
   setNativePriority(ownerBoardFixture.native(1), 'Low'); setNativePriority(ownerBoardFixture.native(2), 'High');
   const board = projectBoard(ownerBoardFixture.boardState.config, 'example');
@@ -68,7 +68,7 @@ it.each([
   expect(board.tasks[0].next.action).toContain(expected);
   expect(board.tasks[0].actionable).toBe(false);
   expect(board.actionable).toEqual([]);
-  const settings = { ...ownerBoardFixture.boardState.config.projects.example.githubReadiness!, policy: ownerBoardFixture.boardState.config.projects.example.policy };
+  const settings = { ...ownerBoardFixture.boardState.config.githubReadiness!, policy: ownerBoardFixture.boardState.config.policy };
   const status = taskProjection.projectTaskStatus(settings, 1, Date.parse(ownerGithubFixture.bodyTime));
   expect(status.advisory.admission.state).toBe('no');
   expect(status.reason).toContain(expected);

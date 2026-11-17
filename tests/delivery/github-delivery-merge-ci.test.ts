@@ -64,7 +64,7 @@ it.each(['ref', 'closed', 'conflict', 'title', 'id', 'event', 'app', 'no-app', '
   if (failure === 'ref') pull.baseRefName = 'other';
   if (failure === 'closed') pull.state = 'CLOSED';
   if (failure === 'conflict') pull.mergeable = 'CONFLICTING';
-  if (failure === 'unconfigured') delete fixture.f.config.projects.example.githubReadiness!.ciSource;
+  if (failure === 'unconfigured') delete fixture.f.config.githubReadiness!.ciSource;
   expect(fixture.snapshot().ci?.status).toBe('success');
   expect(fixture.f.ciSpy).toHaveBeenCalled();
 });

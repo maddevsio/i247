@@ -11,7 +11,7 @@ let f: ReturnType<typeof githubFixture>;
 const merge = 'c'.repeat(40), commit = 'e'.repeat(40);
 let parent: string;
 let unavailable: boolean;
-const settings = () => readinessForIssue(f.config.projects.example.githubReadiness!, 8);
+const settings = () => readinessForIssue(f.config.githubReadiness!, 8);
 const pull = () => ({ ...f.pull, merged: true, mergeCommit: commit });
 const prepare = () => verification.prepareDeliveryMerge(settings(), 17, head);
 const verify = () => verification.verifyDeliveryMerge(settings(), 17, pull());
@@ -19,7 +19,7 @@ const writes = () => f.calls.filter(call => call.patch).length;
 beforeEach(() => {
   f = githubFixture(); parent = head; unavailable = false;
   f.pull.base.sha = head;
-  f.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
+  f.config.githubReadiness!.delivery = { freshness: 'merge-result' };
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', pr: '17', tested_sha: merge, base_sha: head });
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
@@ -95,7 +95,7 @@ it('reports unavailable/missing commit parents and preserves uncertainty across 
 });
 
 it('keeps legacy freshness free of new delivery evidence writes', () => {
-  f.config.projects.example.githubReadiness!.delivery = { freshness: 'head-contains-base' };
+  f.config.githubReadiness!.delivery = { freshness: 'head-contains-base' };
   prepare();
   expect(f.state().deliveryVerification).toBeUndefined();
   expect(writes()).toBe(0);
@@ -144,8 +144,8 @@ it('reports a delivered tree mismatch as a safety occurrence even when the base 
 });
 
 it('routes a safety occurrence to the selected project finding inventory, not this installation', () => {
-  f.config.projects.example.githubReadiness!.repository = 'acme/warehouse';
-  f.config.projects.example.githubReadiness!.ciSource!.repository = 'acme/warehouse';
+  f.config.githubReadiness!.repository = 'acme/warehouse';
+  f.config.githubReadiness!.ciSource!.repository = 'acme/warehouse';
   const state = canonicalState();
   state.issue = 'https://github.com/acme/warehouse/issues/8';
   state.requests = [];

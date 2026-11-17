@@ -25,15 +25,15 @@ it('rejects unknown selectors and absent message channels before delivery', asyn
   const { config } = fixture();
   await expect(notify(config, 'missing', 'supervisor', 's', 'text')).rejects.toThrow('Unknown project');
   await expect(notify(config, 'example', 'missing', 's', 'text')).rejects.toThrow('Unknown role');
-  delete config.projects.example.notifications;
+  delete config.notifications;
   await expect(notify(config, 'example', 'supervisor', 's', 'text')).rejects.toThrow('No owner channel');
-  config.projects.example.notifications = notificationsSchema.parse({ channels: { alert: { driver: 'telegram', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'REF', events: ['sensor-alert'] } } });
+  config.notifications = notificationsSchema.parse({ channels: { alert: { driver: 'telegram', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'REF', events: ['sensor-alert'] } } });
   await expect(notify(config, 'example', 'supervisor', 's', 'text')).rejects.toThrow('No owner channel');
 });
 
 it('refuses missing credentials for explicit and scheduled owner sends', async () => {
   const config = fixture().config;
-  config.projects.example.scheduling!.schedules.quota.audience = ['owner'];
+  config.scheduling!.schedules.quota.audience = ['owner'];
   await expect(runSchedules(config, 'example')).rejects.toThrow('delivery failed; outcome unknown');
   await expect(notify(config, 'example', 'supervisor', 'separate', 'test')).rejects.toThrow('stage=credential-reference');
 });

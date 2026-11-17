@@ -7,7 +7,7 @@ import { readBodyState } from '../../src/publication/github-body.js';
 
 function mergedCandidate() {
   add(1);
-  const project = queueState.config.projects.example;
+  const project = queueState.config;
   project.delivery = { ...project.delivery, freshness: 'merge-result' };
   project.githubReadiness!.delivery = project.delivery;
   const pull = queueState.pulls.get(1)!;

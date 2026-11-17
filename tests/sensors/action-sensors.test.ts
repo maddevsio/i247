@@ -19,9 +19,9 @@ it('prints the same host-load brief at task-assign and in a threshold digest, on
   const { config, directory } = scheduleFixture();
   vi.spyOn(fs, 'statfsSync').mockReturnValue({ bsize: 4096, blocks: 100, bavail: 20, bfree: 30, files: 1, ffree: 1, type: 1 });
   vi.spyOn(Date.prototype, 'toISOString').mockReturnValue('2026-11-16T20:00:00.000Z');
-  config.projects.example.sensors = { 'host-load': sensorConfigSchema.parse({ at: ['task-assign'], thresholds: [{ path: 'load5', above: 10 }] }) };
-  config.projects.example.scheduling!.schedules.quota.sensors = ['host-load'];
-  config.projects.example.scheduling!.schedules.quota.audience = ['coordinator'];
+  config.sensors = { 'host-load': sensorConfigSchema.parse({ at: ['task-assign'], thresholds: [{ path: 'load5', above: 10 }] }) };
+  config.scheduling!.schedules.quota.sensors = ['host-load'];
+  config.scheduling!.schedules.quota.audience = ['coordinator'];
   vi.spyOn(trackedConfig, 'readTrackedConfig').mockReturnValue(config);
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   vi.spyOn(admission, 'admitCliWriter').mockImplementation(() => {});
@@ -38,7 +38,7 @@ it('prints the same host-load brief at task-assign and in a threshold digest, on
     expect(stderr).toHaveBeenCalledWith(expect.stringContaining('NOTICE · host load 15.1 (5m) / 8 CPU; CPU: unknown (load5 above 10); disk '));
     const digest = await runSchedules(config, 'example', true, { now: () => 0 });
     expect(digest.messages[0].message.split('\n').slice(1).join('\n')).toBe(stderr.mock.calls[0][0].toString().replace('NOTICE · ', ''));
-    delete config.projects.example.sensors!['host-load'].at;
+    delete config.sensors!['host-load'].at;
     stderr.mockClear();
     await runContext(context);
     expect(stderr).not.toHaveBeenCalled();
@@ -57,7 +57,7 @@ it('keeps action sensors advisory, honors enablement and audience, and supports 
   expect(withActionSensors(cliInput(['board'], vi.fn()), action)).toBe('done');
   read.mockImplementationOnce(() => { throw new Error('bad config'); });
   expect(withActionSensors(context, action)).toBe('done');
-  config.projects.example.sensors = {
+  config.sensors = {
     off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }),
     filtered: sensorConfigSchema.parse({ at: ['board'], audience: ['owner'] }),
     broken: sensorConfigSchema.parse({ at: ['board'], command: [process.execPath, '-e', 'process.exit(1)'] }),
@@ -65,9 +65,9 @@ it('keeps action sensors advisory, honors enablement and audience, and supports 
   };
   expect(await withActionSensors(context, action)).toBe('done');
   expect(stderr.mock.calls.map(row => row[0])).toEqual(['NOTICE · broken: unavailable\n', 'NOTICE · plugin: value=4 · act-now=no\n']);
-  config.projects.example.sensors = { off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }) };
+  config.sensors = { off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }) };
   expect(withActionSensors(context, action)).toBe('done');
-  config.projects.example.sensors.off.enabled = true;
+  config.sensors.off.enabled = true;
   vi.spyOn(configFile, 'loadConfig').mockImplementationOnce(() => { throw new Error('effective unavailable'); });
   expect(withActionSensors(context, action)).toBe('done');
   context.values.project = 'missing';

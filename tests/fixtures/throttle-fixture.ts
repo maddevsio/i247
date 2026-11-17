@@ -30,10 +30,10 @@ export function throttleScenario(remaining = 9, github = false) {
   const sandbox = temporaryDirectory('throttle-scenario-');
   vi.stubEnv('XDG_CACHE_HOME', sandbox.path);
   vi.spyOn(Date, 'now').mockReturnValue(throttleNow);
-  const config = configuration(); config.projects.example.capacity.throttle = throttlePolicy();
+  const config = configuration(); config.capacity.throttle = throttlePolicy();
   const snapshot = throttleSnapshot(remaining);
   if (github) {
-    config.projects.example.capacity.throttle.github.core = { thresholds: config.projects.example.capacity.throttle.providers.codex!.windows[0].thresholds };
+    config.capacity.throttle.github.core = { thresholds: config.capacity.throttle.providers.codex!.windows[0].thresholds };
     snapshot.github = { remaining, limit: 100, resets_at: throttleReset };
   }
   const collect = vi.spyOn(capacity, 'capacitySnapshot').mockResolvedValue(snapshot);

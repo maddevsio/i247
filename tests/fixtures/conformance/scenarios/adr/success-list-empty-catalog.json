@@ -12,14 +12,7 @@
     "json"
   ],
   "files": {
-    "config.json": {
-      "$fixture": "ec62ad4a14856aff"
-    },
-    "adrs/tags.json": [
-      "cli"
-    ],
-    "adrs/active/.gitkeep": "",
-    "adrs/archived/.gitkeep": ""
+    "$fixture": "bd73f130f9b6d7fc"
   },
   "transport": [],
   "expected": {

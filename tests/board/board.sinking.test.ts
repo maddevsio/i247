@@ -6,7 +6,7 @@ import { bodyTime } from '../fixtures/github-fixture.js';
 
 it('shows one signal per sinking task and one procedure for the whole board without extra reads', () => {
   boardState.issues = [issue(1, owned(1)), issue(2, owned(2)), issue(3)];
-  boardState.config.projects.example.tasks.stall = { ownReturns: 3, externalReturns: 3, afterHours: 2 };
+  boardState.config.tasks.stall = { ownReturns: 3, externalReturns: 3, afterHours: 2 };
   const now = Date.parse(bodyTime);
   const quiet = projectBoard(boardState.config, 'example', now);
   const count = boardState.calls.length;

@@ -14,10 +14,10 @@ const issueSchema = z.object({ number: positive, body: z.string(), html_url: z.u
 export function queueContext(config: FactoryConfig, projectId: string, actor: Actor, max?: number) {
   authorize(config, actor, 'github.update');
   if (actor.role !== config.topology.coordinator) throw new VerbRefusal('deliver-queue requires the configured coordinator');
-  const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
+  const project = (config.id === projectId) ? config : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('deliver-queue requires project GitHub readiness');
   const execution = deliveryExecution(project.delivery);
-  const effective: FactoryConfig['projects'][string] = execution.batchMax === execution.configuredMax
+  const effective: FactoryConfig = execution.batchMax === execution.configuredMax
     ? project
     : { ...project, delivery: { ...project.delivery, batch: { ...project.delivery.batch, max: execution.batchMax } } };
   const limit = throttleQueueLimit(config, projectId, max === undefined ? Infinity : positive.parse(max));

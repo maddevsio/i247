@@ -25,7 +25,7 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
     write(values.format === 'json' ? `${JSON.stringify({ alias })}\n` : `${alias}\n`);
     return;
   }
-  const status = { ...taskCandidate(settings, observed, config), adrs: matchedAdrs(config.projects[values.project!], observed.labels) };
+  const status = { ...taskCandidate(settings, observed, config), adrs: matchedAdrs(config, observed.labels) };
   status.next = status.next.replace('--project <project>', `--project ${values.project}`);
   const finish = (attachments: Awaited<ReturnType<typeof downloadAttachments>>) => {
     write(values.format === 'json' ? `${JSON.stringify({ ...status, attachments }, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project!, config: values.config!, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci).replace('\nnext:', () => `\nattachments: ${attachments.count}\n${attachments.files.map(file => `${file.path} · ${file.source}\n`).join('')}next:`));

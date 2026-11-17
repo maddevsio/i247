@@ -3,10 +3,10 @@ import { applicationReport, applicationSnapshot, reconcileApplication } from '..
 import { applicationStore } from '../config/config-application-store.js';
 
 /** Called only after the real queue context adopts this invocation's immutable policy. */
-export function consumeDeliveryConfiguration(config: FactoryConfig, project: string, path: string) {
-  return applicationStore(config.projects[project].root, path, project).update((previous, save) => {
-    const adopted = applicationSnapshot(config, project);
-    const state = previous ?? reconcileApplication(config, project);
+export function consumeDeliveryConfiguration(config: FactoryConfig, project: string) {
+  return applicationStore(config).update((previous, save) => {
+    const adopted = applicationSnapshot(config);
+    const state = previous ?? reconcileApplication(config);
     if (!previous) { state.pending = []; state.current.before = adopted; }
     if (state.current.revision !== adopted.revision) state.current.before = adopted;
     state.latestConsumedRevision = adopted.revision;

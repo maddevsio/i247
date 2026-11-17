@@ -8,12 +8,12 @@ it('enumerates the current schema with defaults, descriptions and exact operatio
   const rows = configReference();
   expect(new Set(rows.map(row => row.key)).size).toBe(rows.length);
   const row = (key: string) => rows.find(item => item.key === key);
-  expect(row('projects.*.ci.runners')).toMatchObject({ type: 'integer', default: '1', operational: 'yes', description: 'Available CI runner count.' });
-  expect(row('projects.*.ci.staleQueuedMinutes')).toMatchObject({ default: '60', operational: 'no' });
-  expect(row('projects.*.ci.localCheck')).toMatchObject({ default: '"full"', operational: 'no' });
-  expect(row('projects.*.capacity.throttle.providers.*.windows')).toMatchObject({ type: 'array', operational: 'yes' });
-  expect(row('projects.*.operational.path')).toMatchObject({ type: 'string' });
-  expect(row('projects.*.policy.ciWaitInitialMs')).toMatchObject({ default: '15000' });
+  expect(row('ci.runners')).toMatchObject({ type: 'integer', default: '1', operational: 'yes', description: 'Available CI runner count.' });
+  expect(row('ci.staleQueuedMinutes')).toMatchObject({ default: '60', operational: 'no' });
+  expect(row('ci.localCheck')).toMatchObject({ default: '"full"', operational: 'no' });
+  expect(row('capacity.throttle.providers.*.windows')).toMatchObject({ type: 'array', operational: 'yes' });
+  expect(row('operational.path')).toMatchObject({ type: 'string' });
+  expect(row('policy.ciWaitInitialMs')).toMatchObject({ default: '15000' });
   expect(row('roles.*.permissions[]')).toMatchObject({ type: 'string' });
   expect(rows.every(item => item.description && !item.description.includes('\n'))).toBe(true);
 });

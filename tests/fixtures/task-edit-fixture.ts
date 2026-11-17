@@ -29,7 +29,7 @@ export function editing() {
 export function localizedEditing() {
   const scenario = editing();
   const headings = ['Проблема / цель', 'В рамках', 'Вне рамок', 'Критерии готовности'];
-  scenario.f.config.projects.example.githubReadiness!.taskSections = headings;
+  scenario.f.config.githubReadiness!.taskSections = headings;
   files.writeFileSync(scenario.path, JSON.stringify(scenario.f.config));
   return { ...scenario, headings };
 }

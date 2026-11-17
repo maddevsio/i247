@@ -6,10 +6,10 @@ import { readTrackedConfig } from '../../src/config/tracked-config.js';
 
 beforeEach(() => {
   const alternative = readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
-  const project = boardState.config.projects.example;
-  const contract = alternative.projects.compact.githubReadiness!;
+  const project = boardState.config;
+  const contract = alternative.githubReadiness!;
   Object.assign(project.githubReadiness!, { decisions: contract.decisions, taskDefaults: contract.taskDefaults });
-  project.workflow = alternative.projects.compact.workflow;
+  project.workflow = alternative.workflow;
   Object.assign(boardState.config.roles, alternative.roles);
   boardState.config.topology = alternative.topology;
 });

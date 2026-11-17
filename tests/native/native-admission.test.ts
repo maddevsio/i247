@@ -10,7 +10,7 @@ it('blocks new open prerequisites independently of the unchanged body requiremen
   issue.issueType = { id: 'task', name: 'Task' };
   issue.blockedBy.nodes = [nativeFixture(2)];
   expect(() => requireNativeDependencies(issue)).toThrow('https://github.com/org/repo/issues/2');
-  const project = configuration().projects.example;
+  const project = configuration();
   project.githubReadiness!.repository = 'org/repo';
   nativeProcess(() => ({ repository: { issue }, rateLimit: nativeRate }));
   expect(() => observeDeliveryAdmission(project, 1)).toThrow('Open native dependencies');

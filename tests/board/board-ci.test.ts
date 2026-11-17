@@ -6,7 +6,7 @@ import { graphqlHead } from '../fixtures/board-graphql-fixture.js';
 
 vi.mock('../../src/ci/ci-api.js', () => ({ ciApi: vi.fn() }));
 function scenario() {
-  const settings = configuration().projects.example.githubReadiness!;
+  const settings = configuration().githubReadiness!;
   const native = nativeCiEvidence();
   const payload = graphqlHead();
   const suite = payload.checkSuites.nodes[0];

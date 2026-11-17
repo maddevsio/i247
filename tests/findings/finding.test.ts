@@ -32,7 +32,7 @@ function scenario() {
       const payload = JSON.parse(String((options as {input: string}).input));
       body = payload.body; state = payload.state ?? 'open'; exists = true; return JSON.stringify(issue());
     }
-    if (endpoint === 'user') return JSON.stringify({login: config.projects.example.githubReadiness!.bodyWriter});
+    if (endpoint === 'user') return JSON.stringify({login: config.githubReadiness!.bodyWriter});
     if (endpoint.includes('labels=finding')) return JSON.stringify(exists ? [issue()] : []);
     if (endpoint.endsWith('/142')) return JSON.stringify(issue());
     return JSON.stringify({number: Number(endpoint.split('/').at(-1)), state: 'closed'});
@@ -103,10 +103,10 @@ it('guards ambiguous matches, writer identity, concurrent changes and readback f
 it('permits configured supervisor and custom classes, rejects missing repository and ignores unrelated issues', () => {
   const s = scenario();
   s.config.roles.supervisor={profile:s.config.roles.coordinator.profile,permissions:['github.update', 'finding.write', 'supervision.read']};
-  s.config.projects.example.findingClasses=['custom']; fs.writeFileSync(s.path,JSON.stringify(s.config));
+  s.config.findingClasses=['custom']; fs.writeFileSync(s.path,JSON.stringify(s.config));
   const args=s.args.map((arg,i) => i===s.args.indexOf('--role')+1?'supervisor':i===s.args.indexOf('--class')+1?'custom':arg);
   s.run([],args); expect(s.output[0]).toContain('created');
-  delete s.config.projects.example.githubReadiness; fs.writeFileSync(s.path,JSON.stringify(s.config)); expect(() => s.run()).toThrow('repository');
+  delete s.config.githubReadiness; fs.writeFileSync(s.path,JSON.stringify(s.config)); expect(() => s.run()).toThrow('repository');
   const other=scenario();
   other.gh.mockImplementation((cmd,args,opts) => String(args![1]).includes('labels=finding') ? JSON.stringify([{...other.issue(),title:'Other'},{...other.issue(),pull_request:{}},{...other.issue(),body:other.issue().body,title:'Race'}]) : other.original(cmd,args,opts));
   expect(() => other.run()).toThrow('title requires class');
@@ -154,7 +154,7 @@ it('ignores fenced example tables and refuses extra cells and unsafe row identif
   for(const invalid of [body.replace('| p |','| p | extra |'),body.replace('| 1 |','| 9007199254740992 |')]) expect(() => rows.findingRows(invalid)).toThrow('row');
 });
 
-it.each(['config','project','role','session','title','input-file'])('requires the startup selector %s before any GitHub operation', flag => {
+it.each(['config','role','session','title','input-file'])('requires the startup selector %s before any GitHub operation', flag => {
   const s=scenario();
   const index=s.args.indexOf('--'+flag);
   const incomplete=s.args.filter((_,i) => i !== index && i !== index+1);

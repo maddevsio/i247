@@ -9,12 +9,12 @@ import { configuration } from '../fixtures/config-fixture.js';
 
 it('routes coordinator blocking questions to the configured supervisor in JSON and text', () => {
   const config = configuration();
-  config.projects.example.supervisor = { threadId: ' supervisor-role-thread ' };
-  config.projects.example.deliveryAuthority!.threadId = 'different-product-owner';
+  config.supervisor = { threadId: ' supervisor-role-thread ' };
+  config.deliveryAuthority!.threadId = 'different-product-owner';
   config.roles.dispatcher = config.roles.coordinator;
   config.topology.coordinator = 'dispatcher';
   const parsed = parseConfig(config);
-  expect(parsed.projects.example.supervisor).toEqual({ threadId: 'supervisor-role-thread' });
+  expect(parsed.supervisor).toEqual({ threadId: 'supervisor-role-thread' });
   const source = startupContext(parsed, 'dispatcher', 'example');
   const context = JSON.parse(source);
   expect(context.communication).toBe('Send blocking questions to the supervisor role via t3_thread_send, threadId: supervisor-role-thread.');
@@ -33,29 +33,29 @@ it('routes coordinator blocking questions to the configured supervisor in JSON a
 
 it('keeps missing channels explicit and project-specific without falling back to delivery authority', () => {
   const config = configuration();
-  delete config.projects.example.supervisor;
+  delete config.supervisor;
   const parsed = parseConfig(config);
   const source = startupContext(parsed, 'coordinator', 'example');
   const context = JSON.parse(source);
-  expect(context.communication).toContain('Supervisor channel is not configured.');
-  expect(context.communication).toContain('never guess a thread');
-  expect(context.communication).not.toContain(config.projects.example.deliveryAuthority!.threadId);
+  expect(context.communication).toContain('Observe an existing thread');
+  expect(context.communication).toContain('state bind --key supervision');
+  expect(context.communication).not.toContain(config.deliveryAuthority!.threadId);
   expect(renderBriefing(source)).toContain(context.communication);
-  config.projects.other = { ...config.projects.example, supervisor: { threadId: 'other-supervisor' } };
-  expect(JSON.parse(startupContext(parseConfig(config), 'coordinator', 'other')).communication).toContain('other-supervisor');
+  const other = parseConfig({ ...config, id: 'other', supervisor: { threadId: 'other-supervisor' } });
+  expect(JSON.parse(startupContext(other, 'coordinator', 'other')).communication).toContain('other-supervisor');
   expect(JSON.parse(startupContext(parseConfig(config), 'coordinator', 'example')).communication).not.toContain('other-supervisor');
 });
 
 it.each([null, { threadId: '' }, { threadId: '   ' }, { threadId: 42 }, { threadId: 'valid', unknown: true }])('rejects invalid supervisor channel %j', supervisor => {
   const config = configuration();
-  const projects = { ...config.projects, example: { ...config.projects.example, supervisor } };
-  expect(() => parseConfig({ ...config, projects })).toThrow();
+  const desired = { ...config, supervisor };
+  expect(() => parseConfig(desired)).toThrow();
 });
 
 it('starts a supervisor from rendered guidance without worker validation', () => {
   const config = configuration();
-  config.projects.example.ci.localCheck = 'quick';
-  delete config.projects.example.supervision;
+  config.ci.localCheck = 'quick';
+  delete config.supervision;
   const source = startupContext(config, 'supervisor', 'example');
   const context = JSON.parse(source);
   const text = renderBriefing(source);
@@ -93,7 +93,7 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
   }
   expect(context.supervision.maxActiveImplementers).toBe(4);
   expect(context.supervision.featureFreeze).toContain('unknown');
-  config.projects.example.supervision = {};
+  config.supervision = {};
   expect(JSON.parse(startupContext(config, 'supervisor', 'example')).supervision).toMatchObject({
     maxActiveImplementers: 4, featureFreeze: expect.stringContaining('unknown'),
   });
@@ -101,12 +101,13 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
 
 it('renders owner policy values from config independently for each project', () => {
   const config = configuration();
-  config.projects.other = { ...config.projects.example, tasks: { ...config.projects.example.tasks, maxActive: 7 }, supervision: { featureFreeze: true } };
-  config.projects.example.tasks.maxActive = 2;
-  config.projects.example.supervision = { featureFreeze: false };
+  Object.assign(config, { ...config, tasks: { ...config.tasks, maxActive: 7 }, supervision: { featureFreeze: true } });
+  config.tasks.maxActive = 2;
+  config.supervision = { featureFreeze: false };
   const parsed = parseConfig(config);
   for (const [project, cap, freeze] of [['example', 2, false], ['other', 7, true]] as const) {
-    const source = startupContext(parsed, 'supervisor', project);
+    const selected = { ...parsed, id: project, tasks: { ...parsed.tasks, maxActive: cap }, supervision: { featureFreeze: freeze } };
+    const source = startupContext(selected, 'supervisor', project);
     const context = JSON.parse(source);
     expect(context.supervision).toMatchObject({ maxActiveImplementers: cap, featureFreeze: freeze });
     const text = renderBriefing(source);
@@ -117,7 +118,7 @@ it('renders owner policy values from config independently for each project', () 
 
 it.each([{ maxActiveImplementers: 0 }, { maxActiveImplementers: 1.5 }, { featureFreeze: 'yes' }, { unknown: true }])('rejects invalid supervision policy %j', supervision => {
   const config = configuration();
-  expect(() => parseConfig({ ...config, projects: { example: { ...config.projects.example, supervision } } })).toThrow();
+  expect(() => parseConfig({ ...config,  ...{ ...config, supervision } , id: "example"})).toThrow();
 });
 
 it('uses the canonical role guidance and existing configured context paths', () => {
@@ -125,7 +126,7 @@ it('uses the canonical role guidance and existing configured context paths', () 
   const context = JSON.parse(startupContext(config, 'supervisor', 'example'));
   expect(context.supervision).toMatchObject(supervisorGuidance);
   for (const path of Object.values(context.project.context) as string[]) {
-    expect(existsSync(resolve(config.projects.example.root, path))).toBe(true);
+    expect(existsSync(resolve(config.root, path))).toBe(true);
   }
   expect(context.project.context.reference).toBe('docs/interfaces.md');
   expect(renderBriefing(JSON.stringify(context))).not.toContain('docs/reference/commands.md');

@@ -1,34 +1,42 @@
+import { knownConfigPath } from '../../config/config-reference.js';
 import type { FactoryConfig } from '../../config/config.js';
 import * as application from '../../config/config-application.js';
 import * as applicationState from '../../config/config-application-store.js';
 import * as notifications from '../../notifications/config-change.js';
-import * as refusals from '../../model/verb-refusal.js';
+import { adoptionReport } from '../../config/state/config-adoption.js';
 import type { CliContext } from '../cli-input.js';
 
-/** The config dispatcher validates configuration and trusted operational-writer authority first. */
+/** Validation and trusted operational-writer authority are checked by the dispatcher. */
 export function applyConfig({ values, output }: CliContext, config: FactoryConfig) {
   const id = values.project!;
-  const project = config.projects[id];
-  if (values.key && values.key !== 'delivery.strategy') {
-    const result = restartDiagnostic(values.key);
+  if (values.key && !values.key.startsWith('delivery.')) {
+    const result = changeAdoption(values.key, config);
     output(result, () => JSON.stringify(result) + '\n');
     return;
   }
-  const store = applicationState.applicationStore(project.root, values.config!, id);
+  const store = applicationState.applicationStore(config);
   const result = store.update((previous, save) => {
-    const state = application.reconcileApplication(config, id, previous);
+    const state = application.reconcileApplication(config, previous);
     save(state);
     notifications.announceConfiguration(config, id, state, save);
-    return application.applicationReport(id, state);
+    return { ...application.applicationReport(id, state), adoption: adoptionReport(config) };
   });
   output(result, () => application.renderApplication(result));
 }
 
-/** Diagnostic only: no scheduler instrumentation, config mutation or process action. */
-function restartDiagnostic(key: string) {
-  if (key !== 'scheduling.command') throw new refusals.VerbRefusal('config apply supports delivery.strategy; scheduling.command is diagnostic only; other application semantics unknown');
-  return { key, component: 'schedule loop', oldEffective: null, baselineStatus: 'unknown', newDesired: '[redacted]',
-    applicationStatus: 'pending', restartRequired: true,
-    reason: 'If a schedule loop is running, its runner captured configuration at startup; current process state is unobserved',
-    next: 'Have the existing process owner gracefully stop the loop after its pass and relaunch i247 schedule loop with the selected --project and --config. Preserve the active pass snapshot; no restart was performed.' };
+/** Adoption describes consumer boundaries, without creating or restarting a consumer. */
+function changeAdoption(key: string, config: FactoryConfig) {
+  if (!knownConfigPath(key)) return { key, applicationStatus: 'unknown', reason: 'Unknown configuration field; no consumer acceptance inferred' };
+  const area = key.split('.')[0];
+  const adoption = adoptionReport(config);
+  if (area === 'scheduling') return { key, component: 'schedule loop', oldEffective: null, baselineStatus: 'unknown', newDesired: '[redacted]',
+    applicationStatus: 'pending', restartRequired: true, adoption,
+    reason: 'A running loop captures desired configuration at startup; its current process state is unobserved',
+    next: 'Existing process owner: stop at a safe pass boundary and relaunch with the same selected --config. Preserve the active pass snapshot; no restart performed.' };
+  if (['roles', 'profiles', 'topology'].includes(area)) return { key, adoption, applicationStatus: 'unknown', restartRequired: false, sessionReplacementRequired: true,
+    next: 'Have the existing session owner verify the desired profile/topology at a safe boundary. Announcement or routing registration does not prove session consumption; no session replaced.' };
+  if (['id', 'root', 'operational'].includes(area) || ['state', 'state.directory'].includes(key)) return { key, adoption, applicationStatus: 'pending', migrationRequired: true,
+    next: 'Preview an explicit stopped installation migration; active identity/storage cannot be changed by config apply.' };
+  return { key, adoption, applicationStatus: 'ready-for-next-invocation', restartRequired: false,
+    next: 'New CLI invocations load validated desired configuration. Active work keeps its captured snapshot; other consumers remain unknown until observed.' };
 }

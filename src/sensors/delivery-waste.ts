@@ -14,8 +14,8 @@ type Delivered = { state: BodyState; pr: number; sha: string; mergedAt: string }
 type Candidate = { run: number; pr: number; head: string; base: string; at: string; attempts: number };
 
 /** Windowed retained receipts plus observed runs; incomplete collections stay unknown. */
-export function deliveryWaste(config: FactoryConfig, projectId: string) {
-  const project = config.projects[projectId], source = project.githubReadiness?.ciSource;
+export function deliveryWaste(config: FactoryConfig) {
+  const project = config, source = project.githubReadiness?.ciSource;
   const until = new Date().toISOString();
   const since = new Date(Date.parse(until) - (project.sensors?.['delivery-waste']?.windowDays ?? 1) * 86400000).toISOString();
   const unknown = { since, until, runsPerDelivery: null, baseMoveReruns: null, medianDecidedToMergedMs: null, maxDecidedToMergedMs: null,
@@ -47,7 +47,7 @@ export function deliveryWaste(config: FactoryConfig, projectId: string) {
   const batchRuns = runs.filter(run => batches.has(run.head_sha) && run.head_branch === `i247/batch/${run.head_sha}`);
   const runCount = candidates.reduce((sum, row) => sum + row.attempts, 0) + batchRuns.reduce((sum, run) => sum + run.run_attempt, 0);
   const lags = delivered.flatMap(decisionLag);
-  const steps = deliverySteps(config, projectId);
+  const steps = deliverySteps(config);
   const startGaps = delivered.flatMap(row => gap(row, steps, 'start'));
   const greenGaps = delivered.flatMap(row => gap(row, steps, 'candidate-green'));
   const sizes = [...batches.values()].map(positions => Math.max(...positions));

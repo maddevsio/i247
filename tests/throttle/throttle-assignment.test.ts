@@ -26,7 +26,7 @@ function assign(issue = 12) {
   const state = canonicalState(issue); state.assignment = null; state.binding = null;
   const input: Update = { projectId: 'example', issue, requestId: 'assignment-' + issue, expectedVersion: 1, action: 'assign',
     targetId: 'assignment-' + issue, targetOwner: 'builder', targetRole: 'implementer', targetSession: 'builder', targetReference: 't3-thread://thread/builder', scope: ['TASK-IMPL'] };
-  const settings = observation.readinessForIssue(config.projects.example.githubReadiness!, issue);
+  const settings = observation.readinessForIssue(config.githubReadiness!, issue);
   return applyOwnership(config, actors.coordinator, input, state, settings, new Date(throttleNow).toISOString());
 }
 
@@ -59,7 +59,7 @@ it('observes live ownership and completion without blocking new assignments', as
   await withThrottle(config, 'example', () => { expect(assign()).toBe(true); });
   state.requests.at(-1)!.publication!.status = 'published';
   row.body = replaceBodyState(canonicalText, state);
-  config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'EXTRA', meaning: 'Second result', source: 'result', next: 'Finish', requiredForDelivery: true });
+  config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'EXTRA', meaning: 'Second result', source: 'result', next: 'Finish', requiredForDelivery: true });
   state.assignment!.scope.push('EXTRA'); row.body = replaceBodyState(canonicalText, state);
   await withThrottle(config, 'example', () => { expect(assign()).toBe(true); });
   state.progress.outcomes!.push({ id: 'EXTRA', verdict: 'passed', summary: 'Complete', evidence: [taskUrl(8)] });
@@ -84,9 +84,9 @@ it('stop advises assignments and rework after ownership validation; spendCredits
   await withThrottle(config, 'example', () => { expect(assign()).toBe(true); });
   const state = canonicalState(8);
   const rework: Update = { projectId: 'example', issue: 8, action: 'rework', expectedVersion: 1, requestId: 'rework', workCycle: 1, pr: 17 };
-  const settings = observation.readinessForIssue(config.projects.example.githubReadiness!, 8);
+  const settings = observation.readinessForIssue(config.githubReadiness!, 8);
   await withThrottle(config, 'example', () => { expect(applyOwnership(config, actors.coordinator, rework, state, settings, new Date(throttleNow).toISOString())).toBe(true); });
-  config.projects.example.capacity.throttle!.providers.codex!.spendCredits = true;
+  config.capacity.throttle!.providers.codex!.spendCredits = true;
   await withThrottle(config, 'example', () => { expect(assign()).toBe(true); });
   expect(() => applyOwnership(config, actors.implementer, rework, state, settings, new Date(throttleNow).toISOString())).toThrow('Only configured coordinator');
 });
@@ -114,7 +114,7 @@ it('permits independent completion assignments in narrow mode and retains an unc
 
 it('reserves rework within its existing implementation lane', async () => {
   const { state } = lane(8);
-  const settings = observation.readinessForIssue(config.projects.example.githubReadiness!, 8);
+  const settings = observation.readinessForIssue(config.githubReadiness!, 8);
   const input: Update = { projectId: 'example', issue: 8, action: 'rework', expectedVersion: 1, requestId: 'narrow-rework', workCycle: 1, pr: 17 };
   await withThrottle(config, 'example', () => {
     expect(applyOwnership(config, actors.coordinator, input, state, settings, new Date(throttleNow).toISOString())).toBe(true);
@@ -145,7 +145,7 @@ it('does not reserve an assignment on another provider', async () => {
     expect(applyOwnership(config, actors.coordinator, { projectId: 'example', issue: 12, requestId: 'builder', expectedVersion: 1,
       action: 'assign', targetId: 'builder', targetOwner: 'builder', targetRole: 'builder', targetSession: 'builder',
       targetReference: 't3-thread://thread/builder', scope: ['TASK-IMPL'] }, state,
-    observation.readinessForIssue(config.projects.example.githubReadiness!, 12), new Date(throttleNow).toISOString())).toBe(true);
+    observation.readinessForIssue(config.githubReadiness!, 12), new Date(throttleNow).toISOString())).toBe(true);
     expect(pages).not.toHaveBeenCalled();
   });
 });

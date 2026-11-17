@@ -14,7 +14,7 @@ export function requireNativeDependencies(issue: NativeIssue) {
   return dependencies;
 }
 
-export function observeDeliveryAdmission(project: FactoryConfig['projects'][string], number: number) {
+export function observeDeliveryAdmission(project: FactoryConfig, number: number) {
   const native = readNativeIssue(project.githubReadiness!.repository, number);
   if (native.state === 'CLOSED') return null;
   requireNativeDependencies(native);

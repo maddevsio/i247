@@ -16,7 +16,7 @@ const release = () => ({ projectId: 'example', issue: 8, expectedVersion: f.stat
   assignmentId: 'owned-work', workCycle: 1, disposition: 'stopped', reason: 'Actual top-level worker stopped; preserve its report', reference: 't3-thread://v2/environment/worker' });
 
 it('observes a selected pilot child instead of its old parent and exposes valid task criteria', () => {
-  const config = readinessForIssue(f.config.projects.example.githubReadiness!, 11);
+  const config = readinessForIssue(f.config.githubReadiness!, 11);
   f.setState(canonicalState(11));
   expect(observePr(config, 17).metadata?.issue).toBe(taskUrl(11));
   expect(f.calls.some(call => call.endpoint.endsWith('/issues/8'))).toBe(false);
@@ -28,7 +28,7 @@ it('retains failed old operations as history without assigning impossible retrie
   expect(() => updateGithubTask(f.config, actors.implementer, { projectId: 'example', issue: 8, expectedVersion: f.state().version,
     requestId: 'old-pending-result', action: 'progress', pr: 17, workCycle: 1, progress: { sha: candidateSha, reason: 'Actual first result',
       next: 'Review', trigger: 'Reply', evidence: [taskUrl()], slices: [] } })).toThrow('Publication pending');
-  const config = readinessForIssue(f.config.projects.example.githubReadiness!, 8);
+  const config = readinessForIssue(f.config.githubReadiness!, 8);
   expect(projectTaskStatus(config, 8).publication).toHaveLength(1);
   f.hook();
   expect(() => updateGithubTask(f.config, actors.coordinator, release())).toThrow('wait for worker task-impl old-pending-result to finish');
@@ -59,10 +59,10 @@ it.each(['stopped', 'completed'])('releases a %s primary, retains history and in
   expect(released.binding).toBeNull();
   expect(released.progress).toBeNull();
   expect(currentResult(released, 'SCOPE', candidateSha)).toBeNull();
-  const pr = prStatus(readinessForIssue(f.config.projects.example.githubReadiness!, 8), observePr(readinessForIssue(f.config.projects.example.githubReadiness!, 8), 17));
+  const pr = prStatus(readinessForIssue(f.config.githubReadiness!, 8), observePr(readinessForIssue(f.config.githubReadiness!, 8), 17));
   expect(pr.owner).toContain('Unknown');
   expect(pr.wait).not.toBe(original.progress.reason);
-  expect(projectTaskStatus(readinessForIssue(f.config.projects.example.githubReadiness!, 8), 8).owner).toBe('Unassigned');
+  expect(projectTaskStatus(readinessForIssue(f.config.githubReadiness!, 8), 8).owner).toBe('Unassigned');
   expect(updateGithubTask(f.config, actors.coordinator, input)).toMatchObject({ status: 'recorded', changed: false });
   expect(f.state().assignmentHistory).toHaveLength(1);
   const assign = { projectId: 'example', issue: 8, expectedVersion: released.version, requestId: 'fresh-owner', action: 'assign', targetId: 'new-work',
@@ -90,7 +90,7 @@ it('rejects foreign, stale, duplicate and noncoordinator release without changin
 it('shows native closure for unassigned and assigned issues while keeping independent decisions unknown', () => {
   for (const number of [8, 18]) {
     f.issues.get(number)!.state = 'closed';
-    const status = projectTaskStatus(readinessForIssue(f.config.projects.example.githubReadiness!, 8), number);
+    const status = projectTaskStatus(readinessForIssue(f.config.githubReadiness!, 8), number);
     expect(status).toMatchObject({ nativeState: 'closed', phase: 'Closed — native GitHub issue', sourceTimestamp: bodyTime });
     expect(status.reason).toContain('closure alone does not prove');
     expect(status.decisions.every(row => row.decision === null)).toBe(true);

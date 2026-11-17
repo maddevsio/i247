@@ -50,12 +50,12 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>, freshMill
 
 /** Advisory observations only: no model calls, routing or polling. */
 export async function capacitySnapshot(config: FactoryConfig, projectId?: string): Promise<Snapshot> {
-  if (projectId !== undefined && !Object.hasOwn(config.projects, projectId)) throw new Error('Unknown project');
-  const policy = projectId === undefined ? config.policy : config.projects[projectId].policy;
+  if (projectId !== undefined && !(config.id === projectId)) throw new Error('Unknown project');
+  const policy = config.policy;
   const core = githubCore();
-  const reserve = Math.max(...Object.values(config.projects).map(project => project.capacity.github.reserve));
+  const reserve = config.capacity.github.reserve;
   const graphql = githubGraphqlQuota();
-  const graphqlReserve = Math.max(...Object.values(config.projects).map(project => project.capacity.github.graphqlReserve));
+  const graphqlReserve = config.capacity.github.graphqlReserve;
   return { ...await subscriptionCapacity(config, policy), githubGraphql: graphql ? { ...graphql, reserve: graphqlReserve, status: graphql.remaining < graphqlReserve ? 'low' as const : 'available' as const } : null, github: core ? { ...core, reserve, status: core.remaining < reserve ? 'low' as const : 'available' as const } : null };
 }
 

@@ -5,16 +5,16 @@ import { notificationsSchema } from '../../src/config/notification-config.js';
 
 function ownerScheduleFixture(condition = 'changed') {
   const fixture = scheduleFixture(condition);
-  fixture.config.projects.example.notifications = notificationsSchema.parse({ channels: {
+  fixture.config.notifications = notificationsSchema.parse({ channels: {
     telegram: { driver: 'telegram', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'OPERATIONAL_REFERENCE', events: ['schedule-digest', 'sensor-alert'] },
   } });
-  fixture.config.projects.example.scheduling!.schedules.quota.audience = ['owner'];
+  fixture.config.scheduling!.schedules.quota.audience = ['owner'];
   return fixture;
 }
 
 it('delivers owner changed digests and rising alerts through the default channel driver at a controlled HTTP boundary', async () => {
   const { config, directory, set } = ownerScheduleFixture();
-  config.projects.example.sensors!.load.audience = ['owner'];
+  config.sensors!.load.audience = ['owner'];
   const environment = vi.spyOn(process, 'env', 'get').mockReturnValue(new Proxy({}, { get: (_target, name) => String(name) }));
   const http = vi.fn<typeof fetch>().mockImplementation(async () => new Response('{"ok":true}'));
   vi.stubGlobal('fetch', http);
@@ -27,17 +27,17 @@ it('delivers owner changed digests and rising alerts through the default channel
     expect(bodies[0]).toMatchObject({ chat_id: 'FIXTURE_CHAT', text: '<b>Сводка · example</b>\nload: value=2' });
     expect(bodies[1].text).toContain('⚠️ Требуется действие');
     set(9);
-    config.projects.example.sensors!.load.audience = ['coordinator'];
+    config.sensors!.load.audience = ['coordinator'];
     expect((await runSchedules(config, 'example', false, { now: () => 20000 })).messages).toEqual([]);
   } finally { vi.unstubAllGlobals(); environment.mockRestore(); directory.remove(); }
 });
 
 it('refuses an owner audience without a thread or configured messenger channel', async () => {
   const { config, directory } = scheduleFixture();
-  config.projects.example.scheduling!.schedules.quota.audience = ['owner'];
+  config.scheduling!.schedules.quota.audience = ['owner'];
   try {
     await expect(runSchedules(config, 'example')).rejects.toThrow('no thread for owner');
-    config.projects.example.notifications = { channels: {} };
+    config.notifications = { channels: {} };
     await expect(runSchedules(config, 'example')).rejects.toThrow('no thread for owner');
   } finally { directory.remove(); }
 });
@@ -46,7 +46,7 @@ it('keeps an existing owner T3 destination when messenger channels are absent', 
   const { config, directory, set } = scheduleFixture();
   const { readFileSync } = await import('node:fs');
   const path = directory.path + '/delivery.json';
-  const scheduling = config.projects.example.scheduling!;
+  const scheduling = config.scheduling!;
   scheduling.threads.owner = 'owner-thread';
   scheduling.schedules.quota.audience = ['owner'];
   scheduling.command = [process.execPath, '-e', 'require("fs").writeFileSync(process.argv[1], JSON.stringify(process.argv.slice(2)))', path];

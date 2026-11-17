@@ -12,7 +12,7 @@ it('task status and specialist briefing show matching active IDs/titles only', (
   const root = adrDirectory();
   saveAdr(root, adrRecord({ id: 'owned-cli', title: 'Owned CLI decision', supersedes: ['retired-cli'] }));
   saveAdr(root, adrRecord({ id: 'retired-cli', status: 'superseded', superseded_by: 'owned-cli' }), 'archived');
-  f.config.projects.example.decisions = root;
+  f.config.decisions = root;
   const path = join(dir, 'config.yaml');
   writeFileSync(path, stringify(f.config));
   const args = ['--config', path, '--project', 'example', '--issue', '8'];

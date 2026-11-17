@@ -19,7 +19,7 @@ load collection and action-time observations.
 
 Project overrides may disable guidance or set declared unbound parameters:
 
-```yaml config=projects.example
+```yaml
 policies:
   overrides:
     bundle-small-tasks:

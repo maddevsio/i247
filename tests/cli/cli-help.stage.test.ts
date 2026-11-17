@@ -11,10 +11,10 @@ import { scopedConfigFile } from '../fixtures/fixture.js';
 
 const file = scopedConfigFile();
 const fixture = JSON.parse(readFileSync(file.path, 'utf8'));
-const example = tracked.readTrackedConfig('examples/factory.yaml').projects.example;
-fixture.projects.example.workflow = example.workflow;
-fixture.projects.example.githubReadiness.decisions = example.githubReadiness!.decisions;
-delete fixture.projects.example.githubReadiness.decisionRoles;
+const example = tracked.readTrackedConfig('examples/factory.yaml');
+fixture.workflow = example.workflow;
+fixture.githubReadiness.decisions = example.githubReadiness!.decisions;
+delete fixture.githubReadiness.decisionRoles;
 writeFileSync(file.path, JSON.stringify(fixture));
 const config = file.path;
 afterEach(() => vi.restoreAllMocks());

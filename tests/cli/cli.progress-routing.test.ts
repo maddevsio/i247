@@ -1,3 +1,5 @@
+import { configuration } from '../fixtures/config-fixture.js';
+import * as configFile from '../../src/config/config-file.js';
 import { writeFileSync } from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -27,6 +29,7 @@ test.each([
   vi.spyOn(throttle, 'withThrottleCommand').mockImplementation((_context, operation) => operation());
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const stdout = vi.fn();
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(configuration());
   const common = ['--config', '/controlled/config.json', '--project', 'example'];
   const identity = ['--role', 'coordinator', '--session', 'coordinator'];
   const flags = command === 'harness-update' ? common.slice(0, 2) : command === 'ci-status' ? [...common, '--sha', 'a'.repeat(40)]

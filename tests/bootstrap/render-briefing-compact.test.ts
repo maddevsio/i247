@@ -15,7 +15,7 @@ function budget(text: string) {
 
 it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets every configured role with working rules first: %s', path => {
   const config = readTrackedConfig(path);
-  const project = Object.keys(config.projects)[0];
+  const project = [config.id][0];
   vi.spyOn(observation, 'github').mockReturnValue({ state: 'open' });
   for (const role of Object.keys(config.roles)) {
     const source = startupContext(config, role, project, path);
@@ -26,7 +26,7 @@ it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets ever
     const first = output.split('\n').slice(0, 30).join('\n');
     expect(first).toContain('While waiting for CI, assignment or decisions, end your turn; events wake you.');
     for (const rule of rules) expect(first).toContain(rule);
-    for (const rule of config.projects[project].operatingRules ?? []) {
+    for (const rule of config.operatingRules ?? []) {
       if (rule.appliesTo.includes(role)) expect(first).toContain(rule.text);
     }
     expect(output.indexOf('identity:')).toBeLessThan(output.indexOf('scheduling:'));
@@ -43,8 +43,8 @@ it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets ever
 
 it('takes prose limits and gates from another project and handles absent readiness', () => {
   const config = configuration();
-  config.projects.notetaker = config.projects.example;
-  config.projects.notetaker.githubReadiness!.prBody = { summaryLimit: 300, notesLimit: 123 };
+  config.id = 'notetaker';
+  config.githubReadiness!.prBody = { summaryLimit: 300, notesLimit: 123 };
   for (const role of Object.keys(config.roles)) {
     const rules = briefingRules(config, role, 'notetaker', 'i247.yaml');
     const output = renderBriefing(startupContext(config, role, 'notetaker'), rules);
@@ -55,7 +55,7 @@ it('takes prose limits and gates from another project and handles absent readine
       expect(output).toContain('run make check');
     }
   }
-  delete config.projects.notetaker.githubReadiness;
+  delete config.githubReadiness;
   expect(briefingRules(config, 'implementer', 'notetaker', 'i247.yaml').join('\n')).toContain('400 characters');
 });
 

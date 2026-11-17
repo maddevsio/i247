@@ -89,9 +89,9 @@ it('reads the configured coordinator thread and keeps missing or failed sources 
 it('uses the scheduling thread and configured intents with threshold alerts', async () => {
   vi.useFakeTimers().setSystemTime(new Date('2026-11-16T12:00:00Z'));
   const config = configuration();
-  config.projects.example.scheduling = { command: ['/path/t3'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
-  config.projects.example.communication.intents = { act: 'act', ask: 'ask', fyi: 'fyi', ack: 'ack', declined: 'declined' };
-  config.projects.example.sensors = { 'message-load': sensorConfigSchema.parse({ audience: ['supervisor'],
+  config.scheduling = { command: ['/path/t3'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
+  config.communication.intents = { act: 'act', ask: 'ask', fyi: 'fyi', ack: 'ack', declined: 'declined' };
+  config.sensors = { 'message-load': sensorConfigSchema.parse({ audience: ['supervisor'],
     thresholds: [{ path: 'noIntent', above: 4 }, { path: 'perHour', above: 12 }] }) };
   read().mockReturnValue(JSON.stringify(transcript));
   const report = await sense(config, 'example', 'message-load', 'supervisor');
@@ -99,12 +99,12 @@ it('uses the scheduling thread and configured intents with threshold alerts', as
     thresholds: [{ path: 'noIntent', above: 4, value: 5 }, { path: 'perHour', above: 12, value: 13 }] });
   expect(renderSense(report)).toBe('message-load: inbound 13 (13/h); no-intent 5; act 1, ask 1, fyi 4, ack 1, declined 1; duplicate fyi 2 · act-now=yes\n');
   expect((await sense(config, 'example', 'message-load', 'reviewer')).sensors).toEqual([]);
-  delete config.projects.example.scheduling;
+  delete config.scheduling;
   expect((await sense(config, 'example', 'message-load', 'supervisor')).sensors[0].data).toMatchObject({ inbound: null, reason: expect.stringContaining('scheduling.command') });
 });
 
 it('renders unknown rates and unavailable data without inventing counts', async () => {
   const config = configuration();
-  config.projects.example.sensors = { 'message-load': sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({inbound:null,noIntent:null,perHour:null,duplicateFyi:null}))'] }) };
+  config.sensors = { 'message-load': sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({inbound:null,noIntent:null,perHour:null,duplicateFyi:null}))'] }) };
   expect(renderSense(await sense(config, 'example', 'message-load'))).toBe('message-load: inbound unknown (unknown/h); no-intent unknown; unknown; duplicate fyi unknown · act-now=no\n');
 });

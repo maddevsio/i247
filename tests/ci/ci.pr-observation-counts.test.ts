@@ -12,7 +12,7 @@ afterEach(() => vi.restoreAllMocks());
 
 function ciFixture() {
   const fixture = githubFixture();
-  const readiness = readinessForIssue(fixture.config.projects.example.githubReadiness!, 8);
+  const readiness = readinessForIssue(fixture.config.githubReadiness!, 8);
   readiness.outcomes[0].source = 'ci';
   readiness.ciSource = { repository: 'maddevsio/i247', workflow: 'check.yml', requiredJobs: ['check'] };
   return { ...fixture, readiness };

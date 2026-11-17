@@ -7,9 +7,9 @@ import { nativeFixture, nativePage, nativeProcess, nativeRate, catalogFixture } 
 
 it('selects CI precedence from native Priority and never cancels unidentified or unknown-priority work', () => {
   const config = configuration();
-  config.projects.example.githubReadiness!.repository = 'org/repo';
-  config.projects.example.githubReadiness!.ciSource!.repository = 'org/repo';
-  config.projects.example.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
+  config.githubReadiness!.repository = 'org/repo';
+  config.githubReadiness!.ciSource!.repository = 'org/repo';
+  config.priorities = [{ name: 'critical', ciPrecedence: true }, 'high'];
   const first = nativeFixture(); const second = nativeFixture(2);
   first.issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue', field: { id: 'priority', name: 'Priority' }, optionId: 'urgent', value: 'Urgent' }];
   const catalog = catalogFixture();
@@ -33,7 +33,7 @@ it('selects CI precedence from native Priority and never cancels unidentified or
   expect(admitCiDispatch(config, 'example', 18)).toBe(false);
   vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
   expect(admitCiDispatch(config, 'example', 18)).toBe(false);
-  expect(queuedPriorityRuns(config, 'example', 17)).toEqual([2]);
+  expect(queuedPriorityRuns(config, 17)).toEqual([2]);
   second.issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue', field: { id: 'priority', name: 'Priority' }, optionId: 'new-option', value: 'Unknown' }];
-  expect(() => queuedPriorityRuns(config, 'example', 17)).toThrow('no configured policy');
+  expect(() => queuedPriorityRuns(config, 17)).toThrow('no configured policy');
 });

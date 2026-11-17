@@ -23,7 +23,7 @@ it('keeps ranks and switches configured while native options alone select policy
 });
 
 it('freshly observes native critical gate and refuses incomplete or unmapped policy data', () => {
-  const project = configuration().projects.example;
+  const project = configuration();
   project.githubReadiness!.repository = 'org/repo';
   project.priorities = [{ name: 'critical', blocksOtherDeliveries: true }, 'high'];
   const issue = nativeFixture(); const blocker = nativeFixture(2);

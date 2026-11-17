@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
   vi.mocked(child.execFileSync).mockReset();
   verbState.f = githubFixture();
-  verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push(
+  verbState.f.config.githubReadiness!.taskDefaults!.outcomes.push(
     { id: 'REVIEW', meaning: 'Independent review', source: 'review', next: 'Review candidate', requiredForDelivery: false },
     { id: 'ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Accept candidate', requiredForDelivery: false },
   );
@@ -64,7 +64,7 @@ beforeEach(() => {
 export const args = ['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
 
 export function configured(withResult = true) {
-  const settings = verbState.f.config.projects.example.githubReadiness!;
+  const settings = verbState.f.config.githubReadiness!;
   settings.decisions = {
     review: { roles: ['reviewer'], criterion: 'REVIEW', marker: 'Inspection', verdicts: { positive: 'approve', negative: 'changes' }, required: 'all', kind: 'agent', guidance: 'code-review', humanHandoff: false },
     acceptance: { roles: ['acceptor', 'business'], criterion: 'ACCEPTANCE', marker: 'Product', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all', kind: 'agent', guidance: 'product', humanHandoff: false },

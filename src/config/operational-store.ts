@@ -5,7 +5,7 @@ import { stringify } from 'yaml';
 import { githubExec } from '../github/github-process.js';
 import { dirname, resolve, relative } from 'node:path';
 
-type Project = FactoryConfig['projects'][string];
+type Project = FactoryConfig;
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -33,7 +33,7 @@ function filePath(project: Project, configPath: string, file: string) {
 }
 
 export function readOperational(config: FactoryConfig, id: string, configPath: string): Record<string, unknown> {
-  const project = config.projects[id];
+  const project = config;
   if (!project.operational) return {};
   if (project.operational.driver === 'file') {
     const path = filePath(project, configPath, project.operational.path);
@@ -52,22 +52,9 @@ export function readOperational(config: FactoryConfig, id: string, configPath: s
   return values;
 }
 
-export function writeOperational(config: FactoryConfig, id: string, configPath: string, key: string, value: unknown, current: Record<string, unknown>) {
-  const project = config.projects[id];
-  if (!project.operational) throw new VerbRefusal('No operational store configured');
-  if (project.operational.driver === 'github-variables') {
-    const name = variableName(key);
-    const endpoint = Object.hasOwn(current, key) ? `/${name}` : '';
-    const method = endpoint ? 'PATCH' : 'POST';
-    // The shared transport accounts and sanitizes writes; uncertain writes require an explicit retry.
-    github(project, ['--method', method, '--input', '-'], JSON.stringify({ name, value: JSON.stringify(value) }), endpoint);
-    return;
-  }
-  persistFile(project, configPath, { ...current, [key]: value });
-}
+export function removeOperational(config: FactoryConfig, configPath: string, key: string, current: Record<string, unknown>) {
 
-export function removeOperational(config: FactoryConfig, id: string, configPath: string, key: string, current: Record<string, unknown>) {
-  const project = config.projects[id];
+  const project = config;
   if (!project.operational) throw new VerbRefusal('No operational store configured');
   if (!Object.hasOwn(current, key)) return;
   if (project.operational.driver === 'github-variables') {

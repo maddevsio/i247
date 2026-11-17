@@ -41,22 +41,22 @@ it('matches active decision assignments and ignores PRs, unassigned issues, rele
     { ...assigned.row(), pull_request: {} }, { number: 1, html_url: 'https://github.com/maddevsio/i247/issues/1', body: null },
     released.row(), foreign.row(), assigned.row(),
   ]);
-  expect(sessionAlias(config, 'example', 'reviewer', 'review-session')).toBe('reviewer-8-c2-3');
+  expect(sessionAlias(config, 'reviewer', 'review-session')).toBe('reviewer-8-c2-3');
 });
 
 it('uses the same configured no-task label as briefing and supports projects without a GitHub contract', () => {
   const { config } = notificationFixture();
   config.roles.coordinator.alias = 'ONCALL';
   vi.mocked(observation.githubPages).mockReturnValue([]);
-  expect(sessionAlias(config, 'example', 'coordinator', 'unassigned')).toBe('ONCALL');
-  delete config.projects.example.githubReadiness;
+  expect(sessionAlias(config, 'coordinator', 'unassigned')).toBe('ONCALL');
+  delete config.githubReadiness;
   vi.mocked(observation.githubPages).mockClear();
-  expect(sessionAlias(config, 'example', 'coordinator', 'unassigned')).toBe('ONCALL');
+  expect(sessionAlias(config, 'coordinator', 'unassigned')).toBe('ONCALL');
   expect(observation.githubPages).not.toHaveBeenCalled();
 });
 
 it('refuses an ambiguous sending session rather than choosing another task identity', () => {
   const { config } = notificationFixture();
   vi.mocked(observation.githubPages).mockReturnValue([issue().row(), issue(9).row()]);
-  expect(() => sessionAlias(config, 'example', 'implementer', 'trusted-session')).toThrow('Multiple active assignments');
+  expect(() => sessionAlias(config, 'implementer', 'trusted-session')).toThrow('Multiple active assignments');
 });
