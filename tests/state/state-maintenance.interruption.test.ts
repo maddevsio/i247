@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
-import { stateInstallation, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
+import { removeCoreBeforeAdmission, stateInstallation, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
 import { cleanState, resetState } from '../../src/state/state-maintenance.js';
 
 vi.mock('node:fs', async original => {
@@ -27,38 +27,25 @@ function interruptOnce(target: string, message: string) {
   };
 }
 
-it('resumes an interrupted snapshot copy only for the same selection and preserves both differing originals', () => {
-  const s = records(), original = vi.mocked(fs.copyFileSync).getMockImplementation()!;
-  const interrupt = interruptOnce(join(s.snapshot, 'owned', 'b.json'), 'copy interrupted');
-  vi.mocked(fs.copyFileSync).mockImplementation((source, target, flags) => {
-    interrupt(target);
-    return original(source, target, flags);
-  });
-  onTestFinished(() => { vi.mocked(fs.copyFileSync).mockImplementation(original); });
-  expect(s.reset).toThrow('copy interrupted');
-  expect(s.store.read()?.maintenance?.phase).toBe('snapshot');
-  expect(() => s.store.update(() => {})).toThrow('maintenance pending');
-  expect(() => s.reset('bindings')).toThrow('Another reset selection');
-  fs.writeFileSync(join(s.store.directory, 'owned', 'a.json'), '{"resolved":true}');
-  expect(s.reset).toThrow('snapshot differs');
-  expect(fs.readFileSync(join(s.snapshot, 'owned', 'a.json'), 'utf8')).toBe('{"resolved":false}');
-  fs.writeFileSync(join(s.store.directory, 'owned', 'a.json'), '{"resolved":false}');
+it.each(['copy', 'delete'])('resumes interrupted %s without losing originals or recopying a partial store', operation => {
+  const s = records();
+  const copy = vi.mocked(fs.copyFileSync).getMockImplementation()!, remove = vi.mocked(fs.rmSync).getMockImplementation()!;
+  const interrupt = interruptOnce(join(operation === 'copy' ? s.snapshot : s.store.directory, 'owned', 'b.json'), `${operation} interrupted`);
+  if (operation === 'copy') vi.mocked(fs.copyFileSync).mockImplementation((source, target, flags) => { interrupt(target); return copy(source, target, flags); });
+  else vi.mocked(fs.rmSync).mockImplementation((path, options) => { interrupt(path); return remove(path, options); });
+  onTestFinished(() => { vi.mocked(fs.copyFileSync).mockImplementation(copy); vi.mocked(fs.rmSync).mockImplementation(remove); });
+  expect(s.reset).toThrow(`${operation} interrupted`);
+  expect(s.store.read()?.maintenance?.phase).toBe(operation === 'copy' ? 'snapshot' : 'apply');
+  if (operation === 'copy') {
+    expect(() => s.store.update(() => {})).toThrow('maintenance pending');
+    expect(() => s.reset('bindings')).toThrow('Another reset selection');
+    fs.writeFileSync(join(s.store.directory, 'owned', 'a.json'), '{"resolved":true}');
+    expect(s.reset).toThrow('snapshot differs');
+    expect(fs.readFileSync(join(s.snapshot, 'owned', 'a.json'), 'utf8')).toBe('{"resolved":false}');
+    fs.writeFileSync(join(s.store.directory, 'owned', 'a.json'), '{"resolved":false}');
+  } else expect(fs.existsSync(join(s.store.directory, 'owned', 'a.json'))).toBe(false);
   expect(s.reset().applied).toBe(true);
   expect(s.store.read()).toMatchObject({ lifecycle: 'uninitialized', stop: { active: true } });
-});
-
-it('resumes destructive deletion from its saved apply phase without recopying a partial active store', () => {
-  const s = records(), original = vi.mocked(fs.rmSync).getMockImplementation()!;
-  const interrupt = interruptOnce(join(s.store.directory, 'owned', 'b.json'), 'delete interrupted');
-  vi.mocked(fs.rmSync).mockImplementation((path, options) => {
-    interrupt(path);
-    return original(path, options);
-  });
-  onTestFinished(() => { vi.mocked(fs.rmSync).mockImplementation(original); });
-  expect(s.reset).toThrow('delete interrupted');
-  expect(s.store.read()?.maintenance?.phase).toBe('apply');
-  expect(fs.existsSync(join(s.store.directory, 'owned', 'a.json'))).toBe(false);
-  expect(s.reset().applied).toBe(true);
   expect(s.store.read()?.maintenance).toBeUndefined();
   for (const file of ['a.json', 'b.json']) expect(fs.readFileSync(join(s.snapshot, 'owned', file), 'utf8')).toBe('{"resolved":false}');
 });
@@ -78,10 +65,8 @@ it('refuses absent state and refuses reset if it disappears after preview before
   const missing = stateInstallation();
   expect(() => cleanState(missing.config, true)).toThrow('State missing');
   expect(() => resetState(missing.config, 'all', 'destroy:consumer:all')).toThrow('State missing');
-  const s = records(), original = vi.mocked(fs.mkdirSync).getMockImplementation()!;
-  vi.mocked(fs.mkdirSync).mockImplementationOnce((...args) => {
-    const result = original(...args); fs.rmSync(join(s.store.directory, 'state.json')); return result;
-  });
+  const s = records();
+  removeCoreBeforeAdmission(s.store.directory);
   expect(s.reset).toThrow('State disappeared');
   expect(s.store.read()).toBeUndefined();
 });

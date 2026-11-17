@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
@@ -23,6 +23,16 @@ export function initializedInstallation() {
   const s = stateInstallation();
   s.store.initialize();
   return s;
+}
+
+/** Interrupt the actual writer's directory admission after the preceding preview. */
+export function removeCoreBeforeAdmission(directory: string) {
+  const mkdir = vi.mocked(mkdirSync), original = mkdir.getMockImplementation()!;
+  mkdir.mockImplementationOnce((...args) => {
+    const result = original(...args);
+    rmSync(join(directory, 'state.json'));
+    return result;
+  });
 }
 
 /** Observed stopped writer and reconciled external boundary, using the real core writer. */

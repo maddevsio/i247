@@ -1,9 +1,8 @@
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { initializedInstallation, stateInstallation } from '../fixtures/configuration/state-installation.js';
+import { initializedInstallation, removeCoreBeforeAdmission, stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { observeInvocation, registerGuard } from '../../src/state/state-guards.js';
 import { requireStopped } from '../../src/config/state/state-admission.js';
 import * as fs from 'node:fs';
-import { join } from 'node:path';
 
 vi.mock('node:fs', async original => {
   const actual = await original<typeof fs>();
@@ -71,12 +70,7 @@ it('registers constructor-named purposes without treating inherited properties a
 
 it('refuses admission if the previously observed core disappears before the writer lock is acquired', () => {
   const s = initializedInstallation();
-  const original = vi.mocked(fs.mkdirSync).getMockImplementation()!;
-  vi.mocked(fs.mkdirSync).mockImplementationOnce((...args) => {
-    const result = original(...args);
-    fs.rmSync(join(s.store.directory, 'state.json'));
-    return result;
-  });
+  removeCoreBeforeAdmission(s.store.directory);
   expect(() => observeInvocation(s.config, 'Actual writer')).toThrow('State disappeared');
   expect(s.store.read()).toBeUndefined();
 });
