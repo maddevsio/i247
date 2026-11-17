@@ -22,13 +22,14 @@ it.each(['observer', 'planner'])('accepts renamed actors with standalone entrypo
 });
 
 it('keeps semantic coordination independent of parent placement', () => {
+  const input = topology();
   const actors: Record<string, ExecutionRole> = {
-    observer: { placement: 'standalone' },
+    ...input.actors,
     planner: { placement: 'delegate', parent: 'observer' },
     builder: { placement: 'delegate', parent: 'observer' },
     reviewer: { placement: 'standalone' },
   };
-  expect(validateExecutionTopology({ configuredRoles: Object.keys(actors), actors, coordinator: 'planner', entrypoint: 'observer' })).toEqual({
+  expect(validateExecutionTopology({ ...input, actors })).toEqual({
     valid: true, graph: { actors, coordinator: 'planner', entrypoint: 'observer' },
   });
 });
@@ -88,14 +89,15 @@ it('rejects a configured role without placement and a parent without placement',
 });
 
 it('reports a self cycle and a multi-actor cycle once each, including a chain entering a cycle', () => {
+  const input = topology();
   const actors: Record<string, ExecutionRole> = {
-    observer: { placement: 'standalone' },
-    builder: { placement: 'delegate', parent: 'reviewer' },
-    reviewer: { placement: 'delegate', parent: 'planner' },
+    observer: input.actors.observer,
+    builder: { ...input.actors.builder, parent: 'reviewer' },
+    reviewer: input.actors.reviewer,
     planner: { placement: 'delegate', parent: 'reviewer' },
     auditor: { placement: 'delegate', parent: 'auditor' },
   };
-  const result = validateExecutionTopology({ configuredRoles: Object.keys(actors), actors, coordinator: 'observer', entrypoint: 'observer' });
+  const result = validateExecutionTopology({ ...input, configuredRoles: Object.keys(actors), actors, coordinator: 'observer' });
   expect(result.valid).toBe(false);
   if (result.valid) throw new Error('Expected invalid graph');
   expect(result.diagnostics.filter(row => row.problem.startsWith('Parent cycle:'))).toEqual([
