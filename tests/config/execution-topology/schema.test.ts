@@ -39,14 +39,14 @@ it('uses the single entrypoint selector without changing actor placement', () =>
   });
 });
 
-it.each(['coordinator', 'entrypoint'] as const)('rejects an unknown %s selector', key => {
+it.each([
+  ['coordinator', 'outsider', 'Unknown coordinator actor outsider'],
+  ['entrypoint', 'outsider', 'Unknown entrypoint actor outsider'],
+  ['coordinator', undefined, 'topology.coordinator'],
+  ['entrypoint', undefined, 'topology.entrypoint'],
+] as const)('rejects invalid %s selector %s', (key, selected, diagnostic) => {
   const source = input();
-  expect(() => parseConfig({ ...source, topology: { ...source.topology, [key]: 'outsider' } })).toThrow(`Unknown ${key} actor outsider`);
-});
-
-it.each(['coordinator', 'entrypoint'] as const)('requires the single %s selector', key => {
-  const source = input();
-  expect(() => parseConfig({ ...source, topology: { ...source.topology, [key]: undefined } })).toThrow(`topology.${key}`);
+  expect(() => parseConfig({ ...source, topology: { ...source.topology, [key]: selected } })).toThrow(diagnostic);
 });
 
 it('rejects coordinator-only topology without a canonical actor graph', () => {
