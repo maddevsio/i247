@@ -36,11 +36,14 @@ providerInstanceId:'synthetic-provider',model:'synthetic-model'},messages:[]}));
   setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer', 'implementer'], threadObservation: { workerRoles: ['planner'] } }) };
   const before = setup.store.read();
   const report = await sense(setup.config, setup.config.id, 'thread-observation', 'observer');
-  expect(report.sensors[0].data).toMatchObject({ audience: ['observer'], subjects: expect.arrayContaining([expect.objectContaining({
+  const observed = report.sensors[0].data as { audience: string[]; subjects: Array<Record<string, unknown>> };
+  expect(observed.audience).toEqual(['observer']);
+  expect(observed.subjects.find(subject => subject.key === key)).toMatchObject({
     key, subjectRole: 'planner', binding: { threadId: 'child-thread', provenance: 'runtime-registered', liveness: 'unknown' },
     observation: { subject: { instance: key }, context: { usedTokens: null }, queue: { visibleQueuedCount: null,
       runtime: { pendingRuntimeRequests: 7, approvalState: 'unknown', productiveExecution: 'unknown' } } },
-  }), expect.objectContaining({ subjectRole: 'observer' })]) });
+  });
+  expect(observed.subjects).toEqual(expect.arrayContaining([expect.objectContaining({ subjectRole: 'observer' })]));
   const digest = compactDigest(report);
   expect(digest).toContain(key);
   expect(digest).toContain('Runtime source=T3 CLI thread show');
