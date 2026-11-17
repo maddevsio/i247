@@ -4,6 +4,7 @@ import type { CliContext } from '../cli/cli-input.js';
 import { loadConfig } from '../config/config-file.js';
 import { policyRegistry } from '../config/policy-registry.js';
 import { resolvePolicies } from '../config/policy-resolve.js';
+import { deliveryStageRoles, readWorkflow } from '../config/workflow.js';
 
 /** Notices use effective config and stderr, preserving machine-readable results. */
 export function policyNotices({ values, command }: CliContext) {
@@ -14,7 +15,10 @@ export function policyNotices({ values, command }: CliContext) {
   catch { return; }
   if (!(config.id === values.project)) return;
   if (['board', 'task-assign', 'deliver-queue'].includes(command)) {
-    const context = configurationContext(config, values.project, values.config, values.role ?? config.topology.coordinator);
+    const workflow = readWorkflow(config, config);
+    const deliveryRoles = workflow ? deliveryStageRoles(workflow) : [];
+    const role = values.role ?? (deliveryRoles.length === 1 ? deliveryRoles[0] : undefined);
+    const context = role ? configurationContext(config, values.project, values.config, role) : undefined;
     if (context) process.stderr.write(context.text);
   }
   for (const line of resolvePolicies(config, { role: values.role ?? config.topology.coordinator, verb: command, point: 'turn' })) {

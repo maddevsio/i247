@@ -1,6 +1,6 @@
 import type { FactoryConfig } from './config.js';
 import { configProblem } from './config-diagnostics.js';
-import { readWorkflow } from './workflow.js';
+import { deliveryStages, readWorkflow, workflowStages, type Workflow } from './workflow.js';
 
 type Project = FactoryConfig;
 
@@ -17,7 +17,7 @@ export function validateWorkflow(config: FactoryConfig, project: Project, path: 
   for (const [id, stage] of Object.entries(workflow.stages)) {
     const at = `${path}.stages.${id}`;
     if ('roles' in stage.owner) stage.owner.roles.forEach((role, i) => {
-      if (!Object.hasOwn(config.roles, role)) configProblem(`${at}.owner.roles[${i}]`, `Unknown workflow role: ${role}`, 'Name a configured role', config.topology.coordinator);
+      if (!Object.hasOwn(config.roles, role)) configProblem(`${at}.owner.roles[${i}]`, `Unknown workflow role: ${role}`, 'Name a configured role explicitly', Object.keys(config.roles));
     });
     if ('decision' in stage.owner && !Object.hasOwn(project.githubReadiness?.decisions ?? {}, stage.owner.decision)) {
       configProblem(`${at}.owner.decision`, `Unknown workflow decision: ${stage.owner.decision}`, 'Name a configured githubReadiness.decisions key', Object.keys(project.githubReadiness?.decisions ?? {})[0] ?? 'review');
@@ -40,11 +40,25 @@ export function validateWorkflow(config: FactoryConfig, project: Project, path: 
   for (const id of names) {
     if (!reached.has(id)) configProblem(`${path}.stages.${id}`, `Unreachable workflow stage: ${id}`, `Add a transition reachable from ${model.initial} or remove the stage`, { to: id, when: 'Describe the entry condition' });
   }
+  if (project.githubReadiness) validateDelivery(config, model, path);
+}
+
+function validateDelivery(config: FactoryConfig, model: Workflow, path: string) {
+  const terminals = workflowStages(model).filter(stage => stage.terminal);
+  if (terminals.length !== 1) configProblem(`${path}.stages`, `${terminals.length ? 'Ambiguous' : 'Missing'} terminal workflow stage${terminals.length ? ': ' + terminals.map(stage => stage.id).join(', ') : ''}`, 'Configure exactly one terminal stage', { terminal: true });
+  const candidates = deliveryStages(model);
+  if (candidates.length !== 1) configProblem(`${path}.stages`, `${candidates.length ? 'Ambiguous' : 'Missing'} workflow delivery route${candidates.length ? ': ' + candidates.map(stage => stage.id).join(', ') : ''}`, 'Configure one non-terminal delivery stage with a transition to the terminal stage', { to: terminals[0].id, when: 'Delivery verified' });
+  const stage = candidates[0], at = `${path}.stages.${stage.id}.owner`;
+  if (!('roles' in stage.owner) || stage.roles.length !== 1) configProblem(at, 'Delivery route requires one explicit role owner', 'Set owner.roles to one configured delivery role', { roles: ['delivery-role'] });
+  const role = stage.roles[0];
+  for (const permission of ['github.update', 'delivery.execute'] as const) {
+    if (!config.roles[role].permissions.includes(permission)) configProblem(`${at}.roles[0]`, `Workflow delivery role ${role} lacks ${permission}`, 'Explicit role permissions must authorize delivery; routing grants no authority', permission);
+  }
 }
 
 function validateEntry(config: FactoryConfig, workflow: NonNullable<Project['workflow']>, path: string, stageReference: (id: string, at: string) => void) {
   workflow.entry?.roles.forEach((role, i) => {
-    if (!Object.hasOwn(config.roles, role)) configProblem(`${path}.entry.roles[${i}]`, `Unknown workflow role: ${role}`, 'Name a configured role', config.topology.coordinator);
+    if (!Object.hasOwn(config.roles, role)) configProblem(`${path}.entry.roles[${i}]`, `Unknown workflow role: ${role}`, 'Name a configured role explicitly', Object.keys(config.roles));
   });
   for (const [type, stage] of Object.entries(workflow.entry?.startsWith ?? {})) stageReference(stage, `${path}.entry.startsWith.${type}`);
 }

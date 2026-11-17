@@ -6,6 +6,9 @@ import { withQuietProgress } from '../../src/platform/command-progress.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import * as configFile from '../../src/config/config-file.js';
 import { configuration } from '../fixtures/fixture.js';
+import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
+import * as contextOwner from '../../src/policy/config-application-context.js';
 
 afterEach(vi.restoreAllMocks);
 
@@ -42,8 +45,9 @@ it('prints current matching policy notices on stderr and preserves stdout', () =
   expect(stdout).not.toHaveBeenCalled();
 });
 
-it('repairs relevant coordinator context without turning a notice into adoption', () => {
+it('repairs relevant delivery consumer context without turning a notice into adoption', () => {
   const s = applicationScenario();
+  s.config.workflow = parse(readFileSync('examples/factory.yaml', 'utf8')).workflow;
   const adopted = consumeDeliveryConfiguration(s.config, 'example');
   s.config.delivery.strategy = 'batch';
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(s.config);
@@ -53,4 +57,21 @@ it('repairs relevant coordinator context without turning a notice into adoption'
   expect(lines).toContain('"serial" -> "batch"');
   expect(lines).toContain(adopted.revision);
   expect(lines).toContain('queue-consumed');
+});
+
+it('uses the explicit delivery route for unselected configuration notices without changing other policy audiences', () => {
+  const s = applicationScenario();
+  s.config.workflow = parse(readFileSync('examples/factory.yaml', 'utf8')).workflow;
+  s.config.roles.shipper = { ...s.config.roles.coordinator };
+  s.config.workflow!.stages.delivery.owner = { roles: ['shipper'] };
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(s.config);
+  const context = vi.spyOn(contextOwner, 'configurationContext');
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  policyNotices(cliInput(['board', '--config', s.file, '--project', 'example'], () => {}));
+  expect(context).toHaveBeenCalledExactlyOnceWith(s.config, 'example', s.file, 'shipper');
+  expect(stderr.mock.calls.map(call => call[0]).join('')).toContain('host-load-launch:');
+  context.mockClear();
+  s.config.workflow!.stages.delivery.owner = { roles: ['shipper', 'coordinator'] };
+  policyNotices(cliInput(['board', '--config', s.file, '--project', 'example'], () => {}));
+  expect(context).not.toHaveBeenCalled();
 });

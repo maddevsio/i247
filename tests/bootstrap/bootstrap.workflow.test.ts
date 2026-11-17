@@ -11,12 +11,15 @@ it.each([false, true])('briefs every role from the no-acceptor workflow (renamed
   const config = readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
   if (renamed) {
     renameRoles(config, { lead: 'dispatcher' });
+    for (const stage of Object.values(config.workflow!.stages)) {
+      if ('roles' in stage.owner) stage.owner.roles = stage.owner.roles.map(role => role === 'lead' ? 'dispatcher' : role);
+    }
   }
   // Review precedes CI in the observed alternative process.
   const stages = config.workflow!.stages;
   stages.build.criteria = ['TASK-IMPL'];
   stages.inspect.transitions[1].to = 'ci';
-  stages.ci = { owner: { coordinator: true }, entry: ['Review passed'], output: 'CI evidence', terminal: false, criteria: ['TASK-CHECK'], transitions: [{ to: 'ship', when: 'CI passed' }] };
+  stages.ci = { owner: stages.ship.owner, entry: ['Review passed'], output: 'CI evidence', terminal: false, criteria: ['TASK-CHECK'], transitions: [{ to: 'ship', when: 'CI passed' }] };
   for (const role of Object.keys(config.roles)) {
     const source = startupContext(parseConfig(config), role, 'compact');
     const sequence = JSON.parse(source).decisionSequence;
