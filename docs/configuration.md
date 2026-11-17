@@ -189,6 +189,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `scheduling.threads`: `{}`
 - `sensors.*.audience`: `[]`
 - `sensors.*.enabled`: `true`
+- `sensors.*.teamAdvice.routes[].enabled`: `true`
 - `sensors.*.threadObservation.workerRoles`: `[]`
 - `sensors.*.thresholds`: `[]`
 - `sensors.*.waitingMinutes`: `20`
@@ -201,6 +202,8 @@ Values describe schema defaults, rather than installation-specific policy.
 - `tasks`: `{}`
 - `tasks.driver`: `"native"`
 - `tasks.stall`: `{}`
+- `tasks.stall.advice.enabled`: `true`
+- `tasks.stall.advice.rules`: `[]`
 - `tasks.stall.afterHours`: `6`
 - `tasks.stall.externalReturns`: `3`
 - `tasks.stall.ownReturns`: `3`

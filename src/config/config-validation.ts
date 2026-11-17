@@ -7,6 +7,7 @@ import { ConfigValidationError, configProblem, schemaConfigError } from './confi
 import { scheduleDeclarationsSchema } from './schedule-config.js';
 import { validateExecutionTopology } from './execution-topology/validate.js';
 import type { ExecutionTopologyConfig } from './execution-topology/schema.js';
+import { validateTeamAdviceRecipients } from './sensor-config.js';
 
 type Project = FactoryConfig;
 
@@ -72,6 +73,7 @@ export function validateConfigReferences(config: FactoryConfig, baseDirectory: s
     config.capacitySource.cacheFile = resolve(baseDirectory, config.capacitySource.cacheFile);
   }
   validateRoles(config);
+  validateTeamAdviceRecipients(config);
   if (config.scheduling) resolveScheduleDeclarations(config, config.scheduling.schedules);
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role', 'topology.coordinator');
   if (coordinator.permissions.some(tool => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {

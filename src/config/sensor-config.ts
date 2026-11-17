@@ -37,8 +37,8 @@ export const sensorConfigSchema = z.strictObject({
 export type SensorConfig = z.infer<typeof sensorConfigSchema>;
 
 /** Config reference checks only; runtime binding readbacks remain with the existing scheduler. */
-export function teamAdviceSettings(config: FactoryConfig) {
-  const settings = config.sensors?.board?.enabled ? config.sensors.board.teamAdvice : undefined;
+export function validateTeamAdviceRecipients(config: FactoryConfig) {
+  const settings = config.sensors?.board?.teamAdvice;
   if (!settings) return;
   const check = (value: string, path: string) => {
     if (!Object.hasOwn(config.roles, value) || !Object.hasOwn(config.topology.actors, value)) {
@@ -49,4 +49,9 @@ export function teamAdviceSettings(config: FactoryConfig) {
   settings.routes.forEach((entry, index) => entry.recipients.forEach((value, recipient) =>
     check(value, `sensors.board.teamAdvice.routes[${index}].recipients[${recipient}]`)));
   return settings;
+}
+
+export function teamAdviceSettings(config: FactoryConfig) {
+  const settings = validateTeamAdviceRecipients(config);
+  return config.sensors?.board?.enabled ? settings : undefined;
 }
