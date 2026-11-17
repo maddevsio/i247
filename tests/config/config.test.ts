@@ -117,7 +117,7 @@ it('validates profile launch settings without defaulting effort or filtering opt
   const config = configuration();
   const profile = { provider: 'codex', model: 'model' };
   const withProfile = (value: unknown) => ({ ...config, profiles: { ...config.profiles, default: value } });
-  expect(() => ownerConfig.parseConfig(withProfile(profile))).toThrow();
+  expect(ownerConfig.parseConfig(withProfile(profile)).profiles.default).toEqual(profile);
   const settings = { ...profile, effort: 'xhigh', options: { nested: { enabled: true }, count: 2 } };
   expect(ownerConfig.parseConfig(withProfile(settings)).profiles.default).toEqual(settings);
   for (const invalid of [{ ...profile, effort: '   ' }, { ...profile, effort: '' }, { ...profile, effort: 2 }, { ...settings, options: [] }, { ...settings, extra: true }]) {

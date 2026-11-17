@@ -17,6 +17,16 @@ profiles:
     model: gpt-6.1-sol
     effort: medium
     options: { serviceTier: default }
+  gpt-6-1-sol-medium:
+    provider: codex
+    model: gpt-6.1-sol
+    effort: medium
+  deepseek-v4-1-flash:
+    provider: opencode
+    model: opencode-go/deepseek-v4.1-flash
+  deepseek-v4-pro:
+    provider: opencode
+    model: opencode-go/deepseek-v4-pro
 
 roles:
   supervisor:
@@ -59,9 +69,9 @@ roles:
     language: en
     profile: default
     candidates:
-      - { provider: codex, model: gpt-6.1-sol, effort: medium }
-      - { provider: opencode, model: opencode-go/deepseek-v4.1-flash }
-      - { provider: opencode, model: opencode-go/deepseek-v4-pro }
+      - gpt-6-1-sol-medium
+      - deepseek-v4-1-flash
+      - deepseek-v4-pro
     permissions:
       - github.update
       - verification.run

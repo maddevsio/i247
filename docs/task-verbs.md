@@ -230,7 +230,7 @@ then verifies absence independently of local branches. It does not use
 skip remote deletion. Already absent, protected or fork branches receive a
 one-line note; an unexpected failure or changed remote head stops delivery.
 
-Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s configured provider, model, effort and optional options when starting its T3 dialogue, including the coordinator’s own profile. Every profile must declare a nonempty effort; pass it and options through unchanged; do not invent launch settings. The harness provides guidance and does not launch agents.
+Coordinator launch settings come from the coordinator briefing’s launch table (JSON: `launch`). Use each role’s exact configured provider and model when starting its T3 dialogue, including the coordinator’s own profile. Pass effort and options through unchanged only when configured; preserve their absence and do not invent launch settings. The harness provides guidance and does not launch agents.
 
 The factory configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
 After requirements change, the current owner acknowledges them with

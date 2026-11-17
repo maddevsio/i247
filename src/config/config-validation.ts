@@ -110,5 +110,6 @@ function validateDecisions(config: FactoryConfig, project: Project, prefix: stri
 function validateRoles(config: FactoryConfig) {
   for (const [name, role] of Object.entries(config.roles)) {
     reference(config.profiles, role.profile, 'profile', `roles.${name}.profile`);
+    role.candidates?.forEach((id, index) => reference(config.profiles, id, 'profile', `roles.${name}.candidates[${index}]`));
   }
 }
