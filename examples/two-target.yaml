@@ -36,6 +36,10 @@ roles:
     profile: coordinator
     permissions:
       - github.update
+      - task.assign
+      - task.release
+      - task.ready
+      - delivery.execute
       - config.operational
       - task.create
       - task.edit
