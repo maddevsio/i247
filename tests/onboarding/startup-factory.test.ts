@@ -219,7 +219,7 @@ it('preserves initialized-state admission, recovery hold and explicit STOP befor
 });
 
 it('continues from the canonical standalone graph to existing scheduler receipts', () => {
-  withBoundGraph(fixture => ({ flow: { backend: 'i247', owner: 'coordinator',
+  withBoundGraph(() => ({ flow: { backend: 'i247', owner: 'coordinator',
     timing: { kind: 'interval', intervalSeconds: 300 }, audience: ['planner'], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } },
   }), fixture => {
     expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');

@@ -141,7 +141,7 @@ it('requires explicit operation authority for the configured delivery actor rega
   config.roles.coordinator.permissions = ['github.update'];
   expect(() => parseConfig(config)).toThrow('Workflow delivery role coordinator lacks delivery.execute');
   config.roles.shipper = { ...config.roles.coordinator, permissions: ['delivery.execute'] };
-  config.topology.actors.shipper = { placement: 'standalone' };
+  config.topology.actors = { ...config.topology.actors, shipper: { placement: 'standalone' } };
   config.workflow!.stages.delivery.owner = { roles: ['shipper'] };
   expect(() => parseConfig(config)).toThrow('Workflow delivery role shipper lacks github.update');
   config.roles.shipper.permissions.push('github.update');
@@ -163,7 +163,7 @@ it('requires explicit assignment authority for configured pre-assignment actors'
   config.workflow!.entry = { roles: ['supervisor'], method: 'Approved scope reaches the configured planning actor' };
   expect(() => parseConfig(config)).toThrow('Workflow entry role supervisor lacks task.assign');
   config.roles.planner = { ...config.roles.supervisor, permissions: ['github.update', 'task.assign'] };
-  config.topology.actors.planner = { placement: 'standalone' };
+  config.topology.actors = { ...config.topology.actors, planner: { placement: 'standalone' } };
   config.workflow!.entry.roles = ['planner'];
   expect(parseConfig(config).workflow!.entry!.roles).toEqual(['planner']);
   config.roles.planner.permissions = ['task.assign'];

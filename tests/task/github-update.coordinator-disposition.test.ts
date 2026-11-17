@@ -37,7 +37,7 @@ it.each(['coordinator', 'entrypoint', 'parent'] as const)('does not derive publi
   const role = position === 'coordinator' ? 'coordinator' : 'dispatcher';
   f.config.roles[role] = { ...f.config.roles.coordinator, permissions: ['github.update'] };
   if (position === 'entrypoint') f.config.topology.entrypoint = role;
-  if (position === 'parent') f.config.topology.actors.implementer = { placement: 'delegate', parent: role };
+  if (position === 'parent') f.config.topology.actors = { ...f.config.topology.actors, implementer: { placement: 'delegate', parent: role } };
   const actor = { role, sessionId: 'actual-dispatcher' }, original = f.issues.get(8)!.body;
   expect(() => updateGithubTask(f.config, actor, release())).toThrow('Forbidden: task.release');
   expect(() => updateGithubTask(f.config, actor, { projectId: 'example', issue: 8, expectedVersion: f.state().version,

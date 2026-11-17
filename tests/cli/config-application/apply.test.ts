@@ -17,7 +17,7 @@ afterEach(vi.restoreAllMocks);
 it('reports real BEFORE/AFTER consistently and preserves direct next-load and active snapshots', () => {
   const s = applicationScenario();
   s.config.roles.shipper = { ...s.config.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
-  s.config.topology.actors.shipper = { placement: 'standalone' };
+  s.config.topology.actors = { ...s.config.topology.actors, shipper: { placement: 'standalone' } };
   s.config.workflow!.stages.delivery.owner = { roles: ['shipper'] };
   s.config.scheduling!.threads.shipper = 'delivery-thread';
   delete s.config.notifications; s.persist();

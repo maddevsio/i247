@@ -50,7 +50,7 @@ function observedWorker(s: ReturnType<typeof setup>) {
   registerBinding(s.config, sessionBindingKey('implementer', 'actual-worker', '10'), 'actual-worker', 'Controlled host task receipt',
     { kind: 'delegate', role: 'implementer', parentRole: 'coordinator', parentThreadId: 'thread-c', task: '10' });
   s.config.roles.watcher = { ...s.config.roles.supervisor };
-  s.config.topology.actors.watcher = { placement: 'standalone' };
+  s.config.topology.actors = { ...s.config.topology.actors, watcher: { placement: 'standalone' } };
   s.config.sensors!['thread-observation'] = sensorConfigSchema.parse({ audience: ['supervisor', 'coordinator'],
     threadObservation: { workerRoles: ['implementer'], freshnessMs: 300000 } });
   s.config.scheduling!.command = [process.execPath, 'metadata-fixture'];
@@ -123,7 +123,8 @@ it('escalates a supplied verified opportunity once on the next observation, neve
   const s = setup();
   s.enable();
   s.config.capacity.throttle = throttlePolicy();
-  s.config.roles.implementer.candidates = [{ provider: 'codex', model: 'gpt-6.1-sol' }];
+  s.config.profiles['controlled-codex'] = { provider: 'codex', model: 'gpt-6.1-sol' };
+  s.config.roles.implementer.candidates = ['controlled-codex'];
   s.config.sensors!.board.teamAdvice!.routes.push(
     { condition: 'confirmed-opportunity', advice: 'action-or-reason', enabled: true, recipients: ['coordinator'] },
     { condition: 'persistent-unhandled-opportunity', advice: 'escalate-unhandled', enabled: true, recipients: ['supervisor'] });

@@ -13,7 +13,7 @@ it('requires explicit queue execution authority independently of coordinator nam
   expect(() => queueContext(config, 'example', actors.coordinator)).toThrow('Forbidden: delivery.execute');
   config.roles.planner = { ...config.roles.coordinator };
   config.topology.entrypoint = 'planner';
-  config.topology.actors.implementer = { placement: 'delegate', parent: 'planner' };
+  config.topology.actors = { ...config.topology.actors, implementer: { placement: 'delegate', parent: 'planner' } };
   const actor = { role: 'planner', sessionId: 'planning-session' };
   expect(() => queueContext(config, 'example', actor)).toThrow('Forbidden: delivery.execute');
   config.roles.planner.permissions = ['delivery.execute'];

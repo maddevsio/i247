@@ -20,7 +20,8 @@ const at = new Date(throttleNow).toISOString();
 function setup(numbers = [1]): Input {
   const config = boardState.config;
   delete config.tasks.maxActive;
-  config.roles.builder = { ...config.roles.implementer, candidates: [{ provider: 'codex', model: 'gpt-6.1-sol' }] };
+  config.profiles['controlled-codex'] = { provider: 'codex', model: 'gpt-6.1-sol' };
+  config.roles.builder = { ...config.roles.implementer, candidates: ['controlled-codex'] };
   config.capacity.throttle = throttlePolicy();
   boardState.issues = numbers.map(number => issue(number));
   return { config, now: throttleNow, board: projectBoard(config, config.id, throttleNow), capacity: throttleSnapshot(80),
@@ -58,9 +59,9 @@ function worker(input: Input, number: number, progress: string | null = null) {
 function configure(input: Input) {
   for (const role of ['dispatcher', 'planner']) {
     input.config.roles[role] = { ...input.config.roles.coordinator };
-    input.config.topology.actors[role] = { placement: 'standalone' };
+    input.config.topology.actors = { ...input.config.topology.actors, [role]: { placement: 'standalone' } };
   }
-  input.config.topology.actors.builder = { placement: 'delegate', parent: 'coordinator' };
+  input.config.topology.actors = { ...input.config.topology.actors, builder: { placement: 'delegate', parent: 'coordinator' } };
   input.config.sensors = { ...input.config.sensors, board: sensorConfigSchema.parse({ teamAdvice: input.settings }) };
 }
 
@@ -224,7 +225,7 @@ it('validates condition/advice pairs and configured role references before acqui
   await expect(sense(input.config, input.config.id, 'board')).rejects.toThrow('Unknown team-advice role');
   expect(boardState.calls).toEqual(calls);
   configure(input);
-  delete input.config.topology.actors.builder;
+  input.config.topology.actors = Object.fromEntries(Object.entries(input.config.topology.actors).filter(([role]) => role !== 'builder'));
   expect(() => teamAdviceSettings(input.config)).toThrow('Unknown team-advice role');
   input.config.sensors!.board.enabled = false;
   expect(teamAdviceSettings(input.config)).toBeUndefined();
