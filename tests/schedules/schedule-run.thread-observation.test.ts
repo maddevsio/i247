@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
+import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { sense } from '../../src/sensors/sense.js';
 
@@ -15,8 +16,9 @@ it('retains bounded latest observations only in the existing scheduled writer, p
   const cli = join(setup.temp.path, 'metadata.cjs');
   writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'completed',
 pendingRequestCount:0,blockedOnThreadWait:false,pendingBackgroundTasks:[]},messages:[]}));`);
-  setup.config.scheduling = { command: [process.execPath, cli], threads: { [coordinator]: 'observed', [recipient]: 'recipient' }, alias: '[test]',
-    schedules: { context: { audience: [recipient], sensors: ['thread-observation'], intervalSeconds: 1, condition: 'changed' } } };
+  setup.config.scheduling = schedulingSchema.parse({ command: [process.execPath, cli], threads: { [coordinator]: 'observed', [recipient]: 'recipient' }, alias: '[test]',
+    schedules: { context: { backend: 'i247', owner: coordinator, audience: [recipient], timing: { kind: 'interval', intervalSeconds: 1 },
+      contents: { kind: 'sensors', sensors: ['thread-observation'], condition: 'changed' } } } });
   setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [recipient], threadObservation: { freshnessMs: 300000 } }) };
   const path = join(setup.store.directory, 'thread-observation', 'latest.json');
   vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));

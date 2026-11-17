@@ -6,6 +6,7 @@ import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
+import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 
 it('adds projected effective policy to the human digest without changing the compact comparison text', async () => {
   const { config, directory } = scheduleFixture('changed');
@@ -19,7 +20,9 @@ it('adds projected effective policy to the human digest without changing the com
     load: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({ value: 1 }))'] }),
   };
   config.scheduling!.threads.owner = 'owner-thread';
-  config.scheduling!.schedules.quota = { intervalSeconds: 10, sensors: ['capacity', 'load'], audience: ['owner'], condition: 'changed' };
+  config.scheduling!.schedules.quota = scheduleDeclarationSchema.parse({ backend: 'i247', owner: config.topology.coordinator,
+    timing: { kind: 'interval', intervalSeconds: 10 }, audience: ['owner'],
+    contents: { kind: 'sensors', sensors: ['capacity', 'load'], condition: 'changed' } });
   writeFileSync(directory.path + '/capacity.json', JSON.stringify(snapshot));
   const sent: DigestMessage[] = [];
   vi.spyOn(Date, 'now').mockReturnValue(throttleNow);

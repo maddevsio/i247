@@ -9,6 +9,8 @@ import { runConfigCli } from '../../../src/cli/config-cli.js';
 import { loadConfig, withConfigSnapshot } from '../../../src/config/config-file.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
+import { scheduleStatus } from '../../../src/schedules/schedule-observations.js';
+import { schedulePair } from '../../fixtures/schedule-fixture.js';
 
 afterEach(vi.restoreAllMocks);
 
@@ -109,4 +111,36 @@ it('exposes actual affected sessions through config apply and status while prese
   const after = store.read();
   expect(after).toMatchObject({ bindings: before!.bindings, stop: before!.stop, pending: before!.pending, recovery: before!.recovery });
   expect(result.adoption.consumers.find((row: { consumer: string }) => row.consumer === 'role-sessions').status).toBe('unknown');
+});
+
+it('exposes the same schedule inventory and backend plans through config reads/apply without scheduler side effects', () => {
+  const s = applicationScenario();
+  s.config.scheduling!.schedules = schedulePair('coordinator', ['supervisor'], 'changed');
+  s.config.context.entry = 'AGENTS.md'; s.persist();
+  const send = vi.fn(); vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send });
+  coreStore(s.config).update((state, save) => {
+    state!.stop = { active: true, source: 'OWNER STOP' };
+    state!.pending = [{ id: 'outstanding', source: 'Actual receipt', obligation: 'Preserve loan' }]; save(state!);
+  });
+  const before = coreStore(s.config).read(), selected = loadConfig(s.file), expected = scheduleStatus(selected);
+  const read = (command: string) => {
+    let text = '';
+    runConfigCli(cliInput(['config', command, '--config', s.file, '--project', 'example', '--format', 'json'], value => { text += value; }, true));
+    return JSON.parse(text);
+  };
+  for (const command of ['show', 'status']) expect(read(command).schedules).toEqual(expected);
+  const result = s.apply(['--key', 'scheduling']);
+  expect(result).toMatchObject({ restartRequired: true, applicationStatus: 'pending', schedules: expected });
+  expect(result.schedules.schedules[0].procedure.modelInput).toContain('AGENTS.md');
+  expect(result.schedules.schedules[1].procedure.steps.join(' ')).toContain('existing i247 schedule run/loop');
+  const after = coreStore(s.config).read();
+  expect(after!.schedules).toEqual(before!.schedules);
+  expect(after).toMatchObject({ stop: before!.stop, pending: before!.pending, bindings: before!.bindings });
+  expect(send).not.toHaveBeenCalled();
+  withConfigSnapshot(() => {
+    const active = loadConfig(s.file);
+    s.config.scheduling!.schedules.wakeup.timing = { kind: 'interval', intervalSeconds: 120 }; s.persist();
+    expect(scheduleStatus(loadConfig(s.file))).toEqual(scheduleStatus(active));
+    expect(active.scheduling!.schedules.wakeup.timing).toEqual({ kind: 'interval', intervalSeconds: 60 });
+  });
 });

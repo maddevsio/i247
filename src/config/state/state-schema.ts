@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { applicationStateSchema } from './application-schema.js';
+import { scheduleDeclarationSchema } from '../schedule-config.js';
 export const handoverRecordSchema = z.object({
   role: z.string().trim().min(1), session: z.string().trim().min(1),
   recordedAt: z.iso.datetime(), text: z.string().trim().min(1).max(16000),
@@ -20,6 +21,20 @@ export const bindingPlacementSchema = z.discriminatedUnion('kind', [
 ]);
 export type BindingPlacement = z.infer<typeof bindingPlacementSchema>;
 const binding = z.strictObject({ threadId: text, source: text, observedAt: z.iso.datetime(), status: z.enum(['registered', 'stale']), placement: bindingPlacementSchema.optional() });
+/** Actual backend readbacks only. Desired declarations do not establish these facts. */
+export const scheduleObservationSchema = z.strictObject({
+  installationId: z.uuid(), scheduleId: z.string().regex(/^[a-z][a-z0-9_-]*$/),
+  backend: z.enum(['t3', 'i247']), schedulerId: z.string().trim().min(1).max(256),
+  observedAt: z.iso.datetime(), source: text,
+  availability: z.enum(['observed', 'unavailable']), enabled: z.boolean().nullable(), nextRunAt: z.iso.datetime().nullable(),
+  ownerSession: text.nullable(), recipients: keyed(text).refine(value => Object.keys(value).length <= 128, 'Schedule recipient bound exceeded'),
+  acceptedRevision: text.nullable(), timing: scheduleDeclarationSchema.options[0].shape.timing.nullable(),
+  contents: z.union([scheduleDeclarationSchema.options[0].shape.contents, scheduleDeclarationSchema.options[1].shape.contents]).nullable(),
+  lastAttempt: z.strictObject({ at: z.iso.datetime(), result: z.enum(['success', 'failed', 'unknown']) }).optional(),
+  completedAt: z.iso.datetime().optional(), obligationId: text.optional(),
+}).refine(value => value.backend !== 'i247' || /^[1-9][0-9]*$/.test(value.schedulerId), 'i247 scheduler identity must be an actual PID')
+  .refine(value => value.contents === null || (value.backend === 'i247' ? value.contents.kind === 'sensors' : value.contents.kind !== 'sensors'), 'Backend receipt contents are incompatible');
+export type ScheduleObservation = z.infer<typeof scheduleObservationSchema>;
 export const coreStateSchema = z.strictObject({
   schemaVersion: z.literal(1),
   lifecycle: z.enum(['initialized', 'uninitialized']).default('initialized'),
@@ -27,6 +42,7 @@ export const coreStateSchema = z.strictObject({
   application: applicationStateSchema.optional(),
   configuration: z.strictObject({ desired: text.nullable(), accepted: keyed(text) }),
   bindings: keyed(binding),
+  schedules: keyed(scheduleObservationSchema).refine(value => Object.keys(value).length <= 128, 'Schedule receipt bound exceeded').optional(),
   recovery: z.strictObject({ status: z.enum(['unknown', 'operator-reconciled']), source: text, at: z.iso.datetime().nullable(), hold: z.boolean().default(true) }).default({ status: 'unknown', source: 'External obligations have not been reconciled', at: null, hold: true }),
   stop: z.strictObject({ active: z.boolean(), source: text }).nullable(),
   pending: z.array(z.strictObject({ id: text, source: text, obligation: text })).max(1024),

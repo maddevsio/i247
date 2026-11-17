@@ -3,21 +3,16 @@ policy:
   ciWaitInitialMs: 30000
   ciWaitMaxMs: 30000
 profiles:
-  supervisor:
+  thinker:
     provider: codex
     model: gpt-6-astra
     effort: medium
-  coordinator:
+  fast:
     provider: codex
     model: gpt-6.1-sol
     effort: low
     options: { serviceTier: priority }
   default:
-    provider: codex
-    model: gpt-6.1-sol
-    effort: medium
-    options: { serviceTier: default }
-  decision:
     provider: codex
     model: gpt-6.1-sol
     effort: medium
@@ -29,7 +24,7 @@ roles:
     alias: "super"
     language: ru
     agentLanguage: en
-    profile: supervisor
+    profile: thinker
     permissions:
       - capacity.snapshot
       - github.update
@@ -44,7 +39,7 @@ roles:
     human: inform
     alias: "crd"
     language: en
-    profile: coordinator
+    profile: fast
     permissions:
       - github.update
       - config.operational
@@ -85,7 +80,7 @@ roles:
           why: Publish the assigned review through the supported command.
         }
     language: en
-    profile: decision
+    profile: default
     permissions:
       - github.decision
       - review.record
@@ -99,7 +94,7 @@ roles:
           why: Verify acceptance criteria and publish product acceptance evidence.
         }
     language: en
-    profile: decision
+    profile: default
     permissions:
       - github.decision
       - acceptance.record
@@ -177,7 +172,13 @@ capacity:
               - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
           - windowMinutes: 10080
             thresholds:
-              - { id: low, belowPercent: 2, recoverPercent: 5, strategy: narrow, maxImplementers: 1 }
+              - {
+                  id: low,
+                  belowPercent: 2,
+                  recoverPercent: 5,
+                  strategy: narrow,
+                  maxImplementers: 1
+                }
     github:
       core:
         thresholds:
@@ -195,6 +196,19 @@ operatingRules:
     until: "#125"
     source: "supervisor 2026-11-11"
 sensors:
+  thread-observation:
+    enabled: true
+    audience: [ supervisor, coordinator ]
+    threadObservation:
+      workerRoles: []
+      freshnessMs: 900000
+      contextSourcePath: /home/example/.t3/userdata/statev2.sqlite
+  schedule-health:
+    enabled: true
+    audience: [ supervisor, coordinator ]
+    thresholds:
+      - { path: unknown, above: 0 }
+      - { path: actionable, above: 0 }
   host-load:
     at: [ task-assign, board ]
     thresholds: [ { path: load5, above: 15 } ]
@@ -235,26 +249,80 @@ scheduling:
   threads: {}
   alias: '[i247 scheduler · automation]'
   schedules:
-    flow:
-      intervalSeconds: 300
-      sensors: [ flow ]
-      audience: [ coordinator ]
-      condition: threshold
-    quotas:
-      intervalSeconds: 900
-      sensors: [ capacity, host-load ]
+    schedule-health:
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing: { kind: interval, intervalSeconds: 900 }
       audience: [ supervisor, coordinator ]
-      condition: changed
+      contents:
+        kind: sensors
+        sensors: [ schedule-health ]
+        condition: threshold
+    flow:
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 300
+      audience:
+        - coordinator
+      contents:
+        kind: sensors
+        sensors:
+          - flow
+        condition: threshold
+    quotas:
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 900
+      audience:
+        - supervisor
+        - coordinator
+      contents:
+        kind: sensors
+        sensors:
+          - capacity
+          - host-load
+          - thread-observation
+        condition: changed
     owner-digest:
-      intervalSeconds: 900
-      sensors: [ capacity, host-load, board ]
-      audience: [ owner ]
-      condition: changed
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 900
+      audience:
+        - owner
+      contents:
+        kind: sensors
+        sensors:
+          - capacity
+          - host-load
+          - board
+        condition: changed
     act-now:
-      intervalSeconds: 900
-      sensors: [ startup-friction, delivery-waste, message-load ]
-      audience: [ supervisor, owner ]
-      condition: threshold
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 900
+      audience:
+        - supervisor
+        - owner
+      contents:
+        kind: sensors
+        sensors:
+          - startup-friction
+          - delivery-waste
+          - message-load
+        condition: threshold
 supervision: { featureFreeze: false }
 supervisor: {}
 deliveryAuthority:

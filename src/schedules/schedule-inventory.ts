@@ -1,0 +1,90 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { ScheduleDeclaration } from '../config/schedule-config.js';
+import { resolveScheduleDeclarations } from '../config/config-validation.js';
+import type { FactoryConfig } from '../config/config.js';
+import type { CoreState } from '../config/state/state-schema.js';
+import type { resolveBinding } from '../config/state/bindings.js';
+import type { ScheduleObservation } from '../config/state/state-schema.js';
+
+/** Read projection of actual host receipts, not another persisted state or scheduler. */
+export type { ScheduleObservation } from '../config/state/state-schema.js';
+type Binding = ReturnType<typeof resolveBinding>;
+export type ScheduleInventoryContext = Readonly<{
+  core: Pick<CoreState, 'installation' | 'configuration' | 'stop' | 'pending' | 'resolutions' | 'lifecycle' | 'recovery'> | null;
+  bindings: Readonly<Record<string, Binding>>;
+  observations: readonly ScheduleObservation[];
+  availability: 'observed' | 'unavailable';
+}>;
+type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context' | 'notifications' | 'scheduling'>;
+
+/** Accept the existing topology, binding resolver results and core observations without reading or writing them. */
+export function scheduleInventory(config: Config, declarations: unknown, context: ScheduleInventoryContext) {
+  const desired = resolveScheduleDeclarations(config, declarations);
+  const core = context.core?.installation.project === config.id ? context.core : null;
+  return { project: config.id, installationId: core?.installation.id ?? null, available: context.availability === 'observed' && core?.lifecycle === 'initialized' && !core.recovery.hold,
+    audience: [...new Set([config.topology.coordinator, ...Object.keys(config.roles).filter(role => config.roles[role].permissions.includes('supervision.read'))])],
+    revision: core?.configuration.desired ?? null,
+    schedules: Object.entries(desired).map(([id, entry]) => {
+      const observations = core ? context.observations.filter(value => value.installationId === core.installation.id
+        && value.scheduleId === id && value.backend === entry.backend) : [];
+      const completed = entry.timing.kind === 'once' && observations.some(value => isDeepStrictEqual(value.timing, entry.timing) && completedOnce(value, core!));
+      const mandatory = entry.timing.kind === 'once' && observations.some(value => value.obligationId
+        && core!.pending.some(pending => pending.id === value.obligationId));
+      const expected: 'unknown' | 'completed' | 'disabled' | 'stopped' | 'enabled' = !core || core.lifecycle !== 'initialized' || core.recovery.hold ? 'unknown'
+        : completed ? 'completed' : !entry.enabled ? 'disabled' : core.stop?.active && !mandatory ? 'stopped' : 'enabled';
+      return { id, desired: entry, expected, mandatory,
+        owner: bindingFor(entry.owner, context.bindings),
+        recipients: entry.audience.map(role => bindingFor(role, context.bindings, entry.backend === 'i247' && Object.keys(config.notifications?.channels ?? {}).length > 0)),
+        observations: observations.map(value => publicObservation(value, entry.audience)), procedure: procedure(entry, config),
+      };
+    }) };
+}
+
+function publicObservation(value: ScheduleObservation, audience: readonly string[]): ScheduleObservation {
+  return { installationId: value.installationId, scheduleId: value.scheduleId, backend: value.backend,
+    schedulerId: value.schedulerId, observedAt: value.observedAt, source: value.source, availability: value.availability,
+    enabled: value.enabled, nextRunAt: value.nextRunAt, ownerSession: value.ownerSession,
+    recipients: Object.fromEntries(audience.filter(role => Object.hasOwn(value.recipients, role)).map(role => [role, value.recipients[role]])),
+    acceptedRevision: value.acceptedRevision,
+    ...(value.completedAt === undefined ? {} : { completedAt: value.completedAt }),
+    ...(value.obligationId === undefined ? {} : { obligationId: value.obligationId }),
+    timing: value.timing && structuredClone(value.timing), contents: value.contents && publicContents(value.contents),
+    ...(value.lastAttempt === undefined ? {} : { lastAttempt: { at: value.lastAttempt.at, result: value.lastAttempt.result } }) };
+}
+
+function publicContents(contents: NonNullable<ScheduleObservation['contents']>): NonNullable<ScheduleObservation['contents']> {
+  if (contents.kind === 'prompt') return { kind: 'prompt', prompt: contents.prompt };
+  if (contents.kind === 'context') return { kind: 'context', reference: contents.reference };
+  return { kind: 'sensors', sensors: [...contents.sensors], condition: contents.condition };
+}
+
+function bindingFor(role: string, bindings: ScheduleInventoryContext['bindings'], ownerChannel = false) {
+  if (role === 'owner' && ownerChannel) return { role, route: 'notification', threadId: null,
+    provenance: 'config-notification', mismatch: false, stale: false, stateAvailable: true };
+  const binding = Object.hasOwn(bindings, role) ? bindings[role] : undefined;
+  return { role, route: 'session', threadId: binding?.threadId ?? null, provenance: binding?.provenance ?? 'unresolved',
+    mismatch: binding?.mismatch ?? false, stale: binding?.registered?.status === 'stale',
+    stateAvailable: binding?.stateStatus === 'available' };
+}
+
+export function completedOnce(observation: ScheduleObservation, core: NonNullable<ScheduleInventoryContext['core']>) {
+  if (observation.obligationId) return core.resolutions?.[observation.obligationId]?.disposition === 'observed-resolved'
+    && !core.pending.some(value => value.id === observation.obligationId);
+  return observation.availability === 'observed' && observation.completedAt !== undefined
+    && Number.isFinite(Date.parse(observation.completedAt)) && observation.lastAttempt?.result === 'success';
+}
+
+function procedure(entry: ScheduleDeclaration, config: Config) {
+  if (entry.backend === 'i247') return { modelInput: null,
+    steps: ['Use the existing i247 schedule run/loop after reconciliation; do not start a second loop.'] };
+  const modelInput = entry.contents.kind === 'prompt' ? entry.contents.prompt
+    : `Use configured context ${entry.contents.reference}: ${config.context[entry.contents.reference]}`;
+  return { modelInput, steps: [
+    'Observe existing T3 scheduled tasks and current recipient bindings before creating or changing anything.',
+    'Use schedule_task in each verified recipient thread with bindToCurrentThread=true; owner and recipient are distinct.',
+    'Update the observed scheduledTaskId when present. Unresolved or duplicate bindings require reconciliation, not creation.',
+    'Read back actual task ID, boundThreadId, cadence, prompt, enabled and nextRunAt; register that receipt in installation state.',
+  ] };
+}
+
+export type ScheduleInventory = ReturnType<typeof scheduleInventory>;
