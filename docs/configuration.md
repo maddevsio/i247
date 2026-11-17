@@ -319,13 +319,15 @@ records the single source and delivery requirement.
 
 ## Role candidates
 
-Roles may declare ordered `candidates` directly from the provider's model pool;
-no named candidate profile is required. Optional `effort` passes through to the launch hint:
+Roles may declare `candidates` as ordered IDs from `profiles`. Each profile holds
+the exact provider, model, optional effort and provider options passed to the launch
+hint; omitted effort stays absent. Unknown profile IDs fail configuration validation.
+Using the profiles defined in [the example](../examples/factory.yaml):
 
 ```yaml config=roles.implementer
 candidates:
-  - { provider: codex, model: gpt-6.1-sol, effort: high }
-  - { provider: opencode, model: opencode-go/deepseek-v4.1-flash }
+  - gpt-6-1-sol-high
+  - deepseek-v4-1-flash
 ```
 
 `task-assign` returns a `launch` object in JSON and a launch hint in text. It

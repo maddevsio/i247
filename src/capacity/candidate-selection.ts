@@ -4,8 +4,6 @@ import type { FactoryConfig } from '../config/config.js';
 import type { CapacitySnapshot } from './capacity-schema.js';
 import { candidateBuckets } from './candidate-buckets.js';
 
-type Candidate = NonNullable<FactoryConfig['roles'][string]['candidates']>[number];
-
 /** Only fresh, complete quota observations establish eligibility; reset alone is not capacity. */
 export function selectCandidate(config: FactoryConfig, role: string, snapshot: CapacitySnapshot | undefined, now: number, restrictions?: ThrottleReason[]) {
 
@@ -16,7 +14,8 @@ export function selectCandidate(config: FactoryConfig, role: string, snapshot: C
   const buckets = policy && snapshot ? candidateBuckets(policy, snapshot, project.policy.capacityFreshMs, now) : [];
   const effective = restrictions ?? evaluateThrottle(buckets, [], now).reasons;
   const reasons: string[] = [];
-  for (const candidate of candidates) {
+  for (const id of candidates) {
+    const candidate = config.profiles[id];
     const windows = buckets.filter(bucket => bucket.key.startsWith(candidate.provider + '/'));
     const retained = latestReset(effective.filter(reason => reason.bucket.startsWith(candidate.provider + '/') && !reason.visibilityOnly
       && (reason.strategy === 'stop' || reason.strategy === 'narrow' && config.roles[role].permissions.includes('work.submit'))
@@ -26,14 +25,10 @@ export function selectCandidate(config: FactoryConfig, role: string, snapshot: C
     } else if (!windows.length || windows.some(bucket => !bucket.fresh || !bucket.complete)) {
       reasons.push(`${candidate.provider} quota unknown; not selected`);
     } else {
-      return selection(candidate, reasons);
+      return { candidate, reasons, notice: null };
     }
   }
   return { candidate: null, reasons, notice: 'No candidate has verified quota; assignment proceeds; coordinator chooses launch explicitly' };
-}
-
-function selection(candidate: Candidate, reasons: string[]) {
-  return { candidate, reasons, notice: null };
 }
 
 function lowReason(reason: ThrottleReason) {

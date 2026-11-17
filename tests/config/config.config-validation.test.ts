@@ -11,6 +11,7 @@ import { schedulePair } from '../fixtures/schedule-fixture.js';
 
 it.each([
   ['profile', (config: FactoryConfig) => { config.roles.implementer.profile = 'absent'; }, 'Unknown profile'],
+  ['candidate profile', (config: FactoryConfig) => { config.roles.implementer.candidates = ['absent']; }, /roles\.implementer\.candidates\[0\].*Unknown profile: absent/s],
   ['configured role', (config: FactoryConfig) => { config.topology.actors = { ...config.topology.actors, absent: { placement: 'standalone' } }; }, 'Unknown configured role absent'],
 ] as const)('rejects a dangling %s reference', (_label, mutate, problem) => {
   const config = configuration();
@@ -19,9 +20,10 @@ it.each([
 });
 
 
-it('does not resolve inherited object properties as references', () => {
+it.each(['profile', 'candidates'])('does not resolve inherited object properties as %s references', field => {
   const config = configuration();
-  config.roles.implementer.profile = 'constructor';
+  if (field === 'profile') config.roles.implementer.profile = 'constructor';
+  else config.roles.implementer.candidates = ['constructor'];
   expect(() => ownerConfig.parseConfig(config)).toThrow('Unknown profile');
 });
 
