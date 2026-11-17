@@ -214,8 +214,7 @@
     },
     "configuration": {
       "desired": null,
-      "accepted": {},
-      "pending": []
+      "accepted": {}
     },
     "bindings": {},
     "stop": null,

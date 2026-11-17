@@ -2,10 +2,18 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { observeInvocation, registerGuard } from '../../src/state/state-guards.js';
 import { requireStopped } from '../../src/config/state/state-admission.js';
+import * as fs from 'node:fs';
+import { join } from 'node:path';
+
+vi.mock('node:fs', async original => {
+  const actual = await original<typeof fs>();
+  return { ...actual, mkdirSync: vi.fn(actual.mkdirSync) };
+});
 
 it('observes actual writer PIDs, prunes only proven-dead records and invalidates older reconciliation', () => {
   const s = stateInstallation();
   expect(observeInvocation(s.config, 'actual CLI')).toMatchObject({ status: 'unknown' });
+  expect(() => registerGuard(s.config, 'writer', String(process.pid), 'Observed current PID')).toThrow('Initialize or restore');
   s.store.initialize();
   s.store.update((state, save) => {
     state!.guards.dead = { pid: 112233, source: 'old writer', observedAt: new Date().toISOString() };
@@ -28,6 +36,7 @@ it('observes actual writer PIDs, prunes only proven-dead records and invalidates
   expect(observed.recovery.status).toBe('unknown');
   expect(observed.pending).toHaveLength(1);
   expect(() => requireStopped(observed)).toThrow('unknown');
+  expect(() => registerGuard(s.config, 'unknown', String(process.pid), 'Observed replacement')).toThrow('Previous guard');
 });
 
 it('does not replace an active or unknown named guard and requires new observation after replacement', () => {
@@ -58,4 +67,16 @@ it('registers constructor-named purposes without treating inherited properties a
   registerGuard(s.config, 'constructor', String(process.pid), 'Actual observed process');
   expect(s.store.read()?.guards['constructor'].pid).toBe(process.pid);
   expect(() => registerGuard(s.config, '__proto__', String(process.pid), 'actual')).toThrow('requires');
+});
+
+it('refuses admission if the previously observed core disappears before the writer lock is acquired', () => {
+  const s = stateInstallation(); s.store.initialize();
+  const original = vi.mocked(fs.mkdirSync).getMockImplementation()!;
+  vi.mocked(fs.mkdirSync).mockImplementationOnce((...args) => {
+    const result = original(...args);
+    fs.rmSync(join(s.store.directory, 'state.json'));
+    return result;
+  });
+  expect(() => observeInvocation(s.config, 'Actual writer')).toThrow('State disappeared');
+  expect(s.store.read()).toBeUndefined();
 });

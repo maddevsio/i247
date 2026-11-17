@@ -14,7 +14,7 @@ export function requireStoppedWriters(state: Pick<CoreState, 'guards'>) {
 
 export function requireStopped(state: CoreState) {
   requireStoppedWriters(state);
-  if (state.pending.length || state.application?.pending.length || state.configuration.pending.length) throw new VerbRefusal('External obligations pending; reconcile or explicitly hand off before destructive reset');
+  if (state.pending.length || state.application?.pending.length) throw new VerbRefusal('External obligations pending; reconcile or explicitly hand off before destructive reset');
   if (state.recovery.status !== 'operator-reconciled') throw new VerbRefusal('External obligations unknown; record explicit stopped-installation reconciliation with source evidence before destructive maintenance');
 }
 

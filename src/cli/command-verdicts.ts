@@ -9,7 +9,7 @@ export function verdictSchema(command: string, selectors: Record<string, unknown
   let values = command === 'review' ? ['approve', 'changes'] : ['approve', 'changes', 'accept', 'reject'];
   if (typeof selectors.project === 'string' && (factory || typeof selectors.config === 'string')) {
     const config = factory ?? loadConfig(selectors.config as string);
-    const settings = config?.githubReadiness;
+    const settings = config.githubReadiness;
     if (settings) {
       const policies = Object.entries(decisionsFor(settings)).filter(([purpose, policy]) =>
         (command !== 'review' || purpose === 'review') && (selectors.role === undefined || policy.roles.includes(String(selectors.role))));

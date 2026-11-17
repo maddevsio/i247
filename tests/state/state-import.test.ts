@@ -60,3 +60,10 @@ it('refuses missing sources, oversized or nonregular input and foreign/future ev
   writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: absent.config.id, source: 'Observed source', observedAt: new Date().toISOString() }));
   expect(() => importStateRecords(absent.config, source, true)).toThrow('Initialize/restore');
 });
+
+it('requires the recorded recovery source before resuming a pending import journal', () => {
+  const s = observed(); s.write({});
+  s.store.update((state, save) => { state!.restoration = { source: 'import:another-observed-source', files: [] }; save(state!); });
+  expect(s.apply).toThrow('Another recovery source');
+  expect(s.store.read()?.restoration?.source).toBe('import:another-observed-source');
+});

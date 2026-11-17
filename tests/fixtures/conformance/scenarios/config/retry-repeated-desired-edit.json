@@ -1,7 +1,7 @@
 {
   "verb": "config",
   "kind": "retry",
-  "name": "uncertain variable update followed by explicit retry",
+  "name": "repeated desired edit remains local and idempotent",
   "args": [
     "set",
     "--project",
@@ -25,8 +25,21 @@
   "transport": [],
   "attempts": [
     {
-      "exit": 2,
-      "stderr": "refused: Operational GitHub store unavailable"
+      "exit": 0,
+      "output": {
+        "project": "example"
+      },
+      "operational": {
+        "config": "config.json",
+        "project": "example",
+        "overrides": [
+          {
+            "key": "ci.runners",
+            "value": 2,
+            "source": "desired-config"
+          }
+        ]
+      }
     },
     {
       "exit": 0,
@@ -40,7 +53,7 @@
           {
             "key": "ci.runners",
             "value": 2,
-            "source": "github-variables"
+            "source": "desired-config"
           }
         ]
       }

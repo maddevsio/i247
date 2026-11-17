@@ -60,3 +60,15 @@ it('reports a non-directory managed path and refuses nonregular core records bef
   expect(() => another.store.read()).toThrow('regular file');
   expect(directoryHealth(another.config).valid).toBe(false);
 });
+
+it('counts a constructor-named owned area with finite independent byte budgets', () => {
+  const s = stateInstallation(); s.store.initialize();
+  const area = { ...ownedArea(), name: 'constructor' }, content = '{"resolved":false,"expiresAt":0}';
+  mkdirSync(join(s.store.directory, area.name), { mode: 0o700 });
+  writeFileSync(join(s.store.directory, area.name, 'record.json'), content, { mode: 0o600 });
+  const observed = directoryHealth(s.config, [area]);
+  expect(observed.bytes['constructor']).toBe(Buffer.byteLength(content));
+  expect(Number.isFinite(observed.totalBytes)).toBe(true);
+  s.config.state.maxAreaBytes = Buffer.byteLength(content) - 1;
+  expect(directoryHealth(s.config, [area]).violations).toContain('Area byte budget exceeded: constructor');
+});

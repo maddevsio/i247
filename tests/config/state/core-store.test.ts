@@ -12,6 +12,7 @@ import { localHandovers } from '../../../src/state/local-handovers.js';
 import { cleanState, resetState } from '../../../src/state/state-maintenance.js';
 import { acceptConfiguration, adoptionReport } from '../../../src/config/state/config-adoption.js';
 import { acquireLock } from '../../../src/platform/node-lock.js';
+import { stateContext } from '../../../src/config/state/state-context.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })) }));
 
@@ -24,6 +25,9 @@ function installation() {
 it('initializes explicitly and serializes private atomic writes without losing STOP or obligations', () => {
   const { config, store } = installation();
   expect(store.read()).toBeUndefined();
+  expect(localHandovers(config).read()).toEqual([]);
+  expect(() => localHandovers(config).append({ role: 'implementer', session: 'actual', text: 'Pending checkpoint', recordedAt: new Date().toISOString() })).toThrow('Managed state missing');
+  expect(() => registerBinding(config, 'audience', 'actual', 'Observed T3 readback')).toThrow('uninitialized');
   const first = store.initialize();
   expect(first.initialized).toBe(true);
   expect(store.initialize().state.installation.id).toBe(first.state.installation.id);
@@ -41,6 +45,8 @@ it('refuses corrupt, newer, foreign and symlinked state without replacing origin
   const path = join(store.directory, 'state.json');
   const original = readFileSync(path, 'utf8');
   writeFileSync(path, '{broken'); expect(() => store.read()).toThrow('Corrupt');
+  expect(resolveBinding(config, 'coordinator').stateStatus).toContain('unavailable');
+  expect(stateContext(config)).toMatchObject({ status: 'unavailable' });
   expect(readFileSync(path, 'utf8')).toBe('{broken');
   writeFileSync(path, original.replace('"schemaVersion":1', '"schemaVersion":2')); expect(() => store.read()).toThrow('schema');
   writeFileSync(path, original);
@@ -90,10 +96,12 @@ it('reports real consumer acceptance independently from desired values and unkno
   const { config, store } = installation(); store.initialize();
   expect(adoptionReport(config).consumers.every(row => row.status === 'unknown')).toBe(true);
   acceptConfiguration(config, 'cli');
+  acceptConfiguration(config, 'schedule-loop');
   expect(adoptionReport(config).consumers[0].status).toBe('accepted');
+  expect(adoptionReport(config).consumers[1].status).toBe('accepted');
   config.ci.runners = 2;
   expect(adoptionReport(config).consumers[0].status).toBe('pending');
-  expect(adoptionReport(config).consumers[1].status).toBe('unknown');
+  expect(adoptionReport(config).consumers[1].status).toBe('pending');
 });
 
 it('previews destructive losses and refuses absent/live guard evidence or external obligations', () => {

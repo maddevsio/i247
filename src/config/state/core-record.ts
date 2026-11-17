@@ -42,13 +42,12 @@ export function readCoreRecord(path: string, maxBytes: number): CoreState | unde
 
 /** Preserve valid STOP and outstanding facts; recovery cannot infer their completion. */
 export function preserveRecoveryEvidence(target: CoreState, evidence: Partial<CoreState>) {
-  if (evidence.stop !== undefined) target.stop = evidence.stop;
+  if (evidence.stop) target.stop = evidence.stop;
   for (const pending of evidence.pending ?? []) {
     const existing = target.pending.find(record => record.id === pending.id);
     if (existing && existing.obligation !== pending.obligation) throw new VerbRefusal('Pending obligation conflict; preserve both sources before recovery');
     if (!existing) target.pending.push(pending);
   }
-  if (evidence.configuration) target.configuration.pending = [...new Set([...target.configuration.pending, ...evidence.configuration.pending])];
   if (evidence.application) {
     const application = { ...evidence.application, latestConsumedRevision: null };
     if (target.application?.pending.length && JSON.stringify({ ...target.application, latestConsumedRevision: null }) !== JSON.stringify(application)) throw new VerbRefusal('Application receipt conflict; preserve both pending consumer snapshots before recovery');

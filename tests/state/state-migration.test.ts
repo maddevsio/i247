@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { reconcileApplication } from '../../src/config/config-application.js';
-import { stringify } from 'yaml';
+import { parse, stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import { operationalScenario } from '../fixtures/operational-config-fixture.js';
 import { coreStore } from '../../src/config/state/core-store.js';
@@ -93,4 +93,18 @@ it('imports pending application receipts from their owning legacy store and refu
   expect(store.read()?.application).toEqual(application);
   expect(readFileSync(path, 'utf8')).toBe(JSON.stringify(application));
   expect(store.read()?.application?.pending).toHaveLength(1);
+});
+
+it('keeps relative desired paths when migrating one consumer configuration', () => {
+  const s = operationalScenario();
+  mkdirSync(join(s.temp.path, 'project')); s.config.root = 'project'; s.config.context = {};
+  for (const role of Object.values(s.config.roles)) role.context = [];
+  s.config.capacitySource = { command: ['observer'], cwd: 'project', cacheFile: 'cache/capacity.json' };
+  writeFileSync(s.file, stringify(s.config));
+  const before = readTrackedConfig(s.file); coreStore(before).initialize();
+  migrateInstallation(s.file, true, 'preserve-pins');
+  const raw = parse(readFileSync(s.file, 'utf8'));
+  expect(raw.root).toBe('project');
+  expect(raw.capacitySource).toEqual({ command: ['observer'], cwd: 'project', cacheFile: 'cache/capacity.json' });
+  expect(readTrackedConfig(s.file).root).toBe(before.root);
 });

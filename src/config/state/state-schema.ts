@@ -20,7 +20,7 @@ export const coreStateSchema = z.strictObject({
   lifecycle: z.enum(['initialized', 'uninitialized']).default('initialized'),
   installation: z.strictObject({ id: z.uuid(), project: text, root: text, directory: text, config: text.nullable().default(null) }),
   application: applicationStateSchema.optional(),
-  configuration: z.strictObject({ desired: text.nullable(), accepted: keyed(text), pending: z.array(text).max(1024) }),
+  configuration: z.strictObject({ desired: text.nullable(), accepted: keyed(text) }),
   bindings: keyed(binding),
   recovery: z.strictObject({ status: z.enum(['unknown', 'operator-reconciled']), source: text, at: z.iso.datetime().nullable(), hold: z.boolean().default(true) }).default({ status: 'unknown', source: 'External obligations have not been reconciled', at: null, hold: true }),
   stop: z.strictObject({ active: z.boolean(), source: text }).nullable(),

@@ -119,6 +119,7 @@ function validateRecoveryIdentity(current: CoreState, imported: CoreState, env: 
   if (current.installation.id !== imported.installation.id) throw new VerbRefusal('Foreign installation snapshot; active identity differs');
   if (!selectedSourceMatches(current, env)) throw new VerbRefusal('Foreign selected configuration; restore refused');
   if (current.installation.project !== env.config.id || current.installation.root !== env.root) throw new VerbRefusal('Foreign active state; restore refused');
+  if (current.installation.directory !== env.directory && current.relocation?.to !== env.directory) throw new VerbRefusal('Foreign active state directory; restore refused');
 }
 
 function validateRecoveryBoundary(current: CoreState, imported: CoreState, env: Environment) {
@@ -128,7 +129,6 @@ function validateRecoveryBoundary(current: CoreState, imported: CoreState, env: 
   if (!relocation && !restoring && current.lifecycle !== 'uninitialized') throw new VerbRefusal('Valid active state exists; reconcile obligations before restore');
   if (restoring) requireStoppedWriters(current);
   else requireStopped(current);
-  preserveRecoveryEvidence(imported, current);
 }
 
 function restoreCore(env: Environment, imported: CoreState, guards?: CoreState['guards']) {
@@ -142,6 +142,7 @@ function restoreCore(env: Environment, imported: CoreState, guards?: CoreState['
     if (guards) requireStoppedWriters({ guards });
     preserveRecoveryEvidence(imported, evidence);
     imported.guards = { ...imported.guards, ...guards, ...evidence.guards };
+    if (imported.restoration) for (const binding of Object.values(imported.bindings)) binding.status = 'stale';
     const staged = stagedWrites(env);
     const original = preserveRecoveryOriginals(env, current?.restoration !== undefined, staged);
     save(imported);
@@ -154,7 +155,7 @@ function restoreCore(env: Environment, imported: CoreState, guards?: CoreState['
 function emptyCore(env: Environment): CoreState {
   return { schemaVersion: 1, lifecycle: 'initialized', installation: { id: randomUUID(), project: env.config.id, root: env.root, directory: env.directory, config: env.selected },
       recovery: { status: 'unknown', source: 'Explicit initialization cannot reconstruct external obligations', at: null, hold: true },
-      configuration: { desired: null, accepted: {}, pending: [] }, bindings: {}, stop: null, pending: [], handovers: {}, migration: [], guards: {} };
+      configuration: { desired: null, accepted: {} }, bindings: {}, stop: null, pending: [], handovers: {}, migration: [], guards: {} };
 }
 
 /** Loss-acknowledged source import preserves originals and requires observed stopped guards. */

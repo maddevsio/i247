@@ -67,7 +67,7 @@ export function importStateRecords(config: FactoryConfig, source?: string, apply
     if (!state) throw new VerbRefusal('Initialize/restore explicitly before source import; existing loss/unknown must be acknowledged');
     if (state.restoration && state.restoration.source !== recoverySource) throw new VerbRefusal('Another recovery source is pending; resume its recorded snapshot or observed-source import');
     if (state.migration.some(record => record.digest === digest)) {
-      if (state.restoration) { delete state.restoration; save(state); }
+      if (state.restoration) throw new VerbRefusal('Source receipt predates lost state; reobserve the actual facts and update the source observation before completing recovery. Originals and recovery hold preserved');
       return { applied: false, alreadyImported: true, ...preview };
     }
     mergePending(state, records);

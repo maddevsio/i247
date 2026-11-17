@@ -7,6 +7,7 @@ import { importStateRecords } from '../../src/state/state-import.js';
 import { restoreState } from '../../src/state/state-recovery.js';
 import { resolveObligation } from '../../src/state/state-reconciliation.js';
 import { finishSnapshot } from '../../src/state/state-snapshot.js';
+import { reconcileApplication } from '../../src/config/config-application.js';
 
 const area = { name: 'owned', validate: (value: unknown) => value !== null && typeof value === 'object', disposable: () => false };
 
@@ -169,4 +170,28 @@ it('keeps the current explicit OWNER resume and pending facts when restoring a d
   writeFileSync(path, JSON.stringify({ ...state, bindings: false }));
   restoreState(config, `${store.directory}.snapshot`, true);
   expect(store.read()).toMatchObject({ stop: { active: false, source: 'Later explicit OWNER resume' }, pending: [{ id: 'newer' }], recovery: { hold: true } });
+});
+
+it('does not mistake an old import receipt for successful regeneration of subsequently lost bindings', () => {
+  const s = observedRecovery(), binding = { threadId: 'actual', source: 'Actual T3 readback', observedAt: new Date().toISOString(), status: 'registered' };
+  const records = JSON.parse(readFileSync(s.source, 'utf8')); records.bindings = { audience: binding };
+  writeFileSync(s.source, JSON.stringify(records)); importStateRecords(s.config, s.source, true);
+  writeFileSync(s.path, JSON.stringify({ ...s.store.read()!, bindings: false }));
+  expect(() => importStateRecords(s.config, s.source, true)).toThrow('receipt predates lost state');
+  expect(s.store.read()).toMatchObject({ recovery: { hold: true }, bindings: {}, restoration: { source: `import:${s.source}` } });
+  writeFileSync(s.source, JSON.stringify({ ...records, source: 'Reobserved actual T3 thread after recovery' }));
+  importStateRecords(s.config, s.source, true);
+  expect(s.store.read()?.bindings.audience.threadId).toBe('actual');
+  expect(s.store.read()?.restoration).toBeUndefined();
+});
+
+it('restores consumer snapshots with unknown consumption and refuses overlapping snapshot sources', () => {
+  const s = stoppedInstallation(), application = reconcileApplication(s.config);
+  application.pending = []; application.latestConsumedRevision = application.current.revision;
+  s.store.update((state, save) => { state!.application = application; save(state!); });
+  expect(() => restoreState(s.config, s.store.directory)).toThrow('outside and separate');
+  expect(() => restoreState(s.config, s.temp.path)).toThrow('outside and separate');
+  resetState(s.config, 'all', 'destroy:consumer:all');
+  restoreState(s.config, `${s.store.directory}.snapshot`, true);
+  expect(s.store.read()?.application).toMatchObject({ current: application.current, latestConsumedRevision: null });
 });

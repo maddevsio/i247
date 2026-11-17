@@ -2,7 +2,7 @@ import { observeInvocation } from './state-guards.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { stringify } from 'yaml';
+import { parse, stringify } from 'yaml';
 import { readTrackedConfig } from '../config/tracked-config.js';
 import { selectedConfigSource } from '../config/config-source.js';
 import { applyOperational } from '../config/operational-values.js';
@@ -13,6 +13,8 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { coreStore } from '../config/state/core-store.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { safePath, primaryRoot } from '../config/state/state-path.js';
+import { migrateLegacyConfig } from '../config/legacy-config.js';
+import type { FactoryConfig } from '../config/config.js';
 
 const bindingKeys = ['scheduling.threads', 'supervisor.threadId', 'deliveryAuthority.threadId'];
 function pins(config: ReturnType<typeof readTrackedConfig>) {
@@ -66,6 +68,12 @@ function migrationPlan(path: string, choice: string, removeBindings: boolean) {
 }
 type Migration = ReturnType<typeof migrationPlan>;
 
+/** Runtime paths are resolved; desired YAML retains the selected file's portable input paths. */
+function migrationText(plan: Migration) {
+  const raw = migrateLegacyConfig(parse(readFileSync(plan.path, 'utf8'))) as { root: string; capacitySource?: FactoryConfig['capacitySource'] };
+  return stringify({ ...plan.desired, root: raw.root, ...(raw.capacitySource ? { capacitySource: raw.capacitySource } : {}) });
+}
+
 function importCore(plan: Migration) {
   const { store, path, bindingEntries, choice, application, digest } = plan;
   if (!store.read()) throw new VerbRefusal('Initialize/restore installation explicitly before migration; missing STOP, pending actions and bindings remain unknown');
@@ -74,7 +82,7 @@ function importCore(plan: Migration) {
     if (application && !state.application) state.application = application;
     if (application && JSON.stringify(state.application) !== JSON.stringify(application)) throw new VerbRefusal('Existing application receipts differ; preserve both and reconcile explicitly');
     if (choice === 'adopt-runtime-bindings') for (const [key, threadId] of bindingEntries) {
-      const registered = state.bindings[key];
+      const registered = Object.hasOwn(state.bindings, key) ? state.bindings[key] : undefined;
       if (registered && registered.threadId !== threadId) throw new VerbRefusal(`Binding conflict ${key}; reconcile existing state before migration`);
       state.bindings[key] = registered ?? { threadId, source: `explicit migration:${resolve(path)}`, observedAt: new Date().toISOString(), status: 'registered' };
     }
@@ -123,7 +131,7 @@ export function migrateInstallation(path: string, apply: boolean, choice: string
     verifyBindings(plan);
     if (!existsSync(plan.backup)) writeFileSync(plan.backup, readFileSync(path), { flag: 'wx', mode: 0o600 });
     delete plan.desired.operational;
-    writeFileSync(temporary, stringify(plan.desired), { flag: 'wx', mode: 0o600 });
+    writeFileSync(temporary, migrationText(plan), { flag: 'wx', mode: 0o600 });
     readTrackedConfig(temporary);
     renameSync(temporary, path);
     const selected = readTrackedConfig(path);
