@@ -6,7 +6,7 @@ import { configuration, candidateSha as head, previousSha as base, nativeCiEvide
 
 function fixture(strategy: 'head-contains-base' | 'merge-result' = 'head-contains-base') {
   const config = configuration();
-  config.projects.example.githubReadiness!.delivery = { freshness: strategy };
+  config.githubReadiness!.delivery = { freshness: strategy };
   const native = nativeCiEvidence();
   const pull = { state: 'open', head: { sha: head }, base: { ref: 'main', sha: base }, mergeable: true as boolean | null, merge_commit_sha: 'c'.repeat(40) };
   const run = { ...native.run, conclusion: 'cancelled' };
@@ -82,7 +82,7 @@ it.each([false, null])('distinguishes conflict from unknown merge generation (%s
 
 it('uses the configured local gate in failure, missing-run and integration guidance', () => {
   const f = fixture();
-  f.config.projects.example.ci.localCheck = 'quick';
+  f.config.ci.localCheck = 'quick';
   const behind = f.observe();
   expect(ciNext({ ...behind, reason: 'pr_conflicts' }, 'feature', '17').next).toMatch(/dispatch once.*green exact-SHA CI.*task-impl.*narrow independent re-check/);
   expect(ciNext({ ...behind, reason: 'pr_conflicts' }, 'feature', '17')).toMatchObject({ command: 'git fetch origin && git merge origin/main', next: expect.stringContaining('make quick locally') });
@@ -115,7 +115,7 @@ it('detects a head change during ancestry observation and preserves unavailable 
 
 it('uses localCheck in reduced readiness observations and tolerates older evidence', () => {
   const f = fixture();
-  const contract = { ...f.config.projects.example.githubReadiness!, localCheck: 'quick' as const };
+  const contract = { ...f.config.githubReadiness!, localCheck: 'quick' as const };
   f.read.mockReturnValueOnce({ total_count: 0, workflow_runs: [] });
   const observed = ciSnapshot(contract, { sha: head });
   expect(ciNext(observed, 'feature', '17').next).toContain('make quick locally');

@@ -31,7 +31,7 @@ it('preserves existing receipts and evidence while recording task-edit across re
   expect(edit.command!.recovery).toBeUndefined();
   expect(body).toBe(`${execution}\n\n${body.slice(managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.start, managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.end)}\n\n${template}`);
   expect({ ...completed, version: state.version, updatedAt: state.updatedAt, requests: completed.requests.slice(0, -1) }).toEqual(state);
-  expect(projectTaskStatus(s.f.config.projects.example.githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
+  expect(projectTaskStatus(s.f.config.githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
   s.run();
   expect(s.f.issues.get(8)!.body).toBe(body);
   expect(s.output[1]).toContain('task-edit updated #8');
@@ -50,9 +50,10 @@ it('dry runs validate references without writes and print the entire resulting b
 });
 
 
-it('rejects malformed selectors, identities and headers before any write', () => {
+it('rejects malformed selectors, identities and headers before any write', async () => {
+  const { runTaskEdit } = await import('../../src/task/task-edit.js');
   const s = editing();
-  for (const flag of ['config', 'project', 'role', 'session', 'issue']) {
+  for (const flag of ['config', 'role', 'session', 'issue']) {
     const at = s.args.indexOf(`--${flag}`);
     expect(() => s.run([], s.args.filter((_, i) => i !== at && i !== at + 1))).toThrow();
   }
@@ -64,7 +65,8 @@ it('rejects malformed selectors, identities and headers before any write', () =>
     files.writeFileSync(s.input, source);
     expect(() => s.run()).toThrow();
   }
-  delete s.f.config.projects.example.githubReadiness;
+  expect(() => runTaskEdit({ config: s.path, project: 'foreign', role: 'coordinator', session: 'root', issue: '8', 'input-file': s.input, state: 'auto' }, ['task-edit'], () => {})).toThrow('repository');
+  delete s.f.config.githubReadiness;
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('repository');
   expect(s.f.calls.some(call => call.patch)).toBe(false);
@@ -85,7 +87,7 @@ it('refuses corrupt, duplicate and overlapping managed sections', () => {
 it('supports metadata without execution and language fallback', () => {
   const s = editing();
   s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace(execution, '');
-  s.f.config.projects.example.language = 'fr';
+  s.f.config.language = 'fr';
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   s.run(['--dry-run']);
   expect(s.output[0]).toContain(template);
@@ -100,7 +102,7 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   s.f.afterWrite(() => { s.f.issues.get(8)!.body += '\nExternal change'; });
   expect(() => s.run()).toThrow('start readback mismatch');
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(1);
-  s.f.config.projects.example.githubReadiness!.bodyWriter = 'another-writer';
+  s.f.config.githubReadiness!.bodyWriter = 'another-writer';
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run()).toThrow('sole body writer');
   for (const failure of [new Error('Network unavailable'), new GithubRateLimit('GitHub rate limit: 0 left, resets 14:33')]) {

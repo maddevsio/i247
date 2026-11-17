@@ -4,11 +4,11 @@ import { operationalRows } from '../fixtures/conformance/operational.js';
 const reference = [
   'Example: examples/factory.yaml',
   'Key\tType\tDefault\tOperational\tDescription',
-  'projects.*.ci.runners\tinteger\t1\tyes\tRunner count',
-  'projects.*.context\tobject\t{}\tno\tContext',
-  'projects.*.providers.*.spend\tboolean\tfalse\tyes\tSpend',
-  'projects.*.windows\tarray\t—\tyes\tWhole array',
-  'projects.*.windows[].threshold\tinteger\t1\tyes\tNested array field',
+  'ci.runners\tinteger\t1\tyes\tRunner count',
+  'context\tobject\t{}\tno\tContext',
+  'providers.*.spend\tboolean\tfalse\tyes\tSpend',
+  'windows\tarray\t—\tyes\tWhole array',
+  'windows[].threshold\tinteger\t1\tyes\tNested array field',
 ].join('\n');
 
 it('uses defaults, configured dictionary members, whole arrays and recorded override sources', () => {
@@ -16,16 +16,16 @@ it('uses defaults, configured dictionary members, whole arrays and recorded over
     { key: 'ci.runners', value: 2, source: 'github-variables' },
   ])).toEqual([
     { key: 'ci.runners', value: 2, source: 'github-variables' },
-    { key: 'providers.claude.spend', value: false, source: 'tracked' },
-    { key: 'windows', value: [{ threshold: 2 }], source: 'tracked' },
+    { key: 'providers.claude.spend', value: false, source: 'desired-config' },
+    { key: 'windows', value: [{ threshold: 2 }], source: 'desired-config' },
   ]);
 });
 
 it('discovers a newly declared optional operational key from the reference', () => {
-  const evolved = `${reference}\nprojects.*.newKey\tstring\t—\tyes\tOptional new key`;
+  const evolved = `${reference}\nnewKey\tstring\t—\tyes\tOptional new key`;
   const fixture = { newKey: 'added' };
   expect(operationalRows(evolved, fixture)).toEqual([
-    ...operationalRows(reference, fixture), { key: 'newKey', value: 'added', source: 'tracked' },
+    ...operationalRows(reference, fixture), { key: 'newKey', value: 'added', source: 'desired-config' },
   ]);
   expect(operationalRows(evolved, {})).toEqual(operationalRows(reference, {}));
 });

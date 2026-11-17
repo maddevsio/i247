@@ -50,7 +50,7 @@ it('requires an explicit permitted purpose for a multi-purpose decide call', () 
 it('allows projects to require separate agents for different purposes', () => {
   const settings = auditorFixture();
   settings.allowSharedDecisionAgent = false;
-  expect(parseConfig(verbState.f.config).projects.example.githubReadiness!.allowSharedDecisionAgent).toBe(false);
+  expect(parseConfig(verbState.f.config).githubReadiness!.allowSharedDecisionAgent).toBe(false);
   run('task-assign', { targetRole: 'auditor', targetSession: 'auditor', purpose: 'review' }, data.actors.coordinator);
   decision('review', 'approve');
   expect(() => run('task-assign', { targetRole: 'auditor', targetSession: 'second', purpose: 'unknown' }, data.actors.coordinator)).toThrow('Assignment purpose');

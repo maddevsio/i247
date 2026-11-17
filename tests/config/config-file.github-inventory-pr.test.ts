@@ -8,7 +8,7 @@ import { runCli } from '../../src/cli/cli.js';
 it('binds exact-head PR observation, publication and compatibility gates to native CI reads', () => {
   const f = verbState.f;
   f.ciSpy.mockRestore();
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
   const evidence = data.nativeCiEvidence();
   vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
     const endpoint = String(args!.filter(value => value !== '--include').at(-1));

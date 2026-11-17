@@ -1,138 +1,142 @@
-# Operational configuration
+# Desired configuration and installation state
 
-The live default is `i247.yaml`. Roles, models, workflows, gate thresholds
-and the store driver remain reviewed code. The illustrative `examples/factory.yaml`
-documents a new installation. `i247 config reference` renders the current schema
-without loading live configuration or the operational store.
+One configuration describes one project. Project settings sit beside `roles`,
+`profiles` and `topology`; `id` is its identity. `--config` selects an installation.
+The temporary `--project` option asserts `id` and refuses a mismatch. It does not
+select a dictionary entry. A legacy single-entry `projects` mapping can be read
+for migration; multiple entries require separate configurations and stores.
 
-Role IDs are configurable. Operational writes require `github.update` and
-`config.operational`. Task creation, editing, leaving backlog, findings and triage
-require `task.create`, `task.edit`, `task.backlog`, `finding.write` and `task.triage`
-respectively, alongside the existing write permission. `supervision.read` selects
-supervisor briefing sections; the coordinator comes from `topology.coordinator`.
-The tracked examples grant the same authority as the i247 installation.
-
-Each project may select `operational: { driver: github-variables }` or
-`operational: { driver: file, path: ../.state/example.local.yaml }`.
-Paths resolve relative to the config file. File stores must be outside the project
-or in its ignored `.state/` directory. The overlay is a YAML mapping from dotted
-keys to values. Writes use a private temporary file and atomic rename.
-GitHub stores use one Actions repository variable per key, prefixed `I247_`:
-uppercase the full project-relative dotted key and replace punctuation with `_`.
-For example `ci.runners` becomes `I247_CI_RUNNERS`, and
-`capacity.throttle.providers.codex.spendCredits` becomes
-`I247_CAPACITY_THROTTLE_PROVIDERS_CODEX_SPENDCREDITS`.
-Values are JSON (also readable as YAML). Unrelated repository variables are ignored;
-unknown `I247_` variables and invalid values refuse rather than falling back.
-GitHub variable reads use the shared metered transport with pagination.
-Read/write permissions for Actions repository variables are required.
-
-Operational keys include `capacity.github.reserve` and `capacity.github.graphqlReserve`,
-plus configured `tasks.maxActive` and
-`supervision.featureFreeze` owner policy for the supervisor briefing, plus configured `supervisor.threadId` and
-`deliveryAuthority.threadId` routing addresses, configured `scheduling.command` host argv, `ci.runners`, `ci.precedence`,
-`delivery.strategy`, `delivery.batch.max`, each configured provider's
-`capacity.throttle.providers.<provider>.spendCredits` and `.windows`, plus
-`capacity.throttle.github.core.thresholds` and `.graphql.thresholds` where
-configured. Window arrays include minute selectors and entry/recovery thresholds;
-threshold rows include the narrow strategy's positive `maxImplementers` cap.
-Arrays replace as a unit so cross-field constraints remain enforceable. Only
-already configured provider/bucket keys are eligible. These values tune routing and running
-capacity; verification limits and delivery gates remain structural.
+Desired policies, limits, models and roles belong in YAML. Actual thread bindings,
+configuration consumption, STOP, pending obligations and bounded handovers belong
+in the installation's private `state.json`. Routing does not grant role authority.
 
 ```sh
-i247 config show --project i247 --format json
-i247 config set --project i247 --role coordinator --session "$T3CODE_THREAD_ID" \
+i247 config show --config i247.yaml --format json
+i247 config set --config i247.yaml --project i247 --role coordinator --session "$T3CODE_THREAD_ID" \
   --key ci.runners --value 2
+i247 config status --config i247.yaml --project i247 --format json
+i247 config apply --config i247.yaml --project i247 --role coordinator --session "$T3CODE_THREAD_ID"
 ```
 
-`config show` also reports the resolved `delivery.strategy` and its effective
-per-candidate CI cap. Both `delivery.strategy` and `delivery.batch.max` are
-operational keys: `serial` sends one decided PR per candidate CI, `batch` honors
-`delivery.batch.max`, and an omitted strategy keeps the legacy max-based behavior.
-Freshness, the sole-delivery guard, identity/review gates and evidence protocol
-remain structural; a composition switch needs no PR or delivery cycle.
+`set` validates and atomically edits desired YAML. `unset` removes the desired
+field, allowing its schema default; it accepts no value. These writes require the
+trusted configured operational-writer capability and released runtime. A running
+invocation or delivery candidate keeps its captured configuration. Finite state
+budgets follow the next invocation; the directory path requires explicit stopped
+relocation. An unavailable core leaves consumption unknown and does not prevent
+an authorized desired configuration repair.
 
-Remove an override and restore the tracked value with the same authority:
+`apply` reconciles supported desired settings. Status distinguishes a desired
+revision from each consumer's accepted revision, pending adoption and unknown
+observations. CLI changes take effect on the next invocation. A running scheduler
+captures configuration at startup; changed scheduling settings need its existing
+owner to stop at a safe boundary and restart. Roles, profiles and topology require
+session-owner reconciliation/replacement. No process or session restarts automatically.
+An announcement is not consumption. Delivery-queue consumption is recorded only
+at the real queue boundary; unavailable evidence stays unknown.
+
+## Managed directory
+
+`state.directory` defaults to `.i247` under the primary checkout root. Linked Git
+worktrees share it; independent clones remain separate installations. Relative
+custom paths use the primary root; absolute external paths are supported. An
+in-repository directory and its recovery snapshot/originals siblings must be ignored. State files use private permissions,
+symlink components are refused, and serialized atomic writes preserve originals
+when validation or recovery fails. Configuration revisions and small core records
+share one versioned `state.json`; entity owners can use owned subdirectories.
 
 ```sh
-i247 config unset --project i247 --role coordinator --session "$T3CODE_THREAD_ID" \
-  --key ci.precedence
+i247 state status --config i247.yaml --format json
+i247 state check --config i247.yaml --format json
+i247 state clean --config i247.yaml
+i247 state reset --config i247.yaml --key all
 ```
 
-`unset` deletes the selected repository variable or removes only that key from the
-file mapping. An absent override is a no-op; structural keys are refused even
-when absent. It accepts no `--value`. The result and subsequent `show` report the
-tracked value with source `tracked`, while other overrides remain in effect.
-Validation, released-writer checks and explicit retry rules apply to both writes.
+Checks report schema/type errors, unknown paths, file counts and total/per-area
+bytes against finite configured budgets. Unknown files are reported and preserved.
+Clean previews eligible expired/disposable owned records; `--apply` explicitly
+performs only that selection. Pending actions, unresolved records and unknown
+files are retained. Entity owners supply schema and expiry decisions to the same
+managed-directory implementation.
 
-Use JSON/YAML spelling for `--value`, including `true` and `false`. `show` lists
-values and `tracked`, `file` or `github-variables` sources. A successful set affects
-the next capacity/admission invocation without setup, reference regeneration or a
-commit. Failed validation leaves the store unchanged. A failed GitHub write may
-have reached the server: inspect `config show`, then explicitly retry the same
-command. There is no claim of exactly-once external execution. Concurrent operators
-must serialize changes to the same store; a file update replaces the mapping
-observed by that invocation. No change history or audit issue is kept, by owner
-decision in #349.
+Reset previews the selected scope (`all`, `bindings` or `handovers`), local-only
+losses, pending obligations and the snapshot path. Applying requires `--apply`
+and `--value destroy:<id>:<selection>`, verified stopped registered guards and no
+pending external obligations. Missing guard evidence is unknown and refuses reset.
+Actual CLI writers and foreground schedule execution register their own process
+PIDs in an existing core store; this creates no background process and never
+initializes missing state. A new writer/guard invalidates an older reconciliation.
+Replacing a named guard refuses while its previous process is active or unknown.
+The complete original is retained outside the active directory in one bounded
+`.snapshot` directory. Preserve/export that snapshot before another destructive
+selection. Interrupted reset records its phase in the core and blocks normal
+writers until the same operation resumes. Full reset leaves an uninitialized
+baseline, clears local import/completion history and preserves STOP. Explicit source imports can rebuild that fresh baseline; initialization keeps new work held until OWNER resume. It never cancels CI, deletes external tasks, restarts
+threads or declares outstanding obligations fulfilled.
 
-Inspect the schema without reading installation files or stores:
+Missing or corrupt state does not reconstruct local-only records. Explicit
+initialization requires `--value acknowledge-unknown:<id>`; prefer restoring a
+snapshot or importing explicitly observed sources. Restore validates a complete bounded snapshot manifest and every file digest,
+then restores its owned records under a resumable core journal. It preserves
+corrupt originals and orphaned atomic-write files outside the active directory
+in one private bounded `.recovery-original` directory; preserve/export it before
+another recovery. An orphaned atomic write blocks normal operations because its
+STOP/pending changes are unknown. Preview with `state restore --value <snapshot>`;
+apply additionally requires `--apply`. Restore requires observed stopped guards
+from the current installation. Historical snapshot PIDs cannot provide that evidence.
+If the active inventory is missing or corrupt, supply `--text <guard-observation.json>`:
+the bounded JSON input contains `schemaVersion: 1`, `project`, the preview's
+`installation` UUID, `complete: true`, `source`, `observedAt`, and `guards` mapping
+each observed writer name to its `pid`, `source` and `observedAt`. The operator
+must observe the complete current inventory; every PID is probed again before
+recovery. Missing, live or inaccessible process evidence refuses recovery.
+Valid current STOP, pending obligations and role/session facts survive damage to
+other sections. Known foreign identity refuses recovery, and valid current OWNER
+resume takes precedence over historical snapshot STOP. If no snapshot
+survives, an explicit observed-record JSON import may set `acknowledgeUnknown: true`
+and supply its observed `guards` inventory. Corrupt originals are retained before
+regeneration; absent/live guards refuse recovery. Imported source facts merge
+without silently removing STOP or pending obligations. This cannot reconstruct
+records absent from the supplied sources. A surviving receipt from before data
+loss requires reobserved source facts before its recovery journal can complete.
+Restored runtime bindings become
+stale and consumption claims require fresh evidence. Historical GitHub findings
+are never automatically resurrected.
 
-```sh
-i247 config reference
-i247 config reference --format md
-```
+## Existing installations
 
-Markdown prints the reference table. Wildcards name dictionary members; `[]` names
-array items. Operational flags reflect schema metadata; array policies are
-replaced as whole values by `config set`.
-The [commented example](../examples/factory.yaml) and [schema](../src/config/config.ts)
-remain the owning sources.
+Legacy operational overlays remain a compatibility input until explicit migration.
+`config set/unset` refuses them so a new desired value cannot be silently shadowed.
+Migration previews inventory existing values, bindings and application receipts.
+`state migrate --key preserve-pins` retains deliberate configuration pins;
+`--key adopt-runtime-bindings` explicitly registers the exact IDs and verifies
+readback before removing pins from desired YAML. Other installations must choose
+rather than assume that old IDs were accidental. Obsolete binding-variable removal
+requires the separate explicit `--value remove-legacy-bindings` choice and verified
+readback. Keep the original configuration snapshot until cutover is accepted.
 
-## Delivery revision reports
+A runtime binding records source/time and remains a routing observation. Deliberate
+config pins take precedence, and mismatch/provenance are visible. Missing or stale
+bindings require observation and explicit `state bind`; no thread is created.
+Handover records keep the latest checkpoint for each role/session, refuse capacity
+overflow, and preserve STOP/obligations until explicitly reconciled.
 
-`i247 config apply --project example --config /selected/i247.yaml --role <configured-coordinator> --session <actual-thread>`
-validates the existing effective configuration and reports the first supported
-slice, `delivery.strategy`. It uses the existing loader and file/GitHub stores;
-`config set`/`unset` and direct edits still affect the next invocation without apply.
-Apply is reporting and notification, not an activation gate. Existing actions
-keep their invocation snapshot and candidate identity.
+Changing the directory is a stopped migration: preview `state relocate --value
+<target>`, then use `--apply --text move:<id>` after verifying guard admission.
+Repeat the same source/target after interruption; never initialize an empty store
+to replace a relocated installation. The original directory remains a recoverable
+bounded snapshot. Reconciliation records source-backed observed resolution or
+an accepted handoff for a selected pending obligation with `state reconcile
+--key <id> --value observed-resolved|handed-off --text <evidence>`. It does not
+perform that external action. Before destructive maintenance, the operator must
+also declare `--value external-obligations-reconciled --text <evidence>` after
+observing every registered guard stopped. Initialization and restore hold new
+work until explicit `state resume --value owner-resume:<id> --text <OWNER instruction>`;
+this records permission and starts no process or session. Live migration, variable removal and process boundaries belong
+to the installation owner after verified delivery.
 
-JSON, human output and queued announcements derive from one safe report:
-old effective -> new desired, observed baseline revision (or unknown), ready for
-next invocation versus actually consumed, restart facts and a minimal next-action
-hint. `mode`/`batchMax` describe actual queue composition, including serial
-head-contains-base behavior. The existing delivery-batching rule is included;
-refresh that rule before the next queue action, not every rule or a full briefing.
-No arbitrary config, executable argv or secret values enter this projection.
-The first old effective is unknown until a real queue selection supplies evidence.
-Repeated apply cannot turn an unconsumed desired revision into an observed baseline.
-
-The configured topology coordinator and selected `scheduling.threads` mapping
-supply the recipient; existing `scheduling.command` queues into that existing
-session. Pending or uncertain delivery persists and retries on the same apply.
-Missing mapping remains pending: configure the existing session then retry apply.
-A successful send means queued, not read or consumed; uncertain sends can duplicate
-and carry the same revision. Unchanged apply does not resend confirmed recipients.
-Relevant coordinator turn/briefing context restates the revision to repair a missed
-announcement. New routing supersedes stale pending recipients. No agent is launched,
-STEERed, interrupted or restarted automatically; manual STEER remains available.
-
-Private `.state/config-application/<selected-config-and-project-key>.json` contains
-only the current safe revision/projection (including the observed baseline and
-configured recipient), pending deliveries and latest queue-consumed revision.
-There is no action/candidate history, metrics collector or alternate config store.
-Actual queue context adoption records consumption of its exact invocation snapshot;
-its result exposes the adopted revision and strategy. Recording failure reports
-unavailable evidence without blocking existing queue execution. Apply/briefing/send
-alone cannot acknowledge consumption. Remote/uninstrumented consumers remain unknown.
-
-`config apply --key scheduling.command` is diagnostic only: a foreground schedule
-loop captures configuration once, so an existing running loop would require a
-manual graceful stop/relaunch by its process owner. Old effective remains unknown
-without evidence; desired argv is redacted and status stays pending/restart-required.
-This command performs no process observation, scheduler instrumentation, config
-mutation or restart. Other settings have unknown application semantics in this
-slice; no all-configuration applied claim is made. Invalid configuration preserves
-application evidence and emits no change announcement. Live strategy trials and
-natural post-delivery acceptance require their separately authorized action.
+The inventory distinguishes the managed core from remaining delivery/publication,
+throttling and schedule stores, disposable build/cache outputs, and external
+canonical task/PR/check data. The following entity migration moves findings,
+observations and historical handovers; this foundation does not claim those
+stores or external task truth have already moved.

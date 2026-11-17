@@ -1,3 +1,4 @@
+import { assertProject } from '../config/project-identity.js';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from '../config/config-file.js';
 import * as catalog from './adr-catalog.js';
@@ -12,9 +13,9 @@ export function runAdrCli(context: CliContext) {
   const [, command, ...ids] = positionals;
   if (!values.config) throw new Error('adr requires configured project and arguments');
   const config = loadConfig(values.config);
-  if (!Object.hasOwn(config.projects, values.project!)) throw new Error('Unknown project');
-  const root = projectAdrRoot(config.projects[values.project!]);
-  const result = execute(root, command, ids, values, config.projects[values.project!].root);
+  assertProject(config, values.project!);
+  const root = projectAdrRoot(config);
+  const result = execute(root, command, ids, values, config.root);
   output(result, () => {
     if (Array.isArray(result)) return listText(result);
     return typeof result === 'string' ? result : facts({ result }).join('\n') + '\n';

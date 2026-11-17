@@ -100,8 +100,8 @@ test.it.each([
   usage.seven_day = { utilization: 99, resets_at: boundary.reset };
   boundary.nativeState.httpReply.body = JSON.stringify(usage);
   const weekly = fixture.resetConfig('claude');
-  weekly.projects.example.capacity.throttle!.providers.claude!.windows[0].windowMinutes = 10080;
-  const result = await import('../../src/capacity/capacity-reset.js').then(owner => owner.consumeCapacityReset(weekly, fixture.resetCoordinator, 'example', 'claude'));
+  weekly.capacity.throttle!.providers.claude!.windows[0].windowMinutes = 10080;
+  const result = await import('../../src/capacity/capacity-reset.js').then(owner => owner.consumeCapacityReset(weekly, fixture.resetCoordinator, 'claude'));
   test.expect(result).toMatchObject({ fallback: 'narrow' }); test.expect(sent).toEqual([]);
 });
 

@@ -288,7 +288,7 @@ that commit and observe a completed push before repeating an external operation.
 Changed PR heads, forks, drafts, invalid plans and nonempty remerge diffs fail closed.
 The default branch is observed anew for each item, since every delivery can advance it.
 
-`projects.<id>.delivery.queue` also configures `stateDirectory` (relative to
+`delivery.queue` also configures `stateDirectory` (relative to
 project root), `gitTimeoutMs`, `commitAuthorName` and `commitAuthorEmail`.
 Their defaults are [generated from code](configuration.md#generated-schema-defaults). Keep the state directory across restarts and do not
 commit its files. Git credentials and the working tree stay outside the plans.
@@ -308,7 +308,7 @@ to dispatch again. Reconcile manually with the CI operator if discovery times ou
 
 Queue waits use `ciPollIntervalMs` and `ciWaitTimeoutMs`
 (see [schema defaults](configuration.md#generated-schema-defaults))
-under `projects.<id>.delivery.queue`. The existing `gitTimeoutMs` also bounds the
+under `delivery.queue`. The existing `gitTimeoutMs` also bounds the
 workflow dispatch process. Each subsequent CI observation waits the configured
 interval; polling pins the discovered run and never dispatches. Failed, stale,
 unavailable or timed-out CI is listed with the owner and exact next command while

@@ -15,14 +15,14 @@ let problem: string;
 let repository: string;
 let draft: boolean;
 let observeCount: number;
-let settings: ReturnType<typeof configuration>['projects'][string]['delivery']['queue'];
+let settings: ReturnType<typeof configuration>['delivery']['queue'];
 const run = (requestedBase = base) => prepareQueueMerge({ root: temp.path, repository: 'maddevsio/i247', pr: 17, head: original, base: requestedBase, ref: 'feature', owner: 'implementer-8' }, settings);
 const plans = () => fs.readdirSync(temp.path + '/.state/delivery-queue').filter(name => name.endsWith('.json'));
 const gitCalls = (operation: string) => vi.mocked(execFileSync).mock.calls.filter(call => call[0] === 'git' && call[1]?.[0] === operation);
 beforeEach(() => {
   vi.mocked(fs.linkSync).mockImplementation(actualFs.linkSync);
   temp = temporaryDirectory('queue-merge-'); remote = original; problem = ''; repository = 'maddevsio/i247'; draft = false; observeCount = 0;
-  settings = configuration().projects.example.delivery.queue;
+  settings = configuration().delivery.queue;
   vi.mocked(execFileSync).mockReset().mockImplementation((command, args) => {
     if (command === 'gh') {
       observeCount++;

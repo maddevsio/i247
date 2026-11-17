@@ -7,10 +7,11 @@ import { candidateBuckets } from './candidate-buckets.js';
 type Candidate = NonNullable<FactoryConfig['roles'][string]['candidates']>[number];
 
 /** Only fresh, complete quota observations establish eligibility; reset alone is not capacity. */
-export function selectCandidate(config: FactoryConfig, projectId: string, role: string, snapshot: CapacitySnapshot | undefined, now: number, restrictions?: ThrottleReason[]) {
+export function selectCandidate(config: FactoryConfig, role: string, snapshot: CapacitySnapshot | undefined, now: number, restrictions?: ThrottleReason[]) {
+
   const candidates = config.roles[role]?.candidates;
   if (!candidates) return undefined;
-  const project = config.projects[projectId];
+  const project = config;
   const policy = project.capacity.throttle;
   const buckets = policy && snapshot ? candidateBuckets(policy, snapshot, project.policy.capacityFreshMs, now) : [];
   const effective = restrictions ?? evaluateThrottle(buckets, [], now).reasons;

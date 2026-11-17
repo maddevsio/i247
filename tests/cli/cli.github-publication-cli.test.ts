@@ -12,7 +12,7 @@ import { taskUrl } from '../fixtures/github-fixture.js';
 
 
 it('delivers through mandatory current-table gate, with exact candidate and explicit configured scope', () => {
-  githubCliState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes[0].source = 'ci';
+  githubCliState.f.config.githubReadiness!.taskDefaults!.outcomes[0].source = 'ci';
   const configPath = join(githubCliState.dir, 'factory.yaml'); fs.writeFileSync(configPath, stringify(githubCliState.f.config));
   const args = ['--config', configPath, '--project', 'example', '--pr', '17', '--issue', '8', '--format', 'json'];
   const output: string[] = [];
@@ -32,7 +32,7 @@ it('supports guarded prose input through the publisher CLI and rejects incomplet
   const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--project', 'example', '--pr', '17', '--issue', '8', '--format', 'json'];
   const write = vi.fn<(value: string) => void>();
   const prose = join(githubCliState.dir, 'prose.md'); fs.writeFileSync(prose, 'Concise owner/stop/next. Evidence: '+taskUrl());
-  const hash = prStatus(readinessForIssue(githubCliState.f.config.projects.example.githubReadiness!, 8), observePr(readinessForIssue(githubCliState.f.config.projects.example.githubReadiness!, 8), 17)).bodyHash;
+  const hash = prStatus(readinessForIssue(githubCliState.f.config.githubReadiness!, 8), observePr(readinessForIssue(githubCliState.f.config.githubReadiness!, 8), 17)).bodyHash;
   expect(() => cli.runCli(['--format', 'json', ...args, '--prose-file', prose, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('both');
   expect(() => cli.runCli(['--format', 'json', ...args, '--expected-body-hash', hash, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('both');
   expect(() => cli.runCli(['--format', 'json', ...args, '--prose-file', prose, '--expected-body-hash', 'bad', '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('SHA-256');

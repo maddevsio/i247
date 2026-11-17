@@ -18,7 +18,7 @@ function candidate(short = false) {
   settings.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Merge CI', source: 'ci', next: 'Run merge CI', requiredForDelivery: true });
   assign(); review(); assign('acceptor'); decide(); assign('business'); decide('business');
   f.pull.draft = false;
-  f.config.projects.example.delivery = { ...f.config.projects.example.delivery, freshness: 'merge-result' };
+  f.config.delivery = { ...f.config.delivery, freshness: 'merge-result' };
   settings.delivery = { freshness: 'merge-result' };
   const merge = 'c'.repeat(40), actual = 'e'.repeat(40), base = data.previousSha;
   f.pull.base.sha = base;
@@ -150,7 +150,7 @@ it.each(['result', 'decision', 'requirements'])('does not bypass required %s evi
 
 it('preserves optional criteria while recovering required evidence for an already-merged PR', () => {
   const c = candidate();
-  c.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'OPTIONAL', meaning: 'Optional report', source: 'result', next: 'Optional', requiredForDelivery: false });
+  c.f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'OPTIONAL', meaning: 'Optional report', source: 'result', next: 'Optional', requiredForDelivery: false });
   Object.assign(c.f.pull, { merged: true, state: 'closed' });
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
@@ -195,11 +195,11 @@ it('direct deliver obtains and waits for current-base CI only for its candidate,
   });
   const waiting = deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 });
   expect(queued).toHaveBeenCalledExactlyOnceWith(c.f.config, 'example', 17, c.head, c.f.pull.head.ref);
-  expect(localDeliveries(c.f.config.projects.example)).toMatchObject([{ pr: 17, head: c.head }]);
+  expect(localDeliveries(c.f.config)).toMatchObject([{ pr: 17, head: c.head }]);
   expect(mergeCalls()).toHaveLength(0);
   finish();
   expect(await waiting).toMatchObject({ merged: true, closed: true, head: c.head });
-  expect(localDeliveries(c.f.config.projects.example)).toEqual([]);
+  expect(localDeliveries(c.f.config)).toEqual([]);
   expect(c.f.state().progress).toEqual(c.before.progress);
   expect(c.f.state().decisions).toEqual(c.before.decisions);
   expect(mergeCalls()).toHaveLength(1);
@@ -222,10 +222,10 @@ it('direct deliver refuses missing decisions and foreign identity before request
 it('publishes direct delivery JSON after waiting and preserves head-policy delivery', async () => {
   const c = candidate();
   const queue = vi.spyOn(ci, 'queueCi').mockResolvedValue(ciSnapshot(c.f.config, { project: 'example', sha: c.head, pr: '17' }));
-  c.f.config.projects.example.delivery = { ...c.f.config.projects.example.delivery, freshness: 'merge-result' };
+  c.f.config.delivery = { ...c.f.config.delivery, freshness: 'merge-result' };
   expect(await cliJson(c, 'deliver', ['--role', 'coordinator', '--session', 'director', '--pr', '17'])).toMatchObject({ merged: true, closed: true, head: c.head });
   expect(queue).toHaveBeenCalledTimes(1);
-  c.f.config.projects.example.githubReadiness!.delivery = { freshness: 'head-contains-base' };
+  c.f.config.githubReadiness!.delivery = { freshness: 'head-contains-base' };
   expect(await deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 })).toMatchObject({ merged: true, closed: true });
   expect(queue).toHaveBeenCalledTimes(1);
 });
@@ -244,7 +244,7 @@ it('direct deliver rejects draft candidates and failed CI without merging', asyn
   delete (c.f.pull.head as { ref?: string }).ref;
   await expect(deliverWithCi(c.f.config, data.actors.coordinator, input)).rejects.toThrow('ci-status');
   expect(queue).toHaveBeenCalledTimes(1);
-  expect(localDeliveries(c.f.config.projects.example)).toEqual([]);
+  expect(localDeliveries(c.f.config)).toEqual([]);
   expect(mergeCalls()).toHaveLength(0);
 });
 

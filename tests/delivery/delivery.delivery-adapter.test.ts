@@ -21,7 +21,7 @@ function fixture() {
     labels: () => { calls.push('labels'); return null; },
     dependents: () => { calls.push('dependents'); return { promoted: [9], deferred: [], discoveryError: null }; },
   };
-  const settings = readinessForIssue(configuration().projects.example.githubReadiness!, 8);
+  const settings = readinessForIssue(configuration().githubReadiness!, 8);
   return { forge, calls, pull, run: () => deliverCandidate(settings, 17, undefined, forge) };
 }
 

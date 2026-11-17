@@ -5,12 +5,12 @@ export function operationalRows(reference: string, project: Record<string, unkno
   const rows: Row[] = [];
   for (const line of reference.split('\n')) {
     const [path, , fallback, operational] = line.split('\t');
-    if (!path.startsWith('projects.*.') || operational !== 'yes' || path.includes('[]')) continue;
-    const parts = path.slice('projects.*.'.length).split('.');
+    if (operational !== 'yes' || path.includes('[]')) continue;
+    const parts = path.split('.');
     const visit = (value: unknown, index: number, keys: string[]) => {
       if (index === parts.length) {
         const effective = value === undefined && fallback !== '—' ? JSON.parse(fallback) : value;
-        if (effective !== undefined) rows.push({ key: keys.join('.'), value: effective, source: 'tracked' });
+        if (effective !== undefined) rows.push({ key: keys.join('.'), value: effective, source: 'desired-config' });
         return;
       }
       const object = value as Record<string, unknown> | undefined;

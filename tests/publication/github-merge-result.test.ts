@@ -29,17 +29,17 @@ it('publishes only a dedicated immutable ref, observes uncertain outcomes and re
   const config = configuration();
   expect(githubMergeArtifacts(repository)).toEqual([]);
   artifacts = [{ ref: 'refs/i247/merge-result/pr-99/bbbbbbbbbbbb/aaaaaaaaaaaa', object: { sha: pair.base } }];
-  expect(publishGithubMerge(config, 'example', pair)).toBe(merge);
+  expect(publishGithubMerge(config, pair)).toBe(merge);
   expect(processBoundary.githubExec).toHaveBeenCalledWith('git', expect.arrayContaining([`--force-with-lease=${ref}:`, `${merge}:${ref}`]), expect.any(Object));
-  publishGithubMerge(config, 'example', pair);
+  publishGithubMerge(config, pair);
   expect(processBoundary.githubExec).toHaveBeenCalledTimes(1);
   artifacts[0].object.sha = pair.head;
-  expect(() => publishGithubMerge(config, 'example', pair)).toThrow('collision');
+  expect(() => publishGithubMerge(config, pair)).toThrow('collision');
   artifacts = [];
   vi.mocked(processBoundary.githubExec).mockImplementation(() => { throw new Error('uncertain write'); });
-  expect(() => publishGithubMerge(config, 'example', pair)).toThrow('uncertain write');
+  expect(() => publishGithubMerge(config, pair)).toThrow('uncertain write');
   vi.mocked(processBoundary.githubExec).mockReturnValue('');
-  expect(() => publishGithubMerge(config, 'example', pair)).toThrow('readback uncertain');
+  expect(() => publishGithubMerge(config, pair)).toThrow('readback uncertain');
 });
 it('retains active pairs, deletes obsolete/closed artifacts with exact leases and refuses unknown names', () => {
   artifacts = [{ ref, object: { sha: merge } }];

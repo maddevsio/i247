@@ -56,7 +56,7 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
   }
   expect(scenario.collect).not.toHaveBeenCalled();
   scenario.collect.mockClear();
-  delete config.projects.example.capacity.throttle; writeFileSync(path, JSON.stringify(config));
+  delete config.capacity.throttle; writeFileSync(path, JSON.stringify(config));
   expect(runCli(['board', '--config', path, '--project', 'example'], vi.fn())).toBeUndefined();
   expect(scenario.collect).not.toHaveBeenCalled();
 });

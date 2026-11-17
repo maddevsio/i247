@@ -51,7 +51,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
 }
 
 function observeMutation(config: FactoryConfig, actor: Actor, input: Update | Decision, observations?: PublicationObservations) {
-  const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
+  const project = (config.id === input.projectId) ? config : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
   const settings = readinessForIssue({ ...project.githubReadiness, workflow: readWorkflow(config, project), root: project.root, policy: project.policy, sinking: project.tasks.stall }, input.issue);
   if (input.action === 'record') decisionNotes.validateNotesLength(input.reason, project.policy.decisionNotesCharacters);

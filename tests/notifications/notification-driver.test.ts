@@ -43,24 +43,24 @@ it('refuses missing credentials and sanitizes HTTP, API, JSON and transport fail
 it('routes owner digests and act-now alerts to selected fixture channels once per pass', async () => {
   const { config, directory, set } = scheduleFixture('changed');
   const send = vi.fn();
-  config.projects.example.notifications = notificationsSchema.parse({ channels: {
+  config.notifications = notificationsSchema.parse({ channels: {
     digest: { driver: 'telegram', chatIdEnv: 'DIGEST_CHAT', tokenEnv: 'DIGEST_REF', events: ['schedule-digest'] },
     alert: { driver: 'telegram', chatIdEnv: 'ALERT_CHAT', tokenEnv: 'ALERT_REF', events: ['sensor-alert', 'schedule-digest'] },
     manual: { driver: 'telegram', chatIdEnv: 'MANUAL_CHAT', tokenEnv: 'MANUAL_REF', events: ['message'] },
   } });
-  config.projects.example.scheduling!.schedules.quota.audience = ['owner'];
+  config.scheduling!.schedules.quota.audience = ['owner'];
   const factory = vi.fn(channel => ({ send: (row: typeof message) => { send(channel.chatIdEnv, row); } }));
   try {
-    await runSchedules(config, 'example', false, { now: () => 0, driver: notificationDriver(config, 'example', ['schedule-digest'], factory) });
+    await runSchedules(config, 'example', false, { now: () => 0, driver: notificationDriver(config, ['schedule-digest'], factory) });
     expect(send.mock.calls.map(([target]) => target)).toEqual(['DIGEST_CHAT', 'ALERT_CHAT']);
     set(5);
-    await runSchedules(config, 'example', false, { now: () => 10000, driver: notificationDriver(config, 'example', ['schedule-digest', 'sensor-alert'], factory) });
+    await runSchedules(config, 'example', false, { now: () => 10000, driver: notificationDriver(config, ['schedule-digest', 'sensor-alert'], factory) });
     expect(send.mock.calls[2][1].message).toContain('act-now=yes');
     expect(send).toHaveBeenCalledTimes(4);
-    await notificationDriver(config, 'example', ['message'], factory).send(message);
+    await notificationDriver(config, ['message'], factory).send(message);
     expect(send.mock.calls.at(-1)![0]).toBe('MANUAL_CHAT');
-    delete config.projects.example.notifications;
-    await notificationDriver(config, 'example', ['message'], factory).send(message);
+    delete config.notifications;
+    await notificationDriver(config, ['message'], factory).send(message);
     expect(send).toHaveBeenCalledTimes(5);
   } finally { directory.remove(); }
 });
@@ -70,10 +70,10 @@ it('uses the project language when no human reply language is configured', async
   const http = vi.fn<typeof fetch>().mockImplementation(async () => new Response('{"ok":true}'));
   vi.stubGlobal('fetch', http);
   vi.stubEnv('BOT_REF', 'fixture'); vi.stubEnv('CHAT_REF', 'fixture');
-  config.projects.example.notifications = notificationsSchema.parse({ channels: {
+  config.notifications = notificationsSchema.parse({ channels: {
     fixture: { driver: 'telegram', tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', format: 'human', events: ['schedule-digest'] },
   } });
-  config.projects.example.scheduling!.schedules.quota.audience = ['owner'];
+  config.scheduling!.schedules.quota.audience = ['owner'];
   delete config.roles.supervisor;
   try {
     await runSchedules(config, 'example', false, { now: () => 0 });

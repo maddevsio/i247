@@ -37,14 +37,14 @@ it('expands both ~/ references through homedir and the configured channel driver
   const http = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"ok":true}'));
   vi.stubGlobal('fetch', http);
   const config = configuration();
-  config.projects.example.notifications = notificationsSchema.parse({ channels: {
+  config.notifications = notificationsSchema.parse({ channels: {
     fixture: { driver: 'telegram', tokenFile: '~/credential', chatIdFile: '~/chat', events: ['message'] },
   } });
   writeFileSync(directory.path + '/credential', randomUUID(), { mode: 0o600 });
   const chat = randomUUID();
   writeFileSync(directory.path + '/chat', chat, { mode: 0o600 });
   try {
-    await notificationDriver(config, 'example', ['message']).send(message);
+    await notificationDriver(config, ['message']).send(message);
     expect(home).toHaveBeenCalledTimes(2);
     expect(JSON.parse(http.mock.calls[0][1]!.body as string).chat_id).toBe(chat);
   } finally { vi.unstubAllGlobals(); home.mockRestore(); directory.remove(); }

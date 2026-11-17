@@ -16,5 +16,5 @@ export function briefingRules(config: FactoryConfig, role: string, project: stri
     rules.push(resultPublication(context));
     rules.push('After the configured result/CI route, request a narrow independent re-check.');
   }
-  return [...rules, ...resolvePolicies(config, project, { role, point: 'briefing' })];
+  return [...rules, ...resolvePolicies(config, { role, point: 'briefing' })];
 }

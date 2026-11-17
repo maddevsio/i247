@@ -1,3 +1,5 @@
+import { stateContext } from '../config/state/state-context.js';
+import { resolveBinding } from '../config/state/bindings.js';
 import { acEvidenceGuidance, resultPublication, workflowSequence } from './workflow-guidance.js';
 import { resolveHumanContact } from '../config/human-contact.js';
 import type { StartupInputs } from './bootstrap-project.js';
@@ -27,7 +29,9 @@ export function taskHandoffs(context: StartupInputs) {
       ? `Create tasks only with i247 task-new --role ${roleId} --session <actual-T3-thread-id> --title <title> --input-file <sections.md> --priority <configured-name>. Do not create issues manually.` : null,
     admission: 'task-edit requires --state auto|backlog; omission refuses without changes and reports the current state. Implementer assignment requires ready and forbids backlog or waiting. Only supervisor may leave backlog with task-edit --state auto; coordinator uses task-ready after dependencies close.',
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
-    deliveryAuthority: project.deliveryAuthority ?? { kind: 'user' },
+    deliveryAuthority: project.deliveryAuthority ? { ...project.deliveryAuthority, ...resolveBinding(project, 'delivery-authority') } : { kind: 'user' },
+    installationState: stateContext(project),
+    runtimeBindings: ['supervision', 'delivery-authority', project.topology.coordinator].map(key => resolveBinding(project, key)),
   };
 }
 export function policyGuidance() {
@@ -97,9 +101,10 @@ function communicationGuidance({ roleId, role, config, project }: StartupInputs)
     ? 'Discuss product/technical questions directly with the human owner; relay owner decisions to the coordinator. Route routine work through the coordinator.'
     : 'Inform the human owner without waiting for an answer; route questions and routine work through the coordinator.';
   if (roleId !== config.topology.coordinator) return `Questions go to your ${config.topology.coordinator} via t3_thread_send (thread named in your assignment); ${human === 'none' ? 'never ask the user' : human === 'inform' ? 'you may inform the user without waiting, but cannot ask' : 'you may ask the user and wait for an answer'}. Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.`;
-  return project.supervisor?.threadId
-    ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${project.supervisor.threadId}.`
-    : 'Supervisor channel is not configured. Obtain projects.<project>.supervisor.threadId from the operator before routing blocking questions; never guess a thread.';
+  const supervisor = resolveBinding(project, 'supervision');
+  return supervisor.threadId
+    ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${supervisor.threadId}.`
+    : supervisor.recovery!;
 }
 
 function validationChecks(context: StartupInputs) {

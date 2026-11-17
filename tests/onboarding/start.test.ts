@@ -1,12 +1,11 @@
+import '../fixtures/onboarding/startup-mocks.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { probe } from '../../src/onboarding/process.js';
-vi.mock('../../src/onboarding/process.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/onboarding/process.js')>(), probe: vi.fn() }));
 import * as files from 'node:fs';
 import * as YAML from 'yaml';
 import { inspectStartup, runStart } from '../../src/onboarding/start.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { nativeCatalog, nativeOption } from '../../src/native/native-catalog.js';
-vi.mock('../../src/native/native-catalog.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/native/native-catalog.js')>(), nativeCatalog: vi.fn(), nativeOption: vi.fn() }));
 import { startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
 afterEach(() => vi.resetAllMocks());
 function ready() {
@@ -33,15 +32,14 @@ it('offers init with an optional explicit project and validates config without m
   });
 });
 
-it('requires an unambiguous configured project and a readiness contract', () => {
+it('asserts one explicit project identity and requires a readiness contract', () => {
   ready();
   withStartupFixture(fixture => {
     expect(inspectStartup(fixture.path, 'missing').step).toBe('project');
     const config = fixture.config;
-    config.projects.other = structuredClone(config.projects.target);
     files.writeFileSync(fixture.path, YAML.stringify(config));
-    expect(inspectStartup(fixture.path).step).toBe('project');
-    delete config.projects.target.githubReadiness;
+    expect(inspectStartup(fixture.path).step).toBe('coordinator-launch');
+    delete config.githubReadiness;
     files.writeFileSync(fixture.path, YAML.stringify(config));
     expect(inspectStartup(fixture.path, 'target').step).toBe('readiness');
   });
@@ -50,7 +48,7 @@ it('requires an unambiguous configured project and a readiness contract', () => 
 it('checks native field mappings, explains unsupported personal repositories and proceeds to bootstrap', () => {
   ready();
   withStartupFixture(fixture => {
-    expect(inspectStartup(fixture.path).step).toBe('handover');
+    expect(inspectStartup(fixture.path).step).toBe('coordinator-launch');
     expect(nativeOption).toHaveBeenCalled();
     vi.mocked(nativeCatalog).mockImplementation(() => { throw new Error('no fields'); });
     expect(inspectStartup(fixture.path)).toMatchObject({ step: 'task-fields', checked: expect.stringContaining('#587') });
@@ -65,7 +63,7 @@ it('renders text and JSON, discovers root config and ignores the installed runti
   try {
     process.chdir(fixture.root);
     runStart(cliInput(['start'], text => output.push(text), true));
-    expect(output.join('')).toContain('step: handover');
+    expect(output.join('')).toContain('step: coordinator-launch');
     output.length = 0;
     runStart(cliInput(['start', '--config', '/absent', '--format', 'json'], text => output.push(text), true));
     expect(JSON.parse(output.join('')).step).toBe('config');

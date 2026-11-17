@@ -8,16 +8,16 @@ import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';
 
 it('defaults task fields to native and accepts the labels driver', () => {
   const config = configuration();
-  const { tasks: _tasks, ...project } = config.projects.example;
+  const { tasks: _tasks, ...project } = config;
   expect(_tasks.driver).toBe('native');
-  const input = { ...config, projects: { example: project } };
-  expect(parseConfig(input).projects.example.tasks.driver).toBe('native');
-  expect(parseConfig({ ...config, projects: { example: { ...project, tasks: {} } } }).projects.example.tasks.driver).toBe('native');
-  expect(parseConfig({ ...config, projects: { example: { ...project, tasks: { driver: 'labels' } } } }).projects.example.tasks.driver).toBe('labels');
+  const input = { ...config,  ...project , id: "example"};
+  expect(parseConfig(input).tasks.driver).toBe('native');
+  expect(parseConfig({ ...config,  ...{ ...project, tasks: {} } , id: "example"}).tasks.driver).toBe('native');
+  expect(parseConfig({ ...config,  ...{ ...project, tasks: { driver: 'labels' } } , id: "example"}).tasks.driver).toBe('labels');
 });
 
 it('reads, plans and publishes metadata through the selected driver with native retry semantics', () => {
-  const project = configuration().projects.example;
+  const project = configuration();
   const fields = taskFieldsDriver(project.tasks.driver);
   const server = nativeGithubFixture('org/repo');
   server.add(1);

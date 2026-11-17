@@ -13,12 +13,12 @@ let temp: ReturnType<typeof temporaryDirectory>;
 let config: ReturnType<typeof configuration>;
 let directory: string;
 beforeEach(() => {
-  temp = temporaryDirectory('displaced-ci-'); config = configuration(); config.projects.example.root = temp.path;
-  directory = join(temp.path, config.projects.example.delivery.queue.stateDirectory);
+  temp = temporaryDirectory('displaced-ci-'); config = configuration(); config.root = temp.path;
+  directory = join(temp.path, config.delivery.queue.stateDirectory);
 });
 afterEach(() => { vi.restoreAllMocks(); temp.remove(); });
-const record = (run = 17) => recordDisplacedRun(config, 'example', candidateSha, run);
-const retry = () => retryDisplacedRuns(config, 'example', candidateSha);
+const record = (run = 17) => recordDisplacedRun(config, candidateSha, run);
+const retry = () => retryDisplacedRuns(config, candidateSha);
 const receipt = () => JSON.parse(fs.readFileSync(join(directory, `${candidateSha}-17.ci-retry`), 'utf8'));
 
 it('records before displacement and retries each cancelled run once after runner admission', () => {
@@ -49,7 +49,7 @@ it('retains an uncertain retry request without sending it twice', () => {
 it('moves queued-batch retry ownership while preserving an existing uncertain request', () => {
   record();
   const next = 'f'.repeat(40);
-  const carry = () => carryDisplacedRuns(config, 'example', candidateSha, next);
+  const carry = () => carryDisplacedRuns(config, candidateSha, next);
   carry();
   expect(fs.existsSync(join(directory, `${candidateSha}-17.ci-retry`))).toBe(false);
   const target = join(directory, `${next}-17.ci-retry`);
@@ -61,7 +61,7 @@ it('moves queued-batch retry ownership while preserving an existing uncertain re
 it.each(['record', 'carry'])('refuses disk failure before losing retry evidence: %s', action => {
   record();
   vi.spyOn(fs, 'writeFileSync').mockImplementation(() => { throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); });
-  const write = action === 'record' ? () => record(18) : () => carryDisplacedRuns(config, 'example', candidateSha, 'e'.repeat(40));
+  const write = action === 'record' ? () => record(18) : () => carryDisplacedRuns(config, candidateSha, 'e'.repeat(40));
   expect(write).toThrow('disk full');
   expect(receipt().phase).toBe('displaced');
 });

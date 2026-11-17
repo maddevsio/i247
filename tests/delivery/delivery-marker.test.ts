@@ -9,7 +9,7 @@ afterEach(() => vi.useRealTimers());
 
 it('owns concurrent markers independently and removes them on success and failure', async () => {
   const directory = temporaryDirectory('delivery-marker-');
-  const project = configuration().projects.example;
+  const project = configuration();
   project.root = directory.path;
   try {
     expect(markers.localDeliveries(project)).toEqual([]);
@@ -27,7 +27,7 @@ it('owns concurrent markers independently and removes them on success and failur
 
 it('ignores malformed, future and expired markers without modifying crashed invocation state', async () => {
   const directory = temporaryDirectory('delivery-marker-age-');
-  const project = configuration().projects.example;
+  const project = configuration();
   project.root = directory.path;
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2027-01-01T00:00:00Z'));

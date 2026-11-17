@@ -10,13 +10,13 @@ import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it.each([
-  ['unknown key', 'projects.example.ci.invented', (c: ReturnType<typeof configuration>) => Object.assign(c.projects.example.ci, { invented: true })],
-  ['unknown variant key', 'projects.example.operational.invented', (c: ReturnType<typeof configuration>) => { c.projects.example.operational = { driver: 'file', path: '.state/operational.yaml', invented: true } as never; }],
-  ['wrong type', 'projects.example.ci.runners', (c: ReturnType<typeof configuration>) => Object.assign(c.projects.example.ci, { runners: 'two' })],
-  ['dangling role', 'projects.example.githubReadiness.decisions.review.roles[0]', (c: ReturnType<typeof configuration>) => { c.projects.example.githubReadiness!.decisions!.review.roles = ['missing']; }],
+  ['unknown key', 'ci.invented', (c: ReturnType<typeof configuration>) => Object.assign(c.ci, { invented: true })],
+  ['unknown variant key', 'operational.invented', (c: ReturnType<typeof configuration>) => { c.operational = { driver: 'file', path: '.state/operational.yaml', invented: true } as never; }],
+  ['wrong type', 'ci.runners', (c: ReturnType<typeof configuration>) => Object.assign(c.ci, { runners: 'two' })],
+  ['dangling role', '$.githubReadiness.decisions.review.roles[0]', (c: ReturnType<typeof configuration>) => { c.githubReadiness!.decisions!.review.roles = ['missing']; }],
   ['missing profile', 'roles.implementer.profile', (c: ReturnType<typeof configuration>) => { c.roles.implementer.profile = 'missing'; }],
   ['bad role path', 'roles.implementer.context[0].path', (c: ReturnType<typeof configuration>) => { c.roles.implementer.context = [{ path: 'missing-role-context.md', why: 'Read implementation guidance' }]; }],
-  ['bad path', 'projects.example.context.entry', (c: ReturnType<typeof configuration>) => { c.projects.example.context.entry = 'missing.md'; }],
+  ['bad path', '$.context.entry', (c: ReturnType<typeof configuration>) => { c.context.entry = 'missing.md'; }],
 ] as const)('reports actionable text and JSON for %s', async (_name, path, mutate) => {
   const directory = temporaryDirectory('config-check-');
   const previous = process.exitCode;
@@ -63,13 +63,13 @@ it('checks native options online and names the missing mapping and available opt
   try {
     const config = configuration();
     const output: string[] = [];
-    config.projects.example.priorities = [{ name: 'critical', option: 'Critical' }];
+    config.priorities = [{ name: 'critical', option: 'Critical' }];
     const file = paths.join(directory.path, 'config.json');
     fs.writeFileSync(file, JSON.stringify(config));
     await cli.runCli(['config', 'check', '--config', file, '--project', 'example'], text => output.push(text));
     expect(output.join('')).toContain('Native Priority option Critical missing');
     expect(output.join('')).toContain('Available options: Urgent');
-    config.projects.example.priorities = [{ name: 'critical', option: 'Urgent' }];
+    config.priorities = [{ name: 'critical', option: 'Urgent' }];
     fs.writeFileSync(file, JSON.stringify(config));
     output.length = 0;
     await cli.runCli(['config', 'check', '--config', file, '--project', 'example'], text => output.push(text));

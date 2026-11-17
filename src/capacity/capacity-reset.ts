@@ -12,18 +12,18 @@ const outcomeSchema = z.object({ outcome: z.enum(['reset', 'nothingToReset', 'no
 type Attempt = ResetLedger['attempts'][number];
 
 /** Only this explicit coordinator operation may cross the provider's write boundary. */
-export async function consumeCapacityReset(config: FactoryConfig, actor: Actor, project: string, provider: string, retry = false) {
+export async function consumeCapacityReset(config: FactoryConfig, actor: Actor, provider: string, retry = false) {
   authorize(config, actor, 'capacity.snapshot');
   if (actor.role !== config.topology.coordinator) throw new VerbRefusal('Only the coordinator may consume a reset');
   if (provider !== 'codex' && provider !== 'claude') throw new VerbRefusal('Provider reset consumption unavailable; keep display-only and apply fallback');
-  if (!config.projects[project]?.capacity.throttle?.providers[provider]) throw new VerbRefusal('Configured reset policy required');
-  if (provider === 'claude') return consumeClaude(config, project, retry);
+  if (!config.capacity.throttle?.providers[provider]) throw new VerbRefusal('Configured reset policy required');
+  if (provider === 'claude') return consumeClaude(config, retry);
   return withResetStore(provider, async (ledger, save) => {
     let attempt!: Attempt;
     let guardFailure: unknown;
     const reading = await readCodexLimits(reading => {
       try {
-        attempt = prepareReset(config, project, provider, reading.identity, codexQuota(reading.limits), ledger, retry).attempt;
+        attempt = prepareReset(config, provider, reading.identity, codexQuota(reading.limits), ledger, retry).attempt;
         save(); // Durable intent precedes the provider request, including explicit retries.
         return attempt.id;
       } catch (error) { guardFailure = error; throw error; }
@@ -41,11 +41,11 @@ export async function consumeCapacityReset(config: FactoryConfig, actor: Actor, 
 }
 
 
-async function consumeClaude(config: FactoryConfig, project: string, retry: boolean) {
+async function consumeClaude(config: FactoryConfig, retry: boolean) {
   return withResetStore('claude', async (ledger, save) => {
     try {
       const reading = await readClaudeReset();
-      const { attempt, replay } = prepareReset(config, project, 'claude', reading.identity, reading.quota, ledger, retry);
+      const { attempt, replay } = prepareReset(config, 'claude', reading.identity, reading.quota, ledger, retry);
       const grant = replay ? attempt.grant : reading.selectGrant(attempt.window);
       if (!grant) throw new VerbRefusal('Claude reset grant unavailable; never reselect a pending grant');
       attempt.binding = reading.binding;

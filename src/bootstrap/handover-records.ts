@@ -1,9 +1,7 @@
 import { z } from 'zod';
 
-export const handoverRecordSchema = z.object({
-  role: z.string().trim().min(1), session: z.string().trim().min(1),
-  recordedAt: z.iso.datetime(), text: z.string().trim().min(1),
-});
+import { handoverRecordSchema } from '../config/state/state-schema.js';
+export { handoverRecordSchema } from '../config/state/state-schema.js';
 export type HandoverRecord = z.infer<typeof handoverRecordSchema>;
 export interface HandoverDriver {
   read(): HandoverRecord[];
@@ -11,9 +9,9 @@ export interface HandoverDriver {
 }
 
 /** Storage order decides the latest entry; an outgoing agent may record repeatedly. */
-export function latestHandovers(driver: HandoverDriver): HandoverRecord[] {
+export function latestHandovers(driver: Pick<HandoverDriver, 'read'>): HandoverRecord[] {
   const latest = new Map<string, HandoverRecord>();
-  for (const record of driver.read()) latest.set(record.role, record);
+  for (const record of driver.read()) latest.set(JSON.stringify([record.role, record.session]), record);
   return [...latest.values()];
 }
 

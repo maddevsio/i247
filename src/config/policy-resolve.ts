@@ -4,7 +4,7 @@ import { configProblem } from './config-diagnostics.js';
 import { policyRegistry } from './policy-registry.js';
 import type { Scope, Unit } from './policy-unit.js';
 
-export function effectiveUnits(project: FactoryConfig['projects'][string], prefix: string, registry = policyRegistry) {
+export function effectiveUnits(project: FactoryConfig, prefix: string, registry = policyRegistry) {
   const overrides = project.policies?.overrides ?? {};
   for (const id of Object.keys(overrides)) {
     if (!registry.some(unit => unit.id === id)) configProblem(`${prefix}.${id}`, `Unknown policy ${id}`, 'A built-in policy id', registry.map(unit => unit.id));
@@ -48,9 +48,9 @@ function scopeKey(scope: Scope) {
 
 type Consumer = { role: string; stage?: string; verb?: string; point: 'briefing' | 'turn'; closedIssues?: string[] };
 /** Pure selection: no implicit clock, collection, or authority. Unknown expiry retains advice. */
-export function resolvePolicies(config: FactoryConfig, projectId: string, consumer: Consumer, registry: Unit[] = policyRegistry) {
-  const project = config.projects[projectId];
-  const units = effectiveUnits(project, `projects.${projectId}.policies.overrides`, registry);
+export function resolvePolicies(config: FactoryConfig, consumer: Consumer, registry: Unit[] = policyRegistry) {
+  const project = config;
+  const units = effectiveUnits(project, 'policies.overrides', registry);
   const matches = ({ unit, enabled }: typeof units[number]) => enabled && unit.deliver.some(delivery => delivery.point === consumer.point && (!delivery.verbs || (consumer.verb !== undefined && delivery.verbs.includes(consumer.verb))))
     && matchesAudience(config, consumer.role, unit.applies)
     && (!unit.applies.roles || unit.applies.roles.includes(consumer.role))

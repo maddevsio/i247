@@ -18,6 +18,7 @@ import { policiesSchema } from './policy-config.js';
 import { validateConfigReferences } from './config-validation.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
 import { z } from 'zod';
+import { migrateLegacyConfig } from './legacy-config.js';
 import { throttleSchema } from './throttle-schema.js';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record', 'config.operational', 'task.create', 'task.edit', 'task.backlog', 'finding.write', 'task.triage', 'supervision.read']);
@@ -54,10 +55,17 @@ const deliverySchema = z.strictObject({ strategy: operationalDeliveryStrategySch
 
 export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),
-  policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
   harnessSmoke: z.array(z.strictObject({ project: identifier.describe("Configured project ID."), config: text.describe("Configuration file path."), issue: z.number().int().positive().describe("Existing GitHub issue number."), pr: z.number().int().positive().describe("Existing pull request number.") })).min(1).optional().describe("Known read-only selectors for runtime verification."),
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/).describe("Linked T3 environment ID.") }).optional().describe("T3 installation identity."),
-  projects: dictionary(z.strictObject({
+  id: identifier.describe("Single project identity; --project asserts this identity."),
+  state: z.strictObject({
+    directory: text.default('.i247').describe("Managed installation directory, relative to the primary root or absolute."),
+    maxFiles: z.number().int().positive().max(100000).default(10000),
+    maxBytes: z.number().int().positive().max(1073741824).default(67108864),
+    maxAreaBytes: z.number().int().positive().max(1073741824).default(16777216),
+    maxHandovers: z.number().int().positive().max(1024).default(128),
+  }).prefault({}),
+
     root: text.describe('Project checkout root, relative to the configuration file.'),
     operational: z.discriminatedUnion('driver', [
       z.strictObject({ driver: z.literal('file').describe("Operational store implementation."), path: text.describe("Local overlay file outside git or under ignored .state/.") }),
@@ -132,13 +140,12 @@ export const configSchema = z.strictObject({
     supervision: z.strictObject({
       featureFreeze: z.boolean().optional().meta({ operational: true }).describe("Owner-approved freeze on new feature tickets; absent means unknown."),
     }).optional().describe("Supervisor briefing policy; guidance only, not assignment admission."),
-    supervisor: z.strictObject({ threadId: z.string().trim().min(1).optional().meta({ operational: true }).describe("Actual T3 thread identity.") }).optional().describe("Supervisor communication channel."),
+    supervisor: z.strictObject({ threadId: z.string().trim().min(1).optional().meta({ operational: true }).describe("Optional deliberate thread pin; absent means registered installation binding.") }).optional().describe("Supervisor communication channel."),
     deliveryAuthority: z.strictObject({
       kind: z.literal('delegated-product-owner').describe("Agent or reserved human decision kind."),
-      threadId: z.string().trim().min(1).optional().meta({ operational: true }).describe("Actual T3 thread identity."),
+      threadId: z.string().trim().min(1).optional().meta({ operational: true }).describe("Optional deliberate thread pin; absent means registered installation binding."),
       scope: z.string().trim().min(1).describe("Delegated authority scope."),
     }).optional().describe("Delegated owner authority for delivery."),
-  }).transform(project => ({ ...project, githubReadiness: project.githubReadiness ? { ...project.githubReadiness, localCheck: project.ci.localCheck, delivery: { freshness: project.delivery.freshness, batch: project.delivery.batch } as z.output<typeof contractDeliverySchema> } : undefined }))).refine(nonempty, 'At least one project is required'),
   capacitySource: z.strictObject({
     command: z.array(z.string().min(1)).min(1).max(32).describe("External observer executable and arguments."),
     cwd: z.string().trim().min(1).describe("External observer working directory."),
@@ -163,13 +170,16 @@ export const configSchema = z.strictObject({
   topology: z.strictObject({
     coordinator: identifier.describe("Configured coordinating role."),
   }).describe("Coordinating role name."),
-}).transform(config => ({ ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }), projects: Object.fromEntries(Object.entries(config.projects).map(([id, project]) => [id, { ...project, policy: validatePolicy({ ...defaultPolicy, ...config.policy, ...project.policy }, `projects.${id}.policy`) }])) }));
+}).transform(config => ({ ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
+  githubReadiness: config.githubReadiness ? { ...config.githubReadiness, localCheck: config.ci.localCheck,
+    delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch } as z.output<typeof contractDeliverySchema> } : undefined }));
 
 export type Capability = z.infer<typeof capabilitySchema>;
 export type FactoryConfig = z.infer<typeof configSchema>;
 
 /** Parse trusted factory configuration and reject invalid topology before command execution. */
 export function parseConfig(input: unknown, baseDirectory = process.cwd()): FactoryConfig {
+  input = migrateLegacyConfig(input);
   const parsed = configSchema.safeParse(input);
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
   const config = parsed.data;

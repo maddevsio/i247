@@ -57,7 +57,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 {
   it('returns the existing primary and decision assignments without any write or reserve admission', () => {
     const snapshot = verbState.f.state();
-    snapshot.assignment!.scope = verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.map(row => row.id);
+    snapshot.assignment!.scope = verbState.f.config.githubReadiness!.taskDefaults!.outcomes.map(row => row.id);
     verbState.f.setState(snapshot);
     const primary = snapshot.assignment!;
     const repeat = () => assign(primary.role, primary.sessionId);
@@ -146,7 +146,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
   });
 
   it('preserves configured label recovery and closed-issue reconciliation on primary retries', () => {
-    verbState.f.config.projects.example.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'working', color: 'ededed' } };
+    verbState.f.config.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'working', color: 'ededed' } };
     run('task-release', { targetRole: 'implementer' }, data.actors.coordinator);
     const first = assign('implementer', data.actors.implementer.sessionId);
     expect(assign('implementer', data.actors.implementer.sessionId)).toMatchObject({ requestId: first.requestId, result: { status: 'already assigned' } });

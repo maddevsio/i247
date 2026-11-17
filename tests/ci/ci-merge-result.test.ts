@@ -15,8 +15,8 @@ import { configuration, nativeCiEvidence, candidateSha as head, previousSha as b
 const merge = 'c'.repeat(40);
 function fixture() {
   const config = configuration();
-  config.projects.example.delivery = { ...config.projects.example.delivery, freshness: 'merge-result' };
-  config.projects.example.githubReadiness!.delivery = config.projects.example.delivery;
+  config.delivery = { ...config.delivery, freshness: 'merge-result' };
+  config.githubReadiness!.delivery = config.delivery;
   const pull = { state: 'open', mergeable: true as boolean | null, head: { sha: head }, base: { sha: base, ref: 'main' }, merge_commit_sha: merge as string | null };
   const commit = { sha: merge, parents: [{ sha: base }, { sha: head }] };
   const native = nativeCiEvidence();
@@ -228,7 +228,7 @@ it('dispatches recovery for a cancelled main candidate despite more than 100 his
 
 function recoveryFixture(f: ReturnType<typeof fixture>) {
   const temp = temporaryDirectory('cancelled-merge-ci-');
-  f.config.projects.example.root = temp.path;
+  f.config.root = temp.path;
   vi.stubEnv('XDG_CACHE_HOME', temp.path);
   vi.spyOn(priority, 'admitCiDispatch').mockReturnValue(false);
   vi.spyOn(throttle, 'admitThrottleCi').mockImplementation(() => {});

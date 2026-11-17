@@ -18,7 +18,7 @@ export const root = 'repos/maddevsio/i247';
 
 export function add(number: number, labels: string[] = [], at = bodyTime) {
   const state = canonicalState(number);
-  const outcomes = queueState.config.projects.example.githubReadiness!.taskDefaults!.outcomes;
+  const outcomes = queueState.config.githubReadiness!.taskDefaults!.outcomes;
   state.assignment!.scope = outcomes.map(row => row.id);
   state.progress = { sha: candidateSha, reason: 'Done', next: 'Decide', trigger: 'Review', evidence: [taskUrl(number)], slices: [], at,
     requirementsHash: state.requirements.hash, role: 'implementer', sessionId: 'builder', assignmentId: state.assignment!.id, operationId: 'result', workCycle: 1,
@@ -44,7 +44,7 @@ export const run = (max?: number) => deliverQueue(queueState.config, 'example', 
 
 export async function withQueueRoot(action: () => Promise<void>) {
   const temp = temporaryDirectory('queue-state-');
-  try { queueState.config.projects.example.root = temp.path; await action(); }
+  try { queueState.config.root = temp.path; await action(); }
   finally { temp.remove(); }
 }
 
@@ -60,7 +60,7 @@ export async function runWithTimers<T>(action: () => Promise<T>): Promise<T> {
 
 /** Force the first observations to a retained status; later reads use the fixture. */
 export function staleCi(count: number, status: 'no-run' | 'unavailable', keepRun = false) {
-  queueState.config.projects.example.delivery.queue.ciPollIntervalMs = 1;
+  queueState.config.delivery.queue.ciPollIntervalMs = 1;
   const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
   let calls = 0;
   vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
@@ -77,7 +77,7 @@ export function staleCi(count: number, status: 'no-run' | 'unavailable', keepRun
  * The original budget must win without another waitForCi or merge.
  */
 export async function runDeadlineSequence(headOnly: boolean, recoveryReadMs = 0) {
-  const settings = queueState.config.projects.example.delivery.queue;
+  const settings = queueState.config.delivery.queue;
   settings.ciWaitTimeoutMs = recoveryReadMs ? 12000 : 2000; settings.ciPollIntervalMs = 500;
   const wait = await import('../../src/ci/ci-wait.js');
   const waitSpy = vi.spyOn(wait, 'waitForCi');
@@ -97,7 +97,7 @@ export async function runDeadlineSequence(headOnly: boolean, recoveryReadMs = 0)
   try {
     const pending = run(); await vi.runAllTimersAsync(); const result = await pending;
     return { ...result, elapsed: Date.now() - start, waitCalls: waitSpy.mock.calls.length,
-      steps: deliverySteps(queueState.config, 'example').map(step => step.step) };
+      steps: deliverySteps(queueState.config).map(step => step.step) };
   } finally { vi.useRealTimers(); }
 }
 
@@ -108,7 +108,7 @@ beforeEach(() => {
   queueState.config = configuration(); queueState.issues = new Map(); queueState.pulls = new Map(); queueState.behind = new Set(); queueState.branches = new Set(); queueState.merged = []; queueState.failure = ''; queueState.cleanBaseMerge = false; queueState.prepareMerge = false; queueState.rejectPush = false; queueState.currentPr = 1; queueState.advanceBase = false; queueState.liveBase = 'b'.repeat(40); queueState.parents = new Map(); queueState.dispatches = [];
   queueState.native = nativeGithubFixture('maddevsio/i247', number => queueState.issues.get(number)?.state);
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
-  vi.spyOn(boardCi, 'boardCi').mockImplementation(() => ci.ciSnapshot(queueState.config.projects.example.githubReadiness!, { sha: queueState.pulls.get(queueState.currentPr)!.head.sha }));
+  vi.spyOn(boardCi, 'boardCi').mockImplementation(() => ci.ciSnapshot(queueState.config.githubReadiness!, { sha: queueState.pulls.get(queueState.currentPr)!.head.sha }));
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (args?.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: request.query.includes('files(first:100)') ? queueSnapshot(request.query) : queueState.native.respond(request.query, request.variables) }); }
     if (_command === 'git') return gitResponse(args);

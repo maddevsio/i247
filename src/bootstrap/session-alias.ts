@@ -8,8 +8,9 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 const issueSchema = z.object({ number: z.number().int().positive(), html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() });
 
 /** Resolve public labels from canonical assignments, never from message text or session spelling. */
-export function sessionAlias(config: FactoryConfig, project: string, role: string, session: string) {
-  const settings = config.projects[project].githubReadiness;
+export function sessionAlias(config: FactoryConfig, role: string, session: string) {
+
+  const settings = config.githubReadiness;
   const issues = settings ? observation.githubPages(`repos/${settings.repository}/issues?state=open`, issueSchema) : [];
   const matched = issues.filter(issue => issue.pull_request === undefined).flatMap(issue => {
     const state = bodyState.readBodyState(issue.body ?? '', issue.html_url);

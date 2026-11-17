@@ -8,9 +8,9 @@ import { nativeFixture, nativeRate } from '../fixtures/native-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-const settings = () => readinessForIssue(configuration().projects.example.githubReadiness!, 8);
+const settings = () => readinessForIssue(configuration().githubReadiness!, 8);
 function labelSettings(taskReadyLabel: string, taskWaitingLabel: string, taskBacklogLabel: string) {
-  return { ...settings(), policy: { ...configuration().projects.example.policy, taskReadyLabel, taskWaitingLabel, taskBacklogLabel } };
+  return { ...settings(), policy: { ...configuration().policy, taskReadyLabel, taskWaitingLabel, taskBacklogLabel } };
 }
 type Issue = { number: number; body: string | null; state: string; labels: { name: string }[] };
 let issues: Map<number, Issue>;

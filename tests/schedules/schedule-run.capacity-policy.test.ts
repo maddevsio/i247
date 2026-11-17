@@ -12,14 +12,14 @@ it('adds projected effective policy to the human digest without changing the com
   const snapshot = throttleSnapshot(0);
   Object.assign(snapshot.products[0].quota, { ordinary_usage_allowed: false, resets: { available_count: 2, expires_at: [] } });
   snapshot.products[0].quota.pools[0].credits = { has_credits: true, unlimited: false, balance: 101 };
-  config.projects.example.capacity.throttle = throttlePolicy();
-  config.projects.example.capacity.throttle.providers.codex!.onThreshold = ['credits', 'reset'];
-  config.projects.example.sensors = {
+  config.capacity.throttle = throttlePolicy();
+  config.capacity.throttle.providers.codex!.onThreshold = ['credits', 'reset'];
+  config.sensors = {
     capacity: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(require("fs").readFileSync("capacity.json","utf8"))'] }),
     load: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({ value: 1 }))'] }),
   };
-  config.projects.example.scheduling!.threads.owner = 'owner-thread';
-  config.projects.example.scheduling!.schedules.quota = { intervalSeconds: 10, sensors: ['capacity', 'load'], audience: ['owner'], condition: 'changed' };
+  config.scheduling!.threads.owner = 'owner-thread';
+  config.scheduling!.schedules.quota = { intervalSeconds: 10, sensors: ['capacity', 'load'], audience: ['owner'], condition: 'changed' };
   writeFileSync(directory.path + '/capacity.json', JSON.stringify(snapshot));
   const sent: DigestMessage[] = [];
   vi.spyOn(Date, 'now').mockReturnValue(throttleNow);
@@ -29,7 +29,7 @@ it('adds projected effective policy to the human digest without changing the com
     expect(sent[0].message).not.toContain('throttle ');
     const data = sent[0].digest!.sensors[0].data as CapacitySnapshot & { throttling: { example: { reasons: { selectedRemedy: string }[] } } };
     expect(data.throttling.example.reasons[0].selectedRemedy).toBe('credits');
-    delete config.projects.example.capacity.throttle;
+    delete config.capacity.throttle;
     writeFileSync(directory.path + '/capacity.json', JSON.stringify(throttleSnapshot(10)));
     await runSchedules(config, 'example', false, { driver: { send: message => { sent.push(message); } }, now: () => 10000 });
     expect(sent).toHaveLength(2);

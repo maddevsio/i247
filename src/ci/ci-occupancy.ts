@@ -8,8 +8,9 @@ const runsSchema = z.object({ total_count: z.number().int().nonnegative(), workf
 const jobsSchema = z.object({ total_count: z.number().int().nonnegative(), jobs: z.array(z.unknown()) });
 
 /** Workflow-wide occupancy includes factory-merge runs dispatched from main. */
-export function ciOccupancy(config: FactoryConfig, projectId: string, statuses = ['queued', 'in_progress', 'waiting', 'requested', 'pending']) {
-  const project = config.projects[projectId];
+export function ciOccupancy(config: FactoryConfig, statuses = ['queued', 'in_progress', 'waiting', 'requested', 'pending']) {
+
+  const project = config;
   const source = project.githubReadiness!.ciSource!;
   const root = `repos/${source.repository}/actions`;
   const active = new Set<number>();
@@ -36,9 +37,7 @@ export function ciOccupancy(config: FactoryConfig, projectId: string, statuses =
 
 /** Reporting failure is explicit and cannot authorize dispatch. */
 export function ciOccupancyReport(config: FactoryConfig, projectId?: string) {
-  return Object.fromEntries(Object.entries(config.projects).filter(([id, project]) =>
-    (projectId === undefined || projectId === id) && project.githubReadiness?.ciSource).map(([id]) => {
-    try { return [id, { status: 'available', ...ciOccupancy(config, id) }]; }
-    catch { return [id, { status: 'unavailable', active: null, ignored: [] }]; }
-  }));
+  if (projectId !== undefined && projectId !== config.id || !config.githubReadiness?.ciSource) return {};
+  try { return { [config.id]: { status: 'available', ...ciOccupancy(config) } }; }
+  catch { return { [config.id]: { status: 'unavailable', active: null, ignored: [] } }; }
 }

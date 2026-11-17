@@ -75,7 +75,7 @@ it('shows queued duration at observation time without changing CI facts or other
 it('keeps product guidance within ten lines besides policies and makes human handoff explicit only when enabled', () => {
   const config = configuration();
   const policy = { roles: ['acceptor'], criterion: 'TASK-ACCEPTANCE', marker: 'Acceptance', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all' as const, kind: 'agent' as const, guidance: 'product' as const, humanHandoff: false };
-  config.projects.example.githubReadiness!.decisions = { acceptance: policy };
+  config.githubReadiness!.decisions = { acceptance: policy };
   const brief = () => renderBriefing(startupContext(config, 'acceptor', 'example'));
   expect(brief().trim().split('\n').filter(line => !line.startsWith('policies:')).length).toBeLessThanOrEqual(10);
   expect(brief()).toContain('every AC-NN');

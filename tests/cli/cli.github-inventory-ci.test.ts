@@ -10,9 +10,9 @@ import { configuration, candidateSha } from '../fixtures/fixture.js';
 it('binds exact-head pinned CI and explicit dispatch with no existing run', () => {
   const temp = temporaryDirectory('inventory-ci-');
   const config = configuration();
-  config.projects.example.root = temp.path;
+  config.root = temp.path;
   try {
-  config.projects.example.priorities = ['critical', 'high'];
+  config.priorities = ['critical', 'high'];
   vi.spyOn(loader, 'loadConfig').mockReturnValue(config);
   const args = ['--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'feature'];
   const pull = { number: 17, state: 'open', head: { sha: candidateSha }, merge_commit_sha: null };

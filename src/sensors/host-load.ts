@@ -10,7 +10,7 @@ export const hostLoadSensor = {
   read: (config?: FactoryConfig, project?: string) => {
     const load = os.loadavg();
     const cpus = os.cpus();
-    return { ...(config && project ? { disk: hostDisk(config.projects[project].root) } : {}), ...hostCpu(cpus), load5: os.platform() === 'win32' ? null : load[1], cpus: cpus.length };
+    return { ...(config && project ? { disk: hostDisk(config.root) } : {}), ...hostCpu(cpus), load5: os.platform() === 'win32' ? null : load[1], cpus: cpus.length };
   },
 };
 

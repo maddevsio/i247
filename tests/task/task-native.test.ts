@@ -37,7 +37,7 @@ function scenario() {
 it('persists native plans, verifies retries and refuses changed intent or corrupt saved state', () => {
   const temp = temporaryDirectory('task-native-');
   try {
-    const project = configuration().projects.example;
+    const project = configuration();
     project.root = temp.path; project.githubReadiness!.repository = 'org/repo';
     const { issue, catalog } = scenario();
     expect(publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session').completed).toBe(1);
@@ -60,7 +60,7 @@ it('persists native plans, verifies retries and refuses changed intent or corrup
 });
 
 it('preflights native cycles, explicit relation clears, type validation and admission labels', () => {
-  const project = configuration().projects.example;
+  const project = configuration();
   project.githubReadiness!.repository = 'org/repo';
   const first = nativeFixture(); const second = nativeFixture(2); const third = nativeFixture(3);
   second.blockedBy.nodes = [third];
@@ -94,7 +94,7 @@ it('preserves a concurrent native dependency and refuses to complete an older re
   const { temp, config } = nativeProjectFixture('task-native-drift-');
   try {
     const { issue, process } = scenario();
-    const project = config.projects.example; issue.issueType = { id: 'task', name: 'Task' };
+    const project = config; issue.issueType = { id: 'task', name: 'Task' };
     const transport = process.execute.getMockImplementation()!;
     let reads = 0;
     process.execute.mockImplementation((command, args, options) => {
@@ -112,7 +112,7 @@ it('preserves a concurrent native dependency and refuses to complete an older re
 it('reuses the persisted native publication journal across the own-repository rename', () => {
   const temp = temporaryDirectory('native-rename-');
   try {
-    const project = configuration().projects.example;
+    const project = configuration();
     Object.assign(project, { root: temp.path });
     project.githubReadiness!.repository = 'maddevsio/project-24-7';
     const { issue, process } = scenario();

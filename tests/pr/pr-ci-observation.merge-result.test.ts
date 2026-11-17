@@ -6,7 +6,7 @@ import { configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixtu
 
 afterEach(() => vi.restoreAllMocks());
 it('observes merge-result CI with its PR identity and reuses it within the same publication', () => {
-  const config = readinessForIssue(configuration().projects.example.githubReadiness!, 8);
+  const config = readinessForIssue(configuration().githubReadiness!, 8);
   config.delivery = { ...config.delivery, freshness: 'merge-result' };
   const facts = { pull: { number: 17, head: { sha: candidateSha } } } as PrObservation;
   const evidence = { ...nativeCiEvidence(), identity: 'merge-result' as const, pr: '17' };

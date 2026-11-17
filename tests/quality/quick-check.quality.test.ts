@@ -1,8 +1,48 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
+
+it('excludes import-only duplicates while the unchanged dead-code gate rejects unused imports, declarations and exports', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'import-policy-boundary-'));
+  const binary = resolve('node_modules/.bin/jscpd');
+  const scanDuplicates = () => spawnSync(binary, ['--config', '.jscpd.json', '--output', 'dist/code-quality/duplicates', '--exit-code', '1', '--fail-on-empty'], { cwd: directory, encoding: 'utf8' });
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const [, ...deadCodeArgs] = scripts.deadcode.split(' ');
+  try {
+    copyFileSync('.jscpd.json', join(directory, '.jscpd.json'));
+    for (const name of ['src', 'tests', 'bin']) mkdirSync(join(directory, name));
+    for (const name of ['vitest.config.ts', 'eslint.config.js', 'vitest.conformance.config.ts']) writeFileSync(join(directory, name), 'export {};\n');
+    writeFileSync(join(directory, 'package.json'), JSON.stringify({ type: 'module', main: 'src/main.ts' }));
+    writeFileSync(join(directory, 'src/main.ts'), "import { spare } from './live.js';\nconst unusedDeclaration = 42;\nconsole.log('started');\n");
+    writeFileSync(join(directory, 'src/live.ts'), 'export function spare() { return 1; }\nexport const unusedExport = 2;\n');
+    const imports = Array.from({ length: 7 }, (_, index) => `import { spare as unused${index} } from './live.js';`).join('\n');
+    const bodies = [
+      '\nexport function measure(input: number, offset: number) {\n  const total = input + offset;\n  const doubled = total * 2;\n  const clamped = Math.max(doubled, 10);\n  const reduced = Math.min(clamped, 100);\n  console.log(total, doubled, clamped, reduced);\n  return reduced - input + offset;\n}\n',
+      '\nexport async function collect(values: AsyncIterable<string>) {\n  const result: string[] = [];\n  for await (const value of values) {\n    if (value.trim().length) result.push(value.toUpperCase());\n  }\n  result.sort((left, right) => left.localeCompare(right));\n  return result.join(";");\n}\n',
+    ];
+    for (const [index, name] of ['left.ts', 'right.ts'].entries()) writeFileSync(join(directory, 'src', name), imports + bodies[index]);
+    const duplicates = scanDuplicates();
+    expect(duplicates.status, duplicates.stdout + duplicates.stderr).toBe(0);
+    const measured = JSON.parse(readFileSync(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), 'utf8'));
+    expect(measured.duplicates).toHaveLength(0);
+    expect(readFileSync(join(directory, 'src/left.ts'), 'utf8')).toBe(imports + bodies[0]);
+    writeFileSync(join(directory, 'src/right.ts'), imports + bodies[0]);
+    const repeated = scanDuplicates();
+    expect(repeated.status, repeated.stdout + repeated.stderr).toBe(1);
+    const clones = JSON.parse(readFileSync(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), 'utf8')).duplicates;
+    expect(clones.length).toBeGreaterThan(0);
+    expect(clones.every((clone: { firstFile: { start: number }; secondFile: { start: number } }) => clone.firstFile.start >= 8 && clone.secondFile.start >= 8)).toBe(true);
+    writeFileSync(join(directory, 'src/right.ts'), imports + bodies[1]);
+    const deadCode = spawnSync(resolve('node_modules/.bin/jscpd'), deadCodeArgs, { cwd: directory, encoding: 'utf8' });
+    expect(deadCode.status, deadCode.stdout + deadCode.stderr).toBe(1);
+    const report = JSON.parse(readFileSync(join(directory, 'dist/code-quality/deadcode/basta-report.json'), 'utf8'));
+    for (const [category, symbol] of [['unused-import', 'spare'], ['unused-symbol', 'unusedDeclaration'], ['unused-export', 'unusedExport']]) {
+      expect(report.findings.some((finding: { category: string }) => finding.category === category && JSON.stringify(finding).includes(symbol))).toBe(true);
+    }
+  } finally { rmSync(directory, { recursive: true }); }
+});
 
 it('keeps health dead code aligned with the gate for live code, findings and empty scans', () => {
   const directory = mkdtempSync(join(tmpdir(), 'deadcode-gate-'));
@@ -98,9 +138,8 @@ const detectors = [
 it.each(detectors)('rejects $name clones independently and with the complete parity gate', ({ name, a, b, options, kind }) => {
   const directory = mkdtempSync(join(tmpdir(), 'clone-parity-'));
   const config = JSON.parse(readFileSync('.jscpd.json', 'utf8'));
-  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
-  const [, ...args] = scripts.duplicates.split(' ');
-  const scan = () => spawnSync(resolve('node_modules/.bin/jscpd'), args, { cwd: directory, encoding: 'utf8' });
+  const scan = () => spawnSync(resolve('node_modules/.bin/jscpd'),
+    ['--config', '.jscpd.json', '--output', 'dist/code-quality/duplicates', '--exit-code', '1', '--fail-on-empty'], { cwd: directory, encoding: 'utf8' });
   const configure = (settings: object) => writeFileSync(join(directory, '.jscpd.json'), JSON.stringify({
     ...settings, path: ['.'], output: 'report',
   }));

@@ -17,23 +17,7 @@
     "json"
   ],
   "files": {
-    "file-0.json": {
-      "$fixture": "544cd5ddfd585dea"
-    },
-    "common/factory-checkouts/b58afcaf5b2098fc44395055404077af6cae80ab97b51cad8224954864008309.json": {
-      "identity": {
-        "repository": "maddevsio/project-24-7",
-        "issue": 8,
-        "assignmentId": "owned-work",
-        "role": "implementer",
-        "sessionId": "builder"
-      },
-      "path": "$ROOT",
-      "token": "$FINGERPRINT",
-      "branch": "refs/heads/feature/task",
-      "plan": null
-    },
-    "main/.keep": ""
+    "$fixture": "57de5c17742954e6"
   },
   "transport": [
     {

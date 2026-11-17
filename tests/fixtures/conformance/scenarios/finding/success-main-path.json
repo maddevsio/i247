@@ -23,7 +23,7 @@
     "json"
   ],
   "files": {
-    "$fixture": "a6651c5e518ad360"
+    "$fixture": "81d3e94a223af43b"
   },
   "transport": [
     {
@@ -64,11 +64,11 @@
         "--input",
         "-"
       ],
-      "input": "{\"title\":\"Finding [race]: Race\",\"body\":\"**Owner:** supervisor.\\n\\n**Lifecycle of a row:** open \u2192 fixing \u2192 verifying \u2192 closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\\n**This issue** stays open while any row is not closed and reopens on recurrence.\\n\\n| # | Problem | Seen | Fix | Status |\\n| --- | --- | --- | --- | --- |\\n| 1 | Race | 2026-11-10T00:00:00.000Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\\n\",\"labels\":[\"finding\"]}",
+      "input": "{\"title\":\"Finding [race]: Race\",\"body\":\"**Owner:** supervisor.\\n\\n**Lifecycle of a row:** open → fixing → verifying → closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\\n**This issue** stays open while any row is not closed and reopens on recurrence.\\n\\n| # | Problem | Seen | Fix | Status |\\n| --- | --- | --- | --- | --- |\\n| 1 | Race | 2026-11-10T00:00:00.000Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\\n\",\"labels\":[\"finding\"]}",
       "stdout": {
         "number": 142,
         "title": "Finding [race]: Race",
-        "body": "**Owner:** supervisor.\n\n**Lifecycle of a row:** open \u2192 fixing \u2192 verifying \u2192 closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\n**This issue** stays open while any row is not closed and reopens on recurrence.\n\n| # | Problem | Seen | Fix | Status |\n| --- | --- | --- | --- | --- |\n| 1 | Race | 2026-11-10T00:00:00.000Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\n",
+        "body": "**Owner:** supervisor.\n\n**Lifecycle of a row:** open → fixing → verifying → closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\n**This issue** stays open while any row is not closed and reopens on recurrence.\n\n| # | Problem | Seen | Fix | Status |\n| --- | --- | --- | --- | --- |\n| 1 | Race | 2026-11-10T00:00:00.000Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\n",
         "state": "open",
         "html_url": "https://github.com/maddevsio/project-24-7/issues/142"
       }

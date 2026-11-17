@@ -9,28 +9,28 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
 {
   it('observes only the selected project CI contract, without falling back to global CI', () => {
     const settings = config();
-    settings.projects.other = structuredClone(settings.projects.example);
-    settings.projects.other.githubReadiness!.repository = 'other/repo';
-    settings.projects.other.githubReadiness!.ciSource = { repository: 'other/repo', workflow: 'other.yml', requiredJobs: ['other-check'] };
-    settings.projects.other.githubReadiness!.requiredChecks = ['other-check'];
+    settings.id = 'other';
+    settings.githubReadiness!.repository = 'other/repo';
+    settings.githubReadiness!.ciSource = { repository: 'other/repo', workflow: 'other.yml', requiredJobs: ['other-check'] };
+    settings.githubReadiness!.requiredChecks = ['other-check'];
     reply({ ...run, path: '.github/workflows/other.yml' }, { total_count: 1, jobs: [{ ...job, name: 'other-check' }] });
     expect(ciSnapshot(settings, { sha: head, run: '42', project: 'other' })).toMatchObject({ status: 'success', repository: 'other/repo', workflow: 'other.yml', required_jobs: ['other-check'] });
     expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain('repos/other/repo/actions/runs/42');
     vi.mocked(childProcess.spawnSync).mockClear();
-    delete settings.projects.other.githubReadiness!.ciSource;
+    delete settings.githubReadiness!.ciSource;
     const absent = ciSnapshot(settings, { sha: head, project: 'other' });
     expect(absent).toMatchObject({ status: 'unavailable', reason: 'unconfigured', repository: null });
     expect(ciNext(absent, 'feature')).toMatchObject({ state: 'unavailable', command: null });
     for (const project of ['', 'missing', '__proto__']) expect(() => ciSnapshot(settings, { sha: head, project })).toThrow('Unknown project');
     expect(() => ciSnapshot({}, { sha: head, project: 'other' })).toThrow('Unknown project');
-    delete settings.projects.other.githubReadiness;
+    delete settings.githubReadiness;
     expect(ciSnapshot(settings, { sha: head, project: 'other' })).toMatchObject({ status: 'unavailable', reason: 'unconfigured' });
     expect(childProcess.spawnSync).not.toHaveBeenCalled();
   });
 
   it('returns unavailable for absent config, authentication/API/JSON/schema/timeout/output errors without leaking stderr', () => {
     const absent = config();
-    delete absent.projects.example.githubReadiness!.ciSource;
+    delete absent.githubReadiness!.ciSource;
     expect(ciSnapshot(absent, { project: 'example', sha: head }).reason).toBe('unconfigured');
     expect(childProcess.spawnSync).not.toHaveBeenCalled();
     for (const result of [{ status: 1, stderr: 'secret' }, { status: 0, error: new Error('timeout') }, { status: 0, stdout: 'invalid' }, { status: 0, stdout: '{}' }]) {
@@ -45,10 +45,10 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
 
   it('validates trusted configuration and command selectors before contacting GitHub', () => {
     const unbound = config();
-    delete unbound.projects.example.githubReadiness!.ciSource;
-    expect(parseConfig(unbound).projects.example.githubReadiness!.ciSource).toBeUndefined();
+    delete unbound.githubReadiness!.ciSource;
+    expect(parseConfig(unbound).githubReadiness!.ciSource).toBeUndefined();
     const foreign = config();
-    foreign.projects.example.githubReadiness!.ciSource!.repository = 'other/repo';
+    foreign.githubReadiness!.ciSource!.repository = 'other/repo';
     expect(() => parseConfig(foreign)).toThrow('Readiness CI repository must match');
     for (const source of [{ repository: 'bad', workflow: 'check.yml', requiredJobs: ['check'] },
       { repository: 'owner/repo', workflow: '../check.yml', requiredJobs: ['check'] },
@@ -204,7 +204,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
 
   it('uses requiredChecks over legacy job names and discovers green in cancelled runs', () => {
   const settings = config();
-  settings.projects.example.githubReadiness!.ciSource!.requiredJobs = ['optional-job'];
+  settings.githubReadiness!.ciSource!.requiredJobs = ['optional-job'];
   const cancelled = { ...run, conclusion: 'cancelled' };
   reply({ total_count: 1, workflow_runs: [cancelled] }, cancelled, { total_count: 1, jobs: [job] });
   expect(ciSnapshot(settings, { project: 'example', sha: head })).toMatchObject({ status: 'success', required_jobs: ['check'] });

@@ -11,7 +11,7 @@ import { canonicalText } from '../fixtures/github-fixture.js';
 
 
 it('delivers by priority and approval age with conflicting labels unprioritized; reruns are empty', async () => {
-  queueState.config.projects.example.priorities = [{ name: 'urgent', option: 'Urgent' }, 'high', 'medium', 'low'];
+  queueState.config.priorities = [{ name: 'urgent', option: 'Urgent' }, 'high', 'medium', 'low'];
   add(1, [], '2026-11-01T00:00:00Z'); add(2, ['priority:high']); add(3, ['unrelated', 'priority:urgent', 'priority:low']); add(4, [], '2026-11-01T00:00:00Z');
   setNativePriority(queueState.native.issues.get(2)!, 'High');
   const result = await run();
@@ -23,7 +23,7 @@ it('delivers by priority and approval age with conflicting labels unprioritized;
 });
 
 it('bounds candidate attempts and reads configured priority names', async () => {
-  queueState.config.projects.example.priorities = [{ name: 'first', option: 'High' }];
+  queueState.config.priorities = [{ name: 'first', option: 'High' }];
   add(1); add(2); setNativePriority(queueState.native.issues.get(2)!, 'High');
   expect(await run(1)).toMatchObject({ delivered: 1, remaining: 1 }); expect(queueState.merged).toEqual([2]);
   expect((await run()).delivered).toBe(1);
@@ -51,7 +51,7 @@ it('ignores unmanaged, inactive, unapproved and resultless issues and PR list en
 });
 
 it('requires configured decision purposes rather than selecting unreviewed scopes', async () => {
-  add(1); queueState.config.projects.example.githubReadiness!.taskDefaults!.outcomes = queueState.config.projects.example.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result');
+  add(1); queueState.config.githubReadiness!.taskDefaults!.outcomes = queueState.config.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result');
   expect((await run()).entries).toEqual([]);
 });
 
@@ -59,13 +59,13 @@ it('enforces trusted coordinator identity, project contract and positive bounds'
   expect(() => deliverQueue(queueState.config, 'example', actors.implementer)).toThrow('coordinator');
   expect(() => deliverQueue(queueState.config, 'missing', actors.coordinator)).toThrow('readiness');
   expect(() => run(0)).toThrow();
-  delete queueState.config.projects.example.githubReadiness;
+  delete queueState.config.githubReadiness;
   expect(() => run()).toThrow('readiness');
 });
 
 
 it('uses numeric rank before approval age, blocks ordinary delivery and lifts the gate after peers close', async () => {
-  queueState.config.projects.example.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', option: 'Custom', rank: 90 }, { name: 'high', rank: 80 }];
+  queueState.config.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', option: 'Custom', rank: 90 }, { name: 'high', rank: 80 }];
   add(1, ['priority:high']); add(2, ['priority:critical']); add(3, ['priority:critical']); add(4, ['priority:custom']);
   setNativePriority(queueState.native.issues.get(1)!, 'High');
   for (const number of [2, 3]) setNativePriority(queueState.native.issues.get(number)!, 'Urgent');
@@ -75,7 +75,7 @@ it('uses numeric rank before approval age, blocks ordinary delivery and lifts th
 });
 
 
-it('reports a live blocking issue before merge preparation or CI', async () => {  queueState.config.projects.example.priorities = [{ name: 'critical', blocksOtherDeliveries: true }, 'high'];
+it('reports a live blocking issue before merge preparation or CI', async () => {  queueState.config.priorities = [{ name: 'critical', blocksOtherDeliveries: true }, 'high'];
   add(1, ['priority:high']); add(2, ['priority:critical']); edit(2, state => { state.progress = null; });
   setNativePriority(queueState.native.issues.get(1)!, 'High'); setNativePriority(queueState.native.issues.get(2)!, 'Urgent');
   const result = await run();
@@ -121,12 +121,12 @@ it('reports an uncertain single observation as dropped without claiming delivery
   vi.mocked(ci.ciSnapshot).mockImplementation(() => { throw new Error('boom'); });
   await withQueueRoot(async () => {
     expect(await run()).toMatchObject({ delivered: 0, skipped: 1, entries: [{ next: expect.stringContaining('uncertain') }] });
-    expect(deliverySteps(queueState.config, 'example').map(step => step.step)).toEqual(['start', 'dropped']);
+    expect(deliverySteps(queueState.config).map(step => step.step)).toEqual(['start', 'dropped']);
   });
 });
 
 function loggedSteps() {
-  return deliverySteps(queueState.config, 'example').map(step => step.step);
+  return deliverySteps(queueState.config).map(step => step.step);
 }
 
 it('records a red candidate step for an exact failure without retrying', async () => {
@@ -148,7 +148,7 @@ it('keeps a persistent unavailable observation unresolved without a red or green
     expect(result).toMatchObject({ delivered: 0, skipped: 1 });
     expect(queueState.dispatches).toEqual([]);
     expect(loggedSteps()).toEqual(['start', 'retry', 'retry', 'dropped']);
-    expect(deliverySteps(queueState.config, 'example').find(step => step.step === 'dropped')!.reason).toContain('Observe again with');
+    expect(deliverySteps(queueState.config).find(step => step.step === 'dropped')!.reason).toContain('Observe again with');
   });
 });
 

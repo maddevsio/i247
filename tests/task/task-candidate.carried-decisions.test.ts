@@ -15,7 +15,7 @@ const base = 'c'.repeat(40), oldBase = 'd'.repeat(40);
 let changed = false;
 beforeEach(() => {
   f = githubFixture(); changed = false;
-  const settings = f.config.projects.example.githubReadiness!;
+  const settings = f.config.githubReadiness!;
   settings.taskDefaults!.outcomes.push({ id: 'REVIEW', meaning: 'Review', source: 'review', requiredForDelivery: true, next: 'Review' }, { id: 'ACCEPTANCE', meaning: 'Accept', source: 'decision', requiredForDelivery: true, next: 'Accept' }, { id: 'CI', meaning: 'CI', source: 'ci', requiredForDelivery: true, next: 'CI' });
   Object.assign(f.pull, { base: { sha: base, ref: 'main' }, draft: false });
   const state = f.state();
@@ -41,7 +41,7 @@ beforeEach(() => {
     return transport(command, args, options);
   });
 });
-const settings = () => ({ ...f.config.projects.example.githubReadiness!, root: '/target/notetaker' });
+const settings = () => ({ ...f.config.githubReadiness!, root: '/target/notetaker' });
 const resolution = (purpose = 'review', scope = 'REVIEW', sha = candidateSha, baseSha: string | undefined = base) => resolvedDecision(settings(), f.state(), purpose, scope, sha, baseSha);
 it('carries review and acceptance into status and delivery only with new-head CI', () => {
   const config = readinessForIssue(settings(), 8);
@@ -85,7 +85,7 @@ it('retains exact decisions and refuses unavailable or invalid independent recei
 });
 it('honors opt-out and all-role aggregation without borrowing unassigned or absent decisions', () => {
   const policy = { roles: ['reviewer', 'other'], criterion: 'REVIEW', marker: 'Review', verdicts: { positive: 'approve', negative: 'changes' }, required: 'all' as const, kind: 'agent' as const, guidance: 'code-review' as const, humanHandoff: false, carryOverOnBaseMerge: false };
-  f.config.projects.example.githubReadiness!.decisions = { review: policy };
+  f.config.githubReadiness!.decisions = { review: policy };
   expect(resolution().decision).toBeNull();
   policy.carryOverOnBaseMerge = true;
   expect(resolution().decision?.verdict).toBe('passed');
@@ -110,7 +110,7 @@ it('shows current-head review and acceptance from the factory cwd even when carr
   const { runGithubCommand } = await import('../../src/cli/github-cli.js');
   const root = '/path/to/notetaker';
   expect(root).not.toBe(process.cwd());
-  f.config.projects.notetaker = { ...f.config.projects.example, root };
+  f.config = { ...f.config, id: 'notetaker', root };
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
   const state = f.state();
   for (const decision of state.decisions) decision.sha = candidateSha;

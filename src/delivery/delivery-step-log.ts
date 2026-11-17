@@ -17,12 +17,13 @@ export const deliveryStepSchema = z.object({
 
 export type DeliveryStep = z.infer<typeof deliveryStepSchema>;
 
-export function deliveryLogPath(config: Pick<FactoryConfig, 'projects'>, projectId: string) {
-  return join(config.projects[projectId].root, '.state', 'logs', 'delivery.jsonl');
+export function deliveryLogPath(config: FactoryConfig) {
+
+  return join(config.root, '.state', 'logs', 'delivery.jsonl');
 }
 
-export function deliveryStep(config: Pick<FactoryConfig, 'projects'>, projectId: string, fields: Omit<DeliveryStep, 'at'>) {
-  const path = deliveryLogPath(config, projectId);
+export function deliveryStep(config: FactoryConfig, fields: Omit<DeliveryStep, 'at'>) {
+  const path = deliveryLogPath(config);
   try {
     mkdirSync(dirname(path), { recursive: true });
     appendFileSync(path, `${JSON.stringify({ at: new Date().toISOString(), ...fields })}\n`);
@@ -30,9 +31,9 @@ export function deliveryStep(config: Pick<FactoryConfig, 'projects'>, projectId:
 }
 
 /** Malformed or foreign lines stay unread; the metrics use only valid measurements. */
-export function deliverySteps(config: Pick<FactoryConfig, 'projects'>, projectId: string) {
+export function deliverySteps(config: FactoryConfig) {
   let text: string;
-  try { text = readFileSync(deliveryLogPath(config, projectId), 'utf8'); }
+  try { text = readFileSync(deliveryLogPath(config), 'utf8'); }
   catch { return []; }
   return text.split('\n').flatMap(line => {
     if (!line.trim()) return [];

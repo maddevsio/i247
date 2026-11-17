@@ -9,7 +9,7 @@ export const updateState = {} as { f: ReturnType<typeof ownerGithubFixture.githu
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
-export const settings = () => ownerPrObservation.readinessForIssue(updateState.f.config.projects.example.githubReadiness!, 8);
+export const settings = () => ownerPrObservation.readinessForIssue(updateState.f.config.githubReadiness!, 8);
 
 export const tool = (actor = ownerFixture.actors.implementer) => ownerTools.createGithubTools(updateState.f.config, actor);
 
@@ -30,7 +30,7 @@ export function assign(id = 'accept-assignment', purpose = 'acceptance', request
 export const decision = (id = 'decision') => ({ ...base(id, 'record'), assignmentId: 'accept-assignment', purpose: 'acceptance', pr: 17, sha: ownerFixture.candidateSha, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [ownerGithubFixture.taskUrl()], reason: 'Own independent acceptance' });
 
 export function unassignedIssue12() {
-  updateState.f.config.projects.example.githubReadiness!.taskDefaults = ownerFixture.configuration().projects.example.githubReadiness!.taskDefaults;
+  updateState.f.config.githubReadiness!.taskDefaults = ownerFixture.configuration().githubReadiness!.taskDefaults;
   const state = ownerGithubFixture.canonicalState(12);
   state.assignment = null;
   state.binding = null;

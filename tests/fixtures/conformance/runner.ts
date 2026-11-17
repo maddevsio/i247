@@ -1,6 +1,7 @@
 import { fixtureResponder } from './responder.js';
 import { checkPayload } from './requests.js';
 import { operationalRows } from './operational.js';
+import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { execFile, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, symlinkSync, statSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,6 +14,7 @@ export type Scenario = {
   verb: string; name: string; kind: 'success' | 'refusal' | 'retry';
   args: string[]; input?: unknown; files?: Record<string, unknown>;
   transport: { args: string[]; stdout: unknown; input?: string; stderr?: string; exit?: number; headers?: boolean }[];
+  modes?: Record<string, number>;
   links?: Record<string, string>;
   processes?: Record<string, { args: string[]; stdout?: string; files?: Record<string, string>; exit?: number }[]>;
   attempts?: Scenario['expected'][];
@@ -70,6 +72,7 @@ function prepare(root: string, scenario: Scenario) {
       .replaceAll('$FINGERPRINT', [info.dev, info.ino, info.birthtimeNs].join(':'));
     writeFileSync(join(root, name), text);
   }
+  for (const [name, mode] of Object.entries(scenario.modes ?? {})) chmodSync(join(root, name), mode);
   for (const [name, target] of Object.entries(scenario.links ?? {})) symlinkSync(target, join(root, name));
 }
 
@@ -122,10 +125,10 @@ async function checkInvocation(scenario: Scenario, expected: Scenario['expected'
     if (expected.operational) {
       const reference = await launch(['config', 'reference', '--format', 'text'], root);
       expect(reference.status, reference.stderr).toBe(0);
-      const { config, project, overrides } = expected.operational;
-      const fixture = JSON.parse(readFileSync(join(root, config), 'utf8'));
+      const { config, overrides } = expected.operational;
+      const fixture = readTrackedConfig(join(root, config));
       const byKey = (left: { key: string }, right: { key: string }) => left.key.localeCompare(right.key);
-      expect([...output.values].sort(byKey)).toEqual(operationalRows(reference.stdout, fixture.projects[project], overrides).sort(byKey));
+      expect([...output.values].sort(byKey)).toEqual(operationalRows(reference.stdout, fixture, overrides).sort(byKey));
     }
   } else expect(expected.exit).not.toBe(0);
 }

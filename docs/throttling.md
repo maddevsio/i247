@@ -1,13 +1,13 @@
 # Quota throttling
 
-Optional `projects.<id>.capacity.throttle` restricts admission automatically.
+Optional `capacity.throttle` restricts admission automatically.
 No setting preserves existing behavior and does not add capacity collection.
 The factory config explicitly opts this repository in; its values are policy
 choices, not defaults. The [design and stop addendum](https://github.com/maddevsio/i247/issues/301#issuecomment-6836686517)
 describe the agreed scope. Implemented strategies are `notify`, `narrow` and `stop`;
 `critical-only` and `pause-new` remain future strategies and are rejected in config.
 
-```yaml config=projects.example
+```yaml
 capacity:
   throttle:
     providers:

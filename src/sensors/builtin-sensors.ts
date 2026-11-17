@@ -19,6 +19,6 @@ export const builtinSensors = {
   board: boardSensor,
   conflicts: {
     schema: z.object({ since: z.string(), files: z.array(z.object({ file: z.string(), count: z.number() })) }),
-    read: (config: FactoryConfig, project: string) => conflictHotspots('1d', config.projects[project].root),
+    read: (config: FactoryConfig) => conflictHotspots('1d', config.root),
   },
 };

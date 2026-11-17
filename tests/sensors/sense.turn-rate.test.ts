@@ -17,14 +17,14 @@ console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:12,createdAt
     vi.stubEnv('PATH', directory);
     vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
     const config = configuration();
-    config.projects.example.scheduling = { command: [process.execPath, cli, 'prefix'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
+    config.scheduling = { command: [process.execPath, cli, 'prefix'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
     const report = await sense(config, 'example', 'coordinator-turn-rate');
     expect(report.sensors[0].data).toMatchObject({ turnsPerHour: 6, source: 'coordinator', window: 'lifetime', runCount: 12 });
     expect(renderSense(report)).toBe('coordinator-turn-rate: 6 turns/h (lifetime) · act-now=no\n');
-    delete config.projects.example.scheduling.threads.coordinator;
+    delete config.scheduling.threads.coordinator;
     expect((await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data).toMatchObject({ turnsPerHour: null, source: null, reason: expect.stringContaining('scheduling.command') });
-    config.projects.example.scheduling.threads.coordinator = 'coordinator';
-    config.projects.example.scheduling.command = [join(directory, 'missing-t3')];
+    config.scheduling.threads.coordinator = 'coordinator';
+    config.scheduling.command = [join(directory, 'missing-t3')];
     expect((await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data).toMatchObject({ turnsPerHour: null, source: 'coordinator', reason: expect.stringContaining('unavailable') });
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
@@ -45,7 +45,7 @@ console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:${runCount},
     vi.stubEnv('PATH', pathBin);
     vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
     const config = configuration();
-    config.projects.example.scheduling = { command: ['t3'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
+    config.scheduling = { command: ['t3'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
     const read = async () => (await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data;
     expect(await read()).toMatchObject({ turnsPerHour: 12, window: 'lifetime' });
     vi.stubEnv('PATH', directory);

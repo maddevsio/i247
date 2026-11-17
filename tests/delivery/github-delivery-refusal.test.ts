@@ -9,7 +9,7 @@ import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import { invokeMain } from '../fixtures/main-fixture.js';
 import { runCli } from '../../src/cli/cli.js';
 
-const settings = () => readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+const settings = () => readinessForIssue(verbState.f.config.githubReadiness!, 8);
 
 it.each(['snapshot', 'rest'].flatMap(source => ['repo', '', 'repo, workflow', null, 'rename'].map(scopes => ({ source, scopes }))))('checks the active $source OAuth scope header $scopes before any readiness publication', ({ source, scopes }) => {
   prepareDeliveryCandidate();

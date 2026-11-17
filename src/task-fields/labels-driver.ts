@@ -6,7 +6,7 @@ import { labelsPublishBatch } from './labels-write.js';
 import { nativeGraph, resolveNativeReference } from '../native/native-graph.js';
 import { rankedPriorities } from '../config/task-priority.js';
 
-type Selection = { tasks?: FactoryConfig['projects'][string]['tasks']; priorities?: FactoryConfig['projects'][string]['priorities'] };
+type Selection = { tasks?: FactoryConfig['tasks']; priorities?: FactoryConfig['priorities'] };
 
 /** Adapt labels/body relations to the existing driver representation and durable plans. */
 export function labelsDriver(base: TaskFieldsDriver, selection: Selection): TaskFieldsDriver {

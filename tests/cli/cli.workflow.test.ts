@@ -10,17 +10,17 @@ import { parseConfig } from '../../src/config/config.js';
 function alternative() {
   const f = verbState.f;
   const alternative = parseConfig(parse(fs.readFileSync('tests/fixtures/workflow-no-acceptor.yaml', 'utf8')));
-  const project = alternative.projects.compact;
-  const settings = f.config.projects.example.githubReadiness!;
+  const project = alternative;
+  const settings = f.config.githubReadiness!;
   Object.assign(settings, { decisions: project.githubReadiness!.decisions, taskDefaults: project.githubReadiness!.taskDefaults });
-  f.config.projects.example.workflow = project.workflow;
+  f.config.workflow = project.workflow;
   Object.assign(f.config.roles, alternative.roles);
   f.config.topology = alternative.topology;
   const state = f.state();
   state.assignment!.role = 'builder';
   state.assignment!.scope = settings.taskDefaults!.outcomes.map(row => row.id);
   f.setState(state);
-  return { f, project: f.config.projects.example, builder: { role: 'builder', sessionId: data.actors.implementer.sessionId }, lead: { role: 'lead', sessionId: 'lead' } };
+  return { f, project: f.config, builder: { role: 'builder', sessionId: data.actors.implementer.sessionId }, lead: { role: 'lead', sessionId: 'lead' } };
 }
 
 
@@ -42,7 +42,7 @@ it('runs the alternative installation from build through inspect to verified del
   f.checks[0].status = 'completed';
   run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead);
   run('decide', { pr: 17, verdict: 'approve', notes: 'Inspected the alternative candidate' }, { role: 'inspector', sessionId: 'inspector' });
-  const settings = readinessForIssue({ ...f.config.projects.example.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, f.config.projects.example) }, 8);
+  const settings = readinessForIssue({ ...f.config.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, f.config) }, 8);
   expect(taskCandidate(settings, projectTaskStatus(settings, 8), f.config).next).toContain('deliver this exact candidate');
   f.pull.draft = false;
   run('deliver', { pr: 17 }, lead);
@@ -72,7 +72,7 @@ function staleBaseCandidate(reviewed: boolean) {
     run('decide', { pr: 17, verdict: 'approve', notes: 'Reviewed the head' }, { role: 'inspector', sessionId: 'inspector' });
   }
   f.ciSpy.mockReturnValue({ ...data.nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
-  const settings = readinessForIssue({ ...f.config.projects.example.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, f.config.projects.example) }, 8);
+  const settings = readinessForIssue({ ...f.config.githubReadiness!, workflow: workflowApi.readWorkflow(f.config, f.config) }, 8);
   settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
   return taskCandidate(settings, projectTaskStatus(settings, 8), f.config);
 }
@@ -109,7 +109,7 @@ it('refuses primary assignment to a role outside the initial stage', () => {
   expect(() => run('task-assign', { targetRole: 'implementer', targetSession: 'other' }, lead)).toThrow('initial workflow stage');
   expect(f.state().assignment!.active).toBe(false);
   expect(run('task-assign', { targetRole: 'builder', targetSession: 'builder-two' }, lead)).toHaveProperty('alias');
-  f.config.projects.example.workflow!.stages.build.owner = { roles: ['implementer'] };
+  f.config.workflow!.stages.build.owner = { roles: ['implementer'] };
   expect(() => run('task-assign', { targetRole: 'builder', targetSession: 'builder-two' }, lead)).toThrow('initial workflow stage');
 });
 

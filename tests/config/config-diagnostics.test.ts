@@ -50,12 +50,12 @@ it('formats dictionary shapes and fields inside discriminated variants', () => {
 
 it('provides a schema-valid repair for a constrained workflow string', () => {
   const input = configuration();
-  const ci = input.projects.example.githubReadiness!.ciSource!;
+  const ci = input.githubReadiness!.ciSource!;
   Object.assign(ci, { workflow: 42 });
   const parsed = configSchema.safeParse(input);
   if (parsed.success) throw new Error('Expected invalid input');
   const problem = schemaConfigError(parsed.error, configSchema, input).problems[0];
-  expect(problem).toMatchObject({ path: 'projects.example.githubReadiness.ciSource.workflow', example: 'check.yml' });
+  expect(problem).toMatchObject({ path: 'githubReadiness.ciSource.workflow', example: 'check.yml' });
   Object.assign(ci, { workflow: problem.example });
   expect(() => parseConfig(input)).not.toThrow();
 });

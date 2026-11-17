@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { verdictSchema } from '../../src/cli/command-verdicts.js';
 import { expect, it } from 'vitest';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
 import { requestValues } from '../../src/cli/cli-request.js';
@@ -13,7 +14,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', entry
   const fixtureFile = fixtureConfigFile();
   try {
     const input = commandSchema(entry.name);
-    const subcommand = entry.name === 'schedule' ? 'run' : entry.name === 'adr' ? 'new' : entry.name === 'handover' ? 'read' : 'show';
+    const subcommand = entry.name === 'state' ? 'status' : entry.name === 'schedule' ? 'run' : entry.name === 'adr' ? 'new' : entry.name === 'handover' ? 'read' : 'show';
     const sample = Object.fromEntries(Object.entries(commandFields(entry.name)).map(([key, schema]) => {
       const value = key === 'rollback' ? false : key === 'command' ? subcommand : ['id', 'replacement-id'].includes(key) ? '0007' : key === 'config' ? fixtureFile.path : key === 'verdict' && entry.name === 'decide' ? 'accept' : ['quiet', 'wait', 'dry-run', 'apply', 'rollback', 'retry', 'inventory', 'defaults'].includes(key) ? true : ['issue', 'pr', 'row', 'max', 'run', 'tick-seconds'].includes(key) ? '1' : key === 'verdict' && entry.name === 'review' ? 'approve' : key === 'format' ? 'json' : selectorSamples[key] ?? 'example';
       expect(schema.safeParse(value).success).toBe(true);
@@ -52,7 +53,7 @@ it('validates the documented JSON write payload independently of trusted startup
 it('emits and enforces configured verdict enums using trusted startup context', async () => {
   const { configuration } = await import('../fixtures/configuration.js');
   const factory = configuration();
-  factory.projects.example.githubReadiness!.decisions = { review: { roles: ['reviewer'], criterion: 'TASK-REVIEW', marker: 'Review', verdicts: { positive: 'ship', negative: 'block' }, required: 'all', kind: 'agent', guidance: 'code-review', humanHandoff: false } };
+  factory.githubReadiness!.decisions = { review: { roles: ['reviewer'], criterion: 'TASK-REVIEW', marker: 'Review', verdicts: { positive: 'ship', negative: 'block' }, required: 'all', kind: 'agent', guidance: 'code-review', humanHandoff: false } };
   const configFile = jsonFileFixture(factory);
   try {
     const config = configFile.path;
@@ -73,6 +74,10 @@ it('emits and enforces configured verdict enums using trusted startup context', 
     expect(schemaDocument('decide', { project: 'missing' }, factory).input).toBeDefined();
     expect(schemaDocument('review', { project: 'example', role: 'missing' }, factory).input).toBeDefined();
     expect(schemaDocument('decide', { project: 'example' }, factory).input).toBeDefined();
+    delete factory.githubReadiness;
+    const unconfigured = verdictSchema('review', { project: 'example' }, factory)!;
+    expect(unconfigured.safeParse('approve').success).toBe(true);
+    expect(unconfigured.safeParse('ship').success).toBe(false);
   } finally { configFile.remove(); }
 });
 

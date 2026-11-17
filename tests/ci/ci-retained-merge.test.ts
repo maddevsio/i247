@@ -9,7 +9,7 @@ import { configuration, nativeCiEvidence, candidateSha as head, previousSha as b
 const merge = 'c'.repeat(40), moved = 'd'.repeat(40);
 function fixture() {
   const config = configuration();
-  config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
+  config.githubReadiness!.delivery = { freshness: 'merge-result' };
   const native = nativeCiEvidence();
   const run: CiRun = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base) as string | undefined };
   const runs = [run];

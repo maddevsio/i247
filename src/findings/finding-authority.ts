@@ -8,7 +8,7 @@ export function issueWriter(values: Record<string, string | boolean | undefined>
   const role = String(values.role);
   authorize(config, { role, sessionId: String(values.session) }, 'github.update');
   authorize(config, { role, sessionId: String(values.session) }, capability);
-  const project = Object.hasOwn(config.projects, String(values.project)) ? config.projects[String(values.project)] : undefined;
+  const project = (config.id === String(values.project)) ? config : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
   return { config, role, project, readiness: project.githubReadiness };
 }

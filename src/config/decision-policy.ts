@@ -1,6 +1,6 @@
 import type { FactoryConfig } from './config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-type Contract = NonNullable<FactoryConfig['projects'][string]['githubReadiness']>;
+type Contract = NonNullable<FactoryConfig['githubReadiness']>;
 
 /** Normalize legacy role selectors without changing their configured scope. */
 export function decisionsFor(config: Pick<Contract, 'decisions' | 'decisionRoles'>) {

@@ -46,7 +46,7 @@ it('profiles delivery phases at the controlled gh process boundary', () => {
 
 it('profiles workflow delivery readiness independently of CI waiting and merge effects', () => {
   prepareDeliveryCandidate();
-  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
   verbState.f.pull.body = 'Refresh readiness after current-base CI.';
   settings.stateLabels = Object.fromEntries(['in-progress', 'in-review', 'in-acceptance', 'changes-requested', 'needs-update', 'ready-to-deliver']
     .map(name => [name, { name, color: '123456' }])) as NonNullable<typeof settings.stateLabels>;

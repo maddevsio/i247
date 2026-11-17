@@ -1,66 +1,8 @@
-# Both sample projects use this checkout so config check works before onboarding.
-# Replace roots with the separate target checkouts in a real installation.
+# Independent alpha installation. Use a separate config and state directory for each project.
+
+# This sample uses the current checkout so config check works before onboarding.
+# Select the independent target checkout when configuring this installation.
 version: 1
-projects:
-  alpha:
-    root: ..
-    context:
-      entry: README.md
-      directory: docs
-      product: README.md
-      architecture: docs/architecture.md
-    verification: &a2
-      quality:
-        target: check
-        timeoutMs: 1200000
-    githubReadiness:
-      repository: example/alpha
-      bodyWriter: example-writer
-      requiredChecks:
-        - check
-      ciSource:
-        repository: example/alpha
-        workflow: alpha.yml
-        requiredJobs:
-          - check
-      taskDefaults: &a3
-        scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
-        outcomes:
-          - id: TASK-IMPL
-            meaning: Assigned worker result for this issue and exact candidate
-            source: result
-            next: Assigned owner records scoped evidence through task-update
-          - id: TASK-CHECK
-            meaning: Configured native CI passes for the exact candidate
-            source: ci
-            next: Observe configured native checks
-          - id: TASK-REVIEW
-            meaning: Independent current-cycle review for this issue
-            source: review
-            next: Assigned reviewer records own scoped decision
-          - id: TASK-ACCEPTANCE
-            meaning: Independent scoped acceptance for this issue and candidate
-            source: decision
-            next: Assigned acceptor records own scoped decision
-  beta:
-    root: ..
-    context:
-      entry: README.md
-      directory: docs
-      product: README.md
-      architecture: docs/architecture.md
-    verification: *a2
-    githubReadiness:
-      repository: example/beta
-      bodyWriter: example-writer
-      requiredChecks:
-        - check
-      ciSource:
-        repository: example/beta
-        workflow: beta.yml
-        requiredJobs:
-          - check
-      taskDefaults: *a3
 profiles:
   supervisor:
     provider: claude
@@ -121,3 +63,45 @@ roles:
       - acceptance.record
 topology:
   coordinator: coordinator
+id: alpha
+root: ..
+context:
+  entry: README.md
+  directory: docs
+  product: README.md
+  architecture: docs/architecture.md
+verification: &a2
+  quality:
+    target: check
+    timeoutMs: 1200000
+githubReadiness:
+  repository: example/alpha
+  bodyWriter: example-writer
+  requiredChecks:
+    - check
+  ciSource:
+    repository: example/alpha
+    workflow: alpha.yml
+    requiredJobs:
+      - check
+  taskDefaults: &a3
+    scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
+    outcomes:
+      - id: TASK-IMPL
+        meaning: Assigned worker result for this issue and exact candidate
+        source: result
+        next: Assigned owner records scoped evidence through task-update
+      - id: TASK-CHECK
+        meaning: Configured native CI passes for the exact candidate
+        source: ci
+        next: Observe configured native checks
+      - id: TASK-REVIEW
+        meaning: Independent current-cycle review for this issue
+        source: review
+        next: Assigned reviewer records own scoped decision
+      - id: TASK-ACCEPTANCE
+        meaning: Independent scoped acceptance for this issue and candidate
+        source: decision
+        next: Assigned acceptor records own scoped decision
+state:
+  directory: .state/alpha

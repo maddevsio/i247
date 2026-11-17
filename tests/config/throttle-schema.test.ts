@@ -27,7 +27,7 @@ it('rejects invalid, duplicate, non-descending and unsupported policies before a
 
 it.each(['tests/fixtures/factory.yaml', 'examples/factory.yaml'])('ships notices and a 1% stop without default narrowing in %s', path => {
   const config = parse(readFileSync(path, 'utf8'));
-  const project = Object.values(config.projects)[0] as { capacity: { throttle: unknown } };
+  const project = [config][0] as { capacity: { throttle: unknown } };
   const policy = throttleSchema.parse(project.capacity.throttle);
   const thresholds = [...Object.values(policy.providers).flatMap(provider => provider.windows.map(window => window.thresholds)),
     ...Object.values(policy.github).map(bucket => bucket.thresholds)];

@@ -4,15 +4,12 @@ T3 ticks are self-reminders and wake-ups. External user timers run periodic
 commands and deliver sensor digests; T3 owns conversations and execution.
 Agents act on the delivered observations; missing capacity stays unknown.
 
-Configure one trial first. Add this under `projects.<project>` in your config:
+Configure one trial first. Add `scheduling` at the root of the selected single-project config:
 
-```yaml config=projects.example
+```yaml
 scheduling:
   command: [t3]
   alias: '[i247 scheduler · automation]'
-  threads:
-    supervisor: actual-supervisor-thread-id
-    coordinator: actual-coordinator-thread-id
   schedules:
     quotas:
       intervalSeconds: 300
@@ -20,6 +17,12 @@ scheduling:
       audience: [supervisor, coordinator]
       condition: changed
 ```
+
+Register the existing audience threads in installation state with `state bind`
+after explicit initialization (see [installation state](operational-config.md)).
+Use the audience names as keys, such as `supervisor` and `coordinator`, and record
+actual thread IDs with source provenance. Optional `scheduling.threads` values
+are deliberate config pins; they take precedence and report mismatches.
 
 `condition: changed` sends the first observation and later changed sensor data.
 Comparison uses whole percentage points and omits GitHub quota counts. A provider
@@ -103,11 +106,11 @@ AC-02) is staged after landing; fixtures and dry-run do not establish live deliv
 
 ## Owner messenger notifications
 
-Owner schedules can deliver through `projects.<project>.notifications.channels`
+Owner schedules can deliver through `notifications.channels`
 without a T3 thread mapping. Other audiences retain their existing T3 delivery.
 For example (the credential value stays outside configuration):
 
-```yaml config=projects.example
+```yaml
 notifications:
   channels:
     owner-telegram:
@@ -228,7 +231,7 @@ a JSON object and finish within 30 seconds. Threshold `path` uses dot-separated
 fields (including array indexes); `above` signals only for a numeric value strictly
 above the configured bound. Missing or nonnumeric values do not signal.
 
-```yaml config=projects.example
+```yaml
 sensors:
   conflicts:
     thresholds: [{path: files.0.count, above: 2}]
@@ -249,7 +252,7 @@ Notices go to stderr, including with JSON output, and never refuse the action.
 Role audience and enablement filters still apply. Sensors with `at` use notices
 instead of the legacy board/briefing threshold alerts, avoiding a second reading. Failed readings print unavailable.
 
-```yaml config=projects.example
+```yaml
 sensors:
   host-load:
     at: [task-assign, board]
