@@ -16,7 +16,7 @@ it('summarizes availability and budget actions without raw counters or resets', 
   expect(compactDigest(report)).not.toMatch(/4000|5000|45%|reset/);
   expect(compactDigest(report)).not.toContain(' · ');
   capacity.actNow = true;
-  expect(compactDigest(report)).toContain('Action needed: configured threshold crossed; inspect status.');
+  expect(compactDigest(report)).toContain('Capacity: configured threshold crossed; inspect status.');
   capacity.actNow = null;
   expect(compactDigest(report)).not.toContain('act-now=unknown');
 });

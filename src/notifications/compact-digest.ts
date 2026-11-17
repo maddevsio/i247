@@ -11,9 +11,9 @@ export function compactDigest(report: Report) {
   const { teamAdvice, ...observations } = report;
   return report.sensors.map(sensor => {
     if (sensor.id === 'capacity' && sensor.status === 'observed') {
-      return capacityLines(sensor.data as CapacitySnapshot, report.project, 'en').join('\n\n');
+      return capacityLines(sensor.data as CapacitySnapshot, report.project, 'en').join('\n\n')
+        + (sensor.actNow === true ? '\nCapacity: configured threshold crossed; inspect status.' : '');
     }
     return renderSense({ ...observations, sensors: [sensor] }, true).trim().replaceAll(' · ', '; ');
-  }).filter(Boolean).join('\n\n') + '\n' + teamAdviceBrief(teamAdvice).replaceAll(' · ', '; ')
-    + (report.sensors.some(sensor => sensor.actNow) ? 'Action needed: configured threshold crossed; inspect status.\n' : '');
+  }).filter(Boolean).join('\n\n') + '\n' + teamAdviceBrief(teamAdvice).replaceAll(' · ', '; ');
 }

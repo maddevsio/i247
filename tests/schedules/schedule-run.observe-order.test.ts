@@ -38,7 +38,7 @@ it('finishes asynchronous capacity observation before synchronous board reads', 
     expect(result.messages).toHaveLength(1);
     expect(send).toHaveBeenCalledTimes(1);
     expect(threadRead).not.toHaveBeenCalled();
-    expect(result.messages[0].message).toContain('capacity:');
+    expect(result.messages[0].message).toContain('Capacity');
     expect(result.messages[0].message).toContain('board:');
   } finally { directory.remove(); }
 });
