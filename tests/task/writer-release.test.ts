@@ -14,6 +14,7 @@ import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
+import { seedStoppedObligations } from '../fixtures/configuration/state-installation.js';
 
 vi.mock('node:fs', { spy: true });
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
@@ -179,8 +180,7 @@ it('allows sequential desired target edits only on a verified writer while retai
     expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ component: 'schedule loop', applicationStatus: 'pending', restartRequired: true });
     const core = coreStore(current); core.initialize();
     registerBinding(current, 'coordinator', 'actual', 'Controlled current host receipt');
-    core.update((state, save) => { state!.stop = { active: true, source: 'Controlled OWNER STOP' };
-      state!.pending = [{ id: 'loan', source: 'Controlled loan receipt', obligation: 'Return capacity' }]; save(state!); });
+    seedStoppedObligations(current, [{ id: 'loan', source: 'Controlled loan receipt', obligation: 'Return capacity' }], 'Controlled OWNER STOP');
     const declaration = current.scheduling!.schedules['coordinator-tick'], observedAt = new Date().toISOString();
     fs.writeFileSync(receipt, JSON.stringify({ installationId: core.read()!.installation.id, scheduleId: 'coordinator-tick',
       backend: 't3', schedulerId: 'observed-host-task', source: 'Controlled host readback', observedAt, availability: 'observed',
