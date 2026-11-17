@@ -1,3 +1,4 @@
+import { assertBudget } from '../fixtures/github-budget.js';
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
@@ -29,7 +30,7 @@ function scenario() {
 }
 
 it('creates canonical entities, appends evidence and queries the same local findings without GitHub', () => {
-  const s = scenario(), before = s.store.read(), record = s.create();
+  const s = scenario(), before = s.store.read(), record = assertBudget('create local finding without GitHub', () => s.create());
   expect(record).toMatchObject({ kind: 'finding', status: 'open', title: 'Lost update', class: 'race' });
   expect(record.id).toMatch(/^F-/);
   const observation = s.run(['--operation', 'observe', '--text', 'Unclassified signal', '--finding-ids', record.id]);

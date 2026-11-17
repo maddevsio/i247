@@ -492,16 +492,16 @@
   {
     "verb": "finding",
     "fixture": "tests/findings/finding.test.ts",
-    "scenario": "create finding with reference",
-    "REST": 4,
+    "scenario": "create local finding without GitHub",
+    "REST": 0,
     "GraphQL": 0,
-    "coreCost": 4,
+    "coreCost": 0,
     "coreUnknown": false,
     "graphqlCost": 0,
     "graphqlUnknown": false,
     "estimatedGraphqlCost": 0,
-    "secondaryCost": 8,
-    "writes": 1
+    "secondaryCost": 0,
+    "writes": 0
   },
   {
     "verb": "github-call",
