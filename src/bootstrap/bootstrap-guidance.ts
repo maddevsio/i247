@@ -81,6 +81,7 @@ export function workflowGuidance(context: StartupInputs) {
     cleanup: roleId === config.topology.coordinator ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: i247 task-cleanup --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : null,
     supervision: role.permissions.includes('supervision.read') ? {
       ...supervision,
+      control: configuredScheduleControl(context, supervision.control),
       sinking: 'Review stalled signals and triage notifications on the supervision tick; override with task-triage when needed.',
       maxActiveImplementers: project.tasks.maxActive ?? supervision.maxActiveImplementers,
       featureFreeze: project.supervision?.featureFreeze ?? supervision.featureFreeze,
@@ -97,6 +98,15 @@ function schedulingGuidance({ project, roleId, selector }: StartupInputs) {
   if (!rows.length) return `While waiting for CI, assignment or decisions, end your turn; events wake you. No schedules configured for this role; do not create independent ticks. Inspect i247 schedule status ${selector}; i247 schedule run/loop handles configured sensor work only.`;
   const configured = rows.map(row => `${row.id} [${row.desired.backend}]: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; timing ${JSON.stringify(row.desired.timing)}; desired enabled=${row.desired.enabled}; expected ${row.expected}; observed ${row.status}: ${row.reason}. Contents: ${JSON.stringify(row.desired.contents)}${row.procedure.modelInput ? `; model input: ${row.procedure.modelInput}` : ''}. ${row.procedure.steps.join(' ')}`).join(' ');
   return `While waiting for CI, assignment or decisions, end your turn; events wake you. A desired declaration is not an installed timer. Use i247 schedule run/loop for configured sensor work; T3 model prompts use their host backend. Configured schedules: ${configured} Inspect i247 schedule status ${selector} for actual receipts and per-backend reconciliation. Preserve STOP and pending obligations; create/update/bind only after actual host readback.`;
+}
+
+function configuredScheduleControl({ project, roleId }: StartupInputs, control: ReturnType<typeof resolveSupervisorGuidance>['control']) {
+  const roles = new Set([roleId, project.topology.coordinator]);
+  const rows = scheduleStatus(project).schedules.filter(row => roles.has(row.desired.owner) || row.desired.audience.some(role => roles.has(role)));
+  const inventory = rows.map(row => `${row.id} [${row.desired.backend}]: desired ${row.expected}; observed ${row.status}`).join('; ');
+  return { ...control,
+    ticks: `${control.ticks} Current configured inventory: ${inventory || 'none; do not create independent timers'}. A desired declaration is not an installed timer.`,
+  };
 }
 
 function executionInstructions({ config, roleId, selector }: StartupInputs) {

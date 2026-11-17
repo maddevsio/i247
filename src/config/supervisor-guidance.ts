@@ -1,7 +1,6 @@
 import type { FactoryConfig } from './config.js';
 import { productDocumentationUrl } from './product-documentation.js';
 import { resolveHumanContact } from './human-contact.js';
-import { scheduleStatus } from '../schedules/schedule-observations.js';
 
 /** Supervising agent guidance; routine execution stays with the coordinator. */
 export const supervisorGuidance = {
@@ -69,7 +68,6 @@ export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string)
   const contact = human === 'inform' ? '; inform the human owner without waiting for an answer' : '';
   return {
     ...supervisorGuidance,
-    control: configuredScheduleControl(config, roleId),
     startup: {
       ...supervisorGuidance.startup,
       start: configuredRole(supervisorGuidance.startup.start, roleId),
@@ -91,14 +89,5 @@ export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string)
     },
     maxActiveImplementers: human === 'ask' ? 'unknown — ask owner; do not infer capacity' : 'unknown — ask coordinator; do not infer capacity',
     featureFreeze: human === 'ask' ? 'unknown — ask owner before new feature tickets' : 'unknown — ask coordinator before new feature tickets',
-  };
-}
-
-function configuredScheduleControl(config: FactoryConfig, roleId: string) {
-  const roles = new Set([roleId, config.topology.coordinator]);
-  const rows = scheduleStatus(config).schedules.filter(row => roles.has(row.desired.owner) || row.desired.audience.some(role => roles.has(role)));
-  const inventory = rows.map(row => `${row.id} [${row.desired.backend}]: desired ${row.expected}; observed ${row.status}`).join('; ');
-  return { ...supervisorGuidance.control,
-    ticks: `${supervisorGuidance.control.ticks} Current configured inventory: ${inventory || 'none; do not create independent timers'}. A desired declaration is not an installed timer.`,
   };
 }
