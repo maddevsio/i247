@@ -1,3 +1,4 @@
+import { threadObservationAreas } from '../sensors/thread-observation/retention.js';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -12,7 +13,7 @@ import { localFindingSchema, localObservationSchema, type LocalFinding, type Loc
 type Entity = LocalFinding | LocalObservation;
 
 /** The shared core owns placement, admission and serialization; entities remain in owned areas. */
-export function localRecords(config: FactoryConfig, health = directoryHealth(config, findingAreas())) {
+export function localRecords(config: FactoryConfig, health = directoryHealth(config, [...findingAreas(), ...threadObservationAreas()])) {
   const violations = health.violations.filter(message => message !== 'Writer active or unknown');
   if (!health.initialized || violations.length) throw new VerbRefusal(`Local findings unknown: ${violations.join('; ') || 'installation not initialized'}`);
   const state = coreStore(config).read();

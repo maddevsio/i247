@@ -1,3 +1,4 @@
+import { threadObservationAreas } from '../sensors/thread-observation/retention.js';
 import { randomUUID } from 'node:crypto';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -13,7 +14,7 @@ const states: LocalFinding['status'][] = ['open', 'fixing', 'verifying', 'closed
 export function localInventory(config: FactoryConfig, now: number, values: Values = {}) {
   let health: ReturnType<typeof directoryHealth> | null = null;
   try {
-    health = directoryHealth(config, findingAreas(), now);
+    health = directoryHealth(config, [...findingAreas(), ...threadObservationAreas()], now);
     const records = localRecords(config, health);
     return { status: 'observed' as const, reason: null, health: records.health,
       ...queryLocalFindings(records.findings, records.observations, now, {
