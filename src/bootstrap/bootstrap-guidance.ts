@@ -31,7 +31,7 @@ export function taskHandoffs(context: StartupInputs) {
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ? { ...project.deliveryAuthority, ...resolveBinding(project, 'delivery-authority') } : { kind: 'user' },
     installationState: stateContext(project),
-    runtimeBindings: [...new Set(['supervision', 'delivery-authority', ...Object.keys(project.topology.roles).filter(id => project.topology.roles[id].placement === 'standalone')])].map(key => resolveBinding(project, key)),
+    runtimeBindings: [...new Set(['supervision', 'delivery-authority', ...Object.keys(project.topology.actors).filter(id => project.topology.actors[id].placement === 'standalone')])].map(key => resolveBinding(project, key)),
   };
 }
 export function policyGuidance() {
@@ -92,7 +92,7 @@ export function workflowGuidance(context: StartupInputs) {
 }
 
 function executionInstructions({ config, roleId, selector }: StartupInputs) {
-  const placement = config.topology.roles[roleId];
+  const placement = config.topology.actors[roleId];
   const entry = roleId === config.topology.entrypoint
     ? `You are the preferred cold-start entrypoint. Run i247 start ${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';
   return { entry,

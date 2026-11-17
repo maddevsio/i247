@@ -41,7 +41,7 @@ export function adoptionReport(config: FactoryConfig) {
 function sessionTransition(config: FactoryConfig, key: string, record: CoreState['bindings'][string], revision: string, stateStatus: string) {
   const base = sessionFacts(config, key, record, revision);
   const role = base.role;
-  if (stateStatus !== 'available' || record.status !== 'registered' || !record.placement || !config.topology.roles) return {
+  if (stateStatus !== 'available' || record.status !== 'registered' || !record.placement) return {
     ...base, action: 'observe-session', reason: 'Current placement or installation observation is incomplete; preserve the session and verify its host receipt at a safe boundary',
   };
   if (!Object.hasOwn(config.roles, role!)) return { ...base, action: 'reconcile-placement', reason: 'Recorded role is absent from desired configuration; explicitly hand off active work before replacing or retiring its session' };
@@ -62,7 +62,7 @@ function sessionFacts(config: FactoryConfig, key: string, record: CoreState['bin
   const role = record.placement?.role ?? (Object.hasOwn(config.roles, key) ? key : null);
   const configured = role !== null && Object.hasOwn(config.roles, role);
   return { key, role, threadId: record.threadId, observedPlacement: record.placement ?? null,
-    desiredPlacement: role === null ? null : config.topology.roles?.[role] ?? null,
+    desiredPlacement: role === null ? null : config.topology.actors[role] ?? null,
     profile: configured ? config.roles[role!].profile : null,
     desiredRevision: revision, acceptedRevision: null, profileConsumption: 'unknown', liveness: 'unknown' };
 }

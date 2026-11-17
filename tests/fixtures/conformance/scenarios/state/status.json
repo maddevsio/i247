@@ -28,13 +28,13 @@
         }
       },
       "topology": {
-        "roles": {
+        "actors": {
           "coordinator": {
-            "placement": "standalone",
-            "coordinating": true,
-            "entrypoint": true
+            "placement": "standalone"
           }
-        }
+        },
+        "coordinator": "coordinator",
+        "entrypoint": "coordinator"
       },
       "state": {
         "directory": "$ROOT/managed"

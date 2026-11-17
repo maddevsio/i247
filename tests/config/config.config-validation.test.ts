@@ -7,7 +7,7 @@ import { configuration } from '../fixtures/config-fixture.js';
 
 it.each([
   ['profile', (config: FactoryConfig) => { config.roles.implementer.profile = 'absent'; }, 'Unknown profile'],
-  ['configured role', (config: FactoryConfig) => { config.topology.roles = { ...config.topology.roles, absent: { placement: 'standalone' } }; }, 'Unknown configured role absent'],
+  ['configured role', (config: FactoryConfig) => { config.topology.actors = { ...config.topology.actors, absent: { placement: 'standalone' } }; }, 'Unknown configured role absent'],
 ] as const)('rejects a dangling %s reference', (_label, mutate, problem) => {
   const config = configuration();
   mutate(config);

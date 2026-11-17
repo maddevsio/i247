@@ -7,7 +7,7 @@ import { registerBinding, sessionBindingKey } from '../../src/config/state/bindi
 
 it('atomically records the verified actual role/session without granting authority or dropping STOP and obligations', () => {
   const s = stateInstallation(), actor = { role: 'implementer', sessionId: 'actual-thread' };
-  s.config.topology.roles = { ...s.config.topology.roles, implementer: { placement: 'standalone' } };
+  s.config.topology.actors = { ...s.config.topology.actors, implementer: { placement: 'standalone' } };
   expect(recordStartedSession(s.config, actor, '747', 'verified-readback')).toMatchObject({ status: 'unknown' });
   s.store.initialize();
   s.store.update((state, save) => {
@@ -28,7 +28,7 @@ it('atomically records the verified actual role/session without granting authori
 
 it('links verified starts to existing task-specific host placement receipts without global worker bindings', () => {
   const s = stateInstallation(); s.store.initialize();
-  s.config.topology.roles = Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
+  s.config.topology.actors = Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
     role === 'implementer' ? { placement: 'delegate', parent: 'coordinator' } : { placement: 'standalone' },
   ]));
   registerBinding(s.config, 'coordinator', 'parent', 'Observed parent receipt');

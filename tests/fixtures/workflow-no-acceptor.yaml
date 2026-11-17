@@ -12,17 +12,17 @@ roles:
     }
   inspector: { human: none, profile: default, permissions: [ github.decision ] }
 topology:
-  roles:
+  actors:
     lead:
       placement: standalone
-      coordinating: true
-      entrypoint: true
     builder:
       placement: delegate
       parent: lead
     inspector:
       placement: delegate
       parent: lead
+  coordinator: lead
+  entrypoint: lead
 id: compact
 root: ../..
 context: {}
