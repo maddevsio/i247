@@ -35,6 +35,10 @@ it.each(['t3', 'i247'] as const)('uses the same desired/observed health projecti
     [{ timing: { kind: 'interval', intervalSeconds: 120 } }, 'pending'],
     [{ contents: backend === 't3' ? { kind: 'prompt', prompt: 'Unrequested replacement' }
       : { kind: 'sensors', sensors: ['other'], condition: 'changed' } }, 'pending'],
+    [{ schedulerId: '' }, 'unknown'], [{ timing: null }, 'pending'], [{ contents: null }, 'pending'],
+    [{ timing: { kind: 'once', at } }, 'pending'],
+    [{ lastAttempt: { at: '2026-11-17T17:01:00Z', result: 'success' } }, 'unknown'],
+    [{ completedAt: 'invalid observed timestamp' }, 'unknown'], [{ lastAttempt: { at, result: 'unknown' } }, 'unknown'],
   ];
   for (const [change, status] of cases) {
     const result = scheduleHealth(s.project([{ ...s.observation, ...change }]), now);
@@ -54,8 +58,9 @@ it('preserves STOP and explicit one-shot obligations without reviving completed 
   s.core.pending = [{ id: 'return-obligation', source: 'Observed receipt', obligation: 'Return temporary resource' }];
   const outstanding = { ...s.observation, timing: s.declaration.timing, obligationId: 'return-obligation' };
   expect(scheduleHealth(s.project([outstanding]), now)).toMatchObject({ healthy: true, schedules: [{ expected: 'enabled', mandatory: true }] });
-  s.core.pending = [];
   s.core.resolutions = { 'return-obligation': { id: 'return-obligation', source: 'Observed receipt', obligation: 'Return temporary resource', disposition: 'observed-resolved', evidence: 'Actual return verified', at } };
+  expect(scheduleHealth(s.project([{ ...outstanding, enabled: false }]), now).schedules[0].status).toBe('pending');
+  s.core.pending = [];
   expect(scheduleHealth(s.project([{ ...outstanding, enabled: false }]), now)).toMatchObject({ healthy: true, schedules: [{ status: 'completed' }] });
 });
 
@@ -102,5 +107,6 @@ it.each(['t3', 'i247'] as const)('distinguishes verified retirement from active 
     expect(scheduleHealth(s.project([unknown, s.observation]), now)).toMatchObject({ healthy: false, schedules: [{ status: 'unknown' }] });
   }
   expect(scheduleHealth(s.project([retired]), now).schedules[0].status).toBe('pending');
+  expect(scheduleHealth(s.project([retired, { ...retired, schedulerId: 'earlier-retirement', observedAt: '2026-11-17T16:59:59Z' }]), now).schedules[0].status).toBe('pending');
   expect(s.core).toEqual(before);
 });

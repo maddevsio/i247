@@ -12,6 +12,7 @@ import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { bindScheduleObservation, scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
+import type { ScheduleObservation } from '../../src/config/state/state-schema.js';
 
 function managedSchedule() {
   const s = scheduleFixture('changed');
@@ -47,6 +48,9 @@ it('refuses an obsolete explicit pin before acquisition, preserving unknown live
   const pass = () => runSchedules(s.config, 'example', false, { driver: { send }, now: () => now });
   try {
     registerBinding(s.config, 'supervisor', 'replacement-thread', 'Actual recipient replacement');
+    const before = s.store.read();
+    await expect(runSchedules(s.config, 'example', true, { driver: { send }, now: () => now })).rejects.toThrow('obsolete or unavailable binding');
+    expect(s.store.read()).toEqual(before);
     await expect(pass()).rejects.toThrow('obsolete or unavailable binding');
     expect(send).not.toHaveBeenCalled();
     expect(existsSync(s.directory.path + '/.state/schedule.json')).toBe(false);
@@ -72,12 +76,18 @@ it('permits only an explicitly bound pending one-shot under STOP and never react
     });
     expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
     expect(send).not.toHaveBeenCalled();
-    bindScheduleObservation(s.config, { role: 'coordinator', sessionId: 'thread-c' }, {
+    const receipt: ScheduleObservation = {
       installationId: s.store.read()!.installation.id, scheduleId: 'quota', backend: 'i247', schedulerId: String(process.pid),
       observedAt: new Date(now).toISOString(), source: 'Actual current process/obligation receipt', availability: 'observed', enabled: true,
       nextRunAt: new Date(now).toISOString(), ownerSession: 'thread-c', recipients: { supervisor: 'thread-s' },
       acceptedRevision: desiredRevision(s.config), timing: declaration.timing, contents: declaration.contents, obligationId: 'return-loan',
-    }, now);
+    };
+    const bind = (change: Partial<ScheduleObservation> = {}) => bindScheduleObservation(s.config, { role: 'coordinator', sessionId: 'thread-c' }, { ...receipt, ...change }, now);
+    bind({ timing: { kind: 'interval', intervalSeconds: 120 } });
+    expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
+    bind({ nextRunAt: null });
+    expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
+    bind();
     const before = s.store.read();
     expect((await pass(true)).messages).toHaveLength(1);
     expect(s.store.read()).toEqual(before);

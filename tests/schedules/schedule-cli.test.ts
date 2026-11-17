@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { cliInput } from '../../src/cli/cli-input.js';
-import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
+import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
@@ -55,19 +55,23 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
 });
 
 it('shows an actionable manual T3 plan and binds an actual receipt through the owning CLI without creating a task', async () => {
-  const s = initializedInstallation();
+  const s = stateInstallation();
   s.config.githubReadiness!.testFixture = true;
   s.config.scheduling = schedulingSchema.parse({ command: ['t3'], schedules: {
     reminder: { backend: 't3', owner: 'coordinator', audience: ['supervisor'], timing: { kind: 'interval', intervalSeconds: 60 },
       contents: { kind: 'prompt', prompt: 'Inspect current obligations.' } },
   } });
-  for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-actual`, 'Controlled host readback');
-  s.store.update((state, save) => { state!.recovery.hold = false; save(state!); });
   writeFileSync(s.file, JSON.stringify(s.config));
   const args = ['--config', s.file, '--project', s.config.id], output = vi.fn();
   await runCli(['schedule', 'status', ...args], output);
-  expect(output.mock.calls[0][0]).toContain('missing');
-  expect(output.mock.calls[0][0]).toContain('Inspect current obligations.');
+  expect(output.mock.lastCall![0]).toContain('installation: unknown; desired revision: unknown');
+  s.store.initialize();
+  for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-actual`, 'Controlled host readback');
+  s.store.update((state, save) => { state!.recovery.hold = false; save(state!); });
+  writeFileSync(s.file, JSON.stringify(s.config));
+  await runCli(['schedule', 'status', ...args], output);
+  expect(output.mock.lastCall![0]).toContain('missing');
+  expect(output.mock.lastCall![0]).toContain('Inspect current obligations.');
   const receipt = s.temp.path + '/receipt.json', at = new Date().toISOString();
   writeFileSync(receipt, JSON.stringify({ installationId: s.store.read()!.installation.id, scheduleId: 'reminder', backend: 't3',
     schedulerId: 'observed-task', observedAt: at, source: 'Controlled actual task listing', availability: 'observed', enabled: true,
@@ -83,4 +87,7 @@ it('shows an actionable manual T3 plan and binds an actual receipt through the o
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ installationId: s.store.read()!.installation.id, healthy: true, schedules: [{ status: 'active' }] });
   await expect(runCli(['schedule', 'bind', ...args], output)).rejects.toThrow('trusted role/session');
   await expect(runCli(['schedule', 'status', ...args, '--input-file', receipt], output)).rejects.toThrow('requires schedule bind');
+  await expect(runCli(['schedule', 'status', ...args, '--dry-run'], output)).rejects.toThrow('observes only');
+  writeFileSync(receipt, '{unreadable backend readback');
+  await expect(runCli(bind, output)).rejects.toThrow('readable JSON backend receipt');
 });

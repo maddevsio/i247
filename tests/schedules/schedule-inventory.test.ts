@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
-import { scheduleInventory, type ScheduleObservation } from '../../src/schedules/schedule-inventory.js';
+import { completedOnce, scheduleInventory, type ScheduleObservation } from '../../src/schedules/schedule-inventory.js';
 import { schedulePair } from '../fixtures/schedule-fixture.js';
 
 it('projects both backends from the canonical graph and actual core without creating or exposing host tasks', () => {
@@ -10,7 +10,8 @@ it('projects both backends from the canonical graph and actual core without crea
   const declarations = schedulePair('supervisor', ['coordinator'], 'threshold');
   const receipt: ScheduleObservation & { webhookUrl: string } = { installationId: core.installation.id, scheduleId: 'wakeup',
     backend: 't3', schedulerId: 'actual-task', source: 'Controlled host readback', observedAt: '2026-11-17T17:00:00Z', availability: 'observed',
-    enabled: true, nextRunAt: null, ownerSession: null, recipients: {}, acceptedRevision: null, timing: null, contents: null, webhookUrl: 'private' };
+    enabled: true, nextRunAt: null, ownerSession: null, recipients: {}, acceptedRevision: null, timing: null,
+    contents: { kind: 'context', reference: 'entry' }, webhookUrl: 'private' };
   const before = s.store.read();
   const result = scheduleInventory(s.config, declarations, { core, bindings: {}, observations: [receipt], availability: 'observed' });
   expect(result.schedules.map(row => row.desired.backend)).toEqual(['t3', 'i247']);
@@ -22,6 +23,13 @@ it('projects both backends from the canonical graph and actual core without crea
   expect(s.store.read()).toEqual(before);
   expect(result.audience).toEqual(expect.arrayContaining(['supervisor', 'coordinator']));
   expect(result.audience).not.toContain('implementer');
+  const completed = { ...receipt, timing: { kind: 'once' as const, at: receipt.observedAt }, completedAt: receipt.observedAt,
+    lastAttempt: { at: receipt.observedAt, result: 'success' as const } };
+  expect(completedOnce(completed, core)).toBe(true);
+  expect(completedOnce({ ...completed, availability: 'unavailable' }, core)).toBe(false);
+  expect(completedOnce({ ...completed, completedAt: 'unreadable' }, core)).toBe(false);
+  expect(completedOnce({ ...completed, lastAttempt: { at: receipt.observedAt, result: 'unknown' } }, core)).toBe(false);
+  expect(completedOnce(receipt, core)).toBe(false);
 });
 
 it('rejects another installation/project and keeps missing core facts unknown', () => {

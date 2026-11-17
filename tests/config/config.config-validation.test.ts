@@ -88,4 +88,7 @@ it('preserves the existing i247 owner destination without inventing a role or al
   expect(ownerConfig.parseConfig(config).scheduling!.schedules.digest.audience).toEqual(['owner']);
   expect(Object.hasOwn(config.topology.actors, 'owner')).toBe(false);
   expect(() => resolveScheduleDeclarations(config, { wakeup: { ...digest, backend: 't3', contents: { kind: 'prompt', prompt: 'Observe.' } } })).toThrow('Unknown schedule audience role');
+  delete config.notifications;
+  delete config.scheduling.threads.owner;
+  expect(() => resolveScheduleDeclarations(config, { digest })).toThrow('Unknown schedule audience role');
 });
