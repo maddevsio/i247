@@ -47,8 +47,9 @@ function withBoundGraph(schedules: (fixture: ReturnType<typeof startupFixture>) 
 function observedScheduler(fixture: ReturnType<typeof startupFixture>, failed: boolean) {
   const settings = fixture.config.scheduling!.schedules.flow;
   if (settings.backend !== 'i247') throw new Error('Expected the fixture sensor schedule');
-  recordRunnerObservation(fixture.config, 'flow', settings, { now: Date.now(), enabled: true,
-    nextRunAt: new Date(Date.now() + 300000).toISOString(), lastAttempt: { at: new Date().toISOString(), result: failed ? 'failed' : 'success' } });
+  const now = Date.now();
+  recordRunnerObservation(fixture.config, 'flow', settings, { now, enabled: true,
+    nextRunAt: new Date(now + 300000).toISOString(), lastAttempt: { at: new Date(now).toISOString(), result: failed ? 'failed' : 'success' } });
 }
 
 function withObservedGraph(response: string | undefined, action: (fixture: ReturnType<typeof startupFixture>) => void) {
@@ -227,6 +228,8 @@ it('continues from the canonical standalone graph to existing scheduler receipts
       [JSON.stringify(['flow', 'planner', 'planner-thread'])]: { at: Date.now(), failed: false },
     }));
     expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
+    // The pass timestamp can be captured before the wall clock advances during receipt construction.
+    vi.spyOn(Date, 'now').mockReturnValueOnce(Date.now() - 1);
     observedScheduler(fixture, false);
     expect(startupFactory(fixture.config, 'selector').step).toBe('done');
   });
