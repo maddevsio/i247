@@ -28,6 +28,7 @@ it('checks delegate placement after normal writer observation without granting a
   resumeOwnerStop(s.config, 'owner-resume:consumer', 'Explicit OWNER instruction');
   const context = () => cliInput(['task-start', '--config', s.file, '--project', 'consumer', '--role', 'implementer', '--session', 'actual', '--issue', '1'], () => {});
   expect(() => admitCliWriter(context())).toThrow('Missing current delegate placement receipt');
+  expect(admitCliWriter({ ...context(), command: 'task-impl' })).toBeDefined();
   expect(s.store.read()?.guards[`process:${process.pid}`]).toHaveProperty('pid', process.pid);
   registerBinding(s.config, 'coordinator', 'parent', 'Host parent receipt');
   registerBinding(s.config, sessionBindingKey('implementer', 'actual', '1'), 'actual', 'Host delegate receipt', {

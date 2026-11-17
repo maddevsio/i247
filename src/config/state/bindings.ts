@@ -26,7 +26,7 @@ export function registerBinding(config: FactoryConfig, key: string, threadId: st
   const store = coreStore(config);
   return store.update((state, save) => {
     if (!state) throw new VerbRefusal('State uninitialized; initialize/import explicitly before registering bindings');
-    const configured = config.topology.roles?.[key];
+    const configured = Object.hasOwn(config.topology.roles, key) ? config.topology.roles[key] : undefined;
     if (configured?.placement === 'delegate') throw new VerbRefusal('Delegate bindings require a task-scoped instance key and actual parent/thread/task receipt; never bind a global worker role ID');
     const metadata = placement ?? (configured ? { kind: 'standalone' as const, role: key } : undefined);
     if (metadata) {
@@ -45,17 +45,29 @@ export function sessionBindingKey(role: string, thread: string, task: string) {
   return `role-session:${role}:${thread}:${task}`;
 }
 
-/** Observed placement never supplies GitHub assignment authority. Missing host facts stay unknown. */
-export function requireSessionPlacement(config: FactoryConfig, actor: Actor, task?: string) {
-  const expected = config.topology.roles?.[actor.role];
+/** New starts require host receipts; existing writes validate observed placement without making routing an authority gate. */
+export function requireSessionPlacement(config: FactoryConfig, actor: Actor, task?: string, requireReceipt = true) {
+  const expected = Object.hasOwn(config.topology.roles, actor.role) ? config.topology.roles[actor.role] : undefined;
   if (!expected) return;
   const bindings = coreStore(config).read()?.bindings ?? {};
-  if (expected.placement === 'delegate' && !task) throw new VerbRefusal('Delegate placement requires the actual task and host parent/thread receipt');
-  const key = expected.placement === 'delegate' ? sessionBindingKey(actor.role, actor.sessionId, task!) : actor.role;
-  const record = observedSession(bindings, key, actor);
+  const key = placementKey(expected.placement, actor, task, requireReceipt);
+  if (key === undefined) return;
+  const record = admissionRecord(bindings, key, actor, requireReceipt);
   if (record && record.threadId !== actor.sessionId) throw new VerbRefusal(`Recorded session for ${actor.role} differs; reconcile the actual host receipt before writing`);
-  if (expected.placement === 'delegate') requireDelegateReceipt(record, actor, task!, key);
+  if (expected.placement === 'delegate' && requireReceipt) requireDelegateReceipt(record, actor, task!, key);
   if (record?.placement) validatePlacement(config, record.placement, bindings);
+  return record;
+}
+
+function placementKey(placement: 'standalone' | 'delegate', actor: Actor, task: string | undefined, requireReceipt: boolean) {
+  if (placement === 'standalone') return actor.role;
+  if (task) return sessionBindingKey(actor.role, actor.sessionId, task);
+  if (requireReceipt) throw new VerbRefusal('Delegate placement requires the actual task and host parent/thread receipt');
+}
+
+function admissionRecord(bindings: CoreState['bindings'], key: string, actor: Actor, requireReceipt: boolean) {
+  const record = observedSession(bindings, key, actor);
+  if (!requireReceipt && (!record?.placement || record.threadId !== actor.sessionId)) return undefined;
   return record;
 }
 
@@ -70,7 +82,7 @@ function requireDelegateReceipt(record: CoreState['bindings'][string] | undefine
 }
 
 function validatePlacement(config: FactoryConfig, placement: BindingPlacement, bindings: CoreState['bindings']) {
-  const expected = config.topology.roles?.[placement.role];
+  const expected = Object.hasOwn(config.topology.roles, placement.role) ? config.topology.roles[placement.role] : undefined;
   if (!expected || expected.placement !== placement.kind) throw new VerbRefusal(`Placement for ${placement.role} conflicts with the configured graph; reconcile this session explicitly, preserving active work`);
   if (placement.kind !== 'delegate') return;
   if (expected.parent !== placement.parentRole) throw new VerbRefusal(`Parent for ${placement.role} must be ${expected.parent}; reconcile the actual host parent before continuing`);

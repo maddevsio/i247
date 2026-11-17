@@ -40,6 +40,7 @@ it.each([
   [{ ...receipt, parentRole: 'supervisor' }, 'Parent for implementer must be coordinator'],
   [{ ...receipt, parentThreadId: 'unknown-parent' }, 'is unobserved'],
   [{ kind: 'standalone', role: 'implementer' }, 'conflicts with the configured graph'],
+  [{ kind: 'standalone', role: 'unconfigured' }, 'conflicts with the configured graph'],
 ] satisfies [BindingPlacement, string][])('rejects incompatible placement %j without altering state', (placement, problem) => {
   const s = graph(), before = s.store.read();
   expect(() => registerBinding(s.config, sessionBindingKey('implementer', 'worker', '749'), 'worker', 'Host receipt', placement)).toThrow(problem);
@@ -51,6 +52,8 @@ it('requires task instance keys and refuses missing, stale and conflicting paren
   expect(() => registerBinding(s.config, 'implementer', 'worker', 'Host receipt')).toThrow('task-scoped');
   expect(() => registerBinding(s.config, 'wrong-key', 'worker', 'Host receipt', receipt)).toThrow('Placement binding key must be');
   expect(() => requireSessionPlacement(s.config, actor)).toThrow('actual task');
+  expect(requireSessionPlacement(s.config, actor, undefined, false)).toBeUndefined();
+  expect(requireSessionPlacement(s.config, actor, '749', false)).toBeUndefined();
   expect(() => requireSessionPlacement(s.config, actor, '749')).toThrow('Missing current delegate placement receipt');
   registerBinding(s.config, key, 'worker', 'Host receipt', receipt);
   s.store.update((state, save) => { state!.bindings[key].status = 'stale'; save(state!); });
@@ -67,7 +70,9 @@ it('rejects graph changes and session/task metadata mismatches while preserving 
   s.store.update((state, save) => { state!.bindings[key].placement = receipt; save(state!); });
   s.config.topology.roles = { ...s.config.topology.roles, implementer: { placement: 'standalone' } };
   expect(() => registerBinding(s.config, key, 'worker', 'Host receipt', receipt)).toThrow('conflicts with the configured graph');
+  expect(() => requireSessionPlacement(s.config, actor, '749', false)).toThrow('conflicts with the configured graph');
   expect(() => requireSessionPlacement(s.config, { role: 'coordinator', sessionId: 'another' })).toThrow('Recorded session');
+  expect(requireSessionPlacement(s.config, { role: 'coordinator', sessionId: 'another' }, undefined, false)).toBeUndefined();
   expect(requireSessionPlacement(s.config, { role: 'supervisor', sessionId: 'unrecorded' })).toBeUndefined();
 });
 
@@ -82,6 +87,13 @@ it('retains unresolved/unavailable legacy reads, validates writer inputs and nev
   writeFileSync(path, '{corrupt');
   expect(resolveBinding(s.config, 'missing').stateStatus).toContain('unavailable');
   expect(readFileSync(path, 'utf8')).toBe('{corrupt');
+});
+
+it('keeps arbitrary observed channel keys separate from inherited topology properties', () => {
+  const s = graph();
+  registerBinding(s.config, 'constructor', 'observed-channel', 'Actual channel receipt');
+  expect(resolveBinding(s.config, 'constructor')).toMatchObject({ threadId: 'observed-channel', provenance: 'runtime-registered' });
+  expect(resolveBinding(s.config, 'constructor').registered).not.toHaveProperty('placement');
 });
 
 it('preserves existing channel records and deliberate pins while observing placement on current records', () => {

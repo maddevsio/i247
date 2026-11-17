@@ -169,10 +169,13 @@ export const configSchema = z.strictObject({
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),
   topology: executionTopologySchema,
-}).transform(config => ({ ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
+}).transform(config => {
+  if (Object.hasOwn(config.roles, 'root')) configProblem('roles.root', 'Role root was renamed; use supervisor', 'The supervisor role name', 'supervisor');
+  return { ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
   topology: resolveExecutionTopology(config.roles, config.topology),
   githubReadiness: config.githubReadiness ? { ...config.githubReadiness, localCheck: config.ci.localCheck,
-    delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch } as z.output<typeof contractDeliverySchema> } : undefined }));
+    delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch } as z.output<typeof contractDeliverySchema> } : undefined };
+});
 
 export type Capability = z.infer<typeof capabilitySchema>;
 export type FactoryConfig = z.infer<typeof configSchema>;
@@ -183,7 +186,6 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   const parsed = configSchema.safeParse(input);
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
   const config = parsed.data;
-  if (Object.hasOwn(config.roles, 'root')) configProblem('roles.root', 'Role root was renamed; use supervisor', 'The supervisor role name', 'supervisor');
   validateConfigReferences(config, baseDirectory);
   return config;
 }
