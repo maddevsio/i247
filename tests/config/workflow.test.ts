@@ -157,3 +157,15 @@ it('refuses the removed coordinator owner shorthand rather than granting implici
     delivery: { ...workflow.stages.delivery, owner: { coordinator: true } },
   } } })).toThrow();
 });
+
+it('requires explicit assignment authority for configured pre-assignment actors', () => {
+  const config = current();
+  config.workflow!.entry = { roles: ['supervisor'], method: 'Approved scope reaches the configured planning actor' };
+  expect(() => parseConfig(config)).toThrow('Workflow entry role supervisor lacks task.assign');
+  config.roles.planner = { ...config.roles.supervisor, permissions: ['github.update', 'task.assign'] };
+  config.topology.actors.planner = { placement: 'standalone' };
+  config.workflow!.entry.roles = ['planner'];
+  expect(parseConfig(config).workflow!.entry!.roles).toEqual(['planner']);
+  config.roles.planner.permissions = ['task.assign'];
+  expect(() => parseConfig(config)).toThrow('Workflow entry role planner lacks github.update');
+});

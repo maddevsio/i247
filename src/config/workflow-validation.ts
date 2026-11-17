@@ -59,6 +59,9 @@ function validateDelivery(config: FactoryConfig, model: Workflow, path: string) 
 function validateEntry(config: FactoryConfig, workflow: NonNullable<Project['workflow']>, path: string, stageReference: (id: string, at: string) => void) {
   workflow.entry?.roles.forEach((role, i) => {
     if (!Object.hasOwn(config.roles, role)) configProblem(`${path}.entry.roles[${i}]`, `Unknown workflow role: ${role}`, 'Name a configured role explicitly', Object.keys(config.roles));
+    for (const permission of ['github.update', 'task.assign'] as const) {
+      if (!config.roles[role].permissions.includes(permission)) configProblem(`${path}.entry.roles[${i}]`, `Workflow entry role ${role} lacks ${permission}`, 'Explicit pre-assignment actors require assignment authority; entrypoint and parent grant none', permission);
+    }
   });
   for (const [type, stage] of Object.entries(workflow.entry?.startsWith ?? {})) stageReference(stage, `${path}.entry.startsWith.${type}`);
 }
