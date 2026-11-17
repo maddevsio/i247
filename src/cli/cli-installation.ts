@@ -10,7 +10,7 @@ export function selectInstallation(context: CliContext) {
   const scoped = command === 'github-call' || commandRegistrations.find(entry => entry.name === command)?.inputs.includes('--project');
   if (!scoped || !values.config || ['init', 'start'].includes(command)) return;
   if (command === 'config' && ['check', 'reference'].includes(positionals[1])) return;
-  const observer = command === 'state' || command === 'config' && positionals[1] !== 'apply';
+  const observer = command === 'owner-report' || command === 'state' || command === 'config' && positionals[1] !== 'apply';
   const selected = observer ? readTrackedConfig(values.config) : loadConfig(values.config);
   if (values.project) assertProject(selected, values.project);
   values.project ??= selected.id;
