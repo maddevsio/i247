@@ -5,13 +5,14 @@ import { statSync } from 'node:fs';
 import type { FactoryConfig } from './config.js';
 import { ConfigValidationError, configProblem } from './config-diagnostics.js';
 import { validateExecutionTopology, type ExecutionRole } from './execution-topology/validate.js';
+import { compatibilityProjectionSchema, type ExecutionTopologyConfig } from './execution-topology/schema.js';
 
 type Project = FactoryConfig;
 
 /** Resolve canonical topology once at schema parsing; coordinator is a compatibility projection.
  * Legacy input stays identifiable by absent roles/entrypoint until explicit migration.
  */
-export function resolveExecutionTopology(roles: Record<string, unknown>, topology: { coordinator: string } | { roles: Record<string, ExecutionRole>; coordinator?: string; entrypoint?: string }): {
+export function resolveExecutionTopology(roles: Record<string, unknown>, topology: ExecutionTopologyConfig): {
   coordinator: string; roles?: Readonly<Record<string, ExecutionRole>>; entrypoint?: string;
 } {
   if (!('roles' in topology)) return { coordinator: topology.coordinator };
@@ -20,7 +21,7 @@ export function resolveExecutionTopology(roles: Record<string, unknown>, topolog
     path: `topology.${row.path}`, problem: row.problem, expected: row.correction,
     example: 'Correct the referenced role placement or selection',
   })));
-  for (const key of ['coordinator', 'entrypoint'] as const) {
+  for (const key of compatibilityProjectionSchema.keyof().options) {
     if (topology[key] !== undefined && topology[key] !== result.graph[key]) configProblem(
       `topology.${key}`, `Conflicting ${key} projection: ${topology[key]}`,
       `Remove the redundant selector or match the role graph: ${result.graph[key]}`, result.graph[key],
