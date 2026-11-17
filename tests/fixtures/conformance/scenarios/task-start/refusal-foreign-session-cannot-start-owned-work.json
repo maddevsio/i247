@@ -19,7 +19,7 @@
     "json"
   ],
   "files": {
-    "$fixture": "4fe168d0b92de14a"
+    "$fixture": "ee10f228d6fcc642"
   },
   "transport": [
     {
@@ -30,5 +30,33 @@
     "exit": 2,
     "stderr": "refused: Current owned assignment required"
   },
-  "processes": {}
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      }
+    ]
+  },
+  "modes": {
+    ".i247": 448
+  }
 }
