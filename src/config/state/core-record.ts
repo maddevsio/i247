@@ -49,10 +49,10 @@ export function preserveRecoveryEvidence(target: CoreState, evidence: Partial<Co
     if (!existing) target.pending.push(pending);
   }
   if (evidence.configuration) target.configuration.pending = [...new Set([...target.configuration.pending, ...evidence.configuration.pending])];
-  if (evidence.application?.pending.length) {
-    if (target.application?.pending.length && JSON.stringify(target.application) !== JSON.stringify(evidence.application)) throw new VerbRefusal('Application receipt conflict; preserve both pending consumer snapshots before recovery');
-    target.application = evidence.application;
-    target.application.latestConsumedRevision = null;
+  if (evidence.application) {
+    const application = { ...evidence.application, latestConsumedRevision: null };
+    if (target.application?.pending.length && JSON.stringify({ ...target.application, latestConsumedRevision: null }) !== JSON.stringify(application)) throw new VerbRefusal('Application receipt conflict; preserve both pending consumer snapshots before recovery');
+    target.application = application;
   }
   preserveRecoverySessions(target, evidence);
 }

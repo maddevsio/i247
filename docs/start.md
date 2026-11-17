@@ -15,7 +15,8 @@ never overwritten. Commit this config at the target repository root.
 
 Review artifact language (default `en`), provider profiles and detected CI jobs.
 Run `i247 config check` for offline validation; add `--project ID` for the native
-Priority catalog check. Use `--config PATH --project ID` with multiple projects.
+Priority catalog check. Use a separate `--config PATH` for each project;
+`--project ID` temporarily asserts that configuration's identity.
 Personal repositories need the labels driver (#587); only native fields are
 supported by the current runtime. Unknown capabilities remain blockers.
 

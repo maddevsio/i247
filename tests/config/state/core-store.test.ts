@@ -1,11 +1,10 @@
 import { reconcileExternal, resolveObligation } from '../../../src/state/state-reconciliation.js';
 import { registerGuard } from '../../../src/state/state-guards.js';
 import { restoreState } from '../../../src/state/state-recovery.js';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { configuration } from '../../fixtures/config-fixture.js';
+import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { directoryHealth } from '../../../src/state/directory-health.js';
 import { registerBinding, resolveBinding } from '../../../src/config/state/bindings.js';
@@ -16,16 +15,10 @@ import { acquireLock } from '../../../src/platform/node-lock.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })) }));
 
-const roots: string[] = [];
-afterEach(() => { vi.restoreAllMocks(); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+afterEach(() => vi.restoreAllMocks());
 function installation() {
-  const temp = mkdtempSync(join(tmpdir(), 'i247-state-'));
-  roots.push(temp);
-  const config = configuration();
-  config.root = join(temp, 'project'); mkdirSync(config.root);
-  config.state.directory = join(temp, 'managed');
-  const store = coreStore(config);
-  return { temp, config, store };
+  const { temp, ...rest } = stateInstallation();
+  return { temp: temp.path, ...rest };
 }
 
 it('initializes explicitly and serializes private atomic writes without losing STOP or obligations', () => {
@@ -55,15 +48,16 @@ it('refuses corrupt, newer, foreign and symlinked state without replacing origin
   rmSync(path); symlinkSync(join(temp, 'outside'), path); expect(() => store.read()).toThrow('symlink');
 });
 
-it('resolves deliberate pins ahead of registered sessions with visible mismatches and no authority grant', () => {
+it.each(['coordinator', 'constructor'])('resolves an explicit %s binding without inheriting object properties or role authority', key => {
   const { config, store } = installation(); store.initialize();
   config.scheduling = { command: ['t3'], alias: 'test', threads: {}, schedules: {} };
-  expect(resolveBinding(config, 'coordinator')).toMatchObject({ provenance: 'unresolved', liveness: 'unknown' });
-  registerBinding(config, 'coordinator', 'actual-thread', 'observed T3 readback');
-  expect(resolveBinding(config, 'coordinator')).toMatchObject({ provenance: 'runtime-registered', threadId: 'actual-thread' });
-  config.scheduling.threads.coordinator = 'deliberate-pin';
-  expect(resolveBinding(config, 'coordinator')).toMatchObject({ provenance: 'config-pin', threadId: 'deliberate-pin', mismatch: true });
+  expect(resolveBinding(config, key)).toMatchObject({ provenance: 'unresolved', registered: null, liveness: 'unknown' });
+  registerBinding(config, key, 'actual-thread', 'observed T3 readback');
+  expect(resolveBinding(config, key)).toMatchObject({ provenance: 'runtime-registered', threadId: 'actual-thread' });
+  config.scheduling.threads[key] = 'deliberate-pin';
+  expect(resolveBinding(config, key)).toMatchObject({ provenance: 'config-pin', threadId: 'deliberate-pin', mismatch: true });
   expect(config.roles.coordinator.permissions).not.toContain('work.submit');
+  expect(() => registerBinding(config, '__proto__', 'bad', 'source')).toThrow('Binding requires');
 });
 
 it('bounds latest local role/session checkpoints and preserves them across replacement processes', () => {
@@ -172,17 +166,6 @@ it('does not infer OWNER resume when an older or incomplete recovery record omit
   const record = JSON.parse(readFileSync(path, 'utf8')); delete record.recovery.hold;
   writeFileSync(path, JSON.stringify(record));
   expect(store.read()?.recovery.hold).toBe(true);
-});
-
-it('treats a constructor-named binding as explicit data rather than an inherited configuration pin', () => {
-  const { config, store } = installation(); store.initialize();
-  config.scheduling = { command: ['unused'], alias: 'test', threads: {}, schedules: {} };
-  expect(resolveBinding(config, 'constructor')).toMatchObject({ provenance: 'unresolved', registered: null });
-  registerBinding(config, 'constructor', 'actual-thread', 'Observed actual audience');
-  expect(resolveBinding(config, 'constructor')).toMatchObject({ provenance: 'runtime-registered', threadId: 'actual-thread' });
-  config.scheduling.threads['constructor'] = 'explicit-pin';
-  expect(resolveBinding(config, 'constructor')).toMatchObject({ provenance: 'config-pin', threadId: 'explicit-pin', mismatch: true });
-  expect(() => registerBinding(config, '__proto__', 'bad', 'source')).toThrow('Binding requires');
 });
 
 it.each(['bindings', 'guards', 'handovers', 'resolutions'])('rejects malformed %s metadata the parser would otherwise silently discard', field => {

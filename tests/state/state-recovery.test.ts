@@ -133,22 +133,25 @@ it('previews restore without creating writers and refuses historical snapshot gu
   expect(() => restoreState(config, `${store.directory}.snapshot`, true)).toThrow('unverified');
 });
 
+function observedRecovery() {
+  const s = stoppedInstallation(), state = s.store.read()!;
+  const path = join(s.store.directory, 'state.json'), source = join(s.temp.path, 'observed.json');
+  writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: s.config.id, observedAt: new Date().toISOString(), source: 'Observed complete stopped inventory', acknowledgeUnknown: true, guards: state.guards }));
+  return { ...s, state, path, source };
+}
+
 it('preserves valid current STOP, identity, obligations and sessions when another core section is malformed', () => {
-  const { temp, config, store } = stoppedInstallation();
-  const path = join(store.directory, 'state.json'), state = store.read()!, source = join(temp.path, 'observed.json');
+  const { config, store, path, state, source } = observedRecovery();
   const id = state.installation.id;
   state.pending.push({ id: 'loan', source: 'Current Guard receipt', obligation: 'return loan' });
   state.bindings.actual = { threadId: 'actual-thread', source: 'Actual T3 readback', observedAt: new Date().toISOString(), status: 'registered' };
   const damaged = { ...state, migration: 'unreadable' }; writeFileSync(path, JSON.stringify(damaged));
-  writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: config.id, observedAt: new Date().toISOString(), source: 'Current complete stopped inventory', acknowledgeUnknown: true, guards: state.guards }));
   importStateRecords(config, source, true);
   expect(store.read()).toMatchObject({ installation: { id }, stop: { active: true }, pending: [{ id: 'loan' }], bindings: { actual: { threadId: 'actual-thread' } } });
 });
 
 it('refuses known foreign identity and known active writers even when another section is unreadable', () => {
-  const { temp, config, store } = stoppedInstallation();
-  const path = join(store.directory, 'state.json'), state = store.read()!, source = join(temp.path, 'observed.json');
-  writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: config.id, observedAt: new Date().toISOString(), source: 'Observed complete stopped inventory', acknowledgeUnknown: true, guards: state.guards }));
+  const { config, path, state, source } = observedRecovery();
   const foreign = JSON.stringify({ ...state, installation: { ...state.installation, id: 'damaged-uuid', project: 'other' }, migration: false });
   writeFileSync(path, foreign);
   expect(() => importStateRecords(config, source, true)).toThrow('Foreign active');
