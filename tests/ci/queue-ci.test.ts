@@ -259,7 +259,7 @@ it('prepares a stale tuple before explicit CI on the current base workflow and l
   expect(dispatchCi(config, 'example', 17, candidateSha, '', stale)).toBe(stale);
   expect(publish).not.toHaveBeenCalled();
   dispatchCi(config, 'example', 17, candidateSha, 'feature', stale);
-  expect(publish).toHaveBeenCalledWith(config, 'example', { pr: 17, head: candidateSha, base: stale.base_sha });
+  expect(publish).toHaveBeenCalledWith(config, { pr: 17, head: candidateSha, base: stale.base_sha });
   expect(cleanup).toHaveBeenCalled();
   expect(requests()[0][1]).toEqual(expect.arrayContaining(['--ref', 'main', '--field', `expected_sha=${candidateSha}`]));
   expect(vi.mocked(ci.ciSnapshot).mock.calls[0][1]).toMatchObject({ sha: candidateSha, pr: '17' });

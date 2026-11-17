@@ -5,7 +5,7 @@ import { parseDocument } from 'yaml';
 import { readTrackedConfig } from '../config/tracked-config.js';
 import { coreStore } from '../config/state/core-store.js';
 import { coreStateSchema } from '../config/state/state-schema.js';
-import { safePath } from '../config/state/state-path.js';
+import { safePath, stateSibling } from '../config/state/state-path.js';
 import { acquireLock } from '../platform/node-lock.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { directoryHealth } from './directory-health.js';
@@ -19,7 +19,7 @@ function prepareRelocation(path: string, target: string) {
   const local = relative(source.directory, destination.directory);
   const reverse = relative(destination.directory, source.directory);
   if (local && (!local.startsWith('..') || !reverse.startsWith('..'))) throw new VerbRefusal('Relocation target must be outside the active managed directory');
-  const snapshot = safePath(`${source.directory}.snapshot`);
+  const snapshot = stateSibling(config, 'snapshot');
   return { config, source, changed, destination, snapshot, same: local.length === 0 };
 }
 
@@ -28,6 +28,7 @@ function transferState(plan: ReturnType<typeof prepareRelocation>, path: string)
   const current = source.read();
   if (!current) return;
   requireStopped(current);
+  stateSibling(plan.config, 'snapshot', true);
   if (current.relocation && (current.relocation.to !== destination.directory || current.relocation.config !== resolve(path))) throw new VerbRefusal('Another relocation is pending; resume its exact target/config first');
   if (existsSync(snapshot)) throw new VerbRefusal('Relocation snapshot already exists; preserve it before another relocation');
   const health = directoryHealth(plan.config);

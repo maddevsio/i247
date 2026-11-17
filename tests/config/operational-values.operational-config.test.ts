@@ -69,10 +69,11 @@ it('refuses invalid requests without changing the file store', () => {
   expect(() => run(['set', '--role', 'implementer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow('Forbidden: config.operational');
   expect(() => run(['set', '--role', 'reviewer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow();
   expect(() => runCli(['config', 'show', '--project', 'example'], () => {})).toThrow('requires --config');
-  fs.writeFileSync(s.store, 'root: /bad\n');
-  expect(() => configFile.loadConfig(s.file)).toThrow('Not an operational key');
-  fs.writeFileSync(s.store, '[]');
-  expect(() => configFile.loadConfig(s.file)).toThrow();
+  const legacy = scenario();
+  fs.writeFileSync(legacy.store, 'root: /bad\n');
+  expect(() => configFile.loadConfig(legacy.file)).toThrow('Not an operational key');
+  fs.writeFileSync(legacy.store, '[]');
+  expect(() => configFile.loadConfig(legacy.file)).toThrow();
 });
 
 it('reads and updates paginated repository variables with the shared transport', () => {
@@ -302,21 +303,4 @@ it('edits desired sinking thresholds for the supervisor', () => {
   }
   expect(configFile.loadConfig(s.file).tasks.stall).toEqual({ afterHours: 2, ownReturns: 2, externalReturns: 2 });
   expect(fs.readFileSync(s.file, 'utf8')).not.toBe(tracked);
-});
-
-it('loads missing tracked bindings from the file driver and reports sources without inventing absent values', () => {
-  const s = scenario();
-  s.config.supervisor = {};
-  delete s.config.deliveryAuthority!.threadId;
-  delete s.config.tasks.maxActive;
-  s.config.scheduling = { command: ['t3'], alias: '[test]', threads: {}, schedules: {} };
-  fs.writeFileSync(s.file, yaml.stringify(s.config));
-  fs.writeFileSync(s.store, yaml.stringify({ 'supervisor.threadId': 'active-supervisor', 'scheduling.threads': { coordinator: 'replacement' } }));
-  expect(configFile.loadConfig(s.file).scheduling!.threads.coordinator).toBe('replacement');
-  const output: string[] = [];
-  runCli(['config', 'show', '--config', s.file, '--project', 'example', '--format', 'json'], text => output.push(text));
-  const rows = JSON.parse(output[0]).values;
-  expect(rows.some((row: { key: string }) => row.key === 'supervisor.threadId')).toBe(false);
-  expect(JSON.parse(output[0]).legacyOverlay.status).toBe('migration-required');
-  expect(rows.some((row: { key: string }) => row.key === 'deliveryAuthority.threadId' || row.key === 'tasks.maxActive')).toBe(false);
 });

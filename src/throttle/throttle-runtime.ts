@@ -31,30 +31,22 @@ function digest(config: FactoryConfig, projectId: string) {
 
 /** One async observation prepares synchronous domain gates; no routing or background loop. */
 export function withThrottle<T>(config: FactoryConfig, projectId: string | undefined, operation: () => T | Promise<T>): T | Promise<T> {
-  const ids = projectId === undefined ? [config.id] : [projectId];
-  const selected = ids.filter(id => id === config.id && config.capacity.throttle);
-  if (!selected.length) return operation();
-  return prepare(config, selected).then(prepared => {
+  if (projectId !== undefined && projectId !== config.id || !config.capacity.throttle) return operation();
+  return prepare(config).then(prepared => {
     commandPhase('observe');
-    return observations.run(prepared, operation);
+    return observations.run(new Map([[prepared.identity, prepared]]), operation);
   });
 }
 
-async function prepare(config: FactoryConfig, ids: string[]) {
-  const prepared = new Map<string, Prepared>();
-  for (const id of ids) {
-    commandPhase('throttle preparation');
-    commandWaiting({ what: `capacity observation for ${id}` });
-    let snapshot: CapacitySnapshot;
-    try { snapshot = await capacitySnapshot(config, id); }
-    finally { commandWaiting(null); }
-    const identity = digest(config, id);
-    const observedAt = Date.now();
-    const entry = { snapshot, observedAt, identity };
-    evaluatePrepared(config, id, entry);
-    prepared.set(digest(config, id), entry);
-  }
-  return prepared;
+async function prepare(config: FactoryConfig): Promise<Prepared> {
+  commandPhase('throttle preparation');
+  commandWaiting({ what: `capacity observation for ${config.id}` });
+  let snapshot: CapacitySnapshot;
+  try { snapshot = await capacitySnapshot(config); }
+  finally { commandWaiting(null); }
+  const entry = { snapshot, observedAt: Date.now(), identity: digest(config, config.id) };
+  evaluatePrepared(config, config.id, entry);
+  return entry;
 }
 
 export function currentThrottle(config: FactoryConfig, projectId: string): ThrottleStatus | undefined {
@@ -110,15 +102,14 @@ export function throttleQueueLimit(config: FactoryConfig, projectId: string, lim
 }
 
 export async function throttleCapacity(config: FactoryConfig, projectId?: string): Promise<Awaited<ReturnType<typeof capacitySnapshot>> & { throttling?: Record<string, ThrottleStatus | undefined> }> {
-  if (![config].some(project => project.capacity.throttle)) return capacitySnapshot(config, projectId);
-  if (projectId === undefined) {
-    const snapshot = observations.getStore()?.values().next().value?.snapshot ?? await capacitySnapshot(config);
-    const throttling = Object.fromEntries([config.id].filter(id => id === config.id && config.capacity.throttle).map(id => [id, currentThrottle(config, id)]));
-    return { ...snapshot, throttling };
+  if (!config.capacity.throttle) return capacitySnapshot(config, projectId);
+  const identity = projectId ?? config.id;
+  const prepared = observations.getStore()?.get(digest(config, identity));
+  if (!prepared) {
+    const snapshot = await capacitySnapshot(config, projectId);
+    return projectId === undefined ? { ...snapshot, throttling: { [config.id]: currentThrottle(config, config.id) } } : snapshot;
   }
-  const prepared = observations.getStore()?.get(digest(config, projectId));
-  if (!prepared) return capacitySnapshot(config, projectId);
-  return { ...prepared.snapshot, throttling: { [projectId]: currentThrottle(config, projectId) } };
+  return { ...prepared.snapshot, throttling: { [config.id]: currentThrottle(config, identity) } };
 }
 
 /** Assignment hints share the invocation observation without another quota request. */

@@ -37,9 +37,7 @@ export function ciOccupancy(config: FactoryConfig, statuses = ['queued', 'in_pro
 
 /** Reporting failure is explicit and cannot authorize dispatch. */
 export function ciOccupancyReport(config: FactoryConfig, projectId?: string) {
-  return Object.fromEntries([[config.id, config] as const].filter(([id, project]) =>
-    (projectId === undefined || projectId === id) && project.githubReadiness?.ciSource).map(([id]) => {
-    try { return [id, { status: 'available', ...ciOccupancy(config) }]; }
-    catch { return [id, { status: 'unavailable', active: null, ignored: [] }]; }
-  }));
+  if (projectId !== undefined && projectId !== config.id || !config.githubReadiness?.ciSource) return {};
+  try { return { [config.id]: { status: 'available', ...ciOccupancy(config) } }; }
+  catch { return { [config.id]: { status: 'unavailable', active: null, ignored: [] } }; }
 }

@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
 import * as fs from 'node:fs';
 import * as yaml from 'yaml';
-import { operationalScenario } from '../fixtures/operational-config-fixture.js';
+import { desiredScenario } from '../fixtures/operational-config-fixture.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configFile from '../../src/config/config-file.js';
 import * as graphql from '../../src/github/github-graphql.js';
@@ -42,11 +42,10 @@ it('reconciles changed requirements only for the owner and retains explicit retr
 
 
 
-it.each(['reserve', 'graphqlReserve'] as const)('uses operational %s overrides for assignment and restores tracked admission on unset', key => {
-  const s = operationalScenario();
-  verbState.f.config.operational = s.config.operational;
+it.each(['reserve', 'graphqlReserve'] as const)('uses desired %s values for assignment and restores schema admission on unset', key => {
+  const s = desiredScenario();
+  delete verbState.f.config.operational;
   fs.writeFileSync(s.file, yaml.stringify(verbState.f.config));
-  const tracked = fs.readFileSync(s.file, 'utf8');
   vi.spyOn(released, 'requireReleasedWriter').mockReturnValue();
   const quota = { remaining: 999, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(key === 'graphqlReserve' ? quota : null);
@@ -64,7 +63,7 @@ it.each(['reserve', 'graphqlReserve'] as const)('uses operational %s overrides f
   invoke('unset');
   refresh();
   expect(() => assign('second')).toThrow(/GitHub.*reserve: 999 left/);
-  expect(fs.readFileSync(s.file, 'utf8')).toBe(tracked);
+  expect(configFile.loadConfig(s.file).capacity.github[key]).toBe(key === 'reserve' ? 1000 : 1500);
 });
 
 

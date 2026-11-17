@@ -9,7 +9,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
 {
   it('observes only the selected project CI contract, without falling back to global CI', () => {
     const settings = config();
-    Object.assign(settings, structuredClone(settings));
+    settings.id = 'other';
     settings.githubReadiness!.repository = 'other/repo';
     settings.githubReadiness!.ciSource = { repository: 'other/repo', workflow: 'other.yml', requiredJobs: ['other-check'] };
     settings.githubReadiness!.requiredChecks = ['other-check'];

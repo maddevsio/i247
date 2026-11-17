@@ -63,7 +63,7 @@ it('routes CLI text and JSON with strict startup selectors', () => {
     vi.mocked(observation.githubPages).mockClear();
     runCli([...args, '--inventory'], write);
     expect(observation.githubPages).toHaveBeenCalledWith(expect.stringContaining('/issues?state=open'), expect.anything());
-    for (const flag of ['--config', '--project', '--role', '--session']) {
+    for (const flag of ['--config', '--role', '--session']) {
       const missing = [...args]; missing.splice(missing.indexOf(flag), 2);
       expect(() => runCli(missing, write)).toThrow('handover requires');
     }

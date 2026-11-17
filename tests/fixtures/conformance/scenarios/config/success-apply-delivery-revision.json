@@ -16,7 +16,7 @@
     "json"
   ],
   "files": {
-    "$fixture": "dfec8bd53a99296b"
+    "$fixture": "2234672087864f32"
   },
   "transport": [],
   "expected": {
@@ -37,5 +37,9 @@
         "status": "pending"
       }
     }
+  },
+  "modes": {
+    "managed": 448,
+    "managed/state.json": 384
   }
 }

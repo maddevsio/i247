@@ -1,14 +1,17 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { reconcileApplication } from '../../src/config/config-application.js';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
-import { operationalScenario } from '../../fixtures/operational-config-fixture.js';
-import { coreStore } from '../../../src/config/state/core-store.js';
-import { readTrackedConfig } from '../../../src/config/tracked-config.js';
-import { resolveBinding } from '../../../src/config/state/bindings.js';
-import { migrateInstallation } from '../../../src/state/state-migration.js';
-import { githubExec } from '../../../src/github/github-process.js';
+import { operationalScenario } from '../fixtures/operational-config-fixture.js';
+import { coreStore } from '../../src/config/state/core-store.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { resolveBinding } from '../../src/config/state/bindings.js';
+import { migrateInstallation } from '../../src/state/state-migration.js';
+import { githubExec } from '../../src/github/github-process.js';
 
-vi.mock('../../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
+vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
 
 it('imports legacy values and exact bindings before removing accidental pins, preserving original and STOP/pending', () => {
   const s = operationalScenario();
@@ -71,4 +74,23 @@ it('persists cutover and a pending receipt before external deletion and resumes 
   migrateInstallation(s.file, true, 'adopt-runtime-bindings', true);
   expect(variables).toEqual({ I247_CI_RUNNERS: '2' });
   expect(store.read()?.pending).toEqual([]);
+});
+
+it('imports pending application receipts from their owning legacy store and refuses an overlapping legacy writer', () => {
+  const s = operationalScenario(); s.config.root = join(s.temp.path, 'project'); mkdirSync(s.config.root); s.config.context = {};
+  for (const role of Object.values(s.config.roles)) role.context = [];
+  writeFileSync(s.file, stringify(s.config));
+  const store = coreStore(readTrackedConfig(s.file)); store.initialize();
+  const key = createHash('sha256').update(JSON.stringify([resolve(s.file), s.config.id])).digest('hex');
+  const directory = join(s.config.root, '.state', 'config-application'); mkdirSync(directory, { recursive: true });
+  const path = join(directory, `${key}.json`);
+  const application = reconcileApplication(s.config);
+  writeFileSync(path, JSON.stringify(application)); mkdirSync(`${path}.lock`);
+  expect(() => migrateInstallation(s.file, true, 'preserve-pins')).toThrow('Legacy application writer');
+  expect(store.read()?.application).toBeUndefined();
+  rmSync(`${path}.lock`, { recursive: true });
+  migrateInstallation(s.file, true, 'preserve-pins');
+  expect(store.read()?.application).toEqual(application);
+  expect(readFileSync(path, 'utf8')).toBe(JSON.stringify(application));
+  expect(store.read()?.application?.pending).toHaveLength(1);
 });

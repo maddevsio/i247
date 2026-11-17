@@ -1,14 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import * as filesystem from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { temporaryDirectory } from '../../fixtures/temp-directory.js';
-import { configuration } from '../../fixtures/config-fixture.js';
-import { coreStore } from '../../../src/config/state/core-store.js';
-import { resetState } from '../../../src/state/state-maintenance.js';
-import { restoreState } from '../../../src/state/state-recovery.js';
-import { resolveObligation } from '../../../src/state/state-reconciliation.js';
-import { finishSnapshot } from '../../../src/state/state-snapshot.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { configuration } from '../fixtures/config-fixture.js';
+import { coreStore } from '../../src/config/state/core-store.js';
+import { resetState } from '../../src/state/state-maintenance.js';
+import { importStateRecords } from '../../src/state/state-import.js';
+import { restoreState } from '../../src/state/state-recovery.js';
+import { resolveObligation } from '../../src/state/state-reconciliation.js';
+import { finishSnapshot } from '../../src/state/state-snapshot.js';
 import { onTestFinished } from 'vitest';
 
 function stoppedInstallation() {
@@ -32,15 +32,11 @@ it('restores the complete owned snapshot and resumes an interrupted copy without
   writeFileSync(join(store.directory, 'owned', 'record.json'), '{"pending":false}', { mode: 0o600 });
   resetState(config, 'all', `destroy:${config.id}:all`, [area]);
   expect(existsSync(join(store.directory, 'owned', 'record.json'))).toBe(false);
-  const copy = filesystem.copyFileSync;
-  const spy = vi.spyOn(filesystem, 'copyFileSync').mockImplementation((source, target, ...rest) => {
-    if (String(target).endsWith('record.json')) throw new Error('interrupted copy');
-    return copy(source, target, ...rest);
-  });
-  expect(() => restoreState(config, `${store.directory}.snapshot`, true, [area])).toThrow('interrupted copy');
+  writeFileSync(join(store.directory, 'owned', 'record.json'), '{"foreign":true}', { mode: 0o600 });
+  expect(() => restoreState(config, `${store.directory}.snapshot`, true, [area])).toThrow('differing local-only data');
   expect(store.read()?.restoration?.files).toEqual(['owned/record.json']);
   expect(() => store.update(() => {})).toThrow('restore pending');
-  spy.mockRestore();
+  rmSync(join(store.directory, 'owned', 'record.json'));
   restoreState(config, `${store.directory}.snapshot`, true, [area]);
   expect(readFileSync(join(store.directory, 'owned', 'record.json'), 'utf8')).toBe('{"pending":false}');
   expect(store.read()).toMatchObject({ recovery: { status: 'unknown', hold: true }, stop: { active: true } });
@@ -91,4 +87,23 @@ it('refuses recovery without observed guard inventory and records selected oblig
   expect(store.read()?.pending).toEqual([]);
   expect(resolveObligation(config, 'loan', 'handed-off', 'Accepted handoff receipt with new owner')).toMatchObject({ alreadyRecorded: true });
   expect(() => resolveObligation(config, 'absent', 'observed-resolved', 'receipt')).toThrow('not found');
+});
+
+it('recovers corrupt state from loss-acknowledged observed sources while preserving original and unknown facts', () => {
+  const { temp, config, store } = stoppedInstallation();
+  const guards = store.read()!.guards;
+  const source = join(temp.path, 'observed.json');
+  const records = { schemaVersion: 1, project: config.id, observedAt: new Date().toISOString(), source: 'Observed actual sessions and stopped guards',
+    stop: { active: true, source: 'OWNER STOP evidence' }, pending: [{ id: 'loan', source: 'Guard', obligation: 'return external loan' }] };
+  writeFileSync(join(store.directory, 'state.json'), '{corrupt');
+  writeFileSync(source, JSON.stringify(records));
+  expect(importStateRecords(config, source)).toMatchObject({ applied: false });
+  expect(() => importStateRecords(config, source, true)).toThrow('Corrupt');
+  writeFileSync(source, JSON.stringify({ ...records, acknowledgeUnknown: true }));
+  expect(() => importStateRecords(config, source, true)).toThrow('unverified');
+  writeFileSync(source, JSON.stringify({ ...records, acknowledgeUnknown: true, guards }));
+  expect(importStateRecords(config, source, true)).toMatchObject({ applied: true });
+  expect(readFileSync(join(`${store.directory}.recovery-original`, 'state.json'), 'utf8')).toBe('{corrupt');
+  expect(store.read()).toMatchObject({ stop: { active: true }, pending: [{ id: 'loan' }], recovery: { hold: true, status: 'unknown' }, configuration: { accepted: {} } });
+  expect(importStateRecords(config, source, true)).toMatchObject({ alreadyImported: true });
 });

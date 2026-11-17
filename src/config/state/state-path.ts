@@ -52,3 +52,9 @@ export function stateLocation(config: Pick<FactoryConfig, 'root' | 'state'>, wri
   }
   return { root, directory };
 }
+
+/** Recovery data is outside active state and follows the same placement/ignore rules. */
+export function stateSibling(config: Pick<FactoryConfig, 'root' | 'state'>, suffix: 'snapshot' | 'recovery-original', writing = false) {
+  const active = stateLocation(config).directory;
+  return stateLocation({ ...config, state: { ...config.state, directory: `${active}.${suffix}` } }, writing).directory;
+}

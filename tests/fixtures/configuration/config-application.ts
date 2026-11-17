@@ -1,3 +1,4 @@
+import { resumeOwnerStop } from '../../../src/state/state-resume.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { dirname, resolve } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -24,6 +25,7 @@ export function applicationScenario() {
   s.config.state.directory = resolve(s.temp.path, 'installation-state');
   delete s.config.operational;
   coreStore(s.config).initialize();
+  resumeOwnerStop(s.config, `owner-resume:${s.config.id}`, 'OWNER fixture instruction permits controlled consumer work');
   persist();
   const apply = (extra: string[] = []) => {
     let result = '';

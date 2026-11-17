@@ -2,7 +2,7 @@ import type { CoreState } from './state-schema.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 
 /** Process absence must be observed for every registered writer/guard; missing inventory is unknown. */
-export function requireStoppedWriters(state: CoreState) {
+export function requireStoppedWriters(state: Pick<CoreState, 'guards'>) {
   const guards = Object.values(state.guards);
   if (!guards.length) throw new VerbRefusal('Stopped installation unverified: writer/guard inventory absent; observe/register all local writers before reset');
   for (const guard of guards) {

@@ -54,7 +54,7 @@ it('refuses malformed command selectors, unknown catalogs, metadata and tags', (
   expect(() => runCli(['adr', 'check'], () => {})).toThrow('requires');
   expect(() => runCli(['adr', 'check', '--project', 'example'], () => {})).toThrow('configured');
   expect(() => runCli(['adr', 'supersede', 'first-decision', 'replacement', 'third', '--project', 'example'], () => {})).toThrow('no extra arguments');
-  expect(() => runCli(['adr', 'check', '--config', join(root, 'config.yaml')], () => {})).toThrow('requires');
+  expect(() => runCli(['adr', 'check', '--config', join(root, 'config.yaml')], () => {})).not.toThrow();
   expect(() => adrWriter.newAdr(root, 'Title', ['unknown'])).toThrow('Unknown decision tag');
   expect(() => adrWriter.newAdr(root, '!!!', ['cli'])).toThrow('ASCII');
   expect(() => adrWriter.newAdr(root, 'Title', [''])).toThrow('schema');

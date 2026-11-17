@@ -13,6 +13,7 @@ export type Scenario = {
   verb: string; name: string; kind: 'success' | 'refusal' | 'retry';
   args: string[]; input?: unknown; files?: Record<string, unknown>;
   transport: { args: string[]; stdout: unknown; input?: string; stderr?: string; exit?: number; headers?: boolean }[];
+  modes?: Record<string, number>;
   links?: Record<string, string>;
   processes?: Record<string, { args: string[]; stdout?: string; files?: Record<string, string>; exit?: number }[]>;
   attempts?: Scenario['expected'][];
@@ -70,6 +71,7 @@ function prepare(root: string, scenario: Scenario) {
       .replaceAll('$FINGERPRINT', [info.dev, info.ino, info.birthtimeNs].join(':'));
     writeFileSync(join(root, name), text);
   }
+  for (const [name, mode] of Object.entries(scenario.modes ?? {})) chmodSync(join(root, name), mode);
   for (const [name, target] of Object.entries(scenario.links ?? {})) symlinkSync(target, join(root, name));
 }
 

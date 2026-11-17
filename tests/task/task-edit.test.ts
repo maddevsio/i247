@@ -52,7 +52,7 @@ it('dry runs validate references without writes and print the entire resulting b
 
 it('rejects malformed selectors, identities and headers before any write', () => {
   const s = editing();
-  for (const flag of ['config', 'project', 'role', 'session', 'issue']) {
+  for (const flag of ['config', 'role', 'session', 'issue']) {
     const at = s.args.indexOf(`--${flag}`);
     expect(() => s.run([], s.args.filter((_, i) => i !== at && i !== at + 1))).toThrow();
   }

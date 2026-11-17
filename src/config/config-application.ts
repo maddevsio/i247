@@ -53,7 +53,7 @@ export function applicationReport(project: string, state: ApplicationState) {
       baselineStatus: before ? 'observed' : 'unknown' },
     queueConsumption: { latestRevision: latestConsumedRevision, status: consumed ? 'observed' : 'pending' },
     announcement: { status: state.pending.length ? 'pending' : before?.revision === current.revision ? 'not-required' : 'queued', pending: state.pending,
-      next: state.pending.length ? 'Verify configured scheduling.threads for the topology coordinator and scheduling.command, then retry config apply with the same selected --project and --config; uncertain delivery may duplicate this revision.' : null },
+      next: state.pending.length ? 'Observe/register the topology audience with state bind, inspect deliberate pin mismatches and scheduling.command, then retry config apply with the same selected --config; uncertain delivery may duplicate this revision.' : null },
     rule: current.rule,
     hint: `Next deliver-queue: use ${current.projection.mode}, ${current.projection.batchMax} decided PR(s) per candidate CI. Refresh the delivery-batching rule before the next action; preserve active action snapshots.`,
   };

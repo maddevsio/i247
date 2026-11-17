@@ -11,9 +11,6 @@ import { canonicalState, taskUrl } from '../fixtures/github-fixture.js';
 
 
 it('uses the selected repository for issue and PR observations with overlapping numbers', () => {
-  githubCliState.f.config = structuredClone(githubCliState.f.config);
-  githubCliState.f.config.githubReadiness!.repository = 'other/repo';
-  githubCliState.f.config.githubReadiness!.ciSource!.repository = 'other/repo';
   const configPath = join(githubCliState.dir, 'two.yaml'); fs.writeFileSync(configPath, stringify(githubCliState.f.config));
   const args = ['--config', configPath, '--project', 'example', '--issue', '8', '--format', 'json'];
   runCli(['--format', 'json', ...args, 'task-status'], () => {});

@@ -21,11 +21,24 @@ function inspectFile(config: FactoryConfig, path: string, local: string, info: S
   const metadata = metadataName !== undefined;
   const entry = { path: local, bytes: info.size, kind: metadataName ?? 'unknown', eligible: false, area: area?.name ?? (metadataName ?? 'unknown') };
   if (!info.isFile()) entry.kind = info.isSymbolicLink() ? 'symlink' : 'invalid-type';
-  else if (area && withinBudget && info.size <= config.state.maxAreaBytes) Object.assign(entry, inspectOwned(path, area, now));
-  else if (area) { entry.kind = 'oversized'; violations.push(`Owned file exceeds area byte budget: ${local}; schema unobserved`); }
+  else if (area) Object.assign(entry, inspectAreaFile(config, path, local, info, area, now, withinBudget, violations));
   if (metadata || area) if (info.mode & 0o077) violations.push(`Owned data is not private: ${local}`);
   if (['unknown', 'malformed', 'invalid-type', 'symlink'].includes(entry.kind)) violations.push(`${entry.kind}: ${local}`);
   return entry;
+}
+
+function inspectAreaFile(config: FactoryConfig, path: string, local: string, info: Stats, area: OwnedArea, now: number, withinBudget: boolean, violations: string[]) {
+  if (withinBudget && info.size <= config.state.maxAreaBytes) return inspectOwned(path, area, now);
+  violations.push(`Owned file exceeds area byte budget: ${local}; schema unobserved`);
+  return { kind: 'oversized', eligible: false };
+}
+
+function inspectDirectory(local: string, info: Stats, areas: OwnedArea[], snapshot: boolean, violations: string[]) {
+  if (local === 'writer.lock' && !snapshot) { violations.push('Writer active or unknown'); return false; }
+  const owned = areas.some(area => local === area.name || local.startsWith(`${area.name}/`) || area.name.startsWith(`${local}/`));
+  if (!owned) violations.push(`Unknown directory: ${local}`);
+  else if (info.mode & 0o077) violations.push(`Owned directory is not private: ${local}`);
+  return true;
 }
 
 /** Snapshot recovery and active checks use the same bounded, symlink-safe inventory. */
@@ -41,10 +54,7 @@ export function directoryInventory(config: FactoryConfig, directory: string, are
       const path = join(current, name), local = relative(directory, path), info = lstatSync(path);
       const area = areas.find(area => local.startsWith(`${area.name}/`));
       if (info.isDirectory()) {
-        if (local === 'writer.lock' && !snapshot) { violations.push('Writer active or unknown'); continue; }
-        if (!areas.some(area => area.name === local || area.name.startsWith(local + '/')) && !area) violations.push(`Unknown directory: ${local}`);
-        if (area && info.mode & 0o077) violations.push(`Owned directory is not private: ${local}`);
-        walk(path);
+        if (inspectDirectory(local, info, areas, snapshot, violations)) walk(path);
       } else {
         const observedBytes = Object.values(bytes).reduce((total, value) => total + value, 0);
         const withinBudget = observedBytes + info.size <= config.state.maxBytes + (snapshot ? config.state.maxAreaBytes : 0) && (bytes[area?.name ?? 'unknown'] ?? 0) + info.size <= config.state.maxAreaBytes;

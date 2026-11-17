@@ -74,13 +74,13 @@ it('rejects malformed template and AC codes before any GitHub read or write', ()
 
 it('rejects bad selectors, identity, project, title and references before writes', () => {
   const s = scenario();
-    for (const option of ['config', 'project', 'role', 'session', 'title', 'input-file']) {
+    for (const option of ['config', 'role', 'session', 'title', 'input-file']) {
       expect(() => s.run([], s.args.filter((_, index) => index !== s.args.indexOf(`--${option}`) && index !== s.args.indexOf(`--${option}`) + 1))).toThrow('requires');
     }
     const change = (flag: string, value: string) => s.args.map((arg, index) => index === s.args.indexOf(flag) + 1 ? value : arg);
     for (const [args, error] of [
       [change('--role', 'reviewer'), 'Forbidden'], [change('--role', 'implementer'), 'Forbidden: task.create'],
-      [change('--project', 'unknown'), 'repository'], [change('--title', '   '), 'Title'],
+      [change('--project', 'unknown'), 'identity mismatch'], [change('--title', '   '), 'Title'],
       [change('--title', 'x'.repeat(257)), 'Title'], [change('--title', 'a\nb'), 'Title'],
     ] as [string[], string][]) expect(() => s.run([], args)).toThrow(error);
     for (const extra of [['extra'], ['--summary', 'state']]) expect(() => s.run(extra)).toThrow('requires');

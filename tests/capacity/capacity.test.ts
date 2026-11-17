@@ -33,7 +33,7 @@ import * as graphql from '../../src/github/github-graphql.js';
     expect(JSON.parse(readFileSync(config.capacitySource!.cacheFile, 'utf8')).snapshot).not.toHaveProperty('github');
   });
 
-  it('applies factory and selected project reuse/freshness timings and rejects unknown projects before I/O', async () => {
+  it('applies selected configuration reuse/freshness timings and rejects unknown projects before I/O', async () => {
     config.policy.capacityReuseMs = 10;
     config.policy.capacityFreshMs = 20;
     await capacity.capacitySnapshot(config);
@@ -42,7 +42,9 @@ import * as graphql from '../../src/github/github-graphql.js';
     config.policy.capacityReuseMs = 50;
     config.policy.capacityFreshMs = 5;
     expect(await capacity.capacitySnapshot(config, 'example')).toMatchObject({ cached: true, status: 'unknown', reason: 'stale' });
-    expect(await capacity.capacitySnapshot(config)).toMatchObject({ cached: true, status: 'available' });
+    expect(await capacity.capacitySnapshot(config)).toMatchObject({ cached: true, status: 'unknown', reason: 'stale' });
+    const independent = structuredClone(config); independent.policy.capacityFreshMs = 20;
+    expect(await capacity.capacitySnapshot(independent)).toMatchObject({ cached: true, status: 'available' });
     await expect(capacity.capacitySnapshot(config, 'missing')).rejects.toThrow('Unknown project');
   });
 

@@ -51,7 +51,7 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>, freshMill
 /** Advisory observations only: no model calls, routing or polling. */
 export async function capacitySnapshot(config: FactoryConfig, projectId?: string): Promise<Snapshot> {
   if (projectId !== undefined && !(config.id === projectId)) throw new Error('Unknown project');
-  const policy = projectId === undefined ? config.policy : config.policy;
+  const policy = config.policy;
   const core = githubCore();
   const reserve = config.capacity.github.reserve;
   const graphql = githubGraphqlQuota();

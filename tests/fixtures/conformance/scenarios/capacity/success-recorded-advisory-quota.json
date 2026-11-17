@@ -131,56 +131,6 @@
         "total_count": 0,
         "workflow_runs": []
       }
-    },
-    {
-      "args": [
-        "api",
-        "repos/other/repo/actions/workflows/check.yml/runs?status=queued&per_page=100"
-      ],
-      "stdout": {
-        "total_count": 0,
-        "workflow_runs": []
-      }
-    },
-    {
-      "args": [
-        "api",
-        "repos/other/repo/actions/workflows/check.yml/runs?status=in_progress&per_page=100"
-      ],
-      "stdout": {
-        "total_count": 0,
-        "workflow_runs": []
-      }
-    },
-    {
-      "args": [
-        "api",
-        "repos/other/repo/actions/workflows/check.yml/runs?status=waiting&per_page=100"
-      ],
-      "stdout": {
-        "total_count": 0,
-        "workflow_runs": []
-      }
-    },
-    {
-      "args": [
-        "api",
-        "repos/other/repo/actions/workflows/check.yml/runs?status=requested&per_page=100"
-      ],
-      "stdout": {
-        "total_count": 0,
-        "workflow_runs": []
-      }
-    },
-    {
-      "args": [
-        "api",
-        "repos/other/repo/actions/workflows/check.yml/runs?status=pending&per_page=100"
-      ],
-      "stdout": {
-        "total_count": 0,
-        "workflow_runs": []
-      }
     }
   ],
   "processes": {

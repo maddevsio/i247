@@ -6,7 +6,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { coreStore } from '../config/state/core-store.js';
 import { directoryHealth, type OwnedArea } from './directory-health.js';
-import { safePath } from '../config/state/state-path.js';
+import { safePath, stateSibling } from '../config/state/state-path.js';
 import type { CoreState } from '../config/state/state-schema.js';
 
 
@@ -29,7 +29,7 @@ export function resetState(config: FactoryConfig, selection: string, confirmatio
   const health = directoryHealth(config, areas);
   const state = store.read();
   if (!state) throw new VerbRefusal('State missing; restore snapshot or explicitly initialize with loss acknowledgement');
-  const snapshot = safePath(`${store.directory}.snapshot`);
+  const snapshot = stateSibling(config, 'snapshot');
   const preview = { selection, files: health.files, handovers: Object.keys(state.handovers), bindings: Object.keys(state.bindings), pending: state.pending,
     stop: state.stop, snapshot, losses: 'Selected local-only records will be lost from active state. No reconstruction, thread restart, remote CI cancellation or external task deletion.',
     snapshotRetention: 'One recoverable snapshot; explicitly move/export or delete the prior snapshot before another reset.' };
@@ -40,6 +40,7 @@ export function resetState(config: FactoryConfig, selection: string, confirmatio
     if (!current) throw new VerbRefusal('State disappeared; reset refused');
     if (current.relocation || current.restoration) throw new VerbRefusal('Another maintenance operation is pending; resume it first');
     requireStopped(current);
+    stateSibling(config, 'snapshot', true);
     prepareResetSnapshot(current, store.directory, snapshot, selection, health.files.map(file => file.path), save);
     if (current.maintenance!.phase === 'snapshot') finishSnapshot(config, snapshot, current.maintenance!.files, selection, current.installation.id);
     verifiedSnapshot(config, snapshot, areas);

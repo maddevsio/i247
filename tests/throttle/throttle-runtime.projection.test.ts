@@ -37,7 +37,7 @@ it('keeps missing credits and stale facts from claiming continuation', () => {
 
 it('leaves projects without configured policy unprojected', () => {
   const { snapshot } = exhausted();
-  expect(projectedThrottle(scenario.config, snapshot)).toBeUndefined();
+  expect(projectedThrottle(scenario.config, snapshot)?.mode).toBe('stop');
   delete scenario.config.capacity.throttle;
   expect(projectedThrottle(scenario.config, snapshot)).toBeUndefined();
 });

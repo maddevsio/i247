@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { stringify } from 'yaml';
 import { readTrackedConfig } from '../config/tracked-config.js';
+import { selectedConfigSource } from '../config/config-source.js';
 import { applyOperational } from '../config/operational-values.js';
 import { readOperational, removeOperational } from '../config/operational-store.js';
 import { applicationStateSchema } from '../config/config-application.js';
@@ -20,8 +21,7 @@ function pins(config: ReturnType<typeof readTrackedConfig>) {
   return entries;
 }
 
-function migrationPlan(path: string, choice: string, removeBindings: boolean) {
-  if (!['preserve-pins', 'adopt-runtime-bindings'].includes(choice)) throw new VerbRefusal('Migration requires explicit preserve-pins or adopt-runtime-bindings choice; other installations must not assume accidental pins');
+function legacySources(path: string, removeBindings: boolean) {
   const tracked = readTrackedConfig(path), backup = safePath(`${path}.migration-original`);
   const migrated = !tracked.operational && existsSync(backup);
   const legacy = migrated ? readTrackedConfig(backup) : tracked;
@@ -31,13 +31,33 @@ function migrationPlan(path: string, choice: string, removeBindings: boolean) {
   const store = coreStore(desired);
   const previous = migrated ? store.read()?.migration.findLast(record => record.source === resolve(path) && record.bindings) : undefined;
   if (migrated && !previous) throw new VerbRefusal('Migration receipt absent; preserve both configuration versions and import observed sources explicitly');
+  return { tracked, backup, migrated, legacy, overlay, desired, store, previous };
+}
+
+function legacyApplicationRecords(path: string, config: ReturnType<typeof readTrackedConfig>) {
+  const roots = [...new Set([config.root, primaryRoot(config.root)])];
+  const sources = [...new Set([resolve(path), selectedConfigSource(config) ?? resolve(path)])];
+  const paths = roots.flatMap(root => sources.map(source => {
+    const key = createHash('sha256').update(JSON.stringify([source, config.id])).digest('hex');
+    return safePath(join(root, '.state', 'config-application', `${key}.json`));
+  })).filter(candidate => existsSync(candidate));
+  const records = paths.map(candidate => {
+    if (existsSync(`${candidate}.lock`)) throw new VerbRefusal('Legacy application writer active or unknown; resume migration after its owner finishes');
+    if (lstatSync(candidate).size > config.state.maxAreaBytes) throw new VerbRefusal('Legacy application receipt exceeds area budget; originals preserved');
+    return applicationStateSchema.parse(JSON.parse(readFileSync(candidate, 'utf8')));
+  });
+  if (records.some(record => JSON.stringify(record) !== JSON.stringify(records[0]))) throw new VerbRefusal('Conflicting primary/worktree application receipts; preserve all and explicitly reconcile/import observed sources before migration');
+  return { paths, application: records[0] };
+}
+
+function migrationPlan(path: string, choice: string, removeBindings: boolean) {
+  if (!['preserve-pins', 'adopt-runtime-bindings'].includes(choice)) throw new VerbRefusal('Migration requires explicit preserve-pins or adopt-runtime-bindings choice; other installations must not assume accidental pins');
+  const { tracked, backup, migrated, legacy, overlay, desired, store, previous } = legacySources(path, removeBindings);
   const bindingEntries = previous?.bindings ? Object.entries(previous.bindings) : pins(desired);
-  const legacyKey = createHash('sha256').update(JSON.stringify([resolve(path), tracked.id])).digest('hex');
-  const legacyApplication = safePath(join(primaryRoot(desired.root), '.state', 'config-application', `${legacyKey}.json`));
-  const application = !migrated && existsSync(legacyApplication) ? applicationStateSchema.parse(JSON.parse(readFileSync(legacyApplication, 'utf8'))) : undefined;
+  const { paths: applicationSources, application } = migrated ? { paths: [], application: undefined } : legacyApplicationRecords(path, tracked);
   const digest = previous?.digest ?? createHash('sha256').update(JSON.stringify([desired, application])).digest('hex');
   const preview = { source: resolve(path), digest, operationalKeys: Object.keys(overlay), bindings: bindingEntries, choice,
-    application: Boolean(application), preserved: ['STOP/pending in existing core', 'original config', 'original application receipts', 'existing sessions'],
+    application: Boolean(application), applicationSources, preserved: ['STOP/pending in existing core', 'original config', 'original application receipts', 'existing sessions'],
     remaining: ['Legacy schedule/notify receipts and publication/queue journals remain at inventoried paths', 'Existing GitHub handovers move in #748; import explicitly, never resurrect archived findings'] };
   return { path, backup, tracked, legacy, migrated, overlay, desired, bindingEntries, choice, store, application, digest, preview };
 }

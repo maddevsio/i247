@@ -7,7 +7,8 @@ import { coreStateSchema, type CoreState } from '../config/state/state-schema.js
 import { safePath } from '../config/state/state-path.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-const importSchema = coreStateSchema.pick({ bindings: true, pending: true, stop: true, handovers: true, application: true }).partial().extend({
+const importSchema = coreStateSchema.pick({ bindings: true, pending: true, stop: true, handovers: true, application: true, guards: true }).partial().extend({
+  acknowledgeUnknown: z.literal(true).optional(),
   schemaVersion: z.literal(1), project: z.string().min(1), observedAt: z.iso.datetime(), source: z.string().trim().min(1),
 });
 type Records = z.infer<typeof importSchema>;
@@ -38,6 +39,15 @@ function mergeSessions(state: CoreState, records: Records, maxHandovers: number)
   if (Object.keys(state.handovers).length > maxHandovers) throw new VerbRefusal('Handover import exceeds configured bound; no checkpoints removed');
 }
 
+function recoverImportTarget(config: FactoryConfig, records: Records) {
+  const store = coreStore(config);
+  let existing;
+  try { existing = store.read(); }
+  catch (error) { if (!records.acknowledgeUnknown) throw error; }
+  if (!existing && records.acknowledgeUnknown) store.recover(records.guards ?? {});
+  return store;
+}
+
 /** Explicit source import merges known facts and never removes STOP, loans or unresolved records. */
 export function importStateRecords(config: FactoryConfig, source?: string, apply = false) {
   if (!source) throw new VerbRefusal('Import requires an explicit observed-record JSON source');
@@ -49,7 +59,8 @@ export function importStateRecords(config: FactoryConfig, source?: string, apply
   const digest = createHash('sha256').update(content).digest('hex');
   const preview = { source: path, provenance: records.source, digest, bindings: Object.keys(records.bindings ?? {}), handovers: Object.keys(records.handovers ?? {}), pending: records.pending ?? [], stop: records.stop ?? null };
   if (!apply) return { applied: false, ...preview };
-  return coreStore(config).update((state, save) => {
+  const store = recoverImportTarget(config, records);
+  return store.update((state, save) => {
     if (!state) throw new VerbRefusal('Initialize/restore explicitly before source import; existing loss/unknown must be acknowledged');
     if (state.migration.some(record => record.digest === digest)) return { applied: false, alreadyImported: true, ...preview };
     mergePending(state, records);

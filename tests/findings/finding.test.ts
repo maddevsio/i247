@@ -154,7 +154,7 @@ it('ignores fenced example tables and refuses extra cells and unsafe row identif
   for(const invalid of [body.replace('| p |','| p | extra |'),body.replace('| 1 |','| 9007199254740992 |')]) expect(() => rows.findingRows(invalid)).toThrow('row');
 });
 
-it.each(['config','project','role','session','title','input-file'])('requires the startup selector %s before any GitHub operation', flag => {
+it.each(['config','role','session','title','input-file'])('requires the startup selector %s before any GitHub operation', flag => {
   const s=scenario();
   const index=s.args.indexOf('--'+flag);
   const incomplete=s.args.filter((_,i) => i !== index && i !== index+1);

@@ -120,7 +120,7 @@ export function messageLoad(value: unknown, intents: MessageIntents) {
 export function messageLoadIncoming(cli: string | string[] | undefined, thread: string | undefined, intents: MessageIntents) {
   const unknown = { source: thread ?? null, window: null, sampledMessages: null, inbound: null,
     byIntent: null, noIntent: null, duplicateFyi: null, duplicateFyis: null, perHour: null };
-  if (!cli || !thread) return { ...unknown, reason: 'Configure scheduling.command and scheduling.threads.coordinator.' };
+  if (!cli || !thread) return { ...unknown, reason: 'Configure scheduling.command and observe/register the actual audience with state bind; missing or stale runtime bindings remain unresolved.' };
   try {
     const value = activitySchema.parse(readT3Thread(cli, thread));
     if (value.thread.threadId !== thread) return { ...unknown, reason: 'T3 CLI returned a different thread; no message load inferred.' };

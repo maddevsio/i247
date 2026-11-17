@@ -22,7 +22,7 @@ it('routes CLI text and JSON and refuses extraneous selectors', async () => {
     await cliOwner.runCli(args, write); expect(write.mock.calls[0][0]).toContain('delivered 0; skipped 0');
     await cliOwner.runCli([...args, '--max', '2', '--format', 'json'], write); expect(JSON.parse(write.mock.calls[1][0]).entries).toEqual([]);
     const invalid = [args.concat('extra'), args.concat('--summary', 'x'),
-      ...['--config', '--project', '--role', '--session'].map(flag => args.filter((_, index) => ![args.indexOf(flag), args.indexOf(flag) + 1].includes(index)))];
+      ...['--config', '--role', '--session'].map(flag => args.filter((_, index) => ![args.indexOf(flag), args.indexOf(flag) + 1].includes(index)))];
     invalid.forEach(selectors => expect(() => cliOwner.runCli(selectors, write)).toThrow('requires'));
     expect(() => cliOwner.runCli([...args, '--max', '0'], write)).toThrow('positive');
     expect(renderDeliveryQueue({ kind: 'deliver-queue', project: 'example', entries: [{ issue: 1, pr: null, status: 'skipped', next: 'a\nb' }], delivered: 0, skipped: 1, remaining: 0 })).toContain('PR unknown skipped: a b');

@@ -7,7 +7,7 @@ import type { FactoryConfig } from '../config.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 import { acquireLock } from '../../platform/node-lock.js';
 import { coreStateSchema, type CoreState } from './state-schema.js';
-import { safePath, stateLocation } from './state-path.js';
+import { safePath, stateLocation, stateSibling } from './state-path.js';
 
 type StoreConfig = Pick<FactoryConfig, 'id' | 'root' | 'state'>;
 type Environment = ReturnType<typeof environment>;
@@ -81,7 +81,7 @@ function locked<T>(env: Environment, operation: (save: Save) => T): T {
 }
 
 function preserveRecoveryOriginals(env: Environment, resuming: boolean, staged: string[]) {
-  const directory = safePath(`${env.directory}.recovery-original`);
+  const directory = stateSibling(env.config, 'recovery-original', true);
   const names = [...(!resuming && existsSync(env.path) ? ['state.json'] : []), ...staged];
   if (!names.length) return existsSync(directory) ? directory : null;
   const sizes = names.map(name => {
@@ -105,22 +105,24 @@ function preserveRecoveryOriginals(env: Environment, resuming: boolean, staged: 
   return directory;
 }
 
+function validateRecoveryBoundary(current: CoreState, imported: CoreState, env: Environment) {
+  if (!selectedSourceMatches(current, env)) throw new VerbRefusal('Foreign selected configuration; restore refused');
+  if (current.installation.project !== env.config.id || current.installation.root !== env.root) throw new VerbRefusal('Foreign active state; restore refused');
+  const relocation = current.relocation?.to === env.directory;
+  const restoring = current.restoration?.source === imported.restoration?.source && current.restoration !== undefined;
+  if (!relocation && !restoring && current.lifecycle !== 'uninitialized') throw new VerbRefusal('Valid active state exists; reconcile obligations before restore');
+  if (restoring) requireStoppedWriters(current);
+  else requireStopped(current);
+  if (current.stop?.active) imported.stop = current.stop;
+}
+
 function restoreCore(env: Environment, imported: CoreState) {
   validateIdentity(imported, env);
   return locked(env, save => {
     let current;
     try { current = readRawCore(env); }
     catch { /* Explicit recovery preserves the corrupt original below. */ }
-    if (current) {
-      if (!selectedSourceMatches(current, env)) throw new VerbRefusal('Foreign selected configuration; restore refused');
-      if (current.installation.project !== env.config.id || current.installation.root !== env.root) throw new VerbRefusal('Foreign active state; restore refused');
-      const relocation = current.relocation?.to === env.directory;
-      const restoring = current.restoration?.source === imported.restoration?.source && current.restoration !== undefined;
-      if (!relocation && !restoring && current.lifecycle !== 'uninitialized') throw new VerbRefusal('Valid active state exists; reconcile obligations before restore');
-      if (restoring) requireStoppedWriters(current);
-      else requireStopped(current);
-      if (current.stop?.active) imported.stop = current.stop;
-    }
+    if (current) validateRecoveryBoundary(current, imported, env);
     requireStoppedWriters(imported);
     const staged = stagedWrites(env);
     const original = preserveRecoveryOriginals(env, current?.restoration !== undefined, staged);
@@ -128,6 +130,38 @@ function restoreCore(env: Environment, imported: CoreState) {
     for (const name of staged) rmSync(safePath(join(env.directory, name)));
     return { restored: 'core', original };
 
+  });
+}
+
+function emptyCore(env: Environment): CoreState {
+  return { schemaVersion: 1, lifecycle: 'initialized', installation: { id: randomUUID(), project: env.config.id, root: env.root, directory: env.directory, config: env.selected },
+      recovery: { status: 'unknown', source: 'Explicit initialization cannot reconstruct external obligations', at: null, hold: true },
+      configuration: { desired: null, accepted: {}, pending: [] }, bindings: {}, stop: null, pending: [], handovers: {}, migration: [], guards: {} };
+}
+
+/** Loss-acknowledged source import preserves originals and requires observed stopped guards. */
+function recoverCore(env: Environment, guards: CoreState['guards']) {
+  requireStoppedWriters({ guards });
+  return locked(env, save => {
+    let previous;
+    try { previous = readRawCore(env); }
+    catch { /* Explicit source recovery retains unreadable originals. */ }
+    const staged = stagedWrites(env);
+    if (previous) {
+      validateIdentity(previous, env);
+      if (!staged.length) throw new VerbRefusal('Readable active state exists; merge observed sources without regeneration');
+      if (previous.maintenance || previous.relocation || previous.restoration) throw new VerbRefusal('Recovery cannot bypass pending maintenance; resume the recorded operation');
+    }
+    const original = preserveRecoveryOriginals(env, false, staged);
+    const state = previous ?? emptyCore(env);
+    state.guards = { ...state.guards, ...guards };
+    requireStoppedWriters(state);
+    state.recovery = { status: 'unknown', source: 'Explicit source import acknowledges lost/unknown local-only data; originals retained', at: null, hold: true };
+    state.configuration.accepted = {};
+    if (state.application) state.application.latestConsumedRevision = null;
+    save(state);
+    for (const name of staged) rmSync(safePath(join(env.directory, name)));
+    return { original, loss: 'Unrecoverable STOP, pending records, handovers and adoption remain unknown; explicit sources supply only observed facts' };
   });
 }
 
@@ -142,9 +176,7 @@ function initializeCore(env: Environment) {
     }
     if (readdirSync(env.directory).some(name => name !== 'writer.lock')) throw new VerbRefusal('Uninitialized directory contains local-only or unknown data; preserve it and restore/import explicitly');
     if (existsSync(`${env.directory}.snapshot`) || existsSync(`${env.directory}.recovery-original`)) throw new VerbRefusal('Prior installation snapshot exists; restore or resume relocation instead of initializing an empty replacement');
-    const state: CoreState = { schemaVersion: 1, lifecycle: 'initialized', installation: { id: randomUUID(), project: env.config.id, root: env.root, directory: env.directory, config: env.selected },
-      recovery: { status: 'unknown', source: 'Explicit initialization cannot reconstruct external obligations', at: null, hold: true },
-      configuration: { desired: null, accepted: {}, pending: [] }, bindings: {}, stop: null, pending: [], handovers: {}, migration: [], guards: {} };
+    const state = emptyCore(env);
     save(state);
     return { state, initialized: true, loss: 'Prior local-only data, STOP, obligations and bindings unknown; restore a snapshot or explicitly import observed sources. No consumption or ownership inferred.' };
   });
@@ -165,6 +197,7 @@ export function coreStore(config: StoreConfig) {
         return operation(current, save);
       });
     },
+    recover: (guards: CoreState['guards']) => recoverCore(env, guards),
     restore: (imported: CoreState) => restoreCore(env, imported),
     initialize: () => initializeCore(env),
   };

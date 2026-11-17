@@ -1,28 +1,23 @@
-import { expect, it } from 'vitest';
-import { configuration } from '../fixtures/config-fixture.js';
-import * as operational from '../../src/config/operational-values.js';
-import { parseConfig } from '../../src/config/config.js';
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
-
-it('loads absent thread bindings from operational state and refreshes coordinator replacement without a config edit', () => {
-  const config = configuration();
-  config.supervisor = {};
-  delete config.deliveryAuthority!.threadId;
-  config.scheduling = { command: ['t3'], alias: '[scheduler]', threads: {}, schedules: {} };
-  const tracked = structuredClone(config);
-  const values = { 'supervisor.threadId': 'supervisor', 'deliveryAuthority.threadId': 'authority', 'scheduling.threads': { coordinator: 'current', supervisor: 'supervisor' } };
-  expect(operational.operationalValues(config, 'example')).toHaveProperty('supervisor.threadId');
-  const effective = operational.applyOperational(config, 'example', values);
-  expect(effective.scheduling!.threads.coordinator).toBe('current');
-  expect(effective.deliveryAuthority!.threadId).toBe('authority');
-  expect(JSON.parse(startupContext(effective, 'coordinator', 'example')).communication).toContain('threadId: supervisor');
-  expect(operational.applyOperational(config, 'example', { ...values, 'scheduling.threads': { coordinator: 'replacement' } }).scheduling!.threads.coordinator).toBe('replacement');
-  expect(config).toEqual(tracked);
-});
-
-it('rejects removed task and queue keys and validates new task policy', () => {
-  const config = configuration();
-  for (const legacy of [{ sinking: {} }, { deliveryQueue: {} }, { supervision: { maxActiveImplementers: 2 } }, { tasks: { driver: 'local' } }, { tasks: { maxActive: 0 } }]) {
-    expect(() => parseConfig({ ...config,  ...{ ...config, ...legacy } , id: "example"})).toThrow();
-  }
+import { expect, it, vi } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { stringify } from 'yaml';
+import { operationalScenario } from '../fixtures/operational-config-fixture.js';
+import { loadConfig } from '../../src/config/config-file.js';
+import { runCli } from '../../src/cli/cli.js';
+vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
+it('loads missing tracked bindings from the file driver and reports sources without inventing absent values', () => {
+  const s = operationalScenario();
+  s.config.supervisor = {};
+  delete s.config.deliveryAuthority!.threadId;
+  delete s.config.tasks.maxActive;
+  s.config.scheduling = { command: ['t3'], alias: '[test]', threads: {}, schedules: {} };
+  writeFileSync(s.file, stringify(s.config));
+  writeFileSync(s.store, stringify({ 'supervisor.threadId': 'active-supervisor', 'scheduling.threads': { coordinator: 'replacement' } }));
+  expect(loadConfig(s.file).scheduling!.threads.coordinator).toBe('replacement');
+  const output: string[] = [];
+  runCli(['config', 'show', '--config', s.file, '--project', 'example', '--format', 'json'], text => output.push(text));
+  const rows = JSON.parse(output[0]).values;
+  expect(rows.some((row: { key: string }) => row.key === 'supervisor.threadId')).toBe(false);
+  expect(JSON.parse(output[0]).legacyOverlay.status).toBe('migration-required');
+  expect(rows.some((row: { key: string }) => row.key === 'deliveryAuthority.threadId' || row.key === 'tasks.maxActive')).toBe(false);
 });

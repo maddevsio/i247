@@ -37,7 +37,7 @@ at the real queue boundary; unavailable evidence stays unknown.
 `state.directory` defaults to `.i247` under the primary checkout root. Linked Git
 worktrees share it; independent clones remain separate installations. Relative
 custom paths use the primary root; absolute external paths are supported. An
-in-repository directory must be ignored. State files use private permissions,
+in-repository directory and its recovery snapshot/originals siblings must be ignored. State files use private permissions,
 symlink components are refused, and serialized atomic writes preserve originals
 when validation or recovery fails. Configuration revisions and small core records
 share one versioned `state.json`; entity owners can use owned subdirectories.
@@ -75,7 +75,12 @@ corrupt originals and orphaned atomic-write files outside the active directory
 in one private bounded `.recovery-original` directory; preserve/export it before
 another recovery. An orphaned atomic write blocks normal operations because its
 STOP/pending changes are unknown. Restore also requires observed stopped guards
-from the snapshot; missing process evidence never proves safety. Restored runtime bindings become
+from the snapshot; missing process evidence never proves safety. If no snapshot
+survives, an explicit observed-record JSON import may set `acknowledgeUnknown: true`
+and supply its observed `guards` inventory. Corrupt originals are retained before
+regeneration; absent/live guards refuse recovery. Imported source facts merge
+without silently removing STOP or pending obligations. This cannot reconstruct
+records absent from the supplied sources. Restored runtime bindings become
 stale and consumption claims require fresh evidence. Historical GitHub findings
 are never automatically resurrected.
 

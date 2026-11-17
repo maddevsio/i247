@@ -25,6 +25,7 @@ function inspectState(config: FactoryConfig, command: string) {
   if (command === 'check' && !health.valid) process.exitCode = 2;
   return { ...health, operational: stateContext(config), bindings: ['supervision', 'delivery-authority', ...Object.keys(config.roles)].map(key => resolveBinding(config, key)),
     inventory: { core: 'state.json: identity, adoption, bindings, STOP, pending and bounded handovers',
+      legacyApplication: '.state/config-application: retained migration sources; state.json is the sole application writer',
       runtimeRemaining: '.state delivery queue, publication journals, throttling and schedule receipts: not yet migrated',
       disposable: 'dist, coverage, node_modules, capacity cache: not installation truth', external: 'GitHub task/PR BODY, checks and reviews remain canonical' } };
 }
