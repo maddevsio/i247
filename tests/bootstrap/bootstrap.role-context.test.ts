@@ -155,7 +155,11 @@ it('preserves explicit human-contact permissions for standalone and delegated ro
 it('renders only configured role schedules and their backend procedure without creating independent wakeups', () => {
   const config = executionConfig(), temp = temporaryDirectory('role-schedules-');
   config.state.directory = temp.path;
+  const inspection = { backend: 't3', owner: 'inspector', timing: { kind: 'interval', intervalSeconds: 900 },
+    contents: { kind: 'prompt', prompt: 'Observe assigned review.' } };
   config.scheduling = schedulingSchema.parse({ command: ['unused'], schedules: {
+    review: { ...inspection, audience: ['planner'] },
+    'private-review': { ...inspection, audience: ['inspector'] },
     supervise: { backend: 't3', owner: 'observer', audience: ['observer'], timing: { kind: 'interval', intervalSeconds: 900 },
       contents: { kind: 'prompt', prompt: 'Observe outstanding owner obligations.' } },
     dispatch: { backend: 'i247', owner: 'planner', audience: ['planner'], timing: { kind: 'interval', intervalSeconds: 300 },
@@ -173,6 +177,8 @@ it('renders only configured role schedules and their backend procedure without c
     expect(contexts.observer.scheduling).not.toContain('dispatch [i247]');
     expect(contexts.builder.scheduling).not.toContain('supervise [t3]');
     expect(contexts.observer.supervision.control.ticks).toContain('supervise [t3]');
+    expect(contexts.observer.supervision.control.ticks).toContain('review [t3]');
+    expect(contexts.observer.supervision.control.ticks).not.toContain('private-review [t3]');
     expect(coreStore(config).read()).toBeUndefined();
   } finally { temp.remove(); }
 });
