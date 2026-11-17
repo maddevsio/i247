@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { coreStore } from '../../../src/config/state/core-store.js';
+import type { FactoryConfig } from '../../../src/config/config.js';
+import type { CoreState } from '../../../src/config/state/state-schema.js';
 import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { configuration } from '../config-fixture.js';
 import { temporaryDirectory } from '../temp-directory.js';
@@ -50,4 +52,13 @@ export function stoppedInstallation() {
     state!.stop = { active: true, source: 'OWNER STOP' }; save(state!);
   });
   return s;
+}
+
+/** Seed observed STOP and outstanding obligations through the real serialized core writer. */
+export function seedStoppedObligations(config: FactoryConfig, pending: CoreState['pending'], source: string) {
+  coreStore(config).update((state, save) => {
+    state!.stop = { active: true, source };
+    state!.pending = pending;
+    save(state!);
+  });
 }
