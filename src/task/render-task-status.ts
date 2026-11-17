@@ -6,6 +6,14 @@ import { aliasText } from '../bootstrap/render-agent-identity.js';
 import type { projectTaskStatus } from './task-status.js';
 import { text } from '../output/text.js';
 import { stalledReactionLine } from './task-stalled.js';
+
+function stalledFields(stalled: ReturnType<typeof projectTaskStatus>['stalled']) {
+  return {
+    ...(stalled?.line ? { stalled: stalled.line } : {}),
+    ...(stalled?.reaction ? { stalled_reaction: stalledReactionLine(stalled.reaction) } : {}),
+  };
+}
+
 export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stage?: string; adrs?: { id: string; title: string }[] }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
   const threadId = status.threadId;
   const assignees = decisionAssignees(status);
@@ -24,8 +32,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stag
   const rendered = text(`#${status.issue} ${status.nativeState} · owner ${status.owner}`, {
     adrs: status.adrs?.map(adr => `${adr.id} — ${adr.title}`),
     commands: status.commands.map(command => command.summary),
-    ...(status.stalled?.line ? { stalled: status.stalled.line } : {}),
-    ...(status.stalled?.reaction ? { stalled_reaction: stalledReactionLine(status.stalled.reaction) } : {}),
+    ...stalledFields(status.stalled),
     decision_assignees: assignees,
     stage: status.stage, summary, depends: status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—', cycle: brief.cycle, version: brief.version, phase: brief.phase, reason: brief.reason,
     wait: brief.wait, trigger: brief.trigger,

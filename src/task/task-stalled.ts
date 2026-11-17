@@ -25,9 +25,16 @@ export function stalledSignal(state: BodyState | null, configured?: Thresholds, 
   const active = ownReturns >= limits.ownReturns || externalReturns >= limits.externalReturns || ageHours >= limits.afterHours;
   const totalAgeHours = Math.max(0, (now - Date.parse(assignment.at)) / 3600000);
   const advice = stalledAdvice(counts, active, limits, configured?.advice);
-  return { ...counts, since: baseline, totalAgeHours, ageBaseline: triage ? 'triage' as const : 'assignment' as const,
+  const ageBaseline = triage ? 'triage' as const : 'assignment' as const;
+  return { ...counts, since: baseline, totalAgeHours, ageBaseline,
     advice, reaction: stalledReaction(state, triage),
-    line: active ? `⚠ stalled: ${ownReturns + externalReturns} returns (${ownReturns} own, ${externalReturns} external), total age ${totalAgeHours.toFixed(1)}h; baseline age ${ageHours.toFixed(1)}h since ${triage ? 'triage' : 'assignment'}${advice ? ` — ${advice.action}` : ' — triage'}` : null };
+    line: stalledLine(counts, totalAgeHours, ageBaseline, advice, active) };
+}
+
+function stalledLine(counts: z.infer<typeof triageSchema>['counts'], totalAgeHours: number, ageBaseline: 'triage' | 'assignment', advice: ReturnType<typeof stalledAdvice>, active: boolean) {
+  if (!active) return null;
+  const { ownReturns, externalReturns, ageHours } = counts;
+  return `⚠ stalled: ${ownReturns + externalReturns} returns (${ownReturns} own, ${externalReturns} external), total age ${totalAgeHours.toFixed(1)}h; baseline age ${ageHours.toFixed(1)}h since ${ageBaseline}${advice ? ` — ${advice.action}` : ' — triage'}`;
 }
 
 /** Acknowledgement is not progress: require a subsequent published, current passed result. */
