@@ -1,0 +1,72 @@
+import { expect, it } from 'vitest';
+import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
+import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
+import { registerBinding, resolveBinding } from '../../src/config/state/bindings.js';
+import { scheduleInventory, type ScheduleObservation } from '../../src/schedules/schedule-inventory.js';
+import { renderScheduleHealth, scheduleHealth } from '../../src/schedules/schedule-health.js';
+
+const at = '2026-11-17T17:00:00Z', now = Date.parse(at);
+function scenario(backend: 't3' | 'i247') {
+  const s = initializedInstallation(), core = s.store.read()!;
+  core.recovery.hold = false; core.configuration.desired = 'rev';
+  for (const role of ['supervisor', 'coordinator']) registerBinding(s.config, role, `${role}-thread`, 'Controlled actual host receipt');
+  const bindings = Object.fromEntries(['supervisor', 'coordinator'].map(role => [role, resolveBinding(s.config, role)]));
+  const declaration = scheduleDeclarationSchema.parse({ backend, owner: 'supervisor', audience: ['coordinator'], enabled: true,
+    timing: { kind: 'interval', intervalSeconds: 60 }, graceSeconds: 5,
+    contents: backend === 't3' ? { kind: 'prompt', prompt: 'Read current task status.' }
+      : { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } });
+  const observation: ScheduleObservation = { installationId: core.installation.id, scheduleId: 'tick', backend,
+    schedulerId: 'actual-task-or-process', observedAt: at, availability: 'observed', enabled: true,
+    nextRunAt: '2026-11-17T17:01:00Z', ownerSession: 'supervisor-thread', recipients: { coordinator: 'coordinator-thread' }, acceptedRevision: 'rev',
+    timing: declaration.timing, contents: declaration.contents };
+  const project = (observations: readonly ScheduleObservation[] = [observation]) => scheduleInventory(s.config, { tick: declaration }, { core, bindings, observations, availability: 'observed' });
+  return { core, bindings, declaration, observation, project };
+}
+
+it.each(['t3', 'i247'] as const)('uses the same desired/observed health projection for %s', backend => {
+  const s = scenario(backend);
+  expect(scheduleHealth(s.project(), now)).toMatchObject({ healthy: true, actNow: false, schedules: [{ status: 'active' }] });
+  const cases: [Partial<ScheduleObservation>, string][] = [
+    [{ availability: 'unavailable' }, 'unavailable'], [{ observedAt: '2026-11-16T17:00:00Z' }, 'stale'],
+    [{ nextRunAt: '2026-11-17T16:59:00Z' }, 'overdue'], [{ nextRunAt: null }, 'unknown'],
+    [{ lastAttempt: { at, result: 'failed' } }, 'failed'], [{ acceptedRevision: 'old' }, 'pending'],
+    [{ recipients: { coordinator: 'obsolete-thread' } }, 'obsolete-recipient'],
+    [{ timing: { kind: 'interval', intervalSeconds: 120 } }, 'pending'],
+    [{ contents: backend === 't3' ? { kind: 'prompt', prompt: 'Unrequested replacement' }
+      : { kind: 'sensors', sensors: ['other'], condition: 'changed' } }, 'pending'],
+  ];
+  for (const [change, status] of cases) {
+    const result = scheduleHealth(s.project([{ ...s.observation, ...change }]), now);
+    expect(result, status).toMatchObject({ healthy: false, schedules: [{ status }] });
+    expect(renderScheduleHealth(result)).toContain(`${backend}] ${status}`);
+  }
+  expect(scheduleHealth(s.project([]), now)).toMatchObject({ healthy: false, schedules: [{ status: 'missing' }] });
+  expect(scheduleHealth(s.project([s.observation, { ...s.observation, schedulerId: 'duplicate' }]), now).schedules[0].status).toBe('duplicate');
+  delete s.bindings.coordinator;
+  expect(scheduleHealth(s.project(), now).schedules[0].status).toBe('unknown');
+});
+
+it('preserves STOP and explicit one-shot obligations without reviving completed obligations', () => {
+  const s = scenario('t3');
+  s.core.stop = { active: true, source: 'OWNER STOP' };
+  expect(scheduleHealth(s.project([{ ...s.observation, enabled: false }]), now).schedules[0].status).toBe('stopped');
+  expect(scheduleHealth(s.project(), now).schedules[0].status).toBe('pending');
+  s.declaration.timing = { kind: 'once', at: '2026-11-17T16:59:00Z' };
+  s.core.pending = [{ id: 'return-obligation', source: 'Observed receipt', obligation: 'Return temporary resource' }];
+  const outstanding = { ...s.observation, timing: s.declaration.timing, obligationId: 'return-obligation' };
+  expect(scheduleHealth(s.project([outstanding]), now)).toMatchObject({ healthy: true, schedules: [{ expected: 'enabled', mandatory: true }] });
+  s.core.pending = [];
+  s.core.resolutions = { 'return-obligation': { id: 'return-obligation', source: 'Observed receipt', obligation: 'Return temporary resource', disposition: 'observed-resolved', evidence: 'Actual return verified', at } };
+  expect(scheduleHealth(s.project([{ ...outstanding, enabled: false }]), now)).toMatchObject({ healthy: true, schedules: [{ status: 'completed' }] });
+});
+
+it('does not call missing, foreign, disabled-without-observation or unknown-clock facts healthy', () => {
+  const s = scenario('i247');
+  s.declaration.enabled = false;
+  expect(scheduleHealth(s.project(), now).schedules[0].status).toBe('pending');
+  expect(scheduleHealth(s.project([{ ...s.observation, enabled: false }]), now).schedules[0].status).toBe('disabled');
+  expect(scheduleHealth(s.project([{ ...s.observation, installationId: 'foreign' }]), now).healthy).toBe(false);
+  expect(scheduleHealth(s.project(), NaN).healthy).toBe(false);
+  s.core.recovery.hold = true;
+  expect(scheduleHealth(s.project(), now).schedules[0].status).toBe('unknown');
+});
