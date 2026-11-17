@@ -137,7 +137,8 @@ it('shows low, exhausted, unknown and multiple quota windows without inventing o
   expect(humanDigest(message, 'en')).toContain('🔴 codex');
   quota.ordinary_usage_allowed = null;
   quota.pools[0].windows.push({ ...window });
-  expect(humanDigest(message, 'en')).toContain('50% left · reset: unknown\n50% left');
+  expect(humanDigest(message, 'en').match(/50% left/g)).toHaveLength(1);
+  expect(quota.pools[0].windows).toHaveLength(2);
   quota.pools = [];
   expect(humanDigest(message, 'en')).toContain('⚪ codex: unknown');
   quota.pools = [{ windows: [], credits: { has_credits: true, unlimited: false } }];

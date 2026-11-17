@@ -6,6 +6,21 @@ import { renderSense } from '../sensors/sense-render.js';
 import type { ScheduleState } from './schedule-store.js';
 import { boardComparison } from '../sensors/board-summary.js';
 
+function automaticThreadComparison(raw: unknown) {
+  const data = threadObservationComparison(raw) as { subjects?: Array<{ observation?: { context: Record<string, unknown> } }> } | null;
+  for (const subject of data?.subjects ?? []) {
+    const context = subject.observation?.context;
+    if (context) for (const key of ['usedTokens', 'maxTokens', 'fillRatio', 'actionableFillRatio', 'remaining']) Reflect.deleteProperty(context, key);
+  }
+  return data;
+}
+
+function hostComparison(raw: unknown) {
+  const data = raw as { cpus?: number; load5?: number | null; cpuPercent?: number | null; disk?: { availablePercent: number | null } } | null;
+  return { cpus: data?.cpus, loadKnown: typeof data?.load5 === 'number', cpuKnown: typeof data?.cpuPercent === 'number',
+    diskKnown: typeof data?.disk?.availablePercent === 'number' };
+}
+
 /** Comparison memory never substitutes a known value into the delivered observation. */
 export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, previous: ScheduleState[string] | undefined, now: number, freshMs: number) {
   const { teamAdvice, ...observation } = report;
@@ -15,7 +30,9 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
       thresholds: sensor.thresholds, data: boardComparison(sensor.data as Parameters<typeof boardComparison>[0]) });
     if (sensor.id === 'thread-observation') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
       thresholds: sensor.thresholds.map(({ path, above }) => ({ path, above })),
-      data: threadObservationComparison(sensor.data) });
+      data: automaticThreadComparison(sensor.data) });
+    if (sensor.id === 'host-load') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
+      thresholds: sensor.thresholds.map(({ path, above }) => ({ path, above })), data: hostComparison(sensor.data) });
     if (sensor.id !== 'capacity') return renderSense({ ...observation, sensors: [sensor] });
     const capacity = sensor.data as CapacitySnapshot;
     const products = capacity.products.map(product => {

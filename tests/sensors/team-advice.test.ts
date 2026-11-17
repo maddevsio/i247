@@ -40,7 +40,7 @@ function worker(input: Input, number: number, progress: string | null = null) {
   state.execution = { assignmentId: state.assignment!.id, workCycle: 1, startedAt: at, progressedAt: at, progress,
     input: 'Task', output: 'Result', resources: [`file-${number}`], checkpointDue: null, wait: null, next: 'Implement' };
   const source = issue(number, state);
-  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, number), taskFromIssue(source),
+  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, number), taskFromIssue({ ...source, state: 'open' }),
     { complete: true, items: [] }, input.now, () => null);
   boardState.issues.push(source);
   input.board = projectBoard(input.config, input.config.id, input.now);
@@ -59,9 +59,9 @@ function worker(input: Input, number: number, progress: string | null = null) {
 function configure(input: Input) {
   for (const role of ['dispatcher', 'planner']) {
     input.config.roles[role] = { ...input.config.roles.coordinator };
-    input.config.topology.actors[role] = { placement: 'standalone' };
+    input.config.topology.actors = { ...input.config.topology.actors, [role]: { placement: 'standalone' } };
   }
-  input.config.topology.actors.builder = { placement: 'delegate', parent: input.config.topology.coordinator };
+  input.config.topology.actors = { ...input.config.topology.actors, builder: { placement: 'delegate', parent: input.config.topology.coordinator } };
   input.config.sensors = { ...input.config.sensors, board: sensorConfigSchema.parse({ teamAdvice: input.settings }) };
 }
 
@@ -140,7 +140,7 @@ it('routes blocked-queue planning to configured roles and disables routes explic
 
 it('does not upgrade actual unassigned resource-unknown projections to action advice', () => {
   const input = setup();
-  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, 1), taskFromIssue(issue(1)),
+  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, 1), taskFromIssue({ ...issue(1), state: 'open' }),
     { complete: true, items: [] }, input.now, () => null);
   input.facts = [facts];
   expect(facts.advisory.conflicts.state).toBe('unknown');
@@ -151,7 +151,7 @@ it('does not upgrade actual unassigned resource-unknown projections to action ad
 
 it('requires every positive observation before offering one named action or concrete deferral', () => {
   const input = setup([1, 2]);
-  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, 1), taskFromIssue(issue(1)),
+  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, 1), taskFromIssue({ ...issue(1), state: 'open' }),
     { complete: true, items: [] }, input.now, () => null);
   // Controlled known-resource observation at the owning projection boundary; the current bulk adapter leaves it unknown.
   facts.advisory.conflicts = { state: 'no', reason: 'resources_disjoint', references: [], next: 'Clear', matches: [] };
@@ -226,7 +226,9 @@ it('validates condition/advice pairs and configured role references before acqui
   expect(() => parseConfig(input.config)).toThrow('Unknown team-advice role');
   expect(boardState.calls).toEqual(calls);
   configure(input);
-  delete input.config.topology.actors.builder;
+  const actors = { ...input.config.topology.actors };
+  delete actors.builder;
+  input.config.topology.actors = actors;
   expect(() => teamAdviceSettings(input.config)).toThrow('Unknown team-advice role');
   configure(input);
   input.config.sensors!.board.enabled = false;

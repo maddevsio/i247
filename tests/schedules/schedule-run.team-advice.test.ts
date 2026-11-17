@@ -50,7 +50,7 @@ function observedWorker(s: ReturnType<typeof setup>) {
   registerBinding(s.config, sessionBindingKey('implementer', 'actual-worker', '10'), 'actual-worker', 'Controlled host task receipt',
     { kind: 'delegate', role: 'implementer', parentRole: 'coordinator', parentThreadId: 'thread-c', task: '10' });
   s.config.roles.watcher = { ...s.config.roles.supervisor };
-  s.config.topology.actors.watcher = { placement: 'standalone' };
+  s.config.topology.actors = { ...s.config.topology.actors, watcher: { placement: 'standalone' } };
   s.config.sensors!['thread-observation'] = sensorConfigSchema.parse({ audience: ['supervisor', 'coordinator'],
     threadObservation: { workerRoles: ['implementer'], freshnessMs: 300000 } });
   s.config.scheduling!.command = [process.execPath, 'metadata-fixture'];
