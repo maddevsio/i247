@@ -1,12 +1,11 @@
+import '../fixtures/onboarding/startup-mocks.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { probe } from '../../src/onboarding/process.js';
-vi.mock('../../src/onboarding/process.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/onboarding/process.js')>(), probe: vi.fn() }));
 import * as files from 'node:fs';
 import * as YAML from 'yaml';
 import { inspectStartup, runStart } from '../../src/onboarding/start.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { nativeCatalog, nativeOption } from '../../src/native/native-catalog.js';
-vi.mock('../../src/native/native-catalog.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/native/native-catalog.js')>(), nativeCatalog: vi.fn(), nativeOption: vi.fn() }));
 import { startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
 afterEach(() => vi.resetAllMocks());
 function ready() {

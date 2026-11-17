@@ -1,3 +1,4 @@
+import '../fixtures/onboarding/startup-mocks.js';
 import { startupFactory } from '../../src/onboarding/startup-factory.js';
 import { runStart } from '../../src/onboarding/start.js';
 import { cliInput } from '../../src/cli/cli-input.js';
@@ -9,8 +10,6 @@ import { startupFixture, withStartupFixture } from '../fixtures/onboarding/start
 import { probe } from '../../src/onboarding/process.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
-vi.mock('../../src/onboarding/process.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/onboarding/process.js')>(), probe: vi.fn() }));
-vi.mock('../../src/native/native-catalog.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/native/native-catalog.js')>(), nativeCatalog: vi.fn(() => ({ field: { id: 'p', options: [] }, types: [] })), nativeOption: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 function ready() {
   vi.mocked(probe).mockImplementation((cmd, args) => cmd === 'node' ? 'v24.0.0' : args.includes('defaultBranchRef') ? JSON.stringify({ defaultBranchRef: { name: 'main' } }) : args[0] === '--host' ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1 } }) : 'available');
