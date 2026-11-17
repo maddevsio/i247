@@ -148,19 +148,32 @@ function mockDesiredWriter(file: string, original: string, state: { unrelated: s
     else if (words[1] === 'HEAD') stdout = 'released';
     else if (words[1] === 'origin/main') stdout = state.remote;
     else if (words[1] === '--git-common-dir') stdout = '.git';
+    else if (words.join('\0') === ['-C', fs.realpathSync(paths.dirname(file)), 'check-ignore', '--quiet', '--', 'managed'].join('\0')) {
+      expect(fs.readFileSync(paths.join(paths.dirname(file), '.gitignore'), 'utf8')).toBe('managed/\n');
+    }
     else throw new Error(`Unexpected release command ${words.join(' ')}`);
     return { status, stdout } as ReturnType<typeof processes.spawnSync>;
   });
+}
+
+function desiredWriterConfig(root: string) {
+  const config = configuration();
+  config.context = Object.fromEntries(Object.entries(config.context).map(([key, path]) => [key, paths.resolve(config.root, path)]));
+  for (const role of Object.values(config.roles)) role.context = role.context?.map(entry => ({ ...entry, path: paths.resolve(config.root, entry.path) }));
+  config.root = root;
+  config.githubReadiness!.testFixture = false;
+  config.state.directory = paths.join(root, 'managed');
+  config.scheduling = { command: ['unused'], alias: 'test', threads: {}, schedules: {} };
+  fs.mkdirSync(paths.join(root, '.git'));
+  fs.writeFileSync(paths.join(root, '.gitignore'), 'managed/\n');
+  return config;
 }
 
 it('allows sequential desired target edits only on a verified writer while retaining ordinary dirty-source refusals', async () => {
   const temp = temporaryDirectory('desired-writer-', process.cwd()), external = temporaryDirectory('external-config-');
   vi.stubEnv('HARNESS_RUNTIME', paths.join(temp.path, 'runtime'));
   const file = paths.join(temp.path, 'config.yaml'), other = paths.join(temp.path, 'other.yaml');
-  const config = configuration();
-  config.githubReadiness!.testFixture = false;
-  config.state.directory = paths.join(temp.path, 'managed');
-  config.scheduling = { command: ['unused'], alias: 'test', threads: {}, schedules: {} };
+  const config = desiredWriterConfig(temp.path);
   const original = JSON.stringify(config);
   fs.writeFileSync(file, original); fs.writeFileSync(other, original);
   const externalFile = paths.join(external.path, 'config.yaml'); fs.writeFileSync(externalFile, original);
