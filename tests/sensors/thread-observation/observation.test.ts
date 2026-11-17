@@ -20,21 +20,16 @@ describe('research DATA context cases through production projection', () => {
     const input = snapshot(); input.context = null;
     expect(projectThreadObservation(input).context).toMatchObject({ fidelity: 'unknown', remaining: null });
   });
-  it('schema incompatible has no fallback', () => {
-    const input = snapshot(); input.context!.schemaSupported = false;
-    expect(projectThreadObservation(input).context.reason).toBe('schema-incompatible');
-  });
-  it('unsupported provider never supplies a model default', () => {
-    const input = snapshot(); input.context!.supported = false;
-    expect(projectThreadObservation(input).context).toMatchObject({ fidelity: 'unknown', maxTokens: null });
-  });
-  it('replaced provider invalidates earlier telemetry', () => {
-    const input = snapshot(); input.context!.activeProviderThreadId = 'provider-B';
-    expect(projectThreadObservation(input).context.fidelity).toBe('unknown');
-  });
-  it('compaction without new telemetry invalidates occupancy', () => {
-    const input = snapshot(); input.context!.compactionObservedAt = '2030-01-01T11:59:55Z';
-    expect(projectThreadObservation(input).context.reason).toContain('invalidated by compaction');
+  it.each([
+    { name: 'schema incompatible', change: { schemaSupported: false }, reason: 'schema-incompatible' },
+    { name: 'unsupported provider', change: { supported: false }, reason: 'unsupported provider' },
+    { name: 'replaced provider', change: { activeProviderThreadId: 'provider-B' }, reason: 'active native binding' },
+    { name: 'compaction without new telemetry', change: { compactionObservedAt: '2030-01-01T11:59:55Z' }, reason: 'invalidated by compaction' },
+  ])('$name leaves occupancy unknown', ({ change, reason }) => {
+    const input = snapshot(); Object.assign(input.context!, change);
+    const facts = projectThreadObservation(input).context;
+    expect(facts).toMatchObject({ fidelity: 'unknown', maxTokens: null });
+    expect(facts.reason).toContain(reason);
   });
   it('new postcompaction telemetry permits a decrease', () => {
     const input = snapshot(); input.context!.compactionObservedAt = '2030-01-01T11:59:40Z';
@@ -62,14 +57,13 @@ describe('research DATA queue cases through production projection', () => {
     expect(projectThreadObservation(input).queue).toMatchObject({ oldestAgeMs: 60000,
       ageMeaning: 'since run request; non-atomic visible-list join' });
   });
-  it('input wait is distinct from approvals and queue depth', () => {
-    const input = snapshot(); input.questions!.requestIds = ['question-A'];
+  it.each([
+    { questions: ['question-A'], execution: 'awaiting-input' },
+    { questions: [], execution: 'runtime-request-wait-unclassified' },
+  ])('runtime request with $questions keeps approvals unknown', ({ questions, execution }) => {
+    const input = snapshot(); input.questions!.requestIds = questions;
     input.runtime!.thread.pendingRequestCount = 1;
-    expect(projectThreadObservation(input).queue.runtime).toMatchObject({ execution: 'awaiting-input', approvalState: 'unknown' });
-  });
-  it('aggregate minus questions cannot establish approval wait', () => {
-    const input = snapshot(); input.runtime!.thread.pendingRequestCount = 1;
-    expect(projectThreadObservation(input).queue.runtime).toMatchObject({ execution: 'runtime-request-wait-unclassified', approvalState: 'unknown' });
+    expect(projectThreadObservation(input).queue.runtime).toMatchObject({ execution, approvalState: 'unknown' });
   });
   it('active execution does not prove productive progress', () => {
     const input = snapshot(); input.runtime!.thread.activeRunId = 'r1';

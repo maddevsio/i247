@@ -3,13 +3,14 @@ import { projectThreadObservation, threadObservationBrief } from '../../../src/s
 import { snapshot } from './fixtures.js';
 
 describe('identity, telemetry and clock boundaries', () => {
-  it.each(['threadId', 'providerThreadId', 'nativeThreadId', 'rootNodeId', 'runId', 'attemptId'] as const)(
-    'rejects attempt %s mismatch', key => {
-      const input = snapshot(); input.context!.attempts[0][key] = 'other';
-      expect(projectThreadObservation(input).context.fidelity).toBe('unknown');
-    });
-  it.each(['threadId', 'providerThreadId', 'nativeThreadId'] as const)('rejects turn %s mismatch', key => {
-    const input = snapshot(); input.context!.turns[0][key] = 'other';
+  const identityCases = [
+    ...['threadId', 'providerThreadId', 'nativeThreadId', 'rootNodeId', 'runId', 'attemptId']
+      .map(key => ({ owner: 'attempts' as const, key })),
+    ...['threadId', 'providerThreadId', 'nativeThreadId'].map(key => ({ owner: 'turns' as const, key })),
+  ];
+  it.each(identityCases)('rejects $owner $key mismatch', ({ owner, key }) => {
+    const input = snapshot();
+    Object.assign(input.context![owner][0], { [key]: 'other' });
     expect(projectThreadObservation(input).context.fidelity).toBe('unknown');
   });
   it('requires an existing owning run in the subject thread', () => {
@@ -43,27 +44,22 @@ describe('identity, telemetry and clock boundaries', () => {
 });
 
 describe('bounded queue coverage and independent source freshness', () => {
-  it.each(['missing', 'wrong-thread', 'stale', 'future'])( 'keeps %s queue unknown', mode => {
+  const unavailableSources = ['queue', 'runtime', 'questions'] as const;
+  const sourceCases = unavailableSources.flatMap(source =>
+    ['missing', 'wrong-thread', 'stale', 'future'].map(mode => ({ source, mode })));
+  it.each(sourceCases)('keeps $mode $source unknown', ({ source, mode }) => {
     const input = snapshot();
-    if (mode === 'missing') input.queue = null;
-    if (mode === 'wrong-thread') input.queue!.threadId = 'other';
-    if (mode === 'stale') input.queue!.observedAt = '2030-01-01T11:00:00Z';
-    if (mode === 'future') input.queue!.observedAt = '2030-01-01T12:01:00Z';
-    expect(projectThreadObservation(input).queue.visibleQueuedCount).toBeNull();
-  });
-  it.each(['missing', 'wrong-thread', 'stale'])( 'keeps %s runtime unknown', mode => {
-    const input = snapshot();
-    if (mode === 'missing') input.runtime = null;
-    if (mode === 'wrong-thread') input.runtime!.thread.threadId = 'other';
-    if (mode === 'stale') input.runtime!.observedAt = '2030-01-01T11:00:00Z';
-    expect(projectThreadObservation(input).queue.runtime).toBeNull();
-  });
-  it.each(['missing', 'wrong-thread', 'stale'])( 'keeps %s questions unknown', mode => {
-    const input = snapshot();
-    if (mode === 'missing') input.questions = null;
-    if (mode === 'wrong-thread') input.questions!.threadId = 'other';
-    if (mode === 'stale') input.questions!.observedAt = '2030-01-01T11:00:00Z';
-    expect(projectThreadObservation(input).queue.runtime!.inputWait).toBeNull();
+    if (mode === 'missing') input[source] = null;
+    else {
+      const selected = input[source]!;
+      if (mode === 'wrong-thread') {
+        const identity = 'thread' in selected ? selected.thread : selected;
+        identity.threadId = 'other';
+      } else selected.observedAt = mode === 'stale' ? '2030-01-01T11:00:00Z' : '2030-01-01T12:01:00Z';
+    }
+    const facts = projectThreadObservation(input).queue;
+    const observed = { queue: facts.visibleQueuedCount, runtime: facts.runtime, questions: facts.runtime?.inputWait ?? null };
+    expect(observed[source]).toBeNull();
   });
   it('preserves unknown background fields and explicit thread wait', () => {
     const input = snapshot(); input.runtime!.thread.pendingBackgroundTasks = null;
