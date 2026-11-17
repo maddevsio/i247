@@ -1,3 +1,4 @@
+import { threadSensorBrief } from './thread-observation/sensor.js';
 import { boardBrief } from './board-summary.js';
 import { hostLoadBrief } from './host-load.js';
 import { flowBrief } from './flow.js';
@@ -29,6 +30,9 @@ function keyNumbers(data: unknown, prefix = ''): string[] {
 
 export function renderSense(report: Awaited<ReturnType<typeof import('./sense.js').sense>>) {
   return report.sensors.map(sensor => {
+    if (sensor.id === 'thread-observation' && sensor.status === 'observed') {
+      return threadSensorBrief(sensor.data, sensor.actNow);
+    }
     if (sensor.id === 'board' && sensor.status === 'observed') return `board: ${boardBrief(sensor.data as Parameters<typeof boardBrief>[0])} · act-now=${sensor.actNow ? 'yes' : 'no'}\n`;
     if (sensor.id === 'host-load' && sensor.status === 'observed') return hostLoadBrief(sensor.data as Parameters<typeof hostLoadBrief>[0], sensor.thresholds) + '\n';
     if (sensor.id === 'local-findings' && sensor.status === 'observed') return localFindingsLine(sensor.data as ReturnType<typeof localFindingsSensor.read>, sensor.actNow);

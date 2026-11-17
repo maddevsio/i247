@@ -1,0 +1,48 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
+import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
+import { sense } from '../../../src/sensors/sense.js';
+import { retainThreadObservations } from '../../../src/sensors/thread-observation/retention.js';
+import { snapshot } from './fixtures.js';
+
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
+
+it('preserves latest data on budgets/foreign identity and never changes pending or STOP', async () => {
+  const setup = stateInstallation(), role = setup.config.topology.coordinator;
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [setup.config.topology.entrypoint] }) };
+  setup.config.scheduling = { command: ['/controlled-cli'], threads: { [role]: 'thread-A' }, schedules: {}, alias: '[test]' };
+  vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: snapshot().runtime!.thread }));
+  vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
+  const report = await sense(setup.config, setup.config.id, 'thread-observation');
+  expect(retainThreadObservations(setup.config, report)).toBeUndefined();
+  setup.store.initialize();
+  expect(retainThreadObservations(setup.config, report)).toBeUndefined();
+  setup.store.update((state, save) => { state!.recovery.hold = false;
+    state!.pending = [{ id: 'pending', source: 'observed', obligation: 'preserve' }]; save(state!); });
+  const core = setup.store.read();
+  const path = retainThreadObservations(setup.config, report)!;
+  expect(setup.store.read()).toEqual(core);
+  const original = readFileSync(path, 'utf8');
+  setup.config.state.maxAreaBytes = Buffer.byteLength(original) - 1;
+  expect(() => retainThreadObservations(setup.config, report)).toThrow('budget');
+  expect(readFileSync(path, 'utf8')).toBe(original);
+  setup.config.state.maxAreaBytes *= 2;
+  const foreign = JSON.parse(original); foreign.project = 'foreign'; writeFileSync(path, JSON.stringify(foreign));
+  expect(() => retainThreadObservations(setup.config, report)).toThrow('installation mismatch');
+  writeFileSync(path, original);
+  setup.store.update((state, save) => { state!.stop = { active: true, source: 'OWNER stop' }; save(state!); });
+  expect(retainThreadObservations(setup.config, report)).toBeUndefined();
+  expect(readFileSync(path, 'utf8')).toBe(original);
+  setup.config.sensors!['thread-observation'].command = ['/override'];
+  expect(retainThreadObservations(setup.config, report)).toBeUndefined();
+  delete setup.config.sensors!['thread-observation'].command;
+  report.sensors[0].data = { subjects: [] };
+  expect(retainThreadObservations(setup.config, report)).toBeUndefined();
+  report.sensors = [];
+  expect(retainThreadObservations(setup.config, report)).toBeUndefined();
+  expect(path).toBe(join(setup.store.directory, 'thread-observation', 'latest.json'));
+});
