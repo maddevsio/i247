@@ -63,7 +63,9 @@ export function runStateCli({ values, positionals, output }: CliContext) {
   const command = positionals[1];
   const preview = ['clean', 'reset', 'migrate', 'relocate', 'import'].includes(command) && !values.apply;
   if (!['status', 'check'].includes(command) && !preview) {
-    authorize(config, { role: values.role ?? '', sessionId: values.session ?? '' }, 'config.operational');
+    const actor = { role: values.role ?? '', sessionId: values.session ?? '' };
+    authorize(config, actor, 'config.operational');
+    if (command === 'migrate' && values.value === 'remove-legacy-bindings') authorize(config, actor, 'github.update');
     requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config, config.id);
   }
   const result = stateOperation(config, command, values);

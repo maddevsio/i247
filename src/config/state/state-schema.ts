@@ -16,7 +16,7 @@ export const coreStateSchema = z.strictObject({
   application: applicationStateSchema.optional(),
   configuration: z.strictObject({ desired: text.nullable(), accepted: z.record(text, text), pending: z.array(text).max(1024) }),
   bindings: z.record(text, binding),
-  recovery: z.strictObject({ status: z.enum(['unknown', 'operator-reconciled']), source: text, at: z.iso.datetime().nullable(), hold: z.boolean().default(false) }).default({ status: 'unknown', source: 'External obligations have not been reconciled', at: null, hold: true }),
+  recovery: z.strictObject({ status: z.enum(['unknown', 'operator-reconciled']), source: text, at: z.iso.datetime().nullable(), hold: z.boolean().default(true) }).default({ status: 'unknown', source: 'External obligations have not been reconciled', at: null, hold: true }),
   stop: z.strictObject({ active: z.boolean(), source: text }).nullable(),
   pending: z.array(z.strictObject({ id: text, source: text, obligation: text })).max(1024),
   handovers: z.record(text, handoverRecordSchema.extend({ source: text })),

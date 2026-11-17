@@ -71,7 +71,7 @@ The complete original is retained outside the active directory in one bounded
 `.snapshot` directory. Preserve/export that snapshot before another destructive
 selection. Interrupted reset records its phase in the core and blocks normal
 writers until the same operation resumes. Full reset leaves an uninitialized
-baseline and preserves STOP. It never cancels CI, deletes external tasks, restarts
+baseline, clears local import/completion history and preserves STOP. Explicit source imports can rebuild that fresh baseline; initialization keeps new work held until OWNER resume. It never cancels CI, deletes external tasks, restarts
 threads or declares outstanding obligations fulfilled.
 
 Missing or corrupt state does not reconstruct local-only records. Explicit

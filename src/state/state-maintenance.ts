@@ -13,14 +13,17 @@ import type { CoreState } from '../config/state/state-schema.js';
 export function cleanState(config: FactoryConfig, apply: boolean, areas: OwnedArea[] = []) {
   const store = coreStore(config);
   const preview = directoryHealth(config, areas);
+  const removed: string[] = [];
   const selected = preview.files.filter(file => file.eligible).map(file => file.path);
   if (apply) store.update((state) => {
     if (!state) throw new VerbRefusal('State missing; cleanup refused');
     if (preview.violations.some(line => line === 'Writer active or unknown') || !preview.complete) throw new VerbRefusal('Cleanup inventory incomplete or writer active; retry after reconciliation');
     const fresh = directoryHealth(config, areas);
-    for (const file of fresh.files.filter(file => file.eligible && selected.includes(file.path))) rmSync(safePath(join(store.directory, file.path)));
+    for (const file of fresh.files.filter(file => file.eligible && selected.includes(file.path))) {
+      rmSync(safePath(join(store.directory, file.path))); removed.push(file.path);
+    }
   });
-  return { applied: apply, selected, preserved: preview.files.filter(file => !file.eligible), violations: preview.violations };
+  return { applied: apply, selected, removed, preserved: preview.files.filter(file => !file.eligible), violations: preview.violations };
 }
 
 export function resetState(config: FactoryConfig, selection: string, confirmation?: string, areas: OwnedArea[] = []) {
@@ -31,7 +34,8 @@ export function resetState(config: FactoryConfig, selection: string, confirmatio
   if (!state) throw new VerbRefusal('State missing; restore snapshot or explicitly initialize with loss acknowledgement');
   const snapshot = stateSibling(config, 'snapshot');
   const preview = { selection, files: health.files, handovers: state.handovers, bindings: state.bindings, pending: state.pending,
-    stop: state.stop, guards: state.guards, recovery: state.recovery, snapshot, losses: 'Selected local-only records will be lost from active state. No reconstruction, thread restart, remote CI cancellation or external task deletion.',
+    completedMigrationReceipts: state.migration.length, completedResolutionReceipts: Object.keys(state.resolutions ?? {}).length,
+    stop: state.stop, guards: state.guards, recovery: state.recovery, snapshot, losses: 'Selected local-only records will be lost from active state; full reset also clears completed migration/resolution receipts and holds new work for OWNER resume. No reconstruction, thread restart, remote CI cancellation or external task deletion.',
     snapshotRetention: 'One recoverable snapshot; explicitly move/export or delete the prior snapshot before another reset.' };
   if (confirmation === undefined) return { applied: false, ...preview };
   if (confirmation !== `destroy:${config.id}:${selection}`) throw new VerbRefusal(`Confirm explicitly with destroy:${config.id}:${selection}`);
@@ -48,6 +52,7 @@ export function resetState(config: FactoryConfig, selection: string, confirmatio
     if (selection === 'all') {
       current.lifecycle = 'uninitialized';
       current.bindings = {}; current.handovers = {}; current.configuration = { desired: null, accepted: {}, pending: [] };
+      current.migration = []; delete current.resolutions; current.recovery.hold = true;
       delete current.application;
     } else if (selection === 'handovers') current.handovers = {};
     else current.bindings = {};

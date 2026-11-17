@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
+import { authorize } from '../../src/config/authorization.js';
 import { runCli } from '../../src/cli/cli.js';
 import { loadConfig, withConfigSnapshot } from '../../src/config/config-file.js';
 import { writeDesired } from '../../src/config/desired-config.js';
@@ -100,4 +101,17 @@ it('adopts finite budget changes on the next invocation and permits desired repa
   expect(loadConfig(s.file).state.maxAreaBytes).toBe(100000);
   expect(run('config', 'apply', '--key', 'state.maxAreaBytes', ...operator)).toMatchObject({ applicationStatus: 'ready-for-next-invocation', restartRequired: false });
   for (const key of ['state', 'state.directory']) expect(() => run('config', 'set', '--key', key, '--value', '{}', ...operator)).toThrow('migration');
+});
+
+it('keeps runtime routing separate from GitHub authority and preserves the legacy variable-writer capability', () => {
+  const { s, run } = consumer();
+  s.config.roles.maintenance = { ...s.config.roles.implementer, permissions: ['config.operational'] };
+  writeFileSync(s.file, stringify(s.config));
+  const operator = ['--role', 'maintenance', '--session', 'actual-restricted-thread'];
+  run('state', 'bind', '--key', 'delivery-authority', '--value', 'actual-restricted-thread', '--text', 'Observed fixture thread', ...operator);
+  const selected = loadConfig(s.file);
+  expect(() => authorize(selected, { role: 'maintenance', sessionId: 'actual-restricted-thread' }, 'github.update')).toThrow('Forbidden');
+  const before = readFileSync(s.file, 'utf8');
+  expect(() => run('state', 'migrate', '--apply', '--key', 'adopt-runtime-bindings', '--value', 'remove-legacy-bindings', ...operator)).toThrow('Forbidden: github.update');
+  expect(readFileSync(s.file, 'utf8')).toBe(before);
 });

@@ -53,6 +53,7 @@ function stagedWrites(env: Environment) {
 function readCore(env: Environment) {
   if (stagedWrites(env).length) throw new VerbRefusal('Interrupted atomic write present; STOP and pending changes unknown. Preserve originals and restore an inspected snapshot explicitly');
   const current = readRawCore(env);
+  if (!current && [`.snapshot`, `.recovery-original`].some(suffix => existsSync(`${env.directory}${suffix}`))) throw new VerbRefusal('Active installation state missing but recovery data exists; resume relocation or explicitly restore/import before starting work');
   if (current) validateIdentity(current, env);
   return current;
 }
@@ -183,7 +184,6 @@ function initializeCore(env: Environment) {
       return { state: previous, initialized };
     }
     if (readdirSync(env.directory).some(name => name !== 'writer.lock')) throw new VerbRefusal('Uninitialized directory contains local-only or unknown data; preserve it and restore/import explicitly');
-    if (existsSync(`${env.directory}.snapshot`) || existsSync(`${env.directory}.recovery-original`)) throw new VerbRefusal('Prior installation snapshot exists; restore or resume relocation instead of initializing an empty replacement');
     const state = emptyCore(env);
     save(state);
     return { state, initialized: true, loss: 'Prior local-only data, STOP, obligations and bindings unknown; restore a snapshot or explicitly import observed sources. No consumption or ownership inferred.' };

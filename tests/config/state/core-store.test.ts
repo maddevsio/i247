@@ -165,3 +165,11 @@ it('keeps one-file stores writable and preserves originals when the next core re
   config.state.maxBytes = 100000;
   expect(store.read()?.stop?.active).toBe(true);
 });
+
+it('does not infer OWNER resume when an older or incomplete recovery record omits its hold', () => {
+  const { store } = installation(); store.initialize();
+  const path = join(store.directory, 'state.json');
+  const record = JSON.parse(readFileSync(path, 'utf8')); delete record.recovery.hold;
+  writeFileSync(path, JSON.stringify(record));
+  expect(store.read()?.recovery.hold).toBe(true);
+});
