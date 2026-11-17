@@ -29,7 +29,7 @@ function crossedThresholds(data: unknown, thresholds: SensorConfig['thresholds']
 export async function sense(config: FactoryConfig, project: string, sensor?: string, role?: string) {
   if (!(config.id === project)) throw new VerbRefusal('Unknown project');
   const configured = config.sensors ?? {};
-  const registry = { ...Object.fromEntries(Object.keys(builtinSensors).map(id => [id, sensorConfigSchema.parse({})])), ...configured };
+  const registry = { ...Object.fromEntries(Object.entries(builtinSensors).map(([id, builtin]) => [id, sensorConfigSchema.parse({ enabled: 'defaultEnabled' in builtin ? builtin.defaultEnabled : true })])), ...configured };
   if (sensor && !Object.hasOwn(registry, sensor)) throw new VerbRefusal(`Unknown sensor: ${sensor}`);
   const selected = Object.entries(registry).filter(([id, settings]) => (!sensor || sensor === id) && settings.enabled && (!role || !settings.audience.length || settings.audience.includes(role)));
   const sensors = await Promise.all(selected.map(async ([id, settings]) => {
@@ -44,7 +44,7 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, status: error instanceof Error && 'killed' in error && error.killed ? 'pending/slow' : 'unavailable', actNow: null, thresholds: [] };
     }
     const thresholds = crossedThresholds(data, settings.thresholds);
-    return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0, thresholds };
+    return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0 ? true : id === 'thread-observation' ? null : false, thresholds };
   }));
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }

@@ -21,7 +21,7 @@ function runtimeFacts(input: ObservationInput) {
   const questions = input.questions;
   const inputWait = questions && questions.threadId === thread.threadId && fresh(questions.observedAt, input)
     ? questions.requestIds.length > 0 : null;
-  return { source: runtime.source ?? 'T3 MCP supplied snapshots',
+  return { source: runtime.source ?? 'T3 MCP supplied snapshots', freshness: 'fresh-by-age',
     providerInstanceId: thread.providerInstanceId ?? null, model: thread.model ?? null,
     observedAt: runtime.observedAt, activeRunId: thread.activeRunId, latestRunId: thread.latestRunId ?? null, status: thread.status,
     pendingRuntimeRequests: thread.pendingRequestCount, inputWait, approvalState: 'unknown',

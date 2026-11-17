@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { sense } from '../../../src/sensors/sense.js';
+import { sense, renderSense } from '../../../src/sensors/sense.js';
 import { telemetrySensors } from '../../../src/sensors/telemetry-sensors.js';
 import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
@@ -18,7 +18,6 @@ function installation() {
   return setup;
 }
 
-describe('real registered sensor metadata consumer', () => {
   it('reads pin over runtime binding through sense and preserves state plus unknown capabilities', async () => {
     const setup = installation(); setup.store.initialize();
     setup.store.update((state, save) => {
@@ -39,10 +38,41 @@ describe('real registered sensor metadata consumer', () => {
         runtime: { pendingRuntimeRequests: 9, execution: 'runtime-request-wait-unclassified', observedAt: '2030-01-01T12:00:00.000Z' } } } });
     expect(data.brief).toContain('planner/consumer (config-pin)');
     expect(data.brief).toContain('Queue visible=unknown');
+    expect(report.sensors[0].actNow).toBeNull();
+    const human = renderSense(report);
+    for (const detail of ['partial:', 'binding=config-pin', 'mismatch=true', 'liveness=unknown',
+      'receipt=2030-01-01T12:00:00.000Z', 'freshness=fresh-by-age', 'Queue visible=unknown', 'approvals=unknown', 'act-now=unknown']) {
+      expect(human).toContain(detail);
+    }
+    setup.config.sensors!['thread-observation'].thresholds = [{ path: 'observation.queue.runtime.pendingRuntimeRequests', above: 8 }];
+    const crossing = await sense(setup.config, setup.config.id, 'thread-observation', 'observer');
+    expect(crossing.sensors[0].actNow).toBe(true);
+    expect(renderSense(crossing)).toContain('act-now=yes');
     expect(setup.store.read()).toEqual(original);
     expect(vi.mocked(execFileSync).mock.calls[0][1]).toEqual(['thread', 'show', 'pin-thread', '--messages', '0', '--json']);
     expect((await sense(setup.config, setup.config.id, 'thread-observation', 'worker')).sensors).toEqual([]);
-    expect(execFileSync).toHaveBeenCalledTimes(1);
+    expect(execFileSync).toHaveBeenCalledTimes(2);
+  });
+  it('excludes the sensor by default and renders unresolved binding without claiming health', async () => {
+    const setup = installation(); delete setup.config.sensors;
+    expect((await sense(setup.config, setup.config.id, 'thread-observation')).sensors).toEqual([]);
+    setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer'] }) };
+    const report = await sense(setup.config, setup.config.id, 'thread-observation', 'observer');
+    const human = renderSense(report);
+    expect(human).toContain('unknown;');
+    expect(human).toContain('binding=unresolved');
+    expect(human).toContain('state bind --key planner');
+    expect(human).toContain('act-now=unknown');
+    expect(execFileSync).not.toHaveBeenCalled();
+    setup.config.sensors['thread-observation'].audience = [];
+    expect(renderSense(await sense(setup.config, setup.config.id, 'thread-observation'))).toContain('binding=unknown');
+  });
+  it('keeps command output without an owning brief unknown', async () => {
+    const setup = installation();
+    setup.config.sensors!['thread-observation'].command = ['/controlled-json-source'];
+    vi.mocked(execFileSync).mockReturnValue('{}');
+    expect(renderSense(await sense(setup.config, setup.config.id, 'thread-observation')))
+      .toContain('unknown; observation brief unavailable');
   });
   it('uses runtime binding without creating bindings or state', () => {
     const setup = installation(); setup.store.initialize();
@@ -69,4 +99,3 @@ describe('real registered sensor metadata consumer', () => {
       expect(execFileSync).not.toHaveBeenCalled();
       expect(setup.store.read()).toBeUndefined();
     });
-});

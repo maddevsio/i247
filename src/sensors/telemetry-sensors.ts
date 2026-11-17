@@ -14,7 +14,7 @@ const telemetry = z.record(z.string(), z.json());
 
 /** Telemetry adapters share the registry contract, retaining their owning readers. */
 export const telemetrySensors = {
-  'thread-observation': { schema: telemetry, read: threadObservationSensor },
+  'thread-observation': { defaultEnabled: false, schema: telemetry, read: threadObservationSensor },
   'startup-friction': { schema: telemetry, read: (config: FactoryConfig, project: string) => {
   assertProject(config, project);
     const scheduling = config.scheduling;
