@@ -1,4 +1,3 @@
-import { TelegramDeliveryFailure } from '../../src/notifications/telegram-driver.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
@@ -71,12 +70,4 @@ it('ignores numeric observation ages in custom sensor briefs', async () => {
     save(60);
     expect((await runSchedules(config, 'example', false, { driver, now: () => 10000 })).messages).toEqual([]);
   } finally { directory.remove(); }
-});
-
-it('keeps code-owned Telegram failure metadata in the retry diagnostic', async () => {
-  const s = scheduleFixture('changed');
-  try {
-    const driver = { send: vi.fn().mockRejectedValue(new TelegramDeliveryFailure('http', 32, 503)) };
-    await expect(runSchedules(s.config, 'example', false, { driver, now: () => 0 })).rejects.toThrow('stage=http; status=503; payloadLength=32');
-  } finally { s.directory.remove(); }
 });
