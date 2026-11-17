@@ -1,3 +1,4 @@
+import '../fixtures/onboarding/startup-mocks.js';
 import { startupFactory } from '../../src/onboarding/startup-factory.js';
 import { runStart } from '../../src/onboarding/start.js';
 import { cliInput } from '../../src/cli/cli-input.js';
@@ -10,8 +11,6 @@ import { probe } from '../../src/onboarding/process.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { parseConfig } from '../../src/config/config.js';
-vi.mock('../../src/onboarding/process.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/onboarding/process.js')>(), probe: vi.fn() }));
-vi.mock('../../src/native/native-catalog.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/native/native-catalog.js')>(), nativeCatalog: vi.fn(() => ({ field: { id: 'p', options: [] }, types: [] })), nativeOption: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 function graph(fixture: ReturnType<typeof startupFixture>, entrypoint = 'observer') {
   const role = fixture.config.roles.dispatcher;
