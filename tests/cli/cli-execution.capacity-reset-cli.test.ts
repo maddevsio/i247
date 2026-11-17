@@ -27,7 +27,7 @@ it('requires trusted selectors and prints text and JSON through the owning handl
   await cli.runCli(base, value => output.push(value));
   await cli.runCli([...base, '--retry', '--format', 'json'], value => output.push(value));
   expect(output[0]).toBe(result.report + '\n'); expect(JSON.parse(output[1])).toEqual(result);
-  expect(consume.mock.calls.map(call => call[4])).toEqual([false, true]);
+  expect(consume.mock.calls.map(call => call[3])).toEqual([false, true]);
   for (const key of ['config', 'project', 'provider', 'role', 'session']) {
     const context = input.cliInput(base, vi.fn()); delete context.values[key as keyof typeof context.values];
     expect(() => cliOwner.resetCliCapacity(context)).toThrow('requires');

@@ -37,7 +37,7 @@ it('uses explicit available remedies in order and falls back to notice or exhaus
 
 it('persists notices across observations without blocking admission or reducing CI lanes', async () => {
   const scenario = throttleScenario(19);
-  const provider = scenario.config.projects.example.capacity.throttle!.providers.codex!;
+  const provider = scenario.config.capacity.throttle!.providers.codex!;
   provider.windows[0].thresholds = [{ id: 'low', belowPercent: 20, recoverPercent: 25, strategy: 'notify' }];
   try {
     await withThrottle(scenario.config, 'example', async () => {

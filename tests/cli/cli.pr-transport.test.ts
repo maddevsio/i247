@@ -33,7 +33,7 @@ it('delivers CLI markdown/json read-only and explicit publication while rejectin
   expect(JSON.parse(output.pop()!).head).toBe(ownerPrStatusFixture.candidateSha);
   ownerCli.runCli([...jsonArgs, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
   expect(JSON.parse(output.pop()!).changed).toBe(true);
-  for (const flag of ['--config', '--project', '--pr']) {
+  for (const flag of ['--config', '--pr']) {
     const broken = args.slice(); broken.splice(broken.indexOf(flag), 2);
     expect(() => ownerCli.runCli([...broken, 'pr-status'], write)).toThrow('requires');
   }
@@ -46,6 +46,6 @@ it('delivers CLI markdown/json read-only and explicit publication while rejectin
   for (const format of ['invalid', '']) expect(() => ownerCli.runCli([...args, '--format', format, 'pr-status'], write)).toThrow();
   ownerCli.runCli([...args.filter(v => v !== 'markdown' && v !== '--format'), 'pr-status'], write);
   expect(output.pop()).toContain('next:');
-  expect(() => ownerCli.runCli([...args, '--project', 'constructor', 'pr-status'], write)).toThrow('no configured');
+  expect(() => ownerCli.runCli([...args, '--project', 'constructor', 'pr-status'], write)).toThrow('identity mismatch');
   expect(output).toEqual([]);
 });

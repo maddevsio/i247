@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
 import * as fs from 'node:fs';
 import * as yaml from 'yaml';
-import { operationalScenario } from '../fixtures/operational-config-fixture.js';
+import { desiredScenario } from '../fixtures/operational-config-fixture.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configFile from '../../src/config/config-file.js';
 import * as graphql from '../../src/github/github-graphql.js';
@@ -35,18 +35,17 @@ it('reconciles changed requirements only for the owner and retains explicit retr
   expect(verbState.f.calls.filter(call => call.patch)).toHaveLength(0);
   const result = run('task-reconcile');
   expect(run('task-reconcile').requestId).toBe(result.requestId);
-  expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.projects.example.githubReadiness!, 8).requirementsCurrent).toBe(true);
+  expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.githubReadiness!, 8).requirementsCurrent).toBe(true);
   verbState.f.issues.get(8)!.body += '\nAnother requirement.\n';
   expect(run('task-reconcile').requestId).not.toBe(result.requestId);
 });
 
 
 
-it.each(['reserve', 'graphqlReserve'] as const)('uses operational %s overrides for assignment and restores tracked admission on unset', key => {
-  const s = operationalScenario();
-  verbState.f.config.projects.example.operational = s.config.projects.example.operational;
+it.each(['reserve', 'graphqlReserve'] as const)('uses desired %s values for assignment and restores schema admission on unset', key => {
+  const s = desiredScenario();
+  delete verbState.f.config.operational;
   fs.writeFileSync(s.file, yaml.stringify(verbState.f.config));
-  const tracked = fs.readFileSync(s.file, 'utf8');
   vi.spyOn(released, 'requireReleasedWriter').mockReturnValue();
   const quota = { remaining: 999, limit: 5000, resets_at: '2026-11-11T14:33:00Z' };
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(key === 'graphqlReserve' ? quota : null);
@@ -64,7 +63,7 @@ it.each(['reserve', 'graphqlReserve'] as const)('uses operational %s overrides f
   invoke('unset');
   refresh();
   expect(() => assign('second')).toThrow(/GitHub.*reserve: 999 left/);
-  expect(fs.readFileSync(s.file, 'utf8')).toBe(tracked);
+  expect(configFile.loadConfig(s.file).capacity.github[key]).toBe(1500);
 });
 
 
@@ -73,7 +72,7 @@ it('blocks primary assignment before writes for backlog, waiting and missing rea
   for (const labels of [['backlog', 'ready'], ['waiting', 'ready'], []]) {
     verbState.f.issues.get(8)!.labels = labels.map(name => ({ name }));
     expect(() => assign('implementer', 'new-worker')).toThrow(/backlog|waiting|ready label required/);
-    expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.projects.example.githubReadiness!, 8).advisory.admission).toMatchObject({ state: 'no', next: expect.stringMatching(/supervisor|coordinator/) });
+    expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.githubReadiness!, 8).advisory.admission).toMatchObject({ state: 'no', next: expect.stringMatching(/supervisor|coordinator/) });
   }
   expect(verbState.f.calls.some(c => c.patch)).toBe(false);
   verbState.f.issues.get(8)!.labels = [{ name: 'backlog' }];
@@ -93,7 +92,7 @@ it('clears remerge re-check hints after publishing approval on the new head', ()
   verbState.f.pull.head.sha = data.previousSha;
   verbState.f.ciSpy.mockReturnValue({ ...data.nativeCiEvidence(), candidate_sha: data.previousSha });
   run('task-impl', { pr: 17, summary: 'Resolved base merge' });
-  const project = verbState.f.config.projects.example;
+  const project = verbState.f.config;
   const settings = readinessForIssue({ ...project.githubReadiness!, root: project.root }, 8);
   expect(prStatus(settings, observePr(settings, 17)).next).toContain('range-diff');
   const result = run('review', { pr: 17, verdict: 'approve', notes: 'Re-checked resolved base merge' }, data.actors.reviewer);

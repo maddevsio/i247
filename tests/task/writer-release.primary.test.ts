@@ -37,7 +37,7 @@ function primary() {
 
 it('fast-forwards the primary immediately after merge and a racing writer waits for it', () => {
   const f = primary();
-  const settings = readinessForIssue(configuration().projects.example.githubReadiness!, 8);
+  const settings = readinessForIssue(configuration().githubReadiness!, 8);
   settings.testFixture = false;
   const merge = vi.spyOn(githubProcess, 'githubExec').mockImplementation(() => {
     expect(f.state.head).toBe('old');

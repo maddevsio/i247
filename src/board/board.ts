@@ -14,7 +14,7 @@ export function boardStageCounts(tasks: { stage?: string }[], stages: string[]) 
 
 /** One bounded issue list and PR list plus one detail per linked PR; CI is scoped to each candidate identity. No writes. */
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
-  const project = Object.hasOwn(config.projects, projectId) ? config.projects[projectId] : undefined;
+  const project = (config.id === projectId) ? config : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
   const settings = { ...project.githubReadiness, policy: project.policy, sinking: project.tasks.stall, workflow: readWorkflow(config, project) };
   const { issues, pulls, ciByHead, catalog } = observeBoard(project);

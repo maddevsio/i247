@@ -8,12 +8,13 @@ import type { FactoryConfig } from '../config/config.js';
 const elapsed = (start: string | null, end: string | null) => start && end && Date.parse(end) >= Date.parse(start) ? Date.parse(end) - Date.parse(start) : null;
 
 /** A bounded sample of retained canonical records, never reconstructed from issue dates. */
-export function leadTime(config: FactoryConfig, project: string) {
-  const repository = config.projects[project].githubReadiness?.repository;
+export function leadTime(config: FactoryConfig) {
+
+  const repository = config.githubReadiness?.repository;
   if (!repository) return { source: null, tasks: [], maxLeadTimeMs: null };
   const issues = z.array(z.object({ number: z.number(), html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() }))
     .parse(github(`repos/${repository}/issues?state=all&sort=updated&direction=desc&per_page=100`));
-  const records = issues.filter(issue => !issue.pull_request && issue.number !== config.projects[project].handover?.issue).flatMap(issue => {
+  const records = issues.filter(issue => !issue.pull_request && issue.number !== config.handover?.issue).flatMap(issue => {
     const state = readBodyState(issue.body ?? '', issue.html_url);
     return state ? [{ issue, state }] : [];
   });
@@ -27,7 +28,7 @@ export function leadTime(config: FactoryConfig, project: string) {
     const deliveredAt = pull?.mergedAt ?? null;
     const accepted = state.decisions.filter(decision => decision.purpose === 'acceptance' && decision.verdict === 'passed'
       && decision.sha === delivery?.sha && decision.revokedAt === null).map(decision => decision.at).sort().at(-1);
-    const readyAt = accepted ?? (delivery ? greenAt(facts[`ci${index}`], config.projects[project].githubReadiness!.requiredChecks) : null);
+    const readyAt = accepted ?? (delivery ? greenAt(facts[`ci${index}`], config.githubReadiness!.requiredChecks) : null);
     return { issue: issue.number, startedAt, readyAt, deliveredAt,
       startToReadyMs: elapsed(startedAt, readyAt), readyToDeliveredMs: elapsed(readyAt, deliveredAt), leadTimeMs: elapsed(startedAt, deliveredAt) };
   });

@@ -7,7 +7,7 @@ conformanceGroup('observations');
 
 it('discovers an added optional operational value without editing expectations', async () => {
   const scenario = structuredClone(readScenarios().find(entry => entry.verb === 'config' && entry.kind === 'success')!);
-  const config = scenario.files!['config.json'] as { projects: { example: Record<string, unknown> } };
-  config.projects.example.supervisor = { threadId: 'new-optional-thread' };
+  const config = scenario.files!['config.json'] as Record<string, unknown>;
+  config.supervisor = { threadId: 'new-optional-thread' };
   await runScenario(scenario);
 }, 60000);

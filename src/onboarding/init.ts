@@ -32,11 +32,10 @@ export function renderInitialConfig(root: string, projectId?: string) {
   for (const key of ['harnessSmoke', 't3', 'capacitySource']) doc.delete(key);
   const standard = doc.toJS();
   const coordinator = standard.topology.coordinator as string;
-  const project = doc.getIn(['projects', 'example']);
-  doc.set('projects', doc.createNode({ [id]: project }));
-  const prefix = ['projects', id];
+  doc.set('id', id);
+  const prefix: string[] = [];
   const retained = ['ci', 'delivery', 'root', 'tasks', 'priorities', 'language', 'findingClasses', 'verification', 'githubReadiness', 'context', 'policy', 'decisions'];
-  for (const key of Object.keys(standard.projects.example)) if (!retained.includes(key)) doc.deleteIn([...prefix, key]);
+  for (const key of Object.keys(standard)) if (!retained.includes(key) && !['version', 'id', 'profiles', 'roles', 'topology', 'state'].includes(key)) doc.deleteIn([...prefix, key]);
   doc.setIn([...prefix, 'root'], '.');
   doc.setIn([...prefix, 'context'], existsSync(join(root, 'README.md')) ? { entry: 'README.md' } : {});
   doc.setIn([...prefix, 'githubReadiness', 'repository'], facts.nameWithOwner);

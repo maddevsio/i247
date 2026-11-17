@@ -11,8 +11,8 @@ function setup(credits = false) {
   const first = { provider: 'codex' as const, model: 'gpt-6.1-sol', effort: 'high' };
   const alternate = { provider: 'opencode' as const, model: 'configured-alternate' };
   config.roles.implementer.candidates = [first, alternate];
-  const provider = config.projects.example.capacity.throttle!.providers.codex!;
-  config.projects.example.capacity.throttle!.providers.opencode = { ...provider, onThreshold: ['stop'] };
+  const provider = config.capacity.throttle!.providers.codex!;
+  config.capacity.throttle!.providers.opencode = { ...provider, onThreshold: ['stop'] };
   const snapshot = throttleSnapshot(0);
   snapshot.products.push({ ...throttleSnapshot(80).products[0], product: 'opencode' });
   if (credits) {

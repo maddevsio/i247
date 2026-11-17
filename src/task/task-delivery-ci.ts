@@ -18,7 +18,7 @@ export async function deliverWithCi(config: FactoryConfig, actor: Actor, raw: un
   const context = observeVerb(config, actor, input);
   requireTaskDelivery(context, input);
   const facts = observePr(context.settings, input.pr);
-  return withDeliveryMarker(config.projects[input.projectId], input.pr, facts.pull.head.sha, async () => {
+  return withDeliveryMarker(config, input.pr, facts.pull.head.sha, async () => {
     const observations: PublicationObservations = { ci: new Map(), briefs: new Map() };
     if (context.settings.delivery.freshness === 'merge-result') {
       if (!facts.pull.merged && (facts.pull.draft || facts.pull.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');

@@ -30,7 +30,7 @@ export function roleCommands(config: FactoryConfig, role: string) {
 
 /** Uses the same operation schemas as execution, so help cannot drift into a second protocol. */
 export function commandHelp(config: FactoryConfig, role: string, command: string, project: string, configPath: string) {
-  if (!Object.hasOwn(config.projects, project)) throw new Error('Unknown project');
+  if (!(config.id === project)) throw new Error('Unknown project');
   const entry = availableCommands(config, role).find(entry => entry.name === command);
   if (!entry) throw new VerbRefusal('Command unavailable for configured role');
   const selectors = `--project '${project.replaceAll("'", "'\\''")}' --config '${configPath.replaceAll("'", "'\\''")}'`;

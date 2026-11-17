@@ -84,7 +84,7 @@ it('refuses open issues, unmerged PRs, absent publication and foreign canonical 
   expect(() => run({ role: 'constructor', sessionId: 'unknown' })).toThrow('Forbidden');
   f.issues.get(8)!.body = 'Legacy'; expect(() => run()).toThrow('own task');
   expect(() => runTaskVerb(f.config, actors.implementer, { command: 'task-cleanup', projectId: 'missing', issue: 8 })).toThrow('BODY contract');
-  delete f.config.projects.example.githubReadiness; expect(() => run()).toThrow('BODY contract');
+  delete f.config.githubReadiness; expect(() => run()).toThrow('BODY contract');
   expect(removedCalls()).toHaveLength(0);
 });
 it.each(['reviewer', 'acceptor'])('cleans only the separately bound %s checkout', role => {
@@ -245,7 +245,7 @@ it.each(['review', 'decide'])('publishes %s from a detached linked checkout at t
   f.issues.get(8)!.state = 'open'; f.pull.merged = false;
   runTaskVerb(f.config, actors.implementer, { command: 'task-impl', projectId: 'example', issue: 8, pr: 17, summary: 'Candidate ready' });
   fs.rmSync(file()); delete trees[1].branch;
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'DECISION', meaning: 'Independent decision', source: command === 'review' ? 'review' : 'decision', next: 'Decide', requiredForDelivery: false });
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'DECISION', meaning: 'Independent decision', source: command === 'review' ? 'review' : 'decision', next: 'Decide', requiredForDelivery: false });
   assignDecision(actor, ['DECISION'], 'decision-work');
   const publish = () => runTaskVerb(f.config, actor, { command, projectId: 'example', issue: 8, pr: 17, verdict: command === 'review' ? 'approve' : 'accept', notes: '## Checked\nExact candidate inspected' });
   trees[1].sha = 'b'.repeat(40); expect(publish).toThrow('linked worktree'); trees[1].sha = candidateSha;
@@ -276,7 +276,7 @@ function removeWorktree() {
   if (failure === 'after-remove') throw new Error('remove outcome uncertain');
   if (failure === 'changed-after-remove') refs = 'b'.repeat(40);
   return '';
-    
+
 }
 
 function deleteBranch() {
@@ -285,7 +285,7 @@ function deleteBranch() {
   if (failure !== 'branch-readback') refs = '';
   if (failure === 'after-branch') throw new Error('branch outcome uncertain');
   return '';
-    
+
 }
 
 it('selects submission authority by capability for a renamed worker', () => {

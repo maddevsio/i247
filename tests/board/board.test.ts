@@ -66,7 +66,7 @@ it('links canonical candidate evidence even when PR prose is absent', () => {
 });
 
 it('respects configured decisions that make an otherwise optional criterion required', () => {
-  const settings = boardState.config.projects.example.githubReadiness!;
+  const settings = boardState.config.githubReadiness!;
   settings.taskDefaults!.outcomes.find(row => row.id === 'TASK-REVIEW')!.requiredForDelivery = false;
   settings.decisions = { audit: { roles: ['reviewer'], criterion: 'TASK-REVIEW', marker: 'Audit',
     verdicts: { positive: 'approve', negative: 'changes' }, humanHandoff: false, required: 'any', kind: 'agent', guidance: 'code-review' } };
@@ -90,7 +90,7 @@ it('keeps unlinked null PR bodies and novel integration states conservative with
   boardState.pulls = [{ ...pull(1), mergeable_state: 'new_state' }, { ...pull(2), body: null }];
   let board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].readiness?.wait).toContain('mergeability unknown');
-  boardState.config.projects.example.githubReadiness!.taskDefaults!.outcomes = boardState.config.projects.example.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'ci');
+  boardState.config.githubReadiness!.taskDefaults!.outcomes = boardState.config.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source !== 'ci');
   vi.mocked(ci.ciSnapshot).mockClear();
   board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].pr?.number).toBe(101);
@@ -123,7 +123,7 @@ it('rejects unrelated repository evidence and closing URLs without associating o
 });
 
 it('shows merge-result strategy and directs only missing freshness CI to its operator', () => {
-  boardState.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
+  boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
   boardState.issues = [issue(1, owned(1, 3))];
   boardState.pulls = [pull(1)];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', status: 'no-run', run: null });
@@ -133,7 +133,7 @@ it('shows merge-result strategy and directs only missing freshness CI to its ope
 });
 
 it('keeps retained head green available for decisions and leaves fresh CI to guarded delivery', () => {
-  boardState.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
+  boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
   boardState.issues = [issue(1, owned(1, 1)), issue(2, owned(2, 3))];
   boardState.pulls = [1, 2].map(number => ({ ...pull(number), base: { sha: 'd'.repeat(40), ref: 'main' } }));
   vi.mocked(ci.ciSnapshot).mockImplementation((_config, request) => ({ ...nativeCiEvidence(), identity: 'merge-result', pr: request.pr!, base_sha: 'b'.repeat(40), tested_sha: 'c'.repeat(40) }));
@@ -154,7 +154,7 @@ it('gives an adoption command for an existing issue with no native type or metad
 });
 
 it('excludes configured handover storage from board tasks and actions', () => {
-  boardState.config.projects.example.handover = { driver: 'github', issue: 55 };
+  boardState.config.handover = { driver: 'github', issue: 55 };
   boardState.issues = [issue(1), issue(55, null, null)];
   const board = projectBoard(boardState.config, 'example');
   expect(board.tasks.map(task => task.issue)).toEqual([1]);

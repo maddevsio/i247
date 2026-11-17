@@ -13,11 +13,7 @@
     "example"
   ],
   "files": {
-    "file-2.json": {
-      "$fixture": "544cd5ddfd585dea"
-    },
-    "common/.keep": "",
-    "main/.keep": ""
+    "$fixture": "a2f43c127694133a"
   },
   "transport": [],
   "expected": {

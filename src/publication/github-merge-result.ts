@@ -13,8 +13,9 @@ export function githubMergeArtifacts(repository: string, read = github) {
 }
 
 /** Immutable ref publication has a readback; a failed call may still have executed. */
-export function publishGithubMerge(config: FactoryConfig, projectId: string, pair: MergePair) {
-  const project = config.projects[projectId];
+export function publishGithubMerge(config: FactoryConfig, pair: MergePair) {
+
+  const project = config;
   const repository = project.githubReadiness!.repository;
   const ref = mergeResultRef(pair);
   const retained = githubMergeArtifacts(repository).find(item => item.ref === ref);

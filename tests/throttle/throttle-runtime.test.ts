@@ -23,7 +23,7 @@ it('keeps unconfigured synchronous callers unchanged and keeps unprepared capaci
   expect(runtime.currentThrottle(config, 'example')).toBeUndefined();
   expect(runtime.throttleQueueLimit(config, 'example', 9)).toBe(9);
   expect(collect).not.toHaveBeenCalled();
-  config.projects.example.capacity.throttle = throttlePolicy();
+  config.capacity.throttle = throttlePolicy();
   expect(runtime.requireThrottle(config, 'example')).toBeUndefined();
 });
 
@@ -51,13 +51,13 @@ it('projects identical text and JSON state in board and capacity, including visi
   const snapshot = throttleSnapshot(4);
   scenario.collect.mockResolvedValue(snapshot);
   const board = { version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'owner/repo', tasks: [], findings: [], actionable: [] };
-  delete config.projects.example.capacity.throttle;
+  delete config.capacity.throttle;
   expect(boardProjection.throttleBoard(config, 'example', board)).toBe(board);
   expect(await runtime.throttleCapacity(config, 'example')).toBe(snapshot);
-  config.projects.example.capacity.throttle = throttlePolicy();
-  config.projects.example.capacity.throttle.providers.codex!.spendCredits = true;
-  config.projects.other = { ...config.projects.example, capacity: { github: { ...config.projects.example.capacity.github } } };
-  expect(await runtime.throttleCapacity(config, 'other')).toBe(snapshot);
+  config.capacity.throttle = throttlePolicy();
+  config.capacity.throttle.providers.codex!.spendCredits = true;
+  const other = structuredClone(config); other.id = 'other'; delete other.capacity.throttle;
+  expect(await runtime.throttleCapacity(other, 'other')).toBe(snapshot);
   await runtime.withThrottle(config, undefined, async () => {
     const projected = boardProjection.throttleBoard(config, 'example', board);
     const result = await runtime.throttleCapacity(config, 'example');
@@ -66,7 +66,7 @@ it('projects identical text and JSON state in board and capacity, including visi
     expect(result.throttling!.example).toEqual('throttling' in projected ? projected.throttling : null);
     expect((await runtime.throttleCapacity(config)).throttling).toEqual(result.throttling);
   });
-  delete config.projects.example.githubReadiness;
+  delete config.githubReadiness;
   await runtime.withThrottle(config, 'example', () => { expect(runtime.requireThrottle(config, 'example')?.mode).toBe('normal'); });
 });
 
@@ -90,15 +90,15 @@ it('retains throttle history identity after repository rename and handles unconf
   const config = configuration();
   const legacy = 'example/maddevsio/project-24-7';
   expect(runtime.throttleKey(config, 'example')).toBe(legacy);
-  config.projects.example.githubReadiness!.repository = 'maddevsio/project-24-7';
+  config.githubReadiness!.repository = 'maddevsio/project-24-7';
   expect(runtime.throttleKey(config, 'example')).toBe(legacy);
-  delete config.projects.example.githubReadiness;
+  delete config.githubReadiness;
   expect(runtime.throttleKey(config, 'example')).toBe('example/undefined');
 });
 
 it('shows persisted reset outcomes only for the observed account binding', async () => {
   const config = scenario.config;
-  config.projects.example.capacity.throttle!.providers.codex!.onThreshold = ['reset', 'narrow'];
+  config.capacity.throttle!.providers.codex!.onThreshold = ['reset', 'narrow'];
   const account = resetAccount('codex', 'fixture-account');
   const directory = scenario.directory + '/i247/capacity';
   files.mkdirSync(directory, { recursive: true });

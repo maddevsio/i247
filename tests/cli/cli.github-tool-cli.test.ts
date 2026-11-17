@@ -34,7 +34,7 @@ it('rejects unknown and mismatched startup projects before GitHub calls', () => 
   const file = request({ projectId: 'other', issue: 8, requestId: 'mismatch', expectedVersion: 1, action: 'reconcile' });
   expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');
   const unknown = startup(); unknown[unknown.indexOf('--project') + 1] = 'other';
-  expect(() => cli.runCli(['--format', 'json', ...unknown, '--input-file', file, 'github-call', 'github.update'], output)).toThrow('Unknown project');
+  expect(() => cli.runCli(['--format', 'json', ...unknown, '--input-file', file, 'github-call', 'github.update'], output)).toThrow('identity mismatch');
   for (const value of [null, {}, 'example']) {
     fs.writeFileSync(file, JSON.stringify(value));
     expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');

@@ -13,7 +13,7 @@ vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
 vi.mock('../../src/task/task-status.js', async original => ({ ...await original<typeof status>(), projectTaskStatus: vi.fn() }));
 it.each(['i247', 'project-24-7'])('rebuilds open-task inventory with %s evidence, bindings and current PR head', repository => {
   const config = configuration();
-  config.projects.example.handover = { driver: 'github', issue: 99 };
+  config.handover = { driver: 'github', issue: 99 };
   vi.mocked(observation.githubPages).mockReturnValue([{ number: 1 }, { number: 2, pull_request: {} }, { number: 99 }]);
   const task = { decisions: [], nativeState: 'open', issue: 1, phase: 'pending', owner: 'implementer-1', thread: 't3-thread://worker', next: 'retry same request', progress: { revision: 'a'.repeat(40), refs: [`https://github.com/maddevsio/${repository}/pull/17`] }, publication: [{ pr: 12, status: 'superseded' }, { pr: 17, status: 'pending' }] };
   vi.mocked(status.projectTaskStatus).mockReturnValue(task as unknown as ReturnType<typeof status.projectTaskStatus>);
@@ -30,13 +30,13 @@ it.each(['i247', 'project-24-7'])('rebuilds open-task inventory with %s evidence
   expect(handover(config, 'example', 'implementer', 'bound').kind).toBe('handover');
   expect(() => handover(config, 'example', 'missing', 'bound')).toThrow('configured role');
   expect(() => handover(config, 'example', 'coordinator', ' ')).toThrow('session');
-  expect(() => handover(config, 'missing', 'coordinator', 'bound', true)).toThrow('readiness');
-  delete config.projects.example.githubReadiness;
+  expect(() => handover(config, 'missing', 'coordinator', 'bound', true)).toThrow('identity mismatch');
+  delete config.githubReadiness;
   expect(() => handover(config, 'example', 'coordinator', 'bound', true)).toThrow('readiness');
 });
 it('keeps missing candidates unknown and uses recorded PR evidence on restart', () => {
   const config = configuration();
-  config.projects.example.operatingRules = [{ id: 'permanent', text: 'Use recorded facts', appliesTo: ['coordinator'], until: null, source: 'root' }];
+  config.operatingRules = [{ id: 'permanent', text: 'Use recorded facts', appliesTo: ['coordinator'], until: null, source: 'root' }];
   vi.mocked(observation.githubPages).mockReturnValue([{ number: 1 }]);
   const task = { decisions: [], nativeState: 'open', issue: 1, phase: 'unknown', owner: 'Unassigned', thread: 'unknown', next: 'assign', publication: [{ pr: 12, status: 'superseded' }, { pr: 17, status: 'pending' }], progress: null };
   vi.mocked(status.projectTaskStatus).mockReturnValue(task as unknown as ReturnType<typeof status.projectTaskStatus>);
@@ -52,7 +52,7 @@ it('keeps missing candidates unknown and uses recorded PR evidence on restart', 
 it('routes CLI text and JSON with strict startup selectors', () => {
   const temp = temporaryDirectory('handover-');
   try {
-    const config = configuration(); delete config.projects.example.handover;
+    const config = configuration(); delete config.handover;
     const path = temp.path + '/config.yaml'; writeFileSync(path, stringify(config));
     vi.mocked(observation.githubPages).mockReturnValue([]);
     const args = ['handover', '--config', path, '--project', 'example', '--role', 'coordinator', '--session', 'bound'];
@@ -63,7 +63,7 @@ it('routes CLI text and JSON with strict startup selectors', () => {
     vi.mocked(observation.githubPages).mockClear();
     runCli([...args, '--inventory'], write);
     expect(observation.githubPages).toHaveBeenCalledWith(expect.stringContaining('/issues?state=open'), expect.anything());
-    for (const flag of ['--config', '--project', '--role', '--session']) {
+    for (const flag of ['--config', '--role', '--session']) {
       const missing = [...args]; missing.splice(missing.indexOf(flag), 2);
       expect(() => runCli(missing, write)).toThrow('handover requires');
     }

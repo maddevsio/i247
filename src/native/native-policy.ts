@@ -6,7 +6,7 @@ import { priorityOptions } from './native-priority.js';
 import { readNativePriorityIssue, readNativePriorities, type NativePriorityIssue } from './native-priority-read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-type Priorities = FactoryConfig['projects'][string]['priorities'];
+type Priorities = FactoryConfig['priorities'];
 
 /** Native options map back into configured policy; an unknown option cannot grant an exemption. */
 export function taskPriority(priorities: Priorities, option: string | null) {
@@ -34,7 +34,7 @@ export function validatePriorityCatalog(priorities: Priorities, catalog: ReturnT
 }
 
 /** Re-observe exact native priority and all open blockers immediately before guarded delivery. */
-export function observeDeliveryBlocker(project: FactoryConfig['projects'][string], number: number, observed?: NativePriorityIssue) {
+export function observeDeliveryBlocker(project: FactoryConfig, number: number, observed?: NativePriorityIssue) {
   if (!rankedPriorities(project.priorities).some(priority => priority.blocksOtherDeliveries)) return null;
   const repository = project.githubReadiness!.repository;
   const catalog = nativeCatalog(repository);
@@ -45,7 +45,7 @@ export function observeDeliveryBlocker(project: FactoryConfig['projects'][string
 }
 
 /** A shared observation boundary supplies validated native policies to CI and the queue. */
-export function observePriorityPolicies(project: FactoryConfig['projects'][string]) {
+export function observePriorityPolicies(project: FactoryConfig) {
   const repository = project.githubReadiness!.repository;
   const catalog = nativeCatalog(repository);
   validatePriorityCatalog(project.priorities, catalog);

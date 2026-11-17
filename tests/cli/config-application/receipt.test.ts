@@ -7,7 +7,7 @@ afterEach(vi.restoreAllMocks);
 
 it('reports latest actual revision while evidence failure never gates execution or exposes errors', () => {
   const s = applicationScenario();
-  expect(deliveryConfigReceipt(s.config, 'example', s.file)).toMatchObject({ status: 'observed', mode: 'serial' });
+  expect(deliveryConfigReceipt(s.config, 'example')).toMatchObject({ status: 'observed', mode: 'serial' });
   vi.spyOn(owner, 'consumeDeliveryConfiguration').mockImplementation(() => { throw new Error('secret'); });
-  expect(deliveryConfigReceipt(s.config, 'example', s.file)).toEqual({ status: 'unavailable', revision: null });
+  expect(deliveryConfigReceipt(s.config, 'example')).toEqual({ status: 'unavailable', revision: null });
 });

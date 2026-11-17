@@ -109,7 +109,7 @@ it('projects command starts and completion in task-status JSON, text and markdow
     { verb: 'task-impl', issue: 8, pr: 17, head: 'a'.repeat(40), alias: 'implementer-8', recovery: 'Repeat original task-impl' }, { requestId: 'original' }, '2026-11-11T14:12:00.000Z');
   state.requests.push(receipt, { id: 'legacy', digest: 'a'.repeat(64), publication: null });
   f.setState(state);
-  const project = f.config.projects.example.githubReadiness!;
+  const project = f.config.githubReadiness!;
   const running = projection.projectTaskStatus(project, 8);
   expect(running.commands).toEqual([expect.objectContaining({ requestId: receipt.id, summary: 'in flight: implementer-8 task-impl since 14:12', finishedAt: null, exit: null })]);
   expect(taskOutput.renderTask(running, { project: 'example', config: 'i247.yaml' })).toContain('in flight: implementer-8 task-impl since 14:12');

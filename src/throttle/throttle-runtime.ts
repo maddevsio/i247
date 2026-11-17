@@ -22,43 +22,35 @@ type Prepared = { snapshot: CapacitySnapshot; observedAt: number; identity: stri
 const observations = new AsyncLocalStorage<Map<string, Prepared>>();
 
 export function throttleKey(config: FactoryConfig, projectId: string): string {
-  return projectId + '/' + repositoryStorageKey(config.projects[projectId].githubReadiness?.repository ?? 'undefined');
+  return projectId + '/' + repositoryStorageKey(config.githubReadiness?.repository ?? 'undefined');
 }
 
 function digest(config: FactoryConfig, projectId: string) {
-  return createHash('sha256').update(JSON.stringify([throttleKey(config, projectId), config.projects[projectId].capacity.throttle, config.capacitySource, config.roles, config.profiles])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([throttleKey(config, projectId), config.capacity.throttle, config.capacitySource, config.roles, config.profiles])).digest('hex');
 }
 
 /** One async observation prepares synchronous domain gates; no routing or background loop. */
 export function withThrottle<T>(config: FactoryConfig, projectId: string | undefined, operation: () => T | Promise<T>): T | Promise<T> {
-  const ids = projectId === undefined ? Object.keys(config.projects) : [projectId];
-  const selected = ids.filter(id => config.projects[id]?.capacity.throttle);
-  if (!selected.length) return operation();
-  return prepare(config, selected).then(prepared => {
+  if (projectId !== undefined && projectId !== config.id || !config.capacity.throttle) return operation();
+  return prepare(config).then(prepared => {
     commandPhase('observe');
-    return observations.run(prepared, operation);
+    return observations.run(new Map([[prepared.identity, prepared]]), operation);
   });
 }
 
-async function prepare(config: FactoryConfig, ids: string[]) {
-  const prepared = new Map<string, Prepared>();
-  for (const id of ids) {
-    commandPhase('throttle preparation');
-    commandWaiting({ what: `capacity observation for ${id}` });
-    let snapshot: CapacitySnapshot;
-    try { snapshot = await capacitySnapshot(config, id); }
-    finally { commandWaiting(null); }
-    const identity = digest(config, id);
-    const observedAt = Date.now();
-    const entry = { snapshot, observedAt, identity };
-    evaluatePrepared(config, id, entry);
-    prepared.set(digest(config, id), entry);
-  }
-  return prepared;
+async function prepare(config: FactoryConfig): Promise<Prepared> {
+  commandPhase('throttle preparation');
+  commandWaiting({ what: `capacity observation for ${config.id}` });
+  let snapshot: CapacitySnapshot;
+  try { snapshot = await capacitySnapshot(config); }
+  finally { commandWaiting(null); }
+  const entry = { snapshot, observedAt: Date.now(), identity: digest(config, config.id) };
+  evaluatePrepared(config, config.id, entry);
+  return entry;
 }
 
 export function currentThrottle(config: FactoryConfig, projectId: string): ThrottleStatus | undefined {
-  if (!config.projects[projectId].capacity.throttle) return undefined;
+  if (!config.capacity.throttle) return undefined;
   const prepared = observations.getStore()?.get(digest(config, projectId));
   if (!prepared) {
     process.stderr.write('notice: throttle observation unavailable; proceed with capacity unknown\n');
@@ -68,11 +60,11 @@ export function currentThrottle(config: FactoryConfig, projectId: string): Throt
 }
 
 function evaluatePrepared(config: FactoryConfig, projectId: string, prepared: Prepared): ThrottleStatus {
-  const project = config.projects[projectId];
+  const project = config;
   return withThrottleStore(throttleKey(config, projectId), path => {
     const previous = readThrottleState(path, prepared.identity);
     const buckets = throttleBuckets(project.capacity.throttle!, prepared.snapshot, project.policy.capacityFreshMs, Date.now(), prepared.observedAt);
-    const resetOperations = prepareRemedies(config, projectId, prepared.snapshot, buckets);
+    const resetOperations = prepareRemedies(config, prepared.snapshot, buckets);
     const status = evaluateThrottle(buckets, previous, Date.now());
     if (resetOperations.length) status.resetOperations = resetOperations;
     saveThrottleState(path, prepared.identity, status.reasons);
@@ -81,16 +73,18 @@ function evaluatePrepared(config: FactoryConfig, projectId: string, prepared: Pr
 }
 
 /** Apply the existing identity, role and recorded reset-budget facts before remedy evaluation. */
-function prepareRemedies(config: FactoryConfig, projectId: string, snapshot: CapacitySnapshot, buckets: ThrottleBucket[]) {
+function prepareRemedies(config: FactoryConfig, snapshot: CapacitySnapshot, buckets: ThrottleBucket[]) {
+
   scopeThrottleBuckets(config, buckets);
-  const bindings = throttleSource(config.projects[projectId].capacity.throttle!, snapshot);
+  const bindings = throttleSource(config.capacity.throttle!, snapshot);
   for (const bucket of buckets) bucket.binding = bindings.find(binding => binding.startsWith(bucket.key.split('/')[0] + ':') && !binding.endsWith(':unbound'));
   return limitResetPlans(buckets);
 }
 
 /** Project policy from one observed snapshot for human display; no probe, state write or admission effect. */
-export function projectedThrottle(config: FactoryConfig, projectId: string, snapshot: CapacitySnapshot): ThrottleStatus | undefined {
-  const project = config.projects[projectId];
+export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnapshot): ThrottleStatus | undefined {
+
+  const project = config;
   const policy = project?.capacity.throttle;
   if (!policy) return undefined;
   const now = Date.now();
@@ -108,32 +102,31 @@ export function throttleQueueLimit(config: FactoryConfig, projectId: string, lim
 }
 
 export async function throttleCapacity(config: FactoryConfig, projectId?: string): Promise<Awaited<ReturnType<typeof capacitySnapshot>> & { throttling?: Record<string, ThrottleStatus | undefined> }> {
-  if (!Object.values(config.projects).some(project => project.capacity.throttle)) return capacitySnapshot(config, projectId);
-  if (projectId === undefined) {
-    const snapshot = observations.getStore()?.values().next().value?.snapshot ?? await capacitySnapshot(config);
-    const throttling = Object.fromEntries(Object.keys(config.projects).filter(id => config.projects[id].capacity.throttle).map(id => [id, currentThrottle(config, id)]));
-    return { ...snapshot, throttling };
+  if (!config.capacity.throttle) return capacitySnapshot(config, projectId);
+  const identity = projectId ?? config.id;
+  const prepared = observations.getStore()?.get(digest(config, identity));
+  if (!prepared) {
+    const snapshot = await capacitySnapshot(config, projectId);
+    return projectId === undefined ? { ...snapshot, throttling: { [config.id]: currentThrottle(config, config.id) } } : snapshot;
   }
-  const prepared = observations.getStore()?.get(digest(config, projectId));
-  if (!prepared) return capacitySnapshot(config, projectId);
-  return { ...prepared.snapshot, throttling: { [projectId]: currentThrottle(config, projectId) } };
+  return { ...prepared.snapshot, throttling: { [config.id]: currentThrottle(config, identity) } };
 }
 
 /** Assignment hints share the invocation observation without another quota request. */
 export function candidateLaunch(config: FactoryConfig, projectId: string, role: string) {
   const snapshot = observations.getStore()?.get(digest(config, projectId))?.snapshot;
-  const project = config.projects[projectId];
-  if (!config.roles[role]?.candidates || !project.capacity.throttle || !snapshot) return selectCandidate(config, projectId, role, snapshot, Date.now());
+  const project = config;
+  if (!config.roles[role]?.candidates || !project.capacity.throttle || !snapshot) return selectCandidate(config, role, snapshot, Date.now());
   return withThrottleStore(throttleKey(config, projectId), path => {
     const identity = digest(config, projectId);
     const previous = readThrottleState(path + '.candidates', identity);
     const buckets = candidateBuckets(project.capacity.throttle!, snapshot, project.policy.capacityFreshMs, Date.now());
-    prepareRemedies(config, projectId, snapshot, buckets);
+    prepareRemedies(config, snapshot, buckets);
     // Only effective restrictions bind candidate cooldowns until reset.
     for (const bucket of buckets) bucket.levels = bucket.levels.map(level => ({ ...level, recoverPercent: previous.some(reason => reason.key === bucket.key + '/' + level.id
       && !reason.visibilityOnly && (reason.strategy === 'stop' || reason.strategy === 'narrow')) ? 101 : level.recoverPercent }));
     const restrictions = evaluateThrottle(buckets, previous, Date.now()).reasons;
     saveThrottleState(path + '.candidates', identity, restrictions);
-    return selectCandidate(config, projectId, role, snapshot, Date.now(), restrictions);
+    return selectCandidate(config, role, snapshot, Date.now(), restrictions);
   });
 }

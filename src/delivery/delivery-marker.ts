@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 
-type Project = FactoryConfig['projects'][string];
+type Project = FactoryConfig;
 const marker = z.object({ pr: z.number().int().positive(), head: z.string().regex(/^[a-f0-9]{40}$/), startedAt: z.number().finite() });
 
 /** Only delivery owns these invocation markers; CI dispatch receipts are not delivery evidence. */

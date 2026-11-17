@@ -1,3 +1,5 @@
+import { observeInvocation } from '../state/state-guards.js';
+import { coreStore } from '../config/state/core-store.js';
 import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
 import { compactDigest } from '../notifications/compact-digest.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
@@ -14,7 +16,7 @@ interface Dependencies { now?: () => number; driver?: SendDriver }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
 type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
-type Schedule = NonNullable<FactoryConfig['projects'][string]['scheduling']>['schedules'][string];
+type Schedule = NonNullable<FactoryConfig['scheduling']>['schedules'][string];
 
 async function observe(config: FactoryConfig, project: string, settings: Schedule, role: string) {
   // Sequential: a later synchronous reader such as the board must not block an earlier asynchronous collector's deadline callbacks.
@@ -30,7 +32,7 @@ function withCapacityPolicy(config: FactoryConfig, project: string, report: Repo
   if (!sensor) return report;
   const data = sensor.data as CapacitySnapshot & { throttling?: unknown };
   if (data.throttling !== undefined) return report;
-  const throttling = projectedThrottle(config, project, data);
+  const throttling = projectedThrottle(config, data);
   if (!throttling) return report;
   return { ...report, sensors: report.sensors.map(item => item === sensor
     ? { ...item, data: { ...(item.data as CapacitySnapshot), throttling: { [project]: throttling } } }
@@ -40,21 +42,21 @@ function withCapacityPolicy(config: FactoryConfig, project: string, report: Repo
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
   context: { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver }) {
   const { state, store, now, dryRun, driver } = context;
-  const threadId = scheduleThread(config.projects[project], role);
+  const threadId = scheduleThread(config, role);
   if (!threadId) throw new VerbRefusal(`Schedule ${id}: no thread for ${role}`);
   const key = JSON.stringify([id, role, threadId]);
   const previous = state[key];
   if (previous && now - previous.at < settings.intervalSeconds * 1000) return;
   const report = await observe(config, project, settings, role);
   const data = compactDigest(report);
-  const comparison = scheduleComparison(report, previous, now, config.projects[project].policy.capacityFreshMs);
+  const comparison = scheduleComparison(report, previous, now, config.policy.capacityFreshMs);
   const active = report.sensors.some(sensor => sensor.actNow);
   const send = report.sensors.length > 0 && (previous?.failed || (settings.condition === 'threshold' ? active && !previous?.active : comparison.data !== previous?.data));
   if (!dryRun) { state[key] = { at: now, ...comparison, active, failed: send }; store.save(state); }
   if (!send) return;
-  const message = { role, threadId, message: `${config.projects[project].scheduling!.alias} ${project} · ${id}\n${data}` };
+  const message = { role, threadId, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
-  await deliverDigest(scheduleDriver(config, project, role, active, driver),
+  await deliverDigest(scheduleDriver(config, role, active, driver),
     { ...message, digest: withCapacityPolicy(config, project, report) }, previous);
   state[key].failed = false;
   store.save(state);
@@ -73,15 +75,20 @@ async function deliverDigest(driver: SendDriver, message: DigestMessage, previou
 
 /** Own the existing lock across one pass or an entire foreground loop. */
 export function scheduleRunner(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}) {
-  const target = config.projects[project];
-  if (!target) throw new VerbRefusal('Unknown project');
+  const target = config;
+  if (config.id !== project) throw new VerbRefusal('Project identity mismatch; select an installation with --config');
   const scheduling = target.scheduling;
   if (!scheduling) throw new VerbRefusal('Project has no scheduling configuration');
   const store = scheduleStore(target.root);
   store.lock();
+  try { if (!dryRun) observeInvocation(config, 'Actual foreground schedule writer'); }
+  catch (error) { store.release(); throw error; }
   return {
     release: store.release,
     async pass() {
+      const core = coreStore(config).read();
+      if (core?.stop?.active) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], stopped: core.stop };
+      if (core && (core.lifecycle !== 'initialized' || core.recovery.hold || core.maintenance || core.relocation || core.restoration)) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], blocked: 'Initialization/recovery or maintenance pending' };
       const context = { state: store.read(), store, now: (dependencies.now ?? Date.now)(), dryRun, driver: dependencies.driver };
       const messages: Delivery[] = [];
       for (const [id, settings] of Object.entries(scheduling.schedules)) {

@@ -6,7 +6,7 @@ import * as ownerTaskStatus from '../../src/task/task-status.js';
 
 
 it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary scope and exposes a failed review in task and PR status', protocol => {
-  verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push(
+  verbState.f.config.githubReadiness!.taskDefaults!.outcomes.push(
     { id: 'CI', meaning: 'Candidate CI', source: 'ci', next: 'Observe checks', requiredForDelivery: true },
   );
   if (protocol === 'verb') {
@@ -20,7 +20,7 @@ it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary 
   review(); assign('acceptor');
   expect(verbState.f.state().decisionAssignments[1].scope).toEqual(['ACCEPTANCE']);
   review('changes');
-  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
   expect(ownerTaskStatus.projectTaskStatus(settings, 8).decisions).toContainEqual(expect.objectContaining({ scope: 'REVIEW', decision: expect.objectContaining({ verdict: 'failed' }) }));
   expect(ownerPrStatus.prStatus(settings, observePr(settings, 17)).rows).toContainEqual(expect.objectContaining({ id: 'REVIEW', status: expect.stringContaining('failed') }));
 });
@@ -43,7 +43,7 @@ it('rejects a wrongly scoped review and recovers through release and reassign, i
 it('refuses review success on retry when the configured review criterion or decision role is removed', () => {
   run('task-impl', { pr: 17, summary: 'Done' });
   assign(); review();
-  const settings = verbState.f.config.projects.example.githubReadiness!;
+  const settings = verbState.f.config.githubReadiness!;
   delete settings.decisionRoles;
   expect(() => review()).toThrow('no current-cycle review criterion');
   settings.taskDefaults!.outcomes = settings.taskDefaults!.outcomes.filter(row => row.source !== 'review');

@@ -87,7 +87,7 @@ it('follows configured stages before any result, retaining pending-publication p
 
 function topologySettings() {
   boardState.config = actionTopologyFixture();
-  return boardState.config.projects.example.githubReadiness!;
+  return boardState.config.githubReadiness!;
 }
 
 it('keeps a pending publication ahead of configured pre-result outcomes', () => {

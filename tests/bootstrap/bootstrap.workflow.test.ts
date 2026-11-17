@@ -11,10 +11,10 @@ it.each([false, true])('briefs every role from the no-acceptor workflow (renamed
     config.roles.dispatcher = config.roles.lead;
     delete config.roles.lead;
     config.topology.coordinator = 'dispatcher';
-    config.projects.compact.workflow!.entry!.roles = ['dispatcher', 'builder'];
+    config.workflow!.entry!.roles = ['dispatcher', 'builder'];
   }
   // Review precedes CI in the observed alternative process.
-  const stages = config.projects.compact.workflow!.stages;
+  const stages = config.workflow!.stages;
   stages.build.criteria = ['TASK-IMPL'];
   stages.inspect.transitions[1].to = 'ci';
   stages.ci = { owner: { coordinator: true }, entry: ['Review passed'], output: 'CI evidence', terminal: false, criteria: ['TASK-CHECK'], transitions: [{ to: 'ship', when: 'CI passed' }] };
@@ -61,14 +61,14 @@ it('preserves the configured i247 sequence and roles for every specialist', () =
 it('describes legacy decisions without inventing absent roles or stages', () => {
   const config = configuration();
   expect(JSON.parse(startupContext(config, 'coordinator', 'example')).decisionSequence).toContain('review (reviewer) → acceptance (acceptor)');
-  delete config.projects.example.githubReadiness;
+  delete config.githubReadiness;
   expect(JSON.parse(startupContext(config, 'implementer', 'example')).decisionSequence).toContain('prerequisite order: none');
 });
 
 
 it('retains CI-first result guidance for workflows without independent decisions', () => {
   const config = readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
-  const stages = config.projects.compact.workflow!.stages;
+  const stages = config.workflow!.stages;
   stages.build.transitions = [{ to: 'ship', when: 'Candidate ready' }];
   delete stages.inspect;
   const source = startupContext(parseConfig(config), 'builder', 'compact');

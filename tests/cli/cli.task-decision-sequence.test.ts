@@ -11,10 +11,10 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 
 it('preserves exact-SHA CI readiness when the observed PR has no branch name', () => {
-  verbState.f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Native candidate CI', source: 'ci', next: 'Observe configured checks', requiredForDelivery: true });
+  verbState.f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Native candidate CI', source: 'ci', next: 'Observe configured checks', requiredForDelivery: true });
   run('task-impl', { pr: 17, summary: 'Verified candidate' });
   Reflect.deleteProperty(verbState.f.pull.head, 'ref');
-  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
   expect(prCheck(settings, 17).ci).toMatchObject({ state: 'verified-green', sha: data.candidateSha, ref: '', ref_url: null, command: null });
 });
 
@@ -54,7 +54,7 @@ it.each(['clean', 'resolution', 'unavailable', 'missing base', 'disabled'])('gat
     return base;
   });
   run('task-impl', { pr: 17, summary: 'Merged candidate verified' });
-  const status = prStatus(readinessForIssue({ ...settings, root: verbState.f.config.projects.example.root }, 8), observePr(readinessForIssue(settings, 8), 17));
+  const status = prStatus(readinessForIssue({ ...settings, root: verbState.f.config.root }, 8), observePr(readinessForIssue(settings, 8), 17));
   expect(status.rows.find(row => row.id === 'REVIEW')!.verdict).toBe(mode === 'clean' ? 'passed' : 'unknown');
   if (mode === 'clean') {
     expect(assign('acceptor').alias).toBe('acceptor-8');

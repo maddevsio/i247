@@ -14,7 +14,7 @@ import type { FactoryConfig } from '../config/config.js';
 
 
 /** Bulk issue/PR pages carry native metadata; only candidate heads get workflow evidence. */
-export function observeBoard(project: FactoryConfig['projects'][string]) {
+export function observeBoard(project: FactoryConfig) {
   commandPhase('board inventory');
   const settings = project.githubReadiness!;
   const [owner, name] = settings.repository.split('/');

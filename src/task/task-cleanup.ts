@@ -22,7 +22,7 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
 
 function cleanupCandidate(config: FactoryConfig, actor: Actor, projectId: string, issue: number) {
   authorize(config, actor, Object.hasOwn(config.roles, actor.role) && config.roles[actor.role].permissions.includes('work.submit') ? 'work.submit' : 'github.decision');
-  const contract = Object.hasOwn(config.projects, projectId) ? config.projects[projectId].githubReadiness : undefined;
+  const contract = (config.id === projectId) ? config.githubReadiness : undefined;
   if (!contract) throw new VerbRefusal('Project has no GitHub BODY contract');
   const settings = readinessForIssue(contract, issue);
   const task = z.object({ number: z.literal(issue), state: z.string(), body: z.string(), html_url: z.string() }).parse(github(`repos/${settings.repository}/issues/${issue}`));

@@ -21,8 +21,8 @@ export function scenario() {
   const input = `${temp.path}/task.md`;
   const configPath = `${temp.path}/config.json`;
   const config = configuration();
-  config.projects.example.root = temp.path; config.projects.example.context = {};
-  const native = nativeGithubFixture(config.projects.example.githubReadiness!.repository);
+  config.root = temp.path; config.context = {};
+  const native = nativeGithubFixture(config.githubReadiness!.repository);
   for (const number of [1, 2, 3, 90]) native.add(number).state = number === 90 ? 'OPEN' : 'CLOSED';
   native.issues.get(90)!.issueType = null;
   files.writeFileSync(configPath, JSON.stringify(config));

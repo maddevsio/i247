@@ -13,8 +13,8 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 it('routes CLI text and JSON and refuses extraneous selectors', async () => {
   const temp = temporaryDirectory('queue-');
   try {
-    queueState.config.projects.example.root = temp.path;
-    queueState.config.projects.example.context = {};
+    queueState.config.root = temp.path;
+    queueState.config.context = {};
     for (const role of Object.values(queueState.config.roles)) role.context = [];
     const path = temp.path + '/config.yaml'; writeFileSync(path, stringify(queueState.config));
     const args = ['deliver-queue', '--config', path, '--project', 'example', '--role', 'coordinator', '--session', 'bound'];
@@ -22,7 +22,7 @@ it('routes CLI text and JSON and refuses extraneous selectors', async () => {
     await cliOwner.runCli(args, write); expect(write.mock.calls[0][0]).toContain('delivered 0; skipped 0');
     await cliOwner.runCli([...args, '--max', '2', '--format', 'json'], write); expect(JSON.parse(write.mock.calls[1][0]).entries).toEqual([]);
     const invalid = [args.concat('extra'), args.concat('--summary', 'x'),
-      ...['--config', '--project', '--role', '--session'].map(flag => args.filter((_, index) => ![args.indexOf(flag), args.indexOf(flag) + 1].includes(index)))];
+      ...['--config', '--role', '--session'].map(flag => args.filter((_, index) => ![args.indexOf(flag), args.indexOf(flag) + 1].includes(index)))];
     invalid.forEach(selectors => expect(() => cliOwner.runCli(selectors, write)).toThrow('requires'));
     expect(() => cliOwner.runCli([...args, '--max', '0'], write)).toThrow('positive');
     expect(renderDeliveryQueue({ kind: 'deliver-queue', project: 'example', entries: [{ issue: 1, pr: null, status: 'skipped', next: 'a\nb' }], delivered: 0, skipped: 1, remaining: 0 })).toContain('PR unknown skipped: a b');
@@ -38,7 +38,7 @@ it('preserves rate-limit refusals and validates priority configuration', async (
     return transport(command, args, options);
   });
   await expect(run()).rejects.toThrow('rate limited');
-  queueState.config.projects.example.priorities = ['same', 'same'];
+  queueState.config.priorities = ['same', 'same'];
   expect(() => parseConfig(queueState.config)).toThrow('Priorities must be unique');
 });
 
@@ -52,8 +52,8 @@ it('records the exact real queue snapshot even in quiet mode, without an apply g
   await cliOwner.runCli(args, write);
   const first = JSON.parse(write.mock.calls[0][0]).configuration;
   expect(first).toMatchObject({ status: 'observed', strategy: 'serial', mode: 'serial' });
-  expect(applicationStore(s.config.projects.example.root, s.file, 'example').read()!.latestConsumedRevision).toBe(first.revision);
-  s.config.projects.example.delivery.strategy = 'batch'; s.persist();
+  expect(applicationStore(s.config).read()!.latestConsumedRevision).toBe(first.revision);
+  s.config.delivery.strategy = 'batch'; s.persist();
   const missed = s.apply();
   vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'maddevsio/i247', tasks: [], findings: [], actionable: [] });
   const briefing = vi.fn();

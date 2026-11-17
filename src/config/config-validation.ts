@@ -5,7 +5,7 @@ import { statSync } from 'node:fs';
 import type { FactoryConfig } from './config.js';
 import { configProblem } from './config-diagnostics.js';
 
-type Project = FactoryConfig['projects'][string];
+type Project = FactoryConfig;
 
 function reference<T>(items: Record<string, T>, key: string, label: string, path: string): T {
   if (!Object.hasOwn(items, key)) configProblem(path, `Unknown ${label}: ${key}`, `A configured ${label}`, Object.keys(items)[0]);
@@ -14,8 +14,9 @@ function reference<T>(items: Record<string, T>, key: string, label: string, path
 
 /** Cross-references and filesystem checks supplement the existing schema. */
 export function validateConfigReferences(config: FactoryConfig, baseDirectory: string) {
-  for (const [id, project] of Object.entries(config.projects)) {
-    const path = `projects.${id}`;
+  {
+    const project = config;
+    const path = '$';
     for (const [i, rule] of (project.operatingRules ?? []).entries()) {
       rule.appliesTo.forEach((role, j) => reference(config.roles, role, 'operating rule role', `${path}.operatingRules[${i}].appliesTo[${j}]`));
     }

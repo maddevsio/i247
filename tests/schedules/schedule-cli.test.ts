@@ -10,11 +10,11 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
   const { runCli } = await import('../../src/cli/cli.js');
   const directory = temporaryDirectory('schedule-cli-');
   const config = configuration();
-  config.projects.example.root = directory.path;
+  config.root = directory.path;
   const path = directory.path + '/factory.json';
   const request = directory.path + '/request.json';
-  config.projects.example.context = {};
-  Object.assign(config.projects.example, {
+  config.context = {};
+  Object.assign(config, {
     sensors: { custom: { command: [process.execPath, '-e', 'console.log(JSON.stringify({value:1}))'] } },
     scheduling: { command: [process.execPath, '-e', 'if(process.argv[1]!=="thread"||process.argv[2]!=="send") process.exit(1)', '--'], threads: { implementer: 'thread' }, schedules: {
       trial: { intervalSeconds: 1, sensors: ['custom'], audience: ['implementer'], condition: 'changed' },

@@ -92,7 +92,7 @@ it('delivers from the npm prefix under minimal PATH with isolated HOME and sched
   const output = directory.path + '/delivery.json';
   writeFileSync(directory.path + '/npm/bin/t3', `#!${process.execPath}\nrequire('fs').writeFileSync(${JSON.stringify(output)}, JSON.stringify(process.argv.slice(2)))`, { mode: 0o755 });
   set(5);
-  config.projects.example.scheduling!.schedules.quota.audience = ['supervisor'];
+  config.scheduling!.schedules.quota.audience = ['supervisor'];
   const report = vi.fn(() => { process.emit('SIGTERM'); });
   try {
     await loopSchedules(config, 'example', report, 1);

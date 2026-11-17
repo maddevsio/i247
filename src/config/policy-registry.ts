@@ -1,4 +1,4 @@
-import communicationSchema from '../config/communication.js';
+import communicationSchema from './communication.js';
 import { z } from 'zod';
 import { rankedPriorities } from './task-priority.js';
 import { deliveryExecution, deliveryStrategySchema } from './delivery-config.js';

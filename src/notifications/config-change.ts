@@ -4,7 +4,7 @@ import { t3CliDriver } from '../schedules/schedule-driver.js';
 
 /** Intent is persisted by the caller before this existing queued transport is used. */
 export function announceConfiguration(config: FactoryConfig, project: string, state: ApplicationState, save: (state: ApplicationState) => void) {
-  const command = config.projects[project].scheduling?.command;
+  const command = config.scheduling?.command;
   for (const recipient of [...state.pending]) {
     if (!command || !recipient.threadId) continue;
     // Payload describes the facts at send time, including that delivery is still pending.

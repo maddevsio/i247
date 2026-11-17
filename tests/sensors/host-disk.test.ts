@@ -14,8 +14,8 @@ afterEach(vi.restoreAllMocks);
 
 it.each(['linux', 'darwin', 'win32'] as const)('observes process-available bytes once on %s and shares threshold/output facts', async platform => {
   const config = configuration();
-  config.projects.example.root = '/selected/project';
-  config.projects.example.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'disk.availableBytes', above: 80000 }, { path: 'disk.availablePercent', above: 20 }] }) };
+  config.root = '/selected/project';
+  config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'disk.availableBytes', above: 80000 }, { path: 'disk.availablePercent', above: 20 }] }) };
   vi.spyOn(os, 'platform').mockReturnValue(platform);
   vi.spyOn(os, 'cpus').mockReturnValue([]);
   vi.spyOn(os, 'loadavg').mockReturnValue([0, 0, 0]);

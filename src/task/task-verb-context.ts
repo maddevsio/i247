@@ -23,9 +23,9 @@ function authorizeVerb(config: FactoryConfig, actor: Actor, input: ActiveVerbInp
 }
 
 function verbProject(config: FactoryConfig, actor: Actor, input: ActiveVerbInput) {
-  const contract = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId].githubReadiness : undefined;
+  const contract = (config.id === input.projectId) ? config.githubReadiness : undefined;
   if (!contract) throw new Error('Project has no GitHub BODY contract');
-  const project = config.projects[input.projectId];
+  const project = config;
   if (input.command === 'review' || input.command === 'decide') validateNotesLength(input.notes, project.policy.decisionNotesCharacters);
   const settings = githubObservation.readinessForIssue({ ...contract, workflow: readWorkflow(config, project), tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy, sinking: project.tasks.stall }, input.issue);
   const policies = decisionPolicy.decisionsFor(settings);

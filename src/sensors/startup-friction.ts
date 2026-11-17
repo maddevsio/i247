@@ -53,7 +53,7 @@ export function startupIncoming(cli?: string | string[], coordinator?: string) {
   const unknown = { source: coordinator ?? null, agents: null, firstOutput: null, failedCommands: null,
     reason: 'T3 CLI messages lack sender identity and timestamps; per-agent attribution, launch period and first-output boundary are unknown. Incoming keyword matches are message counts, not proven startup questions.' };
   if (!cli || !coordinator) return { ...unknown, counts: null, groups: null, maxGroupMessages: null,
-    sourceReason: 'Configure scheduling.command and scheduling.threads.coordinator.' };
+    sourceReason: 'Configure scheduling.command and observe/register the actual audience with state bind; missing or stale runtime bindings remain unresolved.' };
   try {
     const value = readT3Thread(cli, coordinator);
     const activity = z.object({ thread: z.object({ threadId: z.literal(coordinator) }),

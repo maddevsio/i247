@@ -28,7 +28,7 @@ it('renders common and only applicable role rules in JSON and every text format'
 
 it('resolves project defaults, role replies and agent-channel overrides independently', () => {
   const config = configuration();
-  config.projects.example.language = 'fr';
+  config.language = 'fr';
   delete config.roles.acceptor.language;
   config.roles.implementer.language = 'de';
   config.roles.implementer.agentLanguage = 'pt-BR';
@@ -39,10 +39,10 @@ it('resolves project defaults, role replies and agent-channel overrides independ
     expect(rendered(source)).toContain(`Communication languages: replies ${replies}; agents ${agents}; artifacts fr.`);
   }
   const factory = configFiles.readTrackedConfig('tests/fixtures/factory.yaml');
-  factory.projects.i247.operatingRules = []; // Language checks do not observe live expiry issues.
+  factory.operatingRules = []; // Language checks do not observe live expiry issues.
   const supervisor = 'mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030';
-  expect(factory.projects.i247.supervisor?.threadId).toBe(supervisor);
-  expect(factory.projects.i247.deliveryAuthority?.threadId).toBe(supervisor);
+  expect(factory.supervisor?.threadId).toBe(supervisor);
+  expect(factory.deliveryAuthority?.threadId).toBe(supervisor);
   for (const role of Object.keys(factory.roles)) {
     const source = bootstrap.startupContext(factory, role, 'i247');
     if (role === 'coordinator') expect(rendered(source)).toContain(`threadId: ${supervisor}`);
@@ -101,7 +101,7 @@ it('installs bounded silent send recovery in every role briefing and format', ()
 
 it('derives urgent task message guidance from priority flags for every role and format', () => {
   const config = configuration();
-  config.projects.example.priorities = ['critical', { name: 'ordinary', urgentMessages: false },
+  config.priorities = ['critical', { name: 'ordinary', urgentMessages: false },
     { name: 'expedite', urgentMessages: true, rank: 50 }, { name: 'incident', urgentMessages: true, rank: 100 }];
   for (const role of Object.keys(config.roles)) {
     const source = bootstrap.startupContext(validatedConfig(config), role, 'example');

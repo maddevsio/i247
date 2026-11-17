@@ -25,7 +25,7 @@ it('refuses missing native type and a closure observed before primary assignment
 
 it('refuses removed organization options before resolving native reserve privilege', () => {
   const { f } = verbState;
-  f.config.projects.example.priorities = [{ name: 'critical', useCapacityReserve: true }];
+  f.config.priorities = [{ name: 'critical', useCapacityReserve: true }];
   setNativePriority(f.native.issues.get(8)!, 'Urgent');
   f.native.catalog.field.options = [];
   expect(() => assign()).toThrow('Priority option Urgent missing');

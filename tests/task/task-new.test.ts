@@ -74,18 +74,18 @@ it('rejects malformed template and AC codes before any GitHub read or write', ()
 
 it('rejects bad selectors, identity, project, title and references before writes', () => {
   const s = scenario();
-    for (const option of ['config', 'project', 'role', 'session', 'title', 'input-file']) {
+    for (const option of ['config', 'role', 'session', 'title', 'input-file']) {
       expect(() => s.run([], s.args.filter((_, index) => index !== s.args.indexOf(`--${option}`) && index !== s.args.indexOf(`--${option}`) + 1))).toThrow('requires');
     }
     const change = (flag: string, value: string) => s.args.map((arg, index) => index === s.args.indexOf(flag) + 1 ? value : arg);
     for (const [args, error] of [
       [change('--role', 'reviewer'), 'Forbidden'], [change('--role', 'implementer'), 'Forbidden: task.create'],
-      [change('--project', 'unknown'), 'repository'], [change('--title', '   '), 'Title'],
+      [change('--project', 'unknown'), 'identity mismatch'], [change('--title', '   '), 'Title'],
       [change('--title', 'x'.repeat(257)), 'Title'], [change('--title', 'a\nb'), 'Title'],
     ] as [string[], string][]) expect(() => s.run([], args)).toThrow(error);
     for (const extra of [['extra'], ['--summary', 'state']]) expect(() => s.run(extra)).toThrow('requires');
     for (const [flag, value] of [['parent', '#1,#2'], ['depends', '#1,#1'], ['blocks', '1'], ['depends', '#9007199254740992']]) expect(() => s.run([`--${flag}`, value])).toThrow(/references|parents/);
-    delete s.config.projects.example.githubReadiness;
+    delete s.config.githubReadiness;
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     expect(() => s.run()).toThrow('repository');
     expect(s.gh).not.toHaveBeenCalled();
@@ -117,8 +117,8 @@ it('normalizes CRLF and leaves fenced examples outside structural validation', (
 
 it('localizes Russian fields and headings, accepts English fallback, and falls back for unknown locales', () => {
   const s = scenario();
-    s.config.projects.example.language = 'ru';
-    s.config.projects.example.githubReadiness!.taskSections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
+    s.config.language = 'ru';
+    s.config.githubReadiness!.taskSections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     s.run(['--dry-run'], s.textArgs);
     const body: string = s.output[0].split('\n\n').slice(1).join('\n\n');
@@ -129,8 +129,8 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
     files.writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
     s.run(['--dry-run'], s.textArgs);
     expect(s.output[1].split('\n\n').slice(1).join('\n\n')).toContain('независимое ревью');
-    s.config.projects.example.language = 'fr';
-    delete s.config.projects.example.githubReadiness!.taskSections;
+    s.config.language = 'fr';
+    delete s.config.githubReadiness!.taskSections;
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     files.writeFileSync(s.input, source);
     s.run(['--dry-run'], s.textArgs);
@@ -140,7 +140,7 @@ it('localizes Russian fields and headings, accepts English fallback, and falls b
 
 it.each(['en', 'ru'])('assigns a generated %s task through the owning harness and retains requirements on retry', language => {
   const s = scenario();
-  s.config.projects.example.language = language;
+  s.config.language = language;
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
   s.run(['--dry-run'], s.textArgs);
   const body: string = s.output[0].split('\n\n').slice(1).join('\n\n');

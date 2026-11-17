@@ -1,6 +1,6 @@
 import type { FactoryConfig } from './config.js';
 
-type Project = FactoryConfig['projects'][string];
+type Project = FactoryConfig;
 
 /** Read the configured model with decision/topology/outcome references resolved.
  * Returns undefined for legacy projects. No state, assignment or command is changed.

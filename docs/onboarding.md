@@ -221,8 +221,8 @@ i247 task-new --state auto --config /srv/factory/notetaker.yaml --project noteta
 
 Built-in priorities (higher ranks go first):
 
-<!-- defaults:start projects.*.priorities -->
-- `projects.*.priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
+<!-- defaults:start priorities -->
+- `priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
 <!-- defaults:end -->
 
 Ready task creation requires an explicit `--priority`; there is no task priority default.
@@ -259,7 +259,7 @@ curate ADRs and relay owner decisions to the coordinator.
 Do not merge PRs, launch specialists past the coordinator or do routine coordinator work.
 ```
 
-Record this dialog's actual thread ID in `projects.notetaker.supervisor.threadId`
+Record this dialog's actual thread ID in `supervisor.threadId`
 for the existing coordinator question channel. Set `deliveryAuthority` separately
 only when the owner delegates that authority and scope. Start/resume the coordinator
 with its own briefing; it routes routine work and specialists. Supervisor briefing
@@ -364,7 +364,7 @@ new commands or work authorized by this guide:
 
 ## Project architecture decisions
 
-Set `projects.<id>.decisions` to a catalog path relative to the project root
+Set `decisions` to a catalog path relative to the project root
 (see [schema defaults](configuration.md#generated-schema-defaults)). Copy this repository's `docs/adr/template.md` and `tags.json`,
 and create `active/` and `archived/` directories and a static README of naming
 and supersession rules. Keep project issue URLs and evidence in the template.
@@ -405,20 +405,18 @@ reference documents are committed or generated during delivery.
 
 ## Repositories without native task fields
 
-Choose `projects.<project>.tasks.driver: labels` for a personal repository or an
+Choose `tasks.driver: labels` for a personal repository or an
 organization without GitHub issue types and the native Priority field. Keep
 `native` (the default) when those organization definitions are available. Changing
 drivers does not migrate existing tasks.
 
 ```yaml
-projects:
-  example:
-    tasks:
-      driver: labels
-      types: [Task, Feature, Bug, Epic]
-    priorities:
-      - { name: high, rank: 80 }
-      - { name: low, rank: 20 }
+tasks:
+  driver: labels
+  types: [Task, Feature, Bug, Epic]
+priorities:
+  - { name: high, rank: 80 }
+  - { name: low, rank: 20 }
 ```
 
 The labels driver creates `type:<name>` and `priority:<name>` labels when used.

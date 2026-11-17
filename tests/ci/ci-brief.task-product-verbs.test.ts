@@ -111,8 +111,8 @@ it('supports legacy acceptance roles and reports unknown after their policy is r
   assign(); review(); verbState.comments = []; assign('acceptor'); decide();
 
   expect(verbState.comments[0].body).toContain(`Acceptance: ACCEPT @ ${data.candidateSha}`);
-  delete verbState.f.config.projects.example.githubReadiness!.decisionRoles;
-  const contract = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+  delete verbState.f.config.githubReadiness!.decisionRoles;
+  const contract = readinessForIssue(verbState.f.config.githubReadiness!, 8);
   expect(ownerTaskStatus.projectTaskStatus(contract, 8).decisions.at(-1)!.decision).toBeNull();
   expect(ownerPrStatus.prStatus(contract, observePr(contract, 17)).rows.find(row => row.id === 'ACCEPTANCE')!.verdict).toBe('unknown');
 });

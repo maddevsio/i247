@@ -23,7 +23,7 @@ it.each([false, true])('briefs shared then addressed context in list order (cust
   for (const role of [worker, 'reviewer', config.topology.coordinator]) {
     const source = startupContext(parsed, role, 'example');
     const json = JSON.parse(source);
-    expect(json.project.context).toEqual(parsed.projects.example.context);
+    expect(json.project.context).toEqual(parsed.context);
     expect(json.roleContext).toEqual(parsed.roles[role].context ?? []);
     const text = renderBriefing(source);
     expect(text).toContain('context.product: README.md');

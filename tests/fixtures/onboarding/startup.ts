@@ -1,21 +1,26 @@
+import { resumeOwnerStop } from '../../../src/state/state-resume.js';
+import { coreStore } from '../../../src/config/state/core-store.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { parseConfig } from '../../../src/config/config.js';
 import { temporaryDirectory } from '../temp-directory.js';
 
-export function startupFixture() {
+export function startupFixture(initialized = true) {
   const directory = temporaryDirectory('startup-');
+  const state = temporaryDirectory('startup-state-');
   const input = {
-    version: 1,
-    projects: { target: { root: '.', context: {}, githubReadiness: { repository: 'team/target', bodyWriter: 'writer', requiredChecks: ['check'] } } },
+    version: 1, state: { directory: state.path },
+     ...{ root: '.', context: {}, githubReadiness: { repository: 'team/target', bodyWriter: 'writer', requiredChecks: ['check'] } },
     profiles: { worker: { provider: 'codex', model: 'configured', effort: 'high' } },
     roles: { dispatcher: { profile: 'worker', permissions: ['github.update'] } },
-    topology: { coordinator: 'dispatcher' },
-  };
+    topology: { coordinator: 'dispatcher' }
+  , id: "target"};
   const path = join(directory.path, 'i247.yaml');
   writeFileSync(path, stringify(input));
-  return { ...directory, path, root: directory.path, config: parseConfig(input, directory.path) };
+  const config = parseConfig(input, directory.path);
+  if (initialized) { coreStore(config).initialize(); resumeOwnerStop(config, 'owner-resume:target', 'Explicit fixture OWNER approval'); }
+  return { ...directory, remove: () => { directory.remove(); state.remove(); }, path, root: directory.path, config };
 }
 
 export function withStartupFixture(action: (fixture: ReturnType<typeof startupFixture>) => void) {

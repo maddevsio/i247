@@ -14,8 +14,8 @@ export const retainedMerge = 'd'.repeat(40);
 export function prepareConcurrent(onBase = false, short = true) {
   const f = githubFixture();
   f.pull.base.sha = 'b'.repeat(40);
-  f.config.projects.example.githubReadiness!.delivery = { freshness: 'merge-result' };
-  f.config.projects.example.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
+  f.config.githubReadiness!.delivery = { freshness: 'merge-result' };
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   f.boardCiSpy.mockRestore();
   const data = snapshotFixture(f), pull = data.repository.pullRequest;
   // Real GitHub shape: custom refs are invisible and the potential merge can have an old base.
@@ -43,7 +43,7 @@ export function prepareConcurrent(onBase = false, short = true) {
     if (args?.[1] === 'graphql') { rounds++; return JSON.stringify({ data }); }
     return transport(command, args, options);
   });
-  const settings = () => observation.readinessForIssue(f.config.projects.example.githubReadiness!, 8);
+  const settings = () => observation.readinessForIssue(f.config.githubReadiness!, 8);
   return { f, data, replies, settings, rounds: () => rounds, snapshot: () => delivery.githubDeliverySnapshot(settings(), 17) };
 }
 

@@ -23,7 +23,7 @@ it('config check refuses a conflicting registered claim and wrong parameter orde
     expect(output.join('')).toContain('steer-only-urgent, conflicting-rule');
     expect(process.exitCode).toBe(2);
     policyRegistry.pop();
-    config.projects.example.policies = { overrides: { 'bundle-small-tasks': { params: { minBundle: 8 } } } };
+    config.policies = { overrides: { 'bundle-small-tasks': { params: { minBundle: 8 } } } };
     writeFileSync(file, stringify(config));
     output.length = 0;
     await runCli(['config', 'check', '--config', file, '--format', 'json'], text => output.push(text));
@@ -36,5 +36,5 @@ it('config check refuses a conflicting registered claim and wrong parameter orde
 });
 
 it('validates the real tracked factory configuration without network access', () => {
-  expect(readTrackedConfig('i247.yaml').projects.i247).toBeDefined();
+  expect(readTrackedConfig('i247.yaml')).toBeDefined();
 });

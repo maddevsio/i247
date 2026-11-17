@@ -24,9 +24,9 @@ export function withOwnershipThrottle<T>(config: FactoryConfig, input: Update, o
   withThrottleStore(throttleKey(config, input.projectId), path => {
     const ledgerPath = path + '.slots';
     const ledger = readThrottleLedger(ledgerPath);
-    const repository = config.projects[input.projectId].githubReadiness!.repository;
+    const repository = config.githubReadiness!.repository;
     const issues = githubPages(`repos/${repository}/issues?state=all`, issueSchema).filter(issue => issue.pull_request === undefined);
-    const results = config.projects[input.projectId].githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result').map(row => row.id);
+    const results = config.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result').map(row => row.id);
     const lanes = assignmentLanes(issues, ledger, results, roles);
     if (!lanes.has(input.issue) && lanes.size >= cap) process.stderr.write(`notice: ${lanes.size}/${cap} implementation lanes occupied; proceeding with assignment\n`);
     if (!ledger.assignments.some(slot => slot.issue === input.issue)) ledger.assignments.push({ issue: input.issue, request: input.requestId, assignment: input.action === 'assign' ? input.targetId : null, role: target });

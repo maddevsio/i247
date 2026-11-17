@@ -9,11 +9,11 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
 
   if (!Object.hasOwn(config.roles, roleId)) throw new Error(`Unknown role: ${roleId}`);
 
-  if (!Object.hasOwn(config.projects, projectId)) throw new Error(`Unknown project: ${projectId}`);
+  if (!(config.id === projectId)) throw new Error(`Unknown project: ${projectId}`);
 
   const role = config.roles[roleId];
 
-  const project = config.projects[projectId];
+  const project = config;
 
   const launcher = 'i247';
   const configSelector = resolve(configPath) === resolve('i247.yaml')

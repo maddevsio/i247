@@ -37,7 +37,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   if (disposition === 'moved') verbState.f.pull.head.sha = data.previousSha;
   if (disposition === 'closed') verbState.f.pull.state = 'closed';
   if (disposition === 'merged') verbState.f.pull.merged = true;
-  const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+  const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
   const task = ownerTaskStatus.projectTaskStatus(settings, 8);
   expect(task.publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: pending.id, status: 'superseded' })]));
   expect(prStatus(settings, observePr(settings, 17)).publication).toContain('superseded');
@@ -46,7 +46,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   expect(verbState.f.state().decisions[0]).toEqual(recorded);
   run('task-impl', { pr: 17, summary: 'Fresh result after supersession' });
   verbState.f.config.roles.replacement = { ...verbState.f.config.roles.reviewer };
-  verbState.f.config.projects.example.githubReadiness!.decisions!.review.roles.push('replacement');
+  verbState.f.config.githubReadiness!.decisions!.review.roles.push('replacement');
   assign('replacement');
   run('task-release', { targetRole: 'replacement' }, data.actors.coordinator);
   expect(verbState.f.state().requests.find(r => r.id === pending.id)!.publication!.status).toBe('superseded');
@@ -111,10 +111,10 @@ it.each(['task-ready', 'deliver', 'pr-status-update'])('persists retirement befo
     verbState.f.pull.draft = false;
     expect(() => run(command, { pr: 17 }, data.actors.coordinator)).toThrow('Delivery blocked');
   } else {
-    const settings = readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8);
+    const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
     prCheck(settings, 17);
   }
   expect(verbState.f.state().requests.find(r => r.id === 'abandoned')!.publication!.status).toBe('superseded');
   verbState.f.pull.head.sha = data.previousSha;
-  expect(ownerTaskStatus.projectTaskStatus(readinessForIssue(verbState.f.config.projects.example.githubReadiness!, 8), 8).publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: 'abandoned', status: 'superseded' })]));
+  expect(ownerTaskStatus.projectTaskStatus(readinessForIssue(verbState.f.config.githubReadiness!, 8), 8).publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: 'abandoned', status: 'superseded' })]));
 });

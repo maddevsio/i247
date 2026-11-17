@@ -9,41 +9,7 @@
     "json"
   ],
   "files": {
-    "config.json": {
-      "version": 1,
-      "projects": {
-        "example": {
-          "root": ".",
-          "context": {}
-        }
-      },
-      "profiles": {
-        "default": {
-          "provider": "claude",
-          "model": "fixture",
-          "effort": "medium"
-        }
-      },
-      "roles": {
-        "coordinator": {
-          "profile": "default",
-          "permissions": []
-        }
-      },
-      "topology": {
-        "coordinator": "coordinator"
-      },
-      "harnessSmoke": [
-        {
-          "project": "example",
-          "config": "config.json",
-          "issue": 8,
-          "pr": 17
-        }
-      ]
-    },
-    "runtime/old/src/commands.json": "[{\"name\":\"briefing\"},{\"name\":\"task-status\"},{\"name\":\"pr-status\"},{\"name\":\"capacity\"},{\"name\":\"board\"}]",
-    "runtime/previous-release/.keep": ""
+    "$fixture": "39a1ec8a21951e72"
   },
   "links": {
     "runtime/current": "old",

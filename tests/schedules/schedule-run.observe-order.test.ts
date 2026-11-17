@@ -11,9 +11,9 @@ afterEach(() => vi.restoreAllMocks());
 it('finishes asynchronous capacity observation before synchronous board reads', async () => {
   const config = configuration();
   const directory = temporaryDirectory('schedule-observe-order-');
-  config.projects.example.root = directory.path;
-  config.projects.example.sensors = { capacity: sensorConfigSchema.parse({}), board: sensorConfigSchema.parse({}) };
-  config.projects.example.scheduling = schedulingSchema.parse({
+  config.root = directory.path;
+  config.sensors = { capacity: sensorConfigSchema.parse({}), board: sensorConfigSchema.parse({}) };
+  config.scheduling = schedulingSchema.parse({
     command: ['t3'], threads: { owner: 'owner-thread' },
     schedules: { 'owner-digest': { intervalSeconds: 10, sensors: ['capacity', 'board'], audience: ['owner'], condition: 'changed' } },
   });

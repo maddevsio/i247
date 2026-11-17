@@ -3,12 +3,12 @@ import { resolve } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
 import { readAdrCatalog } from './adr-catalog.js';
 
-export function projectAdrRoot(project: FactoryConfig['projects'][string]) {
+export function projectAdrRoot(project: FactoryConfig) {
   return resolve(project.root, project.decisions);
 }
 
 /** Area labels share the catalog vocabulary; content is opened only on demand. */
-export function matchedAdrs(project: FactoryConfig['projects'][string], labels: string[]) {
+export function matchedAdrs(project: FactoryConfig, labels: string[]) {
   const root = projectAdrRoot(project);
   if (!labels.length || !existsSync(root)) return [];
   const areas = labels.map(label => label.replace(/^area:/, ''));

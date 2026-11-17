@@ -26,7 +26,7 @@ function git(root: string, args: string[]): string {
 export function runVerification(config: FactoryConfig, actor: Actor,
   input: { projectId: string; revision: string; check: string; checkout: string }): VerificationResult {
   authorize(config, actor, 'verification.run');
-  const project = Object.hasOwn(config.projects, input.projectId) ? config.projects[input.projectId] : undefined;
+  const project = (config.id === input.projectId) ? config : undefined;
   const check = project?.verification?.[input.check];
   if (!check || !/^[a-f0-9]{40}$/.test(input.revision)) throw new Error('Verification requires configured project/check and exact full revision');
   const root = project!.root;

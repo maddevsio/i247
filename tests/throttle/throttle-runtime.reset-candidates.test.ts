@@ -16,7 +16,7 @@ it.each(['unbound', 'pending', 'budget', 'available'] as const)('shares effectiv
   const alternate = { provider: 'opencode' as const, model: 'configured-alternate' };
   config.roles.implementer.candidates = [primary, alternate];
   const windows = [{ windowMinutes: 300, thresholds: [{ id: 'empty', belowPercent: 5, recoverPercent: 8, strategy: 'stop' }] }];
-  config.projects.example.capacity.throttle = throttleSchema.parse({ providers: {
+  config.capacity.throttle = throttleSchema.parse({ providers: {
     codex: { onThreshold: ['reset', 'stop'], keepResets: 1, maxPerWindow: 1, windows }, opencode: { windows },
   } });
   const snapshot = throttleSnapshot(0);

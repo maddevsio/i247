@@ -102,7 +102,7 @@ selects the applicable rules for the caller; custom coordinator role names use
 the configured topology. Read the briefing at startup and from tick prompts.
 Do not copy rule text into documents, schedules or prompt templates.
 
-`projects.<project>.language` governs GitHub artifacts; its default is
+`language` governs GitHub artifacts; its default is
 [generated from the schema](configuration.md#generated-schema-defaults).
 `roles.<role>.language` overrides the project default for replies;
 `roles.<role>.agentLanguage` overrides that reply language for agent channels.
@@ -117,7 +117,7 @@ message prefixes. Unassigned roles use the role alias alone. Names guide
 communication; trusted role/session identity still determines authority.
 
 The `message-header`, `no-duplicate-notices` and `steer-only-urgent` policy units
-render the message contract from `projects.<project>.communication.intents` and
+render the message contract from `communication.intents` and
 configured urgent priorities. See `i247 briefing` for current guidance.
 
 Transport cancellation is tracked separately; the briefing points to the

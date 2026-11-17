@@ -40,7 +40,7 @@ export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput
 export function requireTaskDelivery(context: VerbContext, input: Extract<ActiveVerbInput, { command: 'deliver' }>) {
   const { config, state, actor } = context;
   requireThrottle(config, input.projectId);
-  const blocker = taskFieldsDriver(config.projects[input.projectId]).observeDeliveryAdmission(config.projects[input.projectId], input.issue);
+  const blocker = taskFieldsDriver(config).observeDeliveryAdmission(config, input.issue);
   if (blocker) throw new VerbRefusal(blocker);
   refusePendingPublication(state, undefined, actor);
   if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');

@@ -9,8 +9,8 @@ it('summarizes only open tasks, all open PRs and configured state labels from th
   const [configOwner, ci, fixtures] = await Promise.all([
     import('../../src/config/tracked-config.js'), import('../../src/ci/ci.js'), import('../fixtures/fixture.js'),
   ]);
-  const project = boardState.config.projects.example;
-  const tracked = configOwner.readTrackedConfig('i247.yaml').projects.i247;
+  const project = boardState.config;
+  const tracked = configOwner.readTrackedConfig('i247.yaml');
   project.workflow = tracked.workflow;
   project.githubReadiness!.decisions = tracked.githubReadiness!.decisions;
   project.policy.taskReadyLabel = 'Ready-now';
@@ -42,8 +42,8 @@ it('counts only evidenced work stages while readiness labels remain independent'
     import('../../src/board/board.js'), import('../../src/board/render-board.js'),
     import('../../src/config/tracked-config.js'), import('../../src/board/board-ci.js'), import('../fixtures/fixture.js'),
   ]);
-  const tracked = trackedConfig.readTrackedConfig('i247.yaml').projects.i247;
-  const project = boardState.config.projects.example;
+  const tracked = trackedConfig.readTrackedConfig('i247.yaml');
+  const project = boardState.config;
   project.workflow = tracked.workflow;
   project.githubReadiness!.decisions = tracked.githubReadiness!.decisions;
   project.policy.taskReadyLabel = 'ready';

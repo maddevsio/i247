@@ -20,8 +20,8 @@ it('reports retained lifecycle timestamps and signals measured lead time', async
   const row = () => ({ number: 8, html_url: taskUrl(), body: replaceBodyState(canonicalText, state) });
   const read = vi.spyOn(observation, 'github').mockImplementation(() => [row(), { number: 9, html_url: taskUrl(9), body: null }, { ...row(), pull_request: {} }]);
   const facts = vi.spyOn(graphql, 'githubGraphqlRequest').mockReturnValue({ repository: { pr0: { mergedAt: deliveredAt }, ci0: { statusCheckRollup: { contexts: { nodes: [{ name: 'check', conclusion: 'SUCCESS', completedAt: '2026-11-10T21:00:00Z' }] } } } } });
-  config.projects.example.sensors = { 'lead-time': sensorConfigSchema.parse({ thresholds: [{ path: 'maxLeadTimeMs', above: 1 }] }) };
-  config.projects.example.handover = { driver: 'github', issue: 55 };
+  config.sensors = { 'lead-time': sensorConfigSchema.parse({ thresholds: [{ path: 'maxLeadTimeMs', above: 1 }] }) };
+  config.handover = { driver: 'github', issue: 55 };
   const transport = read.getMockImplementation()!;
   read.mockImplementation((...args) => [...transport(...args) as object[], { ...row(), number: 55 }]);
   const report = await sense(config, 'example', 'lead-time');
@@ -35,7 +35,7 @@ it('reports retained lifecycle timestamps and signals measured lead time', async
   expect(facts.mock.calls[0][0]).toContain('object(expression: "' + state.delivery.sha + '")');
   facts.mockReturnValue({ repository: { pr0: { mergedAt: deliveredAt }, ci0: { statusCheckRollup: { contexts: { nodes: [{}, { name: 'other', conclusion: 'SUCCESS', completedAt: deliveredAt }, { name: 'check', conclusion: 'FAILURE', completedAt: deliveredAt }] } } } } });
   expect((await sense(config, 'example', 'lead-time')).sensors[0].data).toMatchObject({ tasks: [{ readyAt: null }] });
-  config.projects.example.githubReadiness!.requiredChecks = [];
+  config.githubReadiness!.requiredChecks = [];
   await sense(config, 'example', 'lead-time');
   state.decisions = [{ id: 'accepted', pr: 17, assignmentId: 'accept', purpose: 'acceptance', role: 'acceptor', sessionId: 'acceptor', sha: state.delivery!.sha,
     requirementsHash: state.requirements.hash, workCycle: 1, scope: ['TASK-ACCEPTANCE'], verdict: 'passed', evidence: [taskUrl()], reason: 'Accepted', at: '2026-11-10T21:30:00Z', revokedAt: null }];
@@ -59,12 +59,12 @@ it('reports retained lifecycle timestamps and signals measured lead time', async
   expect((await sense(config, 'example', 'lead-time')).sensors[0]).toMatchObject({ actNow: false, data: { maxLeadTimeMs: null, tasks: [{ readyAt: null, leadTimeMs: null }] } });
   state.execution = undefined;
   expect(renderSense(await sense(config, 'example', 'lead-time'))).toContain('median unknown');
-  config.projects.example.githubReadiness = undefined;
+  config.githubReadiness = undefined;
   expect((await sense(config, 'example', 'lead-time')).sensors[0].data).toMatchObject({ source: null, tasks: [] });
 });
 
 it('keeps coordinator turns unknown without a reliable activity source', async () => {
   const config = configuration();
-  config.projects.example.sensors = { 'coordinator-turn-rate': sensorConfigSchema.parse({ thresholds: [{ path: 'turnsPerHour', above: 0 }] }) };
+  config.sensors = { 'coordinator-turn-rate': sensorConfigSchema.parse({ thresholds: [{ path: 'turnsPerHour', above: 0 }] }) };
   expect((await sense(config, 'example', 'coordinator-turn-rate')).sensors[0]).toMatchObject({ actNow: false, data: { turnsPerHour: null, source: null } });
 });

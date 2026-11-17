@@ -1,0 +1,51 @@
+{
+  "verb": "state",
+  "name": "missing-state-observer",
+  "kind": "success",
+  "args": [
+    "status",
+    "--config",
+    "config.json",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "config.json": {
+      "version": 1,
+      "id": "consumer",
+      "root": "$ROOT/project",
+      "profiles": {
+        "default": {
+          "provider": "codex",
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "roles": {
+        "coordinator": {
+          "profile": "default",
+          "permissions": []
+        }
+      },
+      "topology": {
+        "coordinator": "coordinator"
+      },
+      "state": {
+        "directory": "$ROOT/managed"
+      },
+      "context": {}
+    }
+  },
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "present": false,
+      "initialized": false,
+      "valid": false,
+      "operational": {
+        "status": "unknown"
+      }
+    }
+  }
+}

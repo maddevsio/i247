@@ -12,12 +12,12 @@ export function policyNotices({ values, command }: CliContext) {
   let config;
   try { config = loadConfig(values.config); }
   catch { return; }
-  if (!Object.hasOwn(config.projects, values.project)) return;
+  if (!(config.id === values.project)) return;
   if (['board', 'task-assign', 'deliver-queue'].includes(command)) {
     const context = configurationContext(config, values.project, values.config, values.role ?? config.topology.coordinator);
     if (context) process.stderr.write(context.text);
   }
-  for (const line of resolvePolicies(config, values.project, { role: values.role ?? config.topology.coordinator, verb: command, point: 'turn' })) {
+  for (const line of resolvePolicies(config, { role: values.role ?? config.topology.coordinator, verb: command, point: 'turn' })) {
     process.stderr.write(`NOTICE · ${line}\n`);
   }
 }

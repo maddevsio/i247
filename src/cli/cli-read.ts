@@ -24,7 +24,7 @@ export function showCommandHelp(context: CliContext) {
   const { values, positionals, name, output } = context;
   if (!values.config || !values.project || !values.role || positionals.length !== 2) throw new VerbRefusal('command-help requires config, project, role and command');
   const config = loadConfig(values.config);
-  if (!Object.hasOwn(config.projects, values.project)) throw new VerbRefusal('Unknown project');
+  if (!(config.id === values.project)) throw new VerbRefusal('Unknown project');
   const result = commands.commandHelp(config, values.role, name!, values.project, values.config);
   output(result, () => cliOutput.renderHelp(result));
   return;
@@ -56,12 +56,12 @@ export function showBriefing(invocation: CliContext) {
   const context = JSON.parse(startupContext(config, values.role, values.project, values.config, alias));
   context.configuration = configurationContext(config, values.project, values.config, values.role);
   if (assignment && context.validation.checkout) {
-    const repository = config.projects[values.project].githubReadiness!.repository;
+    const repository = config.githubReadiness!.repository;
     context.validation.checkout = briefingCheckout({ repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
   }
-  if (values.role === config.topology.coordinator && config.projects[values.project].githubReadiness) context.board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
+  if (values.role === config.topology.coordinator && config.githubReadiness) context.board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
   if (values.issue) {
-    context.adrs = adrOwner.matchedAdrs(config.projects[values.project], task!.labels);
+    context.adrs = adrOwner.matchedAdrs(config, task!.labels);
   }
   return sensors.withSensorAlerts(config, values.project, values.role, alerts => {
     context.sensorAlerts = alerts;

@@ -10,7 +10,7 @@ it('binds a full queue delivery including actual native CI and bulk GraphQL labe
   await withQueueRoot(async () => {
     add(1);
     vi.mocked(ci.ciSnapshot).mockRestore();
-    queueState.config.projects.example.githubReadiness!.stateLabels = labelSettings().stateLabels;
+    queueState.config.githubReadiness!.stateLabels = labelSettings().stateLabels;
     const evidence = nativeCiEvidence();
     vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
       const endpoint = String(args!.filter(value => value !== '--include').at(-1));
