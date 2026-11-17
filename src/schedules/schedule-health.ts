@@ -11,14 +11,17 @@ export function scheduleHealth(inventory: ScheduleInventory, now: number) {
   const schedules = inventory.schedules.map(row => ({ ...row, ...classify(inventory, row, now) }));
   return { project: inventory.project, installationId: inventory.installationId, audience: inventory.audience, available: inventory.available, schedules,
     healthy: inventory.available && schedules.every(row => ['active', 'disabled', 'stopped', 'completed'].includes(row.status)),
-    actNow: schedules.some(row => row.action),
+    actNow: schedules.some(row => row.action), actionable: schedules.filter(row => row.action).length,
     unknown: schedules.filter(row => ['unknown', 'missing', 'stale', 'unavailable'].includes(row.status)).length };
 }
 
 function classify(inventory: ScheduleInventory, row: Row, now: number): Finding {
   if (!inventory.available || row.expected === 'unknown' || !Number.isFinite(now)) return finding('unknown', false, 'Installation or backend observation unavailable; do not infer running state');
-  if (new Set(row.observations.map(value => value.schedulerId)).size > 1) return finding('duplicate', true, 'Multiple actual scheduler bindings; reconcile without creating another task');
-  const observed = row.observations[0];
+  const unresolved = row.observations.filter(value => value.enabled !== false || observationHealth(row, value, now));
+  const active = unresolved.filter(value => value.enabled === true && !observationHealth(row, value, now));
+  if (new Set(active.map(value => value.schedulerId)).size > 1) return finding('duplicate', true, 'Multiple actually active scheduler bindings; reconcile without creating another task');
+  if (unresolved.length > 1) return finding('unknown', false, 'Historical backend state is unresolved; explicitly observe retirement before trusting its replacement');
+  const observed = unresolved[0] ?? row.observations.toSorted((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt))[0];
   if (!observed) return finding('missing', true, 'No actual scheduler receipt; observe the backend and bind explicitly');
   const invalid = observationHealth(row, observed, now);
   if (invalid) return invalid;

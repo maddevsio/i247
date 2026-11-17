@@ -44,9 +44,11 @@ function publicObservation(value: ScheduleObservation, audience: readonly string
     schedulerId: value.schedulerId, observedAt: value.observedAt, source: value.source, availability: value.availability,
     enabled: value.enabled, nextRunAt: value.nextRunAt, ownerSession: value.ownerSession,
     recipients: Object.fromEntries(audience.filter(role => Object.hasOwn(value.recipients, role)).map(role => [role, value.recipients[role]])),
-    acceptedRevision: value.acceptedRevision, completedAt: value.completedAt, obligationId: value.obligationId,
+    acceptedRevision: value.acceptedRevision,
+    ...(value.completedAt === undefined ? {} : { completedAt: value.completedAt }),
+    ...(value.obligationId === undefined ? {} : { obligationId: value.obligationId }),
     timing: value.timing && structuredClone(value.timing), contents: value.contents && publicContents(value.contents),
-    lastAttempt: value.lastAttempt && { at: value.lastAttempt.at, result: value.lastAttempt.result } };
+    ...(value.lastAttempt === undefined ? {} : { lastAttempt: { at: value.lastAttempt.at, result: value.lastAttempt.result } }) };
 }
 
 function publicContents(contents: NonNullable<ScheduleObservation['contents']>): NonNullable<ScheduleObservation['contents']> {

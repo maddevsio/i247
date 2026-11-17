@@ -84,3 +84,19 @@ it('projects the existing owner notification route without fabricating an owner 
   expect(result.schedules[0].recipients).toMatchObject([{ role: 'owner', route: 'notification', threadId: null }]);
   expect(Object.hasOwn(s.config.topology.actors, 'owner')).toBe(false);
 });
+
+it.each(['t3', 'i247'] as const)('distinguishes verified retirement from active duplicates and unresolved %s history without resolving obligations', backend => {
+  const s = scenario(backend);
+  s.core.pending = [{ id: 'external-loan', source: 'Actual outstanding loan', obligation: 'Return allocated capacity' }];
+  const before = structuredClone(s.core);
+  const retired = { ...s.observation, schedulerId: 'old-backend', enabled: false, source: 'Actual backend disabled readback' };
+  const result = scheduleHealth(s.project([retired, s.observation]), now);
+  expect(result).toMatchObject({ healthy: true, schedules: [{ status: 'active', observations: [retired, s.observation] }] });
+  expect(scheduleHealth(s.project([{ ...retired, enabled: true }, s.observation]), now).schedules[0].status).toBe('duplicate');
+  for (const unknown of [{ ...retired, availability: 'unavailable' as const }, { ...retired, enabled: null },
+    { ...retired, observedAt: '2026-11-16T17:00:00Z' }]) {
+    expect(scheduleHealth(s.project([unknown, s.observation]), now)).toMatchObject({ healthy: false, schedules: [{ status: 'unknown' }] });
+  }
+  expect(scheduleHealth(s.project([retired]), now).schedules[0].status).toBe('pending');
+  expect(s.core).toEqual(before);
+});
