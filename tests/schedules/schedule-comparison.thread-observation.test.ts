@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
-import { sensorConfigSchema } from '../../src/config/sensor-config.js';
+import { sensorConfigSchema, type SensorConfig } from '../../src/config/sensor-config.js';
 import { sense } from '../../src/sensors/sense.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
@@ -12,13 +12,13 @@ import { snapshot } from '../sensors/thread-observation/fixtures.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 
-async function report() {
+async function report(thresholds: SensorConfig['thresholds'] = [], pendingRequestCount = 0) {
   const setup = stateInstallation();
-  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [setup.config.topology.entrypoint] }) };
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [setup.config.topology.entrypoint], thresholds }) };
   const role = setup.config.topology.coordinator;
   setup.store.initialize(); registerBinding(setup.config, role, 'thread-A', 'controlled receipt');
   setup.config.scheduling = { command: ['/controlled-cli'], threads: { [role]: 'thread-A' }, schedules: {}, alias: '[test]' };
-  vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: snapshot().runtime!.thread }));
+  vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: { ...snapshot().runtime!.thread, pendingRequestCount } }));
   return sense(setup.config, setup.config.id, 'thread-observation');
 }
 
@@ -69,4 +69,17 @@ it('compares meaningful source, route, status and owning fact changes', async ()
   expect(compare(baseline)).not.toBe(original);
   baseline.sensors[0].data = {};
   expect(compare(baseline)).not.toBe(original);
+});
+
+it('detects changes to a crossed threshold even while the same observed count stays actionable', async () => {
+  const path = 'observation.queue.runtime.pendingRuntimeRequests';
+  const original = await report([{ path, above: 0 }], 2);
+  const revised = await report([{ path, above: 1 }], 2);
+  expect(original.sensors[0].thresholds).toEqual([{ path, above: 0, value: 2 }]);
+  expect(revised.sensors[0].thresholds).toEqual([{ path, above: 1, value: 2 }]);
+  expect(original.sensors[0].actNow).toBe(true);
+  expect(revised.sensors[0].actNow).toBe(true);
+  const compare = (value: typeof original) => scheduleComparison(value, undefined, 0, 1000).data;
+  expect(compare(original)).not.toBe(compare(revised));
+  expect(compare(original)).toContain(JSON.stringify({ path, above: 0 }));
 });
