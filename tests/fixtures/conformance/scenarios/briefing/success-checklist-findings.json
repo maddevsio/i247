@@ -15,7 +15,7 @@
     "checklist.md"
   ],
   "files": {
-    "$fixture": "5176a6c06d7904be"
+    "$fixture": "add3c54fd134c8b0"
   },
   "expected": {
     "exit": 0,
