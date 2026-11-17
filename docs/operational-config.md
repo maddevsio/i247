@@ -105,15 +105,11 @@ are never automatically resurrected.
 
 ## Existing installations
 
-Legacy operational overlays remain a compatibility input until explicit migration.
-`config set/unset` refuses them so a new desired value cannot be silently shadowed.
-Migration previews inventory existing values, bindings and application receipts.
-`state migrate --key preserve-pins` retains deliberate configuration pins;
-`--key adopt-runtime-bindings` explicitly registers the exact IDs and verifies
-readback before removing pins from desired YAML. Other installations must choose
-rather than assume that old IDs were accidental. Obsolete binding-variable removal
-requires the separate explicit `--value remove-legacy-bindings` choice and verified
-readback. Keep the original configuration snapshot until cutover is accepted.
+Supported installations use a single-project configuration with desired values in
+YAML and runtime observations in managed state. Preserve original configuration,
+application receipts and historical source snapshots outside versioned docs after
+verified cutover. Use the guarded restore or observed-record import paths above
+for recovery.
 
 A runtime binding records source/time and remains a routing observation. Deliberate
 config pins take precedence, and mismatch/provenance are visible. Missing or stale
