@@ -11,7 +11,7 @@ export function queryLocalFindings(findings: LocalFinding[], observations: Local
   const selected = findings.filter(record =>
     (query.status === undefined || record.status === query.status) &&
     (query.class === undefined || record.class === query.class) &&
-    (query.source === undefined || record.sources.some(source => source.reference.includes(query.source!))) &&
+    (query.source === undefined || record.sources.some(source => source.reference.includes(query.source!)) || record.history.some(event => event.source.includes(query.source!))) &&
     (query.minAgeMs === undefined || now - Date.parse(record.createdAt) >= query.minAgeMs));
   const items = (query.entity === 'observation' ? [] : selected).map(record => ({
     ...record,
