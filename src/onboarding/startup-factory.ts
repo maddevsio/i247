@@ -25,9 +25,9 @@ export function startupFactory(config: FactoryConfig, selector: string): Startup
   const repo = project.githubReadiness!.repository;
   if (!mergedBootstrap(repo, project.root)) return step('bootstrap', 'Root config, Makefile and task template have not all been observed on the default branch. Prepare the CI identity contract, product context, quality gate and labels per docs/onboarding.md in a bootstrap PR. A human OWNER must merge it once; start never merges.', `gh pr list --repo ${quote(repo)} --state open`);
   const role = config.topology.coordinator;
-  const state = coreStore(config).read();
-  if (state?.lifecycle !== 'initialized') return step('state', 'Managed installation state is missing/uninitialized; local-only handovers, STOP and obligations remain unknown. Restore/import or explicitly initialize before continuing.', `i247 state status ${selector}`);
-  if (state.recovery.hold) return step('owner-resume', 'Initialization/recovery remains on hold until an explicit OWNER instruction is recorded; no process/session restart is inferred.', `i247 state status ${selector}`);
+  const admission = startupAdmission(config, selector);
+  if (typeof admission !== 'string') return admission;
+  if (config.topology.roles) return graphStartup(config, selector, admission);
   const thread = resolveBinding(project, role).threadId;
   const command = cliCommand(project.scheduling?.command ?? ['t3']);
   if (!thread) return coordinatorStep(role, selector, command, project.root);
@@ -35,6 +35,50 @@ export function startupFactory(config: FactoryConfig, selector: string): Startup
   if (!observed || !startedThread(observed, thread)) return step('coordinator-launch', 'Configured coordinator thread could not be read; verify its actual T3 identity.', `${command.map(quote).join(' ')} thread show ${quote(thread)} --json`);
   if (!Object.keys(project.scheduling?.schedules ?? {}).length) return step('scheduling', 'No sensor schedule exists; configure scheduling.schedules before starting the foreground scheduler.', 'i247 config reference');
   return schedulerStep(project, selector);
+}
+
+function startupAdmission(config: FactoryConfig, selector: string): string | StartupStep {
+  const state = coreStore(config).read();
+  if (state?.lifecycle !== 'initialized') return step('state', 'Managed installation state is missing/uninitialized; local-only handovers, STOP and obligations remain unknown. Restore/import or explicitly initialize before continuing.', `i247 state status ${selector}`);
+  if (state.recovery.hold || state.stop?.active) return step('owner-resume', 'Initialization/recovery or STOP remains on hold until an explicit OWNER instruction is recorded; no process/session restart is inferred.', `i247 state status ${selector}`);
+  return state.installation.id;
+}
+
+/** Plan only: host receipts and binding writes belong to their existing boundaries. */
+function graphStartup(config: FactoryConfig, selector: string, installation: string): StartupStep {
+  const roles = config.topology.roles!;
+  const entrypoint = config.topology.entrypoint!;
+  const ordered = [entrypoint, ...Object.keys(roles).filter(id => id !== entrypoint && roles[id].placement === 'standalone')];
+  const command = cliCommand(config.scheduling?.command ?? ['t3']);
+  for (const role of ordered) {
+    const binding = resolveBinding(config, role);
+    if (binding.mismatch || binding.registered?.status === 'stale') return step('binding-correction',
+      `Binding for ${role} is stale or disagrees with its explicit pin; preserve active work and reconcile the observed session before continuing.`, `i247 state status ${selector}`);
+    if (!binding.threadId) return standaloneStep(config, role, selector, installation);
+    const raw = probe(command[0], [...command.slice(1), 'thread', 'show', binding.threadId, '--json', '--messages', '1'], config.root);
+    const observed = observeThread(raw, binding.threadId);
+    if (!observed) return step('thread-observation', `Recorded standalone ${role} is unreadable or its host state is unknown; no replacement is requested.`, `${command.map(quote).join(' ')} thread show ${quote(binding.threadId)} --json`);
+    if (observed.archived) return step('archived-session', `Recorded standalone ${role} is archived; preserve it until an explicit OWNER transition.`, `i247 state status ${selector}`);
+  }
+  if (!Object.keys(config.scheduling?.schedules ?? {}).length) return step('scheduling', 'Required standalone sessions are readable, including idle sessions. No sensor schedule exists; configure scheduling.schedules. Delegates are requested only for assigned work.', 'i247 config reference');
+  return schedulerStep(config, selector);
+}
+
+function standaloneStep(config: FactoryConfig, role: string, selector: string, installation: string): StartupStep {
+  const profile = config.profiles[config.roles[role].profile];
+  return {
+    ...step('standalone-launch', `No binding for standalone ${role}. Ask the host for t3_thread_launch with the exact configured profile; if unavailable, report that missing capability. Reuse the request ID after an uncertain reply; record the actual thread only after a host receipt.`, 'Host: t3_thread_launch, then observe its receipt and register the actual thread with state bind'),
+    hostAction: { tool: 't3_thread_launch', role, profile: { ...profile }, clientRequestId: `startup:${installation}:${role}`, bindingKey: role, root: config.root },
+    prompt: `Act as ${role}. Run i247 briefing ${selector} --role ${quote(role)} and follow its context. Use your actual T3 thread identity. The configured cold-start entrypoint is ${config.topology.entrypoint}. Reconcile required standalone roles through i247 start ${selector}. Parent placement grants no authority; preserve configured permissions and independent review. Delegate specialists only for assigned work using their configured parents/profiles. Never start all workers at boot. Register an observed actual thread only after a host receipt with i247 state bind ${selector} --key ${quote(role)} --value <actual-thread-id> --text <host-receipt-source>. T3 owns execution; do not infer a launch from this plan.`,
+  };
+}
+
+function observeThread(raw: string | undefined, thread: string) {
+  if (!raw) return undefined;
+  try {
+    const result = z.object({ thread: z.object({ threadId: z.literal(thread), runCount: z.number().int().nonnegative(), archived: z.boolean() }) }).safeParse(JSON.parse(raw));
+    return result.success ? result.data.thread : undefined;
+  } catch { return undefined; }
 }
 
 function schedulerStep(project: Project, selector: string): StartupStep {

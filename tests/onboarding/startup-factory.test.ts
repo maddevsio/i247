@@ -9,9 +9,28 @@ import { startupFixture, withStartupFixture } from '../fixtures/onboarding/start
 import { probe } from '../../src/onboarding/process.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
+import { parseConfig } from '../../src/config/config.js';
 vi.mock('../../src/onboarding/process.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/onboarding/process.js')>(), probe: vi.fn() }));
 vi.mock('../../src/native/native-catalog.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/native/native-catalog.js')>(), nativeCatalog: vi.fn(() => ({ field: { id: 'p', options: [] }, types: [] })), nativeOption: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
+function graph(fixture: ReturnType<typeof startupFixture>, entrypoint = 'observer') {
+  const role = fixture.config.roles.dispatcher;
+  fixture.config = parseConfig({ ...fixture.config,
+    roles: { observer: { ...role, permissions: [] }, planner: role, builder: { ...role, permissions: ['work.submit'] }, reviewer: { ...role, permissions: ['review.record'] } },
+    topology: { roles: {
+      observer: { placement: 'standalone', entrypoint: entrypoint === 'observer' },
+      planner: { placement: 'standalone', coordinating: true, entrypoint: entrypoint === 'planner' },
+      builder: { placement: 'delegate', parent: 'planner' }, reviewer: { placement: 'delegate', parent: 'planner' },
+    } },
+  });
+}
+
+function observeGraph() {
+  ready();
+  const original = vi.mocked(probe).getMockImplementation()!;
+  vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[0] === 'thread'
+    ? JSON.stringify({ thread: { threadId: args[2], runCount: 0, archived: false } }) : original(cmd, args, cwd));
+}
 function ready() {
   vi.mocked(probe).mockImplementation((cmd, args) => cmd === 'node' ? 'v24.0.0' : args.includes('defaultBranchRef') ? JSON.stringify({ defaultBranchRef: { name: 'main' } }) : args[0] === '--host' ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1 } }) : 'available');
 }
@@ -94,5 +113,101 @@ it('uses registered coordinator routing with the default command and reports abs
     vi.mocked(probe).mockImplementation((command, args, cwd) => args[0] === 'thread'
       ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1 } }) : original(command, args, cwd));
     expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'scheduling', next: 'i247 config reference' });
+  });
+});
+
+it.each(['observer', 'planner'])('plans the configured %s entrypoint with exact profile and stable host request, without state writes', entrypoint => {
+  ready();
+  withStartupFixture(fixture => {
+    graph(fixture, entrypoint);
+    const before = coreStore(fixture.config).read();
+    const result = startupFactory(fixture.config, 'selector');
+    expect(result).toMatchObject({ step: 'standalone-launch', hostAction: {
+      tool: 't3_thread_launch', role: entrypoint, bindingKey: entrypoint, root: fixture.root,
+      profile: fixture.config.profiles.worker,
+    } });
+    expect(result.prompt).toContain('Delegate specialists only for assigned work');
+    expect(result.prompt).toContain('after a host receipt');
+    expect(startupFactory(fixture.config, 'selector')).toEqual(result);
+    expect(coreStore(fixture.config).read()).toEqual(before);
+  });
+});
+
+it('reuses idle standalone sessions, requests the next standalone and never launches delegates at boot', () => {
+  observeGraph();
+  withStartupFixture(fixture => {
+    graph(fixture);
+    registerBinding(fixture.config, 'observer', 'observer-thread', 'Host receipt');
+    expect(startupFactory(fixture.config, 'selector').hostAction?.role).toBe('planner');
+    registerBinding(fixture.config, 'planner', 'planner-thread', 'Host receipt');
+    const before = coreStore(fixture.config).read();
+    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'scheduling', checked: expect.stringContaining('idle sessions') });
+    expect(startupFactory(fixture.config, 'selector')).not.toHaveProperty('hostAction');
+    expect(coreStore(fixture.config).read()).toEqual(before);
+    expect(vi.mocked(probe).mock.calls.filter(([, args]) => args[0] === 'thread').map(([, args]) => args[2])).toEqual([
+      'observer-thread', 'observer-thread', 'planner-thread', 'observer-thread', 'planner-thread',
+    ]);
+  });
+});
+
+it.each([undefined, 'invalid', '{}', JSON.stringify({ thread: { threadId: 'observed-thread', runCount: 0 } }), JSON.stringify({ thread: { threadId: 'other', runCount: 1, archived: false } })])('preserves unreadable or unknown recorded sessions (%s)', response => {
+  ready();
+  withStartupFixture(fixture => {
+    graph(fixture);
+    registerBinding(fixture.config, 'observer', 'observed-thread', 'Host receipt');
+    const original = vi.mocked(probe).getMockImplementation()!;
+    vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[0] === 'thread' ? response : original(cmd, args, cwd));
+    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'thread-observation', next: expect.stringContaining("thread show 'observed-thread'") });
+    expect(startupFactory(fixture.config, 'selector')).not.toHaveProperty('hostAction');
+  });
+});
+
+it('does not revive archived sessions or silently replace stale/pinned bindings', () => {
+  ready();
+  withStartupFixture(fixture => {
+    graph(fixture);
+    registerBinding(fixture.config, 'observer', 'observed-thread', 'Host receipt');
+    const original = vi.mocked(probe).getMockImplementation()!;
+    vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[0] === 'thread'
+      ? JSON.stringify({ thread: { threadId: 'observed-thread', runCount: 2, archived: true } }) : original(cmd, args, cwd));
+    expect(startupFactory(fixture.config, 'selector').step).toBe('archived-session');
+    coreStore(fixture.config).update((state, save) => { state!.bindings.observer.status = 'stale'; save(state!); });
+    expect(startupFactory(fixture.config, 'selector').step).toBe('binding-correction');
+    coreStore(fixture.config).update((state, save) => { state!.bindings.observer.status = 'registered'; save(state!); });
+    fixture.config.scheduling = { command: ['t3'], alias: 'target', threads: { observer: 'pinned-thread' }, schedules: {} };
+    expect(startupFactory(fixture.config, 'selector').step).toBe('binding-correction');
+  });
+});
+
+it('preserves initialized-state admission, recovery hold and explicit STOP before graph launch planning', () => {
+  ready();
+  const fixture = startupFixture(false);
+  try {
+    graph(fixture);
+    expect(startupFactory(fixture.config, 'selector').step).toBe('state');
+    coreStore(fixture.config).initialize();
+    expect(startupFactory(fixture.config, 'selector').step).toBe('owner-resume');
+    coreStore(fixture.config).update((state, save) => { state!.recovery.hold = false; state!.stop = { active: true, source: 'OWNER STOP' }; save(state!); });
+    const before = coreStore(fixture.config).read();
+    expect(startupFactory(fixture.config, 'selector').step).toBe('owner-resume');
+    expect(coreStore(fixture.config).read()).toEqual(before);
+  } finally { fixture.remove(); }
+});
+
+it('continues from the canonical standalone graph to existing scheduler receipts', () => {
+  observeGraph();
+  withStartupFixture(fixture => {
+    graph(fixture);
+    registerBinding(fixture.config, 'observer', 'observer-thread', 'Host receipt');
+    registerBinding(fixture.config, 'planner', 'planner-thread', 'Host receipt');
+    fixture.config.scheduling = { command: ['t3'], alias: 'target', threads: {}, schedules: {
+      flow: { intervalSeconds: 300, sensors: ['flow'], audience: ['planner'], condition: 'threshold' },
+    } };
+    expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
+    files.mkdirSync(join(fixture.root, '.state'));
+    files.writeFileSync(join(fixture.root, '.state/schedule.json'), JSON.stringify({
+      [JSON.stringify(['flow', 'planner', 'planner-thread'])]: { at: Date.now(), failed: false },
+    }));
+    expect(startupFactory(fixture.config, 'selector').step).toBe('done');
   });
 });
