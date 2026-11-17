@@ -88,7 +88,7 @@ it('stop advises assignments and rework after ownership validation; spendCredits
   await withThrottle(config, 'example', () => { expect(applyOwnership(config, actors.coordinator, rework, state, settings, new Date(throttleNow).toISOString())).toBe(true); });
   config.capacity.throttle!.providers.codex!.spendCredits = true;
   await withThrottle(config, 'example', () => { expect(assign()).toBe(true); });
-  expect(() => applyOwnership(config, actors.implementer, rework, state, settings, new Date(throttleNow).toISOString())).toThrow('Only configured coordinator');
+  expect(() => applyOwnership(config, actors.implementer, rework, state, settings, new Date(throttleNow).toISOString())).toThrow('Forbidden: task.assign');
 });
 
 it('refuses incomplete observations without persisting an assignment slot', async () => {

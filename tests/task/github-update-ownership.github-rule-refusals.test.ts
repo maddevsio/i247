@@ -29,15 +29,17 @@ it('refuses each ownership rule with recovery guidance', () => {
   const independent = { ...base('independent', 'assign-decision'), ...target, purpose: 'review', targetRole: 'reviewer' } as Extract<Update, { action: 'assign-decision' }>;
   const apply = (input: Update, snapshot = structuredClone(state), actor = actors.coordinator) =>
     () => ownership.applyOwnership(config, actor, input, snapshot, settings(), bodyTime);
-  refusal(apply(release, undefined, actors.implementer), 'Only coordinator may release');
+  expect(apply(release, undefined, actors.implementer)).toThrow(VerbRefusal);
+  expect(apply(release, undefined, actors.implementer)).toThrow('Forbidden: task.release');
   refusal(apply({ ...release, assignmentId: 'foreign' }), 'Current primary assignment');
   const assigned = { ...state.assignment!, id: 'decision', role: 'reviewer', active: false };
   refusal(apply({ ...release, assignmentId: 'decision' }, { ...state, decisionAssignments: [assigned] }), 'Current decision assignment');
-  refusal(apply(assign), 'Only coordinator may assign');
+  refusal(apply(assign), 'no duplicate ownership');
   const inactive = { ...state, assignment: { ...state.assignment!, active: false } };
   refusal(apply({ ...assign, scope: ['FOREIGN'] }, structuredClone(inactive)), 'outside configured');
   refusal(apply({ ...assign, targetId: state.assignment!.id }, structuredClone(inactive)), 'ID already used');
-  refusal(apply(rework, undefined, actors.implementer), 'Only configured coordinator');
+  expect(apply(rework, undefined, actors.implementer)).toThrow(VerbRefusal);
+  expect(apply(rework, undefined, actors.implementer)).toThrow('Forbidden: task.assign');
   refusal(apply(rework, structuredClone(inactive)), 'Active primary');
   refusal(apply(rework), 'Stale work cycle');
   refusal(apply({ ...independent, targetSession: state.assignment!.sessionId }), 'non-independent');
