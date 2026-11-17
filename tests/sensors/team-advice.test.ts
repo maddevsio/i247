@@ -243,7 +243,13 @@ it('preserves subject routing and source time when reusing one cycle across audi
   const input = setup();
   configure(input);
   const report = await sense(input.config, input.config.id, 'board');
-  const subjects = ['dispatcher', 'planner'].map(recipientRole => ({ worker: true, actionable: true, recipientRole, brief: recipientRole }));
+  input.config.sensors!['thread-observation'] = sensorConfigSchema.parse({ audience: ['dispatcher', 'planner'],
+    thresholds: [{ path: 'subjects.0.observation.queue.runtime.pendingRuntimeRequests', above: 0 }] });
+  const subjects = ['dispatcher', 'planner'].map(recipientRole => {
+    const raw = snapshot();
+    raw.runtime!.thread.pendingRequestCount = recipientRole === 'dispatcher' ? 1 : 0;
+    return { worker: true, actionable: true, recipientRole, brief: recipientRole, observation: projectThreadObservation(raw) };
+  });
   const thread = { ...report.sensors[0], id: 'thread-observation', audience: ['dispatcher', 'planner'], data: { subjects, brief: 'both' } };
   report.sensors.push(thread);
   const calls = [...boardState.calls];
@@ -252,6 +258,8 @@ it('preserves subject routing and source time when reusing one cycle across audi
   const second = await sense(input.config, input.config.id, undefined, 'planner', cycle);
   expect(first.sensors[1].data).toMatchObject({ subjects: [subjects[0]], brief: 'dispatcher' });
   expect(second.sensors[1].data).toMatchObject({ subjects: [subjects[1]], brief: 'planner' });
+  expect(first.sensors[1].actNow).toBe(true);
+  expect(second.sensors[1].actNow).toBeNull();
   expect(report.sensors[1].data).toMatchObject({ subjects, brief: 'both' });
   expect(first.observedAt).toBe(report.observedAt);
   expect((await sense(input.config, input.config.id, undefined, undefined, cycle)).sensors).toBe(report.sensors);

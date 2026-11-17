@@ -68,8 +68,12 @@ function forAudience(config: FactoryConfig, report: AcquiredReport, role?: strin
   if (!role && !selected) return report;
   const sensors = report.sensors.filter(sensor => (!selected || sensor.id === selected) && (!role || !sensor.audience.length || sensor.audience.includes(role))
     && (sensor.id !== 'thread-observation' || !role || observationAudience(config, sensor.audience).includes(role)))
-    .map(sensor => sensor.id === 'thread-observation' && sensor.status === 'observed' && role
-      ? { ...sensor, data: commandOutput.parse(threadObservationForAudience(sensor.data, role)) } : sensor);
+    .map(sensor => {
+      if (sensor.id !== 'thread-observation' || sensor.status !== 'observed' || !role) return sensor;
+      const data = commandOutput.parse(threadObservationForAudience(sensor.data, role));
+      const thresholds = crossedThresholds(data, config.sensors?.[sensor.id]?.thresholds ?? []);
+      return { ...sensor, data, thresholds, actNow: thresholds.length ? true : null };
+    });
   return { ...report, sensors };
 }
 

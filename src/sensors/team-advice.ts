@@ -114,3 +114,12 @@ export function evaluateTeamAdvice(input: Input) {
   result.advice = opportunityAdvice(input, assigned);
   return result;
 }
+
+/** One common brief for status and digest consumers; source timestamps remain on their observations. */
+export function teamAdviceBrief(team: ReturnType<typeof evaluateTeamAdvice> | undefined) {
+  if (!team) return '';
+  const clean = (value: string) => value.replace(/[\r\n\t]/g, ' ');
+  return [`Team: productive=${team.productive ?? 'unknown'} waiting=${team.waiting ?? 'unknown'} unknown=${team.unknown ?? 'unknown'} desired=${team.desiredProductive} hard-limit=${team.hardLimit ?? 'unknown'}`,
+    ...team.workers.map(worker => `${clean(worker.owner)} · ${clean(worker.role)} · #${worker.issue}: ${worker.state}`),
+    ...team.advice.map(item => `${clean(item.role)}: ${clean(item.message)}`)].join('\n') + '\n';
+}
