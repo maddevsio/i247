@@ -37,6 +37,10 @@ function currentExecution(task: Task | undefined) {
     ? execution : null;
 }
 
+function productiveCheckpoint(execution: ReturnType<typeof currentExecution>, input: Input) {
+  return execution && fresh(execution.progressedAt, input) && execution.progress && !execution.wait;
+}
+
 function workerState(task: Task | undefined, thread: Runtime | undefined, input: Input) {
   const runtime = thread?.queue.runtime;
   if (!task?.requirementsCurrent || !runtime || !fresh(runtime.observedAt, input)) return 'unknown';
@@ -46,7 +50,7 @@ function workerState(task: Task | undefined, thread: Runtime | undefined, input:
   if (['thread-wait', 'background-wait', 'awaiting-input'].includes(runtime.execution)) return 'wait';
   // Unclassified runtime requests do not prove that this worker is blocked.
   // Active-run and assignment alone prove no productive work. A current substantive owner checkpoint is also required.
-  return runtime.execution === 'active-run' && fresh(execution?.progressedAt, input) && execution?.progress && !execution.wait
+  return runtime.execution === 'active-run' && productiveCheckpoint(execution, input)
     ? 'productive' : 'unknown';
 }
 

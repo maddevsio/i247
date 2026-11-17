@@ -40,6 +40,10 @@ function crossedThresholds(data: unknown, thresholds: SensorConfig['thresholds']
   });
 }
 
+function observationFailure(error: unknown) {
+  return error instanceof Error && 'killed' in error && error.killed ? 'pending/slow' : 'unavailable';
+}
+
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */
 async function observeSense(config: FactoryConfig, project: string, sensor?: string, role?: string, shared = false) {
   const configured = config.sensors ?? {};
@@ -55,7 +59,7 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
       data = schema.parse(!sensor ? await sensorProcess(config, project, id) : settings.command ? commandData(settings.command, config.root) : await builtin!.read(config, project));
     } catch (error) {
       if (sensor) throw error;
-      return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, status: error instanceof Error && 'killed' in error && error.killed ? 'pending/slow' : 'unavailable', actNow: null, thresholds: [] };
+      return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, status: observationFailure(error), actNow: null, thresholds: [] };
     }
     if (id === 'thread-observation' && !shared) data = commandOutput.parse(threadObservationForAudience(data, role));
     const thresholds = crossedThresholds(data, settings.thresholds);
