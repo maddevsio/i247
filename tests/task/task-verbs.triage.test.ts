@@ -74,13 +74,13 @@ it('projects exactly one status signal without adding transport reads and suppre
   const quiet = projectTaskStatus(settings, 8, now);
   const count = verbState.f.calls.length - before;
   const second = verbState.f.calls.length;
-  const sinking = projectTaskStatus(settings, 8, now + 6 * 3600000);
+  const stalled = projectTaskStatus(settings, 8, now + 6 * 3600000);
   expect(verbState.f.calls.length - second).toBe(count);
   expect(renderTask(quiet, { project: 'example', config: 'fixture' })).not.toContain('⚠ stalled');
-  expect(renderTask(sinking, { project: 'example', config: 'fixture' }).match(/⚠ stalled/g)).toHaveLength(1);
-  expect(taskStatusMarkdown(sinking).split('<details>')[0].match(/⚠ stalled/g)).toHaveLength(1);
+  expect(renderTask(stalled, { project: 'example', config: 'fixture' }).match(/⚠ stalled/g)).toHaveLength(1);
+  expect(taskStatusMarkdown(stalled).split('<details>')[0].match(/⚠ stalled/g)).toHaveLength(1);
   verbState.f.issues.get(8)!.state = 'closed';
-  expect(projectTaskStatus(settings, 8, now + 7 * 3600000).sinking).toBeNull();
+  expect(projectTaskStatus(settings, 8, now + 7 * 3600000).stalled).toBeNull();
 });
 
 it('records triage through renamed authority and refuses revoked capability before writes', () => {

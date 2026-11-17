@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { stalledAdvice, stalledAdviceSchema } from '../../src/task/stalled-advice.js';
+import { stalledAdvice } from '../../src/task/stalled-advice.js';
+import { stalledAdviceSchema } from '../../src/config/config.js';
 
 const limits = { ownReturns: 3, externalReturns: 3, afterHours: 6 };
 const counts = { ownReturns: 0, externalReturns: 0, ageHours: 6 };
