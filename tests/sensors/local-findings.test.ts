@@ -109,3 +109,28 @@ it('signals observed state-health violations while preserving unknown entity cou
   expect(renderSense(report)).toContain('counts unknown; health invalid');
   expect(renderSense(report)).toContain('act-now=yes');
 });
+
+it('collects and renders both real sensor cases together without a thread-runtime fallback or authority mutation', async () => {
+  const { sense, renderSense } = await import('../../src/sensors/sense.js');
+  const { compactDigest } = await import('../../src/notifications/compact-digest.js');
+  const { sensorConfigSchema } = await import('../../src/config/sensor-config.js');
+  const s = initializedInstallation(), before = s.store.read();
+  delete s.config.scheduling;
+  const audience = [s.config.topology.entrypoint];
+  s.config.sensors = {
+    'local-findings': sensorConfigSchema.parse({ audience }),
+    'thread-observation': sensorConfigSchema.parse({ audience }),
+  };
+  const local = await sense(s.config, s.config.id, 'local-findings', audience[0]);
+  const threads = await sense(s.config, s.config.id, 'thread-observation', audience[0]);
+  const report = { ...local, sensors: [...local.sensors, ...threads.sensors] };
+  expect(report.sensors.map(sensor => sensor.id)).toEqual(['local-findings', 'thread-observation']);
+  expect(report.sensors.every(sensor => sensor.status === 'observed')).toBe(true);
+  const text = renderSense(report), digest = compactDigest(report);
+  for (const rendered of [text, digest]) {
+    expect(rendered).toContain('local-findings: observed; unresolved=0 repeated=0 stale=0');
+    expect(rendered).toContain('thread-observation:');
+    expect(rendered).toContain('unknown');
+  }
+  expect(s.store.read()).toEqual(before);
+});
