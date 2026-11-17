@@ -26,7 +26,7 @@ export function registerBinding(config: FactoryConfig, key: string, threadId: st
   const store = coreStore(config);
   return store.update((state, save) => {
     if (!state) throw new VerbRefusal('State uninitialized; initialize/import explicitly before registering bindings');
-    const configured = Object.hasOwn(config.topology.roles, key) ? config.topology.roles[key] : undefined;
+    const configured = Object.hasOwn(config.topology.actors, key) ? config.topology.actors[key] : undefined;
     if (configured?.placement === 'delegate') throw new VerbRefusal('Delegate bindings require a task-scoped instance key and actual parent/thread/task receipt; never bind a global worker role ID');
     const metadata = placement ?? (configured ? { kind: 'standalone' as const, role: key } : undefined);
     if (metadata) {
@@ -47,7 +47,7 @@ export function sessionBindingKey(role: string, thread: string, task: string) {
 
 /** New starts require host receipts; existing writes validate observed placement without making routing an authority gate. */
 export function requireSessionPlacement(config: FactoryConfig, actor: Actor, task?: string, requireReceipt = true) {
-  const expected = Object.hasOwn(config.topology.roles, actor.role) ? config.topology.roles[actor.role] : undefined;
+  const expected = Object.hasOwn(config.topology.actors, actor.role) ? config.topology.actors[actor.role] : undefined;
   if (!expected) return;
   const bindings = coreStore(config).read()?.bindings ?? {};
   const key = placementKey(expected.placement, actor, task, requireReceipt);
@@ -82,7 +82,7 @@ function requireDelegateReceipt(record: CoreState['bindings'][string] | undefine
 }
 
 function validatePlacement(config: FactoryConfig, placement: BindingPlacement, bindings: CoreState['bindings']) {
-  const expected = Object.hasOwn(config.topology.roles, placement.role) ? config.topology.roles[placement.role] : undefined;
+  const expected = Object.hasOwn(config.topology.actors, placement.role) ? config.topology.actors[placement.role] : undefined;
   if (!expected || expected.placement !== placement.kind) throw new VerbRefusal(`Placement for ${placement.role} conflicts with the configured graph; reconcile this session explicitly, preserving active work`);
   if (placement.kind !== 'delegate') return;
   if (expected.parent !== placement.parentRole) throw new VerbRefusal(`Parent for ${placement.role} must be ${expected.parent}; reconcile the actual host parent before continuing`);

@@ -112,7 +112,7 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
     }
   }
   renamed.roles.supervisor = { profile: original.roles.supervisor.profile, permissions: ['github.update'] };
-  renamed.topology.roles = { ...renamed.topology.roles, supervisor: { placement: 'standalone' } };
+  renamed.topology.actors = { ...renamed.topology.actors, supervisor: { placement: 'standalone' } };
   const unprivileged = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
   expect(unprivileged.supervision).toBeNull();
   expect(unprivileged.taskCreation).toBeNull();

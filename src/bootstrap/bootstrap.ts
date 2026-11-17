@@ -24,7 +24,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     profile: { id: role.profile, ...config.profiles[role.profile] },
     executionTopology: {
       entrypoint: config.topology.entrypoint, coordinator: config.topology.coordinator,
-      roles: config.topology.roles, current: config.topology.roles[roleId],
+      actors: config.topology.actors, current: config.topology.actors[roleId],
     },
     launch: launchProfiles(config, roleId),
   }, null, 2) + '\n';
@@ -32,7 +32,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
 
 /** Placement describes eligible host requests, never permission or task admission. */
 function launchProfiles(config: FactoryConfig, roleId: string) {
-  const graph = config.topology.roles;
+  const graph = config.topology.actors;
   return Object.entries(config.roles).filter(([id]) => graph[id].placement === 'delegate'
     ? graph[id].parent === roleId : roleId === config.topology.entrypoint && id !== roleId)
     .map(([id, settings]) => ({ role: id, profile: settings.profile, ...config.profiles[settings.profile],

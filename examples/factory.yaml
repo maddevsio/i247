@@ -110,13 +110,11 @@ roles:
       - acceptance.record
 # Coordinating role; specialists stay independent.
 topology:
-  roles:
+  actors:
     supervisor:
       placement: standalone
-      entrypoint: true
     coordinator:
       placement: standalone
-      coordinating: true
     implementer:
       placement: delegate
       parent: coordinator
@@ -126,6 +124,8 @@ topology:
     acceptor:
       placement: delegate
       parent: coordinator
+  coordinator: coordinator
+  entrypoint: supervisor
 # Timing, label and input defaults; structural policy stays reviewed.
 policy:
   ciWaitInitialMs: 15000
