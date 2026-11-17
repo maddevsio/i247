@@ -69,3 +69,23 @@ it('routes read and record for every configured role with trusted startup identi
     expect(() => runCli(['handover', ...args, '--inventory'], write)).toThrow('GitHub readiness');
   } finally { temp.remove(); }
 });
+
+it('reads bounded local checkpoints with provenance and preserves STOP, pending and binding authority', async () => {
+  const { initializedInstallation } = await import('../fixtures/configuration/state-installation.js');
+  const { localHandovers } = await import('../../src/state/local-handovers.js');
+  const s = initializedInstallation();
+  s.config.state.maxHandovers = 1;
+  s.store.update((state, save) => {
+    state!.stop = { active: true, source: 'OWNER STOP' };
+    state!.pending = [{ id: 'obligation', source: 'owner', obligation: 'Read back before cutover' }];
+    state!.bindings.coordinator = { threadId: 'current', source: 'observed', observedAt: '2026-11-17T00:00:00.000Z', status: 'registered' };
+    save(state!);
+  });
+  const before = s.store.read(), driver = localHandovers(s.config);
+  const record = { role: 'coordinator', session: 'old', text: 'Current STOP and pending work; context only', recordedAt: '2026-11-17T00:00:00.000Z' };
+  driver.append(record);
+  driver.append({ ...record, text: 'older stale text', recordedAt: '2026-11-16T00:00:00.000Z' });
+  expect(driver.read()).toMatchObject([{ ...record, source: 'handover record:old' }]);
+  expect(() => driver.append({ ...record, session: 'another' })).toThrow('Handover bound');
+  expect(s.store.read()).toMatchObject({ stop: before!.stop, pending: before!.pending, bindings: before!.bindings });
+});

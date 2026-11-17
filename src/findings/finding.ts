@@ -1,70 +1,63 @@
-import * as findingRows from './finding-rows.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
-import { issueWriter } from './finding-authority.js';
 import { readFileSync } from 'node:fs';
-import { z } from 'zod';
-import { githubExec } from '../github/github-process.js';
-import * as githubApi from '../pr/pr-observation.js';
-import { references } from '../task/task-template.js';
-import * as findingTemplate from './finding-template.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { requireReleasedWriter } from '../task/writer-release.js';
+import { localFindingActor } from './finding-authority.js';
+import { changeLocalFinding, localInventory } from './local-service.js';
+import { localFindingFields } from './local-input.js';
 
-export function runFinding(values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void): void {
+type Values = Record<string, string | boolean | undefined>;
+const allowed = ['config', 'project', 'role', 'session', 'operation', 'entity', 'id', 'class', 'title', 'problem', 'input-file', 'text',
+  'status', 'fixed-by', 'source', 'min-age-hours', 'stale-hours', 'recent-hours', 'observed-at', 'classification', 'finding-ids', 'next-verification', 'format', 'quiet'];
+
+function validate(values: Values, positionals: string[]) {
+  if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) ||
+      ['config', 'project', 'role', 'session'].some(key => !values[key])) throw new VerbRefusal('finding requires config, project and trusted role/session; use finding --help');
+  for (const [name, schema] of Object.entries(localFindingFields)) schema.parse(values[name]);
+  if (values.text !== undefined && values['input-file'] !== undefined) throw new VerbRefusal('Supply either --text or --input-file');
+  const operation = String(values.operation ?? 'create');
+  const writing = !['list', 'show'].includes(operation);
+  if (writing && values.entity === 'observation' && operation !== 'observe') throw new VerbRefusal('Use observe to record an observation');
+  if (values.class !== undefined && !String(values.class).trim()) throw new VerbRefusal('Finding class must be nonempty');
+  return { operation, writing };
+}
+
+function findingEvidence(values: Values) {
+  const evidence = String(values.text ?? (values['input-file'] === undefined ? '' : readFileSync(String(values['input-file']), 'utf8'))).trim();
+  if (!evidence) throw new VerbRefusal('Finding write requires evidence; supply --text or --input-file');
+  return evidence;
+}
+
+function renderInventory(result: ReturnType<typeof localInventory>) {
+  if (result.status === 'unknown') return `findings: unknown · ${result.reason}\n`;
+  const counts = result.counts!;
+  return [`findings: ${counts.total}; unresolved: ${counts.unresolved}; repeated: ${counts.repeated}; stale: ${counts.stale}`,
+    `observations: ${result.observations.length}; recent: ${counts.recentObservations}; unknown time: ${counts.unknownObservationTimes}`,
+    ...result.items.map(item => `${item.id} ${item.status} · ${item.class} · ${item.title} · occurrences: ${item.occurrences}${item.stale ? ' · stale' : ''}`),
+    ...result.observations.map(item => `${item.id} ${item.classification} · ${item.observedAt ?? 'time unknown'} · ${item.text}`), ''].join('\n');
+}
+
+/** All recurring registry operations use local canonical entities; GitHub references remain provenance. */
+export function runFinding(values: Values, positionals: string[], write: (text: string) => void) {
   try {
-    const { readiness, kind, requestedRow, status, title, canonicalTitle, problem, text, fixes } = findingInput(values, positionals);
-    const repository = readiness.repository;
-    const base = `repos/${repository}/issues`;
-    for (const number of fixes) {
-      z.object({ number: z.literal(number), pull_request: z.never().optional() }).parse(githubApi.github(`${base}/${number}`));
-    }
-    const candidates = githubApi.githubPages(`${base}?state=all&labels=finding`, z.object({ number: z.number().int().positive(), title: z.string(), body: z.string(), pull_request: z.unknown().optional() }))
-      .filter(issue => !issue.pull_request && (issue.title === title || issue.title === canonicalTitle) && findingTemplate.findingHeader(issue.body, issue.title).class === kind);
-    if (candidates.length > 1) throw new Error('Multiple matching findings; reconcile before publishing');
-    const existing = candidates[0];
-    githubApi.verifyBodyWriter(githubApi.readinessForIssue(readiness, 1));
-    const publish = (method: 'POST' | 'PATCH', endpoint: string, payload: unknown) => JSON.parse(githubExec('gh', ['api', endpoint, '--method', method, '--input', '-'], { encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, stdio: ['pipe', 'pipe', 'pipe'], input: JSON.stringify(payload) })) as { number: number; html_url: string };
-    let receipt;
-    if (existing) {
-      const now = new Date().toISOString();
-      const body = findingRows.updateFindingRow(existing.body, requestedRow, status, problem, text, fixes.map(number => `#${number}`), now);
-      const state = findingRows.findingRows(body).every(row => row.state === 'closed') ? 'closed' : 'open';
-      const endpoint = `${base}/${existing.number}`;
-      if (z.object({ body: z.string() }).parse(githubApi.github(endpoint)).body !== existing.body) throw new Error('Finding changed before publication');
-      publish('PATCH', endpoint, {body, state});
-      const readback = z.object({ body: z.string(), state: z.enum(['open', 'closed']) }).parse(githubApi.github(endpoint));
-      if (readback.body !== body || readback.state !== state) throw new Error('Finding readback mismatch; inspect before retry');
-      receipt = { number: existing.number, html_url: `https://github.com/${repository}/issues/${existing.number}` };
+    const { operation, writing } = validate(values, positionals);
+    const config = localFindingActor(values, writing);
+    if (writing && values.class !== undefined && !config.findingClasses.includes(String(values.class))) throw new VerbRefusal('Invalid finding class');
+    let result: unknown, rendered: string;
+    if (writing) {
+      requireReleasedWriter(config.githubReadiness?.testFixture === true, String(values.config), config.id);
+      const record = changeLocalFinding(config, { ...values, operation }, findingEvidence(values), Date.now());
+      result = record; rendered = `${record.kind} recorded ${record.id}\n`;
     } else {
-      if (requestedRow !== undefined || status) throw new Error('ROW and STATUS require an existing finding');
-      const body = findingRows.newFindingTable(findingRows.rowCell(problem), `${new Date().toISOString()}; ${findingRows.rowCell(text)}`, fixes.map(number => `#${number}`).join(', ') || '—');
-      receipt = publish('POST', base, { title: canonicalTitle, body, labels: ['finding'] });
+      const inventory = localInventory(config, Date.now(), values);
+      result = inventory; rendered = renderInventory(inventory);
+      if (operation === 'show') {
+        if (!values.id) throw new VerbRefusal('Finding show requires --id');
+        if (inventory.status === 'unknown') throw new VerbRefusal(inventory.reason!);
+        const record = [...inventory.items, ...inventory.observations].find(item => item.id === values.id);
+        if (!record || values.entity && record.kind !== values.entity) throw new VerbRefusal('Unknown local entity ID');
+        result = record; rendered = JSON.stringify(record, null, 2) + '\n';
+      }
     }
-    write(values.format === 'json' ? `${JSON.stringify(receipt)}\n` : `finding ${existing ? 'updated' : 'created'} #${receipt.number}\n${receipt.html_url}\n`);
-  } catch (error) {
-    if (error instanceof VerbRefusal) throw error;
-    throw new VerbRefusal(String(error));
-  }
-}
-
-function findingInput(values: Record<string, string | boolean | undefined>, positionals: string[]) {
-  const allowed = ['config', 'project', 'role', 'session', 'title', 'input-file', 'text', 'class', 'fixed-by', 'format', 'row', 'status', 'problem'];
-  if (positionals.length !== 1 || Object.keys(values).some(key => !allowed.includes(key)) || !values.config || !values.project || !values.role || !values.session || !values.title) throw new Error('finding requires config, project, trusted role/session, class and title; no extra arguments');
-  const { project, readiness } = issueWriter(values, 'finding.write');
-  const kind = String(values.class);
-  if (!project.findingClasses.includes(kind)) throw new Error('Invalid finding class');
-  const requestedRow = values.row === undefined ? undefined : z.coerce.number().int().positive().safe().parse(values.row);
-  const status = values.status === undefined ? undefined : z.enum(findingRows.rowStates).parse(values.status);
-  const title = z.string().trim().min(1).max(256).refine(value => Array.from(value).every(character => character.charCodeAt(0) >= 32), 'Title must be single-line').parse(values.title);
-  const canonicalTitle = title.startsWith('Finding [') ? title : `Finding [${kind}]: ${title}`;
-  const problem = z.string().trim().min(1).parse(values.problem ?? title);
-  const text = findingSource(values, requestedRow !== undefined && status !== undefined);
-  const fixes = references(values['fixed-by'] as string | undefined, 'Fixed by');
-  return { readiness, kind, requestedRow, status, title, canonicalTitle, problem, text, fixes };
-}
-
-function findingSource(values: Record<string, string | boolean | undefined>, statusOnly: boolean) {
-  if (values.text === undefined && values['input-file'] === undefined) {
-    if (statusOnly) return '';
-    throw new Error('Creating a finding or appending an occurrence requires finding text; supply --text or --input-file');
-  }
-  return findingTemplate.findingText(values.text as string | undefined ?? readFileSync(String(values['input-file']), 'utf8'));
+    write(values.format === 'json' ? JSON.stringify(result) + '\n' : rendered);
+  } catch (error) { if (error instanceof VerbRefusal) throw error; throw new VerbRefusal(String(error)); }
 }

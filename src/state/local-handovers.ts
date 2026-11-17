@@ -7,10 +7,14 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 export function localHandovers(config: FactoryConfig): HandoverDriver {
   const store = coreStore(config);
   return {
-    read: () => Object.values(store.read()?.handovers ?? {}),
+    read: () => {
+      const state = store.read();
+      if (!state || state.lifecycle !== 'initialized') throw new VerbRefusal('Local handover checkpoints unknown: managed installation missing or uninitialized');
+      return Object.values(state.handovers);
+    },
     append(record) {
       store.update((state, save) => {
-        if (!state) throw new VerbRefusal('Managed state missing; initialize or restore before recording a handover');
+        if (!state || state.lifecycle !== 'initialized') throw new VerbRefusal('Managed state missing or uninitialized; reconcile sources before recording a handover');
         const key = JSON.stringify([record.role, record.session]);
         if (state.handovers[key] && Date.parse(state.handovers[key].recordedAt) > Date.parse(record.recordedAt)) return;
         if (!Object.hasOwn(state.handovers, key) && Object.keys(state.handovers).length >= config.state.maxHandovers) throw new VerbRefusal('Handover bound reached; explicitly reconcile old checkpoints and obligations before removal');

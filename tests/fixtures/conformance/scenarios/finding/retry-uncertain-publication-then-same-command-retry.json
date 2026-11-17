@@ -1,6 +1,6 @@
 {
   "verb": "finding",
-  "name": "uncertain publication then same-command retry",
+  "name": "repeated runtime verification preserves finding identity and all evidence",
   "kind": "retry",
   "args": [
     "--config",
@@ -11,210 +11,188 @@
     "coordinator",
     "--session",
     "thread",
-    "--class",
-    "race",
-    "--title",
-    "Race",
-    "--input-file",
-    "file-13.json",
-    "--fixed-by",
-    "#1",
+    "--operation",
+    "status",
+    "--id",
+    "F-controlled",
+    "--status",
+    "verifying",
+    "--text",
+    "Triggering live path verified in every runtime",
     "--format",
     "json"
   ],
   "files": {
-    "$fixture": "81d3e94a223af43b"
-  },
-  "transport": [
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/issues/1"
-      ],
-      "input": "",
-      "stdout": {
-        "number": 1,
-        "state": "closed"
+    "file-1.json": "{\"version\": 1, \"policy\": {\"ciWaitInitialMs\": 15000, \"ciWaitMaxMs\": 60000, \"ciWaitTimeoutMs\": 1800000, \"capacityReuseMs\": 60000, \"capacityFreshMs\": 300000, \"capacityHistoryMs\": 3600000, \"taskReadyLabel\": \"ready\", \"taskWaitingLabel\": \"waiting\", \"taskBacklogLabel\": \"backlog\", \"decisionNotesCharacters\": 16000, \"taskInputBytes\": 60000}, \"profiles\": {\"supervisor\": {\"provider\": \"claude\", \"model\": \"claude-opus-5-5\", \"effort\": \"medium\"}, \"coordinator\": {\"provider\": \"claude\", \"model\": \"claude-opus-5-5\", \"effort\": \"medium\"}, \"default\": {\"provider\": \"codex\", \"model\": \"gpt-6.1-sol\", \"effort\": \"high\"}, \"decision\": {\"provider\": \"codex\", \"model\": \"gpt-6.1-sol\", \"effort\": \"medium\"}}, \"roles\": {\"supervisor\": {\"profile\": \"supervisor\", \"permissions\": [\"capacity.snapshot\", \"github.update\", \"config.operational\", \"task.create\", \"task.edit\", \"finding.write\", \"task.triage\", \"task.backlog\", \"supervision.read\"]}, \"coordinator\": {\"profile\": \"coordinator\", \"permissions\": [\"github.update\", \"capacity.snapshot\", \"config.operational\", \"task.create\", \"task.edit\", \"finding.write\", \"task.triage\"]}, \"implementer\": {\"profile\": \"default\", \"permissions\": [\"github.update\", \"verification.run\", \"work.submit\"]}, \"reviewer\": {\"profile\": \"decision\", \"permissions\": [\"github.decision\", \"review.record\"]}, \"acceptor\": {\"profile\": \"decision\", \"permissions\": [\"github.decision\", \"acceptance.record\"]}}, \"topology\": {\"roles\": {\"supervisor\": {\"placement\": \"standalone\", \"entrypoint\": true}, \"coordinator\": {\"placement\": \"standalone\", \"coordinating\": true}, \"implementer\": {\"placement\": \"delegate\", \"parent\": \"coordinator\"}, \"reviewer\": {\"placement\": \"delegate\", \"parent\": \"coordinator\"}, \"acceptor\": {\"placement\": \"delegate\", \"parent\": \"coordinator\"}}}, \"root\": \"$ROOT/common\", \"decisions\": \"docs/adr\", \"priorities\": [\"high\", \"medium\", \"low\"], \"findingClasses\": [\"race\", \"stall\", \"status-lie\", \"contract\", \"env\", \"process\", \"safety\"], \"language\": \"en\", \"context\": {}, \"verification\": {\"quality\": {\"target\": \"check\", \"timeoutMs\": 1200000}}, \"capacity\": {\"github\": {\"reserve\": 1000, \"graphqlReserve\": 1500}}, \"githubReadiness\": {\"testFixture\": true, \"repository\": \"maddevsio/project-24-7\", \"bodyWriter\": \"blitz-1306\", \"requiredChecks\": [\"check\"], \"ciSource\": {\"repository\": \"maddevsio/project-24-7\", \"workflow\": \"check.yml\", \"requiredJobs\": [\"check\"]}, \"taskDefaults\": {\"scopeLabel\": \"Issue-scoped task delivery; native closure does not prove criteria\", \"outcomes\": [{\"id\": \"TASK-IMPL\", \"meaning\": \"Assigned worker result\", \"source\": \"result\", \"next\": \"Owner records evidence\", \"requiredForDelivery\": true}, {\"id\": \"TASK-CHECK\", \"meaning\": \"Exact candidate CI\", \"source\": \"ci\", \"next\": \"Observe checks\", \"requiredForDelivery\": true}, {\"id\": \"TASK-REVIEW\", \"meaning\": \"Independent review\", \"source\": \"review\", \"next\": \"Independent review required\", \"requiredForDelivery\": true}, {\"id\": \"TASK-ACCEPTANCE\", \"meaning\": \"Independent acceptance\", \"source\": \"decision\", \"next\": \"Acceptor records decision\", \"requiredForDelivery\": true}]}, \"decisionRoles\": {\"review\": [\"reviewer\"], \"acceptance\": [\"acceptor\"]}}, \"supervisor\": {\"threadId\": \"d69972c8-156d-496e-a796-b03d90d7ad44\"}, \"deliveryAuthority\": {\"kind\": \"delegated-product-owner\", \"threadId\": \"d69972c8-156d-496e-a796-b03d90d7ad44\", \"scope\": \"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"}, \"delivery\": {\"freshness\": \"head-contains-base\", \"queue\": {\"stateDirectory\": \".state/delivery-queue\", \"gitTimeoutMs\": 30000, \"ciPollIntervalMs\": 60000, \"ciWaitTimeoutMs\": 1800000, \"commitAuthorName\": \"Project 24-7 factory\", \"commitAuthorEmail\": \"factory@project-24-7.invalid\"}}, \"id\": \"example\", \"state\": {\"directory\": \"$ROOT/managed\"}}",
+    "file-13.json": "## Evidence\nLive path verified in every runtime.\n## Impact\nLost work.\n## Immediate correction\nSerialize.\n## Permanent fix\nGuard writes.",
+    "common/.keep": "",
+    "main/.keep": "",
+    "managed/state.json": {
+      "schemaVersion": 1,
+      "lifecycle": "initialized",
+      "installation": {
+        "id": "ca281a4b-d8a0-445e-b07c-1bb8476ba9dc",
+        "project": "example",
+        "root": "$ROOT/common",
+        "directory": "$ROOT/managed",
+        "config": "$ROOT/file-1.json"
       },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/issues?state=all&labels=finding&per_page=100&page=1"
-      ],
-      "input": "",
-      "stdout": [],
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "user"
-      ],
-      "input": "",
-      "stdout": {
-        "login": "blitz-1306"
+      "configuration": {
+        "desired": null,
+        "accepted": {}
       },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/issues",
-        "--method",
-        "POST",
-        "--input",
-        "-"
-      ],
-      "input": "{\"title\":\"Finding [race]: Race\",\"body\":\"**Owner:** supervisor.\\n\\n**Lifecycle of a row:** open → fixing → verifying → closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\\n**This issue** stays open while any row is not closed and reopens on recurrence.\\n\\n| # | Problem | Seen | Fix | Status |\\n| --- | --- | --- | --- | --- |\\n| 1 | Race | 2026-11-13T07:14:38.744Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\\n\",\"labels\":[\"finding\"]}",
-      "stdout": "",
-      "exit": 1,
-      "stderr": "gh: publication unavailable"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/issues/1"
-      ],
-      "input": "",
-      "stdout": {
-        "number": 1,
-        "state": "closed",
-        "title": "Finding [race]: Race",
-        "body": {
-          "$fixture": "2de13314806cb75e"
-        },
-        "labels": [
-          {
-            "name": "finding"
-          }
-        ]
+      "bindings": {},
+      "recovery": {
+        "status": "unknown",
+        "source": "Controlled isolated fixture",
+        "at": null,
+        "hold": true
       },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/issues?state=all&labels=finding&per_page=100&page=1"
-      ],
-      "input": "",
-      "stdout": [
+      "stop": {
+        "active": true,
+        "source": "Controlled OWNER STOP"
+      },
+      "pending": [
         {
-          "number": 1,
-          "state": "closed",
-          "title": "Finding [race]: Race",
-          "body": {
-            "$fixture": "2de13314806cb75e"
-          },
-          "labels": [
-            {
-              "name": "finding"
-            }
-          ]
+          "id": "pending-proof",
+          "source": "fixture",
+          "obligation": "Preserve active obligations"
         }
       ],
-      "exit": 0,
-      "stderr": ""
+      "handovers": {},
+      "migration": [],
+      "guards": {}
     },
-    {
-      "args": [
-        "api",
-        "user"
+    "managed/findings/F-controlled.json": {
+      "schemaVersion": 1,
+      "kind": "finding",
+      "id": "F-controlled",
+      "class": "race",
+      "title": "Race",
+      "problem": "Lost update",
+      "status": "fixing",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "sources": [
+        {
+          "reference": "controlled fixture",
+          "text": "Original occurrence",
+          "recordedAt": "2026-01-01T00:00:00.000Z"
+        }
       ],
-      "input": "",
-      "stdout": {
-        "login": "blitz-1306"
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/issues/1"
+      "fixes": [
+        "#1"
       ],
-      "input": "",
-      "stdout": {
-        "number": 1,
-        "state": "closed",
-        "title": "Finding [race]: Race",
-        "body": {
-          "$fixture": "2de13314806cb75e"
+      "history": [
+        {
+          "at": "2026-01-01T00:00:00.000Z",
+          "type": "created",
+          "status": "open",
+          "evidence": "Original occurrence",
+          "source": "controlled fixture"
         },
-        "labels": [
-          {
-            "name": "finding"
-          }
-        ]
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/issues/1",
-        "--method",
-        "PATCH",
-        "--input",
-        "-"
+        {
+          "at": "2026-01-01T00:00:00.000Z",
+          "type": "status",
+          "status": "fixing",
+          "evidence": "Fix delivered",
+          "source": "controlled fixture"
+        }
       ],
-      "input": "{\"body\":\"**Owner:** supervisor.\\n\\n**Lifecycle of a row:** open → fixing → verifying → closed. Close only after the fix is in every runtime and the triggering path ran live without recurrence for 24 hours, with evidence in the row. A new occurrence reopens the row.\\n**This issue** stays open while any row is not closed and reopens on recurrence.\\n\\n| # | Problem | Seen | Fix | Status |\\n| --- | --- | --- | --- | --- |\\n| 1 | Race | 2026-11-13T07:14:38.744Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\\n| 2 | Race | 2026-11-13T07:14:40.213Z; ## Evidence<br>Live path verified in every runtime.<br>## Impact<br>Lost work.<br>## Immediate correction<br>Serialize.<br>## Permanent fix<br>Guard writes. | #1 | open |\\n\",\"state\":\"open\"}",
-      "stdout": {
-        "number": 1,
-        "state": "open",
-        "title": "Finding [race]: Race",
-        "body": {
-          "$fixture": "555382e542c0dd0a"
-        },
-        "labels": [
-          {
-            "name": "finding"
-          }
-        ]
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/issues/1"
-      ],
-      "input": "",
-      "stdout": {
-        "number": 1,
-        "state": "open",
-        "title": "Finding [race]: Race",
-        "body": {
-          "$fixture": "555382e542c0dd0a"
-        },
-        "labels": [
-          {
-            "name": "finding"
-          }
-        ]
-      },
-      "exit": 0,
-      "stderr": ""
+      "verification": null,
+      "nextVerification": null
     }
-  ],
+  },
+  "transport": [],
   "expected": {
-    "exit": 0
+    "exit": 0,
+    "output": {
+      "id": "F-controlled",
+      "status": "verifying",
+      "history": [
+        {
+          "type": "created",
+          "status": "open",
+          "evidence": "Original occurrence"
+        },
+        {
+          "type": "status",
+          "status": "fixing",
+          "evidence": "Fix delivered"
+        },
+        {
+          "type": "status",
+          "status": "verifying",
+          "evidence": "Triggering live path verified in every runtime"
+        },
+        {
+          "type": "status",
+          "status": "verifying",
+          "evidence": "Triggering live path verified in every runtime"
+        }
+      ]
+    }
   },
   "processes": {},
   "attempts": [
     {
-      "exit": 2,
-      "stderr": "refused:"
+      "exit": 0,
+      "output": {
+        "id": "F-controlled",
+        "status": "verifying",
+        "history": [
+          {
+            "type": "created",
+            "status": "open",
+            "evidence": "Original occurrence"
+          },
+          {
+            "type": "status",
+            "status": "fixing",
+            "evidence": "Fix delivered"
+          },
+          {
+            "type": "status",
+            "status": "verifying",
+            "evidence": "Triggering live path verified in every runtime"
+          }
+        ]
+      }
     },
     {
-      "exit": 0
+      "exit": 0,
+      "output": {
+        "id": "F-controlled",
+        "status": "verifying",
+        "history": [
+          {
+            "type": "created",
+            "status": "open",
+            "evidence": "Original occurrence"
+          },
+          {
+            "type": "status",
+            "status": "fixing",
+            "evidence": "Fix delivered"
+          },
+          {
+            "type": "status",
+            "status": "verifying",
+            "evidence": "Triggering live path verified in every runtime"
+          },
+          {
+            "type": "status",
+            "status": "verifying",
+            "evidence": "Triggering live path verified in every runtime"
+          }
+        ]
+      }
     }
-  ]
+  ],
+  "modes": {
+    "managed": 448,
+    "managed/state.json": 384,
+    "managed/findings": 448,
+    "managed/findings/F-controlled.json": 384
+  }
 }
