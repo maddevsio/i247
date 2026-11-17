@@ -85,6 +85,13 @@ blocking classification; check metrics also retain `rawFindings` and
 `importOnlyFindings`. Raw findings remain available for explanation. The zero
 ceiling continues to apply to every behavioral duplicate.
 
+This exception affects duplicate classification only. Unused imports,
+declarations and exports remain subject to the unchanged dead-code gate and
+lint rules. Existing declaration/import-ordering rules remain in force; this
+policy adds no style exceptions. The owning controlled scanner regression
+verifies that import-only duplication passes while unused imports, declarations
+and exports in the same fixture still fail the actual dead-code command.
+
 Health and `make deadcode` scan the whole repository with
 `.jscpd.json`, including tests and entry exports, across unused files,
 exports, symbols, imports and members. Health reads its score, dead-code finding

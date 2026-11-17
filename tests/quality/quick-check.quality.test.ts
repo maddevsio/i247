@@ -1,8 +1,45 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
+
+function duplicateScan(directory: string) {
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const [command, ...args] = scripts.duplicates.split(' ');
+  const resolved = args.map((arg: string) => arg === 'tsx' ? import.meta.resolve('tsx') : arg.startsWith('src/') ? resolve(arg) : arg);
+  symlinkSync(resolve('node_modules'), join(directory, 'node_modules'), 'dir');
+  return () => spawnSync(command, resolved, { cwd: directory, encoding: 'utf8' });
+}
+
+it('excludes import-only duplicates while the unchanged dead-code gate rejects unused imports, declarations and exports', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'import-policy-boundary-'));
+  const scanDuplicates = duplicateScan(directory);
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const [, ...deadCodeArgs] = scripts.deadcode.split(' ');
+  try {
+    copyFileSync('.jscpd.json', join(directory, '.jscpd.json'));
+    for (const name of ['src', 'tests', 'bin']) mkdirSync(join(directory, name));
+    for (const name of ['vitest.config.ts', 'eslint.config.js', 'vitest.conformance.config.ts']) writeFileSync(join(directory, name), 'export {};\n');
+    writeFileSync(join(directory, 'package.json'), JSON.stringify({ type: 'module', main: 'src/main.ts' }));
+    writeFileSync(join(directory, 'src/main.ts'), "import { spare } from './live.js';\nconst unusedDeclaration = 42;\nconsole.log('started');\n");
+    writeFileSync(join(directory, 'src/live.ts'), 'export function spare() { return 1; }\nexport const unusedExport = 2;\n');
+    const imports = Array.from({ length: 7 }, (_, index) => `import { spare as unused${index} } from './live.js';`).join('\n');
+    for (const name of ['left.ts', 'right.ts']) writeFileSync(join(directory, 'src', name), imports);
+    const duplicates = scanDuplicates();
+    expect(duplicates.status, duplicates.stdout + duplicates.stderr).toBe(0);
+    const classification = JSON.parse(readFileSync(join(directory, 'dist/code-quality/duplicates/classification.json'), 'utf8'));
+    expect(classification.raw).toBeGreaterThan(0);
+    expect(classification.ignored).toBe(classification.raw);
+    expect(classification.blocking).toBe(0);
+    const deadCode = spawnSync(resolve('node_modules/.bin/jscpd'), deadCodeArgs, { cwd: directory, encoding: 'utf8' });
+    expect(deadCode.status, deadCode.stdout + deadCode.stderr).toBe(1);
+    const report = JSON.parse(readFileSync(join(directory, 'dist/code-quality/deadcode/basta-report.json'), 'utf8'));
+    for (const [category, symbol] of [['unused-import', 'spare'], ['unused-symbol', 'unusedDeclaration'], ['unused-export', 'unusedExport']]) {
+      expect(report.findings.some((finding: { category: string }) => finding.category === category && JSON.stringify(finding).includes(symbol))).toBe(true);
+    }
+  } finally { rmSync(directory, { recursive: true }); }
+});
 
 it('keeps health dead code aligned with the gate for live code, findings and empty scans', () => {
   const directory = mkdtempSync(join(tmpdir(), 'deadcode-gate-'));
@@ -98,9 +135,8 @@ const detectors = [
 it.each(detectors)('rejects $name clones independently and with the complete parity gate', ({ name, a, b, options, kind }) => {
   const directory = mkdtempSync(join(tmpdir(), 'clone-parity-'));
   const config = JSON.parse(readFileSync('.jscpd.json', 'utf8'));
-  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
-  const [, ...args] = scripts.duplicates.split(' ');
-  const scan = () => spawnSync(resolve('node_modules/.bin/jscpd'), args, { cwd: directory, encoding: 'utf8' });
+  const scan = () => spawnSync(resolve('node_modules/.bin/jscpd'),
+    ['--config', '.jscpd.json', '--output', 'dist/code-quality/duplicates', '--exit-code', '1', '--fail-on-empty'], { cwd: directory, encoding: 'utf8' });
   const configure = (settings: object) => writeFileSync(join(directory, '.jscpd.json'), JSON.stringify({
     ...settings, path: ['.'], output: 'report',
   }));
