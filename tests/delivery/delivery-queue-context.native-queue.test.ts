@@ -1,8 +1,8 @@
+import { add, queueState } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { queueContext, type QueueContext } from '../../src/delivery/delivery-queue-context.js';
 import { queueCandidates } from '../../src/delivery/delivery-queue-selection.js';
-import { add, queueState } from '../fixtures/delivery-queue-fixture.js';
 import { actors } from '../fixtures/fixture.js';
 import { nativeFixture } from '../fixtures/native-fixture.js';
 
