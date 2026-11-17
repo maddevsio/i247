@@ -31,6 +31,17 @@ function observeGraph() {
   vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[0] === 'thread'
     ? JSON.stringify({ thread: { threadId: args[2], runCount: 0, archived: false } }) : original(cmd, args, cwd));
 }
+
+function withObservedGraph(response: string | undefined, action: (fixture: ReturnType<typeof startupFixture>) => void) {
+  ready();
+  withStartupFixture(fixture => {
+    graph(fixture);
+    registerBinding(fixture.config, 'observer', 'observed-thread', 'Host receipt');
+    const original = vi.mocked(probe).getMockImplementation()!;
+    vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[0] === 'thread' ? response : original(cmd, args, cwd));
+    action(fixture);
+  });
+}
 function ready() {
   vi.mocked(probe).mockImplementation((cmd, args) => cmd === 'node' ? 'v24.0.0' : args.includes('defaultBranchRef') ? JSON.stringify({ defaultBranchRef: { name: 'main' } }) : args[0] === '--host' ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1 } }) : 'available');
 }
@@ -151,25 +162,14 @@ it('reuses idle standalone sessions, requests the next standalone and never laun
 });
 
 it.each([undefined, 'invalid', '{}', JSON.stringify({ thread: { threadId: 'observed-thread', runCount: 0 } }), JSON.stringify({ thread: { threadId: 'other', runCount: 1, archived: false } })])('preserves unreadable or unknown recorded sessions (%s)', response => {
-  ready();
-  withStartupFixture(fixture => {
-    graph(fixture);
-    registerBinding(fixture.config, 'observer', 'observed-thread', 'Host receipt');
-    const original = vi.mocked(probe).getMockImplementation()!;
-    vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[0] === 'thread' ? response : original(cmd, args, cwd));
+  withObservedGraph(response, fixture => {
     expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'thread-observation', next: expect.stringContaining("thread show 'observed-thread'") });
     expect(startupFactory(fixture.config, 'selector')).not.toHaveProperty('hostAction');
   });
 });
 
 it('does not revive archived sessions or silently replace stale/pinned bindings', () => {
-  ready();
-  withStartupFixture(fixture => {
-    graph(fixture);
-    registerBinding(fixture.config, 'observer', 'observed-thread', 'Host receipt');
-    const original = vi.mocked(probe).getMockImplementation()!;
-    vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[0] === 'thread'
-      ? JSON.stringify({ thread: { threadId: 'observed-thread', runCount: 2, archived: true } }) : original(cmd, args, cwd));
+  withObservedGraph(JSON.stringify({ thread: { threadId: 'observed-thread', runCount: 2, archived: true } }), fixture => {
     expect(startupFactory(fixture.config, 'selector').step).toBe('archived-session');
     coreStore(fixture.config).update((state, save) => { state!.bindings.observer.status = 'stale'; save(state!); });
     expect(startupFactory(fixture.config, 'selector').step).toBe('binding-correction');

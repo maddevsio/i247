@@ -69,19 +69,18 @@ it.each([
   expect(() => parseConfig(source)).toThrow(problem);
 });
 
-it('checks graph membership against configured roles through the canonical validation path', () => {
+it.each([
+  { name: 'role membership', placements: { outsider: { placement: 'standalone' } }, remove: ['builder'], problems: [
+    'topology.roles.outsider: Unknown configured role outsider', 'topology.roles.builder: Missing placement for configured role builder',
+  ] },
+  { name: 'multi-role cycle', placements: { builder: { placement: 'delegate', parent: 'auditor' }, auditor: { placement: 'delegate', parent: 'builder' } }, remove: [], problems: [
+    'Parent cycle: builder -> auditor -> builder',
+  ] },
+] satisfies { name: string; placements: Record<string, ExecutionRole>; remove: string[]; problems: string[] }[])('rejects invalid $name through canonical parsing', ({ placements, remove, problems }) => {
   const source = input();
-  source.topology.roles.outsider = { placement: 'standalone' };
-  delete source.topology.roles.builder;
-  expect(() => parseConfig(source)).toThrow('topology.roles.outsider: Unknown configured role outsider');
-  expect(() => parseConfig(source)).toThrow('topology.roles.builder: Missing placement for configured role builder');
-});
-
-it('rejects a multi-role cycle through canonical parsing', () => {
-  const source = input();
-  source.topology.roles.builder = { placement: 'delegate', parent: 'auditor' };
-  source.topology.roles.auditor = { placement: 'delegate', parent: 'builder' };
-  expect(() => parseConfig(source)).toThrow('Parent cycle: builder -> auditor -> builder');
+  Object.assign(source.topology.roles, placements);
+  for (const id of remove) delete source.topology.roles[id];
+  for (const problem of problems) expect(() => parseConfig(source)).toThrow(problem);
 });
 
 it('keeps placement independent of existing coordinator capability restrictions', () => {
