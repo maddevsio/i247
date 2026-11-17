@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { localRecords, writeLocalRecord } from '../../src/findings/local-store.js';
@@ -66,4 +66,16 @@ it('keeps an unfinished restore inventory unknown instead of reporting zero loca
   expect(inventory).toMatchObject({ status: 'unknown', counts: null, items: [] });
   expect(inventory.reason).toContain('maintenance pending');
   expect(readFileSync(join(s.store.directory, 'state.json'), 'utf8')).toBe(before);
+});
+
+it('rechecks the core after a health snapshot instead of serving records from a reset or missing installation', () => {
+  const s = initializedInstallation();
+  changeLocalFinding(s.config, values, 'Observed lost update', at);
+  const health = localRecords(s.config).health;
+  s.store.update((state, save) => { state!.lifecycle = 'uninitialized'; save(state!); });
+  expect(() => localRecords(s.config)).toThrow('installation not initialized');
+  expect(() => localRecords(s.config, health)).toThrow('installation state changed');
+  rmSync(join(s.store.directory, 'state.json'));
+  expect(() => localRecords(s.config, health)).toThrow('installation state changed');
+  expect(readdirSync(join(s.store.directory, 'findings'))).toHaveLength(1);
 });
