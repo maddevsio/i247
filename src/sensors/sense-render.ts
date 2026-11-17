@@ -7,6 +7,7 @@ import { capacityBrief } from './capacity-brief.js';
 import { timingBrief } from './timing-summary.js';
 import type { localFindingsSensor } from './local-findings.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
+import { teamAdviceBrief } from './team-advice.js';
 
 function localFindingsLine(data: ReturnType<typeof localFindingsSensor.read>, actNow: boolean | null) {
   const counts = data.counts;
@@ -46,6 +47,6 @@ export function renderSense(report: SenseReport) {
     if (sensor.id === 'local-findings') return localFindingsLine(sensor.data as ReturnType<typeof localFindingsSensor.read>, sensor.actNow);
     if (sensor.id === 'schedule-health') return renderScheduleHealth(sensor.data as Parameters<typeof renderScheduleHealth>[0]) + '\n';
     return numericSensorLine(sensor);
-  }).join('');
+  }).join('') + teamAdviceBrief(report.teamAdvice);
 
 }

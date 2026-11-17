@@ -7,12 +7,13 @@ import type { ScheduleState } from './schedule-store.js';
 
 /** Comparison memory never substitutes a known value into the delivered observation. */
 export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, previous: ScheduleState[string] | undefined, now: number, freshMs: number) {
+  const { teamAdvice, ...observation } = report;
   const known = { ...previous?.known };
   const data = report.sensors.map(sensor => {
     if (sensor.id === 'thread-observation') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
       thresholds: sensor.thresholds.map(({ path, above }) => ({ path, above })),
       data: threadObservationComparison(sensor.data) });
-    if (sensor.id !== 'capacity') return renderSense({ ...report, sensors: [sensor] });
+    if (sensor.id !== 'capacity') return renderSense({ ...observation, sensors: [sensor] });
     const capacity = sensor.data as CapacitySnapshot;
     const products = capacity.products.map(product => {
       const key = product.product;
@@ -25,5 +26,7 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
     const rest = capacityBrief({ ...capacity, products: [], github: null, githubGraphql: null });
     return `${products.join(' · ')} · ${rest} · act-now=${sensor.actNow}\n`;
   }).join('');
-  return { data, known };
+  // Evaluated facts only: acquisition timestamps must not cause unchanged advice to resend.
+  const advice = teamAdvice ? JSON.stringify(teamAdvice) : '';
+  return { data: data + advice, known };
 }

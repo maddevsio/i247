@@ -15,13 +15,16 @@ import { scheduleStore, type ScheduleState } from './schedule-store.js';
 import { pendingScheduleObligation, recordRunnerObservation, runnerScheduleCompleted } from './schedule-observations.js';
 import type { CoreState } from '../config/state/state-schema.js';
 import { resolveBinding } from '../config/state/bindings.js';
+import { observationAudience } from '../sensors/thread-observation/subjects.js';
+import { teamAdviceBrief } from '../sensors/team-advice.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
 type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
 type Schedule = Extract<NonNullable<FactoryConfig['scheduling']>['schedules'][string], { backend: 'i247' }>;
-type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver };
+type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: Map<string, Report> };
+type Cycle = NonNullable<Parameters<typeof sense>[4]>;
 
 function currentAudienceThread(config: FactoryConfig, id: string, role: string) {
   const binding = resolveBinding(config, role);
@@ -31,12 +34,27 @@ function currentAudienceThread(config: FactoryConfig, id: string, role: string) 
   return threadId;
 }
 
-async function observe(config: FactoryConfig, project: string, settings: Schedule, role: string) {
+async function observe(config: FactoryConfig, project: string, settings: Schedule, roles: string[], acquired: Map<string, Report>) {
   // Sequential: a later synchronous reader such as the board must not block an earlier asynchronous collector's deadline callbacks.
   const reports: Awaited<ReturnType<typeof sense>>[] = [];
-  for (const id of settings.contents.sensors) reports.push(await sense(config, project, id, role));
+  for (const id of new Set(settings.contents.sensors)) {
+    const audience = config.sensors?.[id]?.audience ?? [];
+    if (audience.length && !roles.some(role => audience.includes(role))) continue;
+    if (id === 'thread-observation' && !roles.some(role => observationAudience(config, audience).includes(role))) continue;
+    let report = acquired.get(id);
+    if (!report) { report = await sense(config, project, id); acquired.set(id, report); }
+    reports.push(report);
+  }
   const sensors = reports.flatMap(report => report.sensors);
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
+}
+
+function acquiredCycle(report: Report, context: AudienceContext): Cycle {
+  const capacity = report.sensors.find(sensor => sensor.id === 'capacity' && sensor.status === 'observed');
+  return { report, snapshots: { now: context.now, core: context.core,
+    capacity: capacity?.data as Cycle['snapshots']['capacity'],
+    // The current board sensor exposes aggregates only. Missing owning projections never cause a second read.
+    board: null, facts: null, runtime: null } };
 }
 
 /** Enrich only human delivery; compact comparison stays the stable sensor brief. */
@@ -53,15 +71,16 @@ function withCapacityPolicy(config: FactoryConfig, project: string, report: Repo
 }
 
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
-  context: AudienceContext) {
+  context: AudienceContext, cycle: Cycle) {
   const { state, store, now, dryRun, driver } = context;
   const threadId = currentAudienceThread(config, id, role);
   const key = audienceKey(id, settings, role, threadId);
   const previous = state[key];
   if (!scheduleDue(settings, previous, now)) return;
-  const report = await observe(config, project, settings, role);
+  const report = await sense(config, project, undefined, role, cycle);
   if (!dryRun) retainThreadObservations(config, report);
-  const data = compactDigest(report);
+  const { teamAdvice, ...observations } = report;
+  const data = compactDigest(observations) + teamAdviceBrief(teamAdvice);
   const comparison = scheduleComparison(report, previous, now, config.policy.capacityFreshMs);
   const active = report.sensors.some(sensor => sensor.actNow);
   const send = report.sensors.length > 0 && (previous?.failed || (settings.contents.condition === 'threshold' ? active && !previous?.active : comparison.data !== previous?.data));
@@ -96,9 +115,16 @@ function recordPass(config: FactoryConfig, id: string, settings: Schedule, state
 async function runDeclaration(config: FactoryConfig, project: string, id: string, settings: Schedule, context: AudienceContext) {
   const messages: Delivery[] = [];
   try {
-    for (const role of new Set(settings.audience)) {
-      const result = await runAudience(config, project, id, settings, role, context);
-      if (result) messages.push(result);
+    const due = [...new Set(settings.audience)].filter(role => {
+      const thread = currentAudienceThread(config, id, role);
+      return scheduleDue(settings, context.state[audienceKey(id, settings, role, thread)], context.now);
+    });
+    if (due.length) {
+      const cycle = acquiredCycle(await observe(config, project, settings, due, context.observations), context);
+      for (const role of due) {
+        const result = await runAudience(config, project, id, settings, role, context, cycle);
+        if (result) messages.push(result);
+      }
     }
   } catch (error) {
     if (!context.dryRun) recordPass(config, id, settings, context.state, context.now, true);
@@ -147,7 +173,7 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
       const selected = admittedSchedules(config, core, work, now);
       if (core?.stop?.active && selected.length === 0) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], stopped: core.stop };
       if (core && (core.lifecycle !== 'initialized' || core.recovery.hold || core.maintenance || core.relocation || core.restoration)) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], blocked: 'Initialization/recovery or maintenance pending' };
-      const context = { state: store.read(), store, now, dryRun, driver: dependencies.driver };
+      const context = { state: store.read(), store, now, dryRun, driver: dependencies.driver, core, observations: new Map<string, Report>() };
       const messages: Delivery[] = [];
       for (const [id, settings] of selected) {
         messages.push(...await runDeclaration(config, project, id, settings, context));
