@@ -19,9 +19,8 @@ function setup() {
   Object.assign(project.githubReadiness!, { decisions: alternative.githubReadiness!.decisions, taskDefaults: alternative.githubReadiness!.taskDefaults });
   project.workflow = alternative.workflow;
   Object.assign(config.roles, alternative.roles);
-  for (const [role, placement] of Object.entries(alternative.topology.roles)) {
-    config.topology.roles[role] = { ...placement, coordinating: false, entrypoint: false };
-  }
+  config.topology.roles = { ...config.topology.roles, ...Object.fromEntries(Object.entries(alternative.topology.roles)
+    .map(([role, placement]) => [role, { ...placement, coordinating: false, entrypoint: false }])) };
   project.tasks.maxActive = 4;
   project.supervision = { featureFreeze: false };
   project.ci.runners = 4;

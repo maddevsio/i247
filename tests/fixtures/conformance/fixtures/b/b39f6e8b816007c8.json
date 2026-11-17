@@ -15,7 +15,13 @@
       }
     },
     "topology": {
-      "coordinator": "coordinator"
+      "roles": {
+        "coordinator": {
+          "placement": "standalone",
+          "coordinating": true,
+          "entrypoint": true
+        }
+      }
     },
     "harnessSmoke": [
       {
@@ -29,7 +35,5 @@
     "context": {},
     "id": "example",
     "policy": {}
-  },
-  "runtime/old/src/commands.json": "[{\"name\":\"briefing\"},{\"name\":\"task-status\"},{\"name\":\"pr-status\"},{\"name\":\"capacity\"},{\"name\":\"board\"}]",
-  "runtime/previous-release/.keep": ""
+  }
 }

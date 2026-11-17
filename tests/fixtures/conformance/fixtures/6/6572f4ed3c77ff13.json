@@ -87,10 +87,31 @@
       }
     },
     "topology": {
-      "coordinator": "coordinator"
+      "roles": {
+        "supervisor": {
+          "placement": "standalone",
+          "entrypoint": true
+        },
+        "coordinator": {
+          "placement": "standalone",
+          "coordinating": true
+        },
+        "implementer": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        },
+        "reviewer": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        },
+        "acceptor": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        }
+      }
     },
     "root": ".",
-    "decisions": "docs/adr",
+    "decisions": "adrs",
     "priorities": [
       "high",
       "medium",
@@ -142,20 +163,6 @@
             "source": "result",
             "next": "Owner supplies proof",
             "requiredForDelivery": true
-          },
-          {
-            "id": "REVIEW",
-            "meaning": "Independent review",
-            "source": "review",
-            "next": "Review candidate",
-            "requiredForDelivery": false
-          },
-          {
-            "id": "ACCEPTANCE",
-            "meaning": "Independent acceptance",
-            "source": "decision",
-            "next": "Accept candidate",
-            "requiredForDelivery": false
           }
         ]
       },
@@ -185,19 +192,13 @@
         "ciWaitTimeoutMs": 1800000,
         "commitAuthorName": "Project 24-7 factory",
         "commitAuthorEmail": "factory@project-24-7.invalid"
-      },
-      "strategy": "serial"
-    },
-    "tasks": {
-      "stall": {}
-    },
-    "scheduling": {
-      "command": [
-        "t3"
-      ],
-      "schedules": {},
-      "threads": {}
+      }
     },
     "id": "example"
-  }
+  },
+  "adrs/tags.json": [
+    "cli"
+  ],
+  "adrs/active/.gitkeep": "",
+  "adrs/archived/.gitkeep": ""
 }

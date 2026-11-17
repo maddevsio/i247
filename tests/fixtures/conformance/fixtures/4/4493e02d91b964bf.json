@@ -87,10 +87,31 @@
       }
     },
     "topology": {
-      "coordinator": "coordinator"
+      "roles": {
+        "supervisor": {
+          "placement": "standalone",
+          "entrypoint": true
+        },
+        "coordinator": {
+          "placement": "standalone",
+          "coordinating": true
+        },
+        "implementer": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        },
+        "reviewer": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        },
+        "acceptor": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        }
+      }
     },
     "root": ".",
-    "decisions": "docs/adr",
+    "decisions": "adrs",
     "priorities": [
       "high",
       "medium",
@@ -142,20 +163,6 @@
             "source": "result",
             "next": "Owner supplies proof",
             "requiredForDelivery": true
-          },
-          {
-            "id": "REVIEW",
-            "meaning": "Independent review",
-            "source": "review",
-            "next": "Review candidate",
-            "requiredForDelivery": false
-          },
-          {
-            "id": "ACCEPTANCE",
-            "meaning": "Independent acceptance",
-            "source": "decision",
-            "next": "Accept candidate",
-            "requiredForDelivery": false
           }
         ]
       },
@@ -187,14 +194,38 @@
         "commitAuthorEmail": "factory@project-24-7.invalid"
       }
     },
-    "tasks": {
-      "stall": {}
+    "sensors": {
+      "load": {
+        "command": [
+          "sensor"
+        ],
+        "thresholds": [
+          {
+            "path": "value",
+            "above": 3
+          }
+        ]
+      }
     },
     "scheduling": {
       "command": [
         "t3"
       ],
-      "schedules": {}
+      "threads": {
+        "supervisor": "thread-s"
+      },
+      "schedules": {
+        "quota": {
+          "intervalSeconds": 60,
+          "sensors": [
+            "load"
+          ],
+          "audience": [
+            "supervisor"
+          ],
+          "condition": "threshold"
+        }
+      }
     },
     "id": "example"
   }

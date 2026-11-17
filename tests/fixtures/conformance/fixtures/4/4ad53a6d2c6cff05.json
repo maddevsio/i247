@@ -22,7 +22,13 @@
       }
     },
     "topology": {
-      "coordinator": "coordinator"
+      "roles": {
+        "coordinator": {
+          "placement": "standalone",
+          "coordinating": true,
+          "entrypoint": true
+        }
+      }
     },
     "root": ".",
     "context": {},

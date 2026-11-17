@@ -87,7 +87,35 @@
       }
     },
     "topology": {
-      "coordinator": "coordinator"
+      "roles": {
+        "supervisor": {
+          "placement": "standalone",
+          "entrypoint": true
+        },
+        "coordinator": {
+          "placement": "standalone",
+          "coordinating": true
+        },
+        "implementer": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        },
+        "reviewer": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        },
+        "acceptor": {
+          "placement": "delegate",
+          "parent": "coordinator"
+        }
+      }
+    },
+    "capacitySource": {
+      "command": [
+        "quota-fixture"
+      ],
+      "cwd": ".",
+      "cacheFile": "capacity-cache.json"
     },
     "root": ".",
     "decisions": "adrs",
@@ -171,39 +199,6 @@
         "ciWaitTimeoutMs": 1800000,
         "commitAuthorName": "Project 24-7 factory",
         "commitAuthorEmail": "factory@project-24-7.invalid"
-      }
-    },
-    "sensors": {
-      "load": {
-        "command": [
-          "sensor"
-        ],
-        "thresholds": [
-          {
-            "path": "value",
-            "above": 3
-          }
-        ]
-      }
-    },
-    "scheduling": {
-      "command": [
-        "t3"
-      ],
-      "threads": {
-        "supervisor": "thread-s"
-      },
-      "schedules": {
-        "quota": {
-          "intervalSeconds": 60,
-          "sensors": [
-            "load"
-          ],
-          "audience": [
-            "supervisor"
-          ],
-          "condition": "threshold"
-        }
       }
     },
     "id": "example"

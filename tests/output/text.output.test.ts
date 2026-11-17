@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { afterAll } from 'vitest';
 import { fixtureConfigFile } from '../fixtures/fixture.js';
-const fixtureFile = fixtureConfigFile();
+const fixtureFile = fixtureConfigFile({ taskStartReceipt: true });
 afterAll(fixtureFile.remove);
 import { expect, it, vi, beforeEach } from 'vitest';
 import * as rendering from '../../src/output/text.js';

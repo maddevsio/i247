@@ -89,6 +89,27 @@
     }
   },
   "topology": {
-    "coordinator": "coordinator"
+    "roles": {
+      "supervisor": {
+        "placement": "standalone",
+        "entrypoint": true
+      },
+      "coordinator": {
+        "placement": "standalone",
+        "coordinating": true
+      },
+      "implementer": {
+        "placement": "delegate",
+        "parent": "coordinator"
+      },
+      "reviewer": {
+        "placement": "delegate",
+        "parent": "coordinator"
+      },
+      "acceptor": {
+        "placement": "delegate",
+        "parent": "coordinator"
+      }
+    }
   }
 }
