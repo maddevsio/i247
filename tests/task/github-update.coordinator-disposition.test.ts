@@ -38,12 +38,12 @@ it.each(['coordinator', 'entrypoint', 'parent'] as const)('does not derive publi
   f.config.roles[role] = { ...f.config.roles.coordinator, permissions: ['github.update'] };
   if (position === 'entrypoint') f.config.topology.entrypoint = role;
   if (position === 'parent') f.config.topology.actors = { ...f.config.topology.actors, implementer: { placement: 'delegate', parent: role } };
-  const actor = { role, sessionId: 'actual-dispatcher' }, original = f.issues.get(8)!.body;
+  const actor = { role, sessionId: 'actual-dispatcher' }, original = structuredClone(f.issues.get(8));
   expect(() => updateGithubTask(f.config, actor, release())).toThrow('Forbidden: task.release');
   expect(() => updateGithubTask(f.config, actor, { projectId: 'example', issue: 8, expectedVersion: f.state().version,
     requestId: 'rework-without-authority', action: 'rework', pr: 17, workCycle: 1 })).toThrow('Forbidden: task.assign');
-  expect(f.issues.get(8)!.body).toBe(original);
-  expect(f.calls.some(call => call.patch)).toBe(false);
+  expect(f.issues.get(8)).toEqual(original);
+  expect(f.calls.filter(call => call.patch)).toEqual([]);
 });
 
 it('retains independent decision session checks for an authorized alternative assignment role', () => {
