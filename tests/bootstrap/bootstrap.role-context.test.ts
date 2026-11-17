@@ -3,6 +3,23 @@ import { parseConfig, configSchema } from '../../src/config/config.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { coreStore } from '../../src/config/state/core-store.js';
+import { registerBinding } from '../../src/config/state/bindings.js';
+
+function executionConfig(entrypoint = 'observer') {
+  const base = configuration();
+  return parseConfig({ ...base, githubReadiness: undefined,
+    roles: { observer: base.roles.supervisor, planner: base.roles.coordinator,
+      builder: base.roles.implementer, inspector: base.roles.reviewer, approver: base.roles.acceptor },
+    topology: { roles: {
+      observer: { placement: 'standalone', entrypoint: entrypoint === 'observer' },
+      planner: { placement: 'standalone', coordinating: true, entrypoint: entrypoint === 'planner' },
+      builder: { placement: 'delegate', parent: 'observer' },
+      inspector: { placement: 'delegate', parent: 'planner' }, approver: { placement: 'delegate', parent: 'planner' },
+    } },
+  });
+}
 
 it.each([false, true])('briefs shared then addressed context in list order (custom topology: %s)', custom => {
   const config = configuration();
@@ -76,4 +93,67 @@ it('tells implementers to use their worktree and forbids primary checkout edits'
   const text = renderBriefing(startupContext(config, 'implementer', 'example'));
   expect(text).toContain('Run from your worktree; never edit the primary checkout.');
   expect(renderBriefing(startupContext(config, 'coordinator', 'example'))).not.toContain('Your cwd is');
+});
+
+it.each(['observer', 'planner'])('guides the renamed %s entrypoint independently of coordinating responsibility', entrypoint => {
+  const config = executionConfig(entrypoint);
+  for (const role of Object.keys(config.roles)) {
+    const context = JSON.parse(startupContext(config, role, config.id));
+    expect(context.executionTopology).toEqual({ entrypoint, coordinator: 'planner', roles: config.topology.roles, current: config.topology.roles![role] });
+    expect(context.profile).toEqual({ id: config.roles[role].profile, ...config.profiles[config.roles[role].profile] });
+    expect(context.threadTitles).toContain('grant no permissions');
+    expect(context.threadTitles).toContain('only when work is assigned');
+    if (role === entrypoint) {
+      expect(context.next).toContain('preferred cold-start entrypoint');
+      expect(renderBriefing(startupContext(config, role, config.id))).toContain('reconcile required standalone sessions');
+    } else expect(context.next).not.toContain('preferred cold-start entrypoint');
+    if (role === 'builder') {
+      expect(context.threadTitles).toContain('owned by configured parent role observer');
+      expect(context.threadTitles).toContain('not a global session binding');
+      expect(context.coordinationPolicy).toBeNull();
+      expect(context.launch).toEqual([]);
+    }
+  }
+});
+
+it('describes only graph-owned launch requests and preserves exact configured profiles', () => {
+  const config = executionConfig();
+  const read = (role: string) => JSON.parse(startupContext(config, role, config.id));
+  expect(read('observer').launch.map((row: { role: string }) => row.role)).toEqual(['planner', 'builder']);
+  expect(read('planner').launch.map((row: { role: string }) => row.role)).toEqual(['inspector', 'approver']);
+  expect(read('observer').launch).toContainEqual({ role: 'planner', profile: config.roles.planner.profile,
+    ...config.profiles[config.roles.planner.profile], placement: 'standalone', hostTool: 't3_thread_launch' });
+  expect(read('observer').launch).toContainEqual({ role: 'builder', profile: config.roles.builder.profile,
+    ...config.profiles[config.roles.builder.profile], placement: 'delegate', parent: 'observer', hostTool: 'delegate_task' });
+  const coordinator = executionConfig('planner');
+  expect(JSON.parse(startupContext(coordinator, 'planner', coordinator.id)).launch.map((row: { role: string }) => row.role))
+    .toEqual(['observer', 'inspector', 'approver']);
+});
+
+it('retains actual standalone binding provenance without global worker IDs or state writes', () => {
+  const temp = temporaryDirectory('graph-context-bindings-');
+  try {
+    const config = executionConfig();
+    config.state.directory = temp.path;
+    config.scheduling = { command: ['t3'], alias: 'example', schedules: {}, threads: { observer: 'pinned-observer' } };
+    coreStore(config).initialize();
+    registerBinding(config, 'observer', 'registered-observer', 'Observed host receipt');
+    registerBinding(config, 'planner', 'registered-planner', 'Observed host receipt');
+    const before = coreStore(config).read();
+    const context = JSON.parse(startupContext(config, 'builder', config.id));
+    expect(context.runtimeBindings).toContainEqual(expect.objectContaining({ key: 'observer', threadId: 'pinned-observer', provenance: 'config-pin', mismatch: true,
+      registered: expect.objectContaining({ threadId: 'registered-observer', source: 'Observed host receipt' }), liveness: 'unknown' }));
+    expect(context.runtimeBindings).toContainEqual(expect.objectContaining({ key: 'planner', threadId: 'registered-planner', provenance: 'runtime-registered', mismatch: false }));
+    expect(context.runtimeBindings.map((row: { key: string }) => row.key)).not.toContain('builder');
+    expect(coreStore(config).read()).toEqual(before);
+    expect(context.authority).toContain('no assignment is claimed here');
+  } finally { temp.remove(); }
+});
+
+it('preserves explicit human-contact permissions for standalone and delegated roles', () => {
+  const config = executionConfig();
+  config.roles.observer.human = 'inform';
+  config.roles.builder.human = 'ask';
+  expect(JSON.parse(startupContext(config, 'observer', config.id)).communication).toContain('Inform the human owner without waiting');
+  expect(JSON.parse(startupContext(config, 'builder', config.id)).communication).toContain('you may ask the user and wait for an answer');
 });
