@@ -172,6 +172,7 @@ it('renders only configured role schedules and their backend procedure without c
     expect(read('builder')).toContain('No schedules configured for this role; do not create independent ticks');
     expect(read('builder')).not.toContain('supervise [t3]');
     expect(read('observer')).toContain('observed unknown');
+    expect(JSON.parse(startupContext(config, 'observer', config.id)).supervision.control.ticks).toContain('supervise [t3]');
     expect(coreStore(config).read()).toBeUndefined();
   } finally { temp.remove(); }
 });

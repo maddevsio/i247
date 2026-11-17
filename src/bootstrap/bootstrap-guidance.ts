@@ -95,7 +95,7 @@ export function workflowGuidance(context: StartupInputs) {
 function schedulingGuidance({ project, roleId, selector }: StartupInputs) {
   const rows = scheduleStatus(project).schedules.filter(row => row.desired.owner === roleId || row.desired.audience.includes(roleId));
   const configured = rows.map(row => `${row.id} [${row.desired.backend}]: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; timing ${JSON.stringify(row.desired.timing)}; desired enabled=${row.desired.enabled}; expected ${row.expected}; observed ${row.status}: ${row.reason}. Contents: ${JSON.stringify(row.desired.contents)}${row.procedure.modelInput ? `; model input: ${row.procedure.modelInput}` : ''}. ${row.procedure.steps.join(' ')}`).join(' ');
-  return `${configured || 'No schedules configured for this role; do not create independent ticks.'} Inspect i247 schedule status ${selector} for actual receipts and per-backend reconciliation. Desired intent is not an installed timer or authority. Preserve STOP and pending obligations; create/update/bind only after actual host readback. While waiting for events, end your turn.`;
+  return `While waiting for CI, assignment or decisions, end your turn; events wake you. A desired declaration is not an installed timer. Use i247 schedule run/loop for configured sensor work; T3 model prompts use their host backend. Configured schedules: ${configured || 'No schedules configured for this role; do not create independent ticks.'} Inspect i247 schedule status ${selector} for actual receipts and per-backend reconciliation. Preserve STOP and pending obligations; create/update/bind only after actual host readback.`;
 }
 
 function executionInstructions({ config, roleId, selector }: StartupInputs) {

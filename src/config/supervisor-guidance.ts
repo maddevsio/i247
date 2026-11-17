@@ -1,6 +1,7 @@
 import type { FactoryConfig } from './config.js';
 import { productDocumentationUrl } from './product-documentation.js';
 import { resolveHumanContact } from './human-contact.js';
+import { scheduleStatus } from '../schedules/schedule-observations.js';
 
 /** Supervising agent guidance; routine execution stays with the coordinator. */
 export const supervisorGuidance = {
@@ -24,7 +25,7 @@ export const supervisorGuidance = {
     evidence: 'Record the cold-start run, source limitations and resulting fixes on its task issue. Release before replacement; never revive stopped workers or fabricate missing observations.',
   },
   loadCheck: {
-    cadence: 'External user timers run periodic load checks and deliver sensor digests; T3 ticks are self-reminders and wake-ups. Act on digests rather than polling load on ticks.',
+    cadence: 'Configured i247 sensor schedules deliver periodic load digests; configured T3 schedules own model wake-ups. Use observed schedule status and act on digests rather than polling load on ticks.',
     coordinator: 'Check coordinator turn rate since the previous load check.',
     conflicts: "Check conflict hotspots and top files with git show --remerge-diff --name-only over the last day's merges.",
     ci: 'Check CI step times from the latest green main run and the slowest test files.',
@@ -44,10 +45,10 @@ export const supervisorGuidance = {
   slots: 'Observe maxActiveImplementers with the coordinator. When an implementer is delivered or paused, the next ready task by priority takes the slot; unknown capacity stays unknown.',
   freeze: 'When featureFreeze is true, put new feature tickets in backlog; work only the already approved ready/waiting scope. Tasks do not grow; extras go to a comment or backlog.',
   control: {
-    ticks: 'When owner decisions or the process change, the supervisor may change the coordinator tick and its own supervision tick (prompt, interval, on/off) through T3 schedule_task.',
-    tickRecord: 'Keep the coordinator tick consistent with the briefing and record every tick change through i247 handover record.',
-    stop: 'On owner stop, ask the coordinator to stop agents at safe points; disable coordinator and supervision ticks through T3, then save owners, exact revisions, blockers, next actions and tick identities/state through i247 handover record.',
-    resume: 'On owner resume, read briefing, handover and board; reconcile facts with the coordinator, re-enable the existing T3 ticks and wake the coordinator. Never revive stopped workers; release before replacement.',
+    ticks: 'When owner decisions or the process change, use i247 schedule status. Configuration owns prompt, interval and enabled intent; follow the owning backend procedure.',
+    tickRecord: 'Record actual backend task/process readbacks through i247 schedule bind in installation state. Use i247 handover record for context; it is not a second timer inventory.',
+    stop: 'On owner stop, ask the coordinator to stop agents at safe points. Disable ordinary configured schedules through their owners/backends and bind actual results. Preserve pending mandatory one-shot obligations until fulfilled. Save owners, revisions, blockers and next actions in i247 handover record.',
+    resume: 'On owner resume, read briefing, handover and board; reconcile configured schedules, actual IDs, recipients, cadence and enabled state with the coordinator before an explicit backend update. Reuse observed tasks; never blindly re-enable ticks or revive stopped workers. Release before replacement.',
   },
   checkout: 'The main checkout is read-only for the supervisor. Route repository changes through the coordinator to an assigned specialist and reviewed feature PR.',
   adr: 'Use i247 adr list/show/new/check for docs/adr; route authored decision changes through the coordinator and a reviewed feature PR.',
@@ -68,6 +69,7 @@ export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string)
   const contact = human === 'inform' ? '; inform the human owner without waiting for an answer' : '';
   return {
     ...supervisorGuidance,
+    control: configuredScheduleControl(config, roleId),
     startup: {
       ...supervisorGuidance.startup,
       start: configuredRole(supervisorGuidance.startup.start, roleId),
@@ -89,5 +91,14 @@ export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string)
     },
     maxActiveImplementers: human === 'ask' ? 'unknown — ask owner; do not infer capacity' : 'unknown — ask coordinator; do not infer capacity',
     featureFreeze: human === 'ask' ? 'unknown — ask owner before new feature tickets' : 'unknown — ask coordinator before new feature tickets',
+  };
+}
+
+function configuredScheduleControl(config: FactoryConfig, roleId: string) {
+  const roles = new Set([roleId, config.topology.coordinator]);
+  const rows = scheduleStatus(config).schedules.filter(row => roles.has(row.desired.owner) || row.desired.audience.some(role => roles.has(role)));
+  const inventory = rows.map(row => `${row.id} [${row.desired.backend}]: desired ${row.expected}; observed ${row.status}`).join('; ');
+  return { ...supervisorGuidance.control,
+    ticks: `${supervisorGuidance.control.ticks} Current configured inventory: ${inventory || 'none; do not create independent timers'}. A desired declaration is not an installed timer.`,
   };
 }
