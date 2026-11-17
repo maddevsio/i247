@@ -3,21 +3,16 @@ policy:
   ciWaitInitialMs: 30000
   ciWaitMaxMs: 30000
 profiles:
-  supervisor:
+  thinker:
     provider: codex
     model: gpt-6-astra
     effort: medium
-  coordinator:
+  fast:
     provider: codex
     model: gpt-6.1-sol
     effort: low
     options: { serviceTier: priority }
   default:
-    provider: codex
-    model: gpt-6.1-sol
-    effort: medium
-    options: { serviceTier: default }
-  decision:
     provider: codex
     model: gpt-6.1-sol
     effort: medium
@@ -29,7 +24,7 @@ roles:
     alias: "super"
     language: ru
     agentLanguage: en
-    profile: supervisor
+    profile: thinker
     permissions:
       - capacity.snapshot
       - github.update
@@ -44,7 +39,7 @@ roles:
     human: inform
     alias: "crd"
     language: en
-    profile: coordinator
+    profile: fast
     permissions:
       - github.update
       - config.operational
@@ -85,7 +80,7 @@ roles:
           why: Publish the assigned review through the supported command.
         }
     language: en
-    profile: decision
+    profile: default
     permissions:
       - github.decision
       - review.record
@@ -99,7 +94,7 @@ roles:
           why: Verify acceptance criteria and publish product acceptance evidence.
         }
     language: en
-    profile: decision
+    profile: default
     permissions:
       - github.decision
       - acceptance.record
