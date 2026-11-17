@@ -1,3 +1,4 @@
+import { localInventory } from '../../src/findings/local-service.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import { writeFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ beforeEach(() => {
   scenario = throttleScenario(4); path = scenario.directory + '/config.json';
   config = scenario.config;
   writeFileSync(path, JSON.stringify(config));
-  vi.spyOn(board, 'projectBoard').mockReturnValue({ version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'owner/repo', tasks: [], findings: [], actionable: [] });
+  vi.spyOn(board, 'projectBoard').mockReturnValue({ version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'owner/repo', tasks: [], findings: [], findingState: localInventory(config, Date.now()), actionable: [] });
 });
 afterEach(() => { scenario.close(); });
 
