@@ -2,12 +2,20 @@ import { expect, it } from 'vitest';
 import * as configApi from '../../src/config/config.js';
 import { configuration } from '../fixtures/fixture.js';
 
-it('accepts exact provider pool model IDs with optional effort without named profiles', () => {
+it('retains ordered profile references and exact launch settings without changing the primary profile', () => {
   const config = configuration();
-  const candidates = [{ provider: 'opencode' as const, model: 'opencode-go/deepseek-v4.1-flash' }, { provider: 'codex' as const, model: 'gpt-6.1-sol', effort: 'high' }];
+  const primary = config.roles.implementer.profile;
+  const flash = { provider: 'opencode', model: 'opencode-go/deepseek-v4.1-flash' };
+  const sol = { provider: 'codex', model: 'gpt-6.1-sol', effort: 'high', options: { serviceTier: 'priority' } };
+  Object.assign(config.profiles, { flash, sol });
+  const candidates = ['flash', 'sol'];
   config.roles.implementer.candidates = candidates;
-  expect(configApi.parseConfig(config).roles.implementer.candidates).toEqual(candidates);
-  for (const change of [{ profile: 'default' }, { provider: 'invalid' }, { model: '' }, { effort: '' }]) {
-    expect(() => configApi.parseConfig({ ...config, roles: { ...config.roles, implementer: { ...config.roles.implementer, candidates: [{ ...candidates[0], ...change }] } } })).toThrow();
-  }
+  const parsed = configApi.parseConfig(config);
+  expect(parsed.roles.implementer.candidates).toEqual(candidates);
+  expect(candidates.map(id => parsed.profiles[id])).toEqual([flash, sol]);
+  expect(Object.hasOwn(parsed.profiles.flash, 'effort')).toBe(false);
+  expect(Object.hasOwn(parsed.profiles.flash, 'options')).toBe(false);
+  expect(parsed.roles.implementer.profile).toBe(primary);
+  expect(parsed.profiles[primary]).toEqual(config.profiles[primary]);
+  expect(() => configApi.parseConfig({ ...config, roles: { ...config.roles, implementer: { ...config.roles.implementer, candidates: [flash] } } })).toThrow();
 });

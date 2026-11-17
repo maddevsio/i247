@@ -3,7 +3,7 @@ import { selectCandidate } from '../../src/capacity/candidate-selection.js';
 import * as runtime from '../../src/throttle/throttle-runtime.js';
 import { throttleNow, throttleReset, throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
-const first = { provider: 'codex' as const, model: 'gpt-6.1-sol', effort: 'high' };
+const first = { provider: 'codex' as const, model: 'gpt-6.1-sol', effort: 'high', options: { serviceTier: 'priority' } };
 const second = { provider: 'opencode' as const, model: 'opencode-go/deepseek-v4.1-flash' };
 let scenario: ReturnType<typeof throttleScenario> | undefined;
 afterEach(() => { scenario?.close(); scenario = undefined; });
@@ -11,7 +11,8 @@ afterEach(() => { scenario?.close(); scenario = undefined; });
 function setup() {
   scenario = throttleScenario();
   const config = scenario.config;
-  config.roles.implementer.candidates = [first, second];
+  Object.assign(config.profiles, { first, second });
+  config.roles.implementer.candidates = ['first', 'second'];
   config.capacity.throttle!.providers.opencode = config.capacity.throttle!.providers.codex;
   const snapshot = throttleSnapshot(9);
   snapshot.products.push({ ...throttleSnapshot(80).products[0], product: 'opencode' });
