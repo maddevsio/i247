@@ -6,7 +6,7 @@ export function actionTopologyFixture() {
   const config = configuration();
   renameRoles(config, { coordinator: 'dispatcher', implementer: 'builder', reviewer: 'auditor' });
   delete config.roles.acceptor;
-  config.topology.roles = Object.fromEntries(Object.entries(config.topology.roles).filter(([role]) => role !== 'acceptor'));
+  config.topology.actors = Object.fromEntries(Object.entries(config.topology.actors).filter(([role]) => role !== 'acceptor'));
   const settings = config.githubReadiness!;
   const policy = { marker: 'Audit', verdicts: { positive: 'approve', negative: 'changes' }, required: 'any' as const, kind: 'agent' as const, guidance: 'code-review' as const, humanHandoff: false };
   settings.decisions = {

@@ -7,7 +7,7 @@ import type { BindingPlacement } from '../../../src/config/state/state-schema.js
 
 function graph() {
   const s = initializedInstallation();
-  s.config.topology = { coordinator: 'coordinator', entrypoint: 'supervisor', roles: Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
+  s.config.topology = { coordinator: 'coordinator', entrypoint: 'supervisor', actors: Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
     role === 'implementer' || role === 'reviewer' ? { placement: 'delegate', parent: 'coordinator' } : { placement: 'standalone' },
   ])) };
   s.config.scheduling = { command: ['t3'], alias: 'test', schedules: {}, threads: {} };
@@ -68,7 +68,7 @@ it('rejects graph changes and session/task metadata mismatches while preserving 
   s.store.update((state, save) => { state!.bindings[key].placement = { ...receipt, task: 'another-task' }; save(state!); });
   expect(() => requireSessionPlacement(s.config, actor, '749')).toThrow('another role or task');
   s.store.update((state, save) => { state!.bindings[key].placement = receipt; save(state!); });
-  s.config.topology.roles = { ...s.config.topology.roles, implementer: { placement: 'standalone' } };
+  s.config.topology.actors = { ...s.config.topology.actors, implementer: { placement: 'standalone' } };
   expect(() => registerBinding(s.config, key, 'worker', 'Host receipt', receipt)).toThrow('conflicts with the configured graph');
   expect(() => requireSessionPlacement(s.config, actor, '749', false)).toThrow('conflicts with the configured graph');
   expect(() => requireSessionPlacement(s.config, { role: 'coordinator', sessionId: 'another' })).toThrow('Recorded session');
@@ -105,11 +105,11 @@ it('preserves existing channel records and deliberate pins while observing place
   expect(resolveBinding(s.config, 'delivery-authority').threadId).toBe('authority-pin');
   registerBinding(s.config, 'coordinator', 'parent-thread', 'Existing observed parent');
   s.store.update((state, save) => { delete state!.bindings.coordinator.placement; save(state!); });
-  s.config.topology.roles = { coordinator: { placement: 'standalone' }, implementer: { placement: 'delegate', parent: 'coordinator' } };
+  s.config.topology.actors = { coordinator: { placement: 'standalone' }, implementer: { placement: 'delegate', parent: 'coordinator' } };
   registerBinding(s.config, sessionBindingKey('implementer', 'worker', '749'), 'worker', 'Host receipt', receipt);
   expect(requireSessionPlacement(s.config, { role: 'implementer', sessionId: 'worker' }, '749')?.placement).toEqual(receipt);
   expect(requireSessionPlacement(s.config, { role: 'unconfigured', sessionId: 'unknown' })).toBeUndefined();
   const absent = stateInstallation();
-  absent.config.topology.roles = { implementer: { placement: 'delegate', parent: 'coordinator' } };
+  absent.config.topology.actors = { implementer: { placement: 'delegate', parent: 'coordinator' } };
   expect(() => requireSessionPlacement(absent.config, { role: 'implementer', sessionId: 'unknown' }, '749')).toThrow('Missing current delegate placement receipt');
 });

@@ -16,9 +16,9 @@ function graph(fixture: ReturnType<typeof startupFixture>, entrypoint = 'observe
   const role = fixture.config.roles.dispatcher;
   fixture.config = parseConfig({ ...fixture.config,
     roles: { observer: { ...role, permissions: [] }, planner: role, builder: { ...role, permissions: ['work.submit'] }, reviewer: { ...role, permissions: ['review.record'] } },
-    topology: { roles: {
-      observer: { placement: 'standalone', entrypoint: entrypoint === 'observer' },
-      planner: { placement: 'standalone', coordinating: true, entrypoint: entrypoint === 'planner' },
+    topology: { coordinator: 'planner', entrypoint, actors: {
+      observer: { placement: 'standalone' },
+      planner: { placement: 'standalone' },
       builder: { placement: 'delegate', parent: 'planner' }, reviewer: { placement: 'delegate', parent: 'planner' },
     } },
   });

@@ -14,7 +14,7 @@
     "--dry-run"
   ],
   "files": {
-    "$fixture": "84b37d97a6604788"
+    "$fixture": "6c3d7ba940cce68c"
   },
   "expected": {
     "exit": 0,

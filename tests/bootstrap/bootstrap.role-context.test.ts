@@ -12,8 +12,8 @@ function executionConfig(entrypoint = 'observer') {
   const base = configuration();
   renameRoles(base, { supervisor: 'observer', coordinator: 'planner', implementer: 'builder', reviewer: 'inspector', acceptor: 'approver' });
   return parseConfig({ ...base, githubReadiness: undefined, topology: { ...base.topology, entrypoint,
-    roles: Object.fromEntries(Object.entries(base.topology.roles).map(([id, role]) => [id, {
-      ...role, entrypoint: id === entrypoint, ...(id === 'builder' ? { parent: 'observer' } : {}),
+    actors: Object.fromEntries(Object.entries(base.topology.actors).map(([id, role]) => [id, {
+      ...role, ...(id === 'builder' ? { parent: 'observer' } : {}),
     }])),
   } });
 }
@@ -92,7 +92,7 @@ it.each(['observer', 'planner'])('guides the renamed %s entrypoint independently
   const config = executionConfig(entrypoint);
   for (const role of Object.keys(config.roles)) {
     const context = JSON.parse(startupContext(config, role, config.id));
-    expect(context.executionTopology).toEqual({ entrypoint, coordinator: 'planner', roles: config.topology.roles, current: config.topology.roles![role] });
+    expect(context.executionTopology).toEqual({ entrypoint, coordinator: 'planner', actors: config.topology.actors, current: config.topology.actors![role] });
     expect(context.profile).toEqual({ id: config.roles[role].profile, ...config.profiles[config.roles[role].profile] });
     expect(context.threadTitles).toContain('grant no permissions');
     expect(context.threadTitles).toContain('only when work is assigned');

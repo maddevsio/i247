@@ -5,7 +5,7 @@ export function renameRoles(config: FactoryConfig, names: Record<string, string>
   const rename = (id: string) => names[id] ?? id;
   config.roles = Object.fromEntries(Object.entries(config.roles).map(([name, value]) => [rename(name), value]));
   config.topology = { coordinator: rename(config.topology.coordinator), entrypoint: rename(config.topology.entrypoint),
-    roles: Object.fromEntries(Object.entries(config.topology.roles).map(([id, placement]) => [rename(id), { ...placement, ...(placement.parent ? { parent: rename(placement.parent) } : {}) }])),
+    actors: Object.fromEntries(Object.entries(config.topology.actors).map(([id, placement]) => [rename(id), { ...placement, ...(placement.parent ? { parent: rename(placement.parent) } : {}) }])),
   };
   for (const project of [config]) {
     const settings = project.githubReadiness!;

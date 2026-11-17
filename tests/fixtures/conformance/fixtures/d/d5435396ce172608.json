@@ -1,8 +1,0 @@
-{
-  "file-0.json": {
-    "$fixture": "4fcf86e36f3c1f78"
-  },
-  "file-12.json": "## Problem / goal\n\nCreate bounded tasks.\n\n## In scope\n\n- Validation.\n\n## Out of scope\n\n- Migration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — Validates input.\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.\n",
-  "common/.keep": "",
-  "main/.keep": ""
-}

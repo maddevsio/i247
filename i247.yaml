@@ -104,13 +104,11 @@ roles:
       - github.decision
       - acceptance.record
 topology:
-  roles:
+  actors:
     supervisor:
       placement: standalone
-      entrypoint: true
     coordinator:
       placement: standalone
-      coordinating: true
     implementer:
       placement: delegate
       parent: coordinator
@@ -120,6 +118,8 @@ topology:
     acceptor:
       placement: delegate
       parent: coordinator
+  coordinator: coordinator
+  entrypoint: supervisor
 id: i247
 handover: { driver: github, issue: 461 }
 ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }

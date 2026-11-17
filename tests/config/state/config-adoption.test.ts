@@ -19,7 +19,7 @@ it('reports missing consumer facts honestly when a core disappears at the accept
 
 function sessions() {
   const s = stateInstallation(); s.store.initialize();
-  s.config.topology.roles = Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
+  s.config.topology.actors = Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
     role === 'implementer' ? { placement: 'delegate', parent: 'coordinator' } : { placement: 'standalone' },
   ]));
   s.config.scheduling = { command: ['t3'], alias: 'test', threads: {}, schedules: {} };
@@ -37,7 +37,7 @@ it('reports each affected task instance using current placement while keeping re
   expect(accepted.consumers.slice(0, 2).every(row => row.status === 'accepted')).toBe(true);
   expect(accepted.sessionTransitions.every(row => row.action === 'verify-profile')).toBe(true);
   expect(accepted.sessionTransitions.every(row => row.acceptedRevision === null && row.profileConsumption === 'unknown' && row.liveness === 'unknown')).toBe(true);
-  s.config.topology.roles = { ...s.config.topology.roles, implementer: { placement: 'delegate', parent: 'supervisor' } };
+  s.config.topology.actors = { ...s.config.topology.actors, implementer: { placement: 'delegate', parent: 'supervisor' } };
   s.store.update((state, save) => { state!.stop = { active: true, source: 'OWNER STOP' }; state!.pending.push({ id: 'loan', source: 'Guard', obligation: 'return' }); save(state!); });
   const before = s.store.read(), report = adoptionReport(s.config);
   expect(report.consumers.slice(0, 2).every(row => row.status === 'pending')).toBe(true);
@@ -49,10 +49,10 @@ it('reports each affected task instance using current placement while keeping re
 
 it('reports removed roles and changed placement without retiring or rewriting existing bindings', () => {
   const s = sessions();
-  s.config.topology.roles = { ...s.config.topology.roles, implementer: { placement: 'standalone' } };
+  s.config.topology.actors = { ...s.config.topology.actors, implementer: { placement: 'standalone' } };
   expect(adoptionReport(s.config).sessionTransitions.filter(row => row.role === 'implementer').every(row => row.action === 'reconcile-placement')).toBe(true);
   delete s.config.roles.implementer;
-  s.config.topology.roles = Object.fromEntries(Object.entries(s.config.topology.roles!).filter(([role]) => role !== 'implementer'));
+  s.config.topology.actors = Object.fromEntries(Object.entries(s.config.topology.actors!).filter(([role]) => role !== 'implementer'));
   const before = s.store.read();
   expect(adoptionReport(s.config).sessionTransitions.filter(row => row.role === 'implementer').every(row => row.reason.includes('absent from desired'))).toBe(true);
   expect(s.store.read()).toEqual(before);

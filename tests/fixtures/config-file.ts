@@ -21,7 +21,7 @@ export function fixtureConfigFile(options: { taskStartReceipt?: boolean } = {}) 
     const observed = readTrackedConfig(path);
     coreStore(observed).initialize();
     resumeOwnerStop(observed, `owner-resume:${observed.id}`, 'Controlled fixture OWNER instruction');
-    const parentRole = observed.topology.roles.implementer.parent!;
+    const parentRole = observed.topology.actors.implementer.parent!;
     registerBinding(observed, parentRole, 'controlled-parent', 'Controlled host parent receipt');
     registerBinding(observed, sessionBindingKey('implementer', 'builder', '8'), 'builder', 'Controlled host delegate receipt', {
       kind: 'delegate', role: 'implementer', task: '8', parentRole, parentThreadId: 'controlled-parent',

@@ -35,7 +35,7 @@ it('checks delegate placement after normal writer observation without granting a
     kind: 'delegate', role: 'implementer', task: '1', parentRole: 'coordinator', parentThreadId: 'parent',
   });
   expect(admitCliWriter(context())?.topology.entrypoint).toBe('supervisor');
-  s.config.topology.roles = { ...s.config.topology.roles, implementer: { placement: 'standalone' } };
+  s.config.topology.actors = { ...s.config.topology.actors, implementer: { placement: 'standalone' } };
   writeFileSync(s.file, stringify(s.config));
   expect(() => admitCliWriter(context())).toThrow('conflicts with the configured graph');
 });

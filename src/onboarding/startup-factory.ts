@@ -38,7 +38,7 @@ function startupAdmission(config: FactoryConfig, selector: string): string | Sta
 
 /** Plan only: host receipts and binding writes belong to their existing boundaries. */
 function graphStartup(config: FactoryConfig, selector: string, installation: string): StartupStep {
-  const roles = config.topology.roles;
+  const roles = config.topology.actors;
   const entrypoint = config.topology.entrypoint;
   const ordered = [entrypoint, ...Object.keys(roles).filter(id => id !== entrypoint && roles[id].placement === 'standalone')];
   const command = cliCommand(config.scheduling?.command ?? ['t3']);

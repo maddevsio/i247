@@ -5,23 +5,17 @@ import { statSync } from 'node:fs';
 import type { FactoryConfig } from './config.js';
 import { ConfigValidationError, configProblem } from './config-diagnostics.js';
 import { validateExecutionTopology } from './execution-topology/validate.js';
-import { resolvedProjectionSchema, type ExecutionTopologyConfig } from './execution-topology/schema.js';
+import type { ExecutionTopologyConfig } from './execution-topology/schema.js';
 
 type Project = FactoryConfig;
 
-/** Resolve the canonical graph once; projections never select an independent coordinator/entrypoint. */
+/** Validate the single canonical actor graph and its explicit selectors. */
 export function resolveExecutionTopology(roles: Record<string, unknown>, topology: ExecutionTopologyConfig) {
-  const result = validateExecutionTopology({ configuredRoles: Object.keys(roles), roles: topology.roles });
+  const result = validateExecutionTopology({ configuredRoles: Object.keys(roles), ...topology });
   if (!result.valid) throw new ConfigValidationError(result.diagnostics.map(row => ({
     path: `topology.${row.path}`, problem: row.problem, expected: row.correction,
     example: 'Correct the referenced role placement or selection',
   })));
-  for (const key of resolvedProjectionSchema.keyof().options) {
-    if (topology[key] !== undefined && topology[key] !== result.graph[key]) configProblem(
-      `topology.${key}`, `Conflicting ${key} projection: ${topology[key]}`,
-      `Remove the redundant selector or match the role graph: ${result.graph[key]}`, result.graph[key],
-    );
-  }
   return { ...result.graph };
 }
 

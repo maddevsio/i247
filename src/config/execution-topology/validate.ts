@@ -1,69 +1,65 @@
-/** Normalized role placement, independent of profiles, permissions and runtime instances. */
-export type ExecutionRole = Readonly<{
-  placement: 'standalone' | 'delegate';
-  parent?: string;
-  coordinating?: boolean;
-  entrypoint?: boolean;
-}>;
+import { executionTopologySchema, type ExecutionTopologyConfig } from './schema.js';
 
+/** Placement belongs to the configured role ID, independently of permissions and runtime instances. */
+export type ExecutionRole = Readonly<ExecutionTopologyConfig['actors'][string]>;
+type Graph = Readonly<Omit<ExecutionTopologyConfig, 'actors'> & {
+  actors: Readonly<Record<string, ExecutionRole>>;
+}>;
 export type ExecutionTopologyInput = Readonly<{
   configuredRoles: readonly string[];
-  roles: Readonly<Record<string, ExecutionRole>>;
-}>;
+  actors: Graph['actors'];
+} & Partial<Omit<ExecutionTopologyConfig, 'actors'>>>;
 
 type Diagnostic = { path: string; problem: string; correction: string };
-type Graph = Readonly<{
-  roles: Readonly<Record<string, ExecutionRole>>;
-  coordinator: string;
-  entrypoint: string;
-}>;
 type Validation = { valid: true; graph: Graph } | { valid: false; diagnostics: Diagnostic[] };
 
 /** Validate the owning in-memory graph; callers map canonical configuration into this input.
  * Neither placement nor coordinating responsibility grants capabilities or launches sessions.
- * Input is never mutated; a successful graph has detached role records.
+ * Input is never mutated; a successful graph has detached actor records.
  */
 export function validateExecutionTopology(input: ExecutionTopologyInput): Validation {
   const diagnostics: Diagnostic[] = [];
   const configured = new Set(input.configuredRoles);
   for (const role of configured) {
-    if (!Object.hasOwn(input.roles, role)) diagnostics.push({
-      path: `roles.${role}`, problem: `Missing placement for configured role ${role}`,
+    if (!Object.hasOwn(input.actors, role)) diagnostics.push({
+      path: `actors.${role}`, problem: `Missing placement for configured role ${role}`,
       correction: 'Specify standalone placement or delegate placement with one configured parent role',
     });
   }
-  for (const [id, role] of Object.entries(input.roles)) {
+  for (const [id, role] of Object.entries(input.actors)) {
     if (!configured.has(id)) diagnostics.push({
-      path: `roles.${id}`, problem: `Unknown configured role ${id}`,
+      path: `actors.${id}`, problem: `Unknown configured role ${id}`,
       correction: 'Use an existing configured role ID or remove this placement',
     });
-    validateParent(id, role, configured, input.roles, diagnostics);
+    validateParent(id, role, configured, input.actors, diagnostics);
   }
-  const coordinator = selectRole(input.roles, 'coordinating', diagnostics);
-  const entrypoint = selectRole(input.roles, 'entrypoint', diagnostics);
-  if (entrypoint !== undefined && input.roles[entrypoint].placement !== 'standalone') diagnostics.push({
-    path: `roles.${entrypoint}.entrypoint`, problem: `Entrypoint ${entrypoint} is a delegate`,
+  for (const field of executionTopologySchema.keyof().options) {
+    if (field !== 'actors') validateSelector(input, field, diagnostics);
+  }
+  const { coordinator, entrypoint } = input;
+  if (entrypoint !== undefined && Object.hasOwn(input.actors, entrypoint) && input.actors[entrypoint].placement !== 'standalone') diagnostics.push({
+    path: 'entrypoint', problem: `Entrypoint ${entrypoint} is a delegate`,
     correction: 'Select a standalone role as the preferred cold-start entrypoint',
   });
-  validateCycles(input.roles, diagnostics);
+  validateCycles(input.actors, diagnostics);
   if (diagnostics.length || coordinator === undefined || entrypoint === undefined) return { valid: false, diagnostics };
   return { valid: true, graph: {
-    roles: Object.fromEntries(Object.entries(input.roles).map(([id, role]) => [id, { ...role }])),
+    actors: Object.fromEntries(Object.entries(input.actors).map(([id, role]) => [id, { ...role }])),
     coordinator, entrypoint,
   } };
 }
 
-function selectRole(roles: ExecutionTopologyInput['roles'], field: 'coordinating' | 'entrypoint', diagnostics: Diagnostic[]) {
-  const selected = Object.keys(roles).filter(id => roles[id][field] === true);
-  if (selected.length === 1) return selected[0];
+function validateSelector(input: ExecutionTopologyInput, field: keyof Omit<ExecutionTopologyConfig, 'actors'>, diagnostics: Diagnostic[]) {
+  const selected = input[field];
+  if (selected !== undefined && Object.hasOwn(input.actors, selected)) return;
   diagnostics.push({
-    path: field, problem: selected.length ? `Ambiguous ${field} roles: ${selected.join(', ')}` : `Missing ${field} role`,
-    correction: `Mark exactly one configured role with ${field}: true`,
+    path: field, problem: selected === undefined ? `Missing ${field} actor selector` : `Unknown ${field} actor ${selected}`,
+    correction: `Set topology.${field} to one existing configured actor ID`,
   });
 }
 
-function validateParent(id: string, role: ExecutionRole, configured: Set<string>, roles: ExecutionTopologyInput['roles'], diagnostics: Diagnostic[]) {
-  const path = `roles.${id}.parent`;
+function validateParent(id: string, role: ExecutionRole, configured: Set<string>, roles: ExecutionTopologyInput['actors'], diagnostics: Diagnostic[]) {
+  const path = `actors.${id}.parent`;
   if (role.placement === 'standalone') {
     if (role.parent !== undefined) diagnostics.push({ path, problem: `Standalone role ${id} has a parent`, correction: 'Remove the parent or change placement to delegate' });
     return;
@@ -77,7 +73,7 @@ function validateParent(id: string, role: ExecutionRole, configured: Set<string>
   }
 }
 
-function validateCycles(roles: ExecutionTopologyInput['roles'], diagnostics: Diagnostic[]) {
+function validateCycles(roles: ExecutionTopologyInput['actors'], diagnostics: Diagnostic[]) {
   const finished = new Set<string>();
   for (const start of Object.keys(roles)) {
     const chain: string[] = [];
@@ -87,7 +83,7 @@ function validateCycles(roles: ExecutionTopologyInput['roles'], diagnostics: Dia
       const position = positions.get(id);
       if (position !== undefined) {
         const cycle = [...chain.slice(position), id];
-        diagnostics.push({ path: `roles.${id}.parent`, problem: `Parent cycle: ${cycle.join(' -> ')}`, correction: 'Remove a parent edge in this cycle or make one role standalone' });
+        diagnostics.push({ path: `actors.${id}.parent`, problem: `Parent cycle: ${cycle.join(' -> ')}`, correction: 'Remove a parent edge in this cycle or make one role standalone' });
         break;
       }
       positions.set(id, chain.length);
