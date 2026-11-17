@@ -74,14 +74,17 @@ function observeThread(raw: string | undefined, thread: string) {
 }
 
 function schedulerStep(project: Project, selector: string): StartupStep {
+  if (Object.values(project.scheduling!.schedules).some(schedule => schedule.backend === 't3')) {
+    return step('schedules', 'T3 schedules are declared, but no actual host task observation has been verified here. A declaration is not an installed timer. Use the configured model input/context and the existing host schedule_task tool in the verified recipient thread, then bind/read back its actual receipt; preserve STOP and disabled intent.', 'i247 config reference');
+  }
   // schedule.lock alone cannot prove a live process; the scheduler has no owner receipt.
   let state: ScheduleState;
   try { state = JSON.parse(readFileSync(join(project.root, '.state/schedule.json'), 'utf8')) as ScheduleState; }
   catch { state = {}; }
-  const receipts = Object.entries(project.scheduling!.schedules).flatMap(([id, schedule]) =>
+  const receipts = Object.entries(project.scheduling!.schedules).filter(([, schedule]) => schedule.backend === 'i247' && schedule.enabled).flatMap(([id, schedule]) =>
     schedule.audience.map(audience => ({
-      receipt: state[JSON.stringify([id, audience, resolveBinding(project, audience).threadId])],
-      intervalMs: schedule.intervalSeconds * 1000,
+      receipt: state[JSON.stringify(schedule.timing.kind === 'once' ? [id, audience, 'once', schedule.timing.at] : [id, audience, resolveBinding(project, audience).threadId])],
+      intervalMs: schedule.timing.kind === 'interval' ? schedule.timing.intervalSeconds * 1000 : Infinity,
     })));
   if (receipts.some(({ receipt }) => receipt?.failed === true)) return step('schedules', 'A scheduler receipt records failed or uncertain delivery. Check the scheduler error and repair its destination/access, then run the foreground loop in a dedicated terminal/service. It retries when the schedule is due; an uncertain send may be delivered twice. Rerun start after a successful pass clears the failure.', `i247 schedule loop ${selector}`);
   const recent = receipts.every(({ receipt, intervalMs }) =>

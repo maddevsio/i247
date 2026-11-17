@@ -2,6 +2,7 @@ import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import * as files from 'node:fs';
+import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 it('sends only rising thresholds, respects intervals, and persists across passes for both roles', async () => {
   const { config, directory, set } = scheduleFixture();
   config.scheduling!.alias = '[quota timer]';
@@ -69,5 +70,36 @@ it('ignores numeric observation ages in custom sensor briefs', async () => {
     await runSchedules(config, 'example', false, { driver, now: () => 0 });
     save(60);
     expect((await runSchedules(config, 'example', false, { driver, now: () => 10000 })).messages).toEqual([]);
+  } finally { directory.remove(); }
+});
+
+
+it('does not acquire sensor work for disabled declarations or execute T3 prompts in the sensor loop', async () => {
+  const { config, directory } = scheduleFixture();
+  const driver = { send: vi.fn() };
+  config.scheduling!.schedules.quota.enabled = false;
+  config.scheduling!.schedules.wakeup = scheduleDeclarationSchema.parse({ backend: 't3', owner: config.topology.coordinator,
+    audience: ['supervisor'], timing: { kind: 'interval', intervalSeconds: 60 }, contents: { kind: 'prompt', prompt: 'Observe approved work.' } });
+  try {
+    expect((await runSchedules(config, 'example', false, { driver, now: () => 10000 })).messages).toEqual([]);
+    expect(driver.send).not.toHaveBeenCalled();
+    expect(files.existsSync(directory.path + '/.state/schedule.json')).toBe(false);
+  } finally { directory.remove(); }
+});
+
+it('runs a due one-shot once across passes and recipient replacement without advancing it on dry-run', async () => {
+  const { config, directory } = scheduleFixture('changed');
+  config.scheduling!.schedules.quota.timing = { kind: 'once', at: new Date(10000).toISOString() };
+  const driver = { send: vi.fn() };
+  const pass = (time: number, dryRun = false) => runSchedules(config, 'example', dryRun, { driver, now: () => time });
+  try {
+    expect((await pass(9999)).messages).toEqual([]);
+    expect((await pass(10000, true)).messages).toHaveLength(2);
+    expect(files.existsSync(directory.path + '/.state/schedule.json')).toBe(false);
+    expect((await pass(10000)).messages).toHaveLength(2);
+    expect((await pass(20000)).messages).toEqual([]);
+    config.scheduling!.threads.supervisor = 'replacement-thread';
+    expect((await pass(30000)).messages).toEqual([]);
+    expect(driver.send).toHaveBeenCalledTimes(2);
   } finally { directory.remove(); }
 });

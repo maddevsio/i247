@@ -44,7 +44,7 @@ export function renderInitialConfig(root: string, projectId?: string) {
   doc.setIn([...prefix, 'githubReadiness', 'bodyWriter'], facts.login);
   doc.setIn([...prefix, 'githubReadiness', 'requiredChecks'], facts.jobs);
   doc.setIn([...prefix, 'githubReadiness', 'ciSource'], { repository: facts.nameWithOwner, workflow: facts.workflow, requiredJobs: facts.jobs });
-  doc.setIn([...prefix, 'scheduling'], { command: ['t3'], threads: {}, schedules: { flow: { intervalSeconds: 300, sensors: ['flow'], audience: [coordinator], condition: 'threshold' } } });
+  doc.setIn([...prefix, 'scheduling'], { command: ['t3'], threads: {}, schedules: { flow: { backend: 'i247', owner: coordinator, timing: { kind: 'interval', intervalSeconds: 300 }, audience: [coordinator], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } } } });
   doc.setIn([...prefix, 'sensors'], { flow: { audience: [coordinator], thresholds: [{ path: 'readyWaiting', above: 0 }] } });
   for (const role of Object.keys(standard.roles)) doc.deleteIn(['roles', role, 'context']);
   doc.commentBefore = ` Generated for ${facts.nameWithOwner}; default branch: ${facts.defaultBranchRef.name}; source language: ${facts.primaryLanguage?.name ?? 'unknown'}.\n Artifact language defaults to en; edit language and provider profiles for your team.\n Review detected CI job names and the manual CI identity contract before bootstrap.\n No delivery authority or actual T3 thread identity is inferred.`;

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, assert, expect, it, vi } from 'vitest';
 import { runContext } from '../../src/cli/cli-dispatch.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { withActionSensors } from '../../src/sensors/action-sensors.js';
@@ -20,7 +20,9 @@ it('prints the same host-load brief at task-assign and in a threshold digest, on
   vi.spyOn(fs, 'statfsSync').mockReturnValue({ bsize: 4096, blocks: 100, bavail: 20, bfree: 30, files: 1, ffree: 1, type: 1 });
   vi.spyOn(Date.prototype, 'toISOString').mockReturnValue('2026-11-16T20:00:00.000Z');
   config.sensors = { 'host-load': sensorConfigSchema.parse({ at: ['task-assign'], thresholds: [{ path: 'load5', above: 10 }] }) };
-  config.scheduling!.schedules.quota.sensors = ['host-load'];
+  const quota = config.scheduling!.schedules.quota;
+  assert(quota.backend === 'i247');
+  quota.contents.sensors = ['host-load'];
   config.scheduling!.schedules.quota.audience = ['coordinator'];
   vi.spyOn(trackedConfig, 'readTrackedConfig').mockReturnValue(config);
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);

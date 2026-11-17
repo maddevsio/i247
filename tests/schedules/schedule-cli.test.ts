@@ -17,7 +17,8 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
   Object.assign(config, {
     sensors: { custom: { command: [process.execPath, '-e', 'console.log(JSON.stringify({value:1}))'] } },
     scheduling: { command: [process.execPath, '-e', 'if(process.argv[1]!=="thread"||process.argv[2]!=="send") process.exit(1)', '--'], threads: { implementer: 'thread' }, schedules: {
-      trial: { intervalSeconds: 1, sensors: ['custom'], audience: ['implementer'], condition: 'changed' },
+      trial: { backend: 'i247', owner: config.topology.coordinator, timing: { kind: 'interval', intervalSeconds: 1 },
+        audience: ['implementer'], contents: { kind: 'sensors', sensors: ['custom'], condition: 'changed' } },
     } },
   });
   writeFileSync(path, JSON.stringify(config));

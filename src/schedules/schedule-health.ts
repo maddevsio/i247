@@ -41,9 +41,9 @@ function observationHealth(row: Row, observed: ScheduleObservation, now: number)
 }
 
 function enabledHealth(inventory: ScheduleInventory, row: Row, observed: ScheduleObservation, now: number): Finding {
-  if ([row.owner, ...row.recipients].some(binding => !binding.threadId || !binding.stateAvailable)) return finding('unknown', true, 'Current owner/recipient session is unresolved; observe and register it before delivery');
+  if ([row.owner, ...row.recipients].some(binding => binding.route === 'session' && (!binding.threadId || !binding.stateAvailable))) return finding('unknown', true, 'Current owner/recipient session is unresolved; observe and register it before delivery');
   if ([row.owner, ...row.recipients].some(binding => binding.mismatch || binding.stale)
-    || observed.ownerSession !== row.owner.threadId || row.recipients.some(binding => observed.recipients[binding.role] !== binding.threadId)) {
+    || observed.ownerSession !== row.owner.threadId || row.recipients.some(binding => observed.recipients[binding.role] !== (binding.route === 'notification' ? 'owner' : binding.threadId))) {
     return finding('obsolete-recipient', true, 'Observed owner or recipient differs from current pin/runtime binding; rebind explicitly');
   }
   if (observed.lastAttempt?.result === 'failed') return finding('failed', true, 'Last execution or delivery failed; inspect the actual receipt');

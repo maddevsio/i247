@@ -177,7 +177,13 @@ capacity:
               - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
           - windowMinutes: 10080
             thresholds:
-              - { id: low, belowPercent: 2, recoverPercent: 5, strategy: narrow, maxImplementers: 1 }
+              - {
+                  id: low,
+                  belowPercent: 2,
+                  recoverPercent: 5,
+                  strategy: narrow,
+                  maxImplementers: 1
+                }
     github:
       core:
         thresholds:
@@ -236,25 +242,68 @@ scheduling:
   alias: '[i247 scheduler · automation]'
   schedules:
     flow:
-      intervalSeconds: 300
-      sensors: [ flow ]
-      audience: [ coordinator ]
-      condition: threshold
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 300
+      audience:
+        - coordinator
+      contents:
+        kind: sensors
+        sensors:
+          - flow
+        condition: threshold
     quotas:
-      intervalSeconds: 900
-      sensors: [ capacity, host-load ]
-      audience: [ supervisor, coordinator ]
-      condition: changed
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 900
+      audience:
+        - supervisor
+        - coordinator
+      contents:
+        kind: sensors
+        sensors:
+          - capacity
+          - host-load
+        condition: changed
     owner-digest:
-      intervalSeconds: 900
-      sensors: [ capacity, host-load, board ]
-      audience: [ owner ]
-      condition: changed
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 900
+      audience:
+        - owner
+      contents:
+        kind: sensors
+        sensors:
+          - capacity
+          - host-load
+          - board
+        condition: changed
     act-now:
-      intervalSeconds: 900
-      sensors: [ startup-friction, delivery-waste, message-load ]
-      audience: [ supervisor, owner ]
-      condition: threshold
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 900
+      audience:
+        - supervisor
+        - owner
+      contents:
+        kind: sensors
+        sensors:
+          - startup-friction
+          - delivery-waste
+          - message-load
+        condition: threshold
 supervision: { featureFreeze: false }
 supervisor: {}
 deliveryAuthority:

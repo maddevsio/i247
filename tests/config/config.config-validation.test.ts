@@ -4,6 +4,7 @@ import type { FactoryConfig } from '../../src/config/config.js';
 import * as ownerConfig from '../../src/config/config.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { resolveScheduleDeclarations } from '../../src/config/config-validation.js';
+import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { ConfigValidationError } from '../../src/config/config-diagnostics.js';
 
 
@@ -79,4 +80,15 @@ it.each([
   try { resolveScheduleDeclarations(config, { wakeup }); } catch (error) { failure = error; }
   expect(failure).toBeInstanceOf(ConfigValidationError);
   expect((failure as ConfigValidationError).problems.some(problem => problem.path.startsWith(path))).toBe(true);
+});
+
+
+it('preserves the existing i247 owner destination without inventing a role or allowing a T3 notification recipient', () => {
+  const config = configuration();
+  const digest = { backend: 'i247', owner: config.topology.coordinator, audience: ['owner'],
+    timing: { kind: 'interval', intervalSeconds: 60 }, contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } };
+  config.scheduling = schedulingSchema.parse({ command: ['t3'], threads: { owner: 'observed-owner-thread' }, schedules: { digest } });
+  expect(ownerConfig.parseConfig(config).scheduling!.schedules.digest.audience).toEqual(['owner']);
+  expect(Object.hasOwn(config.topology.actors, 'owner')).toBe(false);
+  expect(() => resolveScheduleDeclarations(config, { wakeup: { ...digest, backend: 't3', contents: { kind: 'prompt', prompt: 'Observe.' } } })).toThrow('Unknown schedule audience role');
 });

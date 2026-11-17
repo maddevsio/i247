@@ -17,12 +17,12 @@ interface Dependencies { now?: () => number; driver?: SendDriver }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
 type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
-type Schedule = NonNullable<FactoryConfig['scheduling']>['schedules'][string];
+type Schedule = Extract<NonNullable<FactoryConfig['scheduling']>['schedules'][string], { backend: 'i247' }>;
 
 async function observe(config: FactoryConfig, project: string, settings: Schedule, role: string) {
   // Sequential: a later synchronous reader such as the board must not block an earlier asynchronous collector's deadline callbacks.
   const reports: Awaited<ReturnType<typeof sense>>[] = [];
-  for (const id of settings.sensors) reports.push(await sense(config, project, id, role));
+  for (const id of settings.contents.sensors) reports.push(await sense(config, project, id, role));
   const sensors = reports.flatMap(report => report.sensors);
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }
@@ -45,15 +45,15 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const { state, store, now, dryRun, driver } = context;
   const threadId = scheduleThread(config, role);
   if (!threadId) throw new VerbRefusal(`Schedule ${id}: no thread for ${role}`);
-  const key = JSON.stringify([id, role, threadId]);
+  const key = JSON.stringify(settings.timing.kind === 'once' ? [id, role, 'once', settings.timing.at] : [id, role, threadId]);
   const previous = state[key];
-  if (previous && now - previous.at < settings.intervalSeconds * 1000) return;
+  if (!scheduleDue(settings, previous, now)) return;
   const report = await observe(config, project, settings, role);
   if (!dryRun) retainThreadObservations(config, report);
   const data = compactDigest(report);
   const comparison = scheduleComparison(report, previous, now, config.policy.capacityFreshMs);
   const active = report.sensors.some(sensor => sensor.actNow);
-  const send = report.sensors.length > 0 && (previous?.failed || (settings.condition === 'threshold' ? active && !previous?.active : comparison.data !== previous?.data));
+  const send = report.sensors.length > 0 && (previous?.failed || (settings.contents.condition === 'threshold' ? active && !previous?.active : comparison.data !== previous?.data));
   if (!dryRun) { state[key] = { at: now, ...comparison, active, failed: send }; store.save(state); }
   if (!send) return;
   const message = { role, threadId, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
@@ -63,6 +63,11 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   state[key].failed = false;
   store.save(state);
   return { ...message, status: 'sent' as const };
+}
+
+function scheduleDue(settings: Schedule, previous: ScheduleState[string] | undefined, now: number) {
+  if (settings.timing.kind === 'interval') return !previous || now - previous.at >= settings.timing.intervalSeconds * 1000;
+  return now >= Date.parse(settings.timing.at) && (!previous || previous.failed);
 }
 
 async function deliverDigest(driver: SendDriver, message: DigestMessage, previous: ScheduleState[string] | undefined) {
@@ -81,6 +86,7 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
   if (config.id !== project) throw new VerbRefusal('Project identity mismatch; select an installation with --config');
   const scheduling = target.scheduling;
   if (!scheduling) throw new VerbRefusal('Project has no scheduling configuration');
+  const work = Object.entries(scheduling.schedules).filter((entry): entry is [string, Schedule] => entry[1].backend === 'i247' && entry[1].enabled);
   const store = scheduleStore(target.root);
   store.lock();
   try { if (!dryRun) observeInvocation(config, 'Actual foreground schedule writer'); }
@@ -93,7 +99,7 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
       if (core && (core.lifecycle !== 'initialized' || core.recovery.hold || core.maintenance || core.relocation || core.restoration)) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], blocked: 'Initialization/recovery or maintenance pending' };
       const context = { state: store.read(), store, now: (dependencies.now ?? Date.now)(), dryRun, driver: dependencies.driver };
       const messages: Delivery[] = [];
-      for (const [id, settings] of Object.entries(scheduling.schedules)) {
+      for (const [id, settings] of work) {
         for (const role of new Set(settings.audience)) {
           const result = await runAudience(config, project, id, settings, role, context);
           if (result) messages.push(result);

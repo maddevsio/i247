@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
+import { notificationsSchema } from '../../src/config/notification-config.js';
 import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 import { registerBinding, resolveBinding } from '../../src/config/state/bindings.js';
 import { scheduleInventory, type ScheduleObservation } from '../../src/schedules/schedule-inventory.js';
@@ -20,7 +21,7 @@ function scenario(backend: 't3' | 'i247') {
     nextRunAt: '2026-11-17T17:01:00Z', ownerSession: 'supervisor-thread', recipients: { coordinator: 'coordinator-thread' }, acceptedRevision: 'rev',
     timing: declaration.timing, contents: declaration.contents };
   const project = (observations: readonly ScheduleObservation[] = [observation]) => scheduleInventory(s.config, { tick: declaration }, { core, bindings, observations, availability: 'observed' });
-  return { core, bindings, declaration, observation, project };
+  return { config: s.config, core, bindings, declaration, observation, project };
 }
 
 it.each(['t3', 'i247'] as const)('uses the same desired/observed health projection for %s', backend => {
@@ -69,4 +70,17 @@ it('does not call missing, foreign, disabled-without-observation or unknown-cloc
   expect(scheduleHealth(s.project(), NaN).healthy).toBe(false);
   s.core.recovery.hold = true;
   expect(scheduleHealth(s.project(), now).schedules[0].status).toBe('unknown');
+});
+
+
+it('projects the existing owner notification route without fabricating an owner thread or observing credentials', () => {
+  const s = scenario('i247');
+  s.config.notifications = notificationsSchema.parse({ channels: { owner: {
+    driver: 'telegram', tokenEnv: 'TOKEN_REFERENCE', chatIdEnv: 'CHAT_REFERENCE', events: ['schedule-digest'],
+  } } });
+  s.declaration.audience = ['owner'];
+  const result = scheduleHealth(s.project([{ ...s.observation, recipients: { owner: 'owner' } }]), now);
+  expect(result.healthy).toBe(true);
+  expect(result.schedules[0].recipients).toMatchObject([{ role: 'owner', route: 'notification', threadId: null }]);
+  expect(Object.hasOwn(s.config.topology.actors, 'owner')).toBe(false);
 });
