@@ -33,7 +33,7 @@ export function startupFactory(config: FactoryConfig, selector: string): Startup
   if (!thread) return coordinatorStep(role, selector, command, project.root);
   const observed = probe(command[0], [...command.slice(1), 'thread', 'show', thread, '--json', '--messages', '1'], project.root);
   if (!observed || !startedThread(observed, thread)) return step('coordinator-launch', 'Configured coordinator thread could not be read; verify its actual T3 identity.', `${command.map(quote).join(' ')} thread show ${quote(thread)} --json`);
-  if (!Object.keys(project.scheduling!.schedules).length) return step('scheduling', 'No sensor schedule exists; configure scheduling.schedules before starting the foreground scheduler.', 'i247 config reference');
+  if (!Object.keys(project.scheduling?.schedules ?? {}).length) return step('scheduling', 'No sensor schedule exists; configure scheduling.schedules before starting the foreground scheduler.', 'i247 config reference');
   return schedulerStep(project, selector);
 }
 

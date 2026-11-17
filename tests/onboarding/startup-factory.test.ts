@@ -7,6 +7,8 @@ import * as files from 'node:fs';
 import { join } from 'node:path';
 import { startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { probe } from '../../src/onboarding/process.js';
+import { registerBinding } from '../../src/config/state/bindings.js';
+import { coreStore } from '../../src/config/state/core-store.js';
 vi.mock('../../src/onboarding/process.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/onboarding/process.js')>(), probe: vi.fn() }));
 vi.mock('../../src/native/native-catalog.js', async importOriginal => ({ ...await importOriginal<typeof import('../../src/native/native-catalog.js')>(), nativeCatalog: vi.fn(() => ({ field: { id: 'p', options: [] }, types: [] })), nativeOption: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
@@ -27,7 +29,11 @@ it('requires observed default-branch bootstrap files and an OWNER merge', () => 
 it('requires managed state and recovers actual routing without a GitHub handover writer', () => {
   ready();
   const missing = startupFixture(false);
-  try { expect(startupFactory(missing.config, 'selector')).toMatchObject({ step: 'state', next: 'i247 state status selector' }); }
+  try {
+    expect(startupFactory(missing.config, 'selector')).toMatchObject({ step: 'state', next: 'i247 state status selector' });
+    coreStore(missing.config).initialize();
+    expect(startupFactory(missing.config, 'selector')).toMatchObject({ step: 'owner-resume', next: 'i247 state status selector' });
+  }
   finally { missing.remove(); }
   withStartupFixture(fixture => {
     const result = startupFactory(fixture.config, 'selector');
@@ -77,4 +83,16 @@ it('requires readable setup and a recent successful scheduler pass before done',
     files.writeFileSync(path, JSON.stringify({ [key]: { ...receipt, at: Date.now(), failed: false } }));
     expect(startupFactory(fixture.config, 'selector').next).toBe('done');
   } finally { fixture.remove(); }
+});
+
+it('uses registered coordinator routing with the default command and reports absent schedules explicitly', () => {
+  ready();
+  withStartupFixture(fixture => {
+    delete fixture.config.scheduling;
+    registerBinding(fixture.config, fixture.config.topology.coordinator, 'actual-thread', 'Observed existing T3 coordinator');
+    const original = vi.mocked(probe).getMockImplementation()!;
+    vi.mocked(probe).mockImplementation((command, args, cwd) => args[0] === 'thread'
+      ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1 } }) : original(command, args, cwd));
+    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'scheduling', next: 'i247 config reference' });
+  });
 });

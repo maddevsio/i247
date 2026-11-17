@@ -135,7 +135,7 @@ function restoreCore(env: Environment, imported: CoreState, guards?: CoreState['
   validateIdentity(imported, env);
   return locked(env, save => {
     const { current, evidence, identity } = recoveryRecord(env);
-    if (identity?.id && identity.id !== imported.installation.id) throw new VerbRefusal('Foreign installation snapshot; known active identity differs');
+    if (!current && identity?.id && identity.id !== imported.installation.id) throw new VerbRefusal('Foreign installation snapshot; known active identity differs');
     if (current) validateRecoveryBoundary(current, imported, env);
     if (Object.keys(evidence.guards ?? {}).length) requireStoppedWriters({ guards: evidence.guards! });
     else requireStoppedWriters({ guards: guards ?? {} });

@@ -4,15 +4,12 @@ T3 ticks are self-reminders and wake-ups. External user timers run periodic
 commands and deliver sensor digests; T3 owns conversations and execution.
 Agents act on the delivered observations; missing capacity stays unknown.
 
-Configure one trial first. Add this under `projects.<project>` in your config:
+Configure one trial first. Add `scheduling` at the root of the selected single-project config:
 
 ```yaml
 scheduling:
   command: [t3]
   alias: '[i247 scheduler · automation]'
-  threads:
-    supervisor: actual-supervisor-thread-id
-    coordinator: actual-coordinator-thread-id
   schedules:
     quotas:
       intervalSeconds: 300
@@ -20,6 +17,12 @@ scheduling:
       audience: [supervisor, coordinator]
       condition: changed
 ```
+
+Register the existing audience threads in installation state with `state bind`
+after explicit initialization (see [installation state](operational-config.md)).
+Use the audience names as keys, such as `supervisor` and `coordinator`, and record
+actual thread IDs with source provenance. Optional `scheduling.threads` values
+are deliberate config pins; they take precedence and report mismatches.
 
 `condition: changed` sends the first observation and later changed sensor data.
 Comparison uses whole percentage points and omits GitHub quota counts. A provider
