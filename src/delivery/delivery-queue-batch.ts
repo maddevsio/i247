@@ -40,6 +40,7 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
     replacement = undefined;
     await serial(recovery);
     if (!batch) continue;
+    if (batch.members.length === 1) { await serial(batch.members); continue; }
     deliveryStep(context.config, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge,
       step: 'batch-composed', members: batch.members.map(member => member.pr) });
     if (replaced) carryDisplacedRuns(context.config, replaced, batch.merge);
