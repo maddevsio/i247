@@ -1,8 +1,11 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import * as processes from 'node:child_process';
 import { assert, expect, it, vi } from 'vitest';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+
+vi.mock('node:child_process', { spy: true });
 
 it('compares compact quota briefs, ignoring observation times and ages but sending percentage and state changes', async () => {
   const { config, directory } = scheduleFixture('changed');
@@ -10,7 +13,13 @@ it('compares compact quota briefs, ignoring observation times and ages but sendi
   const quotaSchedule = target.scheduling!.schedules.quota;
   assert(quotaSchedule.backend === 'i247');
   quotaSchedule.contents.sensors = ['capacity'];
-  target.sensors = { capacity: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(require("fs").readFileSync("capacity.json","utf8"))'] }) };
+  const command = [process.execPath, '-e', 'console.log(require("fs").readFileSync("capacity.json","utf8"))'];
+  target.sensors = { capacity: sensorConfigSchema.parse({ command }) };
+  const readCommand = vi.mocked(processes.execFileSync).mockImplementation((executable, args, options) => {
+    expect(executable).toBe(command[0]); expect(args).toEqual(command.slice(1));
+    expect(options).toMatchObject({ cwd: directory.path, encoding: 'utf8' });
+    return readFileSync(directory.path + '/capacity.json', 'utf8');
+  });
   const window = { window_minutes: 10080, remaining_percent: 68.1, state: 'open', resets_at: '2026-11-01T00:00:00Z' };
   const quota = { status: 'available', observed_at: '2026-11-01T00:00:00Z', age_seconds: null as number | null, freshness: 'live', pools: [{ windows: [window] }] };
   const data = { products: [{ product: 'codex', quota }], github: { remaining: 3200, limit: 5000 }, throttling: { example: { mode: 'normal' } } };
@@ -54,5 +63,5 @@ it('compares compact quota briefs, ignoring observation times and ages but sendi
     await expectUnknown(390000);
     quota.status = 'available'; quota.pools = [{ windows: [window] }]; save();
     expect((await pass(400000)).messages).toEqual([]);
-  } finally { directory.remove(); }
+  } finally { readCommand.mockRestore(); directory.remove(); }
 });
