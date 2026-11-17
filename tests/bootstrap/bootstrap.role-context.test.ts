@@ -10,16 +10,12 @@ import { registerBinding } from '../../src/config/state/bindings.js';
 
 function executionConfig(entrypoint = 'observer') {
   const base = configuration();
-  return parseConfig({ ...base, githubReadiness: undefined,
-    roles: { observer: base.roles.supervisor, planner: base.roles.coordinator,
-      builder: base.roles.implementer, inspector: base.roles.reviewer, approver: base.roles.acceptor },
-    topology: { roles: {
-      observer: { placement: 'standalone', entrypoint: entrypoint === 'observer' },
-      planner: { placement: 'standalone', coordinating: true, entrypoint: entrypoint === 'planner' },
-      builder: { placement: 'delegate', parent: 'observer' },
-      inspector: { placement: 'delegate', parent: 'planner' }, approver: { placement: 'delegate', parent: 'planner' },
-    } },
-  });
+  renameRoles(base, { supervisor: 'observer', coordinator: 'planner', implementer: 'builder', reviewer: 'inspector', acceptor: 'approver' });
+  return parseConfig({ ...base, githubReadiness: undefined, topology: { ...base.topology, entrypoint,
+    roles: Object.fromEntries(Object.entries(base.topology.roles).map(([id, role]) => [id, {
+      ...role, entrypoint: id === entrypoint, ...(id === 'builder' ? { parent: 'observer' } : {}),
+    }])),
+  } });
 }
 
 it.each([false, true])('briefs shared then addressed context in list order (custom topology: %s)', custom => {

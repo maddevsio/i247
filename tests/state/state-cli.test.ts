@@ -52,11 +52,15 @@ function verifyDesired({ s, run, operator }: Consumer) {
 
  }
 
-function verifyStoppedBoundary({ s, mutate, store }: Consumer) {
+function importStoppedBoundary({ s, mutate }: Pick<Consumer, 's' | 'mutate'>) {
   const source = join(s.temp.path, 'observed.json');
   writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: 'consumer', source: 'OWNER and Guard records', observedAt: new Date().toISOString(),
     stop: { active: true, source: 'OWNER STOP' }, pending: [{ id: 'loan', source: 'Guard', obligation: 'return' }] }));
   mutate('import', '--value', source, '--apply');
+}
+
+function verifyStoppedBoundary({ s, mutate, store }: Consumer) {
+  importStoppedBoundary({ s, mutate });
   mutate('guard', '--key', 'scheduler', '--value', String(process.pid), '--text', 'Observed controlled process');
   expect(() => mutate('reset', '--key', 'all', '--value', 'destroy:consumer:all', '--apply')).toThrow('Active writer');
   const guard = vi.spyOn(process, 'kill').mockImplementation(() => { throw Object.assign(new Error('absent'), { code: 'ESRCH' }); });
@@ -122,13 +126,8 @@ it('keeps runtime routing separate from GitHub authority and preserves the legac
 
 it('transports actual delegate receipts through flags and typed JSON requests without changing caller identity or STOP', () => {
   const { s, run, mutate, operator, store } = consumer();
-  s.config.topology = { coordinator: 'coordinator', entrypoint: 'supervisor', roles: Object.fromEntries(Object.keys(s.config.roles).map(role => [role, {
-    placement: role === 'implementer' ? 'delegate' : 'standalone', ...(role === 'implementer' ? { parent: 'coordinator' } : {}),
-    coordinating: role === 'coordinator', entrypoint: role === 'supervisor',
-  }])) };
-  writeFileSync(s.file, stringify(s.config));
   mutate('bind', '--key', 'coordinator', '--value', 'parent-thread', '--text', 'Observed parent host receipt');
-  store.update((state, save) => { state!.stop = { active: true, source: 'OWNER STOP' }; state!.pending = [{ id: 'loan', source: 'Guard', obligation: 'return' }]; save(state!); });
+  importStoppedBoundary({ s, mutate });
   const before = store.read();
   const placement = { kind: 'delegate', role: 'implementer', parentRole: 'coordinator', parentThreadId: 'parent-thread', task: '749' };
   const first = sessionBindingKey('implementer', 'worker-a', '749');

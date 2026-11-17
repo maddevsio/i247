@@ -25,11 +25,6 @@ it('refuses branch writes with a single runtime diagnostic before any external w
 
 it('checks delegate placement after normal writer observation without granting assignment authority', () => {
   const s = stateInstallation(); s.store.initialize();
-  s.config.topology = { coordinator: 'coordinator', entrypoint: 'supervisor', roles: Object.fromEntries(Object.keys(s.config.roles).map(role => [role, {
-    placement: role === 'implementer' ? 'delegate' : 'standalone',
-    ...(role === 'implementer' ? { parent: 'coordinator' } : {}), coordinating: role === 'coordinator', entrypoint: role === 'supervisor',
-  }])) };
-  writeFileSync(s.file, stringify(s.config));
   resumeOwnerStop(s.config, 'owner-resume:consumer', 'Explicit OWNER instruction');
   const context = () => cliInput(['task-start', '--config', s.file, '--project', 'consumer', '--role', 'implementer', '--session', 'actual', '--issue', '1'], () => {});
   expect(() => admitCliWriter(context())).toThrow('Missing current delegate placement receipt');
