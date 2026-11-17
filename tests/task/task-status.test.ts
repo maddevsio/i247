@@ -138,3 +138,21 @@ it('keeps task-status decisions unchanged after removing legacy field labels', (
   const after = projectTaskStatus(scenario.settings(), 8, Date.parse(scenario.now));
   expect(after).toEqual({ ...before, labels: ['ready'] });
 });
+
+it('projects one stalled observation with advice and total age while keeping disabled base status usable', () => {
+  const state = githubFixtures.canonicalState();
+  state.triage = { requestId: 'triaged', assignmentId: state.assignment!.id, at: '2026-11-10T21:00:00Z', action: 'keep', reason: 'Keep the remaining outcome', role: 'coordinator', sessionId: 'director', counts: { ownReturns: 0, externalReturns: 0, ageHours: 1 } };
+  scenario.observations.currentBody = replaceBodyState(githubFixtures.canonicalText, state);
+  const rule = { level: 1, metric: 'ageHours' as const, at: 1, action: 'Identify the remaining outcome.' };
+  const config = { ...scenario.settings(), stalled: { afterHours: 1, ownReturns: 3, externalReturns: 3, advice: { enabled: true, rules: [rule] } } };
+  const observed = projectTaskStatus(config, 8, Date.parse('2026-11-10T22:00:00Z'));
+  expect(observed).toHaveProperty('stalled');
+  expect(observed.stalled).toMatchObject({ ageHours: 1, totalAgeHours: 2, ageBaseline: 'triage', advice: rule, reaction: { outcome: 'unknown' } });
+  expect(taskStatusMarkdown(observed)).toContain('total age 2.0h; baseline age 1.0h since triage — Identify the remaining outcome.');
+  expect(taskStatusMarkdown(observed)).toContain('outcome: unknown');
+  config.stalled.advice.enabled = false;
+  const disabled = projectTaskStatus(config, 8, Date.parse('2026-11-10T22:00:00Z'));
+  expect(disabled.stalled).toMatchObject({ advice: null, totalAgeHours: 2, line: expect.stringContaining('stalled') });
+  expect(disabled.owner).toBe(observed.owner);
+  expect(disabled.advisory).toEqual(observed.advisory);
+});

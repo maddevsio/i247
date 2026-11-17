@@ -27,7 +27,7 @@ function verbProject(config: FactoryConfig, actor: Actor, input: ActiveVerbInput
   if (!contract) throw new Error('Project has no GitHub BODY contract');
   const project = config;
   if (input.command === 'review' || input.command === 'decide') validateNotesLength(input.notes, project.policy.decisionNotesCharacters);
-  const settings = githubObservation.readinessForIssue({ ...contract, workflow: readWorkflow(config, project), tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy, sinking: project.tasks.stall }, input.issue);
+  const settings = githubObservation.readinessForIssue({ ...contract, workflow: readWorkflow(config, project), tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy, stalled: project.tasks.stall }, input.issue);
   const policies = decisionPolicy.decisionsFor(settings);
   const purposes = Object.keys(policies).filter(p => policies[p].roles.includes(actor.role));
   const selected = input.command === 'review' ? 'review' : input.command === 'decide' ? input.purpose : undefined;

@@ -83,7 +83,7 @@ Query: `gh pr list --state merged --search "merged:>=2026-11-14T12:00:00Z" --lim
 | [#588](https://github.com/maddevsio/i247/pull/588) fix: show configured policies in text briefing | [supervisor-briefing-owns-startup-and-supervision-guidance](../adr/active/supervisor-briefing-owns-startup-and-supervision-guidance.md) | Covered; role context, startup route, policy parity |
 | [#593](https://github.com/maddevsio/i247/pull/593) fix(ci): bound candidate history scans for ci-status waits | [one-ci-dispatch-path](../adr/active/one-ci-dispatch-path.md) | Amend advisory policy; recovery retains intent/identity |
 | [#599](https://github.com/maddevsio/i247/pull/599) fix(ci): preserve failing step error tails in ci-status | [exact-candidate-ci](../adr/active/exact-candidate-ci.md) | Covered; amend local-gate wording, retain exact tuple proof |
-| [#603](https://github.com/maddevsio/i247/pull/603) fix: make sinking thresholds operational and tune i247 to 2h/2/2 | [sinking-task-triage](../adr/active/sinking-task-triage.md) | New; operational thresholds, not automatic task changes |
+| [#603](https://github.com/maddevsio/i247/pull/603) fix: make stalled thresholds operational and tune i247 to 2h/2/2 | [stalled-task-triage](../adr/active/stalled-task-triage.md) | New; operational thresholds, not automatic task changes |
 
 | Approved mechanism still pending | ADR | Action |
 | --- | --- | --- |

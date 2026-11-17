@@ -434,8 +434,8 @@ approximates external causes and does not prove a main merge caused the change.
 A changed head alone does not count until a re-check or revocation is recorded.
 History is bounded; missing old events are not reconstructed.
 
-On a stall signal, the coordinator follows the board's single procedure hint:
-choose one action and send the printed notification to the supervisor.
+On a stall signal, follow the selected concise advice. Advice is advisory only;
+an operator records a decision through the existing command:
 
 ```sh
 i247 task-triage --project example --role coordinator --session actual-thread-id --issue 8 --action keep --reason 'Priority remains justified'
@@ -445,6 +445,20 @@ Coordinator or supervisor may record `reprioritize`, `restart`, `split` or `keep
 Every action records the reason, actor and counters, and resets the observation
 window. `keep` remains quiet until another threshold crossing. Triage changes no
 ownership, priority or scope automatically; follow their existing commands.
+`ageHours` and `since` describe the current observation window, starting at
+assignment or the latest matching triage. `totalAgeHours` always starts at the
+assignment: triage never reduces total elapsed task age. JSON identifies the
+window with `ageBaseline: assignment|triage`.
+
+Configure [concise advice](configuration.md#stalled-task-advice) under
+`tasks.stall.advice`; the detector thresholds above remain authoritative. CLI,
+board and scheduled views consume the same projected task facts. Scheduled
+recipients use existing configured audiences and bindings. Unchanged advice is
+quiet; first crossing, a new level or material blocker/reaction change may notify.
+Supervisor views include the recorded triage action/reason and next expected
+proof. A reaction outcome stays `unknown` until a subsequent published, current
+passed worker result supplies evidence; `progress-observed` describes that
+reported result and grants no review, acceptance or delivery authority.
 
 ## Short PR bodies
 

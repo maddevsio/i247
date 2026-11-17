@@ -16,7 +16,7 @@ export function startupValidation(context: StartupInputs) {
   return {
     validation: role.permissions.includes('supervision.read') ? { identity: `Factory writes require explicit trusted --role ${roleId} and --session <actual-T3-thread-id>; use the clean primary CLI or verified runtime.` } : { attachments: 'When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images (signed URLs expire in about five minutes).', identity: 'Compatibility publishers pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION; Pass explicit --role and --session selectors.', ...validationChecks(context),
       ...(role.permissions.includes('work.submit') ? { checkout: 'Run from your worktree; never edit the primary checkout.', structure: structureGuidance, acEvidence: acEvidenceGuidance(context) } : {}),
-      ...(roleId === config.topology.coordinator ? { sinking: 'Stalled tasks come with a board hint; follow it once per signal.', throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, advance the configured workflow using task-status prerequisites and assigned owners, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
+      ...(roleId === config.topology.coordinator ? { stalled: 'Stalled tasks come with a board hint; follow it once per signal.', throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act immediately on start and every event/tick while actionable: assign ready tasks, advance the configured workflow using task-status prerequisites and assigned owners, deliver approved candidates. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
     communication: communicationGuidance(context),
     runtime: `${trusted} ${decision ? `${decisionVerb} --role ${roleId} --session <actual-T3-thread-id> --issue N --pr N --verdict ${decision.verdicts.positive} --notes /absolute/decision.txt --checkout <absolute-worker-worktree>` : role.permissions.includes('work.submit') ? `task-start --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : `briefing --role ${roleId}`}`,
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
@@ -82,7 +82,7 @@ export function workflowGuidance(context: StartupInputs) {
     supervision: role.permissions.includes('supervision.read') ? {
       ...supervision,
       control: configuredScheduleControl(context, supervision.control),
-      sinking: 'Review stalled signals and triage notifications on the supervision tick; override with task-triage when needed.',
+      stalled: 'Review stalled signals and triage notifications on the supervision tick; override with task-triage when needed.',
       maxActiveImplementers: project.tasks.maxActive ?? supervision.maxActiveImplementers,
       featureFreeze: project.supervision?.featureFreeze ?? supervision.featureFreeze,
     } : null,

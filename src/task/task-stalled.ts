@@ -1,17 +1,17 @@
 import { z } from 'zod';
-import type { BodyState, triageAction, triageSchema } from '../publication/github-body.js';
-import { sinkingThresholds, type FactoryConfig } from '../config/config.js';
+import { currentResult, type BodyState, type triageAction, type triageSchema } from '../publication/github-body.js';
+import { stalledThresholds, type stalledAdviceSchema, type FactoryConfig } from '../config/config.js';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { stalledAdvice, type stalledAdviceSchema } from './stalled-advice.js';
+import { stalledAdvice } from './stalled-advice.js';
 
-export const sinkingHint = 'Stalled task procedure: own returns → quality: restart or tighter review; external returns or age → scope: split or reprioritize for earlier delivery. Take exactly one task-triage action; notify the supervisor in one line (task, counters, action, reason).';
+export const stalledHint = 'Use the selected stalled-task advice; record any operator decision with task-triage.';
 
-type Thresholds = z.infer<typeof sinkingThresholds> & { advice?: z.input<typeof stalledAdviceSchema> };
+type Thresholds = Omit<z.infer<typeof stalledThresholds>, 'advice'> & { advice?: z.input<typeof stalledAdviceSchema> };
 
 /** Bounded metadata is the sole return history; absent history is never reconstructed from GitHub. */
-export function sinkingSignal(state: BodyState | null, configured?: Thresholds, now = Date.now()) {
+export function stalledSignal(state: BodyState | null, configured?: Thresholds, now = Date.now()) {
   if (!state?.assignment?.active) return null;
   const assignment = state.assignment;
   const triage = state.triage?.assignmentId === assignment.id ? state.triage : undefined;
@@ -21,12 +21,30 @@ export function sinkingSignal(state: BodyState | null, configured?: Thresholds, 
   const externalReturns = decisions.filter(d => externalReturn(state, decisions, d, baseline)).length;
   const ageHours = Math.max(0, (now - Date.parse(baseline)) / 3600000);
   const counts = { ownReturns, externalReturns, ageHours };
-  const limits = configured ?? sinkingThresholds.parse({});
+  const limits = configured ?? stalledThresholds.parse({});
   const active = ownReturns >= limits.ownReturns || externalReturns >= limits.externalReturns || ageHours >= limits.afterHours;
   const totalAgeHours = Math.max(0, (now - Date.parse(assignment.at)) / 3600000);
+  const advice = stalledAdvice(counts, active, limits, configured?.advice);
   return { ...counts, since: baseline, totalAgeHours, ageBaseline: triage ? 'triage' as const : 'assignment' as const,
-    advice: stalledAdvice(counts, active, limits, configured?.advice),
-    line: active ? `⚠ stalled: ${ownReturns + externalReturns} returns (${ownReturns} own, ${externalReturns} external), age ${ageHours.toFixed(1)}h — triage` : null };
+    advice, reaction: stalledReaction(state, triage),
+    line: active ? `⚠ stalled: ${ownReturns + externalReturns} returns (${ownReturns} own, ${externalReturns} external), total age ${totalAgeHours.toFixed(1)}h; baseline age ${ageHours.toFixed(1)}h since ${triage ? 'triage' : 'assignment'}${advice ? ` — ${advice.action}` : ' — triage'}` : null };
+}
+
+/** Acknowledgement is not progress: require a subsequent published, current passed result. */
+function stalledReaction(state: BodyState, triage: BodyState['triage']) {
+  if (!triage) return null;
+  const execution = state.execution?.assignmentId === state.assignment!.id && state.execution.workCycle === state.assignment!.workCycle ? state.execution : null;
+  const progress = state.progress;
+  const result = progress && Date.parse(progress.at) > Date.parse(triage.at)
+    ? state.assignment!.scope.map(scope => currentResult(state, scope, progress.sha)).find(row => row?.verdict === 'passed') : undefined;
+  return { at: triage.at, action: triage.action, reason: triage.reason, nextExpectedProof: execution?.next ?? null,
+    outcome: result ? 'progress-observed' as const : 'unknown' as const,
+    proof: result ? { at: progress!.at, sha: progress!.sha, outcome: result.id, evidence: result.evidence } : null };
+}
+
+export function stalledReactionLine(reaction: NonNullable<ReturnType<typeof stalledSignal>>['reaction']) {
+  if (!reaction) return '';
+  return `Triage ${reaction.action}: ${reaction.reason}; next proof: ${reaction.nextExpectedProof ?? 'unknown'}; outcome: ${reaction.outcome}`.replace(/[\r\n]+/g, ' ');
 }
 
 function published(state: BodyState, id: string) {
@@ -47,7 +65,7 @@ function externalReturn(state: BodyState, decisions: BodyState['decisions'], dec
 export function recordTriage(config: FactoryConfig, actor: Actor, input: { requestId: string; decision: z.infer<typeof triageAction>; reason: string }, state: BodyState, settings: ReadinessConfig, now: string) {
   authorize(config, actor, 'task.triage');
   if (!state.assignment?.active) throw new VerbRefusal('Active implementer assignment required for triage');
-  const counts = sinkingSignal(state, settings.sinking, Date.parse(now))!;
+  const counts = stalledSignal(state, settings.stalled, Date.parse(now))!;
   state.triage = { requestId: input.requestId, assignmentId: state.assignment.id, at: now, action: input.decision, reason: input.reason,
     role: actor.role, sessionId: actor.sessionId, counts: { ownReturns: counts.ownReturns, externalReturns: counts.externalReturns, ageHours: counts.ageHours } };
 }
