@@ -9,8 +9,8 @@ const measured = { health: { score: 81, dimensions: [{ id: 'complexity', score: 
 beforeEach(() => {
   vi.mocked(readFileSync).mockImplementation(path => {
     const name = String(path);
-    return JSON.stringify(name === `${process.cwd()}/.jscpd.json` ? { path: [] } : name.includes('health-baseline') ? floor : name.includes('jscpd-dashboard') ? measured
-      : name.includes('health-duplicates') ? { duplicates: [] }
+    return JSON.stringify(name.includes('health-baseline') ? floor : name.includes('jscpd-dashboard') ? measured
+      : name.includes('health-duplicates') ? { statistics: { total: { clones: 0, duplicatedLines: 0 } } }
         : { summary: { totalFiles: 0, files: [] } });
   });
   vi.mocked(execFileSync).mockImplementation((_command, args) => args![0] === 'merge-base' ? 'abc\n' : args![0] === 'ls-tree' ? 'entry' : JSON.stringify(floor));

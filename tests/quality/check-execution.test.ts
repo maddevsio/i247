@@ -33,7 +33,7 @@ it('collects only actual machine metrics and tolerates partial/no reports', () =
     : path.includes('coverage') ? { total: { statements: coverage, branches: coverage, functions: coverage, lines: coverage } }
       : { duplicates: [], findings: [{}, {}, {}] });
   expect(result.stages[4].metrics).toEqual({ tests: 12, passed: 11, failed: 1, statements: 100, branches: 100, functions: 100, lines: 100 });
-  expect(result.stages[5].metrics).toEqual({ findings: 0, rawFindings: 0, importOnlyFindings: 0 });
+  expect(result.stages[5].metrics).toEqual({ findings: 0 });
   expect(result.stages[6].metrics).toEqual({ findings: 3 });
   collectMetrics(result, '/reports', () => { throw new Error('absent'); });
   expect(result.stages[6].status).toBe('passed');

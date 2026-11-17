@@ -1,20 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
-function duplicateScan(directory: string) {
-  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
-  const [command, ...args] = scripts.duplicates.split(' ');
-  const resolved = args.map((arg: string) => arg === 'tsx' ? import.meta.resolve('tsx') : arg.startsWith('src/') ? resolve(arg) : arg);
-  symlinkSync(resolve('node_modules'), join(directory, 'node_modules'), 'dir');
-  return () => spawnSync(command, resolved, { cwd: directory, encoding: 'utf8' });
-}
-
 it('excludes import-only duplicates while the unchanged dead-code gate rejects unused imports, declarations and exports', () => {
   const directory = mkdtempSync(join(tmpdir(), 'import-policy-boundary-'));
-  const scanDuplicates = duplicateScan(directory);
+  const binary = resolve('node_modules/.bin/jscpd');
+  const scanDuplicates = () => spawnSync(binary, ['--config', '.jscpd.json', '--output', 'dist/code-quality/duplicates', '--exit-code', '1', '--fail-on-empty'], { cwd: directory, encoding: 'utf8' });
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
   const [, ...deadCodeArgs] = scripts.deadcode.split(' ');
   try {
@@ -25,13 +18,23 @@ it('excludes import-only duplicates while the unchanged dead-code gate rejects u
     writeFileSync(join(directory, 'src/main.ts'), "import { spare } from './live.js';\nconst unusedDeclaration = 42;\nconsole.log('started');\n");
     writeFileSync(join(directory, 'src/live.ts'), 'export function spare() { return 1; }\nexport const unusedExport = 2;\n');
     const imports = Array.from({ length: 7 }, (_, index) => `import { spare as unused${index} } from './live.js';`).join('\n');
-    for (const name of ['left.ts', 'right.ts']) writeFileSync(join(directory, 'src', name), imports);
+    const bodies = [
+      '\nexport function measure(input: number, offset: number) {\n  const total = input + offset;\n  const doubled = total * 2;\n  const clamped = Math.max(doubled, 10);\n  const reduced = Math.min(clamped, 100);\n  console.log(total, doubled, clamped, reduced);\n  return reduced - input + offset;\n}\n',
+      '\nexport async function collect(values: AsyncIterable<string>) {\n  const result: string[] = [];\n  for await (const value of values) {\n    if (value.trim().length) result.push(value.toUpperCase());\n  }\n  result.sort((left, right) => left.localeCompare(right));\n  return result.join(";");\n}\n',
+    ];
+    for (const [index, name] of ['left.ts', 'right.ts'].entries()) writeFileSync(join(directory, 'src', name), imports + bodies[index]);
     const duplicates = scanDuplicates();
     expect(duplicates.status, duplicates.stdout + duplicates.stderr).toBe(0);
-    const classification = JSON.parse(readFileSync(join(directory, 'dist/code-quality/duplicates/classification.json'), 'utf8'));
-    expect(classification.raw).toBeGreaterThan(0);
-    expect(classification.ignored).toBe(classification.raw);
-    expect(classification.blocking).toBe(0);
+    const measured = JSON.parse(readFileSync(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), 'utf8'));
+    expect(measured.duplicates).toHaveLength(0);
+    expect(readFileSync(join(directory, 'src/left.ts'), 'utf8')).toBe(imports + bodies[0]);
+    writeFileSync(join(directory, 'src/right.ts'), imports + bodies[0]);
+    const repeated = scanDuplicates();
+    expect(repeated.status, repeated.stdout + repeated.stderr).toBe(1);
+    const clones = JSON.parse(readFileSync(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), 'utf8')).duplicates;
+    expect(clones.length).toBeGreaterThan(0);
+    expect(clones.every((clone: { firstFile: { start: number }; secondFile: { start: number } }) => clone.firstFile.start >= 8 && clone.secondFile.start >= 8)).toBe(true);
+    writeFileSync(join(directory, 'src/right.ts'), imports + bodies[1]);
     const deadCode = spawnSync(resolve('node_modules/.bin/jscpd'), deadCodeArgs, { cwd: directory, encoding: 'utf8' });
     expect(deadCode.status, deadCode.stdout + deadCode.stderr).toBe(1);
     const report = JSON.parse(readFileSync(join(directory, 'dist/code-quality/deadcode/basta-report.json'), 'utf8'));
