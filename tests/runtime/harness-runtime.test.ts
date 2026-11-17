@@ -13,12 +13,9 @@ import { spawnSync } from 'node:child_process';
 
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
-vi.mock('node:fs', async importOriginal => {
-  const actual = await importOriginal<typeof fs>();
-  return { ...actual, existsSync: vi.fn(actual.existsSync), renameSync: vi.fn(actual.renameSync), rmSync: vi.fn(actual.rmSync) };
-});
+vi.mock('node:fs', { spy: true });
 
-vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
+vi.mock('node:child_process');
 
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
@@ -87,7 +84,7 @@ function runtimeScenario(actualFs: typeof fs) {
 
   const config = join(temp.path, 'config.yaml');
 
-  const source = `version: 1\nprojects:\n  example:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5, effort: medium}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {coordinator: coordinator}\n`;
+  const source = `version: 1\nprojects:\n  example:\n    root: .\n    context: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5, effort: medium}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {roles: {coordinator: {placement: standalone, coordinating: true, entrypoint: true}}}\n`;
 
   const manifest = '\nharnessSmoke:\n  - {project: example, config: config.yaml, issue: 133, pr: 1}\n';
 

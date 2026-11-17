@@ -7,6 +7,8 @@ import * as applicationState from '../../../src/config/config-application-store.
 import { cliInput } from '../../../src/cli/cli-input.js';
 import { runConfigCli } from '../../../src/cli/config-cli.js';
 import { loadConfig, withConfigSnapshot } from '../../../src/config/config-file.js';
+import { coreStore } from '../../../src/config/state/core-store.js';
+import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
 
 afterEach(vi.restoreAllMocks);
 
@@ -78,4 +80,34 @@ it('recognizes direct next-load adoption before apply without inventing a change
   runConfigCli(cliInput(['config', 'apply', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual'], value => { text += value; }, true));
   expect(text).toContain('config-revision');
   expect(send).not.toHaveBeenCalled();
+});
+
+it('exposes actual affected sessions through config apply and status while preserving active snapshots and STOP', () => {
+  const s = applicationScenario();
+  s.config.topology.roles = Object.fromEntries(Object.keys(s.config.roles).map(role => [role, {
+    placement: role === 'implementer' ? 'delegate' : 'standalone', ...(role === 'implementer' ? { parent: 'coordinator' } : {}),
+    coordinating: role === 'coordinator', entrypoint: role === 'supervisor',
+  }]));
+  s.config.topology.entrypoint = 'supervisor'; s.persist();
+  registerBinding(s.config, 'coordinator', 'configured-thread', 'Observed parent');
+  registerBinding(s.config, sessionBindingKey('implementer', 'worker', '749'), 'worker', 'Observed host receipt', {
+    kind: 'delegate', role: 'implementer', task: '749', parentRole: 'coordinator', parentThreadId: 'configured-thread',
+  });
+  const store = coreStore(s.config);
+  store.update((state, save) => { state!.stop = { active: true, source: 'OWNER STOP' }; state!.pending = [{ id: 'loan', source: 'Guard', obligation: 'return' }]; save(state!); });
+  withConfigSnapshot(() => {
+    const active = loadConfig(s.file);
+    s.config.topology.roles = { ...s.config.topology.roles, implementer: { placement: 'standalone' } }; s.persist();
+    expect(loadConfig(s.file).topology.roles!.implementer.placement).toBe('delegate');
+    expect(active.topology.roles!.implementer.placement).toBe('delegate');
+  });
+  const before = store.read(), result = s.apply(['--key', 'topology']);
+  expect(result).toMatchObject({ applicationStatus: 'pending', restartRequired: false, sessionReplacementRequired: true,
+    affectedSessions: expect.arrayContaining([expect.objectContaining({ threadId: 'worker', role: 'implementer', action: 'reconcile-placement' })]) });
+  let text = '';
+  runConfigCli(cliInput(['config', 'status', '--config', s.file, '--format', 'json'], value => { text += value; }, true));
+  expect(JSON.parse(text).sessionTransitions).toEqual(result.affectedSessions);
+  const after = store.read();
+  expect(after).toMatchObject({ bindings: before!.bindings, stop: before!.stop, pending: before!.pending, recovery: before!.recovery });
+  expect(result.adoption.consumers.find((row: { consumer: string }) => row.consumer === 'role-sessions').status).toBe('unknown');
 });

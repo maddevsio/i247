@@ -14,13 +14,18 @@ function keyed<T extends z.ZodType>(value: T) {
 }
 
 const ownedPath = z.string().min(1).max(4096).refine(path => !isAbsolute(path) && path.split(/[\\/]/).every(part => part.length > 0 && part !== '.' && part !== '..'), 'Owned path must stay inside the managed directory');
-const binding = z.strictObject({ threadId: text, source: text, observedAt: z.iso.datetime(), status: z.enum(['registered', 'stale']) });
+export const bindingPlacementSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('standalone'), role: text }),
+  z.strictObject({ kind: z.literal('delegate'), role: text, parentRole: text, parentThreadId: text, task: text }),
+]);
+export type BindingPlacement = z.infer<typeof bindingPlacementSchema>;
+const binding = z.strictObject({ threadId: text, source: text, observedAt: z.iso.datetime(), status: z.enum(['registered', 'stale']), placement: bindingPlacementSchema.optional() });
 export const coreStateSchema = z.strictObject({
   schemaVersion: z.literal(1),
   lifecycle: z.enum(['initialized', 'uninitialized']).default('initialized'),
   installation: z.strictObject({ id: z.uuid(), project: text, root: text, directory: text, config: text.nullable().default(null) }),
   application: applicationStateSchema.optional(),
-  configuration: z.strictObject({ desired: text.nullable(), accepted: keyed(text), pending: z.array(text).max(1024) }),
+  configuration: z.strictObject({ desired: text.nullable(), accepted: keyed(text) }),
   bindings: keyed(binding),
   recovery: z.strictObject({ status: z.enum(['unknown', 'operator-reconciled']), source: text, at: z.iso.datetime().nullable(), hold: z.boolean().default(true) }).default({ status: 'unknown', source: 'External obligations have not been reconciled', at: null, hold: true }),
   stop: z.strictObject({ active: z.boolean(), source: text }).nullable(),

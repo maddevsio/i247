@@ -34,7 +34,7 @@ export function reconcileExternal(config: FactoryConfig, acknowledgement: string
   return coreStore(config).update((state, save) => {
     if (!state) throw new VerbRefusal('State missing; restore/import before reconciliation');
     requireStoppedWriters(state);
-    if (state.pending.length || state.application?.pending.length || state.configuration.pending.length) throw new VerbRefusal('Known obligations remain pending; reconcile or hand them off explicitly before recording a clean boundary');
+    if (state.pending.length || state.application?.pending.length) throw new VerbRefusal('Known obligations remain pending; reconcile or hand them off explicitly before recording a clean boundary');
     state.recovery = { hold: state.recovery.hold, status: 'operator-reconciled', source, at: new Date().toISOString() };
     save(state);
     return { status: state.recovery, basis: 'Trusted operator declaration; no remote action, loan return or task result invented' };

@@ -55,6 +55,7 @@ it('projects identical text and JSON state in board and capacity, including visi
   expect(boardProjection.throttleBoard(config, 'example', board)).toBe(board);
   expect(await runtime.throttleCapacity(config, 'example')).toBe(snapshot);
   config.capacity.throttle = throttlePolicy();
+  expect(await runtime.throttleCapacity(config, 'example')).toBe(snapshot);
   config.capacity.throttle.providers.codex!.spendCredits = true;
   const other = structuredClone(config); other.id = 'other'; delete other.capacity.throttle;
   expect(await runtime.throttleCapacity(other, 'other')).toBe(snapshot);

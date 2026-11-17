@@ -2,7 +2,7 @@ import { observeInvocation } from './state-guards.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { stringify } from 'yaml';
+import { parse, stringify } from 'yaml';
 import { readTrackedConfig } from '../config/tracked-config.js';
 import { selectedConfigSource } from '../config/config-source.js';
 import { applyOperational } from '../config/operational-values.js';
@@ -13,6 +13,8 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { coreStore } from '../config/state/core-store.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { safePath, primaryRoot } from '../config/state/state-path.js';
+import { migrateLegacyConfig } from '../config/legacy-config.js';
+import type { FactoryConfig } from '../config/config.js';
 
 const bindingKeys = ['scheduling.threads', 'supervisor.threadId', 'deliveryAuthority.threadId'];
 function pins(config: ReturnType<typeof readTrackedConfig>) {
@@ -37,7 +39,7 @@ function legacySources(path: string, removeBindings: boolean) {
 
 function legacyApplicationRecords(path: string, config: ReturnType<typeof readTrackedConfig>) {
   const roots = [...new Set([config.root, primaryRoot(config.root)])];
-  const sources = [...new Set([resolve(path), selectedConfigSource(config) ?? resolve(path)])];
+  const sources = [...new Set([resolve(path), selectedConfigSource(config)!])];
   const paths = roots.flatMap(root => sources.map(source => {
     const key = createHash('sha256').update(JSON.stringify([source, config.id])).digest('hex');
     return safePath(join(root, '.state', 'config-application', `${key}.json`));
@@ -66,15 +68,20 @@ function migrationPlan(path: string, choice: string, removeBindings: boolean) {
 }
 type Migration = ReturnType<typeof migrationPlan>;
 
+/** Runtime paths are resolved; desired YAML retains the selected file's portable input paths. */
+function migrationText(plan: Migration) {
+  const raw = migrateLegacyConfig(parse(readFileSync(plan.path, 'utf8'))) as { root: string; capacitySource?: FactoryConfig['capacitySource'] };
+  return stringify({ ...plan.desired, root: raw.root, ...(raw.capacitySource ? { capacitySource: raw.capacitySource } : {}) });
+}
+
 function importCore(plan: Migration) {
   const { store, path, bindingEntries, choice, application, digest } = plan;
-  if (!store.read()) throw new VerbRefusal('Initialize/restore installation explicitly before migration; missing STOP, pending actions and bindings remain unknown');
   store.update((state, save) => {
-    if (!state) throw new VerbRefusal('Core disappeared during migration');
+    if (!state) throw new VerbRefusal('Initialize/restore installation explicitly before migration; missing STOP, pending actions and bindings remain unknown');
     if (application && !state.application) state.application = application;
     if (application && JSON.stringify(state.application) !== JSON.stringify(application)) throw new VerbRefusal('Existing application receipts differ; preserve both and reconcile explicitly');
     if (choice === 'adopt-runtime-bindings') for (const [key, threadId] of bindingEntries) {
-      const registered = state.bindings[key];
+      const registered = Object.hasOwn(state.bindings, key) ? state.bindings[key] : undefined;
       if (registered && registered.threadId !== threadId) throw new VerbRefusal(`Binding conflict ${key}; reconcile existing state before migration`);
       state.bindings[key] = registered ?? { threadId, source: `explicit migration:${resolve(path)}`, observedAt: new Date().toISOString(), status: 'registered' };
     }
@@ -83,15 +90,9 @@ function importCore(plan: Migration) {
   });
 }
 
-function verifyBindings(plan: Migration) {
-  if (plan.choice !== 'adopt-runtime-bindings') return;
-  const { desired } = plan;
-  if (desired.scheduling) desired.scheduling.threads = {};
-  if (desired.supervisor) delete desired.supervisor.threadId;
-  if (desired.deliveryAuthority) delete desired.deliveryAuthority.threadId;
-  for (const [key, threadId] of plan.bindingEntries) {
-    const binding = resolveBinding(desired, key);
-    if (binding.threadId !== threadId || binding.provenance !== 'runtime-registered') throw new VerbRefusal('Controlled binding resolution readback mismatch; legacy sources preserved');
+function verifyBindings(config: FactoryConfig, bindings: [string, string][]) {
+  for (const [key, threadId] of bindings) {
+    if (resolveBinding(config, key).threadId !== threadId) throw new VerbRefusal('Controlled binding resolution readback mismatch; legacy sources preserved');
   }
 }
 
@@ -120,16 +121,20 @@ export function migrateInstallation(path: string, apply: boolean, choice: string
     const plan = migrationPlan(path, choice, removeBindings);
     observeInvocation(plan.desired, 'Actual configuration migration writer');
     importCore(plan);
-    verifyBindings(plan);
+    if (plan.choice === 'adopt-runtime-bindings') {
+      // With these deliberate pins removed, a resolved ID can only come from registered runtime state.
+      if (plan.desired.scheduling) plan.desired.scheduling.threads = {};
+      if (plan.desired.supervisor) delete plan.desired.supervisor.threadId;
+      if (plan.desired.deliveryAuthority) delete plan.desired.deliveryAuthority.threadId;
+      verifyBindings(plan.desired, plan.bindingEntries);
+    }
     if (!existsSync(plan.backup)) writeFileSync(plan.backup, readFileSync(path), { flag: 'wx', mode: 0o600 });
     delete plan.desired.operational;
-    writeFileSync(temporary, stringify(plan.desired), { flag: 'wx', mode: 0o600 });
+    writeFileSync(temporary, migrationText(plan), { flag: 'wx', mode: 0o600 });
     readTrackedConfig(temporary);
     renameSync(temporary, path);
     const selected = readTrackedConfig(path);
-    for (const [key, threadId] of plan.choice === 'adopt-runtime-bindings' ? plan.bindingEntries : []) {
-      if (resolveBinding(selected, key).threadId !== threadId) throw new VerbRefusal('Selected config binding readback mismatch; external sources retained');
-    }
+    if (plan.choice === 'adopt-runtime-bindings') verifyBindings(selected, plan.bindingEntries);
     if (removeBindings) deleteLegacyBindings(plan);
     return { applied: true, backup: plan.backup, ...plan.preview };
   } finally { rmSync(temporary, { force: true }); release(); }

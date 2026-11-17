@@ -97,7 +97,9 @@ survives, an explicit observed-record JSON import may set `acknowledgeUnknown: t
 and supply its observed `guards` inventory. Corrupt originals are retained before
 regeneration; absent/live guards refuse recovery. Imported source facts merge
 without silently removing STOP or pending obligations. This cannot reconstruct
-records absent from the supplied sources. Restored runtime bindings become
+records absent from the supplied sources. A surviving receipt from before data
+loss requires reobserved source facts before its recovery journal can complete.
+Restored runtime bindings become
 stale and consumption claims require fresh evidence. Historical GitHub findings
 are never automatically resurrected.
 

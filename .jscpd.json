@@ -51,5 +51,8 @@
       "**/commands/*/entry.ts",
       "**/local-check-main.ts"
     ]
-  }
+  },
+  "ignorePattern": [
+    "(?m)^import[ \\t]+(?:[^;\\r\\n]+[ \\t]+from[ \\t]+)?['\"][^'\"\\r\\n]+['\"][ \\t]*;?[ \\t]*$"
+  ]
 }

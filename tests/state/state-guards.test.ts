@@ -1,11 +1,14 @@
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { stateInstallation } from '../fixtures/configuration/state-installation.js';
+import { initializedInstallation, removeCoreBeforeAdmission, stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { observeInvocation, registerGuard } from '../../src/state/state-guards.js';
 import { requireStopped } from '../../src/config/state/state-admission.js';
+
+vi.mock('node:fs', { spy: true });
 
 it('observes actual writer PIDs, prunes only proven-dead records and invalidates older reconciliation', () => {
   const s = stateInstallation();
   expect(observeInvocation(s.config, 'actual CLI')).toMatchObject({ status: 'unknown' });
+  expect(() => registerGuard(s.config, 'writer', String(process.pid), 'Observed current PID')).toThrow('Initialize or restore');
   s.store.initialize();
   s.store.update((state, save) => {
     state!.guards.dead = { pid: 112233, source: 'old writer', observedAt: new Date().toISOString() };
@@ -28,10 +31,11 @@ it('observes actual writer PIDs, prunes only proven-dead records and invalidates
   expect(observed.recovery.status).toBe('unknown');
   expect(observed.pending).toHaveLength(1);
   expect(() => requireStopped(observed)).toThrow('unknown');
+  expect(() => registerGuard(s.config, 'unknown', String(process.pid), 'Observed replacement')).toThrow('Previous guard');
 });
 
 it('does not replace an active or unknown named guard and requires new observation after replacement', () => {
-  const s = stateInstallation(); s.store.initialize();
+  const s = initializedInstallation();
   for (const values of [['', '1', 'source'], ['writer', '0', 'source'], ['writer', '1.5', 'source'], ['writer', '1', ' ']]) {
     expect(() => registerGuard(s.config, ...values as [string, string, string])).toThrow('requires');
   }
@@ -54,8 +58,15 @@ it('does not replace an active or unknown named guard and requires new observati
 });
 
 it('registers constructor-named purposes without treating inherited properties as live guards', () => {
-  const s = stateInstallation(); s.store.initialize();
+  const s = initializedInstallation();
   registerGuard(s.config, 'constructor', String(process.pid), 'Actual observed process');
   expect(s.store.read()?.guards['constructor'].pid).toBe(process.pid);
   expect(() => registerGuard(s.config, '__proto__', String(process.pid), 'actual')).toThrow('requires');
+});
+
+it('refuses admission if the previously observed core disappears before the writer lock is acquired', async () => {
+  const s = initializedInstallation();
+  await removeCoreBeforeAdmission(s.store.directory);
+  expect(() => observeInvocation(s.config, 'Actual writer')).toThrow('State disappeared');
+  expect(s.store.read()).toBeUndefined();
 });

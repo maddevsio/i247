@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
-import { runSchedules } from '../../src/schedules/schedule-run.js';
+import { runSchedules, scheduleRunner } from '../../src/schedules/schedule-run.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { resumeOwnerStop } from '../../src/state/state-resume.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -27,5 +27,8 @@ it('honors persisted STOP at new work and natural pass boundaries, then records 
     expect(resumeOwnerStop(config, 'owner-resume:example', 'Explicit OWNER resume reference')).toMatchObject({ processesRestarted: false, sessionsCreated: false });
     expect(store.read()?.stop).toMatchObject({ active: false, source: 'Explicit OWNER resume reference' });
     expect(await runSchedules(config, 'example', false, { driver: { send } })).toMatchObject({ messages: [] });
+    writeFileSync(store.directory + '/state.json', 'invalid core');
+    expect(() => scheduleRunner(config, 'example')).toThrow();
+    const dry = scheduleRunner(config, 'example', true); dry.release();
   } finally { temp.remove(); }
 });

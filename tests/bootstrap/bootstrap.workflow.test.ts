@@ -1,17 +1,16 @@
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { expect, it } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { parseConfig } from '../../src/config/config.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/fixture.js';
+import { decisionsFor } from '../../src/config/decision-policy.js';
 
 it.each([false, true])('briefs every role from the no-acceptor workflow (renamed: %s)', renamed => {
   const config = readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
   if (renamed) {
-    config.roles.dispatcher = config.roles.lead;
-    delete config.roles.lead;
-    config.topology.coordinator = 'dispatcher';
-    config.workflow!.entry!.roles = ['dispatcher', 'builder'];
+    renameRoles(config, { lead: 'dispatcher' });
   }
   // Review precedes CI in the observed alternative process.
   const stages = config.workflow!.stages;
@@ -63,6 +62,14 @@ it('describes legacy decisions without inventing absent roles or stages', () => 
   expect(JSON.parse(startupContext(config, 'coordinator', 'example')).decisionSequence).toContain('review (reviewer) → acceptance (acceptor)');
   delete config.githubReadiness;
   expect(JSON.parse(startupContext(config, 'implementer', 'example')).decisionSequence).toContain('prerequisite order: none');
+});
+
+it('retains explicit human acceptance handoff requirements in role guidance', () => {
+  const config = configuration();
+  config.githubReadiness!.decisions = decisionsFor(config.githubReadiness!);
+  config.githubReadiness!.decisions!.acceptance.humanHandoff = true;
+  const context = JSON.parse(startupContext(config, 'acceptor', config.id));
+  expect(context.decisionGuidance.join('\n')).toContain('NOTES must contain ## For a human: URL or command, manual steps and expected result.');
 });
 
 

@@ -27,7 +27,7 @@ function transferState(plan: ReturnType<typeof prepareRelocation>, path: string,
   const { source, destination, snapshot } = plan;
   if (!existsSync(join(source.directory, 'state.json'))) return;
   const current = source.read();
-  if (!current) return;
+  if (!current) throw new VerbRefusal('State disappeared; relocation refused before adopting destination data');
   requireStopped(current);
   stateSibling(plan.config, 'snapshot', true);
   if (current.relocation && (current.relocation.to !== destination.directory || current.relocation.config !== resolve(path))) throw new VerbRefusal('Another relocation is pending; resume its exact target/config first');

@@ -7,6 +7,7 @@ import { importStateRecords } from '../../src/state/state-import.js';
 import { restoreState } from '../../src/state/state-recovery.js';
 import { resolveObligation } from '../../src/state/state-reconciliation.js';
 import { finishSnapshot } from '../../src/state/state-snapshot.js';
+import { reconcileApplication } from '../../src/config/config-application.js';
 
 const area = { name: 'owned', validate: (value: unknown) => value !== null && typeof value === 'object', disposable: () => false };
 
@@ -133,22 +134,25 @@ it('previews restore without creating writers and refuses historical snapshot gu
   expect(() => restoreState(config, `${store.directory}.snapshot`, true)).toThrow('unverified');
 });
 
+function observedRecovery() {
+  const s = stoppedInstallation(), state = s.store.read()!;
+  const path = join(s.store.directory, 'state.json'), source = join(s.temp.path, 'observed.json');
+  writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: s.config.id, observedAt: new Date().toISOString(), source: 'Observed complete stopped inventory', acknowledgeUnknown: true, guards: state.guards }));
+  return { ...s, state, path, source };
+}
+
 it('preserves valid current STOP, identity, obligations and sessions when another core section is malformed', () => {
-  const { temp, config, store } = stoppedInstallation();
-  const path = join(store.directory, 'state.json'), state = store.read()!, source = join(temp.path, 'observed.json');
+  const { config, store, path, state, source } = observedRecovery();
   const id = state.installation.id;
   state.pending.push({ id: 'loan', source: 'Current Guard receipt', obligation: 'return loan' });
   state.bindings.actual = { threadId: 'actual-thread', source: 'Actual T3 readback', observedAt: new Date().toISOString(), status: 'registered' };
   const damaged = { ...state, migration: 'unreadable' }; writeFileSync(path, JSON.stringify(damaged));
-  writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: config.id, observedAt: new Date().toISOString(), source: 'Current complete stopped inventory', acknowledgeUnknown: true, guards: state.guards }));
   importStateRecords(config, source, true);
   expect(store.read()).toMatchObject({ installation: { id }, stop: { active: true }, pending: [{ id: 'loan' }], bindings: { actual: { threadId: 'actual-thread' } } });
 });
 
 it('refuses known foreign identity and known active writers even when another section is unreadable', () => {
-  const { temp, config, store } = stoppedInstallation();
-  const path = join(store.directory, 'state.json'), state = store.read()!, source = join(temp.path, 'observed.json');
-  writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: config.id, observedAt: new Date().toISOString(), source: 'Observed complete stopped inventory', acknowledgeUnknown: true, guards: state.guards }));
+  const { config, path, state, source } = observedRecovery();
   const foreign = JSON.stringify({ ...state, installation: { ...state.installation, id: 'damaged-uuid', project: 'other' }, migration: false });
   writeFileSync(path, foreign);
   expect(() => importStateRecords(config, source, true)).toThrow('Foreign active');
@@ -166,4 +170,28 @@ it('keeps the current explicit OWNER resume and pending facts when restoring a d
   writeFileSync(path, JSON.stringify({ ...state, bindings: false }));
   restoreState(config, `${store.directory}.snapshot`, true);
   expect(store.read()).toMatchObject({ stop: { active: false, source: 'Later explicit OWNER resume' }, pending: [{ id: 'newer' }], recovery: { hold: true } });
+});
+
+it('does not mistake an old import receipt for successful regeneration of subsequently lost bindings', () => {
+  const s = observedRecovery(), binding = { threadId: 'actual', source: 'Actual T3 readback', observedAt: new Date().toISOString(), status: 'registered' };
+  const records = JSON.parse(readFileSync(s.source, 'utf8')); records.bindings = { audience: binding };
+  writeFileSync(s.source, JSON.stringify(records)); importStateRecords(s.config, s.source, true);
+  writeFileSync(s.path, JSON.stringify({ ...s.store.read()!, bindings: false }));
+  expect(() => importStateRecords(s.config, s.source, true)).toThrow('receipt predates lost state');
+  expect(s.store.read()).toMatchObject({ recovery: { hold: true }, bindings: {}, restoration: { source: `import:${s.source}` } });
+  writeFileSync(s.source, JSON.stringify({ ...records, source: 'Reobserved actual T3 thread after recovery' }));
+  importStateRecords(s.config, s.source, true);
+  expect(s.store.read()?.bindings.audience.threadId).toBe('actual');
+  expect(s.store.read()?.restoration).toBeUndefined();
+});
+
+it('restores consumer snapshots with unknown consumption and refuses overlapping snapshot sources', () => {
+  const s = stoppedInstallation(), application = reconcileApplication(s.config);
+  application.pending = []; application.latestConsumedRevision = application.current.revision;
+  s.store.update((state, save) => { state!.application = application; save(state!); });
+  expect(() => restoreState(s.config, s.store.directory)).toThrow('outside and separate');
+  expect(() => restoreState(s.config, s.temp.path)).toThrow('outside and separate');
+  resetState(s.config, 'all', 'destroy:consumer:all');
+  restoreState(s.config, `${s.store.directory}.snapshot`, true);
+  expect(s.store.read()?.application).toMatchObject({ current: application.current, latestConsumedRevision: null });
 });

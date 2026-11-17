@@ -33,6 +33,8 @@ it('refuses ambiguous or malformed legacy entries and top-level collisions with 
 
 it('refuses duplicate identity and malformed legacy policy instead of silently replacing configured behavior', () => {
   const source = legacy();
+  expect(() => migrateLegacyConfig({ ...source, id: 'other' })).toThrow('identity collision');
+  expect(migrateLegacyConfig({ ...source, id: 'example' })).toHaveProperty('id', 'example');
   expect(() => migrateLegacyConfig({ ...source, projects: { example: { ...source.projects.example, id: 'different' } } })).toThrow('identity collision');
   for (const policy of [null, false, 0, [], 'invalid']) {
     expect(() => migrateLegacyConfig({ ...source, policy })).toThrow('legacy policy');

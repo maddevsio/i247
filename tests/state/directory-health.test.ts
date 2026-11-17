@@ -1,4 +1,5 @@
 import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
@@ -40,8 +41,10 @@ it('bounds entries and parsing bytes, reports privacy violations and refuses inc
   mkdirSync(join(s.store.directory, 'unknown-directory')); writeFileSync(join(s.store.directory, 'unknown-directory', 'unknown'), 'preserve');
   expect(directoryHealth(s.config, [area]).violations).toEqual(expect.arrayContaining(['Owned directory is not private: owned', 'Owned data is not private: owned/record.json', 'Unknown directory: unknown-directory']));
   s.config.state.maxFiles = 1;
+  expect(() => cleanState(s.config, true, [area])).toThrow('entry budget');
+  s.config.state.maxFiles = 3;
   expect(directoryHealth(s.config, [area]).complete).toBe(false);
-  expect(() => cleanState(s.config, true, [area])).toThrow();
+  expect(() => cleanState(s.config, true, [area])).toThrow('Cleanup inventory incomplete');
   s.config.state.maxFiles = 100;
   s.config.state.maxAreaBytes = 1; s.config.state.maxBytes = 1;
   area.disposable.mockClear();
@@ -59,4 +62,18 @@ it('reports a non-directory managed path and refuses nonregular core records bef
   const another = stateInstallation(); mkdirSync(join(another.store.directory, 'state.json'), { recursive: true, mode: 0o700 });
   expect(() => another.store.read()).toThrow('regular file');
   expect(directoryHealth(another.config).valid).toBe(false);
+  execFileSync('mkfifo', [join(another.store.directory, 'pipe')]);
+  expect(directoryHealth(another.config).violations).toContain('invalid-type: pipe');
+});
+
+it('counts a constructor-named owned area with finite independent byte budgets', () => {
+  const s = stateInstallation(); s.store.initialize();
+  const area = { ...ownedArea(), name: 'constructor' }, content = '{"resolved":false,"expiresAt":0}';
+  mkdirSync(join(s.store.directory, area.name), { mode: 0o700 });
+  writeFileSync(join(s.store.directory, area.name, 'record.json'), content, { mode: 0o600 });
+  const observed = directoryHealth(s.config, [area]);
+  expect(observed.bytes['constructor']).toBe(Buffer.byteLength(content));
+  expect(Number.isFinite(observed.totalBytes)).toBe(true);
+  s.config.state.maxAreaBytes = Buffer.byteLength(content) - 1;
+  expect(directoryHealth(s.config, [area]).violations).toContain('Area byte budget exceeded: constructor');
 });

@@ -46,6 +46,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   expect(verbState.f.state().decisions[0]).toEqual(recorded);
   run('task-impl', { pr: 17, summary: 'Fresh result after supersession' });
   verbState.f.config.roles.replacement = { ...verbState.f.config.roles.reviewer };
+  verbState.f.config.topology.roles = { ...verbState.f.config.topology.roles, replacement: { ...verbState.f.config.topology.roles.reviewer } };
   verbState.f.config.githubReadiness!.decisions!.review.roles.push('replacement');
   assign('replacement');
   run('task-release', { targetRole: 'replacement' }, data.actors.coordinator);

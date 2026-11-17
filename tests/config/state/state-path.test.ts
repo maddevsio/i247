@@ -8,6 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { primaryRoot, stateLocation } from '../../../src/config/state/state-path.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { configuration } from '../../fixtures/config-fixture.js';
+import { directoryHealth } from '../../../src/state/directory-health.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn(() => ({ status: 0 })) }));
 const roots: string[] = [];
@@ -55,9 +56,14 @@ it('refuses malformed Git worktree metadata and nonignored placement without ini
   const config = configuration(); config.root = worker; config.state.directory = '.i247';
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof spawnSync>);
   expect(() => coreStore(config).initialize()).toThrow('ignored');
+  vi.mocked(spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof spawnSync>);
+  expect(directoryHealth(config).violations.some(value => value.includes('must be ignored'))).toBe(true);
   writeFileSync(join(worker, '.git'), 'invalid marker');
   expect(() => primaryRoot(worker)).toThrow('metadata');
   expect(primaryRoot(primary)).toBe(primary);
+  writeFileSync(join(worker, '.git'), `gitdir: ${join(primary, '.git', 'worktrees', 'worker')}\n`);
+  writeFileSync(join(primary, '.git', 'worktrees', 'worker', 'commondir'), ' \n');
+  expect(() => primaryRoot(worker)).toThrow('common directory missing');
 });
 
 it('refuses another selected config sharing defaults and supports its explicit independent directory', () => {

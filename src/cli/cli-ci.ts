@@ -1,3 +1,4 @@
+import { assertProject } from '../config/project-identity.js';
 import { retryDisplacedRuns } from '../ci/ci-priority-retry.js';
 import { dispatchContractGuidance } from '../ci/ci-dispatch-contract.js';
 import { ciOccupancyReport } from '../ci/ci-occupancy.js';
@@ -16,7 +17,7 @@ export function dispatchCliCi(context: CliContext) {
   const values = requireCliOptions(context, ['config', 'project', 'pr', 'sha', 'ref'], ['config', 'project', 'pr', 'sha', 'ref', 'lane', 'format'], 'ci-dispatch requires config, project, PR, SHA, REF and optional lane only');
   const { output } = context;
   const config = loadConfig(values.config);
-  if (!(config.id === values.project)) throw new VerbRefusal('Unknown project');
+  assertProject(config, values.project!);
   const initial = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref, undefined, values.lane as 'ordinary' | 'candidate' | undefined);
   const finish = (result: ReturnType<typeof ci.ciSnapshot>) => output(result, () => `CI request observed: ${result.status}; next: i247 ci-status --project ${values.project} --pr ${values.pr} --sha ${values.sha} --ref ${values.ref} --wait\n`);
   if (values.lane === 'candidate') return ciWait.waitForCi(config, { project: values.project, pr: values.pr, sha: values.sha }, message => { if (!progressQuiet()) process.stderr.write(message); }, {

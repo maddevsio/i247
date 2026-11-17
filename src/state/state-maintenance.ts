@@ -17,7 +17,7 @@ export function cleanState(config: FactoryConfig, apply: boolean, areas: OwnedAr
   const selected = preview.files.filter(file => file.eligible).map(file => file.path);
   if (apply) store.update((state) => {
     if (!state) throw new VerbRefusal('State missing; cleanup refused');
-    if (preview.violations.some(line => line === 'Writer active or unknown') || !preview.complete) throw new VerbRefusal('Cleanup inventory incomplete or writer active; retry after reconciliation');
+    if (!preview.complete) throw new VerbRefusal('Cleanup inventory incomplete; retry after reconciliation');
     const fresh = directoryHealth(config, areas);
     for (const file of fresh.files.filter(file => file.eligible && selected.includes(file.path))) {
       rmSync(safePath(join(store.directory, file.path))); removed.push(file.path);
@@ -42,7 +42,6 @@ export function resetState(config: FactoryConfig, selection: string, confirmatio
   if (health.violations.length) throw new VerbRefusal('Reset requires a valid complete directory inventory; resolve unknown/invalid paths first');
   return store.update((current, save) => {
     if (!current) throw new VerbRefusal('State disappeared; reset refused');
-    if (current.relocation || current.restoration) throw new VerbRefusal('Another maintenance operation is pending; resume it first');
     requireStopped(current);
     stateSibling(config, 'snapshot', true);
     prepareResetSnapshot(current, store.directory, snapshot, selection, health.files.map(file => file.path), save);
@@ -51,7 +50,7 @@ export function resetState(config: FactoryConfig, selection: string, confirmatio
     const preservedStop = current.stop;
     if (selection === 'all') {
       current.lifecycle = 'uninitialized';
-      current.bindings = {}; current.handovers = {}; current.configuration = { desired: null, accepted: {}, pending: [] };
+      current.bindings = {}; current.handovers = {}; current.configuration = { desired: null, accepted: {} };
       current.migration = []; delete current.resolutions; current.recovery.hold = true;
       delete current.application;
     } else if (selection === 'handovers') current.handovers = {};

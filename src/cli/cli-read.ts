@@ -1,3 +1,4 @@
+import { assertProject } from '../config/project-identity.js';
 import { configurationContext } from '../policy/config-application-context.js';
 import * as adrOwner from '../adr/adr-project.js';
 import { briefingRules } from '../bootstrap/briefing-rules.js';
@@ -24,7 +25,7 @@ export function showCommandHelp(context: CliContext) {
   const { values, positionals, name, output } = context;
   if (!values.config || !values.project || !values.role || positionals.length !== 2) throw new VerbRefusal('command-help requires config, project, role and command');
   const config = loadConfig(values.config);
-  if (!(config.id === values.project)) throw new VerbRefusal('Unknown project');
+  assertProject(config, values.project!);
   const result = commands.commandHelp(config, values.role, name!, values.project, values.config);
   output(result, () => cliOutput.renderHelp(result));
   return;

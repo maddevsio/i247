@@ -7,6 +7,9 @@ import * as ownerTaskCheckout from '../../src/task/task-checkout.js';
 import * as ownerTaskVerbs from '../../src/task/task-verbs.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { loadConfig } from '../../src/config/config-file.js';
+import { coreStore } from '../../src/config/state/core-store.js';
+import { resumeOwnerStop } from '../../src/state/state-resume.js';
 
 
 
@@ -137,4 +140,21 @@ it('shows the configured sender tag in decision JSON and text output', () => {
   expect(output).toContain('next: reviewer-8:');
   ownerCli.runCli([...command, '--format', 'json'], value => { output = value; });
   expect(JSON.parse(output)).toMatchObject({ alias: 'reviewer-8' });
+});
+
+it('preserves successful task-start output when the local registry becomes unavailable after publication', () => {
+  const config = loadConfig(fixtureFile.path), store = coreStore(config);
+  store.initialize(); resumeOwnerStop(config, `owner-resume:${config.id}`, 'Explicit fixture OWNER instruction');
+  const core = path.join(store.directory, 'state.json'), before = fs.readFileSync(core, 'utf8');
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true), output: string[] = [];
+  vi.spyOn(ownerTaskVerbs, 'runTaskVerb').mockImplementation(() => {
+    fs.writeFileSync(core, '{corrupted after external readback');
+    return { alias: 'worker', requestId: 'verified-publication', next: 'Wait for independent review' } as ReturnType<typeof ownerTaskVerbs.runTaskVerb>;
+  });
+  try {
+    ownerCli.runCli([...args, 'task-start'], text => output.push(text));
+    expect(output).toEqual(['next: worker: Wait for independent review\n']);
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('assignment publication succeeded'));
+    expect(fs.readFileSync(core, 'utf8')).toBe('{corrupted after external readback');
+  } finally { fs.writeFileSync(core, before); }
 });

@@ -15,11 +15,13 @@ profiles:
   default:
     provider: codex
     model: gpt-6.1-sol
-    effort: high
+    effort: medium
+    options: { serviceTier: default }
   decision:
     provider: codex
     model: gpt-6.1-sol
     effort: medium
+    options: { serviceTier: default }
 
 roles:
   supervisor:
@@ -62,7 +64,7 @@ roles:
     language: en
     profile: default
     candidates:
-      - { provider: codex, model: gpt-6.1-sol, effort: high }
+      - { provider: codex, model: gpt-6.1-sol, effort: medium }
       - { provider: opencode, model: opencode-go/deepseek-v4.1-flash }
       - { provider: opencode, model: opencode-go/deepseek-v4-pro }
     permissions:
@@ -102,7 +104,22 @@ roles:
       - github.decision
       - acceptance.record
 topology:
-  coordinator: coordinator
+  roles:
+    supervisor:
+      placement: standalone
+      entrypoint: true
+    coordinator:
+      placement: standalone
+      coordinating: true
+    implementer:
+      placement: delegate
+      parent: coordinator
+    reviewer:
+      placement: delegate
+      parent: coordinator
+    acceptor:
+      placement: delegate
+      parent: coordinator
 id: i247
 operational: { driver: github-variables }
 handover: { driver: github, issue: 461 }
@@ -295,11 +312,6 @@ githubReadiness:
         next: Assigned reviewer records own scoped decision
 workflow:
   # Process entry precedes assignment; initial remains the per-task default stage.
-  entry:
-    roles: [ supervisor ]
-    method: Owner delegates scope to supervisor; supervisor creates tasks with
-      task-new; coordinator picks ready tasks from board.
-    startsWith: { feature: implementation }
   initial: implementation
   stages:
     implementation:

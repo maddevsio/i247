@@ -11,7 +11,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 export function writeDesired(path: string, key: string, value: unknown, unset: boolean) {
   if (!knownConfigPath(key)) throw new VerbRefusal('Unknown desired configuration path; inspect config reference');
   const parts = key.split('.');
-  if (!parts.length || parts.some(part => !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(part))) throw new VerbRefusal('Invalid desired configuration path');
+  if (parts.some(part => !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(part))) throw new VerbRefusal('Invalid desired configuration path');
   if (['id', 'root'].includes(parts[0]) || ['state', 'state.directory'].includes(key)) throw new VerbRefusal('Identity/root/state changes require explicit stopped installation migration');
   const release = acquireLock(`${resolve(path)}.lock`);
   if (!release) throw new VerbRefusal('Desired configuration writer active; retry after its owner finishes');
