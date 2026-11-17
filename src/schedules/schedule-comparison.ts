@@ -1,3 +1,4 @@
+import { threadObservationComparison } from '../sensors/thread-observation/comparison.js';
 import type { sense } from '../sensors/sense.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { capacityBrief, capacityProductBrief } from '../sensors/capacity-brief.js';
@@ -8,6 +9,9 @@ import type { ScheduleState } from './schedule-store.js';
 export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, previous: ScheduleState[string] | undefined, now: number, freshMs: number) {
   const known = { ...previous?.known };
   const data = report.sensors.map(sensor => {
+    if (sensor.id === 'thread-observation') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
+      thresholds: sensor.thresholds.map(({ path, above }) => ({ path, above })),
+      data: threadObservationComparison(sensor.data) });
     if (sensor.id !== 'capacity') return renderSense({ ...report, sensors: [sensor] });
     const capacity = sensor.data as CapacitySnapshot;
     const products = capacity.products.map(product => {
