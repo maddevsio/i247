@@ -74,7 +74,7 @@ function authorizeOperationalWriter(config: FactoryConfig, values: CliContext['v
   const actor = { role: values.role!, sessionId: values.session! };
   authorize(config, actor, 'github.update');
   authorize(config, actor, 'config.operational');
-  requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config!, values.project!);
+  requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config!, values.project!, 'desired-config');
   if (adoptionReport(config).stateStatus === 'available') acceptConfiguration(config, 'cli');
 }
 

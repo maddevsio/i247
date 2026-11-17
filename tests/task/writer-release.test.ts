@@ -10,6 +10,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { schemaDocument } from '../../src/cli/command-schema.js';
 import { runCli } from '../../src/cli/cli.js';
 import { configuration } from '../fixtures/fixture.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 
 vi.mock('node:fs', { spy: true });
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
@@ -127,4 +128,56 @@ it('briefs an existing primary launcher until an activated verified runtime has 
     fs.writeFileSync(paths.join(release, '.verified-runtime.json'), JSON.stringify({ sha: 'stale' }));
     check(paths.join(primary, 'bin/i247'));
   } finally { temp.remove(); }
+});
+
+it('allows sequential desired target edits only on a verified writer while retaining ordinary dirty-source refusals', () => {
+  const temp = temporaryDirectory('desired-writer-', process.cwd()), external = temporaryDirectory('external-config-');
+  vi.stubEnv('HARNESS_RUNTIME', paths.join(temp.path, 'runtime'));
+  const file = paths.join(temp.path, 'config.yaml'), other = paths.join(temp.path, 'other.yaml');
+  const target = paths.relative(process.cwd(), file), config = configuration();
+  config.githubReadiness!.testFixture = false;
+  config.state.directory = paths.join(temp.path, 'managed');
+  config.scheduling = { command: ['unused'], alias: 'test', threads: {}, schedules: {} };
+  const original = JSON.stringify(config);
+  fs.writeFileSync(file, original); fs.writeFileSync(other, original);
+  const externalFile = paths.join(external.path, 'config.yaml'); fs.writeFileSync(externalFile, original);
+  let unrelated = '', remote = 'released', branch = 'main', tracked = true;
+  vi.mocked(processes.spawnSync).mockImplementation((command, args) => {
+    const words = args as string[];
+    if (command === 'gh') return { status: 0, stdout: '{"default_branch":"main"}' } as ReturnType<typeof processes.spawnSync>;
+    let stdout = '', status = 0;
+    if (words[0] === 'status') stdout = words.includes('--') ? unrelated
+      : (fs.readFileSync(file, 'utf8') === original ? '' : ` M ${target}`) + unrelated;
+    else if (words[0] === 'diff') stdout = tracked && words.at(-1) === target ? target : '';
+    else if (words[0] === 'symbolic-ref') stdout = branch;
+    else if (words[0] === 'merge-base') status = 1;
+    else if (words[1] === 'HEAD') stdout = 'released';
+    else if (words[1] === 'origin/main') stdout = remote;
+    else if (words[1] === '--git-common-dir') stdout = '.git';
+    else throw new Error(`Unexpected release command ${words.join(' ')}`);
+    return { status, stdout } as ReturnType<typeof processes.spawnSync>;
+  });
+  const flags = ['--config', file, '--project', 'example', '--role', 'coordinator', '--session', 'actual'];
+  const set = (role: string) => runCli(['config', 'set', ...flags, '--key', `scheduling.schedules.${role}-tick`, '--value', JSON.stringify({
+    backend: 't3', owner: role, audience: [role], timing: { kind: 'interval', intervalSeconds: 900 },
+    contents: { kind: 'prompt', prompt: 'Read current status.' },
+  })], () => {});
+  try {
+    for (const role of ['supervisor', 'coordinator']) set(role);
+    expect(Object.keys(readTrackedConfig(file).scheduling!.schedules)).toEqual(['supervisor-tick', 'coordinator-tick']);
+    const before = fs.readFileSync(file, 'utf8');
+    const scoped = (path = file) => requireReleasedWriter(false, path, 'example', 'desired-config');
+    expect(() => requireReleasedWriter(false, file, 'example')).toThrow('Live writes require');
+    expect(() => scoped(other)).toThrow('Live writes require');
+    expect(() => scoped(externalFile)).toThrow('Live writes require');
+    expect(() => scoped(paths.join(temp.path, 'missing.yaml'))).toThrow('Live writes require');
+    for (const dirty of [' M src/cli/cli.ts', ' M another-config.yaml']) {
+      unrelated = dirty; expect(() => set('coordinator')).toThrow('Live writes require');
+    }
+    unrelated = ''; tracked = false; expect(scoped).toThrow('Live writes require'); tracked = true;
+    remote = 'unapproved'; expect(() => set('coordinator')).toThrow('Live writes require'); remote = 'released';
+    branch = 'feature'; expect(scoped).toThrow('Live writes require'); branch = 'main';
+    expect(fs.readFileSync(file, 'utf8')).toBe(before);
+    scoped();
+  } finally { temp.remove(); external.remove(); }
 });
