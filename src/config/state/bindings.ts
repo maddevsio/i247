@@ -7,7 +7,10 @@ export function resolveBinding(config: FactoryConfig, key: string) {
   const pin = configuredPin(config, key);
   let registered;
   let stateStatus = 'available';
-  try { registered = coreStore(config).read()?.bindings[key]; }
+  try {
+    const bindings = coreStore(config).read()?.bindings;
+    registered = bindings && Object.hasOwn(bindings, key) ? bindings[key] : undefined;
+  }
   catch { stateStatus = 'unavailable; preserve originals and restore/import explicitly'; }
   const threadId = pin ?? (registered?.status === 'registered' ? registered.threadId : undefined);
   return { key, threadId, stateStatus, provenance: pin ? 'config-pin' : threadId ? 'runtime-registered' : 'unresolved',
@@ -16,7 +19,8 @@ export function resolveBinding(config: FactoryConfig, key: string) {
 }
 
 export function registerBinding(config: FactoryConfig, key: string, threadId: string, source: string) {
-  if (!key.trim() || !threadId.trim() || !source.trim()) throw new VerbRefusal('Binding requires key, observed actual thread ID and source provenance');
+  key = key.trim(); threadId = threadId.trim(); source = source.trim();
+  if (!key || key === '__proto__' || !threadId || !source) throw new VerbRefusal('Binding requires key, observed actual thread ID and source provenance');
   const store = coreStore(config);
   return store.update((state, save) => {
     if (!state) throw new VerbRefusal('State uninitialized; initialize/import explicitly before registering bindings');
@@ -27,7 +31,8 @@ export function registerBinding(config: FactoryConfig, key: string, threadId: st
 }
 
 function configuredPin(config: FactoryConfig, key: string) {
-  return key === 'supervision' ? config.supervisor?.threadId
-    : key === 'delivery-authority' ? config.deliveryAuthority?.threadId
-      : config.scheduling?.threads[key];
+  if (key === 'supervision') return config.supervisor?.threadId;
+  if (key === 'delivery-authority') return config.deliveryAuthority?.threadId;
+  const threads = config.scheduling?.threads;
+  return threads && Object.hasOwn(threads, key) ? threads[key] : undefined;
 }

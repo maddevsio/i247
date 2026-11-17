@@ -81,8 +81,18 @@ then restores its owned records under a resumable core journal. It preserves
 corrupt originals and orphaned atomic-write files outside the active directory
 in one private bounded `.recovery-original` directory; preserve/export it before
 another recovery. An orphaned atomic write blocks normal operations because its
-STOP/pending changes are unknown. Restore also requires observed stopped guards
-from the snapshot; missing process evidence never proves safety. If no snapshot
+STOP/pending changes are unknown. Preview with `state restore --value <snapshot>`;
+apply additionally requires `--apply`. Restore requires observed stopped guards
+from the current installation. Historical snapshot PIDs cannot provide that evidence.
+If the active inventory is missing or corrupt, supply `--text <guard-observation.json>`:
+the bounded JSON input contains `schemaVersion: 1`, `project`, the preview's
+`installation` UUID, `complete: true`, `source`, `observedAt`, and `guards` mapping
+each observed writer name to its `pid`, `source` and `observedAt`. The operator
+must observe the complete current inventory; every PID is probed again before
+recovery. Missing, live or inaccessible process evidence refuses recovery.
+Valid current STOP, pending obligations and role/session facts survive damage to
+other sections. Known foreign identity refuses recovery, and valid current OWNER
+resume takes precedence over historical snapshot STOP. If no snapshot
 survives, an explicit observed-record JSON import may set `acknowledgeUnknown: true`
 and supply its observed `guards` inventory. Corrupt originals are retained before
 regeneration; absent/live guards refuse recovery. Imported source facts merge

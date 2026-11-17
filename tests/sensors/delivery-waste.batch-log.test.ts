@@ -26,6 +26,7 @@ it('measures every member green-to-merged gap from the production batch JSONL', 
       if (request.includes('/runs?')) return { total_count: 0, workflow_runs: [] };
       throw new Error(request);
     });
+    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-16T09:10:00Z'));
     expect(deliveryWaste(queueState.config)).toMatchObject({ deliveredPrs: 3,
       medianCandidateGreenToMergedMs: 180000, maxCandidateGreenToMergedMs: 360000 });
   });

@@ -1,3 +1,4 @@
+import { readGuardEvidence } from './state-guard-evidence.js';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -13,11 +14,13 @@ function separateSnapshot(active: string, source: string) {
 }
 
 /** Restore replays only a complete validated snapshot; source records remain intact on interruption. */
-export function restoreState(config: FactoryConfig, source?: string, apply = false, areas: OwnedArea[] = []) {
-  if (!source || !apply) throw new VerbRefusal('Restore requires --value <snapshot-directory> and --apply; inspect the source first');
+export function restoreState(config: FactoryConfig, source?: string, apply = false, areas: OwnedArea[] = [], guardEvidence?: string) {
+  if (!source) throw new VerbRefusal('Restore requires --value <snapshot-directory>; preview before --apply');
   const directory = safePath(source), store = coreStore(config);
   separateSnapshot(store.directory, directory);
   const { state: imported, manifest } = verifiedSnapshot(config, directory, areas);
+  if (!apply) return { applied: false, source, installation: imported.installation.id, files: manifest.files.map(file => file.path), losses: 'Active consumer acceptance and runtime liveness are cleared; newer local-only facts may be unknown', required: 'Stopped current writers. If active inventory is unavailable, --text <guard-observation.json> must declare a complete current inventory for this installation; snapshot PIDs are historical.' };
+  const guards = readGuardEvidence(config, imported.installation.id, guardEvidence);
   const digest = createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
   let current;
   try { current = store.read(); } catch { /* The explicit restore path preserves unreadable originals. */ }
@@ -29,7 +32,7 @@ export function restoreState(config: FactoryConfig, source?: string, apply = fal
   for (const binding of Object.values(imported.bindings)) binding.status = 'stale';
   const files = manifest.files.filter(file => file.path !== 'state.json');
   imported.restoration = { source: directory, files: files.map(file => file.path) };
-  const result = store.restore(imported);
+  const result = store.restore(imported, guards);
   for (const file of files) {
     const target = safePath(join(store.directory, file.path));
     const original = safePath(join(directory, file.path));

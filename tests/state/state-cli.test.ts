@@ -75,6 +75,7 @@ function verifyRecovery({ s, run, mutate, store }: Consumer) {
   const reset = mutate('reset', '--key', 'all', '--value', 'destroy:consumer:all', '--apply');
   expect(readFileSync(s.file, 'utf8')).toBe(desired);
   expect(store.read()).toMatchObject({ lifecycle: 'uninitialized', bindings: {}, stop: { active: true } });
+  expect(run('state', 'restore', '--value', reset.snapshot)).toMatchObject({ applied: false, files: ['state.json'] });
   mutate('restore', '--value', reset.snapshot, '--apply');
   expect(store.read()?.bindings.coordinator.status).toBe('stale');
   expect(run('config', 'status').consumers[0].status).toBe('unknown');

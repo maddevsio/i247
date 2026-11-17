@@ -29,8 +29,8 @@ function mergePending(state: CoreState, records: Records) {
 
 function mergeSessions(state: CoreState, records: Records, maxHandovers: number) {
   for (const [key, binding] of Object.entries(records.bindings ?? {})) {
-    if (state.bindings[key] && state.bindings[key].threadId !== binding.threadId) throw new VerbRefusal('Binding conflict; use explicit observed session replacement instead of source import');
-    state.bindings[key] ??= binding;
+    if (Object.hasOwn(state.bindings, key) && state.bindings[key].threadId !== binding.threadId) throw new VerbRefusal('Binding conflict; use explicit observed session replacement instead of source import');
+    if (!Object.hasOwn(state.bindings, key)) state.bindings[key] = binding;
   }
   for (const [key, checkpoint] of Object.entries(records.handovers ?? {})) {
     if (key !== JSON.stringify([checkpoint.role, checkpoint.session])) throw new VerbRefusal('Checkpoint key must name its actual role/session');

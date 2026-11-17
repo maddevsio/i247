@@ -52,3 +52,10 @@ it('does not replace an active or unknown named guard and requires new observati
   expect(s.store.read()?.guards.loop.pid).toBe(process.pid);
   expect(s.store.read()?.recovery.status).toBe('unknown');
 });
+
+it('registers constructor-named purposes without treating inherited properties as live guards', () => {
+  const s = stateInstallation(); s.store.initialize();
+  registerGuard(s.config, 'constructor', String(process.pid), 'Actual observed process');
+  expect(s.store.read()?.guards['constructor'].pid).toBe(process.pid);
+  expect(() => registerGuard(s.config, '__proto__', String(process.pid), 'actual')).toThrow('requires');
+});

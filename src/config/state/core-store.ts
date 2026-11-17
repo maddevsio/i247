@@ -1,3 +1,4 @@
+import { InvalidCoreRecord, preserveRecoveryEvidence, readCoreRecord } from './core-record.js';
 import { selectedConfigSource } from '../config-source.js';
 import { requireStopped, requireStoppedWriters } from './state-admission.js';
 import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,20 +28,26 @@ function validateIdentity(state: CoreState, env: Environment) {
   if (state.installation.root !== env.root || state.installation.project !== env.config.id || state.installation.directory !== env.directory) throw new VerbRefusal('State installation/path mismatch; use explicit stopped state relocation, never initialize an empty replacement');
 }
 
-function readRawCore(env: Environment): CoreState | undefined {
-  safePath(env.path);
-  const info = lstatSync(env.path, { throwIfNoEntry: false });
-  if (info && !info.isFile()) throw new VerbRefusal('Core state must be a regular file; preserve the unexpected owned type before recovery');
-  if (info && info.size > Math.min(env.config.state.maxAreaBytes, env.config.state.maxBytes)) throw new VerbRefusal('Core state exceeds its finite area byte budget; preserve original and recover explicitly');
-  let source;
-  try { source = readFileSync(env.path, 'utf8'); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error; }
-  let input: unknown;
-  try { input = JSON.parse(source); }
-  catch { throw new VerbRefusal('Corrupt managed state; preserve original and restore/import explicitly; local-only records unknown'); }
-  const parsed = coreStateSchema.safeParse(input);
-  if (!parsed.success) throw new VerbRefusal('Invalid managed state schema; preserve originals and use state restore/import; consumption, bindings and local-only records are unknown');
-  return parsed.data;
+function readRawCore(env: Environment) {
+  return readCoreRecord(env.path, Math.min(env.config.state.maxAreaBytes, env.config.state.maxBytes));
+}
+
+function recoveryRecord(env: Environment): { current?: CoreState; evidence: Partial<CoreState>; identity?: Partial<CoreState['installation']> } {
+  try { const current = readRawCore(env); return { current, evidence: current ?? {}, identity: current?.installation }; }
+  catch (error) {
+    if (!(error instanceof InvalidCoreRecord)) throw error;
+    const identity = error.identity;
+    validateKnownIdentity(identity, env);
+    const evidence = error.evidence;
+    if (evidence.maintenance || evidence.relocation || evidence.restoration) throw new VerbRefusal('Invalid state has pending maintenance; preserve originals and repair its recorded operation before recovery');
+    return { evidence, identity };
+  }
+}
+
+function validateKnownIdentity(identity: Partial<CoreState['installation']>, env: Environment) {
+  const expected = { project: env.config.id, root: env.root, directory: env.directory };
+  if (Object.entries(expected).some(([key, value]) => identity[key as keyof typeof expected] !== undefined && identity[key as keyof typeof expected] !== value)) throw new VerbRefusal('Foreign active state identity; recovery refused');
+  if (identity.config && env.selected && identity.config !== env.selected) throw new VerbRefusal('Foreign active state identity; recovery refused');
 }
 
 function stagedWrites(env: Environment) {
@@ -121,17 +128,20 @@ function validateRecoveryBoundary(current: CoreState, imported: CoreState, env: 
   if (!relocation && !restoring && current.lifecycle !== 'uninitialized') throw new VerbRefusal('Valid active state exists; reconcile obligations before restore');
   if (restoring) requireStoppedWriters(current);
   else requireStopped(current);
-  if (current.stop?.active) imported.stop = current.stop;
+  preserveRecoveryEvidence(imported, current);
 }
 
-function restoreCore(env: Environment, imported: CoreState) {
+function restoreCore(env: Environment, imported: CoreState, guards?: CoreState['guards']) {
   validateIdentity(imported, env);
   return locked(env, save => {
-    let current;
-    try { current = readRawCore(env); }
-    catch { /* Explicit recovery preserves the corrupt original below. */ }
+    const { current, evidence, identity } = recoveryRecord(env);
+    if (identity?.id && identity.id !== imported.installation.id) throw new VerbRefusal('Foreign installation snapshot; known active identity differs');
     if (current) validateRecoveryBoundary(current, imported, env);
-    requireStoppedWriters(imported);
+    if (Object.keys(evidence.guards ?? {}).length) requireStoppedWriters({ guards: evidence.guards! });
+    else requireStoppedWriters({ guards: guards ?? {} });
+    if (guards) requireStoppedWriters({ guards });
+    preserveRecoveryEvidence(imported, evidence);
+    imported.guards = { ...imported.guards, ...guards, ...evidence.guards };
     const staged = stagedWrites(env);
     const original = preserveRecoveryOriginals(env, current?.restoration !== undefined, staged);
     save(imported);
@@ -151,19 +161,16 @@ function emptyCore(env: Environment): CoreState {
 function recoverCore(env: Environment, guards: CoreState['guards'], source: string) {
   requireStoppedWriters({ guards });
   return locked(env, save => {
-    let previous;
-    try { previous = readRawCore(env); }
-    catch { /* Explicit source recovery retains unreadable originals. */ }
+    const { current: previous, evidence, identity } = recoveryRecord(env);
+    if (Object.keys(evidence.guards ?? {}).length) requireStoppedWriters({ guards: evidence.guards! });
     const staged = stagedWrites(env);
-    if (previous) {
-      validateIdentity(previous, env);
-      if (!staged.length && previous.restoration?.source !== source) throw new VerbRefusal('Readable active state exists; merge observed sources without regeneration');
-      if (previous.maintenance || previous.relocation || previous.restoration && previous.restoration.source !== source) throw new VerbRefusal('Recovery cannot bypass pending maintenance; resume the recorded operation');
-    }
+    if (previous) validateSourceRecovery(previous, source, staged, env);
     const original = preserveRecoveryOriginals(env, previous?.restoration?.source === source, staged);
     const state = previous ?? emptyCore(env);
+    if (!previous && identity?.id) state.installation.id = identity.id;
+    preserveRecoveryEvidence(state, evidence);
     state.restoration = { source, files: [] };
-    state.guards = { ...state.guards, ...guards };
+    state.guards = { ...state.guards, ...guards, ...evidence.guards };
     requireStoppedWriters(state);
     state.recovery = { status: 'unknown', source: 'Explicit source import acknowledges lost/unknown local-only data; originals retained', at: null, hold: true };
     state.configuration.accepted = {};
@@ -172,6 +179,12 @@ function recoverCore(env: Environment, guards: CoreState['guards'], source: stri
     for (const name of staged) rmSync(safePath(join(env.directory, name)));
     return { original, loss: 'Unrecoverable STOP, pending records, handovers and adoption remain unknown; explicit sources supply only observed facts' };
   });
+}
+
+function validateSourceRecovery(previous: CoreState, source: string, staged: string[], env: Environment) {
+  validateIdentity(previous, env);
+  if (!staged.length && previous.restoration?.source !== source) throw new VerbRefusal('Readable active state exists; merge observed sources without regeneration');
+  if (previous.maintenance || previous.relocation || previous.restoration && previous.restoration.source !== source) throw new VerbRefusal('Recovery cannot bypass pending maintenance; resume the recorded operation');
 }
 
 function initializeCore(env: Environment) {
@@ -206,7 +219,7 @@ export function coreStore(config: StoreConfig) {
       });
     },
     recover: (guards: CoreState['guards'], source: string) => recoverCore(env, guards, source),
-    restore: (imported: CoreState) => restoreCore(env, imported),
+    restore: (imported: CoreState, guards?: CoreState['guards']) => restoreCore(env, imported, guards),
     initialize: () => initializeCore(env),
   };
 }

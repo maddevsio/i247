@@ -48,7 +48,7 @@ function stateOperation(config: FactoryConfig, command: string, values: Values) 
     guard: () => registerGuard(config, values.key ?? '', values.value ?? '', values.text ?? ''),
     relocate: () => relocateState(values.config!, values.value ?? '', values.apply === true, values.text),
     import: () => importStateRecords(config, values.value, values.apply === true),
-    restore: () => restoreState(config, values.value, values.apply === true),
+    restore: () => restoreState(config, values.value, values.apply === true, [], values.text),
     export: () => exportState(config, values.value),
   };
   if (!Object.hasOwn(operations, command)) throw new VerbRefusal('Unknown state command; use state --help');
@@ -61,7 +61,7 @@ export function runStateCli({ values, positionals, output }: CliContext) {
   const config = readTrackedConfig(values.config);
   if (values.project) assertProject(config, values.project);
   const command = positionals[1];
-  const preview = ['clean', 'reset', 'migrate', 'relocate', 'import'].includes(command) && !values.apply;
+  const preview = ['clean', 'reset', 'migrate', 'relocate', 'import', 'restore'].includes(command) && !values.apply;
   if (!['status', 'check'].includes(command) && !preview) {
     const actor = { role: values.role ?? '', sessionId: values.session ?? '' };
     authorize(config, actor, 'config.operational');

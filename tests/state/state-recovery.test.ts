@@ -41,14 +41,18 @@ it('rejects tampered or incomplete snapshots before modifying the active install
 });
 
 it('blocks orphaned atomic writes and preserves staged and corrupt originals during explicit recovery', () => {
-  const { config, store } = stoppedInstallation();
+  const { temp, config, store } = stoppedInstallation();
+  const baseline = store.read()!;
+  const evidence = join(temp.path, 'guards.json');
+  writeFileSync(evidence, JSON.stringify({ schemaVersion: 1, project: config.id, installation: baseline.installation.id, complete: true, source: 'Verified current complete stopped writer inventory', observedAt: new Date().toISOString(), guards: baseline.guards }));
   resetState(config, 'all', `destroy:${config.id}:all`);
   const staged = join(store.directory, 'interrupted.tmp');
   writeFileSync(staged, '{"stop":{"active":true}}', { mode: 0o600 });
   expect(() => store.read()).toThrow('Interrupted atomic');
   expect(() => store.initialize()).toThrow('Interrupted atomic');
   writeFileSync(join(store.directory, 'state.json'), '{broken');
-  restoreState(config, `${store.directory}.snapshot`, true);
+  expect(() => restoreState(config, `${store.directory}.snapshot`, true)).toThrow('unverified');
+  restoreState(config, `${store.directory}.snapshot`, true, [], evidence);
   expect(readFileSync(join(`${store.directory}.recovery-original`, 'interrupted.tmp'), 'utf8')).toContain('stop');
   expect(readFileSync(join(`${store.directory}.recovery-original`, 'state.json'), 'utf8')).toBe('{broken');
   expect(existsSync(staged)).toBe(false);
@@ -108,4 +112,58 @@ it('resumes source recovery after saving a held baseline without comparing it to
   expect(store.read()?.restoration).toBeUndefined();
   expect(store.read()).toMatchObject({ stop: { active: true }, pending: [{ id: 'loan' }], recovery: { status: 'unknown', hold: true } });
   expect(readFileSync(join(`${store.directory}.recovery-original`, 'state.json'), 'utf8')).toBe('{broken');
+});
+
+it('retains explicit resolution evidence for arbitrary observed obligation IDs', () => {
+  const { config, store } = stoppedInstallation();
+  store.update((state, save) => { state!.pending.push({ id: '__proto__', source: 'External stable ID', obligation: 'handoff' }); save(state!); });
+  resolveObligation(config, '__proto__', 'handed-off', 'Accepted external owner receipt');
+  expect(store.read()?.pending).toEqual([]);
+  expect(Object.values(store.read()!.resolutions!)).toMatchObject([{ id: '__proto__', disposition: 'handed-off', evidence: 'Accepted external owner receipt' }]);
+  expect(resolveObligation(config, '__proto__', 'handed-off', 'Accepted external owner receipt')).toMatchObject({ alreadyRecorded: true });
+});
+
+it('previews restore without creating writers and refuses historical snapshot guards as current proof', () => {
+  const { config, store } = stoppedInstallation();
+  const id = store.read()!.installation.id;
+  resetState(config, 'all', `destroy:${config.id}:all`);
+  rmSync(join(store.directory, 'state.json'));
+  expect(restoreState(config, `${store.directory}.snapshot`)).toMatchObject({ applied: false, installation: id, files: ['state.json'] });
+  expect(existsSync(join(store.directory, 'state.json'))).toBe(false);
+  expect(() => restoreState(config, `${store.directory}.snapshot`, true)).toThrow('unverified');
+});
+
+it('preserves valid current STOP, identity, obligations and sessions when another core section is malformed', () => {
+  const { temp, config, store } = stoppedInstallation();
+  const path = join(store.directory, 'state.json'), state = store.read()!, source = join(temp.path, 'observed.json');
+  const id = state.installation.id;
+  state.pending.push({ id: 'loan', source: 'Current Guard receipt', obligation: 'return loan' });
+  state.bindings.actual = { threadId: 'actual-thread', source: 'Actual T3 readback', observedAt: new Date().toISOString(), status: 'registered' };
+  const damaged = { ...state, migration: 'unreadable' }; writeFileSync(path, JSON.stringify(damaged));
+  writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: config.id, observedAt: new Date().toISOString(), source: 'Current complete stopped inventory', acknowledgeUnknown: true, guards: state.guards }));
+  importStateRecords(config, source, true);
+  expect(store.read()).toMatchObject({ installation: { id }, stop: { active: true }, pending: [{ id: 'loan' }], bindings: { actual: { threadId: 'actual-thread' } } });
+});
+
+it('refuses known foreign identity and known active writers even when another section is unreadable', () => {
+  const { temp, config, store } = stoppedInstallation();
+  const path = join(store.directory, 'state.json'), state = store.read()!, source = join(temp.path, 'observed.json');
+  writeFileSync(source, JSON.stringify({ schemaVersion: 1, project: config.id, observedAt: new Date().toISOString(), source: 'Observed complete stopped inventory', acknowledgeUnknown: true, guards: state.guards }));
+  const foreign = JSON.stringify({ ...state, installation: { ...state.installation, id: 'damaged-uuid', project: 'other' }, migration: false });
+  writeFileSync(path, foreign);
+  expect(() => importStateRecords(config, source, true)).toThrow('Foreign active');
+  expect(readFileSync(path, 'utf8')).toBe(foreign);
+  writeFileSync(path, JSON.stringify({ ...state, migration: false, guards: { actual: { ...state.guards.writer, pid: process.pid } } }));
+  expect(() => importStateRecords(config, source, true)).toThrow('Active writer');
+});
+
+it('keeps the current explicit OWNER resume and pending facts when restoring a damaged core from older STOP', () => {
+  const { config, store } = stoppedInstallation();
+  resetState(config, 'all', `destroy:${config.id}:all`);
+  const path = join(store.directory, 'state.json'), state = store.read()!;
+  state.stop = { active: false, source: 'Later explicit OWNER resume' };
+  state.pending.push({ id: 'newer', source: 'External current source', obligation: 'handoff remains outstanding' });
+  writeFileSync(path, JSON.stringify({ ...state, bindings: false }));
+  restoreState(config, `${store.directory}.snapshot`, true);
+  expect(store.read()).toMatchObject({ stop: { active: false, source: 'Later explicit OWNER resume' }, pending: [{ id: 'newer' }], recovery: { hold: true } });
 });

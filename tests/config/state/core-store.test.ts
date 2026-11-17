@@ -173,3 +173,25 @@ it('does not infer OWNER resume when an older or incomplete recovery record omit
   writeFileSync(path, JSON.stringify(record));
   expect(store.read()?.recovery.hold).toBe(true);
 });
+
+it('treats a constructor-named binding as explicit data rather than an inherited configuration pin', () => {
+  const { config, store } = installation(); store.initialize();
+  config.scheduling = { command: ['unused'], alias: 'test', threads: {}, schedules: {} };
+  expect(resolveBinding(config, 'constructor')).toMatchObject({ provenance: 'unresolved', registered: null });
+  registerBinding(config, 'constructor', 'actual-thread', 'Observed actual audience');
+  expect(resolveBinding(config, 'constructor')).toMatchObject({ provenance: 'runtime-registered', threadId: 'actual-thread' });
+  config.scheduling.threads['constructor'] = 'explicit-pin';
+  expect(resolveBinding(config, 'constructor')).toMatchObject({ provenance: 'config-pin', threadId: 'explicit-pin', mismatch: true });
+  expect(() => registerBinding(config, '__proto__', 'bad', 'source')).toThrow('Binding requires');
+});
+
+it.each(['bindings', 'guards', 'handovers', 'resolutions'])('rejects malformed %s metadata the parser would otherwise silently discard', field => {
+  const { store } = installation(); store.initialize();
+  const path = join(store.directory, 'state.json'), record = JSON.parse(readFileSync(path, 'utf8'));
+  record[field] = JSON.parse('{"__proto__":{}}');
+  record.stop = { active: true, source: 'OWNER STOP retained in original' };
+  const original = JSON.stringify(record); writeFileSync(path, original);
+  expect(() => store.read()).toThrow('Invalid managed state schema');
+  expect(() => store.update((state, save) => save(state!))).toThrow('Invalid managed state schema');
+  expect(readFileSync(path, 'utf8')).toBe(original);
+});

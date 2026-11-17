@@ -10,12 +10,12 @@ function observedStopped(pid: number) {
 /** Explicit inventory cannot replace a still-active or unobserved process with a safer-looking PID. */
 export function registerGuard(config: FactoryConfig, name: string, value: string, source: string) {
   const pid = Number(value), key = name.trim();
-  if (!key || !source.trim() || !Number.isSafeInteger(pid) || pid <= 0) throw new VerbRefusal('Guard registration requires name, positive PID and source provenance');
+  if (!key || key === '__proto__' || !source.trim() || !Number.isSafeInteger(pid) || pid <= 0) throw new VerbRefusal('Guard registration requires name, positive PID and source provenance');
   try { process.kill(pid, 0); }
   catch { throw new VerbRefusal('Guard registration requires an observed live process before its controlled stop; missing evidence remains unknown'); }
   return coreStore(config).update((state, save) => {
     if (!state) throw new VerbRefusal('Initialize or restore managed state before guard registration');
-    const previous = state.guards[key];
+    const previous = Object.hasOwn(state.guards, key) ? state.guards[key] : undefined;
     if (previous && previous.pid !== pid && !observedStopped(previous.pid)) throw new VerbRefusal('Previous guard active or unknown; observe its controlled stop before replacing this purpose');
     state.guards[key] = { pid, source, observedAt: new Date().toISOString() };
     state.recovery = { ...state.recovery, status: 'unknown', source: `Guard inventory changed: ${source}`, at: null };

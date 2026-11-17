@@ -8,7 +8,8 @@ export function resolveObligation(config: FactoryConfig, id: string, disposition
   if (!id.trim() || !['observed-resolved', 'handed-off'].includes(disposition) || !source.trim()) throw new VerbRefusal('Select a pending --key, observed-resolved or handed-off --value, and source evidence in --text');
   return coreStore(config).update((state, save) => {
     if (!state) throw new VerbRefusal('State missing; restore/import before reconciliation');
-    const previous = state.resolutions?.[id];
+    const receiptKey = JSON.stringify(id);
+    const previous = state.resolutions?.[receiptKey];
     const pending = state.pending.find(record => record.id === id);
     if (!pending) {
       if (previous?.disposition === disposition && previous.evidence === source) return { alreadyRecorded: true, resolution: previous };
@@ -18,8 +19,8 @@ export function resolveObligation(config: FactoryConfig, id: string, disposition
     state.resolutions ??= {};
     // Only completed evidence is bounded; unresolved obligations are never evicted.
     const keys = Object.keys(state.resolutions);
-    if (!Object.hasOwn(state.resolutions, id) && keys.length >= 128) delete state.resolutions[keys[0]];
-    state.resolutions[id] = resolution;
+    if (!Object.hasOwn(state.resolutions, receiptKey) && keys.length >= 128) delete state.resolutions[keys[0]];
+    state.resolutions[receiptKey] = resolution;
     state.pending = state.pending.filter(record => record.id !== id);
     state.recovery.status = 'unknown';
     save(state);
