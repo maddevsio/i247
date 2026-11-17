@@ -6,7 +6,7 @@ type Data = CapacitySnapshot & { throttling?: Record<string, ThrottleStatus | un
 function availability(quota: CapacitySnapshot['products'][number]['quota']) {
   const windows = quota.pools.flatMap(pool => pool.windows);
   if (quota.ordinary_usage_allowed === false || windows.some(window => window.state === 'exhausted' || window.remaining_percent === 0)) return 'unavailable';
-  if (!windows.length || windows.some(window => window.state === 'unknown' || window.remaining_percent === null)) return 'unverified';
+  if (!windows.length || windows.some(window => window.state === 'expired_window' || window.remaining_percent === null)) return 'unverified';
   return 'available';
 }
 
