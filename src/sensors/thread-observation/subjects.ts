@@ -6,11 +6,11 @@ import { coreStore } from '../../config/state/core-store.js';
 export function observationSubjects(config: FactoryConfig) {
   const coordinator = config.topology.coordinator;
   const workers = config.sensors?.['thread-observation']?.threadObservation?.workerRoles ?? [];
-  const roles = [...new Set([coordinator, ...workers.filter(role => Object.hasOwn(config.topology.roles, role)
-    && config.topology.roles[role].placement === 'delegate' && config.topology.roles[role].parent === coordinator), ...Object.keys(config.topology.roles).filter(role => role !== coordinator
-    && config.topology.roles[role].placement === 'standalone' && config.roles[role].permissions.includes('supervision.read'))])];
+  const roles = [...new Set([coordinator, ...workers.filter(role => Object.hasOwn(config.topology.actors, role)
+    && config.topology.actors[role].placement === 'delegate' && config.topology.actors[role].parent === coordinator), ...Object.keys(config.topology.actors).filter(role => role !== coordinator
+    && config.topology.actors[role].placement === 'standalone' && config.roles[role].permissions.includes('supervision.read'))])];
   return roles.flatMap(role => {
-    const placement = config.topology.roles[role];
+    const placement = config.topology.actors[role];
     if (placement.placement === 'standalone') return [{ role, key: role, placement, recipientRole: null, recipientThreadId: null, binding: resolveBinding(config, role) }];
     let bindings;
     try { bindings = coreStore(config).read()?.bindings ?? {}; }
@@ -27,6 +27,6 @@ export function observationSubjects(config: FactoryConfig) {
 }
 
 export function observationAudience(config: FactoryConfig, audience: string[]) {
-  return audience.filter(role => Object.hasOwn(config.topology.roles, role)
-    && config.topology.roles[role].placement === 'standalone');
+  return audience.filter(role => Object.hasOwn(config.topology.actors, role)
+    && config.topology.actors[role].placement === 'standalone');
 }

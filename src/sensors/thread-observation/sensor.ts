@@ -15,10 +15,10 @@ function observeThread(config: FactoryConfig, subject: ReturnType<typeof observa
   }
   const facts = readThreadMetadata(config.scheduling.command, {
     role, instance: key, threadId: binding.threadId, bindingSource: binding.provenance,
-  }, () => new Date().toISOString(), policy?.freshnessMs ?? 0);
+  }, () => new Date().toISOString(), policy?.freshnessMs ?? 0, policy?.contextSourcePath);
   return { status: 'partial', subjectRole: role, key, placement, binding: resolved,
     freshnessPolicy: `freshnessMs=${policy?.freshnessMs ?? 0}; no retained observation reuse`,
-    contextSource: policy?.contextSourcePath ? 'configured but reader unavailable; context unknown' : 'unconfigured; context unknown',
+    contextSource: facts.capabilities.context,
     observation: facts, brief: threadObservationBrief(facts) };
 }
 

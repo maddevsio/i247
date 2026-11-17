@@ -1,7 +1,7 @@
 import { observationAge, type ObservationInput } from './input.js';
 
 function unknown(reason: string) {
-  return { source: 'provider-last-turn', fidelity: 'unknown', freshness: 'unknown', reason,
+  return { providerTurnId: null, nativeTurnId: null, attemptId: null, rootNodeId: null, runId: null, source: 'provider-last-turn', fidelity: 'unknown', freshness: 'unknown', reason,
     observedAt: null, ageMs: null, usedTokens: null, maxTokens: null,
     remaining: null, fillRatio: null, actionableFillRatio: null };
 }
@@ -44,7 +44,8 @@ export function contextFacts(input: ObservationInput) {
   const ageMs = observationAge(usage.updatedAt, input.now)!;
   const freshness = ageMs <= input.freshMs ? 'fresh-by-age' : 'stale';
   const { fillRatio, inRange } = capacity(usage);
-  return { source: context.source, fidelity: 'observed', freshness,
+  return { providerTurnId: turn.providerTurnId ?? null, nativeTurnId: turn.nativeTurnId ?? null,
+    attemptId: turn.attemptId, rootNodeId: turn.rootNodeId, runId: turn.runId, source: context.source, fidelity: 'observed', freshness,
     reason: inRange ? 'last reported occupancy; no postcompaction guarantee' : 'invalid limit or out-of-range usage',
     observedAt: usage.updatedAt, ageMs, usedTokens: usage.usedTokens, maxTokens: usage.maxTokens,
     remaining: inRange ? usage.maxTokens! - usage.usedTokens : null, fillRatio,

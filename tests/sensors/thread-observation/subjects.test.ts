@@ -12,7 +12,7 @@ import { observationSubjects } from '../../../src/sensors/thread-observation/sub
 
 it('acquires actual task-instance metadata through configured executable, graph audience and digest', async () => {
   const setup = stateInstallation(); renameRoles(setup.config, { coordinator: 'planner', supervisor: 'observer' });
-  setup.config.topology.roles.planner = { placement: 'delegate', parent: 'observer', coordinating: true };
+  setup.config.topology.actors.planner = { placement: 'delegate', parent: 'observer' };
   setup.store.initialize();
   registerBinding(setup.config, 'observer', 'parent-thread', 'controlled host receipt');
   const key = sessionBindingKey('planner', 'child-thread', 'task-751');
@@ -49,7 +49,7 @@ providerInstanceId:'synthetic-provider',model:'synthetic-model'},messages:[]}));
 
 it('reports missing or unreadable task-instance receipts without using global worker pins', async () => {
   const setup = stateInstallation(); renameRoles(setup.config, { coordinator: 'planner', supervisor: 'observer' });
-  setup.config.topology.roles.planner = { placement: 'delegate', parent: 'observer', coordinating: true };
+  setup.config.topology.actors.planner = { placement: 'delegate', parent: 'observer' };
   setup.config.roles.observer.permissions = [];
   setup.config.scheduling = { command: ['/not-executed'], threads: { planner: 'global-worker' }, schedules: {}, alias: '[test]' };
   setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer'] }) };

@@ -3,6 +3,7 @@ import { z } from 'zod';
 const id = z.string().min(1);
 const count = z.number().int().nonnegative();
 const turn = z.object({
+  providerTurnId: id.optional(), nativeTurnId: id.optional(),
   threadId: id, providerThreadId: id, nativeThreadId: id, attemptId: id,
   rootNodeId: id, runId: id, payload: z.object({ tokenUsage: z.object({
     usedTokens: z.number().finite().nonnegative(), maxTokens: z.number().nullable(), updatedAt: id,

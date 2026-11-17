@@ -25,7 +25,7 @@ describe('verified executable thread metadata boundary', () => {
       'thread', 'show', input.subject.threadId, '--messages', '0', '--json']);
     expect(options).toMatchObject({ timeout: 30000, maxBuffer: 1048576, encoding: 'utf8' });
     expect(result).toMatchObject({ acquisition: 'thread-metadata-only',
-      capabilities: { threadMetadata: 'observed', context: 'unsupported', queue: 'unsupported', approvals: 'unsupported' } });
+      capabilities: { threadMetadata: 'observed', context: 'unknown', queue: 'unsupported', approvals: 'unsupported' } });
     expect(result.queue.runtime).toMatchObject({ observedAt: input.now, providerInstanceId: 'synthetic-provider',
       model: 'synthetic-model', latestRunId: 'last-run', pendingRuntimeRequests: 0, inputWait: null, approvalState: 'unknown' });
     expect(result.queue.visibleQueuedCount).toBeNull();
