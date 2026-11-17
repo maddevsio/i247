@@ -9,6 +9,10 @@ import { evaluateTeamAdvice } from '../../src/sensors/team-advice.js';
 import { projectThreadObservation } from '../../src/sensors/thread-observation/observation.js';
 import { snapshot } from './thread-observation/fixtures.js';
 import type { CoreState } from '../../src/config/state/state-schema.js';
+import { sensorConfigSchema, teamAdviceSettings } from '../../src/config/sensor-config.js';
+import { augmentSenseReport, sense } from '../../src/sensors/sense.js';
+import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
+import { renderBoard } from '../../src/board/render-board.js';
 
 type Input = Parameters<typeof evaluateTeamAdvice>[0];
 const at = new Date(throttleNow).toISOString();
@@ -49,6 +53,15 @@ function worker(input: Input, number: number, progress: string | null = null) {
   const runtime = projectThreadObservation(raw);
   input.runtime = [...input.runtime!, runtime];
   return { facts, runtime, row: input.board.tasks.find(row => row.issue === number)! };
+}
+
+function configure(input: Input) {
+  for (const role of ['dispatcher', 'planner']) {
+    input.config.roles[role] = { ...input.config.roles.coordinator };
+    input.config.topology.actors[role] = { placement: 'standalone' };
+  }
+  input.config.topology.actors.builder = { placement: 'delegate', parent: input.config.topology.coordinator };
+  input.config.sensors = { ...input.config.sensors, board: sensorConfigSchema.parse({ teamAdvice: input.settings }) };
 }
 
 it('uses the same acquired board with zero incremental GitHub requests and no hidden fallback', () => {
@@ -161,4 +174,87 @@ it('requires every positive observation before offering one named action or conc
   input.capacity!.freshness = 'fresh';
   input.settings.routes[0].enabled = false;
   expect(evaluateTeamAdvice(input).advice).toEqual([]);
+});
+
+it('composes configured role-routed advice onto an acquired report without another request', async () => {
+  const input = setup();
+  configure(input);
+  const original = await sense(input.config, input.config.id, 'board');
+  const calls = [...boardState.calls];
+  const composed = augmentSenseReport(input.config, original, input, 'dispatcher');
+  expect(composed.sensors).toBe(original.sensors);
+  expect(composed.observedAt).toBe(original.observedAt);
+  expect(composed.teamAdvice?.advice).toMatchObject([{ role: 'dispatcher', kind: 'check-applicability', issues: [1] }]);
+  expect(augmentSenseReport(input.config, original, input, 'planner').teamAdvice?.advice).toEqual([]);
+  expect(augmentSenseReport(input.config, original)).toBe(original);
+  input.config.sensors!.board.teamAdvice!.routes[1].enabled = false;
+  expect(augmentSenseReport(input.config, original, input).teamAdvice?.advice).toEqual([]);
+  expect(boardState.calls).toEqual(calls);
+});
+
+it('integrates the supplied report and cycle through sense without invoking any collector', async () => {
+  const input = setup();
+  configure(input);
+  boardState.calls = [];
+  const acquired = await sense(input.config, input.config.id, 'board');
+  boardState.calls = [];
+  const report = await sense(input.config, input.config.id, 'board', 'dispatcher', { report: acquired, snapshots: input });
+  expect(boardState.calls).toEqual([]);
+  expect(report.sensors[0]).toBe(acquired.sensors[0]);
+  expect(report.teamAdvice?.advice[0].issues).toEqual([1]);
+  const comparison = scheduleComparison(report, undefined, input.now, 300000);
+  const repeated = { ...report, observedAt: new Date(input.now + 1).toISOString() };
+  expect(scheduleComparison(repeated, undefined, input.now + 1, 300000).data).toBe(comparison.data);
+  repeated.teamAdvice = { ...report.teamAdvice!, advice: [] };
+  expect(scheduleComparison(repeated, undefined, input.now, 300000).data).not.toBe(comparison.data);
+});
+
+it('validates condition/advice pairs and configured role references before acquisition', async () => {
+  const input = setup();
+  configure(input);
+  const invalid = { ...input.settings, routes: [{ condition: 'planning-need', advice: 'action-or-reason', recipients: ['planner'] }] };
+  expect(sensorConfigSchema.safeParse({ teamAdvice: invalid }).success).toBe(false);
+  expect(sensorConfigSchema.safeParse({ teamAdvice: { ...input.settings, desiredProductive: -1 } }).success).toBe(false);
+  input.config.sensors!.board.teamAdvice!.routes[0].recipients = ['unbound-role'];
+  const calls = [...boardState.calls];
+  await expect(sense(input.config, input.config.id, 'board')).rejects.toThrow('Unknown team-advice role');
+  expect(boardState.calls).toEqual(calls);
+  configure(input);
+  delete input.config.topology.actors.builder;
+  expect(() => teamAdviceSettings(input.config)).toThrow('Unknown team-advice role');
+  input.config.sensors!.board.enabled = false;
+  expect(teamAdviceSettings(input.config)).toBeUndefined();
+});
+
+it('adds observed team states and routed advice to board output while preserving existing facts', () => {
+  const input = setup();
+  worker(input, 10, 'Implemented evaluator');
+  const original = renderBoard(input.board!);
+  const evaluation = evaluateTeamAdvice(input);
+  const rendered = renderBoard({ ...input.board!, teamAdvice: evaluation });
+  expect(rendered).toContain('Team: productive=1 waiting=0 unknown=0 desired=2 hard-limit=unknown');
+  expect(rendered).toContain('implementer-10 · builder · #10: productive');
+  expect(rendered).toContain('dispatcher: Check dependencies, capacity and resource ownership for #1 before assignment.');
+  expect(rendered.split('\n').filter(line => !line.startsWith('Team:') && !line.startsWith('implementer-10 ·') && !line.startsWith('dispatcher:')).join('\n')).toBe(original);
+  expect(renderBoard({ ...input.board!, teamAdvice: evaluateTeamAdvice({ ...input, board: null }) })).toContain('Team: productive=unknown waiting=unknown unknown=unknown');
+});
+
+it('preserves subject routing and source time when reusing one cycle across audiences', async () => {
+  const input = setup();
+  configure(input);
+  const report = await sense(input.config, input.config.id, 'board');
+  const subjects = ['dispatcher', 'planner'].map(recipientRole => ({ worker: true, actionable: true, recipientRole, brief: recipientRole }));
+  const thread = { ...report.sensors[0], id: 'thread-observation', audience: ['dispatcher', 'planner'], data: { subjects, brief: 'both' } };
+  report.sensors.push(thread);
+  const calls = [...boardState.calls];
+  const cycle = { report, snapshots: input };
+  const first = await sense(input.config, input.config.id, undefined, 'dispatcher', cycle);
+  const second = await sense(input.config, input.config.id, undefined, 'planner', cycle);
+  expect(first.sensors[1].data).toMatchObject({ subjects: [subjects[0]], brief: 'dispatcher' });
+  expect(second.sensors[1].data).toMatchObject({ subjects: [subjects[1]], brief: 'planner' });
+  expect(report.sensors[1].data).toMatchObject({ subjects, brief: 'both' });
+  expect(first.observedAt).toBe(report.observedAt);
+  expect((await sense(input.config, input.config.id, undefined, undefined, cycle)).sensors).toBe(report.sensors);
+  await expect(sense(input.config, input.config.id, undefined, undefined, { ...cycle, report: { ...report, project: 'foreign' } })).rejects.toThrow('Unknown project');
+  expect(boardState.calls).toEqual(calls);
 });

@@ -25,5 +25,7 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
     const rest = capacityBrief({ ...capacity, products: [], github: null, githubGraphql: null });
     return `${products.join(' · ')} · ${rest} · act-now=${sensor.actNow}\n`;
   }).join('');
-  return { data, known };
+  // Evaluated facts only: acquisition timestamps must not cause unchanged advice to resend.
+  const advice = report.teamAdvice ? JSON.stringify(report.teamAdvice) : '';
+  return { data: data + advice, known };
 }

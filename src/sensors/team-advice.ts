@@ -6,16 +6,13 @@ import type { throttleCapacity } from '../throttle/throttle-runtime.js';
 import type { projectThreadObservation } from './thread-observation/observation.js';
 import { selectCandidate } from '../capacity/candidate-selection.js';
 import { admissionRefusal } from '../task/task-state.js';
+import type { SensorConfig } from '../config/sensor-config.js';
 
 type Task = ReturnType<typeof projectTaskFacts>;
 type Board = ReturnType<typeof projectBoard>;
 type Runtime = ReturnType<typeof projectThreadObservation>;
 type Condition = 'confirmed-opportunity' | 'uncertain-opportunity' | 'planning-need';
-type Route = { enabled: boolean; recipients: string[] } & (
-  { condition: 'confirmed-opportunity'; advice: 'action-or-reason' }
-  | { condition: 'uncertain-opportunity'; advice: 'check-applicability' }
-  | { condition: 'planning-need'; advice: 'plan-independent-work' });
-type Settings = { desiredProductive: number; workerRoles: string[]; routes: Route[] };
+type Settings = NonNullable<SensorConfig['teamAdvice']>;
 type Input = {
   config: FactoryConfig; settings: Settings; now: number;
   board: Board | null; capacity: Awaited<ReturnType<typeof throttleCapacity>> | undefined; core: CoreState | undefined;
