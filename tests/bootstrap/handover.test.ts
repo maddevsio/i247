@@ -63,6 +63,11 @@ it('routes CLI text and JSON with strict startup selectors', () => {
     vi.mocked(observation.githubPages).mockClear();
     runCli([...args, '--inventory'], write);
     expect(observation.githubPages).toHaveBeenCalledWith(expect.stringContaining('/issues?state=open'), expect.anything());
+    config.handover = { driver: 'github', issue: 99 }; writeFileSync(path, stringify(config));
+    runCli([...args, '--inventory', '--format', 'json'], write);
+    expect(JSON.parse(write.mock.lastCall![0]).legacy).toMatchObject({ records: [] });
+    delete config.githubReadiness; writeFileSync(path, stringify(config));
+    expect(() => runCli([...args, '--inventory'], write)).toThrow('readiness');
     for (const flag of ['--config', '--role', '--session']) {
       const missing = [...args]; missing.splice(missing.indexOf(flag), 2);
       expect(() => runCli(missing, write)).toThrow('handover requires');

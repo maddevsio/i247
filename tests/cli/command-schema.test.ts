@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { verdictSchema } from '../../src/cli/command-verdicts.js';
 import { expect, it } from 'vitest';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
 import { requestValues } from '../../src/cli/cli-request.js';
@@ -73,6 +74,10 @@ it('emits and enforces configured verdict enums using trusted startup context', 
     expect(schemaDocument('decide', { project: 'missing' }, factory).input).toBeDefined();
     expect(schemaDocument('review', { project: 'example', role: 'missing' }, factory).input).toBeDefined();
     expect(schemaDocument('decide', { project: 'example' }, factory).input).toBeDefined();
+    delete factory.githubReadiness;
+    const unconfigured = verdictSchema('review', { project: 'example' }, factory)!;
+    expect(unconfigured.safeParse('approve').success).toBe(true);
+    expect(unconfigured.safeParse('ship').success).toBe(false);
   } finally { configFile.remove(); }
 });
 
