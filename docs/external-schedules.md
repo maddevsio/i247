@@ -1,8 +1,9 @@
-# External sensor digest timer
+# Schedules and observed backend state
 
-T3 ticks are self-reminders and wake-ups. External user timers run periodic
-commands and deliver sensor digests; T3 owns conversations and execution.
-Agents act on the delivered observations; missing capacity stays unknown.
+One configuration declares both T3 model wake-ups and i247 sensor digests.
+Declarations are desired intent, not proof of an installed task or running process.
+T3 owns model execution; the existing i247 foreground loop owns sensor passes.
+Agents act on observed facts; missing observations remain unknown.
 
 Configure one trial first. Add `scheduling` at the root of the selected single-project config:
 
@@ -12,10 +13,15 @@ scheduling:
   alias: '[i247 scheduler · automation]'
   schedules:
     quotas:
-      intervalSeconds: 300
-      sensors: [capacity]
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing: { kind: interval, intervalSeconds: 300 }
       audience: [supervisor, coordinator]
-      condition: changed
+      contents:
+        kind: sensors
+        sensors: [capacity]
+        condition: changed
 ```
 
 Register the existing audience threads in installation state with `state bind`
@@ -23,6 +29,59 @@ after explicit initialization (see [installation state](operational-config.md)).
 Use the audience names as keys, such as `supervisor` and `coordinator`, and record
 actual thread IDs with source provenance. Optional `scheduling.threads` values
 are deliberate config pins; they take precedence and report mismatches.
+
+## Inventory, actual receipts and T3 wake-ups
+
+Read both backends through the same inventory:
+
+```sh
+i247 schedule status --config /absolute/factory.yaml --project example --format json
+```
+
+Status reports the installation ID, current desired revision, owner and audience
+bindings, actual backend receipts and reconciliation reasons. Text output includes
+the T3 model input and manual host procedure. Missing, stale, unavailable or
+unresolved observations never establish healthy scheduling. Verified disabled
+receipts remain in history; unknown retirement does not authorize a replacement.
+
+A T3 declaration uses `backend: t3`, an explicit owner and audience, and
+`contents: { kind: prompt, prompt: ... }` or
+`contents: { kind: context, reference: ... }` with a configured context key.
+Recurring timing is `kind: interval` with `intervalSeconds` (at least 60 for T3);
+one-shot timing is `kind: once` with an ISO `at` timestamp.
+The owner manages intent; the audience identifies recipients, not new authority.
+
+For a supervisor wake-up, use the current supervision context and outstanding
+obligations. A coordinator wake-up should inspect current assignments and the
+next admitted action. Neither prompt grants permission to create work or bypass
+STOP. Observe existing host tasks and current recipient bindings first. Use the
+host's existing `schedule_task` capability in each verified recipient thread with
+`bindToCurrentThread=true`; update the actual task ID when one already exists.
+Do not create another task while the previous binding or outcome is unknown.
+Read back the actual task ID, bound thread, cadence, prompt, enabled state and
+next run before registering a receipt:
+
+```sh
+i247 schedule bind --config /absolute/factory.yaml --project example --role coordinator --session actual-coordinator-thread --input-file /absolute/actual-receipt.json
+```
+
+The receipt contains `installationId`, `scheduleId`, `backend`, actual
+`schedulerId` (host task ID or positive i247 PID), `observedAt` and `source`,
+`availability`, observed `enabled` and `nextRunAt`, `ownerSession`, actual
+`recipients` by role, `acceptedRevision`, observed `timing` and `contents`.
+Unknown nullable facts stay null; never copy desired values as consumption proof.
+T3 contents record the actual prompt, including resolved context when applicable.
+Optional `lastAttempt`, `completedAt` and `obligationId` describe observed outcomes
+or an existing obligation. Binding requires the schedule owner or configured
+coordinator with operational permission and its current session binding. A repeat
+of the same receipt is idempotent; an older or foreign-installation receipt is refused.
+Binding creates, enables, restarts and cancels no task or process.
+
+The supervisor owns supported live adoption after delivery. A feature config,
+manual plan, successful check or published receipt alone does not prove installed
+cadence, model consumption or receipt of a natural digest.
+
+## Sensor passes and STOP
 
 `condition: changed` sends the first observation and later changed sensor data.
 Comparison uses whole percentage points and omits GitHub quota counts. A provider
@@ -35,6 +94,15 @@ threshold), stays silent while crossed, and rearms after a below-threshold
 observation. Sensor thresholds and audience filters are the same as `i247 sense`.
 No message is sent when all selected sensors are filtered or disabled. The
 interval is the minimum between observations, not an internal timer.
+
+The sensor loop never executes T3 prompts. Disabled declarations do not acquire
+sensor work. Ordinary persisted STOP prevents dispatch. Its only exception is an
+explicitly bound, still-pending mandatory i247 one-shot for the current process,
+installation, revision and recipient bindings; a desired one-shot alone grants no
+exception. Recovery or maintenance still blocks it. Dry-run leaves core receipts
+and delivery memory unchanged. Successful reminder delivery does not resolve an
+external loan or remove its pending obligation. Durable one-shot completion
+prevents replay after digest-cache loss; a completed loan is not reactivated.
 
 Run `i247 schedule run --config /absolute/factory.yaml --project example
 --dry-run --format json` first. Dry-run prints the intended queue messages and
@@ -92,7 +160,12 @@ These use OS supervision only; i247 installs no service. Stop/disable the prior
 cron or OS timer before starting the loop. `schedule run` remains available for
 one pass, exits nonzero on failure, and refuses `--tick-seconds`.
 
-State lives in the project's ignored `.state/schedule.json`; the directory lock
+Actual backend/process receipts live in the installation's existing bounded
+`state.json` under `state.directory`. The runner records its actual PID, accepted
+revision, cadence, recipients, next run and attempt outcome. A PID probe can
+invalidate a running claim but cannot refresh consumption or observation time.
+Digest comparison and send memory remain in the project's ignored
+`.state/schedule.json`; the directory lock
 `.state/schedule.lock` is held for the loop lifetime and refuses a second loop or concurrent one-pass run. A completed observation prevents
 repeated unchanged digests, including after process restart. A send intent is
 persisted before the CLI runs. A failed/interrupted send has an unknown outcome.
@@ -100,9 +173,6 @@ The next due interval retries the digest and logs a notice, even if the sensor
 data is unchanged. No state reset is needed. This may duplicate an already
 delivered message; exactly-once external execution is not claimed. After an abandoned process,
 verify no pass is running before removing its lock directory.
-
-The one-hour live quota delivery trial to supervisor and coordinator (issue #441,
-AC-02) is staged after landing; fixtures and dry-run do not establish live delivery.
 
 ## Owner messenger notifications
 
@@ -190,12 +260,12 @@ bin/i247 sense --project i247 --sensor coordinator-turn-rate --role supervisor
 bin/i247 schedule run --project i247 --dry-run --format json
 ```
 
-The supervisor switches the existing `i247-schedule-trial` cron entry after this
-change lands. Replace the trial config path with the tracked config path:
-
-```cron
-* * * * * PATH=/absolute/node/bin:/home/you/.t3/bin:/usr/bin:/bin /absolute/i247/bin/i247 schedule run --config /absolute/i247/i247.yaml --project i247 --format json >> /absolute/logs/i247-schedule.log 2>&1
-```
+Inspect `schedule status` and the actual existing scheduler before adoption.
+The supervisor reconciles the current runtime and records actual backend receipts;
+do not introduce a second loop, cron entry or independent task inventory.
+The tracked `schedule-health` sensor uses the same status projection and natural
+digest path. Its `unknown` and `actionable` numeric thresholds route to supervisor
+and coordinator; workers are excluded by the configured audience.
 
 A dry run shows a supervisor alert only when a configured sensor threshold is
 crossed; silence below threshold is expected. It does not prove live delivery.
@@ -205,9 +275,9 @@ The tracked owner Telegram channel uses only `tokenFile` and `chatIdFile`
 references. The `owner-digest` schedule combines `capacity`, `host-load` and `board` into one
 owner message. The `quotas` schedule retains capacity and host-load for T3
 supervisor/coordinator audiences; startup-friction threshold alerts remain enabled.
-AC-02 remains pending: after landing, the supervisor runs the primary runtime
-and records receipt of one quota digest and one test alert. Fixture tests and
-dry runs never read either operational file and do not establish live delivery.
+Installed acceptance requires the supervisor's actual runtime and natural-digest
+readback after delivery. Fixture tests and dry runs never read either operational
+credential file and do not establish live delivery.
 
 ## Sensor observations and configuration
 
@@ -223,8 +293,9 @@ counts and label counts overlap; unknown stages are not inferred.
 Each result includes its output schema, observation time, data,
 `actNow` and crossed thresholds. Unknown capacity remains unknown.
 
-Projects can configure `sensors` by ID. Omitted built-ins are enabled; `enabled:
-false` disables one. `audience` selects interested roles (`--role` filters the
+Configure `sensors` by ID. Most omitted built-ins are enabled; `schedule-health`
+and `thread-observation` require explicit enablement. `enabled: false` disables
+a sensor. `audience` selects interested roles (`--role` filters the
 report); an empty audience includes everyone. Additional IDs require `command`,
 an argv array executed without a shell in the project root. Commands must print
 a JSON object and finish within 30 seconds. Threshold `path` uses dot-separated

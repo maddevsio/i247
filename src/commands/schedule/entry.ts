@@ -2,9 +2,11 @@ import { z } from 'zod';
 import { registerCommand } from '../registration.js';
 
 registerCommand({
-  name: 'schedule', order: 38, inputs: '<command> --project id [--dry-run] [--tick-seconds seconds]', permission: null,
-  fields: { command: z.enum(['run', 'loop']), 'tick-seconds': z.string().regex(/^[1-9][0-9]{0,5}$/).optional().describe('Loop tick in whole seconds (1–999999); default 60.') },
-  description: 'Run one sensor delivery pass or keep a foreground scheduler running',
+  name: 'schedule', order: 38, inputs: '<command> --project id [--dry-run] [--tick-seconds seconds] [--role id --session actual-thread --input-file receipt.json]', permission: null,
+  fields: { command: z.enum(['run', 'loop', 'status', 'bind']), 'tick-seconds': z.string().regex(/^[1-9][0-9]{0,5}$/).optional().describe('Loop tick in whole seconds (1–999999); default 60.'),
+    'input-file': z.string().min(1).optional().describe('schedule bind: actual observed backend receipt JSON, with installation identity and source provenance; never a desired declaration.'),
+  },
+  description: 'Inspect desired/observed schedules and manual backend plans, bind actual receipts, or run the existing sensor scheduler',
   load: async () => {
     const owner = await import('../../schedules/schedule-cli.js');
     return owner.runScheduleCli;

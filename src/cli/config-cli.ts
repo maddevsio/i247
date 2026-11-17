@@ -17,13 +17,15 @@ import { deliveryExecution } from '../config/delivery-config.js';
 import { ConfigValidationError, configProblem } from '../config/config-diagnostics.js';
 import { authorize } from '../config/authorization.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
+import { scheduleStatus } from '../schedules/schedule-observations.js';
+import { renderScheduleHealth } from '../schedules/schedule-health.js';
 
 export function runConfigCli(context: CliContext) {
   const { values, positionals, output, write } = context;
   if (positionals[1] === 'reference') { write(renderConfigReference(values.format)); return; }
   if (!values.config) throw new VerbRefusal('config requires --config');
   if (positionals[1] === 'apply') return applyConfig(context, configForApply(values));
-  if (positionals[1] === 'status') { const report = adoptionReport(readTrackedConfig(values.config)); output(report, () => JSON.stringify(report, null, 2) + '\n'); return; }
+  if (positionals[1] === 'status') { const selected = readTrackedConfig(values.config); const report = { ...adoptionReport(selected), schedules: scheduleStatus(selected) }; output(report, () => JSON.stringify(report, null, 2) + '\n'); return; }
   if (positionals[1] === 'check') { checkConfig(values.config, output, values.project); return; }
   const config = readTrackedConfig(values.config);
   const id = values.project!;
@@ -43,9 +45,9 @@ export function runConfigCli(context: CliContext) {
   const delivery = deliveryExecution(effective.delivery);
   const result = { project: id, legacyOverlay: config.operational ? { driver: config.operational.driver, status: 'migration-required' } : null, values: Object.entries(operationalValues(effective, id)).filter(([, value]) => value !== undefined).map(([key, value]) => ({
     key, value, source: 'desired-config',
-  })), delivery: { strategy: delivery.strategy, batchMax: delivery.batchMax, configuredBatchMax: delivery.configuredMax } };
+  })), delivery: { strategy: delivery.strategy, batchMax: delivery.batchMax, configuredBatchMax: delivery.configuredMax }, schedules: scheduleStatus(effective) };
   output(result, () => result.values.map(row => `${row.key}: ${JSON.stringify(row.value)} (${row.source})`).join('\n')
-    + `\ndelivery: ${delivery.strategy} · ${delivery.batchMax} per candidate CI${delivery.configuredMax === delivery.batchMax ? '' : ` (configured batch.max ${delivery.configuredMax})`}\n`);
+    + `\ndelivery: ${delivery.strategy} · ${delivery.batchMax} per candidate CI${delivery.configuredMax === delivery.batchMax ? '' : ` (configured batch.max ${delivery.configuredMax})`}\n${renderScheduleHealth(result.schedules)}\n`);
 }
 
 function changeDesired(config: FactoryConfig, values: CliContext['values'], unset: boolean) {

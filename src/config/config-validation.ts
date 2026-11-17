@@ -3,7 +3,8 @@ import { validateWorkflow } from './workflow-validation.js';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';
 import type { FactoryConfig } from './config.js';
-import { ConfigValidationError, configProblem } from './config-diagnostics.js';
+import { ConfigValidationError, configProblem, schemaConfigError } from './config-diagnostics.js';
+import { scheduleDeclarationsSchema } from './schedule-config.js';
 import { validateExecutionTopology } from './execution-topology/validate.js';
 import type { ExecutionTopologyConfig } from './execution-topology/schema.js';
 
@@ -22,6 +23,29 @@ export function resolveExecutionTopology(roles: Record<string, unknown>, topolog
 function reference<T>(items: Record<string, T>, key: string, label: string, path: string): T {
   if (!Object.hasOwn(items, key)) configProblem(path, `Unknown ${label}: ${key}`, `A configured ${label}`, Object.keys(items)[0]);
   return items[key];
+}
+
+/** Schedule consumers share the canonical schema, actors and reference diagnostics. No runtime effects. */
+export function resolveScheduleDeclarations(config: Pick<FactoryConfig, 'roles' | 'topology' | 'context' | 'scheduling' | 'notifications'>, input: unknown) {
+  const parsed = scheduleDeclarationsSchema.safeParse(input);
+  if (!parsed.success) {
+    const error = schemaConfigError(parsed.error, scheduleDeclarationsSchema, input);
+    throw new ConfigValidationError(error.problems.map(problem => ({ ...problem, path: `scheduling.schedules.${problem.path}` })));
+  }
+  const graph = resolveExecutionTopology(config.roles, config.topology);
+  for (const [id, entry] of Object.entries(parsed.data)) {
+    const path = `scheduling.schedules.${id}`;
+    reference(graph.actors, entry.owner, 'schedule owner role', `${path}.owner`);
+    entry.audience.forEach((role, index) => {
+      const ownerRoute = role === 'owner' && entry.backend === 'i247'
+        && (config.scheduling?.threads.owner || Object.keys(config.notifications?.channels ?? {}).length);
+      if (!ownerRoute) reference(graph.actors, role, 'schedule audience role', `${path}.audience[${index}]`);
+    });
+    if (entry.backend === 't3' && entry.contents.kind === 'context') {
+      reference(config.context, entry.contents.reference, 'schedule context', `${path}.contents.reference`);
+    }
+  }
+  return parsed.data;
 }
 
 /** Cross-references and filesystem checks supplement the existing schema. */
@@ -48,6 +72,7 @@ export function validateConfigReferences(config: FactoryConfig, baseDirectory: s
     config.capacitySource.cacheFile = resolve(baseDirectory, config.capacitySource.cacheFile);
   }
   validateRoles(config);
+  if (config.scheduling) resolveScheduleDeclarations(config, config.scheduling.schedules);
   const coordinator = reference(config.roles, config.topology.coordinator, 'coordinator role', 'topology.coordinator');
   if (coordinator.permissions.some(tool => ['github.decision', 'verification.run', 'work.submit', 'review.record', 'acceptance.record'].includes(tool))) {
     configProblem(`roles.${config.topology.coordinator}.permissions`, 'Coordinator cannot own specialist assignments, read domain context or submit specialist evidence', 'Coordinator capabilities', ['github.update', 'capacity.snapshot']);

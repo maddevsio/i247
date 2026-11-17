@@ -4,6 +4,13 @@ import { sense, renderSense } from '../../src/sensors/sense.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as processes from '../../src/sensors/sensor-process.js';
+import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
+import { schedulingSchema } from '../../src/config/schedule-config.js';
+import { bindScheduleObservation, scheduleStatus } from '../../src/schedules/schedule-observations.js';
+import { compactDigest } from '../../src/notifications/compact-digest.js';
+import { registerBinding } from '../../src/config/state/bindings.js';
+import { desiredRevision } from '../../src/config/state/config-adoption.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 
 it('ports the existing observation owners and exposes schemas', async () => {
   const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/throttle-runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
@@ -103,4 +110,37 @@ it('collects independent sensors concurrently and preserves unknown results on d
     read.mockResolvedValue({});
     expect(renderSense(await sense(config, 'example'))).toContain('empty: observed');
   } finally { vi.restoreAllMocks(); }
+});
+
+it('routes the same read-only schedule health through sense and the natural digest without worker noise or invented installation', async () => {
+  const s = scheduleInstallation([{ id: 'external-return', source: 'Actual loan receipt', obligation: 'Return existing allocation' }]);
+  const now = Date.parse('2026-11-17T17:00:00Z');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    s.config.scheduling = schedulingSchema.parse({ command: ['unused'], schedules: {
+      wake: { backend: 't3', owner: 'coordinator', audience: ['supervisor'], timing: { kind: 'interval', intervalSeconds: 60 },
+        contents: { kind: 'prompt', prompt: 'Observe existing obligations.' } },
+    } });
+    expect((await sense(s.config, s.config.id, 'schedule-health', 'supervisor')).sensors).toEqual([]);
+    s.config.sensors = { 'schedule-health': readTrackedConfig('i247.yaml').sensors!['schedule-health'] };
+    const before = s.store.read(), report = await sense(s.config, s.config.id, 'schedule-health', 'supervisor');
+    expect(report.sensors[0]).toMatchObject({ status: 'observed', actNow: true, data: { healthy: false, unknown: 1, schedules: [{ status: 'missing' }] } });
+    expect(report.sensors[0].data).toEqual(scheduleStatus(s.config, now));
+    expect(renderSense(report)).toContain('wake [t3] missing: No actual scheduler receipt');
+    expect(compactDigest(report)).toBe(renderSense(report));
+    expect((await sense(s.config, s.config.id, 'schedule-health', 'implementer')).sensors).toEqual([]);
+    expect(s.store.read()).toEqual(before);
+    for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-actual`, 'Actual host thread readback');
+    const declaration = s.config.scheduling.schedules.wake;
+    bindScheduleObservation(s.config, { role: 'coordinator', sessionId: 'coordinator-actual' }, {
+      installationId: s.store.read()!.installation.id, scheduleId: 'wake', backend: 't3', schedulerId: 'actual-host-task',
+      source: 'Actual scheduled-task readback', observedAt: new Date(now).toISOString(), availability: 'observed', enabled: true,
+      nextRunAt: new Date(now + 60000).toISOString(), ownerSession: 'coordinator-actual', recipients: { supervisor: 'supervisor-actual' },
+      acceptedRevision: desiredRevision(s.config), timing: declaration.timing, contents: declaration.contents,
+    }, now);
+    const observed = await sense(s.config, s.config.id, 'schedule-health', 'coordinator');
+    expect(observed.sensors[0]).toMatchObject({ actNow: false, data: { healthy: true, schedules: [{ status: 'active' }] } });
+    expect(compactDigest(observed)).toContain('wake [t3] active: Fresh backend observation');
+    expect(s.store.read()!.pending).toEqual(before!.pending);
+  } finally { clock.mockRestore(); }
 });
