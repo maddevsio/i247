@@ -1,5 +1,4 @@
 import { coreStore } from '../../src/config/state/core-store.js';
-import { migrateInstallation } from '../../src/state/state-migration.js';
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
 vi.mock(import('../../src/task/writer-release.js'), async original => ({ ...await original(), requireReleasedWriter: vi.fn() }));
@@ -76,31 +75,25 @@ it('refuses invalid requests without changing the file store', () => {
   expect(() => configFile.loadConfig(legacy.file)).toThrow();
 });
 
-it('reads and updates paginated repository variables with the shared transport', () => {
+it('reads paginated repository variables with the shared transport', () => {
   const s = scenario('github-variables');
+  vi.mocked(githubExec).mockReturnValue('');
+  expect(configFile.loadConfig(s.file).ci.runners).toBe(1);
   vi.mocked(githubExec).mockReturnValue([{ name: 'I247_CI_RUNNERS', value: '4' }, { name: 'CI_RUNS_ON', value: 'ignored' }].map(row => JSON.stringify(row)).join('\n'));
   expect(configFile.loadConfig(s.file).ci.runners).toBe(4);
-  const current = store.readOperational(s.config, 'example', s.file);
-  store.removeOperational(s.config, s.file, 'ci.runners', current);
-  expect(vi.mocked(githubExec).mock.calls.at(-1)![1]).toContain('DELETE');
   vi.mocked(githubExec).mockReturnValue('{"name":"I247_ROOT","value":"/bad"}');
   expect(() => configFile.loadConfig(s.file)).toThrow('Unknown operational variable');
   delete s.config.githubReadiness;
   expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('requires githubReadiness');
 });
 
-it('handles missing stores, no store, unsafe paths and write failures', () => {
+it('handles missing stores, no store and unsafe paths', () => {
   const s = scenario();
   expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
   s.config.operational = { driver: 'file', path: join(s.config.root, 'tracked.yaml') };
   expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('must be outside');
   delete s.config.operational;
   expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
-  expect(() => store.removeOperational(s.config, s.file, 'ci.runners', { 'ci.runners': 2 })).toThrow('No operational store');
-  s.config.operational = { driver: 'file', path: s.store };
-  fs.mkdirSync(s.store);
-  expect(() => store.removeOperational(s.config, s.file, 'ci.runners', { 'ci.runners': 2 })).toThrow();
-  expect(fs.readdirSync(s.temp.path).sort()).toEqual(['config.yaml', 'overlay.yaml']);
 });
 
 it('validates the illustrative example and discovers configured throttle keys', async () => {
@@ -144,12 +137,15 @@ it('keeps one policy snapshot within an invocation and refreshes on the next inv
   expect(configFile.withConfigSnapshot(() => configFile.loadConfig(s.file)).ci.runners).toBe(8);
 });
 
-it('retains shared transport refusals without repeating uncertain GitHub writes', async () => {
+it('retains shared transport refusals and reports unavailable operational reads', async () => {
   const s = scenario('github-variables');
   const { VerbRefusal } = await import('../../src/model/verb-refusal.js');
   const failure = new VerbRefusal('retry the same command');
   vi.mocked(githubExec).mockClear().mockImplementation(() => { throw failure; });
-  expect(() => store.removeOperational(s.config, s.file, 'ci.runners', { 'ci.runners': 2 })).toThrow(failure);
+  expect(() => store.readOperational(s.config, 'example', s.file)).toThrow(failure);
+  expect(githubExec).toHaveBeenCalledTimes(1);
+  vi.mocked(githubExec).mockClear().mockImplementation(() => { throw new Error('controlled unavailable transport'); });
+  expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('Operational GitHub store unavailable');
   expect(githubExec).toHaveBeenCalledTimes(1);
 });
 
@@ -161,8 +157,9 @@ it('uses only ignored .state files within a project and rejects a tracked state 
   execFileSync('git', ['init', '--quiet', s.temp.path]);
   fs.writeFileSync(join(s.temp.path, '.gitignore'), '.state/\n');
   expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
-  store.removeOperational(s.config, s.file, 'ci.runners', { 'ci.runners': 2 });
-  expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
+  fs.mkdirSync(join(s.temp.path, '.state'));
+  fs.writeFileSync(join(s.temp.path, '.state/overlay.yaml'), 'ci.runners: 2\n');
+  expect(store.readOperational(s.config, 'example', s.file)).toEqual({ 'ci.runners': 2 });
   execFileSync('git', ['-C', s.temp.path, 'add', '--force', '.state/overlay.yaml']);
   expect(() => store.readOperational(s.config, 'example', s.file)).toThrow('must be outside');
 });
@@ -175,8 +172,8 @@ it('supports a file-only project without GitHub readiness', () => {
   expect(configFile.loadConfig(s.file).ci.runners).toBe(2);
 });
 
-it.each(['file', 'github-variables'] as const)('refreshes actual throttle admission decisions after a %s update', async driver => {
-  const s = scenario(driver);
+it('refreshes actual throttle admission decisions after a desired configuration update', async () => {
+  const s = operationalFixture.desiredScenario();
   const fixture = await import('../fixtures/throttle-fixture.js');
   const { throttleBuckets } = await import('../../src/throttle/throttle-observation.js');
   const { evaluateThrottle } = await import('../../src/throttle/throttle-evaluate.js');
@@ -191,7 +188,6 @@ it.each(['file', 'github-variables'] as const)('refreshes actual throttle admiss
   s.config.state.directory = join(s.temp.path, 'managed');
   fs.writeFileSync(s.file, yaml.stringify(s.config));
   coreStore(s.config).initialize();
-  migrateInstallation(s.file, true, 'preserve-pins');
   const key = 'capacity.throttle.providers.codex.spendCredits';
   runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual', '--key', key, '--value', 'true'], () => {});
   vi.mocked(githubExec).mockReturnValue('{"name":"I247_CAPACITY_THROTTLE_PROVIDERS_CODEX_SPENDCREDITS","value":"true"}');
@@ -237,23 +233,14 @@ it('persists supervisor policy overrides and refreshes the rendered briefing wit
   expect(fs.readFileSync(s.file, 'utf8')).not.toBe(tracked);
 });
 
-it.each(['file', 'github-variables'] as const)('switches delivery strategy and cap through the %s store without a PR', driver => {
-  const s = scenario(driver);
+it('switches delivery strategy and cap through desired configuration without a PR', () => {
+  const s = operationalFixture.desiredScenario();
   const tracked = yaml.parse(fs.readFileSync(s.file, 'utf8'));
   tracked.delivery = { ...tracked.delivery, batch: { max: 3 } };
   fs.writeFileSync(s.file, yaml.stringify(tracked));
   s.config.state.directory = join(s.temp.path, 'managed');
-  const variables: Record<string, string> = {};
-  if (driver === 'github-variables') vi.mocked(githubExec).mockImplementation((_command, args, options) => {
-    if (args.includes('--method')) {
-      const input = JSON.parse(String(options?.input)) as { name: string; value: string };
-      variables[input.name] = input.value; return '';
-    }
-    return Object.entries(variables).map(([name, value]) => JSON.stringify({ name, value })).join('\n');
-  });
   tracked.state = s.config.state; fs.writeFileSync(s.file, yaml.stringify(tracked));
   coreStore(s.config).initialize();
-  migrateInstallation(s.file, true, 'preserve-pins');
   const set = (key: string, value: string) => runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator',
     '--session', 'actual', '--key', key, '--value', value], () => {});
   set('delivery.strategy', 'serial'); set('delivery.batch.max', '1');

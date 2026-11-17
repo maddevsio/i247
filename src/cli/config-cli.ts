@@ -43,7 +43,7 @@ export function runConfigCli(context: CliContext) {
     effective = changeDesired(config, values, positionals[1] === 'unset');
   } else if (values.key || values.value !== undefined) throw new VerbRefusal('config show does not accept --key or --value');
   const delivery = deliveryExecution(effective.delivery);
-  const result = { project: id, legacyOverlay: config.operational ? { driver: config.operational.driver, status: 'migration-required', hint: 'Legacy invocations still use immediate overlays; preview state migrate before editing desired values' } : null, values: Object.entries(operationalValues(effective, id)).filter(([, value]) => value !== undefined).map(([key, value]) => ({
+  const result = { project: id, legacyOverlay: config.operational ? { driver: config.operational.driver, status: 'migration-required' } : null, values: Object.entries(operationalValues(effective, id)).filter(([, value]) => value !== undefined).map(([key, value]) => ({
     key, value, source: 'desired-config',
   })), delivery: { strategy: delivery.strategy, batchMax: delivery.batchMax, configuredBatchMax: delivery.configuredMax }, schedules: scheduleStatus(effective) };
   output(result, () => result.values.map(row => `${row.key}: ${JSON.stringify(row.value)} (${row.source})`).join('\n')

@@ -53,7 +53,6 @@ it('unsets desired values through JSON without creating a legacy overlay', () =>
 
 it('refuses missing identity/key, values, structural keys and unauthorized or unreleased writers', async () => {
   const { requireReleasedWriter } = await import('../../src/task/writer-release.js');
-  const store = await import('../../src/config/operational-store.js');
   const s = setup();
   for (const flag of ['--role', '--session', '--key']) {
     expect(() => s.invoke('unset', s.flags.filter((_, i) => i !== s.flags.indexOf(flag) && i !== s.flags.indexOf(flag) + 1))).toThrow('requires --key');
@@ -64,8 +63,6 @@ it('refuses missing identity/key, values, structural keys and unauthorized or un
   vi.mocked(requireReleasedWriter).mockImplementationOnce(() => { throw new Error('unreleased'); });
   expect(() => s.invoke('unset', s.flags)).toThrow('unreleased');
   expect(fs.existsSync(s.overlay)).toBe(false);
-  delete s.config.operational;
-  expect(() => store.removeOperational(s.config, s.file, 'ci.runners', {})).toThrow('No operational store');
 });
 
 it('preserves desired configuration on rename failure and cleans temporary files', () => {

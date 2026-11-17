@@ -17,7 +17,6 @@ import { coreStore } from '../config/state/core-store.js';
 import { directoryHealth } from './directory-health.js';
 import { cleanState, resetState } from './state-maintenance.js';
 import { registerBinding, resolveBinding } from '../config/state/bindings.js';
-import { migrateInstallation } from './state-migration.js';
 import { exportState, restoreState } from './state-recovery.js';
 import { bindingPlacementSchema } from '../config/state/state-schema.js';
 
@@ -54,7 +53,6 @@ function stateOperation(config: FactoryConfig, command: string, values: Values) 
   const operations: Record<string, () => unknown> = {
     status: () => inspectState(config, command), check: () => inspectState(config, command),
     initialize: () => initializeState(config, values),
-    migrate: () => migrateInstallation(values.config!, values.apply === true, values.key ?? 'preserve-pins', values.value === 'remove-legacy-bindings'),
     clean: () => cleanState(config, values.apply === true, [...findingAreas(), ...threadObservationAreas()]),
     reset: () => resetState(config, values.key ?? '', values.apply ? values.value ?? '' : undefined, [...findingAreas(), ...threadObservationAreas()]),
     bind: () => registerBinding(config, values.key ?? '', values.value ?? '', values.text ?? '', bindingPlacement(values.placement)),
@@ -77,11 +75,10 @@ export function runStateCli({ values, positionals, output }: CliContext) {
   if (values.project) assertProject(config, values.project);
   const command = positionals[1];
   if (values.placement !== undefined && command !== 'bind') throw new VerbRefusal('Placement receipts are supported only by state bind');
-  const preview = ['clean', 'reset', 'migrate', 'relocate', 'import', 'restore'].includes(command) && !values.apply;
+  const preview = ['clean', 'reset', 'relocate', 'import', 'restore'].includes(command) && !values.apply;
   if (!['status', 'check'].includes(command) && !preview) {
     const actor = { role: values.role ?? '', sessionId: values.session ?? '' };
     authorize(config, actor, 'config.operational');
-    if (command === 'migrate' && values.value === 'remove-legacy-bindings') authorize(config, actor, 'github.update');
     requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config, config.id);
   }
   const result = stateOperation(config, command, values);
