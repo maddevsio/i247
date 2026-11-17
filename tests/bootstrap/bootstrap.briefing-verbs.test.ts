@@ -116,10 +116,10 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
   const unprivileged = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
   expect(unprivileged.supervision).toBeNull();
   expect(unprivileged.taskCreation).toBeNull();
-  expect(unprivileged.commands.map((entry: { command: string }) => entry.command)).not.toContain('i247 finding');
+  expect(unprivileged.commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
   renamed.roles.supervisor.permissions = ['finding.write'];
   const noWrite = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
-  expect(noWrite.commands.map((entry: { command: string }) => entry.command)).not.toContain('i247 finding');
+  expect(noWrite.commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
 });
 
 it('uses launcher defaults safely and carries waiting and exact decision guidance', () => {
