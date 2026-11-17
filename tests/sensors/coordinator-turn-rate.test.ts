@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import * as childProcess from 'node:child_process';
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:child_process');
 import { coordinatorTurnRate } from '../../src/sensors/coordinator-turn-rate.js';
 
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
