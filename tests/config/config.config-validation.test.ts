@@ -3,6 +3,8 @@ import { expect, it } from 'vitest';
 import type { FactoryConfig } from '../../src/config/config.js';
 import * as ownerConfig from '../../src/config/config.js';
 import { configuration } from '../fixtures/config-fixture.js';
+import { resolveScheduleDeclarations } from '../../src/config/config-validation.js';
+import { ConfigValidationError } from '../../src/config/config-diagnostics.js';
 
 
 it.each([
@@ -48,4 +50,33 @@ it.each([0, 1200001])('rejects unbounded verification timeout %s', timeoutMs => 
   const config = configuration();
   config.verification!.quality.timeoutMs = timeoutMs;
   expect(() => ownerConfig.parseConfig(config)).toThrow();
+});
+
+it('resolves schedule ownership and audience through renamed canonical actors without changing authority', () => {
+  const config = configuration();
+  renameRoles(config, { supervisor: 'observer', coordinator: 'planner' });
+  config.context.entry = 'AGENTS.md';
+  const before = structuredClone(config);
+  const common = { owner: 'observer', audience: ['planner'], timing: { kind: 'interval', intervalSeconds: 60 } };
+  const declarations = {
+    wakeup: { ...common, backend: 't3', contents: { kind: 'context', reference: 'entry' } },
+    digest: { ...common, backend: 'i247', contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } },
+  };
+  expect(resolveScheduleDeclarations(config, declarations)).toMatchObject({ wakeup: { owner: 'observer', audience: ['planner'] }, digest: { backend: 'i247' } });
+  expect(config).toEqual(before);
+});
+
+it.each([
+  ['owner', { owner: 'absent' }, 'scheduling.schedules.wakeup.owner'],
+  ['audience', { audience: ['absent'] }, 'scheduling.schedules.wakeup.audience[0]'],
+  ['context', { contents: { kind: 'context', reference: 'absent' } }, 'scheduling.schedules.wakeup.contents.reference'],
+  ['payload', { backend: 'i247' }, 'scheduling.schedules.wakeup.contents'],
+] as const)('reports owning schedule diagnostics for invalid %s', (_kind, change, path) => {
+  const config = configuration();
+  const wakeup = { owner: 'supervisor', audience: ['coordinator'], timing: { kind: 'interval', intervalSeconds: 60 },
+    backend: 't3', contents: { kind: 'prompt', prompt: 'Read approved work.' }, ...change };
+  let failure: unknown;
+  try { resolveScheduleDeclarations(config, { wakeup }); } catch (error) { failure = error; }
+  expect(failure).toBeInstanceOf(ConfigValidationError);
+  expect((failure as ConfigValidationError).problems.some(problem => problem.path.startsWith(path))).toBe(true);
 });

@@ -30,18 +30,7 @@ export const scheduleDeclarationSchema = z.discriminatedUnion('backend', [
   'T3 interval schedules require at least 60 seconds');
 export type ScheduleDeclaration = z.infer<typeof scheduleDeclarationSchema>;
 
-export function parseScheduleDeclarations(input: unknown, roles: readonly string[], contexts: readonly string[]) {
-  return z.record(role, scheduleDeclarationSchema).superRefine((entries, context) => {
-    for (const [id, entry] of Object.entries(entries)) {
-      for (const selected of [entry.owner, ...entry.audience]) if (!roles.includes(selected)) {
-        context.addIssue({ code: 'custom', path: [id], message: `Unknown schedule role: ${selected}` });
-      }
-      if (entry.backend === 't3' && entry.contents.kind === 'context' && !contexts.includes(entry.contents.reference)) {
-        context.addIssue({ code: 'custom', path: [id, 'contents'], message: `Unknown configured context: ${entry.contents.reference}` });
-      }
-    }
-  }).parse(input);
-}
+export const scheduleDeclarationsSchema = z.record(role, scheduleDeclarationSchema);
 
 export const schedulingSchema = z.strictObject({
   command: z.array(z.string().min(1)).min(1).meta({ operational: true }).describe('T3 CLI executable and prefix argv; bare t3 resolves through PATH then ~/.t3/bin/t3.'),

@@ -1,4 +1,5 @@
-import { parseScheduleDeclarations, type ScheduleDeclaration } from '../config/schedule-config.js';
+import type { ScheduleDeclaration } from '../config/schedule-config.js';
+import { resolveScheduleDeclarations } from '../config/config-validation.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { CoreState } from '../config/state/state-schema.js';
 import type { resolveBinding } from '../config/state/bindings.js';
@@ -23,7 +24,7 @@ type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context'>;
 
 /** Accept the existing topology, binding resolver results and core observations without reading or writing them. */
 export function scheduleInventory(config: Config, declarations: unknown, context: ScheduleInventoryContext) {
-  const desired = parseScheduleDeclarations(declarations, Object.keys(config.topology.actors), Object.keys(config.context));
+  const desired = resolveScheduleDeclarations(config, declarations);
   const core = context.core?.installation.project === config.id ? context.core : null;
   return { project: config.id, available: context.availability === 'observed' && core !== null,
     audience: [...new Set([config.topology.coordinator, ...Object.keys(config.roles).filter(role => config.roles[role].permissions.includes('supervision.read'))])],
