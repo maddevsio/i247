@@ -1,5 +1,5 @@
 import { lstatSync, readdirSync, readFileSync, type Stats } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
 import { coreStore } from '../config/state/core-store.js';
 import { safePath, stateLocation } from '../config/state/state-path.js';
@@ -45,13 +45,13 @@ function inspectDirectory(local: string, info: Stats, areas: OwnedArea[], snapsh
 export function directoryInventory(config: FactoryConfig, directory: string, areas: OwnedArea[] = [], now = Date.now(), snapshot = false) {
   safePath(directory);
   const files: Entry[] = [], violations: string[] = [];
-  const bytes: Record<string, number> = {};
+  const bytes: Record<string, number> = Object.create(null);
   let complete = true, entries = 0;
   const walk = (current: string) => {
     for (const name of readdirSync(current)) {
       if (entries >= config.state.maxFiles + (snapshot ? 1 : 0)) { complete = false; return; }
       entries++;
-      const path = join(current, name), local = relative(directory, path), info = lstatSync(path);
+      const path = join(current, name), local = relative(directory, path).split(sep).join('/'), info = lstatSync(path);
       const area = areas.find(area => local.startsWith(`${area.name}/`));
       if (info.isDirectory()) {
         if (inspectDirectory(local, info, areas, snapshot, violations)) walk(path);
