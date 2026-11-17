@@ -29,6 +29,11 @@ export function validateWorkflow(config: FactoryConfig, project: Project, path: 
     stage.transitions.forEach((transition, i) => stageReference(transition.to, `${at}.transitions[${i}].to`));
   }
   const model = readWorkflow(config, project)!;
+  validateReachability(model, names, path);
+  if (project.githubReadiness) validateDelivery(config, model, path);
+}
+
+function validateReachability(model: Workflow, names: string[], path: string) {
   const reached = new Set<string>();
   const pending = [model.initial];
   while (pending.length) {
@@ -40,7 +45,6 @@ export function validateWorkflow(config: FactoryConfig, project: Project, path: 
   for (const id of names) {
     if (!reached.has(id)) configProblem(`${path}.stages.${id}`, `Unreachable workflow stage: ${id}`, `Add a transition reachable from ${model.initial} or remove the stage`, { to: id, when: 'Describe the entry condition' });
   }
-  if (project.githubReadiness) validateDelivery(config, model, path);
 }
 
 function validateDelivery(config: FactoryConfig, model: Workflow, path: string) {

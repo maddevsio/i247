@@ -22,8 +22,13 @@ export function preflightExpectations(config: FactoryConfig, role: string, proje
     allowed, expected,
     files: [...new Set<string>([...Object.values(config.context).filter(path => path !== config.context.directory), ...(config.roles[role].context ?? []).map(row => row.path)])],
     human: context.humanContact as 'none' | 'inform' | 'ask',
-    contact: config.roles[role].permissions.includes('task.assign') ? 'configured supervision route' : config.workflow?.entry?.roles.join(', ') ?? 'Missing workflow.entry.roles; configure explicit planning actors',
+    contact: questionRoute(config, role),
     stages,
     help: expected.map(verb => commandHelp(config, role, verb, project, configPath)),
   };
+}
+
+function questionRoute(config: FactoryConfig, role: string) {
+  if (config.roles[role].permissions.includes('task.assign')) return 'configured supervision route';
+  return config.workflow?.entry?.roles.join(', ') ?? 'Missing workflow.entry.roles; configure explicit planning actors';
 }

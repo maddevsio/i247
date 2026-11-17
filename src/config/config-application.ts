@@ -25,8 +25,7 @@ export function applicationSnapshot(config: FactoryConfig) {
   return { revision: createHash('sha256').update(JSON.stringify(projection)).digest('hex'), projection };
 }
 
-export function reconcileApplication(config: FactoryConfig, previous?: ApplicationState): ApplicationState {
-  const snapshot = applicationSnapshot(config);
+function announcementRecipient(config: FactoryConfig) {
   const workflow = readWorkflow(config, config);
   const roles = workflow ? deliveryStageRoles(workflow) : [];
   if (roles.length !== 1) throw new VerbRefusal(`${roles.length ? 'Ambiguous' : 'Missing'} workflow delivery recipient${roles.length ? ': ' + roles.join(', ') : ''}; configure one explicit delivery stage owner before config apply`);
@@ -34,7 +33,13 @@ export function reconcileApplication(config: FactoryConfig, previous?: Applicati
   const permissions = config.roles[role]?.permissions;
   if (!permissions?.includes('github.update') || !permissions.includes('delivery.execute')) throw new VerbRefusal(`Workflow delivery recipient ${role} requires github.update and delivery.execute; routing grants no authority`);
   const threadId = resolveBinding(config, role).threadId ?? null;
-  const recipient = { role, threadId };
+  return { role, threadId };
+}
+
+export function reconcileApplication(config: FactoryConfig, previous?: ApplicationState): ApplicationState {
+  const snapshot = applicationSnapshot(config);
+  const recipient = announcementRecipient(config);
+  const { role, threadId } = recipient;
   const ruleConfig = structuredClone(config);
   ruleConfig.delivery = { ...config.delivery, strategy: snapshot.projection.mode };
   const rule = resolvePolicies(ruleConfig, { role, verb: 'deliver-queue', point: 'turn' }).find(line => line.startsWith('delivery-batching:')) ?? '';

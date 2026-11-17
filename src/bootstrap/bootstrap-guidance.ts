@@ -78,7 +78,7 @@ export function workflowGuidance(context: StartupInputs) {
       command: `i247 board ${selector}`,
       next: 'Select the next ready task in board priority/dependency/age order, then i247 task-status --issue N for its actual owner, criteria, version and next action.',
     } : null,
-    cleanup: role.permissions.includes('delivery.execute') ? 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.' : decision || role.permissions.includes('work.submit') ? `After the task is delivered: i247 task-cleanup --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : null,
+    cleanup: cleanupGuidance(context),
     supervision: role.permissions.includes('supervision.read') ? {
       ...supervision,
       control: configuredScheduleControl(context, supervision.control),
@@ -91,6 +91,11 @@ export function workflowGuidance(context: StartupInputs) {
     coordinationPolicy: role.permissions.includes('task.assign') && !role.permissions.includes('work.submit') && !decision ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity ${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
   };
+}
+
+function cleanupGuidance({ role, roleId, decision }: StartupInputs) {
+  if (role.permissions.includes('delivery.execute')) return 'After deliver, message every agent of the task: delivered — run task-cleanup and finish.';
+  return decision || role.permissions.includes('work.submit') ? `After the task is delivered: i247 task-cleanup --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : null;
 }
 
 function schedulingGuidance({ project, roleId, selector }: StartupInputs) {
