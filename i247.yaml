@@ -196,6 +196,13 @@ operatingRules:
     until: "#125"
     source: "supervisor 2026-11-11"
 sensors:
+  thread-observation:
+    enabled: true
+    audience: [ supervisor, coordinator ]
+    threadObservation:
+      workerRoles: []
+      freshnessMs: 900000
+      contextSourcePath: /home/blitz/.t3/userdata/statev2.sqlite
   schedule-health:
     enabled: true
     audience: [ supervisor, coordinator ]
@@ -281,6 +288,7 @@ scheduling:
         sensors:
           - capacity
           - host-load
+          - thread-observation
         condition: changed
     owner-digest:
       backend: i247

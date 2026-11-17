@@ -23,6 +23,7 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
   vi.spyOn(builtinSensors.flow, 'read').mockReturnValue({ waitingMinutes: 20, greenWaiting: 0, greenPrs: [], decidedWaiting: 0, decidedPrs: [], deliveringPrs: [], readyWaiting: 0, freeSlots: 4, idleRunners: 2, runners: 2 });
   vi.spyOn(builtinSensors.board, 'read').mockReturnValue(boardDigestData());
   vi.spyOn(builtinSensors['delivery-waste'], 'read').mockReturnValue({ runsPerDelivery: 0 } as never);
+  vi.spyOn(builtinSensors['thread-observation'], 'read').mockReturnValue({ status: 'partial', audience: ['supervisor', 'coordinator'], subjects: [], brief: 'Controlled standalone observation; context unknown' });
   let matches = 30;
   vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ thread: { threadId: config.scheduling!.threads.coordinator }, messages: Array.from({ length: matches }, () => ({ role: 'user', text: 'super · fyi: assign' })) }));
   try {
@@ -35,6 +36,8 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
     expect(health(quiet).every(row => row.message.includes('unknown'))).toBe(true);
     expect(original(quiet).map(row => row.role)).toEqual(['supervisor', 'coordinator', 'owner']);
     expect(original(quiet).slice(0, 2).every(row => row.message.includes('automation] i247 · quotas'))).toBe(true);
+    expect(original(quiet).slice(0, 2).every(row => row.message.includes('Controlled standalone observation; context unknown'))).toBe(true);
+    expect(original(quiet)[2].message).not.toContain('thread-observation:');
     expect(original(quiet)[2].message).toContain('i247 · owner-digest');
     expect(original(quiet)[2].message).toContain('board: open tasks=7');
     expect(original(quiet).slice(0, 2).every(row => !row.message.includes('board:'))).toBe(true);
