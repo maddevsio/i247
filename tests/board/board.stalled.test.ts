@@ -7,6 +7,9 @@ import { sense, renderSense } from '../../src/sensors/sense.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
+import { runSchedules } from '../../src/schedules/schedule-run.js';
+import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { boardSensor, boardBrief, boardHumanBrief } from '../../src/sensors/board-summary.js';
 
 it('shows one signal per stalled task and selected-advice guidance once without extra reads', () => {
@@ -75,4 +78,46 @@ it('composes stalled advice independently of team advice from one acquisition an
     expect(renderSense(escalated)).toContain('Remove unnecessary scope.');
     expect(scheduleComparison(escalated, undefined, at + 3600000, 300000).data).not.toBe(comparison);
   } finally { vi.useRealTimers(); }
+});
+
+it('delivers first and changed stalled thresholds to both audiences while suppressing ticking ages', async () => {
+  const fixture = scheduleFixture('threshold');
+  const config = boardState.config;
+  config.root = fixture.config.root;
+  config.scheduling = fixture.config.scheduling;
+  const schedule = config.scheduling!.schedules.quota;
+  if (schedule.backend === 'i247') schedule.contents.sensors = ['board'];
+  config.sensors = { board: sensorConfigSchema.parse({}) };
+  config.tasks.stall = { ownReturns: 3, externalReturns: 3, afterHours: 1, advice: { enabled: true, rules: [
+    { level: 1, metric: 'ageHours', at: 1, action: 'Handoff the stable contract.' },
+    { level: 2, metric: 'ageHours', at: 3, action: 'Remove unnecessary scope.' },
+  ] } };
+  const state = owned(1);
+  boardState.issues = [issue(1, state)];
+  const start = Date.parse(bodyTime) + 2 * 3600000;
+  vi.useFakeTimers().setSystemTime(start);
+  const send = vi.fn();
+  const pass = (at: number) => {
+    vi.setSystemTime(at);
+    return runSchedules(config, 'example', false, { driver: { send }, now: () => at });
+  };
+  try {
+    const first = await pass(start);
+    expect(first.messages.map(message => message.role)).toEqual(['supervisor', 'coordinator']);
+    expect(first.messages.every(message => message.message.includes('Handoff the stable contract.'))).toBe(true);
+    const calls = [...boardState.calls];
+    boardState.calls = [];
+    expect((await pass(start + 600000)).messages).toEqual([]);
+    expect(boardState.calls).toEqual(calls);
+    expect((await pass(start + 3600000)).messages.every(message => message.message.includes('Remove unnecessary scope.'))).toBe(true);
+    expect(send).toHaveBeenCalledTimes(4);
+    state.triage = { requestId: 'reaction', assignmentId: state.assignment!.id, at: new Date(start + 3600000).toISOString(),
+      action: 'keep', reason: 'Await stable contract', role: 'coordinator', sessionId: 'thread-c',
+      counts: { ownReturns: 0, externalReturns: 0, ageHours: 3 } };
+    boardState.issues = [issue(1, state)];
+    const reaction = await pass(start + 3610000);
+    expect(reaction.messages).toHaveLength(2);
+    expect(reaction.messages.every(message => message.message.includes('Await stable contract'))).toBe(true);
+    expect((await pass(start + 3620000)).messages).toEqual([]);
+  } finally { vi.useRealTimers(); fixture.directory.remove(); }
 });

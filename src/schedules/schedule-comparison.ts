@@ -25,6 +25,8 @@ function hostComparison(raw: unknown) {
 export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, previous: ScheduleState[string] | undefined, now: number, freshMs: number) {
   const { teamAdvice, ...observation } = report;
   const known = { ...previous?.known };
+  const stalled = report.sensors.filter(sensor => sensor.id === 'board' && sensor.status === 'observed')
+    .flatMap(sensor => boardComparison(sensor.data as Parameters<typeof boardComparison>[0]).stalled);
   const data = report.sensors.map(sensor => {
     if (sensor.id === 'board' && sensor.status === 'observed') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
       thresholds: sensor.thresholds, data: boardComparison(sensor.data as Parameters<typeof boardComparison>[0]) });
@@ -48,5 +50,5 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
   }).join('');
   // Evaluated facts only: acquisition timestamps must not cause unchanged advice to resend.
   const advice = teamAdvice ? JSON.stringify(teamAdvice) : '';
-  return { data: data + advice, known };
+  return { data: data + advice, known, stalled: stalled.length ? JSON.stringify(stalled) : undefined };
 }

@@ -42,7 +42,7 @@ export function boardComparison(data: z.infer<typeof schema>) {
   const { tasks, actionable, openPrs, stages, ready, waiting, backlog } = data;
   const stalled = stalledRows(data).map(task => ({ issue: task.issue, active: Boolean(task.stalled!.line),
     ownReturns: task.stalled!.ownReturns, externalReturns: task.stalled!.externalReturns, advice: task.stalled!.advice,
-    ageBaseline: task.stalled!.ageBaseline, since: task.stalled!.since, reaction: task.stalled!.reaction }));
+    dependencies: task.dependencies, ageBaseline: task.stalled!.ageBaseline, since: task.stalled!.since, reaction: task.stalled!.reaction }));
   return { tasks, actionable, openPrs, stages, ready, waiting, backlog, stalled };
 }
 

@@ -7,7 +7,7 @@ const signature = z.string().regex(/^[a-f0-9]{64}$/);
 const adviceMemory = z.strictObject({ conditions: signature, response: signature.nullable(), responseConditions: signature.nullable(), deferred: z.boolean(),
   escalated: z.boolean(), emitted: z.enum(['initial', 'escalation', 'none']) });
 const receipt = z.strictObject({ at: z.number(), data: z.string(), active: z.boolean(), failed: z.boolean(),
-  known: z.record(z.string(), z.object({ at: z.number(), data: z.string() })).optional(), teamAdvice: adviceMemory.optional() });
+  stalled: z.string().optional(), known: z.record(z.string(), z.object({ at: z.number(), data: z.string() })).optional(), teamAdvice: adviceMemory.optional() });
 const stateSchema = z.record(z.string(), receipt);
 export type ScheduleState = z.infer<typeof stateSchema>;
 
