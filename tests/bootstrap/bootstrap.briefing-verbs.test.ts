@@ -7,7 +7,10 @@ import { ciNext } from '../../src/ci/ci.js';
 import { ciActionableBrief } from '../../src/ci/ci-brief.js';
 import { renderCi } from '../../src/ci/render-ci-status.js';
 
-import { roleCommands } from '../../src/cli/command-catalog.js';
+import { roleCommands, commandHelp } from '../../src/cli/command-catalog.js';
+import { localFindingActor } from '../../src/findings/finding-authority.js';
+import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
+import { writeFileSync } from 'node:fs';
 
 it('advertises read commands and only permitted role verbs in both briefing formats', () => {
   const config = configuration();
@@ -116,10 +119,10 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
   const unprivileged = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
   expect(unprivileged.supervision).toBeNull();
   expect(unprivileged.taskCreation).toBeNull();
-  expect(unprivileged.commands.map((entry: { command: string }) => entry.command)).not.toContain('i247 finding');
+  expect(unprivileged.commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
   renamed.roles.supervisor.permissions = ['finding.write'];
   const noWrite = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
-  expect(noWrite.commands.map((entry: { command: string }) => entry.command)).not.toContain('i247 finding');
+  expect(noWrite.commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
 });
 
 it('uses launcher defaults safely and carries waiting and exact decision guidance', () => {
@@ -135,4 +138,20 @@ it('uses launcher defaults safely and carries waiting and exact decision guidanc
     const source = startupContext(config, role, 'example');
     expect(renderBriefing(source)).toContain('While waiting for CI, assignment or decisions, end your turn; events wake you.');
   }
+});
+
+it('advertises local reads independently of GitHub permissions while enforcing finding.write for mutation', () => {
+  const s = initializedInstallation();
+  const role = 'coordinator';
+  s.config.roles[role].permissions = [];
+  writeFileSync(s.file, JSON.stringify(s.config));
+  const values = { config: s.file, project: s.config.id, role, session: 'actual' };
+  expect(roleCommands(s.config, role).map(entry => entry.command)).toContain('i247 finding');
+  expect(commandHelp(s.config, role, 'finding', s.config.id, s.file).flags).toContain('--operation');
+  expect(localFindingActor(values, false).id).toBe(s.config.id);
+  expect(() => localFindingActor(values, true)).toThrow('Forbidden: finding.write');
+  s.config.roles[role].permissions = ['finding.write'];
+  writeFileSync(s.file, JSON.stringify(s.config));
+  expect(localFindingActor(values, true).id).toBe(s.config.id);
+  expect(roleCommands(s.config, role).map(entry => entry.command)).not.toContain('i247 task-new');
 });

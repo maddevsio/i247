@@ -1,3 +1,4 @@
+import { retainThreadObservations } from '../sensors/thread-observation/retention.js';
 import { observeInvocation } from '../state/state-guards.js';
 import { coreStore } from '../config/state/core-store.js';
 import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
@@ -48,6 +49,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const previous = state[key];
   if (previous && now - previous.at < settings.intervalSeconds * 1000) return;
   const report = await observe(config, project, settings, role);
+  if (!dryRun) retainThreadObservations(config, report);
   const data = compactDigest(report);
   const comparison = scheduleComparison(report, previous, now, config.policy.capacityFreshMs);
   const active = report.sensors.some(sensor => sensor.actNow);

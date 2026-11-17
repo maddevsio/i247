@@ -86,7 +86,7 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
   expect(context.supervision.closedLoop.report).toMatch(/immediate.*systemic.*warranted/);
   expect(context.supervision.startup.tick).toMatch(/reuse a fresh board.*instead of repeating a full-board pass.*even while the owner is busy/);
   expect(context.supervision.findings.discovery).toMatch(/configured board and finding inventory/);
-  expect(context.supervision.findings.lifecycle).toMatch(/24-hour.*Legacy.*do not change closure code/);
+  expect(context.supervision.findings.lifecycle).toMatch(/24-hour.*runtime verification evidence.*quiet day/);
   expect(context.validation).toEqual({ identity: expect.stringContaining('--role supervisor') });
   for (const phrase of ['make quick', 'ci-status --sha', 'validation.attachments', 'no decision authoring command']) {
     expect(text).not.toContain(phrase);

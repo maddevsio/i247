@@ -1,7 +1,9 @@
+import { threadObservationForAudience } from './thread-observation/sensor.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { observationAudience } from './thread-observation/subjects.js';
 import { builtinSensors } from './builtin-sensors.js';
 import { sensorProcess } from './sensor-process.js';
 import { sensorConfigSchema, type SensorConfig } from '../config/sensor-config.js';
@@ -29,9 +31,9 @@ function crossedThresholds(data: unknown, thresholds: SensorConfig['thresholds']
 export async function sense(config: FactoryConfig, project: string, sensor?: string, role?: string) {
   if (!(config.id === project)) throw new VerbRefusal('Unknown project');
   const configured = config.sensors ?? {};
-  const registry = { ...Object.fromEntries(Object.keys(builtinSensors).map(id => [id, sensorConfigSchema.parse({})])), ...configured };
+  const registry = { ...Object.fromEntries(Object.entries(builtinSensors).map(([id, builtin]) => [id, sensorConfigSchema.parse({ enabled: 'defaultEnabled' in builtin ? builtin.defaultEnabled : true })])), ...configured };
   if (sensor && !Object.hasOwn(registry, sensor)) throw new VerbRefusal(`Unknown sensor: ${sensor}`);
-  const selected = Object.entries(registry).filter(([id, settings]) => (!sensor || sensor === id) && settings.enabled && (!role || !settings.audience.length || settings.audience.includes(role)));
+  const selected = Object.entries(registry).filter(([id, settings]) => (!sensor || sensor === id) && settings.enabled && (id !== 'thread-observation' || !role || observationAudience(config, settings.audience).includes(role)) && (!role || !settings.audience.length || settings.audience.includes(role)));
   const sensors = await Promise.all(selected.map(async ([id, settings]) => {
     const builtin = Object.hasOwn(builtinSensors, id) ? builtinSensors[id as keyof typeof builtinSensors] : undefined;
     if (!settings.command && !builtin) throw new VerbRefusal(`Sensor ${id} requires a command`);
@@ -43,8 +45,9 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
       if (sensor) throw error;
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, status: error instanceof Error && 'killed' in error && error.killed ? 'pending/slow' : 'unavailable', actNow: null, thresholds: [] };
     }
+    if (id === 'thread-observation') data = commandOutput.parse(threadObservationForAudience(data, role));
     const thresholds = crossedThresholds(data, settings.thresholds);
-    return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0, thresholds };
+    return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0 ? true : id === 'thread-observation' ? null : false, thresholds };
   }));
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }

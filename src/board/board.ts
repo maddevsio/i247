@@ -4,7 +4,7 @@ import { observeBoard } from './board-observation.js';
 import { boardRow } from './board-row.js';
 
 import type { FactoryConfig } from '../config/config.js';
-import { findingsProjection } from '../findings/findings-projection.js';
+import { localInventory } from '../findings/local-service.js';
 import { rankedPriorities } from '../config/task-priority.js';
 
 /** One shared stage count over the already classified board rows; every renderer and sensor consumes this result. */
@@ -29,6 +29,7 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   };
   const blocked = (task: typeof tasks[number]) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);
   const ordered = tasks.sort((a, b) => rank(a) - rank(b) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue);
-  return { version: 1, kind: 'board', openPrs: pulls.length, project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, findings: findingsProjection(now, issues),
+  const findingState = localInventory(config, now);
+  return { version: 1, kind: 'board', openPrs: pulls.length, project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, findings: findingState.items, findingState,
     actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }

@@ -6,7 +6,6 @@ export const boardPullFields = `id number body url state isDraft merged mergeCom
  labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}}`;
 export const boardQuery = `query($owner:String!,$name:String!){${taskFieldsDriver().catalogSelection} repository(owner:$owner,name:$name){
  issues(first:100,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{${boardIssueFields}}}
- findings:issues(first:100,labels:["finding"],orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{${boardIssueFields}}}
  pullRequests(first:100,states:OPEN){pageInfo{hasNextPage endCursor} nodes{${boardPullFields}}}
  } rateLimit{cost remaining resetAt}}`;
 
