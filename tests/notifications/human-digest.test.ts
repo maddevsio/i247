@@ -263,3 +263,18 @@ it('preserves unavailable board and host observations instead of reporting zero'
     expect(humanDigest(message, 'en')).toContain(`${id}: pending/slow`);
   }
 });
+
+it('delivers the same team evaluation once and escapes observed worker text at the HTML boundary', () => {
+  const message = digestFixture();
+  message.digest!.teamAdvice = { desiredProductive: 2, hardLimit: 4, productive: 0, waiting: 0, unknown: 1,
+    workers: [{ issue: 7, role: 'implementer', owner: 'worker<&>', threadId: 'thread-7', state: 'unknown' }],
+    opportunity: { condition: 'uncertain-opportunity', issues: [7], signature: 'a'.repeat(64) },
+    advice: [{ condition: 'uncertain-opportunity', kind: 'check-applicability', role: 'planner', issues: [7],
+      message: 'Check dependencies, capacity and resource ownership for #7 before assignment.' }] };
+  const text = humanDigest(message, 'en', 'UTC');
+  expect(text.split('Team:')).toHaveLength(2);
+  expect(text).toContain('worker&lt;&amp;&gt; · implementer · #7: unknown');
+  expect(text).not.toContain('&amp;lt;');
+  expect(text).toContain('planner: Check dependencies, capacity and resource ownership for #7 before assignment.');
+  expect(text).toContain('⚠️ Action needed');
+});

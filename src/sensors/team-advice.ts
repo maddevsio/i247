@@ -7,27 +7,32 @@ import type { projectThreadObservation } from './thread-observation/observation.
 import { selectCandidate } from '../capacity/candidate-selection.js';
 import { admissionRefusal } from '../task/task-state.js';
 import type { SensorConfig } from '../config/sensor-config.js';
+import { createHash } from 'node:crypto';
+import type { ScheduleState } from '../schedules/schedule-store.js';
 
 type Task = ReturnType<typeof projectTaskFacts>;
 type Board = ReturnType<typeof projectBoard>;
 type Runtime = ReturnType<typeof projectThreadObservation>;
 type Condition = 'confirmed-opportunity' | 'uncertain-opportunity' | 'planning-need';
 type Settings = NonNullable<SensorConfig['teamAdvice']>;
+type Advice = { condition: Settings['routes'][number]['condition']; kind: Settings['routes'][number]['advice'];
+  role: string; issues: number[]; message: string };
 type Input = {
   config: FactoryConfig; settings: Settings; now: number;
   board: Board | null; capacity: Awaited<ReturnType<typeof throttleCapacity>> | undefined; core: CoreState | undefined;
   /** Retained owning projections from the SAME board acquisition, never per-task reads. */
   facts: readonly Task[] | null; runtime: readonly Runtime[] | null;
 };
+type AdviceMemory = NonNullable<ScheduleState[string]['teamAdvice']>;
 
 function fresh(timestamp: string | null | undefined, input: Input) {
   const age = timestamp ? input.now - Date.parse(timestamp) : NaN;
   return Number.isFinite(age) && age >= 0 && age <= input.config.policy.capacityFreshMs;
 }
 
-function currentExecution(task: Task) {
-  const assignment = task.assignment;
-  const execution = task.execution;
+function currentExecution(task: Task | undefined) {
+  const assignment = task?.assignment;
+  const execution = task?.execution;
   return assignment?.active && execution?.assignmentId === assignment.id && execution.workCycle === assignment.workCycle
     ? execution : null;
 }
@@ -38,7 +43,8 @@ function workerState(task: Task | undefined, thread: Runtime | undefined, input:
   const execution = currentExecution(task);
   const checkpoint = fresh(execution?.progressedAt ?? execution?.startedAt, input);
   if (checkpoint && execution?.wait) return 'wait';
-  if (['thread-wait', 'background-wait', 'awaiting-input', 'runtime-request-wait-unclassified'].includes(runtime.execution)) return 'wait';
+  if (['thread-wait', 'background-wait', 'awaiting-input'].includes(runtime.execution)) return 'wait';
+  // Unclassified runtime requests do not prove that this worker is blocked.
   // Active-run and assignment alone prove no productive work. A current substantive owner checkpoint is also required.
   return runtime.execution === 'active-run' && fresh(execution?.progressedAt, input) && execution?.progress && !execution.wait
     ? 'productive' : 'unknown';
@@ -79,7 +85,7 @@ function candidateState(row: Board['tasks'][number], input: Input, capacity: boo
     && facts.advisory.admission.state === 'yes' ? 'confirmed' : 'uncertain';
 }
 
-function advice(condition: Condition, issues: number[], settings: Settings) {
+function advice(condition: Condition, issues: number[], settings: Settings): Advice[] {
   const named = issues.map(issue => `#${issue}`).join(', ');
   const message = condition === 'confirmed-opportunity' ? `Assign ${named} or record a concrete deferral.`
     : condition === 'uncertain-opportunity' ? `Check dependencies, capacity and resource ownership for ${named} before assignment.`
@@ -88,15 +94,21 @@ function advice(condition: Condition, issues: number[], settings: Settings) {
     [...new Set(route.recipients)].map(role => ({ condition, kind: route.advice, role, issues, message })));
 }
 
-function opportunityAdvice(input: Input, assigned: number) {
+function opportunityAdvice(input: Input, assigned: number, team: ReturnType<typeof workers>) {
   const capacity = capacityKnown(input, assigned);
   const candidates = input.board!.tasks.filter(row => !row.assignment?.active && !admissionRefusal(row.labels, input.config.policy))
     .map(row => ({ issue: row.issue, state: candidateState(row, input, capacity) }));
   const confirmed = candidates.filter(candidate => candidate.state === 'confirmed').slice(0, 1).map(candidate => candidate.issue);
   const uncertain = candidates.filter(candidate => candidate.state === 'uncertain').slice(0, 3).map(candidate => candidate.issue);
-  return confirmed.length ? advice('confirmed-opportunity', confirmed, input.settings)
-    : uncertain.length ? advice('uncertain-opportunity', uncertain, input.settings)
-      : advice('planning-need', [], input.settings);
+  const condition: Condition = confirmed.length ? 'confirmed-opportunity' : uncertain.length ? 'uncertain-opportunity' : 'planning-need';
+  const issues = confirmed.length ? confirmed : uncertain;
+  const rows = input.board!.tasks.map(row => {
+    const facts = input.facts?.find(task => task.issue === row.issue);
+    return [row.issue, row.priority, row.labels, row.dependencies, row.assignment?.id,
+      facts?.advisory.conflicts, currentExecution(facts ?? row.facts)?.resources];
+  });
+  const signature = createHash('sha256').update(JSON.stringify([condition, issues, capacity, rows, team, input.settings])).digest('hex');
+  return { opportunity: { condition, issues, signature }, advice: advice(condition, issues, input.settings) };
 }
 
 /** Pure augmentation: no acquisition, persistence, routing lookup, clock read or execution authority. */
@@ -106,13 +118,73 @@ export function evaluateTeamAdvice(input: Input) {
   const waiting = team.filter(worker => worker.state === 'wait').length;
   const result = { desiredProductive: input.settings.desiredProductive, hardLimit: input.config.tasks.maxActive ?? null,
     productive: input.board ? productive : null, waiting: input.board ? waiting : null,
-    unknown: input.board ? team.length - productive - waiting : null, workers: team, advice: [] as ReturnType<typeof advice> };
+    unknown: input.board ? team.length - productive - waiting : null, workers: team,
+    opportunity: null as null | { condition: Condition; issues: number[]; signature: string }, advice: [] as ReturnType<typeof advice> };
   if (!input.board || stopped(input.core) || productive >= input.settings.desiredProductive) return result;
   // The existing hard admission ceiling counts assignments, independently of productive work.
   const assigned = input.board.tasks.filter(row => row.assignment?.active && input.settings.workerRoles.includes(row.assignment.role)).length;
   if (result.hardLimit !== null && assigned >= result.hardLimit) return result;
-  result.advice = opportunityAdvice(input, assigned);
+  Object.assign(result, opportunityAdvice(input, assigned, team));
   return result;
+}
+
+function responseObservation(input: Input, issues: number[]) {
+  const reports = (input.facts ?? []).flatMap(task => {
+    const report = task.reported;
+    const at = report ? Date.parse(report.at) : NaN;
+    if (!task.assignment?.active || !task.requirementsCurrent || !report?.requirementsCurrent || at > input.now) return [];
+    return task.slices.filter(slice => issues.includes(slice.issue) && slice.phase === 'blocked').map(slice => ({ at, issue: slice.issue,
+      signature: createHash('sha256').update(JSON.stringify([task.assignment!.id, task.assignment!.workCycle, report, slice])).digest('hex') }));
+  });
+  const latest = reports.sort((a, b) => b.at - a.at).filter((report, index, all) => all.findIndex(item => item.issue === report.issue) === index);
+  const signature = latest.length ? createHash('sha256').update(JSON.stringify(latest.map(item => item.signature).sort())).digest('hex') : null;
+  const covered = latest.map(report => report.issue);
+  return { signature, issues: covered, conditions: signature ? responseConditions(input, covered) : null };
+}
+
+function responseConditions(input: Input, issues: number[]) {
+  const rows = input.board!.tasks;
+  const named = rows.filter(row => issues.includes(row.issue)).map(row => [row.issue, row.labels, row.dependencies, row.assignment?.id, row.facts?.advisory.conflicts]);
+  const owners = rows.filter(row => row.assignment?.active).map(row => [row.issue, row.assignment?.id, currentExecution(row.facts)?.resources]);
+  return createHash('sha256').update(JSON.stringify([named, owners, capacityKnown(input, owners.length), input.settings.desiredProductive])).digest('hex');
+}
+
+function escalation(settings: Settings, issues: number[], role: string): Advice[] {
+  const applicable = settings.routes.some(route => route.enabled
+    && route.condition === 'persistent-unhandled-opportunity' && route.recipients.includes(role));
+  return applicable ? [{ condition: 'persistent-unhandled-opportunity', kind: 'escalate-unhandled', role, issues,
+    message: `Still verified opportunity ${issues.map(issue => `#${issue}`).join(', ')}: assign or record a concrete deferral.` }] : [];
+}
+
+function adviceMode(condition: string, old: AdviceMemory | undefined, same: boolean, deferred: boolean, failed: boolean, later: boolean) {
+  if (deferred) return 'none';
+  if (same && failed) return old!.emitted;
+  if (!same) return 'initial';
+  if (!later) return 'none';
+  return condition === 'confirmed-opportunity' && !old?.escalated ? 'escalation' : 'none';
+}
+
+function responseDeferred(response: ReturnType<typeof responseObservation>, old: AdviceMemory | undefined) {
+  return response.signature !== null && (response.signature !== old?.response || Boolean(response.conditions === old?.responseConditions && old?.deferred));
+}
+
+/** One existing due boundary owns this bounded comparison memory; records remain in their canonical task source. */
+export function scheduledTeamAdvice(input: Input, team: ReturnType<typeof evaluateTeamAdvice>, previous: ScheduleState[string] | undefined, role: string) {
+  const opportunity = team.opportunity;
+  if (!opportunity) return { evaluation: team, memory: undefined, freshAdvice: false };
+  const old = previous?.teamAdvice;
+  const same = old?.conditions === opportunity.signature;
+  const response = responseObservation(input, opportunity.issues);
+  const deferred = responseDeferred(response, old);
+  const remaining = opportunity.issues.filter(issue => !deferred || !response.issues.includes(issue));
+  const blocked = opportunity.issues.length > 0 && remaining.length === 0;
+  const emitted = adviceMode(opportunity.condition, old, same, blocked, Boolean(previous?.failed), Boolean(previous && previous.at < input.now));
+  const current = emitted === 'initial' ? advice(opportunity.condition, remaining, input.settings)
+    : emitted === 'escalation' ? escalation(input.settings, remaining, role) : [];
+  const routed = current.filter(item => item.role === role);
+  const memory: AdviceMemory = { conditions: opportunity.signature, response: response.signature, responseConditions: response.conditions, deferred,
+    escalated: Boolean(same && old?.escalated || emitted === 'escalation'), emitted };
+  return { evaluation: { ...team, advice: routed }, memory, freshAdvice: routed.length > 0 };
 }
 
 /** One common brief for status and digest consumers; source timestamps remain on their observations. */
