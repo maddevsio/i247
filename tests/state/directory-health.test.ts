@@ -40,6 +40,8 @@ it('bounds entries and parsing bytes, reports privacy violations and refuses inc
   writeFileSync(join(directory, 'record.json'), JSON.stringify({ resolved: true, expiresAt: 0 }), { mode: 0o644 });
   mkdirSync(join(s.store.directory, 'unknown-directory')); writeFileSync(join(s.store.directory, 'unknown-directory', 'unknown'), 'preserve');
   expect(directoryHealth(s.config, [area]).violations).toEqual(expect.arrayContaining(['Owned directory is not private: owned', 'Owned data is not private: owned/record.json', 'Unknown directory: unknown-directory']));
+  s.config.state.maxFiles = 1;
+  expect(() => cleanState(s.config, true, [area])).toThrow('entry budget');
   s.config.state.maxFiles = 3;
   expect(directoryHealth(s.config, [area]).complete).toBe(false);
   expect(() => cleanState(s.config, true, [area])).toThrow('Cleanup inventory incomplete');
