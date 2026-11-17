@@ -10,6 +10,7 @@ export function localHandovers(config: FactoryConfig): HandoverDriver {
     read: () => {
       const state = store.read();
       if (!state || state.lifecycle !== 'initialized') throw new VerbRefusal('Local handover checkpoints unknown: managed installation missing or uninitialized');
+      if ([state.maintenance, state.relocation, state.restoration].some(Boolean)) throw new VerbRefusal('Local handover checkpoints unknown: installation maintenance pending; finish the recorded operation before reading checkpoints');
       return Object.values(state.handovers);
     },
     append(record) {
