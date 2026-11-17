@@ -35,3 +35,20 @@ it('keeps observation times explicit and refuses future claims before persisting
   expect(inventory.observations).toEqual([evidence]);
   expect(inventory.counts).toMatchObject({ total: 0, unresolved: 0, recentObservations: 1, unknownObservationTimes: 0 });
 });
+
+it('retains finding metadata during verification-plan edits and restarts the verification window on new evidence', () => {
+  const s = initializedInstallation();
+  changeLocalFinding(s.config, { ...actor, operation: 'create', class: 'race', title: 'Lost update',
+    'next-verification': 'Exercise the installed path' }, 'Original evidence', now);
+  const record = localInventory(s.config, now).items[0];
+  const updated = changeLocalFinding(s.config, { ...actor, operation: 'update', id: record.id,
+    'next-verification': 'Repeat the installed writer path' }, 'Narrow plan correction', now + 1);
+  expect(updated).toMatchObject({ title: record.title, class: record.class, problem: record.problem, sources: record.sources,
+    fixes: [], nextVerification: 'Repeat the installed writer path' });
+  changeLocalFinding(s.config, { ...actor, operation: 'status', id: record.id, status: 'fixing' }, 'Fix applied', now + 2);
+  changeLocalFinding(s.config, { ...actor, operation: 'status', id: record.id, status: 'verifying' }, 'First runtime verification', now + 3);
+  const refreshed = changeLocalFinding(s.config, { ...actor, operation: 'status', id: record.id, status: 'verifying' }, 'New runtime verification', now + 1000);
+  expect(refreshed).toMatchObject({ status: 'verifying', verification: { at: new Date(now + 1000).toISOString(), evidence: 'New runtime verification' } });
+  expect(() => changeLocalFinding(s.config, { ...actor, operation: 'status', id: record.id, status: 'closed' }, 'No recurrence', now + 86400003)).toThrow('24 hours');
+  expect(localInventory(s.config, now + 86400003).items[0]).toMatchObject(refreshed);
+});

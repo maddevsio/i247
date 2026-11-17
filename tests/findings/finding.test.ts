@@ -1,3 +1,4 @@
+import { issueWriter, localFindingActor } from '../../src/findings/finding-authority.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -95,6 +96,7 @@ it('exposes local operations through help/schema and reports missing state as un
   expect(() => s.run(['--operation', 'update', '--id', 'missing', '--text', evidence])).toThrow('Unknown local');
   s.config.state.directory = s.temp.path + '/absent'; writeFileSync(s.file, JSON.stringify(s.config));
   expect(s.run(['--operation', 'list'])).toMatchObject({ status: 'unknown', counts: null });
+  expect(() => s.run(['--operation', 'show', '--id', record.id])).toThrow('Local findings unknown');
   expect(() => s.create()).toThrow('missing or uninitialized');
 });
 
@@ -126,4 +128,25 @@ it('uses stable-ID status requests in flags and JSON and requires evidence befor
   runCli(['finding', ...startupFlags, '--input', file], text => { output += text; });
   expect(JSON.parse(output)).toMatchObject({ id: record.id, status: 'fixing' });
   expect(localRecords(s.config).findings[0].history.at(-1)).toMatchObject({ type: 'status', evidence, status: 'fixing' });
+});
+
+it('binds local reads to project and actual session while keeping issue creation authority separate', () => {
+  const s = scenario(), values = { config: s.file, project: s.config.id, role: 'coordinator', session: 'actual' };
+  expect(() => localFindingActor({ ...values, project: 'foreign' }, false)).toThrow('project identity mismatch');
+  expect(() => localFindingActor({ ...values, session: ' ' }, false)).toThrow('actual session');
+  expect(issueWriter(values, 'task.create')).toMatchObject({ role: 'coordinator', readiness: s.config.githubReadiness });
+});
+
+it('renders stale findings and known or unknown observation times and reports unavailable evidence files', () => {
+  vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));
+  const s = scenario(), record = s.create();
+  s.run(['--operation', 'observe', '--text', 'Time not observed']);
+  s.run(['--operation', 'observe', '--text', 'Timestamp observed', '--observed-at', new Date().toISOString()]);
+  vi.setSystemTime(new Date('2026-11-18T00:00:00.000Z'));
+  let output = '';
+  runCli([...s.base, '--operation', 'list'], text => { output += text; });
+  expect(output).toContain(`${record.id} open · race · Lost update · occurrences: 1 · stale`);
+  expect(output).toContain('unknown · time unknown · Time not observed');
+  expect(output).toContain('unknown · 2026-11-17T00:00:00.000Z · Timestamp observed');
+  expect(() => s.run(['--class', 'race', '--title', 'Lost update', '--input-file', s.temp.path + '/missing.md'])).toThrow('ENOENT');
 });
