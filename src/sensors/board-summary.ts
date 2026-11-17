@@ -9,11 +9,12 @@ const schema = z.object({
   stages: z.record(z.string(), z.number()), ready: z.number(), waiting: z.number(), backlog: z.number(),
   snapshot: z.unknown().optional(),
 });
+type BoardSummary = z.infer<typeof schema> & { snapshot?: ReturnType<typeof projectBoard> };
 
 /** Aggregate the existing bulk board snapshot; never poll tasks or PRs again. */
 export const boardSensor = {
   schema,
-  read: (config: FactoryConfig, project: string) => {
+  read: (config: FactoryConfig, project: string): BoardSummary => {
     const board = projectBoard(config, project);
     const policy = config.policy;
     const stages = boardStageCounts(board.tasks, board.workflowStages ?? ['implementation', 'ci', 'review', 'delivery']);
