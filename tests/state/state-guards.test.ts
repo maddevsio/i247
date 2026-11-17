@@ -2,12 +2,8 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { initializedInstallation, removeCoreBeforeAdmission, stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { observeInvocation, registerGuard } from '../../src/state/state-guards.js';
 import { requireStopped } from '../../src/config/state/state-admission.js';
-import * as fs from 'node:fs';
 
-vi.mock('node:fs', async original => {
-  const actual = await original<typeof fs>();
-  return { ...actual, mkdirSync: vi.fn(actual.mkdirSync) };
-});
+vi.mock('node:fs', { spy: true });
 
 it('observes actual writer PIDs, prunes only proven-dead records and invalidates older reconciliation', () => {
   const s = stateInstallation();
@@ -68,9 +64,9 @@ it('registers constructor-named purposes without treating inherited properties a
   expect(() => registerGuard(s.config, '__proto__', String(process.pid), 'actual')).toThrow('requires');
 });
 
-it('refuses admission if the previously observed core disappears before the writer lock is acquired', () => {
+it('refuses admission if the previously observed core disappears before the writer lock is acquired', async () => {
   const s = initializedInstallation();
-  removeCoreBeforeAdmission(s.store.directory);
+  await removeCoreBeforeAdmission(s.store.directory);
   expect(() => observeInvocation(s.config, 'Actual writer')).toThrow('State disappeared');
   expect(s.store.read()).toBeUndefined();
 });

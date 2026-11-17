@@ -26,8 +26,8 @@ export function initializedInstallation() {
 }
 
 /** Interrupt the actual writer's directory admission after the preceding preview. */
-export function removeCoreBeforeAdmission(directory: string) {
-  const mkdir = vi.mocked(mkdirSync), original = mkdir.getMockImplementation()!;
+export async function removeCoreBeforeAdmission(directory: string) {
+  const mkdir = vi.mocked(mkdirSync), original = (await vi.importActual<typeof import('node:fs')>('node:fs')).mkdirSync;
   mkdir.mockImplementationOnce((...args) => {
     const result = original(...args);
     rmSync(join(directory, 'state.json'));

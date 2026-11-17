@@ -9,7 +9,7 @@ import { scopedConfigFile, actors, candidateSha, configuration } from '../fixtur
 const fixtureFile = scopedConfigFile();
 
 vi.mock('node:child_process', () => ({ spawnSync:vi.fn() }));
-vi.mock('node:fs', async original => { const actual=await original<typeof import('node:fs')>(); return {...actual,realpathSync:vi.fn(actual.realpathSync)}; });
+vi.mock('node:fs', { spy: true });
 const input=()=>({projectId:'example',revision:candidateSha,check:'quality',checkout:'/checkout'});
 const config=()=>{const c=configuration();c.root='/checkout';return c;};
 beforeEach(()=>{

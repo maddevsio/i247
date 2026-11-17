@@ -5,10 +5,7 @@ import { z } from 'zod';
 import { removeCoreBeforeAdmission, stateInstallation, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
 import { cleanState, resetState } from '../../src/state/state-maintenance.js';
 
-vi.mock('node:fs', async original => {
-  const actual = await original<typeof fs>();
-  return { ...actual, copyFileSync: vi.fn(actual.copyFileSync), rmSync: vi.fn(actual.rmSync), mkdirSync: vi.fn(actual.mkdirSync) };
-});
+vi.mock('node:fs', { spy: true });
 
 function records() {
   const s = stoppedInstallation(), schema = z.strictObject({ resolved: z.boolean() });
@@ -27,9 +24,9 @@ function interruptOnce(target: string, message: string) {
   };
 }
 
-it.each(['copy', 'delete'])('resumes interrupted %s without losing originals or recopying a partial store', operation => {
+it.each(['copy', 'delete'])('resumes interrupted %s without losing originals or recopying a partial store', async operation => {
   const s = records();
-  const copy = vi.mocked(fs.copyFileSync).getMockImplementation()!, remove = vi.mocked(fs.rmSync).getMockImplementation()!;
+  const { copyFileSync: copy, rmSync: remove } = await vi.importActual<typeof fs>('node:fs');
   const interrupt = interruptOnce(join(operation === 'copy' ? s.snapshot : s.store.directory, 'owned', 'b.json'), `${operation} interrupted`);
   if (operation === 'copy') vi.mocked(fs.copyFileSync).mockImplementation((source, target, flags) => { interrupt(target); return copy(source, target, flags); });
   else vi.mocked(fs.rmSync).mockImplementation((path, options) => { interrupt(path); return remove(path, options); });
@@ -61,12 +58,12 @@ it.each(['empty', 'core-copied', 'unknown', 'different-core'])('handles a pre-jo
   else expect(s.reset().applied).toBe(true);
 });
 
-it('refuses absent state and refuses reset if it disappears after preview before writer admission', () => {
+it('refuses absent state and refuses reset if it disappears after preview before writer admission', async () => {
   const missing = stateInstallation();
   expect(() => cleanState(missing.config, true)).toThrow('State missing');
   expect(() => resetState(missing.config, 'all', 'destroy:consumer:all')).toThrow('State missing');
   const s = records();
-  removeCoreBeforeAdmission(s.store.directory);
+  await removeCoreBeforeAdmission(s.store.directory);
   expect(s.reset).toThrow('State disappeared');
   expect(s.store.read()).toBeUndefined();
 });

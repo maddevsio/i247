@@ -69,28 +69,26 @@ the owner's per-dimension decision in #316.
 
 All three scripts use `.jscpd.json` for paths, duplicate tuning and dead-code entry declarations, with a separate `--output` directory per run. Health duplicate counts use exactly the duplicate gate paths, tuning and semantic classification.
 
-The owner's #747 decision of 2026-11-17 excludes a duplicate only when **both**
-matched source ranges consist entirely of static TypeScript `ImportDeclaration`
-syntax, including type-only imports. The shared TypeScript-parser classification
-applies uniformly to every scanned file. Mixed imports and executable code,
-function headers, dynamic imports, `require`, import-equals and re-exports remain
-blocking. Unknown or ambiguous source paths, invalid coordinates, parse errors
-and malformed reports fail closed. Paths, token tuning and thresholds stay unchanged.
+The OWNER's simplified #747 policy uses the scanner's native `ignorePattern`
+for ordinary single-line static import statements, including type-only imports.
+These lines are omitted from duplicate token matching before clones are formed.
+There is no preparser, source projection or post-match filter. Original source
+files, locations, scanner paths and numeric thresholds remain unchanged.
 
-The scanner's original `jscpd-report.json` remains intact. The duplicate gate
-writes `classification.json` alongside it, with raw, import-only and blocking
-counts and classifications indexed into the raw findings. Gate exit status,
-health clone/line ceilings and check-execution `findings` metrics all use the same
-blocking classification; check metrics also retain `rawFindings` and
-`importOnlyFindings`. Raw findings remain available for explanation. The zero
-ceiling continues to apply to every behavioral duplicate.
+This is deliberately a line-based heuristic: an import-shaped line inside a
+multiline test template may also match; multiline imports and import attributes
+are not covered. Dynamic imports and `require` do not match the configured
+pattern. Non-import function headers and bodies remain in the scanner input.
+All resulting findings are blocking. The original JSON report supplies the
+same clone/line counts to the gate, health and check-execution metrics.
 
-This exception affects duplicate classification only. Unused imports,
-declarations and exports remain subject to the unchanged dead-code gate and
-lint rules. Existing declaration/import-ordering rules remain in force; this
-policy adds no style exceptions. The owning controlled scanner regression
-verifies that import-only duplication passes while unused imports, declarations
-and exports in the same fixture still fail the actual dead-code command.
+This exception affects duplicate matching only. Unused imports, declarations
+and exports remain subject to the unchanged dead-code gate and lint rules.
+Existing declaration/import-ordering rules remain in force; this policy adds
+no style exceptions. The owning controlled scanner regression verifies that
+identical import blocks with distinct following functions pass, repeated
+non-import bodies fail with original source locations, and unused imports,
+declarations and exports in the same fixture fail the actual dead-code command.
 
 Health and `make deadcode` scan the whole repository with
 `.jscpd.json`, including tests and entry exports, across unused files,

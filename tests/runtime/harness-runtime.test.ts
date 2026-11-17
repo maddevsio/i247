@@ -13,12 +13,9 @@ import { spawnSync } from 'node:child_process';
 
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
-vi.mock('node:fs', async importOriginal => {
-  const actual = await importOriginal<typeof fs>();
-  return { ...actual, existsSync: vi.fn(actual.existsSync), renameSync: vi.fn(actual.renameSync), rmSync: vi.fn(actual.rmSync) };
-});
+vi.mock('node:fs', { spy: true });
 
-vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
+vi.mock('node:child_process');
 
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
