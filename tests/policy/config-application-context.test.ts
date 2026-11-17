@@ -7,18 +7,12 @@ import * as contextOwner from '../../src/policy/config-application-context.js';
 import * as consumption from '../../src/delivery/delivery-config-consumption.js';
 import * as applicationState from '../../src/config/config-application-store.js';
 import * as roles from '../fixtures/role-capability-fixture.js';
-import { parse } from 'yaml';
 
 afterEach(vi.restoreAllMocks);
 
-function deliveryScenario() {
-  const s = fixtures.applicationScenario();
-  s.config.workflow = parse(fs.readFileSync('examples/factory.yaml', 'utf8')).workflow;
-  return s;
-}
 
 it('repairs a missed announcement for a renamed explicit delivery owner without claiming consumption', () => {
-  const s = deliveryScenario();
+  const s = fixtures.applicationScenario();
   const names = roles.renameRoles(s.config);
   for (const stage of Object.values(s.config.workflow!.stages)) {
     if ('roles' in stage.owner) stage.owner.roles = stage.owner.roles.map(role => names[role] ?? role);
@@ -47,7 +41,7 @@ it('repairs a missed announcement for a renamed explicit delivery owner without 
 });
 
 it('keeps damaged evidence from gating unrelated actions or exposing state contents', () => {
-  const s = deliveryScenario();
+  const s = fixtures.applicationScenario();
   consumption.consumeDeliveryConfiguration(s.config, 'example');
   const directory = s.config.state.directory;
   fs.writeFileSync(paths.join(directory, 'state.json'), 'secret invalid state');
@@ -56,7 +50,7 @@ it('keeps damaged evidence from gating unrelated actions or exposing state conte
 });
 
 it('selects configuration context from explicit delivery ownership rather than coordinator identity', () => {
-  const s = deliveryScenario();
+  const s = fixtures.applicationScenario();
   s.config.roles.shipper = { ...s.config.roles.coordinator };
   s.config.workflow!.stages.delivery.owner = { roles: ['shipper'] };
   consumption.consumeDeliveryConfiguration(s.config, 'example');

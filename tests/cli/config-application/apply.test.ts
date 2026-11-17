@@ -11,13 +11,11 @@ import { coreStore } from '../../../src/config/state/core-store.js';
 import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
 import { scheduleStatus } from '../../../src/schedules/schedule-observations.js';
 import { schedulePair } from '../../fixtures/schedule-fixture.js';
-import { parse } from 'yaml';
 
 afterEach(vi.restoreAllMocks);
 
 it('reports real BEFORE/AFTER consistently and preserves direct next-load and active snapshots', () => {
   const s = applicationScenario();
-  s.config.workflow = parse(fs.readFileSync('examples/factory.yaml', 'utf8')).workflow;
   s.config.roles.shipper = { ...s.config.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
   s.config.topology.actors.shipper = { placement: 'standalone' };
   s.config.workflow!.stages.delivery.owner = { roles: ['shipper'] };
@@ -46,7 +44,6 @@ it('reports real BEFORE/AFTER consistently and preserves direct next-load and ac
 
 it('keeps first unknown honest, invalid input state intact, and diagnostic values redacted', () => {
   const s = applicationScenario();
-  s.config.workflow = parse(fs.readFileSync('examples/factory.yaml', 'utf8')).workflow; s.persist();
   vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send: vi.fn() });
   expect(s.apply().change.baselineStatus).toBe('unknown');
   const store = applicationState.applicationStore(s.config); const before = store.read();
@@ -66,7 +63,6 @@ it('keeps first unknown honest, invalid input state intact, and diagnostic value
 
 it('renders human readiness and restart diagnostics without disclosing executable argv', () => {
   const s = applicationScenario();
-  s.config.workflow = parse(fs.readFileSync('examples/factory.yaml', 'utf8')).workflow; s.persist();
   vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send: vi.fn() });
   let text = '';
   const args = ['config', 'apply', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual'];
@@ -81,7 +77,6 @@ it('renders human readiness and restart diagnostics without disclosing executabl
 
 it('recognizes direct next-load adoption before apply without inventing a change announcement', () => {
   const s = applicationScenario();
-  s.config.workflow = parse(fs.readFileSync('examples/factory.yaml', 'utf8')).workflow; s.persist();
   const send = vi.fn(); vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send });
   consumeDeliveryConfiguration(s.config, 'example');
   s.config.delivery.strategy = 'batch'; s.persist();

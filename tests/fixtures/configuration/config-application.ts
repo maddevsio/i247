@@ -1,8 +1,9 @@
 import { resumeOwnerStop } from '../../../src/state/state-resume.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { dirname, resolve } from 'node:path';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { parse, stringify } from 'yaml';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { stringify } from 'yaml';
+import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { operationalScenario } from '../operational-config-fixture.js';
 import { cliInput } from '../../../src/cli/cli-input.js';
 import { runConfigCli } from '../../../src/cli/config-cli.js';
@@ -12,7 +13,7 @@ export function applicationScenario() {
   s.config.root = resolve(s.temp.path, 'project');
   mkdirSync(s.config.root);
   s.config.delivery = { ...s.config.delivery, strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } };
-  s.config.workflow = parse(readFileSync('examples/factory.yaml', 'utf8')).workflow;
+  s.config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
   s.config.scheduling = { command: ['fake-t3'], alias: 'scheduler', threads: { coordinator: 'configured-thread' }, schedules: {} };
   const persist = () => {
     for (const [key, path] of Object.entries(s.config.context)) {

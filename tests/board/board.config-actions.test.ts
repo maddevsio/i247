@@ -17,7 +17,9 @@ it('keeps missing planning routing explicit instead of choosing a renamed permis
 
 it('routes planning, delivery and epic work to separately configured actors', () => {
   const config = boardState.config;
-  config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
+  const template = readTrackedConfig('examples/factory.yaml');
+  config.workflow = template.workflow;
+  config.githubReadiness!.decisions = template.githubReadiness!.decisions;
   config.roles.planner = { ...config.roles.coordinator, permissions: ['github.update', 'task.assign'] };
   config.roles.shipper = { ...config.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
   config.workflow!.entry!.roles = ['planner'];

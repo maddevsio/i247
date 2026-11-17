@@ -55,7 +55,7 @@ it('refuses foreign, stale and unauthorized observations without overwriting cur
   expect(() => bindScheduleObservation(s.config, { role: 'implementer', sessionId: 'worker-thread' }, s.receipt, now)).toThrow('Forbidden');
   expect(() => s.bind({ ...s.receipt, scheduleId: 'unconfigured' })).toThrow('configured schedule');
   s.config.roles.supervisor.permissions = ['config.operational'];
-  expect(() => bindScheduleObservation(s.config, { role: 'supervisor', sessionId: 'supervisor-thread' }, s.receipt, now)).toThrow('Only the schedule owner');
+  expect(() => bindScheduleObservation(s.config, { role: 'supervisor', sessionId: 'supervisor-thread' }, s.receipt, now)).toThrow('Only the declared schedule owner');
   expect(s.store.read()).toEqual(before);
 });
 

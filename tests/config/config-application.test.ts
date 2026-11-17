@@ -1,13 +1,10 @@
 import { beforeEach, expect, it } from 'vitest';
 import { applicationReport, applicationSnapshot, reconcileApplication, renderApplication } from '../../src/config/config-application.js';
 import { applicationScenario } from '../fixtures/configuration/config-application.js';
-import { readFileSync } from 'node:fs';
-import { parse } from 'yaml';
 
 let s: ReturnType<typeof applicationScenario>;
 beforeEach(() => {
   s = applicationScenario();
-  s.config.workflow = parse(readFileSync('examples/factory.yaml', 'utf8')).workflow;
 });
 
 it('keeps the observed baseline across multiple unconsumed edits, with a safe first unknown', () => {
