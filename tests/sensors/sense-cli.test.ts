@@ -1,3 +1,4 @@
+import { localInventory } from '../../src/findings/local-service.js';
 import * as input from '../../src/cli/cli-input.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it, vi } from 'vitest';
@@ -27,9 +28,11 @@ it('shows crossings on board and briefing without showing uncrossed readings', a
   const boardOwner = await import('../../src/board/board.js');
   const { showBoard, showBriefing } = await import('../../src/cli/cli-read.js');
   const config = configuration();
+  const state = temporaryDirectory('sense-board-state-');
+  config.state.directory = state.path;
   config.sensors = { board: { enabled: true, waitingMinutes: 20, audience: [], thresholds: [{ path: 'tasks', above: 0 }] } };
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
-  vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ project: 'example', repository: 'fixture/repo', openPrs: 0, tasks: [], actionable: [], findings: [] } as never);
+  vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ version: 1, kind: 'board', project: 'example', repository: 'fixture/repo', openPrs: 0, tasks: [], actionable: [], findings: [], findingState: localInventory(config, Date.now()) });
   try {
     const write = vi.fn();
     await showBoard(input.cliInput(['board', '--config', 'fixture', '--project', 'example'], write));
@@ -46,5 +49,5 @@ it('shows crossings on board and briefing without showing uncrossed readings', a
     config.sensors.board.enabled = true;
     config.sensors.board.thresholds = [];
     expect(showBoard(input.cliInput(['board', '--config', 'fixture', '--project', 'example'], write))).toBeUndefined();
-  } finally { vi.restoreAllMocks(); }
+  } finally { vi.restoreAllMocks(); state.remove(); }
 });

@@ -1,3 +1,4 @@
+import { localInventory } from '../../src/findings/local-service.js';
 import { add, queueState, root, run } from '../fixtures/delivery-queue-fixture.js';
 import * as boardOwner from '../../src/board/board.js';
 import { execFileSync } from 'node:child_process';
@@ -55,7 +56,7 @@ it('records the exact real queue snapshot even in quiet mode, without an apply g
   expect(applicationStore(s.config).read()!.latestConsumedRevision).toBe(first.revision);
   s.config.delivery.strategy = 'batch'; s.persist();
   const missed = s.apply();
-  vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'maddevsio/i247', tasks: [], findings: [], actionable: [] });
+  vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'maddevsio/i247', tasks: [], findings: [], findingState: localInventory(s.config, Date.now()), actionable: [] });
   const briefing = vi.fn();
   await cliOwner.runCli(['briefing', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--format', 'json'], briefing);
   expect(JSON.parse(briefing.mock.calls[0][0]).configuration).toMatchObject({ revision: missed.revision, queueConsumption: { status: 'pending' } });

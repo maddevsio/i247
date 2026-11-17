@@ -12,3 +12,13 @@ export function issueWriter(values: Record<string, string | boolean | undefined>
   if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
   return { config, role, project, readiness: project.githubReadiness };
 }
+
+/** Local registry authority is independent of GitHub transport permissions. */
+export function localFindingActor(values: Record<string, string | boolean | undefined>, writing: boolean) {
+  const config = loadConfig(String(values.config));
+  const role = String(values.role), sessionId = String(values.session);
+  if (config.id !== values.project) throw new VerbRefusal('Finding project identity mismatch');
+  if (!Object.hasOwn(config.roles, role) || !sessionId.trim()) throw new VerbRefusal('Finding requires a configured role and actual session');
+  if (writing) authorize(config, { role, sessionId }, 'finding.write');
+  return config;
+}

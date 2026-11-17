@@ -17,7 +17,7 @@ it('traverses board pages, native relation pages and PR labels through the same 
     if (request.variables.cursor === 'prerequisites') return JSON.stringify({ data: { node: { blockedBy: { nodes: [{ ...nativeTaskFixture(3), state: 'CLOSED' }], pageInfo: nativePage } }, rateLimit: { cost: 1, remaining: 4999, resetAt: '2026-11-13T01:00:00Z' } } });
     if (request.variables.cursor === 'labels') return JSON.stringify({ data: { node: { id: 'pull-101', labels: { ...completePage, nodes: [{ name: 'external' }] } } } });
     const response = JSON.parse(String(real(command, args, options)));
-    if (request.query.includes('findings:issues')) {
+    if (request.query.includes('pullRequests(first:100')) {
       response.data.repository.issues.nodes = response.data.repository.issues.nodes.slice(0, 1);
       response.data.repository.issues.pageInfo = { hasNextPage: true, endCursor: 'outer' };
       response.data.repository.pullRequests.nodes[0].labels.pageInfo = { hasNextPage: true, endCursor: 'labels' };

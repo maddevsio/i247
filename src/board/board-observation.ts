@@ -21,14 +21,13 @@ export function observeBoard(project: FactoryConfig) {
   const fields = taskFieldsDriver(project);
   const issueFields = `${fields.issueSelection} title body updatedAt labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}}`;
   const source = project.tasks.driver === 'native' ? schema.boardIssueSource : z.object({ number: z.number(), title: z.string(), body: z.string().nullable(), updatedAt: z.string(), labels: schema.boardLabels }).transform(row => ({ ...row, ...fields.readIssue(settings.repository, row.number) }));
-  const repositorySchema = z.object({ repository: z.object({ issues: githubConnection(source), findings: githubConnection(source), pullRequests: githubConnection(schema.boardPullSource) }) });
+  const repositorySchema = z.object({ repository: z.object({ issues: githubConnection(source), pullRequests: githubConnection(schema.boardPullSource) }) });
   const selectedQuery = query.boardQuery.replace(taskFieldsDriver().catalogSelection, fields.catalogSelection).replaceAll(query.boardIssueFields, issueFields);
   const payload = observeGraphql(selectedQuery, { owner, name });
   const { repository } = repositorySchema.parse(payload);
   const catalog = taskFieldsDriver(project).catalog(settings.repository, Object.hasOwn(payload as object, 'organization') ? payload : undefined);
-  const pages = (key: 'issues' | 'findings', args: string) => pagination.boardPages(settings.repository, key,
-    `${key === 'findings' ? 'findings:' : ''}issues(first:100,${args},after:$cursor){nodes{${issueFields}} pageInfo{hasNextPage endCursor}}`, source, repository[key]);
-  const rows = [...pages('issues', 'states:OPEN,orderBy:{field:CREATED_AT,direction:DESC}'), ...pages('findings', 'labels:["finding"],orderBy:{field:CREATED_AT,direction:DESC}')];
+  const rows = pagination.boardPages(settings.repository, 'issues',
+    `issues(first:100,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC},after:$cursor){nodes{${issueFields}} pageInfo{hasNextPage endCursor}}`, source, repository.issues);
   const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].filter(issue => issue.number !== project.handover?.issue).map(issue => {
     taskFieldsDriver(project).assertIdentity(settings.repository, issue.number, issue);
     return schema.boardIssue.parse({ ...issue, ...taskFieldsDriver(project).completeIssue(issue), labels: pagination.completeBoardLabels(issue.id, issue.labels) });
