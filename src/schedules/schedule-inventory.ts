@@ -64,7 +64,7 @@ function bindingFor(role: string, bindings: ScheduleInventoryContext['bindings']
     stateAvailable: binding?.stateStatus === 'available' };
 }
 
-function completedOnce(observation: ScheduleObservation, core: NonNullable<ScheduleInventoryContext['core']>) {
+export function completedOnce(observation: ScheduleObservation, core: NonNullable<ScheduleInventoryContext['core']>) {
   if (observation.obligationId) return core.resolutions?.[observation.obligationId]?.disposition === 'observed-resolved'
     && !core.pending.some(value => value.id === observation.obligationId);
   return observation.availability === 'observed' && observation.completedAt !== undefined

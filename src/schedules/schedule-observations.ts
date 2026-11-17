@@ -6,8 +6,9 @@ import { resolveBinding } from '../config/state/bindings.js';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { scheduleInventory } from './schedule-inventory.js';
+import { completedOnce, scheduleInventory } from './schedule-inventory.js';
 import { scheduleHealth } from './schedule-health.js';
+import type { ScheduleDeclaration } from '../config/schedule-config.js';
 
 /** Register an observed task/process; this cannot create, enable, restart or cancel it. */
 export function bindScheduleObservation(config: FactoryConfig, actor: Actor, input: unknown, now = Date.now()) {
@@ -68,4 +69,48 @@ function observeProcess(receipt: ScheduleObservation): ScheduleObservation {
   if (receipt.backend !== 'i247' || receipt.enabled !== true) return receipt;
   try { process.kill(Number(receipt.schedulerId), 0); return receipt; }
   catch { return { ...receipt, availability: 'unavailable', enabled: null }; }
+}
+
+/** STOP permits only an explicitly bound, current-process obligation; desired one-shots grant no exception. */
+export function pendingScheduleObligation(config: FactoryConfig, core: CoreState | undefined, id: string, now: number) {
+  if (!core || core.lifecycle !== 'initialized' || core.recovery.hold) return;
+  const row = scheduleStatus(config, now).schedules.find(row => row.id === id);
+  if (!row?.mandatory || row.desired.timing.kind !== 'once') return;
+  const receipt = row.observations.find(value => value.schedulerId === String(process.pid) && value.backend === 'i247');
+  if (!receipt || receipt.completedAt || receipt.enabled !== true || receipt.acceptedRevision !== desiredRevision(config)) return;
+  if (!isDeepStrictEqual(receipt.timing, row.desired.timing) || !isDeepStrictEqual(receipt.contents, row.desired.contents)) return;
+  // Overdue obligations still need discharge; other unknown/drifting facts never grant STOP authority.
+  if (!['active', 'overdue', 'failed'].includes(row.status)) return;
+  return receipt.obligationId;
+}
+
+/** Durable completion survives disposable digest-cache loss and process/session replacement. */
+export function runnerScheduleCompleted(core: CoreState | undefined, id: string, settings: ScheduleDeclaration) {
+  if (!core || settings.timing.kind !== 'once') return false;
+  return Object.values(core.schedules ?? {}).some(receipt => receipt.installationId === core.installation.id
+    && receipt.backend === 'i247' && receipt.scheduleId === id && isDeepStrictEqual(receipt.timing, settings.timing)
+    && (completedOnce(receipt, core) || Boolean(receipt.completedAt && receipt.lastAttempt?.result === 'success')));
+}
+
+/** Called by the actual foreground runner after its pass, never inferred from a desired declaration. */
+export function recordRunnerObservation(config: FactoryConfig, id: string, settings: Extract<ScheduleDeclaration, { backend: 'i247' }>,
+  execution: { now: number; enabled: boolean; nextRunAt: string | null; lastAttempt?: ScheduleObservation['lastAttempt']; completedAt?: string }) {
+  return coreStore(config).update((state, save) => {
+    if (!state || state.lifecycle !== 'initialized') return;
+    const key = JSON.stringify(['i247', id, String(process.pid)]), previous = state.schedules?.[key];
+    const sameTiming = previous && isDeepStrictEqual(previous.timing, settings.timing);
+    const receipt: ScheduleObservation = {
+      installationId: state.installation.id, scheduleId: id, backend: 'i247', schedulerId: String(process.pid),
+      observedAt: new Date(execution.now).toISOString(), source: 'Actual foreground i247 schedule pass', availability: 'observed',
+      enabled: execution.enabled, nextRunAt: execution.nextRunAt, ownerSession: resolveBinding(config, settings.owner).threadId ?? null,
+      recipients: Object.fromEntries(settings.audience.flatMap(role => {
+        const thread = role === 'owner' ? 'owner' : resolveBinding(config, role).threadId;
+        return thread ? [[role, thread]] : [];
+      })), acceptedRevision: desiredRevision(config), timing: settings.timing, contents: settings.contents,
+      lastAttempt: execution.lastAttempt ?? (sameTiming ? previous.lastAttempt : undefined),
+      completedAt: execution.completedAt ?? (sameTiming ? previous.completedAt : undefined), obligationId: previous?.obligationId,
+    };
+    state.schedules = { ...state.schedules, [key]: scheduleObservationSchema.parse(receipt) };
+    save(state);
+  });
 }

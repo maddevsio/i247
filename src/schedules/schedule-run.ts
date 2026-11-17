@@ -12,12 +12,15 @@ import { sense } from '../sensors/sense.js';
 import { type SendDriver, type DigestMessage } from './schedule-driver.js';
 import { scheduleComparison } from './schedule-comparison.js';
 import { scheduleStore, type ScheduleState } from './schedule-store.js';
+import { pendingScheduleObligation, recordRunnerObservation, runnerScheduleCompleted } from './schedule-observations.js';
+import type { CoreState } from '../config/state/state-schema.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
 type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
 type Schedule = Extract<NonNullable<FactoryConfig['scheduling']>['schedules'][string], { backend: 'i247' }>;
+type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver };
 
 async function observe(config: FactoryConfig, project: string, settings: Schedule, role: string) {
   // Sequential: a later synchronous reader such as the board must not block an earlier asynchronous collector's deadline callbacks.
@@ -41,11 +44,11 @@ function withCapacityPolicy(config: FactoryConfig, project: string, report: Repo
 }
 
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
-  context: { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver }) {
+  context: AudienceContext) {
   const { state, store, now, dryRun, driver } = context;
   const threadId = scheduleThread(config, role);
   if (!threadId) throw new VerbRefusal(`Schedule ${id}: no thread for ${role}`);
-  const key = JSON.stringify(settings.timing.kind === 'once' ? [id, role, 'once', settings.timing.at] : [id, role, threadId]);
+  const key = audienceKey(id, settings, role, threadId);
   const previous = state[key];
   if (!scheduleDue(settings, previous, now)) return;
   const report = await observe(config, project, settings, role);
@@ -63,6 +66,43 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   state[key].failed = false;
   store.save(state);
   return { ...message, status: 'sent' as const };
+}
+
+function audienceKey(id: string, settings: Schedule, role: string, threadId: string) {
+  return JSON.stringify(settings.timing.kind === 'once' ? [id, role, 'once', settings.timing.at] : [id, role, threadId]);
+}
+
+function recordPass(config: FactoryConfig, id: string, settings: Schedule, state: ScheduleState, now: number, failed = false) {
+  const attempts = settings.audience.map(role => state[audienceKey(id, settings, role, scheduleThread(config, role) ?? '')]);
+  const completed = !failed && settings.timing.kind === 'once' && attempts.every(value => value && !value.failed);
+  const attempted = attempts.some(value => value?.at === now);
+  const timing = settings.timing;
+  const next = timing.kind === 'once' ? timing.at
+    : new Date(Math.min(...attempts.map(value => (value?.at ?? now) + timing.intervalSeconds * 1000))).toISOString();
+  const at = new Date(now).toISOString();
+  recordRunnerObservation(config, id, settings, { now, enabled: !completed, nextRunAt: completed ? null : next,
+    lastAttempt: failed || attempted ? { at, result: failed ? 'failed' : 'success' } : undefined,
+    completedAt: completed ? new Date(Math.max(...attempts.map(value => value!.at))).toISOString() : undefined });
+}
+
+async function runDeclaration(config: FactoryConfig, project: string, id: string, settings: Schedule, context: AudienceContext) {
+  const messages: Delivery[] = [];
+  try {
+    for (const role of new Set(settings.audience)) {
+      const result = await runAudience(config, project, id, settings, role, context);
+      if (result) messages.push(result);
+    }
+  } catch (error) {
+    if (!context.dryRun) recordPass(config, id, settings, context.state, context.now, true);
+    throw error;
+  }
+  if (!context.dryRun) recordPass(config, id, settings, context.state, context.now);
+  return messages;
+}
+
+function admittedSchedules(config: FactoryConfig, core: CoreState | undefined, work: [string, Schedule][], now: number) {
+  const unfinished = work.filter(([id, settings]) => !runnerScheduleCompleted(core, id, settings));
+  return core?.stop?.active ? unfinished.filter(([id]) => pendingScheduleObligation(config, core, id, now)) : unfinished;
 }
 
 function scheduleDue(settings: Schedule, previous: ScheduleState[string] | undefined, now: number) {
@@ -95,15 +135,14 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
     release: store.release,
     async pass() {
       const core = coreStore(config).read();
-      if (core?.stop?.active) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], stopped: core.stop };
+      const now = (dependencies.now ?? Date.now)();
+      const selected = admittedSchedules(config, core, work, now);
+      if (core?.stop?.active && selected.length === 0) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], stopped: core.stop };
       if (core && (core.lifecycle !== 'initialized' || core.recovery.hold || core.maintenance || core.relocation || core.restoration)) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], blocked: 'Initialization/recovery or maintenance pending' };
-      const context = { state: store.read(), store, now: (dependencies.now ?? Date.now)(), dryRun, driver: dependencies.driver };
+      const context = { state: store.read(), store, now, dryRun, driver: dependencies.driver };
       const messages: Delivery[] = [];
-      for (const [id, settings] of work) {
-        for (const role of new Set(settings.audience)) {
-          const result = await runAudience(config, project, id, settings, role, context);
-          if (result) messages.push(result);
-        }
+      for (const [id, settings] of selected) {
+        messages.push(...await runDeclaration(config, project, id, settings, context));
       }
       return { version: 1, kind: 'schedule', project, dryRun, messages };
     },
