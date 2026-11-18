@@ -23,7 +23,7 @@ it.each([
   expect(commands(reviewer, review)).toEqual(['i247 pr-status', 'i247 decide']);
   if (model.stages.ci) {
     expect(commands(implementer, 'ci')).toEqual(['i247 pr-status', 'i247 ci-status']);
-    model.stages.ci.owner = model.stages.ship.owner;
+    model.stages.ci.owner = { roles: [coordinator] };
     model.stages.ci.roles = [coordinator];
     expect(commands(coordinator, 'ci')).toEqual(['i247 pr-status', 'i247 ci-status']);
   }

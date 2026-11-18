@@ -4,7 +4,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import * as taskStatus from '../task/task-status.js';
 import * as candidate from '../task/task-candidate.js';
 import type { FactoryConfig } from '../config/config.js';
-import type { Workflow } from '../config/workflow.js';
+import { deliveryStages, type Workflow } from '../config/workflow.js';
 import { roleCommands } from './command-catalog.js';
 
 /** Map resolved evidence sources and ownership to existing verbs, never stage names. */
@@ -13,9 +13,10 @@ export function stageCommands(config: FactoryConfig, role: string, model: Workfl
   const stage = stageId ? model.stages[stageId] : undefined;
   if (!stage || !stage.roles.includes(role)) return [];
   const commands = new Map<string, string>();
+  const delivery = deliveryStages(model);
   const add = (names: string[], why: string) => names.forEach(name => commands.set(`i247 ${name}`, why));
   if (stage.terminal) add(['task-status', 'task-cleanup'], stage.output);
-  else if (!('roles' in stage.owner) && !('decision' in stage.owner) && stage.criteria.length === 0) add(['pr-status', 'deliver'], stage.output);
+  else if (delivery.length === 1 && stage.id === delivery[0].id && stage.criteria.length === 0) add(['pr-status', 'deliver'], stage.output);
   else {
     for (const row of stage.criteria) {
       const names = row.source === 'result' ? ['task-start', 'task-impl'] : row.source === 'ci' ? ['pr-status', 'ci-status'] : ['pr-status', 'decide'];

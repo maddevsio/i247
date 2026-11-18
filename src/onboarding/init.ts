@@ -36,7 +36,7 @@ export function renderInitialConfig(root: string, projectId?: string) {
   const coordinator = planning[0];
   doc.set('id', id);
   const prefix: string[] = [];
-  const retained = ['ci', 'delivery', 'root', 'tasks', 'priorities', 'language', 'findingClasses', 'verification', 'githubReadiness', 'context', 'policy', 'decisions'];
+  const retained = ['ci', 'delivery', 'root', 'tasks', 'priorities', 'language', 'findingClasses', 'verification', 'githubReadiness', 'context', 'policy', 'decisions', 'workflow'];
   for (const key of Object.keys(standard)) if (!retained.includes(key) && !['version', 'id', 'profiles', 'roles', 'topology', 'state'].includes(key)) doc.deleteIn([...prefix, key]);
   doc.setIn([...prefix, 'root'], '.');
   doc.setIn([...prefix, 'context'], existsSync(join(root, 'README.md')) ? { entry: 'README.md' } : {});

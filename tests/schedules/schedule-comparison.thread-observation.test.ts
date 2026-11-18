@@ -14,7 +14,7 @@ afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 
 async function report(thresholds: SensorConfig['thresholds'] = [], pendingRequestCount = 0) {
   const setup = stateInstallation();
-  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [setup.config.topology.entrypoint], thresholds }) };
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['coordinator', setup.config.topology.entrypoint], thresholds }) };
   const role = 'coordinator';
   setup.store.initialize(); registerBinding(setup.config, role, 'thread-A', 'controlled receipt');
   setup.config.scheduling = { command: ['/controlled-cli'], threads: { [role]: 'thread-A' }, schedules: {}, alias: '[test]' };

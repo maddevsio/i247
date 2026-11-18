@@ -138,7 +138,7 @@ it('rejects missing and ambiguous delivery paths without selecting the first sta
 
 it('requires explicit operation authority for the configured delivery actor regardless of coordinator naming', () => {
   const config = current();
-  config.roles.coordinator.permissions = ['github.update'];
+  config.roles.coordinator.permissions = ['github.update', 'task.assign'];
   expect(() => parseConfig(config)).toThrow('Workflow delivery role coordinator lacks delivery.execute');
   config.roles.shipper = { ...config.roles.coordinator, permissions: ['delivery.execute'] };
   config.topology.actors = { ...config.topology.actors, shipper: { placement: 'standalone' } };
@@ -148,7 +148,7 @@ it('requires explicit operation authority for the configured delivery actor rega
   const validated = parseConfig(config), model = readWorkflow(validated, validated)!;
   expect(deliveryStageRoles(model)).toEqual(['shipper']);
   expect(observedWorkflowStage(model, () => true)).toBe('delivery');
-  expect(config.roles.coordinator.permissions).toEqual(['github.update']);
+  expect(config.roles.coordinator.permissions).toEqual(['github.update', 'task.assign']);
 });
 
 it('refuses the removed coordinator owner shorthand rather than granting implicit routing', () => {

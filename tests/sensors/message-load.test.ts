@@ -1,3 +1,4 @@
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import transcript from '../fixtures/sensors/message-load.json' with { type: 'json' };
 import { afterEach, expect, it, vi } from 'vitest';
 import * as childProcess from 'node:child_process';
@@ -89,6 +90,7 @@ it('reads the configured coordinator thread and keeps missing or failed sources 
 it('uses the scheduling thread and configured intents with threshold alerts', async () => {
   vi.useFakeTimers().setSystemTime(new Date('2026-11-16T12:00:00Z'));
   const config = configuration();
+  config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
   config.scheduling = { command: ['/path/t3'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
   config.communication.intents = { act: 'act', ask: 'ask', fyi: 'fyi', ack: 'ack', declined: 'declined' };
   config.sensors = { 'message-load': sensorConfigSchema.parse({ audience: ['supervisor'],

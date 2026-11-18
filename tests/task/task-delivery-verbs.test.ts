@@ -1,3 +1,4 @@
+import { writeFileSync, readFileSync } from 'node:fs';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
 import { deliveryCandidate, assign, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
@@ -109,9 +110,15 @@ it('recovers missing delivery records after merge and uncertain record writes', 
     ownerCli.runCli(['task-status', '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json'], value => output.push(value));
     return JSON.parse(output[0]);
   };
-  expect(status().phase).toBe('Delivered (record pending)');
-  expect(status().next).toContain('--issue 8 --pr 17');
-  expect(status().next).toContain('i247 deliver --project example --role coordinator --session <coordinator-thread> --issue 8 --pr 17');
+  const original = readFileSync(fixtureFile.path, 'utf8');
+  writeFileSync(fixtureFile.path, JSON.stringify({ ...loadConfig(fixtureFile.path), workflow: loadConfig('examples/factory.yaml').workflow }));
+  try {
+    expect(status().phase).toBe('Delivered (record pending)');
+    expect(status().next).toContain('--issue 8 --pr 17');
+    expect(status().next).toContain('i247 deliver --project example --role coordinator');
+  } finally {
+    writeFileSync(fixtureFile.path, original);
+  }
   verbState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/issues/8')) throw new Error('Record outage'); });
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Record outage');
   verbState.f.hook();

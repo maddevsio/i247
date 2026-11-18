@@ -1,3 +1,4 @@
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { expect, it } from 'vitest';
 import { stateInstallation, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
 import { reconcileExternal, resolveObligation } from '../../src/state/state-reconciliation.js';
@@ -14,7 +15,7 @@ it('refuses missing state, unknown external reconciliation and outstanding actua
   s.store.update((state, save) => { state!.recovery.status = 'unknown'; save(state!); });
   expect(() => requireStopped(s.store.read()!)).toThrow('External obligations unknown');
   s.store.update((state, save) => {
-    state!.application = reconcileApplication(s.config);
+    state!.application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('examples/factory.yaml').workflow });
     state!.application.pending = [{ role: 'coordinator', threadId: 'actual-audience' }]; save(state!);
   });
   expect(() => requireStopped(s.store.read()!)).toThrow('External obligations pending');

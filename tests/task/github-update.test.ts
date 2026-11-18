@@ -173,7 +173,7 @@ it('rejects stale source SHA/cycle/requirements and identity spoofing before cur
   expect(() => ownerGithubUpdateFixture.update({ ...ownerGithubUpdateFixture.result(), progress: { ...ownerGithubUpdateFixture.result().progress, outcomes: [{ id: 'FOREIGN', verdict: 'passed', summary: 'bad', evidence: [ownerGithubUpdateFixture.taskUrl()] }] } })).toThrow('outside owned');
   expect(() => ownerGithubUpdateFixture.update({ ...ownerGithubUpdateFixture.result(), role: 'coordinator' })).toThrow();
   expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result(), { role: 'implementer', sessionId: 'foreign' })).toThrow('ownership');
-  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result(), ownerGithubUpdateFixture.actors.coordinator)).toThrow('cannot author');
+  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result(), ownerGithubUpdateFixture.actors.coordinator)).toThrow('Forbidden: work.submit');
   expect(() => ownerGithubUpdate.recordGithubDecision(ownerGithubUpdateFixture.updateState.f.config, ownerGithubUpdateFixture.actors.implementer, ownerGithubUpdateFixture.decision())).toThrow('Forbidden');
   ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body += '\nChanged MAIN requirements.\n';
   expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('requirements changed');

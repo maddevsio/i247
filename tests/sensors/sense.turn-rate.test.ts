@@ -1,3 +1,4 @@
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:12,createdAt
     vi.stubEnv('PATH', directory);
     vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
     const config = configuration();
+    config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
     config.scheduling = { command: [process.execPath, cli, 'prefix'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
     const report = await sense(config, 'example', 'coordinator-turn-rate');
     expect(report.sensors[0].data).toMatchObject({ turnsPerHour: 6, source: 'coordinator', window: 'lifetime', runCount: 12 });
@@ -45,6 +47,7 @@ console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:${runCount},
     vi.stubEnv('PATH', pathBin);
     vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
     const config = configuration();
+    config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
     config.scheduling = { command: ['t3'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
     const read = async () => (await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data;
     expect(await read()).toMatchObject({ turnsPerHour: 12, window: 'lifetime' });
