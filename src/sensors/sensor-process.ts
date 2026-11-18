@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import type { FactoryConfig } from '../config/config.js';
 import { defaultSensorTimeoutMs } from '../config/sensor-config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { selectedConfigSource } from '../config/config-source.js';
 
 type AcquisitionFailure = { status: 'pending/slow' | 'unavailable'; reason: string };
 type WorkerOutput = { data: unknown } | { failure: AcquisitionFailure } | { error: 'refused' | 'evaluation' };
@@ -15,12 +16,15 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
   const module = new URL('./sense.js', import.meta.url);
   const accounting = new URL('../github/github-accounting.js', import.meta.url);
   const refusal = new URL('../model/verb-refusal.js', import.meta.url);
+  const configSource = new URL('../config/config-source.js', import.meta.url);
   const script = `import { withGithubCommand } from ${JSON.stringify(accounting.href)};
     import { VerbRefusal } from ${JSON.stringify(refusal.href)};
     import { sense } from ${JSON.stringify(module.href)};
+    import { setConfigSource } from ${JSON.stringify(configSource.href)};
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
-    const { config, project, sensor, rawShared } = JSON.parse(input);
+    const { config, source, project, sensor, rawShared } = JSON.parse(input);
+    if (source) setConfigSource(config, source);
     await withGithubCommand(async () => {
       try {
         const { data, status, reason } = (await sense(config, project, sensor, undefined, rawShared ? { shared: true, inline: true } : { inline: true })).sensors[0];
@@ -45,6 +49,6 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
         else resolve(output.data);
       } catch (error) { reject(error); }
     });
-    child.stdin!.end(JSON.stringify({ config, project, sensor, rawShared }));
+    child.stdin!.end(JSON.stringify({ config, source: selectedConfigSource(config, 'invocation'), project, sensor, rawShared }));
   });
 }

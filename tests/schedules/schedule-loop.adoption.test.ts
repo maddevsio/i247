@@ -119,7 +119,10 @@ it('watches the original CLI selector and closes its watches and lease after a r
   const s = installation();
   const selector = alternateSelector(s.temp.path);
   replace(selector, stringify(s.config));
-  expect(selectedConfigSource(loadConfig(selector))).toBe(s.file);
+  const selected = loadConfig(selector);
+  expect(selectedConfigSource(selected)).toBe(s.file);
+  expect(scheduleStatus(selected).loop).toMatchObject({ command: `i247 schedule loop --project ${selected.id} --config '${selector}'` });
+  expect(scheduleStatus(structuredClone(selected)).loop).toMatchObject({ command: `i247 schedule loop --project ${selected.id}` });
   const watchers = vi.mocked(watch);
   watchers.mockClear();
   const closed: Promise<unknown>[] = [];

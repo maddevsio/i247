@@ -70,7 +70,7 @@ export function workflowGuidance(context: StartupInputs) {
   const { entry, threadTitles } = executionInstructions(context);
   const nextCommand = startupNextCommand(context);
   return {
-    scheduling: schedulingGuidance(context),
+    ...schedulingGuidance(context),
     handover: `Replacement: outgoing agent runs i247 handover record. Successor reads briefing, then i247 handover read. Use ${selector} --role ${roleId} --session <actual-T3-thread-id>; record --text <summary> with key facts, decisions in flight, observations, open questions and next triggers. Records are context, not authority.`,
     threadTitles,
     inputModes: 'Reads: i247 task-status --issue N. Writes: i247 <verb> --role <role> --session <actual-thread> --input request.json (or --input - for stdin). Prefer front matter + Markdown (--input request.md) for long text, JSON for short requests. Front matter holds scalar selectors (quote numeric IDs); the body maps to text, or summary for task-impl. JSON keys match flags; use text for inline notes/task prose, summary for results. Use i247 <verb> --schema for input/output contracts and --help for flags.',
@@ -109,10 +109,14 @@ function cleanupGuidance({ role, roleId, decision }: StartupInputs) {
 }
 
 function schedulingGuidance({ project, roleId, selector }: StartupInputs) {
-  const rows = scheduleStatus(project).schedules.filter(row => row.desired.owner === roleId || row.desired.audience.includes(roleId));
-  if (!rows.length) return `While waiting for CI, assignment or decisions, end your turn; events wake you. No schedules configured for this role; do not create independent ticks. Inspect i247 schedule status ${selector}; i247 schedule run/loop handles configured sensor work only.`;
+  const status = scheduleStatus(project);
+  const settings = project.sensors?.['schedule-health'];
+  const scheduleLoopHint = settings?.enabled && (!settings.audience.length || settings.audience.includes(roleId)) ? status.loop.hint : undefined;
+  const rows = status.schedules.filter(row => row.desired.owner === roleId || row.desired.audience.includes(roleId));
+  const introduction = 'While waiting for CI, assignment or decisions, end your turn; events wake you.';
+  if (!rows.length) return { scheduleLoopHint, scheduling: `${introduction} No schedules configured for this role; do not create independent ticks. Inspect i247 schedule status ${selector}; i247 schedule run/loop handles configured sensor work only.` };
   const configured = rows.map(row => `${row.id} [${row.desired.backend}]: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; timing ${JSON.stringify(row.desired.timing)}; desired enabled=${row.desired.enabled}; expected ${row.expected}; observed ${row.status}: ${row.reason}. Contents: ${JSON.stringify(row.desired.contents)}${row.procedure.modelInput ? `; model input: ${row.procedure.modelInput}` : ''}. ${row.procedure.steps.join(' ')}`).join(' ');
-  return `While waiting for CI, assignment or decisions, end your turn; events wake you. A desired declaration is not an installed timer. Use i247 schedule run/loop for configured sensor work; T3 model prompts use their host backend. Configured schedules: ${configured} Inspect i247 schedule status ${selector} for actual receipts and per-backend reconciliation. Preserve STOP and pending obligations; create/update/bind only after actual host readback.`;
+  return { scheduleLoopHint, scheduling: `${introduction} A desired declaration is not an installed timer. Use i247 schedule run/loop for configured sensor work; T3 model prompts use their host backend. Configured schedules: ${configured} Inspect i247 schedule status ${selector} for actual receipts and per-backend reconciliation. Preserve STOP and pending obligations; create/update/bind only after actual host readback.` };
 }
 
 function configuredScheduleControl({ project, roleId }: StartupInputs, control: ReturnType<typeof resolveSupervisorGuidance>['control']) {

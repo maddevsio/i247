@@ -9,6 +9,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { completedOnce, scheduleInventory } from './schedule-inventory.js';
 import { scheduleHealth } from './schedule-health.js';
+import { runnerPassSource, schedulerReadiness } from './schedule-ownership.js';
 import type { ScheduleDeclaration } from '../config/schedule-config.js';
 import { processInstance } from '../platform/process-instance.js';
 
@@ -61,7 +62,8 @@ export function scheduleStatus(config: FactoryConfig, now = Date.now()) {
   const inventory = scheduleInventory(config, config.scheduling?.schedules ?? {}, {
     core: current, bindings, observations: Object.values(core?.schedules ?? {}).map(observeProcess), availability,
   });
-  return { ...scheduleHealth(inventory, now), desiredRevision: inventory.revision,
+  const enabled = !core?.stop?.active && inventory.schedules.some(row => row.desired.backend === 'i247' && row.desired.enabled && row.expected !== 'completed');
+  return { ...scheduleHealth(inventory, now), desiredRevision: inventory.revision, loop: schedulerReadiness(config, core, enabled),
     hint: 'Only actual backend readbacks establish scheduler state. No timer or process was created, enabled, restarted or cancelled.' };
 }
 
@@ -108,7 +110,7 @@ export function recordRunnerObservation(config: FactoryConfig, id: string, setti
     const receipt: ScheduleObservation = {
       installationId: state.installation.id, scheduleId: id, backend: 'i247', schedulerId: String(process.pid),
       processInstance: actual.identity,
-      observedAt: new Date(execution.now).toISOString(), source: 'Actual foreground i247 schedule pass', availability: 'observed',
+      observedAt: new Date(execution.now).toISOString(), source: runnerPassSource, availability: 'observed',
       enabled: execution.enabled, nextRunAt: execution.nextRunAt, ownerSession: resolveBinding(config, settings.owner).threadId ?? null,
       recipients: Object.fromEntries(settings.audience.flatMap(role => {
         const thread = role === 'owner' ? 'owner' : resolveBinding(config, role).threadId;
