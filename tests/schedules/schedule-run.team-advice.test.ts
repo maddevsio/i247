@@ -85,7 +85,7 @@ it('reuses one real bulk board/capacity acquisition across audiences and declara
     expect(enabled.messages).toHaveLength(4);
     expect(enabled.messages.every(message => message.message.includes('Team: productive=0 waiting=0 unknown=0'))).toBe(true);
     expect(enabled.messages.every(message => message.message.split('Team:').length === 2)).toBe(true);
-    expect(enabled.messages.filter(message => message.message.includes('Check dependencies, capacity and resource ownership for #1, #2'))).toHaveLength(1);
+    expect(enabled.messages.filter(message => message.message.includes('Check dependencies, capacity and resource ownership for #1, #2'))).toHaveLength(2);
     expect(enabled.messages.every(message => !message.message.includes('Assign #'))).toBe(true);
     expect(send).not.toHaveBeenCalled();
   } finally { s.close(); }
@@ -104,7 +104,7 @@ it('uses current canonical blocked slices only for named work, and re-enables ad
   const advised = () => send.mock.calls.flatMap(([message]) => message.digest?.teamAdvice?.advice ?? []).flatMap(advice => advice.issues);
   try {
     await pass(0);
-    expect(advised()).toEqual([2]);
+    expect(advised()).toEqual([2, 2]);
     send.mockClear();
     parent.progress!.slices.push({ issue: 2, phase: 'blocked', reason: 'Shared resource A held', next: 'Release resource A', trigger: 'Resource A release' });
     parent.progress!.at = new Date(throttleNow + 10000).toISOString();
@@ -112,16 +112,16 @@ it('uses current canonical blocked slices only for named work, and re-enables ad
     expect((await pass(10000)).messages).toEqual([]);
     boardState.issues.push(issue(3));
     await pass(20000);
-    expect(advised()).toEqual([3]);
+    expect(advised()).toEqual([3, 3]);
     send.mockClear();
     parent.execution.resources = ['resource-B'];
     boardState.issues[2] = issue(10, parent);
     await pass(30000);
-    expect(advised()).toEqual([1, 2, 3]);
+    expect(advised()).toEqual([1, 2, 3, 1, 2, 3]);
   } finally { s.close(); }
 });
 
-it('escalates a supplied verified opportunity once on the next observation, never the second declaration in the same pass', async () => {
+it('escalates a verified opportunity independently per declaration and retries only the failed receipt', async () => {
   const s = setup();
   s.enable();
   s.config.capacity.throttle = throttlePolicy();
@@ -143,7 +143,7 @@ it('escalates a supplied verified opportunity once on the next observation, neve
   const pass = (offset: number) => runSchedules(s.config, s.config.id, false, { driver: { send }, now: () => throttleNow + offset });
   try {
     const first = await pass(0);
-    expect(first.messages.filter(message => message.message.includes('Assign #1'))).toHaveLength(1);
+    expect(first.messages.filter(message => message.message.includes('Assign #1'))).toHaveLength(2);
     expect(first.messages.every(message => !message.message.includes('Still verified'))).toBe(true);
     send.mockRejectedValueOnce(new Error('Controlled uncertain escalation delivery'));
     await expect(pass(10000)).rejects.toThrow('outcome unknown');
