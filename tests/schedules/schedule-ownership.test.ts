@@ -15,7 +15,8 @@ it('reuses a verified installation/backend survivor without another lease or sta
   if (owner.kind !== 'owned') throw new Error('Expected first owner');
   const path = join(s.config.root, '.state/schedule.lock/owner.json');
   const before = readFileSync(path, 'utf8'), core = s.store.read();
-  expect(schedulerOwnership(s.config, true)).toEqual({ kind: 'reused', pid: process.pid });
+  expect(schedulerOwnership(s.config, true)).toEqual({ kind: 'reused', pid: process.pid,
+    instance: JSON.parse(before).instance, installation: core!.installation.id, backend: 'i247' });
   expect(() => schedulerOwnership(s.config)).toThrow('already active');
   expect(readFileSync(path, 'utf8')).toBe(before);
   expect(s.store.read()).toEqual(core);

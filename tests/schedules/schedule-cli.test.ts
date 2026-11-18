@@ -47,10 +47,21 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
     expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), undefined, false);
     await runCli(['schedule', 'loop', '--config', path, '--project', 'example', '--tick-seconds', '2', '--dry-run'], vi.fn());
     expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), 2, true);
-    loop.mockResolvedValue({ status: 'reused', pid: 112233 });
+    const result = { status: 'reused' as const, pid: 112233,
+      processIdentity: { instance: 'boot:42', installation: 'installation', backend: 'i247' as const, verified: true as const },
+      configuration: { recordedLoopAcceptedRevision: 'A' as string | null, desiredRevision: 'B', acceptanceBinding: 'unbound' as const,
+        adoption: 'pending' as 'pending' | 'unknown', consumption: 'unknown' as const } };
+    loop.mockResolvedValue(result);
     const reused = vi.fn();
     await runCli(['schedule', 'loop', '--config', path, '--project', 'example'], reused);
-    expect(reused).toHaveBeenCalledWith('Reusing verified i247 scheduler PID 112233; no second loop started\n');
+    expect(reused).toHaveBeenLastCalledWith('Reusing verified i247 scheduler PID 112233; instance boot:42; installation installation; backend i247; no second loop started\n'
+      + 'recorded loop acceptance (unbound): A\ndesired revision: B\nadoption: pending; configuration consumption by this process: unknown\n');
+    result.configuration.recordedLoopAcceptedRevision = null; result.configuration.adoption = 'unknown';
+    await runCli(['schedule', 'loop', '--config', path, '--project', 'example'], reused);
+    expect(reused.mock.calls.at(-1)![0]).toContain('recorded loop acceptance (unbound): unknown');
+    expect(reused.mock.calls.at(-1)![0]).toContain('adoption: unknown');
+    await runCli(['schedule', 'loop', '--config', path, '--project', 'example', '--format', 'json'], reused);
+    expect(JSON.parse(reused.mock.calls.at(-1)![0])).toEqual(result);
 
     for (const args of [['schedule'], ['schedule', 'bad', '--config', path, '--project', 'example'], ['schedule', 'run', '--config', path]]) {
       await expect(runScheduleCli(cliInput(args, vi.fn()))).rejects.toThrow('requires config and project');

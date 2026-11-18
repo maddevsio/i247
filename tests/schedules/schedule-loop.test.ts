@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { writeFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import * as sensing from '../../src/sensors/sense.js';
@@ -18,7 +19,9 @@ it('runs immediately and on the default tick, retaining exclusion until SIGINT w
   try {
     await vi.advanceTimersByTimeAsync(0);
     expect(report).toHaveBeenCalledTimes(1);
-    await expect(loopSchedules(config, 'example', report)).resolves.toEqual({ status: 'reused', pid: process.pid });
+    await expect(loopSchedules(config, 'example', report)).resolves.toEqual({ status: 'reused', pid: process.pid,
+      processIdentity: { instance: expect.any(String), installation: config.root, backend: 'i247', verified: true },
+      configuration: { recordedLoopAcceptedRevision: null, desiredRevision: desiredRevision(config), acceptanceBinding: 'unbound', adoption: 'unknown', consumption: 'unknown' } });
     await expect(runSchedules(config, 'example')).rejects.toThrow('Schedule overlap');
     await vi.advanceTimersByTimeAsync(59999);
     expect(report).toHaveBeenCalledTimes(1);

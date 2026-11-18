@@ -39,13 +39,17 @@ it('reuses an old-revision survivor after a profile-only edit without accepting 
     const accepted = desiredRevision(s.config), before = s.store.read();
     expect(before!.configuration.accepted['schedule-loop']).toBe(accepted);
     expect(Object.values(before!.schedules!)).toHaveLength(4);
+    expect(await loopSchedules(s.config, 'consumer', vi.fn())).toMatchObject({ configuration: {
+      recordedLoopAcceptedRevision: accepted, desiredRevision: accepted, acceptanceBinding: 'unbound', adoption: 'unknown', consumption: 'unknown' } });
     const requested = structuredClone(s.config);
     requested.profiles[requested.roles.implementer.profile].model = 'gpt-6.2-sol';
     expect(requested.scheduling).toEqual(s.config.scheduling);
     expect(desiredRevision(requested)).not.toBe(accepted);
     const ownerPath = s.config.root + '/.state/schedule.lock/owner.json';
     const owner = readFileSync(ownerPath, 'utf8'), timers = vi.getTimerCount(), duplicateReport = vi.fn();
-    expect(await loopSchedules(requested, 'consumer', duplicateReport)).toEqual({ status: 'reused', pid: process.pid });
+    expect(await loopSchedules(requested, 'consumer', duplicateReport)).toEqual({ status: 'reused', pid: process.pid,
+      processIdentity: { instance: JSON.parse(owner).instance, installation: before!.installation.id, backend: 'i247', verified: true },
+      configuration: { recordedLoopAcceptedRevision: accepted, desiredRevision: desiredRevision(requested), acceptanceBinding: 'unbound', adoption: 'pending', consumption: 'unknown' } });
     expect(duplicateReport).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(timers);
     expect(readFileSync(ownerPath, 'utf8')).toBe(owner);

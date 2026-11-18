@@ -13,7 +13,7 @@ const ownerSchema = z.strictObject({ installation: z.string(), root: z.string(),
   pid: z.number().int().positive(), instance: z.string().min(1), loop: z.boolean(), dryRun: z.boolean(), token: z.uuid() });
 type Owner = z.infer<typeof ownerSchema>;
 export type SchedulerLease = { kind: 'owned'; release: () => void };
-type Survivor = { kind: 'reused'; pid: number };
+type Survivor = { kind: 'reused'; pid: number; instance: string; installation: string; backend: 'i247' };
 
 function refuse(detail: string): never { throw new VerbRefusal(`Schedule overlap or unknown ownership: ${detail}; preserve evidence and reconcile explicitly`); }
 
@@ -68,7 +68,7 @@ function previousOwner(config: FactoryConfig, path: string, identity: Pick<Owner
       ...Object.values(core?.schedules ?? {}).filter(value => value.backend === 'i247' && value.enabled === true).map(value => Number(value.schedulerId))]);
     pids.delete(undefined);
     if (!pids.size || [...pids].some(pid => processInstance(pid!).state !== 'dead')) refuse('legacy lock has no verifiable dead owner');
-    return { pid: [...pids][0]!, pids: [...pids] as number[], alive: false, loop: false, dryRun: false };
+    return { pid: [...pids][0]!, pids: [...pids] as number[], alive: false as const, loop: false, dryRun: false };
   }
   let owner: Owner;
   try { owner = ownerSchema.parse(JSON.parse(readFileSync(path, 'utf8'))); }
@@ -81,7 +81,8 @@ function previousOwner(config: FactoryConfig, path: string, identity: Pick<Owner
 
 function reconcileOwner(config: FactoryConfig, previous: ReturnType<typeof previousOwner>, reuseLoop: boolean, dryRun: boolean): Survivor | undefined {
   if (previous.alive) {
-    if (reuseLoop && previous.loop && previous.dryRun === dryRun) return { kind: 'reused', pid: previous.pid };
+    if (reuseLoop && previous.loop && previous.dryRun === dryRun) return { kind: 'reused', pid: previous.pid,
+      instance: previous.instance, installation: previous.installation, backend: previous.backend };
     return refuse('verified scheduler already active');
   }
   if (dryRun) return refuse('dry-run cannot retire a previous scheduler');
