@@ -12,7 +12,7 @@ import { readTrackedConfig } from '../../src/config/tracked-config.js';
 
 afterEach(() => vi.restoreAllMocks());
 
-it('dry-runs tracked i247 quota digests and supervisor alerts at the configured threshold', async () => {
+it('dry-runs tracked i247 digest routes and keeps act-now opt-in at the configured threshold', async () => {
   mockSharedSensorWorker();
   // Read tracked structure only: no live operational store, network or T3 process.
   const config = operational.applyOperational(readTrackedConfig('i247.yaml'), 'i247', {
@@ -31,28 +31,28 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
   try {
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();
-    const health = (report: typeof quiet) => report.messages.filter(row => row.message.includes('i247 · schedule-health\n'));
-    const original = (report: typeof quiet) => report.messages.filter(row => !health(report).includes(row));
-    expect(quiet.messages).toHaveLength(5);
-    expect(health(quiet).map(row => row.role)).toEqual(['supervisor', 'coordinator']);
-    expect(health(quiet).every(row => row.message.includes('unknown'))).toBe(true);
-    expect(original(quiet).map(row => row.role)).toEqual(['supervisor', 'coordinator', 'owner']);
-    expect(original(quiet).slice(0, 2).every(row => row.message.includes('automation] i247 · quotas'))).toBe(true);
-    expect(original(quiet).slice(0, 2).every(row => !row.message.includes('Thread '))).toBe(true);
-    expect(original(quiet).every(row => !row.message.includes('Controlled standalone observation; context unknown'))).toBe(true);
-    expect(original(quiet)[2].message).not.toContain('thread-observation:');
-    expect(original(quiet)[2].message).toContain('i247 · owner-digest');
-    expect(original(quiet)[2].message).toContain('board: open tasks=7');
-    expect(original(quiet).slice(0, 2).every(row => !row.message.includes('board:'))).toBe(true);
+    expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'supervisor', 'owner']);
+    const [health, quotas, ownerDigest] = quiet.messages.map(row => row.message);
+    expect(health).toContain('i247 · schedule-health\n');
+    expect(health).toContain('unknown');
+    expect(quotas).toContain('automation] i247 · quotas');
+    expect(quotas).not.toContain('Thread ');
+    expect(quotas).not.toContain('Controlled standalone observation; context unknown');
+    expect(quotas).not.toContain('board:');
+    expect(ownerDigest).not.toContain('thread-observation:');
+    expect(ownerDigest).toContain('i247 · owner-digest');
+    expect(ownerDigest).toContain('board: open tasks=7');
     matches = 31;
-    const crossed = await pass();
-    expect(crossed.messages).toHaveLength(7);
-    expect(health(crossed).map(row => row.role)).toEqual(['supervisor', 'coordinator']);
-    expect(original(crossed)).toHaveLength(5);
-    expect(original(crossed)[3]).toMatchObject({ role: 'supervisor', threadId: config.supervisor!.threadId, status: 'dry-run' });
-    expect(original(crossed)[3].message).toContain('i247 · act-now');
-    expect(original(crossed)[3].message).toContain('act-now=yes');
-    expect(original(crossed)[4]).toMatchObject({ role: 'owner', threadId: 'owner', status: 'dry-run' });
+    const alerts = (report: typeof quiet) => report.messages.filter(row => row.message.includes('i247 · act-now'));
+    expect(alerts(await pass())).toEqual([]);
+    config.scheduling!.schedules['act-now'].enabled = true;
+    matches = 30;
+    expect(alerts(await pass())).toEqual([]);
+    matches = 31;
+    expect(alerts(await pass())).toMatchObject([
+      { role: 'supervisor', threadId: config.supervisor!.threadId, status: 'dry-run', message: expect.stringContaining('act-now=yes') },
+      { role: 'owner', threadId: 'owner', status: 'dry-run' },
+    ]);
     expect(config.notifications!.channels['owner-telegram']).toMatchObject({ tokenFile: '~/.config/i247/telegram.token', chatIdFile: '~/.config/i247/telegram.chat' });
     expect(send).not.toHaveBeenCalled();
     expect(existsSync(directory.path + '/.state/schedule.json')).toBe(false);
