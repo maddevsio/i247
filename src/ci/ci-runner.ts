@@ -1,5 +1,5 @@
-import { appendFileSync, readFileSync, mkdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, existsSync, readFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { checkBrief, checkMarkdown, parseCheckResult } from '../quality/check-result.ts';
 import type { CheckResult } from '../quality/check-result.ts';
@@ -11,13 +11,6 @@ import { verifyCandidate } from './ci-identity.ts';
 export function runCiPhase(phase: string, env = process.env, script = () => JSON.parse(readFileSync('package.json', 'utf8')).scripts.check as string): boolean {
   const directory = env.RUNNER_TEMP!;
   mkdirSync(directory, { recursive: true });
-  if (phase === 'health-summary') {
-    const output = readFileSync(join(directory, 'health.log'), 'utf8');
-    appendFileSync(env.GITHUB_STEP_SUMMARY!, ['\n## Source health and complexity (report only)', '',
-      'Health and the dead-code gate share the repository scope and .jscpd.json; the detailed complexity ranking scans src. See docs/code-quality.md.', '',
-      '<details><summary>jscpd report</summary>', '', markdownCodeBlock(output), '</details>', ''].join('\n'));
-    return true;
-  }
   const reportPath = join(directory, 'ci-result.json');
   const base: CheckResult = { version: 1, sha: env.EXPECTED_MERGE || env.GITHUB_SHA!, run: env.GITHUB_RUN_ID!, attempt: env.GITHUB_RUN_ATTEMPT!,
     expected_stages: expectedStages(script(), env), ref: env.GITHUB_REF_NAME!, pr: '', stages: [],
@@ -29,32 +22,88 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   const persist = (value: CheckResult) => persistCheck(reportPath, value);
   if (phase === 'identity') return verifyCiIdentity(result, env, persist);
   if (plannedSkip(result, phase)) return true;
-  if (phase === 'summary') {
-    const workflow = [...readFileSync('.github/workflows/check.yml', 'utf8').matchAll(/\bmake ci-check PHASE=([a-z-]+)/g)]
-      .map(match => match[1]).filter(name => !['summary', 'health-summary'].includes(name));
-    const expected = ['identity', 'plan', 'install', ...gateCommands(script()), 'smoke', 'launcher', 'conformance'];
-    if (JSON.stringify(workflow) !== JSON.stringify(expected)) throw new Error('Workflow gate stages do not match CI summary stages');
-    result.expected_stages = expected;
-    for (const name of result.expected_stages) {
-      if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
-    }
-    result.stages.sort((a, b) => result.expected_stages.indexOf(a.name) - result.expected_stages.indexOf(b.name));
-    if (result.stages.some(stage => !result.expected_stages.includes(stage.name))) throw new Error('Unexpected CI summary stage');
-    collectMetrics(result, directory);
+  if (phase === 'health-summary') return summarizeHealth(result, env);
+  if (phase === 'smoke') {
+    const stage = smokeEvidence(result, directory);
+    result.stages.push(stage);
     persist(result);
-    appendFileSync(env.GITHUB_STEP_SUMMARY!, ciSummary(result, env));
-    return true;
+    return stage.status === 'passed';
   }
+  if (phase === 'summary') return summarizeCheck(result, script(), env, persist);
   const commands = phaseCommands(phase, script(), directory, result.expected_stages.includes('conformance'))
     .filter(command => !plannedSkip(result, command.name));
-  return executeStages(result, commands, persist, (command, args) => {
-    const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024,
-      env: { ...env, TEST_PROGRESS_SUMMARY: env.GITHUB_STEP_SUMMARY, GITHUB_STEP_SUMMARY: '' } });
-    const output = `${observed.stdout ?? ''}${observed.stderr ?? ''}`;
-    process.stdout.write(output);
-    appendFileSync(join(directory, 'check.log'), output);
-    return observed;
-  });
+  return executeStages(result, commands, persist, (command, args) => observeCommand(command, args, env));
+}
+
+function summarizeCheck(result: CheckResult, script: string, env: NodeJS.ProcessEnv, persist: (value: CheckResult) => void) {
+  const workflow = [...readFileSync('.github/workflows/check.yml', 'utf8').matchAll(/\bmake ci-check PHASE=([a-z-]+)/g)]
+    .map(match => match[1]).filter(name => !['summary', 'health-summary'].includes(name));
+  const expected = ['identity', 'plan', 'install', ...gateCommands(script), 'smoke', 'launcher', 'conformance'];
+  if (JSON.stringify(workflow) !== JSON.stringify(expected)) throw new Error('Workflow gate stages do not match CI summary stages');
+  result.expected_stages = expected;
+  for (const name of result.expected_stages) {
+    if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
+  }
+  result.stages.sort((a, b) => expected.indexOf(a.name) - expected.indexOf(b.name));
+  if (result.stages.some(stage => !expected.includes(stage.name))) throw new Error('Unexpected CI summary stage');
+  collectMetrics(result, env.RUNNER_TEMP!);
+  persist(result);
+  appendFileSync(env.GITHUB_STEP_SUMMARY!, ciSummary(result, env));
+  return true;
+}
+
+function smokeEvidence(result: CheckResult, directory: string): CheckResult['stages'][number] {
+  const failed = { name: 'smoke', status: 'failed', duration_ms: null,
+    diagnostic: 'Passing built CLI smoke evidence missing from the current full test suite', metrics: {} } as const;
+  if (!result.stages.some(stage => stage.name === 'tests' && stage.status === 'passed')) return failed;
+  try {
+    const report = JSON.parse(readFileSync(join(directory, 'tests.json'), 'utf8'));
+    const suite = report.testResults.find((test: { name: string }) => test.name === resolve('tests/main.black-box-smoke.test.ts'));
+    const assertions = suite?.assertionResults;
+    if (assertions?.length && assertions.every((test: { status: string }) => test.status === 'passed')) {
+      return { ...failed, status: 'passed', diagnostic: 'Executed in the full test suite', metrics: { source: 'full test suite', tests: assertions.length } };
+    }
+  } catch { /* Missing or malformed test reports cannot certify the smoke. */ }
+  return failed;
+}
+
+function healthDirectory(env: NodeJS.ProcessEnv) {
+  return join(env.RUNNER_TEMP!, `i247-health-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}`);
+}
+
+function observeCommand(command: string, args: string[], env: NodeJS.ProcessEnv) {
+  if (args[0] === 'test') rmSync(join(env.RUNNER_TEMP!, 'tests.json'), { force: true });
+  const health = command === 'npm' && args[0] === 'run' && ['healthgate', 'health'].includes(args[1]);
+  const directory = healthDirectory(env);
+  const log = join(directory, 'health.log');
+  const commandEnv: NodeJS.ProcessEnv = { ...env, TEST_PROGRESS_SUMMARY: env.GITHUB_STEP_SUMMARY, GITHUB_STEP_SUMMARY: '' };
+  if (health) {
+    mkdirSync(directory, { recursive: true });
+    // An empty log records that the command was reached even if it is interrupted.
+    writeFileSync(log, '');
+    commandEnv.I247_HEALTH_DIRECTORY = directory;
+  }
+  const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024, env: commandEnv });
+  const output = `${observed.stdout ?? ''}${observed.stderr ?? ''}`;
+  process.stdout.write(output);
+  appendFileSync(join(env.RUNNER_TEMP!, 'check.log'), output);
+  if (health) writeFileSync(log, output);
+  return observed;
+}
+
+function summarizeHealth(result: CheckResult, env: NodeJS.ProcessEnv): boolean {
+  const log = join(healthDirectory(env), 'health.log');
+  let passed = true;
+  if (!existsSync(log)) {
+    if (!result.stages.some(stage => stage.name === 'install' && stage.status === 'passed') || plannedSkip(result, 'healthgate')) return true;
+    const observed = observeCommand('npm', ['run', 'health'], env);
+    passed = observed.status === 0 && !observed.error;
+  }
+  const output = readFileSync(log, 'utf8');
+  if (output.trim()) appendFileSync(env.GITHUB_STEP_SUMMARY!, ['\n## Source health and complexity (report only)', '',
+    'Health and the dead-code gate share the repository scope and .jscpd.json; the detailed complexity ranking scans src. See docs/code-quality.md.', '',
+    '<details><summary>jscpd report</summary>', '', markdownCodeBlock(output), '</details>', ''].join('\n'));
+  return passed;
 }
 
 function expectedStages(script: string, env: NodeJS.ProcessEnv): string[] {
@@ -88,12 +137,11 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
 
 function phaseCommands(phase: string, script: string, directory: string, conformance: boolean) {
   const gates = gateCommands(script);
-  if (!['install', 'gates', 'smoke', 'launcher', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
+  if (!['install', 'gates', 'launcher', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
   if (phase === 'launcher') return [{ name: phase, command: process.execPath, args: ['tests/fixtures/launcher/package-smoke.mjs'] }];
-  if (phase === 'smoke') return [{ name: phase, command: 'npm', args: ['exec', '--', 'vitest', 'run', 'tests/main.black-box-smoke.test.ts', '--coverage=false'] }];
   if (phase === 'conformance') return [{ name: phase, command: 'npm', args: ['run', 'conformance'] }];
   if (phase === 'gates' || phase === gates[0]) {
-    for (const path of ['coverage/coverage-summary.json', join(directory, 'tests.json'), 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
+    for (const path of ['coverage/coverage-summary.json', 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
   }
   return phase === 'install' ? [{ name: 'install', command: 'npm', args: ['ci'] }] : gates.filter(name => phase === 'gates' || name === phase).map(name => ({
     name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=./src/test-progress/reporter.ts', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],

@@ -85,8 +85,8 @@ it('refuses waiting for unrelated commands and advertises the worker chain and c
     const source = startupContext(configuration(), role, 'example');
     for (const output of [source, renderBriefing(source)]) {
       expect(output).toContain('--wait');
-      if (role === 'implementer') expect(output).toContain('On CI success publish task-impl immediately');
-      else expect(output).not.toContain('On CI success publish task-impl immediately');
+      if (role === 'implementer') expect(output).toContain('dispatch once if suggested, then yield while CI is pending');
+      else expect(output).not.toContain('dispatch once if suggested, then yield while CI is pending');
       if (role === 'coordinator') {
         expect(output).toContain('Act on actionable events using only your permitted assignment and workflow commands');
         expect(output).toContain('Yield only when nothing is actionable');

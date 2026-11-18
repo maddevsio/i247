@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
 it('excludes import-only duplicates while the unchanged dead-code gate rejects unused imports, declarations and exports', () => {
@@ -58,9 +58,10 @@ it('keeps health dead code aligned with the gate for live code, findings and emp
     writeFileSync(join(directory, 'health-main.ts'), "export const entryValue = 1;\n");
     writeFileSync(join(directory, 'probe.test.ts'), "import { entryValue } from './health-main.js';\nconsole.log(entryValue);\n");
     expect(scan().status).toBe(0);
-    const [, ...healthArgs] = scripts.health.split(' && ')[0].split(' ');
+    const scanner = scripts.health.split(' && ')[0];
     const health = () => {
-      const result = spawnSync(binary, healthArgs, { cwd: directory, encoding: 'utf8' });
+      const result = spawnSync('sh', ['-c', scanner], { cwd: directory, encoding: 'utf8',
+        env: { ...process.env, PATH: [dirname(binary), process.env.PATH].join(delimiter), I247_HEALTH_DIRECTORY: '' } });
       expect(result.status, result.stdout + result.stderr).toBe(0);
       return JSON.parse(readFileSync(join(directory, 'dist/code-quality/health/jscpd-dashboard.json'), 'utf8'));
     };
