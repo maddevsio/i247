@@ -10,6 +10,7 @@ import { sensorConfigSchema, teamAdviceSettings, type SensorConfig } from '../co
 import { evaluateTeamAdvice } from './team-advice.js';
 import type { boardSensor } from './board-summary.js';
 import type { threadObservationSensor } from './thread-observation/sensor.js';
+import { roleCapacityRestrictions } from './capacity-brief.js';
 
 import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 
@@ -102,7 +103,14 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
   teamAdviceSettings(config);
   const report = supplied ? forAudience(config, supplied.report, role, sensor)
     : await observeSense(config, project, sensor, role, Boolean(cycle && 'shared' in cycle));
-  return augmentSenseReport(config, report, supplied?.snapshots ?? senseSnapshots(config, report, undefined, Date.parse(report.observedAt)), role);
+  const snapshots = supplied?.snapshots ?? senseSnapshots(config, report, undefined, Date.parse(report.observedAt));
+  const result = augmentSenseReport(config, report, snapshots, role);
+  const { capacity } = snapshots;
+  if (cycle || !capacity || (!capacity.products.length && !capacity.reason)) return result;
+  const capacityRestrictions = roleCapacityRestrictions(config, capacity);
+  const data = builtinSensors.capacity.schema.parse({ ...capacity, capacityRestrictions });
+  const sensors = result.sensors.map(sensor => sensor.id === 'capacity' ? { ...sensor, data } : sensor);
+  return { ...result, sensors };
 }
 
 export { renderSense } from './sense-render.js';
