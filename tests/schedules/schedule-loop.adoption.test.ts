@@ -9,6 +9,7 @@ import { registerBinding } from '../../src/config/state/bindings.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { scheduleStatus } from '../../src/schedules/schedule-observations.js';
+import * as sensing from '../../src/sensors/sense.js';
 import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
 
 function replace(path: string, data: string) {
@@ -79,4 +80,48 @@ it('adopts atomic YAML and overlay replacements under one lease and keeps the la
     expect(reading.observations[0].acceptedRevision).toBe(reading.expectedRevision);
     expect(readFileSync(owner, 'utf8')).toBe(token);
   } finally { process.emit('SIGTERM'); await running; }
+});
+
+it('keeps an in-flight pass on its snapshot when YAML is replaced during acquisition', async () => {
+  const s = installation();
+  const startup = loadConfig(s.file);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  let begin!: () => void;
+  let resume!: () => void;
+  const acquired = new Promise<void>(resolve => { begin = resolve; });
+  const paused = new Promise<void>(resolve => { resume = resolve; });
+  const read = sensing.sense;
+  const observe = vi.spyOn(sensing, 'sense').mockImplementationOnce(async (...args) => {
+    begin();
+    await paused;
+    return read(...args);
+  });
+  const passes: unknown[] = [];
+  const running = loopSchedules(startup, 'consumer', result => {
+    const state = s.store.read()!;
+    passes.push({ revision: state.configuration.accepted['schedule-loop'], messages: result.messages,
+      timing: Object.values(state.schedules!)[0].timing });
+    if (passes.length === 2) process.emit('SIGTERM');
+  }, 120, false, s.file);
+  try {
+    await acquired;
+    s.config.scheduling!.schedules.readings.timing = { kind: 'interval', intervalSeconds: 2 };
+    replace(s.file, stringify(s.config));
+    const wanted = desiredRevision(loadConfig(s.file));
+    expect(s.store.read()!.configuration.accepted['schedule-loop']).toBeUndefined();
+    clock.mockReturnValue(now + 2000);
+    resume();
+    await running;
+    expect(passes).toEqual([
+      { revision: desiredRevision(startup), messages: [], timing: { kind: 'interval', intervalSeconds: 1 } },
+      { revision: wanted, messages: [], timing: { kind: 'interval', intervalSeconds: 2 } },
+    ]);
+  } finally {
+    resume();
+    process.emit('SIGTERM');
+    await running;
+    observe.mockRestore();
+    clock.mockRestore();
+  }
 });
