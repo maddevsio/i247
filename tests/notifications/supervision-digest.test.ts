@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { hostLoadSensor } from '../../src/sensors/host-load.js';
 import { scheduleHealth } from '../../src/schedules/schedule-health.js';
 import { supervisionLead } from '../../src/notifications/supervision-digest.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
@@ -123,4 +124,22 @@ it('checks stale cached evidence and explicitly unavailable health instead of in
     revision: null, schedules: [] }, 0);
   report.sensors = [{ ...report.sensors[0], id: 'schedule-health', data: health, actNow: false }];
   expect(supervisionLead(report, 'en', 'UTC', context)).toMatch(/verify the observations[\s\S]*available=false/);
+});
+
+
+it('checks unreadable host load evidence while keeping known below-threshold load observational', () => {
+  const report = digestFixture().digest!, template = report.sensors[0];
+  const data = hostLoadSensor.schema.parse({ load5: null, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
+  report.sensors = [{ ...template, id: 'host-load', data, actNow: false, thresholds: [] }];
+  const before = structuredClone(report);
+  const unknown = compactDigest(report, true, 'en', 'UTC', context);
+  expect(unknown).toContain('verify the observations with crd before deciding');
+  expect(unknown).toContain('load5=unknown; cpuPercent=unknown');
+  expect(unknown).not.toContain('no intervention required');
+  expect(report).toEqual(before);
+  data.load5 = 5.5;
+  const known = supervisionLead(report, 'en', 'UTC', context);
+  expect(known).toContain('no intervention required by the received signals');
+  expect(known).toContain('load5=5.5; cpuPercent=unknown');
+  expect(known).not.toContain('verify the observations');
 });

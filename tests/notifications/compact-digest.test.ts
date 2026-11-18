@@ -5,7 +5,7 @@ import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import { evaluateTeamAdvice } from '../../src/sensors/team-advice.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
-it('summarizes availability and budget actions without raw counters or resets', () => {
+it('summarizes availability, threshold facts and budget policy without raw counters or resets', () => {
   const report = digestFixture().digest!;
   const capacity = report.sensors[0];
   const data = capacity.data as CapacitySnapshot;
@@ -16,7 +16,8 @@ it('summarizes availability and budget actions without raw counters or resets', 
   expect(compactDigest(report)).not.toMatch(/4000|5000|45%|reset/);
   expect(compactDigest(report)).not.toContain(' · ');
   capacity.actNow = true;
-  expect(compactDigest(report)).toContain('Capacity: configured threshold crossed; inspect status.');
+  expect(compactDigest(report)).toContain('Capacity: configured threshold crossed.');
+  expect(compactDigest(report)).not.toContain('inspect status');
   capacity.actNow = null;
   expect(compactDigest(report)).not.toContain('act-now=unknown');
 });
@@ -30,7 +31,9 @@ it('keeps unavailable sensors and host-load summaries in their own named section
   report.sensors[0].data = { load5: 2, cpus: 4 };
   expect(compactDigest(report)).toBe('\n');
   report.sensors[0].actNow = true;
-  expect(compactDigest(report)).toContain('Host: configured threshold crossed; inspect status before intervention.');
+  report.sensors[0].thresholds = [{ path: 'load5', above: 1, value: 2 }];
+  expect(compactDigest(report)).toContain('host load 2.0 (5m) / 4 CPU; CPU: unknown (load5 above 1)');
+  expect(compactDigest(report)).not.toContain('inspect status');
 });
 
 it('keeps absent thread facts quiet and reports a configured crossing without inventing queue state', () => {

@@ -83,15 +83,16 @@ function sensorDecisions(sensor: Sensor, report: Report, display: Display) {
 
 function missingObservation(sensor: Sensor) {
   if (sensor.status !== 'observed') return true;
-  const data = sensor.data as { status?: string; freshness?: string; available?: boolean };
-  return ['unknown', 'unavailable', 'partial'].includes(data.status ?? '')
+  const data = sensor.data as { status?: string; freshness?: string; available?: boolean; load5?: number | null };
+  return (sensor.id === 'host-load' && data.load5 === null) || ['unknown', 'unavailable', 'partial'].includes(data.status ?? '')
     || ['unknown', 'stale'].includes(data.freshness ?? '') || data.available === false;
 }
 
 function observationProof(sensor: Sensor) {
-  const data = sensor.data as { status?: string; freshness?: string; available?: boolean; reason?: string } | null;
+  const data = sensor.data as { status?: string; freshness?: string; available?: boolean; reason?: string; load5?: number | null; cpuPercent?: number | null } | null;
   const facts = { status: sensor.status, source: data?.status, freshness: data?.freshness, reason: data?.reason,
-    available: data?.available, 'act-now': sensor.actNow };
+    available: data?.available, 'act-now': sensor.actNow,
+    ...(sensor.id === 'host-load' ? { load5: data?.load5, cpuPercent: data?.cpuPercent } : {}) };
   return `${sensor.id}: ${Object.entries(facts).filter(([, value]) => value !== undefined)
     .map(([key, value]) => `${key}=${value ?? 'unknown'}`).join('; ')}`;
 }

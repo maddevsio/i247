@@ -27,6 +27,7 @@ it('keeps display-only quota host and full-age drift quiet while preserving a co
   next.digest!.sensors[1].actNow = true;
   next.digest!.sensors[1].thresholds = [{ path: 'load5', above: 15, value: 16 }];
   expect(compare(next)).not.toBe(compare(first));
-  expect(compactDigest(next.digest!)).toContain('Host: configured threshold crossed; inspect status before intervention.');
+  expect(compactDigest(next.digest!)).toContain('host load 16.0 (5m) / 8 CPU; CPU: 65.0% (load5 above 15)');
+  expect(compactDigest(next.digest!, true)).toContain('bounded host-load check');
   expect(humanDigest(next, 'ru', 'UTC')).not.toContain('⚠️ Требуется действие');
 });
