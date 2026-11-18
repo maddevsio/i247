@@ -75,7 +75,7 @@ In GitHub branch protection/rulesets, require PRs and the actual `check` status 
 the default branch; verify the rule applies and the runner can execute the job.
 Merge the bootstrap PR through the repository's existing authorized process.
 
-## 3. Initialize and validate the single project
+## 3. Write and validate project configuration
 
 From the unrelated target checkout, keep its own README and generate its root config:
 
