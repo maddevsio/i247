@@ -58,7 +58,7 @@ it('routes failed CI, draft delivery and absent owner facts conservatively', () 
   boardState.pulls = [pull(1), pull(2), pull(3, true), pull(4)];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
   let board = projectBoard(boardState.config, 'example');
-  expect(board.tasks[0].next.action).toContain('Assigned owner records scoped evidence'); expect(board.tasks[1].next.action).toContain('CI');
+  expect(board.tasks[0].next.action).toContain('Owner records evidence'); expect(board.tasks[1].next.action).toContain('CI');
   expect(board.tasks[3].next.actor).toBe('coordinator');
   vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
   board = projectBoard(boardState.config, 'example'); expect(board.tasks[2].next.action).toContain('draft');

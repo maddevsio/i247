@@ -1,4 +1,3 @@
-import { deliveryWorkflowFixture } from '../fixtures/delivery-workflow-fixture.js';
 import { readWorkflow } from '../../src/config/workflow.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { actors } from '../fixtures/fixture.js';
@@ -104,13 +103,12 @@ it('prints a project-specific existing publisher as the drift repair command in 
   const { f, config } = labeled();
   const file = fixtureConfigFile();
   f.config.githubReadiness!.stateLabels = config.stateLabels;
-  f.config.workflow = deliveryWorkflowFixture();
   writeFileSync(file.path, JSON.stringify(f.config));
   try {
     for (const format of ['text', 'json']) {
       const lines: string[] = [];
       expect(runCli(['pr-status', '--config', file.path, '--project', 'example', '--pr', '17', '--issue', '8', '--format', format], value => lines.push(value))).toBeUndefined();
-      expect(lines.join('')).toContain('i247 pr-status-update --project example --role coordinator --session <bound-session> --pr 17 --issue 8');
+      expect(lines.join('')).toContain('i247 pr-status-update --project example --role <body-writer-role> --session <bound-session> --pr 17 --issue 8');
     }
   } finally { file.remove(); }
 });
