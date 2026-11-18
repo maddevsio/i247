@@ -1,3 +1,4 @@
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { startupIncoming } from '../../src/sensors/startup-friction.js';
 
@@ -38,6 +39,7 @@ it('reads the scheduling coordinator for the built-in and follows thread changes
   const { configuration } = await import('../fixtures/config-fixture.js');
   const { sense } = await import('../../src/sensors/sense.js');
   const config = configuration();
+  config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
   const { schedulingSchema } = await import('../../src/config/schedule-config.js');
   config.scheduling = schedulingSchema.parse({ command: ['/path/t3', 'prefix'], threads: { coordinator: 'first' }, schedules: {} });
   for (const thread of ['first', 'replacement']) {

@@ -20,7 +20,7 @@ function setup() {
   mkdirSync(config.root);
   config.state.directory = directory.path + '/managed';
   config.sensors = { capacity: sensorConfigSchema.parse({}), board: sensorConfigSchema.parse({}) };
-  const declaration = { backend: 'i247', owner: config.topology.coordinator, timing: { kind: 'interval', intervalSeconds: 10 },
+  const declaration = { backend: 'i247', owner: 'coordinator', timing: { kind: 'interval', intervalSeconds: 10 },
     audience: ['supervisor', 'coordinator'], contents: { kind: 'sensors', sensors: ['capacity', 'board'], condition: 'changed' } };
   config.scheduling = schedulingSchema.parse({ command: ['unused-t3'], threads: { supervisor: 'thread-s', coordinator: 'thread-c' },
     schedules: { first: declaration, second: declaration } });

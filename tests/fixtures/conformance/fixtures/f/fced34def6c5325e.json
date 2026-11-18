@@ -20,7 +20,6 @@
           "placement": "standalone"
         }
       },
-      "coordinator": "coordinator",
       "entrypoint": "coordinator"
     },
     "harnessSmoke": [

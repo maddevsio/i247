@@ -16,7 +16,7 @@ it('finishes asynchronous capacity observation before synchronous board reads', 
     'thread-observation': sensorConfigSchema.parse({ audience: ['owner'] }) };
   config.scheduling = schedulingSchema.parse({
     command: ['t3'], threads: { owner: 'owner-thread' },
-    schedules: { 'owner-digest': { backend: 'i247', owner: config.topology.coordinator,
+    schedules: { 'owner-digest': { backend: 'i247', owner: 'coordinator',
       timing: { kind: 'interval', intervalSeconds: 10 }, audience: ['owner'],
       contents: { kind: 'sensors', sensors: ['capacity', 'board', 'thread-observation'], condition: 'changed' } } },
   });

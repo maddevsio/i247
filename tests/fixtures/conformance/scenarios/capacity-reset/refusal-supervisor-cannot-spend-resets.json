@@ -24,6 +24,6 @@
   "transport": [],
   "expected": {
     "exit": 2,
-    "stderr": "refused: Only the coordinator may consume a reset"
+    "stderr": "refused: Forbidden: capacity.reset"
   }
 }

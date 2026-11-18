@@ -6,8 +6,6 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { probe } from './process.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { resolveExecutionTopology } from '../config/config-validation.js';
-import { executionTopologySchema } from '../config/execution-topology/schema.js';
 
 function repositoryFacts(root: string) {
   const raw = probe('gh', ['repo', 'view', '--json', 'nameWithOwner,defaultBranchRef,primaryLanguage'], root);
@@ -33,10 +31,12 @@ export function renderInitialConfig(root: string, projectId?: string) {
   const doc = parseDocument(readFileSync(new URL('../../examples/factory.yaml', import.meta.url), 'utf8'));
   for (const key of ['harnessSmoke', 't3', 'capacitySource']) doc.delete(key);
   const standard = doc.toJS();
-  const coordinator = resolveExecutionTopology(standard.roles, executionTopologySchema.parse(standard.topology)).coordinator;
+  const planning = standard.workflow?.entry?.roles;
+  if (planning?.length !== 1) throw new VerbRefusal('Initial configuration requires one explicit workflow entry actor');
+  const coordinator = planning[0];
   doc.set('id', id);
   const prefix: string[] = [];
-  const retained = ['ci', 'delivery', 'root', 'tasks', 'priorities', 'language', 'findingClasses', 'verification', 'githubReadiness', 'context', 'policy', 'decisions'];
+  const retained = ['ci', 'delivery', 'root', 'tasks', 'priorities', 'language', 'findingClasses', 'verification', 'githubReadiness', 'context', 'policy', 'decisions', 'workflow'];
   for (const key of Object.keys(standard)) if (!retained.includes(key) && !['version', 'id', 'profiles', 'roles', 'topology', 'state'].includes(key)) doc.deleteIn([...prefix, key]);
   doc.setIn([...prefix, 'root'], '.');
   doc.setIn([...prefix, 'context'], existsSync(join(root, 'README.md')) ? { entry: 'README.md' } : {});

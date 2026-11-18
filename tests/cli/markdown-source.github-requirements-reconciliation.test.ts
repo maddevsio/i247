@@ -16,7 +16,7 @@ it.each(['## Outcome and problem\n\nCurrent child requirements after manual refi
   const input = { projectId: 'example', issue: 12, expectedVersion: state.version, requestId: 'fresh-child-owner', action: 'assign',
     targetId: 'child-implementation', targetOwner: 'fresh-worker', targetRole: 'implementer', targetSession: ownerGithubUpdateFixture.actors.implementer.sessionId,
     targetReference: 't3-thread://v2/environment/fresh-worker', scope: ['TASK-IMPL'] };
-  expect(() => ownerGithubUpdateFixture.update(input)).toThrow('Only coordinator');
+  expect(() => ownerGithubUpdateFixture.update(input)).toThrow('Forbidden: task.assign');
   expect(() => ownerGithubUpdateFixture.update({ ...input, scope: ['FOREIGN'] }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('outside configured');
   expect(() => ownerGithubUpdateFixture.update({ ...input, expectedVersion: 0 }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Stale BODY version');
   expect(issue.body).toBe(untouched);

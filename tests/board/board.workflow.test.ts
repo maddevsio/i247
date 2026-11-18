@@ -28,6 +28,7 @@ it('displays alternative stages and actions through build, inspect and ship', as
   // Issue 4 is unstarted (no execution/result), so it keeps no evidenced stage.
   expect(board.tasks.map(task => task.stage)).toEqual(['build', 'inspect', 'ship', undefined]);
   expect(board.tasks.slice(0, 3).map(task => task.next.action)).toEqual(['Publish result', 'Obtain independent review (inspector)', 'Run guarded deliver']);
+  expect(board.tasks.map(task => task.next.actor)).toEqual(['implementer-1', 'lead', 'lead', 'lead']);
   expect(renderBoard(board)).toContain('stage: inspect');
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'pending' });
   const pending = projectBoard(boardState.config, 'example');

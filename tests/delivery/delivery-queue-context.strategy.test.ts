@@ -1,7 +1,13 @@
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import { add, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
+import { deliverQueue } from '../../src/delivery/deliver-queue.js';
+
+beforeEach(() => {
+  const role = queueState.config.roles.coordinator;
+  role.permissions = [...new Set([...role.permissions, 'delivery.execute' as const])];
+});
 
 function configure(strategy: 'serial' | 'batch', freshness?: 'merge-result' | 'head-contains-base') {
   const project = queueState.config;
@@ -24,13 +30,14 @@ it('falls back to the documented default cap when optional batch state is absent
   expect(await run()).toMatchObject({ delivered: 2 });
 }, 15000);
 
-it('explicit batch honors the retained cap', async () => {
+it('explicit batch honors the retained cap for an authorized alternative delivery role', async () => {
   const transport = batchTransport();
   const project = configure('batch', 'merge-result');
   project.githubReadiness!.delivery = project.delivery;
+  project.roles.shipper = { ...project.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
   add(1); add(2); add(3);
   await withQueueRoot(async () => {
-    expect(await run()).toMatchObject({ delivered: 3 });
+    expect(await deliverQueue(project, 'example', { role: 'shipper', sessionId: 'delivery-session' })).toMatchObject({ delivered: 3 });
     expect(transport.runs).toHaveLength(1);
   });
 }, 15000);

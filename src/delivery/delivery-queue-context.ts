@@ -13,7 +13,7 @@ const issueSchema = z.object({ number: positive, body: z.string(), html_url: z.u
 
 export function queueContext(config: FactoryConfig, projectId: string, actor: Actor, max?: number) {
   authorize(config, actor, 'github.update');
-  if (actor.role !== config.topology.coordinator) throw new VerbRefusal('deliver-queue requires the configured coordinator');
+  authorize(config, actor, 'delivery.execute');
   const project = (config.id === projectId) ? config : undefined;
   if (!project?.githubReadiness) throw new VerbRefusal('deliver-queue requires project GitHub readiness');
   const execution = deliveryExecution(project.delivery);

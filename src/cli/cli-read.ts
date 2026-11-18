@@ -94,7 +94,7 @@ function briefingContext(config: FactoryConfig, values: CliContext['values'], mo
   if (assignment && context.validation.checkout) {
     context.validation.checkout = briefingCheckout({ repository: config.githubReadiness!.repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
   }
-  if ((mode.complete || mode.section === 'board') && values.role === config.topology.coordinator && config.githubReadiness) {
+  if ((mode.complete || mode.section === 'board') && config.roles[values.role!].permissions.includes('task.assign') && config.githubReadiness) {
     context.board = advisedBoard(config, values.project!);
   }
   if (task) context.adrs = adrOwner.matchedAdrs(config, task.labels);

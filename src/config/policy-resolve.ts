@@ -66,7 +66,7 @@ export function resolvePolicies(config: FactoryConfig, consumer: Consumer, regis
 }
 
 function matchesAudience(config: FactoryConfig, role: string, scope: Scope) {
-  if (scope.audience === 'coordination') return role === config.topology.coordinator;
+  if (scope.audience === 'coordination') return config.roles[role]?.permissions.some(permission => ['task.assign', 'delivery.execute'].includes(permission)) === true;
   if (scope.audience === 'supervision') return config.roles[role]?.permissions.includes('supervision.read') === true;
   return true;
 }

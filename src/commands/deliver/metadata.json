@@ -2,7 +2,7 @@
   "name": "deliver",
   "inputs": "--project id --role id --session actual-thread-id --issue N --pr N [--format json]",
   "description": "Guarded merge and verified issue closure",
-  "permission": "github.update",
+  "permission": "delivery.execute",
   "order": 23,
   "releasedWriter": true,
   "globalOptions": true

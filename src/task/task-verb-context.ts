@@ -17,7 +17,10 @@ function authorizeVerb(config: FactoryConfig, actor: Actor, input: ActiveVerbInp
   authorize(config, actor, decision ? 'github.decision' : 'github.update');
   if (input.command === 'task-triage') authorize(config, actor, 'task.triage');
   const coordinator = ['task-triage', 'task-assign', 'task-release', 'deliver', 'task-ready'].includes(input.command);
-  if (coordinator && input.command !== 'task-triage' && actor.role !== config.topology.coordinator) throw new VerbRefusal('Only coordinator may assign, release, deliver or mark ready');
+  if (input.command === 'task-assign') authorize(config, actor, 'task.assign');
+  if (input.command === 'task-release') authorize(config, actor, 'task.release');
+  if (input.command === 'task-ready') authorize(config, actor, 'task.ready');
+  if (input.command === 'deliver') authorize(config, actor, 'delivery.execute');
   if (input.command === 'task-start' || input.command === 'task-impl') authorize(config, actor, 'work.submit');
   return { decision, coordinator };
 }

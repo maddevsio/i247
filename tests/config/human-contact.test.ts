@@ -12,7 +12,7 @@ it.each(['i247.yaml', 'examples/factory.yaml', 'tests/fixtures/workflow-no-accep
   for (const [roleId, role] of Object.entries(config.roles)) {
     const source = startupContext(config, roleId, projectId);
     const context = JSON.parse(source);
-    expect(context.workflowEntry).toBeNull();
+    expect(context.workflowEntry).toEqual(config.workflow?.entry ?? null);
     expect(context.executionTopology.entrypoint).toBe(config.topology.entrypoint);
     expect(context.humanContact).toBe(role.human);
     const text = briefingOutput.renderBriefingDetails(source);
@@ -56,7 +56,7 @@ it.each([
   ['entry.startsWith.feature', (entry: NonNullable<ReturnType<typeof configuration>['workflow']>['entry']) => { entry!.startsWith = { feature: 'missing' }; }],
 ] as const)('rejects unknown reference %s', (path, change) => {
   const config = fixture('i247.yaml');
-  config.workflow!.entry = { roles: ['supervisor'], method: 'Approved task intake', startsWith: { feature: config.workflow!.initial } };
+  config.workflow!.entry = { roles: ['coordinator'], method: 'Approved task intake', startsWith: { feature: config.workflow!.initial } };
   change(config.workflow!.entry);
   expect(() => parseConfig(config)).toThrow(`$.workflow.${path}`);
 });

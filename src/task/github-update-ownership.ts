@@ -24,7 +24,7 @@ function ownershipOperation(config: FactoryConfig, actor: Actor, input: Update, 
 
 function releaseOwnership(config: FactoryConfig, actor: Actor, input: Extract<Update, { action: 'release' }>, state: BodyState, now: string) {
 
-  if (actor.role !== config.topology.coordinator) throw new VerbRefusal('Only coordinator may release ownership; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
+  authorize(config, actor, 'task.release');
 
   const decisionAssignment = state.decisionAssignments.find(a => a.id === input.assignmentId);
 
@@ -56,7 +56,8 @@ function releaseOwnership(config: FactoryConfig, actor: Actor, input: Extract<Up
 
 function assignOwnership(config: FactoryConfig, actor: Actor, input: Extract<Update, { action: 'assign' }>, state: BodyState, settings: ReadinessConfig, now: string) {
 
-  if (actor.role !== config.topology.coordinator || state.assignment?.active) throw new VerbRefusal('Only coordinator may assign an unassigned issue; no duplicate ownership; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
+  authorize(config, actor, 'task.assign');
+  if (state.assignment?.active) throw new VerbRefusal('Cannot assign an already assigned issue; no duplicate ownership; next: Read task-status and reconcile ownership before retrying');
 
   authorize(config, { role: input.targetRole, sessionId: input.targetSession }, 'work.submit');
   requireWorkflowRole(settings, input.targetRole);
@@ -80,7 +81,7 @@ function assignOwnership(config: FactoryConfig, actor: Actor, input: Extract<Upd
 
 function independentOwnership(config: FactoryConfig, actor: Actor, input: Extract<Update, { action: 'assign-decision' | 'rework' }>, state: BodyState, settings: ReadinessConfig, now: string) {
 
-  if (actor.role !== config.topology.coordinator) throw new VerbRefusal('Only configured coordinator can assign or rework; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
+  authorize(config, actor, 'task.assign');
 
   if (!state.assignment?.active) throw new VerbRefusal('Active primary assignment required; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
   if (input.action === 'rework') reworkOwnership(input, state);

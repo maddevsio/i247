@@ -5,9 +5,14 @@ import { ciSnapshot } from '../../src/ci/ci.js';
 import { deliverWithCi } from '../../src/task/task-delivery-ci.js';
 import * as commits from '../fixtures/github-commit-response.js';
 import * as child from 'node:child_process';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import * as api from '../../src/ci/ci-api.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
+
+beforeEach(() => {
+  const role = verbState.f.config.roles.coordinator;
+  role.permissions = [...new Set([...role.permissions, 'delivery.execute' as const])];
+});
 
 function candidate(short = false) {
   const f = verbState.f;
@@ -186,6 +191,8 @@ it('names redispatch after a failed merge regenerates the merge commit and retai
 
 it('direct deliver obtains and waits for current-base CI only for its candidate, retaining decisions', async () => {
   const c = candidate();
+  c.f.config.roles.shipper = { ...c.f.config.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
+  const actor = { role: 'shipper', sessionId: 'delivery-session' };
   c.f.pull.base.sha = 'd'.repeat(40);
   let finish!: () => void;
   const queued = vi.spyOn(ci, 'queueCi').mockImplementation(async () => {
@@ -193,7 +200,7 @@ it('direct deliver obtains and waits for current-base CI only for its candidate,
     c.observed.display_title = mergeResultTitle('17', c.merge, c.head, c.f.pull.base.sha, false);
     return ciSnapshot(c.f.config, { project: 'example', sha: c.head, pr: '17' });
   });
-  const waiting = deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 });
+  const waiting = deliverWithCi(c.f.config, actor, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 });
   expect(queued).toHaveBeenCalledExactlyOnceWith(c.f.config, 'example', 17, c.head, c.f.pull.head.ref);
   expect(localDeliveries(c.f.config)).toMatchObject([{ pr: 17, head: c.head }]);
   expect(mergeCalls()).toHaveLength(0);
@@ -203,7 +210,7 @@ it('direct deliver obtains and waits for current-base CI only for its candidate,
   expect(c.f.state().progress).toEqual(c.before.progress);
   expect(c.f.state().decisions).toEqual(c.before.decisions);
   expect(mergeCalls()).toHaveLength(1);
-  await deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 });
+  await deliverWithCi(c.f.config, actor, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 });
   expect(queued).toHaveBeenCalledTimes(1);
 });
 
@@ -213,7 +220,7 @@ it('direct deliver refuses missing decisions and foreign identity before request
   const input = { command: 'deliver', projectId: 'example', issue: 8, pr: 17 };
   const state = c.f.state(); state.decisions[0].verdict = 'failed'; c.f.setState(state);
   await expect(deliverWithCi(c.f.config, data.actors.coordinator, input)).rejects.toThrow('reviewer-8');
-  await expect(deliverWithCi(c.f.config, data.actors.implementer, input)).rejects.toThrow('Only coordinator');
+  await expect(deliverWithCi(c.f.config, data.actors.implementer, input)).rejects.toThrow('Forbidden: delivery.execute');
   await expect(deliverWithCi(c.f.config, data.actors.coordinator, { command: 'task-start', projectId: 'example', issue: 8 })).rejects.toThrow('Delivery CI requires deliver');
   expect(queued).not.toHaveBeenCalled();
   expect(mergeCalls()).toHaveLength(0);

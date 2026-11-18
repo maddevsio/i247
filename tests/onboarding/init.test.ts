@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { parseConfig } from '../../src/config/config.js';
@@ -9,6 +10,7 @@ import { cliInput } from '../../src/cli/cli-input.js';
 import { probe } from '../../src/onboarding/process.js';
 vi.mock('../../src/onboarding/process.js', () => ({ probe: vi.fn() }));
 vi.mock('node:readline/promises', () => ({ createInterface: vi.fn() }));
+vi.mock('node:fs', async original => ({ ...await original<typeof fs>() }));
 import { createInterface } from 'node:readline/promises';
 
 afterEach(() => vi.restoreAllMocks());
@@ -37,10 +39,11 @@ it('renders the standard topology with detected facts and valid root-relative co
     expect(config.scheduling?.threads).toEqual({});
     expect(config.deliveryAuthority).toBeUndefined();
     expect(config.roles.implementer.context).toBeUndefined();
-    expect(config.topology.coordinator).toBe('coordinator');
+    expect(config.topology).not.toHaveProperty('coordinator');
+    expect(config.workflow!.entry!.roles).toEqual(['coordinator']);
     expect(config.topology.entrypoint).toBe('supervisor');
     expect(config.topology.actors.implementer).toEqual({ placement: 'delegate', parent: 'coordinator' });
-    expect(parse(result.text).topology).toMatchObject({ coordinator: 'coordinator', entrypoint: 'supervisor' });
+    expect(parse(result.text).topology).toMatchObject({ entrypoint: 'supervisor' });
   } finally { directory.remove(); }
 });
 
@@ -110,4 +113,17 @@ it.each(['y', 'n'])('honors interactive answer %s and closes its reader', async 
     else Reflect.deleteProperty(process.stdin, 'isTTY');
     process.chdir(cwd); directory.remove();
   }
+});
+
+it('refuses to generate a schedule when the template has no planning actor', () => {
+  const directory = fixture(), read = fs.readFileSync;
+  vi.spyOn(fs, 'readFileSync').mockImplementation((path, options) => {
+    const content = read(path, options);
+    if (!(path instanceof URL) || !path.pathname.endsWith('/examples/factory.yaml')) return content;
+    return String(content).replace(/roles: \[ coordinator \]/, 'roles: []');
+  });
+  try {
+    expect(() => renderInitialConfig(directory.path)).toThrow('Initial configuration requires one explicit workflow entry actor');
+    expect(existsSync(join(directory.path, 'i247.yaml'))).toBe(false);
+  } finally { directory.remove(); }
 });

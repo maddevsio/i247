@@ -16,7 +16,7 @@ export function bindScheduleObservation(config: FactoryConfig, actor: Actor, inp
   const receipt = scheduleObservationSchema.parse(input);
   const desired = config.scheduling?.schedules[receipt.scheduleId];
   if (!desired || desired.backend !== receipt.backend) throw new VerbRefusal('Schedule receipt must name a configured schedule and its backend');
-  if (![desired.owner, config.topology.coordinator].includes(actor.role)) throw new VerbRefusal('Only the schedule owner or configured coordinator may bind its observed receipt');
+  if (actor.role !== desired.owner) throw new VerbRefusal('Only the declared schedule owner may bind its observed receipt');
   const caller = resolveBinding(config, actor.role);
   if (caller.threadId !== actor.sessionId || caller.stateStatus !== 'available' || caller.mismatch) throw new VerbRefusal('Observe/register the current caller session before binding scheduler receipts; routing grants no authority');
   if (Date.parse(receipt.observedAt) > now) throw new VerbRefusal('Future scheduler observation refused; establish the actual observation clock');

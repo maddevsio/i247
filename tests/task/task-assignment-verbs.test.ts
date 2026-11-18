@@ -13,6 +13,32 @@ import * as graphql from '../../src/github/github-graphql.js';
 import * as released from '../../src/task/writer-release.js';
 import * as ownerTaskStatus from '../../src/task/task-status.js';
 
+it('assigns and releases through an alternative role with explicit operation permissions', () => {
+  const config = verbState.f.config;
+  config.roles.planner = { ...config.roles.coordinator, permissions: ['github.update', 'task.assign', 'task.release'] };
+  const actor = { role: 'planner', sessionId: 'planning-session' };
+  const fields = { targetRole: 'reviewer', targetSession: 'independent-session' };
+  expect(run('task-assign', fields, actor).command).toBe('task-assign');
+  const state = verbState.f.state();
+  expect(state.decisionAssignments[0]).toMatchObject({ active: true, role: 'reviewer', sessionId: 'independent-session' });
+  expect(() => run('task-assign', { ...fields, targetSession: 'competing-session' }, actor)).toThrow('already assigned');
+  expect(run('task-release', { targetRole: 'reviewer' }, actor).command).toBe('task-release');
+  expect(verbState.f.state().decisionAssignments[0].active).toBe(false);
+  expect(verbState.f.state().assignment).toEqual(state.assignment);
+});
+
+it.each(['task-assign', 'task-release'] as const)('requires transport and specific authority for %s before observations', command => {
+  const config = verbState.f.config;
+  const capability = command === 'task-assign' ? 'task.assign' : 'task.release';
+  const fields = { targetRole: 'reviewer', targetSession: 'independent-session' };
+  const before = verbState.f.calls.length;
+  config.roles.coordinator.permissions = ['github.update'];
+  const input = command === 'task-assign' ? fields : { targetRole: fields.targetRole };
+  expect(() => run(command, input, data.actors.coordinator)).toThrow(`Forbidden: ${capability}`);
+  config.roles.coordinator.permissions = [capability];
+  expect(() => run(command, input, data.actors.coordinator)).toThrow('Forbidden: github.update');
+  expect(verbState.f.calls).toHaveLength(before);
+});
 
 
 it('requires all assigned reviewers when configured before assigning the next purpose', () => {

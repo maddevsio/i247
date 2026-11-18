@@ -18,7 +18,7 @@ function graph(fixture: ReturnType<typeof startupFixture>, entrypoint = 'observe
   const role = fixture.config.roles.dispatcher;
   fixture.config = parseConfig({ ...fixture.config,
     roles: { observer: { ...role, permissions: [] }, planner: role, builder: { ...role, permissions: ['work.submit'] }, reviewer: { ...role, permissions: ['review.record'] } },
-    topology: { coordinator: 'planner', entrypoint, actors: {
+    topology: { entrypoint, actors: {
       observer: { placement: 'standalone' },
       planner: { placement: 'standalone' },
       builder: { placement: 'delegate', parent: 'planner' }, reviewer: { placement: 'delegate', parent: 'planner' },
@@ -115,7 +115,7 @@ it('requires readable setup and a recent successful scheduler pass before done',
     }
     ready();
     expect(startupFactory(fixture.config, 'selector').step).toBe('scheduling');
-    project.scheduling.schedules.flow = scheduleDeclarationSchema.parse({ backend: 'i247', owner: project.topology.coordinator,
+    project.scheduling.schedules.flow = scheduleDeclarationSchema.parse({ backend: 'i247', owner: 'dispatcher',
       timing: { kind: 'interval', intervalSeconds: 300 }, audience: ['dispatcher'], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } });
     expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule status selector');
     files.mkdirSync(join(fixture.root, '.state'));
@@ -143,7 +143,7 @@ it('uses registered coordinator routing with the default command and reports abs
   ready();
   withStartupFixture(fixture => {
     delete fixture.config.scheduling;
-    registerBinding(fixture.config, fixture.config.topology.coordinator, 'actual-thread', 'Observed existing T3 coordinator');
+    registerBinding(fixture.config, 'dispatcher', 'actual-thread', 'Observed existing T3 coordinator');
     const original = vi.mocked(probe).getMockImplementation()!;
     vi.mocked(probe).mockImplementation((command, args, cwd) => args[0] === 'thread'
       ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1, archived: false } }) : original(command, args, cwd));
@@ -219,7 +219,7 @@ it('preserves initialized-state admission, recovery hold and explicit STOP befor
 });
 
 it('continues from the canonical standalone graph to existing scheduler receipts', () => {
-  withBoundGraph(fixture => ({ flow: { backend: 'i247', owner: fixture.config.topology.coordinator,
+  withBoundGraph(() => ({ flow: { backend: 'i247', owner: 'planner',
     timing: { kind: 'interval', intervalSeconds: 300 }, audience: ['planner'], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } },
   }), fixture => {
     expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
