@@ -1,10 +1,12 @@
 import { expect, it, vi } from 'vitest';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import { sensorProcess } from '../../src/sensors/sensor-process.js';
 import { sense } from '../../src/sensors/sense.js';
 import { configuration } from '../fixtures/config-fixture.js';
-vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
+vi.mock('node:child_process', () => ({ execFile: vi.fn(), spawn: vi.fn() }));
 
 it('bounds the real process boundary, supplies config over stdin and parses observations', async () => {
   const end = vi.fn();
@@ -31,19 +33,28 @@ it('propagates process deadlines and malformed results without raw child diagnos
   }
 });
 
-it('passes the operational deadline and the acquired roster input to the owning process', async () => {
-  const end = vi.fn();
-  vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
-    const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
-    callback(null, '{"data":{}}', '');
-    return { stdin: { end } } as never;
+function controlledWorker(pid?: number) {
+  return Object.assign(new EventEmitter(), {
+    pid, stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(),
+  });
+}
+
+it('passes the acquired roster input to the bounded worker group', async () => {
+  const worker = controlledWorker();
+  const end = vi.spyOn(worker.stdin, 'end');
+  vi.mocked(spawn).mockImplementationOnce(() => {
+    queueMicrotask(() => {
+      worker.stdout.write('{"data":{}}');
+      worker.emit('close', 0);
+    });
+    return worker as never;
   });
   const config = configuration();
   config.sensors = { 'thread-observation': { enabled: true, audience: [], waitingMinutes: 20, thresholds: [], timeoutMs: 400 } };
   const workerBoard = { tasks: [] };
   await sensorProcess(config, 'example', 'thread-observation', true, workerBoard);
-  expect(vi.mocked(execFile).mock.lastCall?.[2]).toMatchObject({ timeout: 400 });
-  expect(JSON.parse(end.mock.calls[0][0])).toMatchObject({ rawShared: true, workerBoard });
+  expect(vi.mocked(spawn).mock.lastCall?.[2]).toMatchObject({ detached: true, stdio: 'pipe' });
+  expect(JSON.parse(String(end.mock.calls[0][0]))).toMatchObject({ rawShared: true, workerBoard });
 });
 
 it('carries a worker acquisition failure back as structured evidence', async () => {
@@ -68,4 +79,61 @@ it('preserves worker refusals and exceptional evaluation failures as errors', as
     });
     await expect(sensorProcess(configuration(), 'example', 'board')).rejects.toThrow(expected);
   }
+});
+
+it.each([[undefined, 'ENOBUFS'], ['ESRCH', 'ENOBUFS'], ['EPERM', 'EPERM']])(
+  'preserves the bounded worker failure when the owned group signal reports %s',
+  async (signalCode, expected) => {
+    const worker = controlledWorker(12345);
+    vi.mocked(spawn).mockReturnValueOnce(worker as never);
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+      if (signalCode) throw Object.assign(new Error('Controlled process signal result'), { code: signalCode });
+      return true;
+    });
+    try {
+      const read = sensorProcess(configuration(), 'example', 'thread-observation');
+      worker.stdout.write(Buffer.alloc(1048577, 'x'));
+      worker.stderr.write('late output');
+      worker.stdin.emit('error', new Error('late pipe shutdown'));
+      worker.emit('close', null);
+      await expect(read).rejects.toMatchObject({ code: expected });
+      expect(kill).toHaveBeenCalledExactlyOnceWith(-12345, 'SIGKILL');
+    } finally { kill.mockRestore(); }
+  },
+);
+
+it('classifies a failed spawn and an unstructured worker exit without exposing diagnostics', async () => {
+  const worker = controlledWorker();
+  vi.mocked(spawn).mockReturnValueOnce(worker as never);
+  const unreadable = sensorProcess(configuration(), 'example', 'thread-observation');
+  const pipeError = Object.assign(new Error('Worker stdin closed'), { code: 'EPIPE' });
+  worker.stdin.emit('error', pipeError);
+  worker.emit('error', new Error('Worker executable unavailable'));
+  worker.emit('close', -2);
+  await expect(unreadable).rejects.toBe(pipeError);
+
+  const exited = controlledWorker(12345);
+  vi.mocked(spawn).mockReturnValueOnce(exited as never);
+  const read = sensorProcess(configuration(), 'example', 'thread-observation');
+  exited.stderr.write('private worker trace');
+  exited.emit('close', 2);
+  await expect(read).rejects.toMatchObject({ message: 'Sensor worker failed', status: 2 });
+});
+
+it('signals the owned group at the configured deadline and reports timeout after it closes', async () => {
+  const worker = controlledWorker(12345);
+  const config = configuration();
+  config.sensors = { 'thread-observation': { enabled: true, audience: [], waitingMinutes: 20, thresholds: [], timeoutMs: 400 } };
+  const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+  vi.mocked(spawn).mockReturnValueOnce(worker as never);
+  vi.useFakeTimers();
+  try {
+    const read = sensorProcess(config, 'example', 'thread-observation');
+    vi.advanceTimersByTime(399);
+    expect(kill).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(kill).toHaveBeenCalledExactlyOnceWith(-12345, 'SIGKILL');
+    worker.emit('close', null);
+    await expect(read).rejects.toMatchObject({ code: 'ETIMEDOUT' });
+  } finally { kill.mockRestore(); vi.useRealTimers(); }
 });

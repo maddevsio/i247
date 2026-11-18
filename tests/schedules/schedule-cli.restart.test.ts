@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -73,3 +73,31 @@ it('excludes a second foreground writer, then restarts the same CLI after Ctrl+C
   expect(readFileSync(delivered, 'utf8')).toBe('sent\n');
   await replacement.finish('SIGINT');
 }, 25000);
+
+it('releases a standalone pass receipt so the next CLI can send one unchanged owner digest', () => {
+  const s = scheduleInstallation(), delivered = s.temp.path + '/delivered';
+  s.config.notifications = undefined;
+  s.config.sensors = { reading: { enabled: true, audience: [], thresholds: [], waitingMinutes: 20,
+    command: [process.execPath, '-e', 'console.log(JSON.stringify({ value: 1 }))'] } };
+  s.config.scheduling = schedulingSchema.parse({
+    command: [process.execPath, '-e', 'require("node:fs").appendFileSync(process.argv[1], JSON.stringify(process.argv.at(-1)) + String.fromCharCode(10))', '--', delivered],
+    threads: { owner: 'owner-actual' },
+    schedules: { 'owner-digest': { backend: 'i247', owner: 'coordinator', audience: ['owner'], timing: { kind: 'interval', intervalSeconds: 3600 },
+      contents: { kind: 'sensors', sensors: ['reading'], condition: 'changed' } } },
+  });
+  writeFileSync(s.file, JSON.stringify(s.config));
+  registerBinding(s.config, 'owner', 'owner-actual', 'Fixture host readback');
+  const run = (...flags: string[]) => JSON.parse(execFileSync(process.execPath,
+    ['--import', 'tsx', 'src/main.ts', 'schedule', 'run', '--config', s.file, '--project', s.config.id, '--format', 'json', '--quiet', ...flags],
+    { encoding: 'utf8', timeout: 10000 }));
+  expect(run()).toMatchObject({ messages: [{ role: 'owner', status: 'sent' }] });
+  const [receipt] = Object.values(s.store.read()!.schedules!);
+  expect(receipt).toMatchObject({ enabled: false, nextRunAt: null, source: 'Actual foreground i247 schedule pass release',
+    lastAttempt: { result: 'success' } });
+  expect(existsSync(s.config.root + '/.state/schedule.lock')).toBe(false);
+  expect(run('--send-owner-now')).toMatchObject({ messages: [{ role: 'owner', status: 'sent' }] });
+  expect(run()).toMatchObject({ messages: [] });
+  const deliveries = readFileSync(delivered, 'utf8').trim().split('\n');
+  expect(deliveries).toHaveLength(2);
+  expect(deliveries[1]).toBe(deliveries[0]);
+}, 20000);

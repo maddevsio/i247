@@ -52,3 +52,26 @@ it('preserves ambiguous or unowned survivors, but reconciles a proved reused PID
   expect(signal).not.toHaveBeenCalled();
   expect(s.store.read()!.schedules![s.key].enabled).toBe(false);
 });
+
+it('retires only the standalone pass receipts matched to its own lease before unlocking', () => {
+  const s = scheduleInstallation(), owner = schedulerOwnership(s.config);
+  owner.register();
+  const declaration = schedulePair('coordinator', ['supervisor'], 'changed').digest;
+  if (declaration.backend !== 'i247') throw new Error('Expected an interval sensor schedule');
+  const now = Date.now();
+  recordRunnerObservation(s.config, 'digest', declaration, { now, enabled: true,
+    nextRunAt: new Date(now + 60000).toISOString(), lastAttempt: { at: new Date(now).toISOString(), result: 'success' } });
+  const key = Object.keys(s.store.read()!.schedules!)[0];
+  s.store.update((state, save) => {
+    const receipt = state!.schedules![key];
+    state!.schedules!.foreign = { ...receipt, installationId: '00000000-0000-4000-8000-000000000000' };
+    state!.schedules!.historical = { ...receipt, source: 'Previous host observation' };
+    save(state!);
+  });
+  const before = s.store.read()!.schedules!;
+  owner.release();
+  const after = s.store.read()!;
+  expect(after.schedules).toEqual({ ...before, [key]: { ...before[key], enabled: false, nextRunAt: null,
+    observedAt: expect.any(String), source: 'Actual foreground i247 schedule pass release' } });
+  expect(after.guards).toEqual({});
+});

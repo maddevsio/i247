@@ -11,7 +11,7 @@ function acquisition(metadata: boolean, context: boolean) {
 
 function showThread(command: string[], threadId: string, timeout = 30000) {
   return execFileSync(command[0], [...command.slice(1), 'thread', 'show', threadId, '--messages', '0', '--json'], {
-    encoding: 'utf8', env: nodeEnvironment(), timeout, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8', env: nodeEnvironment(), timeout, killSignal: 'SIGKILL', maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
 

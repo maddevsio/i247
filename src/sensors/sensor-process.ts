@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import type { threadObservationSensor } from './thread-observation/sensor.js';
 import type { FactoryConfig } from '../config/config.js';
 import { defaultSensorTimeoutMs } from '../config/sensor-config.js';
@@ -10,6 +10,46 @@ type WorkerOutput = { data: unknown } | { failure: AcquisitionFailure } | { erro
 
 export class SensorAcquisitionFailure extends Error {
   constructor(readonly observation: AcquisitionFailure) { super(observation.reason); }
+}
+
+const outputLimit = 1048576;
+type WorkerReply = (failure: Error | null, stdout: string, stderr: string) => void;
+
+/** A detached POSIX group bounds the worker and its configured metadata subprocesses together. */
+function threadWorker(args: string[], input: string, timeout: number, reply: WorkerReply) {
+  const child = spawn(process.execPath, args, { detached: true, stdio: 'pipe' });
+  let failure: Error | null = null;
+  function stop(error: Error) {
+    if (failure) return;
+    failure = error;
+    if (child.pid !== undefined) {
+      try { process.kill(-child.pid, 'SIGKILL'); }
+      catch (signalError) {
+        // The group can exit just before the deadline or output-limit signal.
+        if ((signalError as NodeJS.ErrnoException).code !== 'ESRCH') failure = signalError as Error;
+      }
+    }
+  }
+  const deadline = setTimeout(() => stop(Object.assign(new Error('Sensor deadline elapsed'), { code: 'ETIMEDOUT' })), timeout);
+  const output = [child.stdout, child.stderr].map(stream => {
+    let value = '';
+    stream.setEncoding('utf8').on('data', (chunk: string) => {
+      if (failure) return;
+      value += chunk;
+      if (Buffer.byteLength(value) > outputLimit) {
+        value = '';
+        stop(Object.assign(new Error('Sensor worker output limit exceeded'), { code: 'ENOBUFS' }));
+      }
+    });
+    return () => value;
+  });
+  child.once('error', error => { failure ??= error; });
+  child.stdin.on('error', error => { stop(error); });
+  child.once('close', status => {
+    clearTimeout(deadline);
+    reply(failure ?? (status === 0 ? null : Object.assign(new Error('Sensor worker failed'), { status })), output[0](), output[1]());
+  });
+  child.stdin.end(input);
 }
 
 /** A process boundary lets the deadline interrupt synchronous GitHub and command readers too. */
@@ -35,10 +75,12 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
       }
     });
   `;
+  const args = ['--input-type=module', '-e', script];
+  const timeout = config.sensors?.[sensor]?.timeoutMs ?? defaultSensorTimeoutMs;
+  const input = JSON.stringify({ config, source: selectedConfigSource(config, 'invocation'), project, sensor, rawShared,
+    workerBoard: workerBoard && { tasks: workerBoard.tasks } });
   return new Promise((resolve, reject) => {
-    const child = execFile(process.execPath, ['--input-type=module', '-e', script], {
-      timeout: config.sensors?.[sensor]?.timeoutMs ?? defaultSensorTimeoutMs, maxBuffer: 1048576, encoding: 'utf8',
-    }, (error, stdout, stderr) => {
+    const reply: WorkerReply = (error, stdout, stderr) => {
       const counts = /github calls: .*/.exec(stderr)?.[0];
       if (counts) process.stderr.write(`sensor ${sensor}: ${counts}\n`);
       if (error) { reject(error); return; }
@@ -49,8 +91,8 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
           : new Error('Sensor evaluation failed before producing an observation'));
         else resolve(output.data);
       } catch (error) { reject(error); }
-    });
-    child.stdin!.end(JSON.stringify({ config, source: selectedConfigSource(config, 'invocation'), project, sensor, rawShared,
-      workerBoard: workerBoard && { tasks: workerBoard.tasks } }));
+    };
+    if (sensor === 'thread-observation') threadWorker(args, input, timeout, reply);
+    else execFile(process.execPath, args, { timeout, maxBuffer: outputLimit, encoding: 'utf8' }, reply).stdin!.end(input);
   });
 }
