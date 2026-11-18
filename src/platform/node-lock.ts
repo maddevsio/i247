@@ -18,7 +18,7 @@ function alive(pid: number): boolean {
 
 /** Negative PID selects a POSIX process group, including surviving children.
  * Atomic directory ownership; never expire a live process or recursively delete a successor. */
-export function acquireLock(directory: string, pid = process.pid): (() => void) | undefined {
+export function acquireLock(directory: string, pid = process.pid, isAlive = alive): (() => void) | undefined {
   const holder = `${pid}-${Date.now() - Math.floor(process.uptime() * 1000)}-${randomUUID()}`;
   const owner = join(directory, holder);
   try {
@@ -45,11 +45,11 @@ export function acquireLock(directory: string, pid = process.pid): (() => void) 
       const holders = readdirSync(directory);
       for (const holder of holders) {
         const match = /^(-?\d+)-(\d+)-[a-f0-9-]+$/.exec(holder);
-        if (!match || alive(Number(match[1]))) return undefined;
+        if (!match || isAlive(Number(match[1]))) return undefined;
         rmdirSync(join(directory, holder));
       }
       rmdirSync(directory);
-      return acquireLock(directory, pid);
+      return acquireLock(directory, pid, isAlive);
     } catch (error) { raced(error); }
   }
   return undefined;

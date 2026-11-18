@@ -1,3 +1,4 @@
+import * as processes from '../../src/platform/process-instance.js';
 import { expect, it, vi, onTestFinished } from 'vitest';
 import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
@@ -19,7 +20,7 @@ function scenario(backend: 't3' | 'i247' = 't3') {
   } });
   for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-thread`, 'Controlled actual thread receipt');
   const receipt: ScheduleObservation = { installationId: s.store.read()!.installation.id, scheduleId: 'wake', backend,
-    schedulerId: backend === 't3' ? 'actual-host-task' : '112233', source: 'Controlled backend readback', observedAt: at,
+    processInstance: 'controlled-instance', schedulerId: backend === 't3' ? 'actual-host-task' : '112233', source: 'Controlled backend readback', observedAt: at,
     availability: 'observed', enabled: true, nextRunAt: '2026-11-17T17:01:00Z', ownerSession: 'coordinator-thread',
     recipients: { supervisor: 'supervisor-thread' }, acceptedRevision: desiredRevision(s.config),
     timing: s.config.scheduling.schedules.wake.timing, contents: s.config.scheduling.schedules.wake.contents };
@@ -59,20 +60,24 @@ it('refuses foreign, stale and unauthorized observations without overwriting cur
   expect(s.store.read()).toEqual(before);
 });
 
-it('uses a PID probe to invalidate running claims, never to refresh consumed revision or observation time', () => {
+it('uses process instance evidence to invalidate running claims without refreshing consumption', () => {
   const s = scenario('i247');
   expect(() => s.bind({ ...s.receipt, schedulerId: '9007199254740992' })).toThrow('actual positive process PID');
-  const kill = vi.spyOn(process, 'kill').mockReturnValue(true); onTestFinished(() => kill.mockRestore());
+  const probe = vi.spyOn(processes, 'processInstance').mockReturnValue({ state: 'running', identity: 'controlled-instance' }); onTestFinished(() => probe.mockRestore());
+  expect(() => s.bind({ ...s.receipt, processInstance: undefined })).toThrow('actual process instance');
   s.bind();
-  expect(kill).toHaveBeenCalledWith(112233, 0);
+  expect(probe).toHaveBeenCalledWith(112233);
   expect(scheduleStatus(s.config, now).healthy).toBe(true);
   expect(scheduleStatus(s.config, now + 901000).schedules[0].status).toBe('stale');
   const original = s.store.read();
-  kill.mockImplementation(() => { throw new Error('Controlled absent PID'); });
+  probe.mockReturnValue({ state: 'running', identity: 'foreign-reused-pid' });
+  expect(scheduleStatus(s.config, now).schedules[0].status).toBe('unavailable');
+  expect(() => s.bind()).toThrow('foreign');
+  probe.mockReturnValue({ state: 'dead' });
   expect(scheduleStatus(s.config, now).schedules[0].status).toBe('unavailable');
   expect(() => s.bind()).toThrow('process is absent');
   expect(s.store.read()).toEqual(original);
-  expect(s.bind({ ...s.receipt, availability: 'unavailable', enabled: null }).changed).toBe(true);
+  expect(s.bind({ ...s.receipt, processInstance: undefined, availability: 'unavailable', enabled: null }).changed).toBe(true);
 });
 
 it('refuses scheduler binding and STOP authority for an uninitialized installation', () => {
@@ -115,4 +120,10 @@ it('records unresolved owner/recipient facts as unknown while preserving the exi
   recordRunnerObservation(s.config, 'wake', settings, { now, enabled: true, nextRunAt: null });
   expect(Object.values(s.store.read()!.schedules!)[0]).toMatchObject({ ownerSession: null, recipients: { owner: 'owner' } });
   expect(scheduleStatus(s.config, now).healthy).toBe(false);
+  const before = s.store.read();
+  const probe = vi.spyOn(processes, 'processInstance').mockReturnValue({ state: 'unknown' });
+  try {
+    expect(() => recordRunnerObservation(s.config, 'wake', settings, { now, enabled: true, nextRunAt: null })).toThrow('instance unavailable');
+    expect(s.store.read()).toEqual(before);
+  } finally { probe.mockRestore(); }
 });

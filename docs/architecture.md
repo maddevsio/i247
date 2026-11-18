@@ -170,6 +170,20 @@ commands are unchanged; `scheduling.command` supports an operational override fo
 unusual hosts. No sensor command override or inline script is needed; missing
 scheduling settings keep the rate unknown.
 
+`schedule loop` is the reconnect entry for the existing foreground scheduler.
+Its lock records installation/backend identity and the process's Linux boot/start
+identity. A repeated invocation reuses a verified survivor. Serialized recovery
+reconciles proven dead instances and their receipts before admitting one replacement;
+only matching installation/process-instance receipts can be retired. Ownerless
+legacy locks remain ambiguous even when earlier guards name dead PIDs. Normal
+release removes only the exact guard records registered by that lease. PID reuse
+never authorizes signalling the new occupant. Darwin can start with a process-local
+identity; its bounded `ps` probe supplies absence evidence, while external live-instance
+identity remains unknown. Missing instance evidence or an unowned live process
+remains explicit unknown. Receipt history, digest memory,
+bindings, desired declarations and STOP survive recovery. `start` stays read-only
+and points missing/unavailable i247 schedules to this entry; it creates no timer.
+
 This read-only adapter calls `t3 thread show --json --messages 100`.
 The installed CLI omits message timestamps, so recent turns per hour stay
 unavailable. When thread `createdAt` and `runCount` are available, the adapter

@@ -1,3 +1,5 @@
+import { processInstance } from '../../src/platform/process-instance.js';
+import * as ownership from '../../src/schedules/schedule-ownership.js';
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { expect, it, vi, onTestFinished } from 'vitest';
 import { stringify } from 'yaml';
@@ -76,7 +78,10 @@ it('permits only an explicitly bound pending one-shot under STOP and never react
     });
     expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
     expect(send).not.toHaveBeenCalled();
+    const actual = processInstance(process.pid);
+    if (actual.state !== 'running') throw new Error('Expected controlled current process');
     const receipt: ScheduleObservation = {
+      processInstance: actual.identity,
       installationId: s.store.read()!.installation.id, scheduleId: 'quota', backend: 'i247', schedulerId: String(process.pid),
       observedAt: new Date(now).toISOString(), source: 'Actual current process/obligation receipt', availability: 'observed', enabled: true,
       nextRunAt: new Date(now).toISOString(), ownerSession: 'thread-c', recipients: { supervisor: 'thread-s' },
@@ -138,8 +143,15 @@ it('honors persisted STOP at new work and natural pass boundaries, then records 
     expect(resumeOwnerStop(config, 'owner-resume:example', 'Explicit OWNER resume reference')).toMatchObject({ processesRestarted: false, sessionsCreated: false });
     expect(store.read()?.stop).toMatchObject({ active: false, source: 'Explicit OWNER resume reference' });
     expect(await runSchedules(config, 'example', false, { driver: { send } })).toMatchObject({ messages: [] });
-    writeFileSync(store.directory + '/state.json', 'invalid core');
-    expect(() => scheduleRunner(config, 'example')).toThrow();
-    const dry = scheduleRunner(config, 'example', true); dry.release();
+    const claim = ownership.schedulerOwnership;
+    const admission = vi.spyOn(ownership, 'schedulerOwnership').mockImplementationOnce((selected, reuse, dryRun) => {
+      const lease = claim(selected, reuse ?? false, dryRun);
+      if (lease.kind !== 'owned') return lease;
+      return { ...lease, register() { writeFileSync(store.directory + '/state.json', 'invalid core'); lease.register(); } };
+    });
+    try { expect(() => scheduleRunner(config, 'example')).toThrow('Corrupt managed state'); }
+    finally { admission.mockRestore(); }
+    expect(() => scheduleRunner(config, 'example', true)).toThrow('Corrupt managed state');
+    expect(existsSync(config.root + '/.state/schedule.lock')).toBe(false);
   } finally { temp.remove(); }
 });

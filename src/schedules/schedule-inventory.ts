@@ -43,6 +43,7 @@ export function scheduleInventory(config: Config, declarations: unknown, context
 function publicObservation(value: ScheduleObservation, audience: readonly string[]): ScheduleObservation {
   return { installationId: value.installationId, scheduleId: value.scheduleId, backend: value.backend,
     schedulerId: value.schedulerId, observedAt: value.observedAt, source: value.source, availability: value.availability,
+    ...(value.processInstance === undefined ? {} : { processInstance: value.processInstance }),
     enabled: value.enabled, nextRunAt: value.nextRunAt, ownerSession: value.ownerSession,
     recipients: Object.fromEntries(audience.filter(role => Object.hasOwn(value.recipients, role)).map(role => [role, value.recipients[role]])),
     acceptedRevision: value.acceptedRevision,
