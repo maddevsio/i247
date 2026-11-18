@@ -25,7 +25,7 @@ type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
 type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
 type Schedule = Extract<NonNullable<FactoryConfig['scheduling']>['schedules'][string], { backend: 'i247' }>;
-type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: Map<string, Report>; snapshots?: Cycle['snapshots'] };
+type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: Map<string, Report> };
 type Cycle = Extract<NonNullable<Parameters<typeof sense>[4]>, { report: unknown }>;
 
 function currentAudienceThread(config: FactoryConfig, id: string, role: string) {
@@ -52,8 +52,7 @@ async function observe(config: FactoryConfig, project: string, settings: Schedul
 }
 
 function acquiredCycle(config: FactoryConfig, report: Report, context: AudienceContext): Cycle {
-  const acquired = { ...report, sensors: [...context.observations.values()].flatMap(value => value.sensors) };
-  return { report, snapshots: context.snapshots ?? senseSnapshots(config, acquired, context.core, context.now) };
+  return { report, snapshots: senseSnapshots(config, report, context.core, context.now) };
 }
 
 function scheduledAdvice(config: FactoryConfig, report: Report, cycle: Cycle, previous: ScheduleState[string] | undefined, role: string) {
@@ -70,16 +69,6 @@ function digestIntent(report: Report, previous: ScheduleState[string] | undefine
     ? active && (!previous?.active || Boolean(comparison.stalled && comparison.stalled !== previous.stalled))
     : comparison.data !== previous?.data;
   return { active, send: Boolean((report.sensors.length || advice) && (previous?.failed || freshAdvice || changed)) };
-}
-
-function advicePrevious(config: FactoryConfig, state: ScheduleState, previous: ScheduleState[string] | undefined, role: string, thread: string) {
-  if (previous?.failed) return previous;
-  const receipts = Object.entries(config.scheduling!.schedules).flatMap(([id, settings]) => {
-    if (settings.backend !== 'i247' || settings.timing.kind !== 'interval') return [];
-    const receipt = state[audienceKey(id, settings, role, thread)];
-    return receipt?.teamAdvice ? [receipt] : [];
-  }).sort((a, b) => b.at - a.at);
-  return receipts.length ? { ...receipts[0], failed: false } : previous;
 }
 
 /** Enrich delivery from the acquired snapshot; comparison retains the stable sensor brief. */
@@ -100,12 +89,6 @@ function observedWorkers(config: FactoryConfig, observations: Map<string, Report
   return activeWorkerCount(config, sensor?.data, Date.parse(observedAt));
 }
 
-function supervisionCycle(cycle: Cycle, context: AudienceContext): Cycle {
-  const board = cycle.report.sensors.some(sensor => sensor.id === 'capacity') ? context.observations.get('board')?.sensors ?? [] : [];
-  return { ...cycle, report: { ...cycle.report, sensors: [...cycle.report.sensors,
-    ...board.filter(sensor => !cycle.report.sensors.some(existing => existing.id === sensor.id))] } };
-}
-
 function audienceDigest(config: FactoryConfig, role: string, report: Report, delivered: Report, detailed: boolean) {
   const language = config.roles[role]?.language ?? config.language;
   const timezone = Object.values(config.notifications?.channels ?? {}).find(channel => channel.timezone)?.timezone;
@@ -124,17 +107,15 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const previous = state[key];
   if (!scheduleDue(settings, previous, now)) return;
   const capacityDetail = config.roles[role]?.permissions.includes('supervision.read') === true;
-  const supplied = capacityDetail ? supervisionCycle(cycle, context) : cycle;
-  const evaluation = await sense(config, project, undefined, role, supplied);
-  const scheduled = scheduledAdvice(config, evaluation, cycle, advicePrevious(config, state, previous, role, threadId), role);
+  const evaluation = await sense(config, project, undefined, role, cycle);
+  const scheduled = scheduledAdvice(config, evaluation, cycle, previous, role);
   const report = scheduled.report;
   if (!dryRun) retainThreadObservations(config, report);
   const deliveryReport = withCapacityPolicy(config, project, report);
   const data = audienceDigest(config, role, report, deliveryReport, capacityDetail);
-  const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs,
-    capacityDetail ? { declaredSensors: settings.contents.sensors, board: context.observations.get('board') } : undefined);
+  const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs);
   const { active, send } = digestIntent(report, previous, settings.contents.condition, comparison, scheduled.freshAdvice);
-  // Dry-run intents live only in this disposable pass, so declarations still share dedupe without persistence.
+  // Dry-run intents stay local to this pass; every declaration retains its own comparison receipt.
   state[key] = { at: now, ...comparison, active, failed: send, teamAdvice: scheduled.memory };
   if (!dryRun) store.save(state);
   if (!send) return;
@@ -193,25 +174,36 @@ function admittedSchedules(config: FactoryConfig, core: CoreState | undefined, w
 }
 
 async function prepareDueSnapshots(config: FactoryConfig, project: string, selected: [string, Schedule][], context: AudienceContext) {
-  let failure: { id: string; error: unknown } | undefined;
+  const failures = new Map<string, unknown>();
   for (const [id, settings] of selected) {
     try {
       const due = settings.audience.filter(role => scheduleDue(settings,
         context.state[audienceKey(id, settings, role, currentAudienceThread(config, id, role))], context.now));
       if (due.length) await observe(config, project, settings, due, context.observations);
     }
-    catch (error) { failure = { id, error }; break; }
+    catch (error) { failures.set(id, error); }
   }
-  const acquired = [...context.observations.values()].at(-1);
-  if (acquired) context.snapshots = acquiredCycle(config, acquired, context).snapshots;
-  return failure;
+  return failures;
 }
 
 function rethrowAcquisitionFailure(config: FactoryConfig, id: string, settings: Schedule, context: AudienceContext,
   failure: Awaited<ReturnType<typeof prepareDueSnapshots>>) {
-  if (failure?.id !== id) return;
+  if (!failure.has(id)) return;
   if (!context.dryRun) recordPass(config, id, settings, context.state, context.now, true);
-  throw failure.error;
+  throw failure.get(id);
+}
+
+async function dispatchPreparedDeclarations(config: FactoryConfig, project: string, selected: [string, Schedule][],
+  context: AudienceContext, failures: Awaited<ReturnType<typeof prepareDueSnapshots>>) {
+  const messages: Delivery[] = [], errors: unknown[] = [];
+  for (const [id, settings] of selected) {
+    try {
+      rethrowAcquisitionFailure(config, id, settings, context, failures);
+      messages.push(...await runDeclaration(config, project, id, settings, context));
+    } catch (error) { errors.push(error); }
+  }
+  if (errors.length) throw errors[0];
+  return messages;
 }
 
 function scheduleDue(settings: Schedule, previous: ScheduleState[string] | undefined, now: number) {
@@ -249,12 +241,8 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
       if (core?.stop?.active && selected.length === 0) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], stopped: core.stop };
       if (core && (core.lifecycle !== 'initialized' || core.recovery.hold || core.maintenance || core.relocation || core.restoration)) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], blocked: 'Initialization/recovery or maintenance pending' };
       const context: AudienceContext = { state: store.read(), store, now, dryRun, driver: dependencies.driver, core, observations: new Map<string, Report>() };
-      const messages: Delivery[] = [];
-      const failure = await prepareDueSnapshots(config, project, selected, context);
-      for (const [id, settings] of selected) {
-        rethrowAcquisitionFailure(config, id, settings, context, failure);
-        messages.push(...await runDeclaration(config, project, id, settings, context));
-      }
+      const failures = await prepareDueSnapshots(config, project, selected, context);
+      const messages = await dispatchPreparedDeclarations(config, project, selected, context, failures);
       return { version: 1, kind: 'schedule', project, dryRun, messages };
     },
   };
