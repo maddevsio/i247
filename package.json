@@ -10,6 +10,7 @@
     "i247": "bin/i247.mjs"
   },
   "scripts": {
+    "handoff:779": "node --import tsx src/schedules/issue-779-handoff.ts",
     "build": "node bin/build.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
