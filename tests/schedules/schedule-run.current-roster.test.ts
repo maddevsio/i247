@@ -15,6 +15,7 @@ vi.mock('node:child_process', { spy: true });
 it('keeps quotas independent and shares one board-backed roster between the role and owner digests', async () => {
   mockSharedSensorWorker();
   const { config } = scheduleInstallation();
+  config.roles.coordinator.language = 'ru';
   const settings = { backend: 'i247', owner: 'coordinator', timing: { kind: 'interval', intervalSeconds: 1 } };
   config.scheduling = schedulingSchema.parse({ command: ['/controlled/t3'], threads: { owner: 'owner-thread' }, alias: 'test',
     schedules: {
@@ -45,7 +46,7 @@ it('keeps quotas independent and shares one board-backed roster between the role
     expect(board).toHaveBeenCalledOnce();
     expect(lookup.mock.calls.filter(([, args]) => Array.isArray(args) && args[2] === 'current')).toHaveLength(1);
     expect(messages[0].message).not.toContain('implementer #793');
-    expect(messages[1].message).toContain('implementer #793');
+    expect(messages[1].message).toContain('implementer #793 · работает · очередь не измерена');
     expect(messages[2].activeWorkers).toBe(1);
     expect(humanDigest(messages[2], 'en', 'UTC')).toContain('<b>Workers</b>\nActive: 1');
     expect((await runSchedules(config, config.id, false, { driver, now: () => 1000 })).messages).toEqual([]);

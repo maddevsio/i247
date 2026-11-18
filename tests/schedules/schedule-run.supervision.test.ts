@@ -53,7 +53,7 @@ it('prepares due acquisitions once and delivers explicitly selected stalled/quot
   vi.spyOn(builtinSensors.capacity, 'read').mockImplementation(async () => { calls.push('capacity'); return capacity; });
   vi.spyOn(builtinSensors['host-load'], 'read').mockImplementation(() => { calls.push('host'); return { cpus: 8, load5: 16, cpuPercent: 93, cpuIntervalMs: 1000 }; });
   vi.spyOn(builtinSensors['thread-observation'], 'read').mockImplementation(() => { calls.push('threads'); return { subjects: [], audience: ['supervisor', 'coordinator'], status: 'unknown' } as never; });
-  vi.spyOn(builtinSensors['schedule-health'], 'read').mockImplementation(() => { calls.push('health'); return { schedules: [], actNow: false, unknown: 0, actionable: 0, healthy: true, available: true, project: 'example', installationId: 'controlled', audience: ['supervisor'], desiredRevision: 'controlled', hint: 'Controlled empty health' }; });
+  vi.spyOn(builtinSensors['schedule-health'], 'read').mockImplementation(() => { calls.push('health'); return { schedules: [], actNow: false, unknown: 0, actionable: 0, healthy: true, available: true, project: 'example', installationId: 'controlled', audience: ['supervisor'], desiredRevision: 'controlled', hint: 'Controlled empty health', loop: { state: 'inactive' } }; });
   vi.spyOn(builtinSensors.flow, 'read').mockImplementation(() => { calls.push('flow'); return { waitingMinutes: 20, greenWaiting: 0, greenPrs: [], deliveringPrs: [], decidedWaiting: 0, decidedPrs: [], readyWaiting: 0, freeSlots: null, idleRunners: 2, runners: 2 }; });
   try {
     const pass = (time: number) => runSchedules(config, 'example', false, { now: () => time, driver: { send(message) { expect(calls).toContain('board'); sent.push(message); } } });

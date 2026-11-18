@@ -79,7 +79,7 @@ function audienceDigest(config: FactoryConfig, role: string, report: Report, del
   const language = config.roles[role]?.language ?? config.language;
   const timezone = Object.values(config.notifications?.channels ?? {}).find(channel => channel.timezone)?.timezone;
   const actors = Object.entries(config.roles).filter(([, settings]) => settings.permissions.includes('task.assign')).map(([id, settings]) => settings.alias ?? id);
-  const text = compactDigest(detailed ? delivered : report, detailed, detailed ? language : 'en', detailed ? timezone : undefined,
+  const text = compactDigest(detailed ? delivered : report, detailed, language, detailed ? timezone : undefined,
     { recipient: config.roles[role]?.alias ?? role, assignmentActors: actors });
   const noBoard = detailed && report.sensors.some(sensor => sensor.id === 'capacity') && !report.sensors.some(sensor => sensor.id === 'board');
   return noBoard ? `${text}\n\n${language.startsWith('ru') ? 'Задачи: новых данных нет.' : 'Board: No new data.'}` : text;

@@ -22,6 +22,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
   // Keep the next action before optional observations and context.
   const next = `next: ${status.nextCommand ?? status.next}`;
   lines.push(Buffer.byteLength(next) <= 280 ? next : `next: i247 task-status --project '${status.project.id}' --issue N; see --section next for role guidance.`);
+  add('scheduleLoopHint', status.scheduleLoopHint);
   add('languages', status.communicationLanguages);
   workingRules.forEach(rule => add('rule', rule));
   add('communicationWorkaround', status.communicationWorkaround.split('. ')[0] + '.');

@@ -14,7 +14,7 @@ function row(issue: number, sessionId: string, active = true) {
   return { issue, assignment: { role, sessionId, active } } as Board['tasks'][number];
 }
 
-it('observes only verified current assignments from the supplied board, with one deadline', () => {
+function rosterFixture() {
   const setup = stateInstallation();
   const { config, store } = setup;
   store.initialize();
@@ -30,14 +30,19 @@ it('observes only verified current assignments from the supplied board, with one
   }
   vi.useFakeTimers().setSystemTime(1000);
   const timeouts: unknown[] = [];
-  let readMs = 10;
+  const timing = { readMs: 10 };
   const execute = vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     const threadId = args![2];
     timeouts.push((options as { timeout: number }).timeout);
-    vi.setSystemTime(Date.now() + readMs);
+    vi.setSystemTime(Date.now() + timing.readMs);
     return JSON.stringify({ thread: { threadId, activeRunId: 'active', status: 'running',
       pendingRequestCount: 0, blockedOnThreadWait: false, pendingBackgroundTasks: [] } });
   });
+  return { config, store, timeouts, timing, execute };
+}
+
+it('observes only verified current assignments from the supplied board, with one deadline', () => {
+  const { config, store, timeouts, timing, execute } = rosterFixture();
   try {
     const board = { tasks: [row(793, 'current'), row(793, 'current'), row(778, 'historical', false)] };
     const facts = threadObservationSensor(config, config.id, board);
@@ -56,7 +61,7 @@ it('observes only verified current assignments from the supplied board, with one
     }
 
     // The coordinator metadata can consume the whole budget before a current worker is read.
-    readMs = 100;
+    timing.readMs = 100;
     execute.mockClear();
     const exhausted = threadObservationSensor(config, config.id, board);
     expect(execute).toHaveBeenCalledOnce();
@@ -65,12 +70,30 @@ it('observes only verified current assignments from the supplied board, with one
 
     const key = sessionBindingKey(role, 'current', '793');
     store.update((state, save) => { state!.bindings[key].status = 'stale'; save(state!); });
-    readMs = 10;
+    timing.readMs = 10;
     execute.mockClear();
     const stale = threadObservationSensor(config, config.id, board);
     expect(execute).toHaveBeenCalledOnce();
     expect(stale).toMatchObject({ rosterComplete: false, subjects: [{ subjectRole: 'coordinator' }] });
     expect(activeWorkerCount(config, stale, Date.now())).toBeNull();
+
+    // An older receipt can still pass placement validation by session, but a wrong key is not a current binding.
+    store.update((state, save) => {
+      state!.bindings[sessionBindingKey(role, 'obsolete-key', '793')] = { ...state!.bindings[key], status: 'registered' };
+      delete state!.bindings[key];
+      save(state!);
+    });
+    execute.mockClear();
+    const misplaced = threadObservationSensor(config, config.id, board);
+    expect(misplaced).toMatchObject({ rosterComplete: false, subjects: [{ subjectRole: 'coordinator' }] });
+    expect(execute).toHaveBeenCalledOnce();
+
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 100).mockReturnValueOnce(now);
+    try {
+      const expired = threadObservationSensor(config, config.id, board);
+      expect(expired).toMatchObject({ rosterComplete: false, subjects: [{ subjectRole: 'coordinator', status: 'unknown' }] });
+    } finally { clock.mockRestore(); }
   } finally {
     execute.mockRestore();
     vi.useRealTimers();

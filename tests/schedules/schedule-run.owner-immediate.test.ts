@@ -31,7 +31,7 @@ it('sends an unchanged owner digest immediately and keeps the unchanged schedule
   } finally { directory.remove(); }
 });
 
-it('requires the single interval owner declaration and respects the live lease and STOP', async () => {
+it('requires an enabled interval owner declaration and respects the live lease, recovery hold and STOP', async () => {
   const { config, store } = scheduleInstallation();
   config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'UTC',
     tokenEnv: 'UNUSED_TOKEN', chatIdEnv: 'UNUSED_CHAT' } } };
@@ -45,11 +45,20 @@ it('requires the single interval owner declaration and respects the live lease a
   try { await expect(sendNow()).rejects.toThrow('already active'); }
   finally { lease.release(); }
   store.update((state, save) => {
+    state!.recovery.hold = true;
+    save(state!);
+  });
+  await expect(sendNow()).resolves.toMatchObject({ blocked: 'Initialization/recovery or maintenance pending', messages: [] });
+  store.update((state, save) => {
+    state!.recovery.hold = false;
     state!.stop = { active: true, source: 'Controlled owner STOP' };
     save(state!);
   });
   await expect(sendNow()).resolves.toMatchObject({ stopped: { active: true }, messages: [] });
   const digest = config.scheduling.schedules['owner-digest'];
+  digest.enabled = false;
+  await expect(sendNow()).rejects.toThrow('Immediate owner digest requires');
+  digest.enabled = true;
   digest.audience.push('coordinator');
   await expect(sendNow()).rejects.toThrow('Immediate owner digest requires');
   digest.audience = ['coordinator'];

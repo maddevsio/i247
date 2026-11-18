@@ -18,12 +18,14 @@ it('shows verified list counts including a partial page and does not infer queue
   const queuedItem = { queuedRunId: 'queued', text: 'Controlled queued message', truncated: true };
   input.queue!.pages = [{ items: [queuedItem, queuedItem], nextCursor: 2 }];
   expect(rendered('ru')).toContain('очередь не менее 1 · проверить, меняет ли очередь текущую работу');
+  expect(rendered('en')).toContain('queue at least 1 · check whether queued messages change the current work');
   input.queue!.pages.push({ items: [{ queuedRunId: 'next' }], nextCursor: null });
   expect(rendered('en')).toContain('IMP #778 · running · context 80% · queue 2 · check whether queued messages change the current work');
   input.runtime!.thread.activeRunId = null;
   input.runtime!.thread.pendingBackgroundTasks = [{ taskId: 'background', kind: 'worker' }];
   input.queue = null;
   expect(rendered('ru')).toContain('ждёт фоновые операции (1) · контекст 80% · очередь не измерена');
+  expect(rendered('en')).toContain('waiting on background operations (1) · context 80% · queue unavailable');
 });
 
 it('keeps runtime waits distinct from a verified empty message queue and renders unknown thread facts', () => {
@@ -39,4 +41,32 @@ it('keeps runtime waits distinct from a verified empty message queue and renders
   } };
   expect(compactDigest(report)).toContain(
     'CRD · waiting on runtime request · queue 0\nSUP · state unknown · queue unavailable');
+  expect(compactDigest(report, false, 'ru')).toContain(
+    'CRD · ждёт ответа среды · очередь 0\nSUP · состояние неизвестно · очередь не измерена');
+});
+
+it('distinguishes a thread wait, a completed run, and a failed run in the role digest', () => {
+  const input = snapshot();
+  const thread = input.runtime!.thread;
+  thread.blockedOnThreadWait = true;
+  const waiting = projectThreadObservation(input);
+  thread.blockedOnThreadWait = false;
+  const completed = projectThreadObservation(input);
+  thread.status = 'failed';
+  const failed = projectThreadObservation(input);
+  const report = digestFixture().digest!;
+  report.sensors[0] = { ...report.sensors[0], id: 'thread-observation', status: 'observed', data: {
+    rosterComplete: true, queueThreshold: null, subjects: [
+      { subjectRole: 'CRD', observation: waiting },
+      { subjectRole: 'IMP', observation: completed },
+      { subjectRole: 'REV', observation: failed },
+    ],
+  } };
+  const english = compactDigest(report);
+  expect(english).toContain('CRD · waiting on thread · context 80% · queue 0');
+  expect(english).toContain('IMP · completed · context 80% · queue 0');
+  expect(english).toContain('REV · failed · context 80% · queue 0');
+  const russian = compactDigest(report, false, 'ru');
+  expect(russian).toContain('CRD · ждёт тред · контекст 80% · очередь 0');
+  expect(russian).toContain('IMP · завершил работу · контекст 80% · очередь 0');
 });

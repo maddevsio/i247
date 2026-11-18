@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -9,16 +9,27 @@ import type { CoreState, ScheduleObservation } from '../config/state/state-schem
 import { acquireLock } from '../platform/node-lock.js';
 import { processInstance } from '../platform/process-instance.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { selectedConfigSource } from '../config/config-source.js';
 
 const ownerSchema = z.strictObject({ installation: z.string(), root: z.string(), project: z.string(), backend: z.literal('i247'),
   pid: z.number().int().positive(), instance: z.string().min(1), loop: z.boolean(), dryRun: z.boolean(), token: z.uuid() });
 type Owner = z.infer<typeof ownerSchema>;
+type Installation = Pick<Owner, 'installation' | 'root' | 'project' | 'backend'>;
 type Previous = { owner: Owner; alive: boolean; absent: boolean };
 type Gone = { pid: number; instance?: string; absent: boolean };
 export type SchedulerLease = { kind: 'owned'; register: () => void; release: () => void };
 type Survivor = { kind: 'reused'; pid: number; instance: string; installation: string; backend: 'i247' };
 
+export const runnerPassSource = 'Actual foreground i247 schedule pass';
+
 function refuse(detail: string): never { throw new VerbRefusal(`Schedule overlap or unknown ownership: ${detail}; preserve evidence and reconcile explicitly`); }
+
+function ownerInstallation(config: FactoryConfig, core: CoreState | null | undefined): Installation {
+  const root = resolve(config.root);
+  return { installation: core?.installation.id ?? root, root, project: config.id, backend: 'i247' };
+}
+
+function schedulerLock(config: FactoryConfig) { return join(config.root, '.state', 'schedule.lock'); }
 
 function clearGuards(state: CoreState, gone: Gone) {
   let changed = false;
@@ -102,7 +113,7 @@ function reconcileReceipts(config: FactoryConfig, instance: string, previous?: P
   });
 }
 
-function previousOwner(path: string, identity: Pick<Owner, 'installation' | 'root' | 'project' | 'backend'>): Previous {
+function previousOwner(path: string, identity: Installation): Previous {
   if (!existsSync(path)) return refuse('legacy lock has no instance-bound owner; earlier dead guards do not identify this lock');
   let owner: Owner;
   try { owner = ownerSchema.parse(JSON.parse(readFileSync(path, 'utf8'))); }
@@ -111,6 +122,24 @@ function previousOwner(path: string, identity: Pick<Owner, 'installation' | 'roo
   const actual = processInstance(owner.pid);
   if (actual.state === 'unknown') refuse('process instance/liveness unavailable');
   return { owner, absent: actual.state === 'dead', alive: actual.state === 'running' && actual.identity === owner.instance };
+}
+
+/** Observe the same lock and process identity used by admission without acquiring or recovering it. */
+export function schedulerReadiness(config: FactoryConfig, core: CoreState | null, enabled: boolean) {
+  const lock = schedulerLock(config);
+  try {
+    const info = lstatSync(lock, { throwIfNoEntry: false });
+    if (!info) {
+      if (!enabled) return { state: 'inactive' as const };
+      const source = selectedConfigSource(config, 'invocation');
+      const command = `i247 schedule loop --project ${config.id}${source ? ` --config '${source.replaceAll("'", "'\\''")}'` : ''}`;
+      return { state: 'missing' as const, command, hint: `Scheduler is not running. Start it with ${command}` };
+    }
+    if (info.isDirectory() && previousOwner(join(lock, 'owner.json'), ownerInstallation(config, core)).alive) {
+      return { state: 'owned' as const };
+    }
+  } catch { /* Unreadable or unverified ownership stays unknown. */ }
+  return { state: 'unknown' as const, hint: `Scheduler status is unknown. Inspect the lock owner at ${lock}.` };
 }
 
 function survivor(previous: Previous | undefined, reuseLoop: boolean, dryRun: boolean): Survivor | undefined {
@@ -128,6 +157,21 @@ function owns(path: string, owner: Owner) {
   return ownerSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).token === owner.token;
 }
 
+function retireLoopReceipts(state: CoreState, owner: Owner) {
+  if (!owner.loop) return false;
+  const observedAt = new Date().toISOString();
+  const running = [owner.installation, owner.backend, String(owner.pid), owner.instance, true, runnerPassSource];
+  let changed = false;
+  for (const receipt of Object.values(state.schedules ?? {})) {
+    const observed = [receipt.installationId, receipt.backend, receipt.schedulerId, receipt.processInstance, receipt.enabled, receipt.source];
+    if (!isDeepStrictEqual(observed, running)) continue;
+    Object.assign(receipt, { enabled: false, nextRunAt: null, availability: 'observed', observedAt,
+      source: 'Actual foreground i247 schedule loop shutdown' });
+    changed = true;
+  }
+  return changed;
+}
+
 function ownerLease(config: FactoryConfig, directory: string, path: string, owner: Owner): SchedulerLease {
   let registered: CoreState['guards'] | undefined;
   return { kind: 'owned', register() {
@@ -137,7 +181,7 @@ function ownerLease(config: FactoryConfig, directory: string, path: string, owne
     if (!owns(path, owner)) return;
     if (registered) coreStore(config).update((state, save) => {
       if (!state) return refuse('registered guard inventory disappeared; retain owner receipt');
-      let changed = false;
+      let changed = retireLoopReceipts(state, owner);
       for (const [key, guard] of Object.entries(registered!)) {
         if (isDeepStrictEqual(state.guards[key], guard)) { delete state.guards[key]; changed = true; }
       }
@@ -152,14 +196,14 @@ export function schedulerOwnership(config: FactoryConfig, reuseLoop: boolean, dr
 /** Reconnection shares the existing scheduler lock; no scheduler is spawned and no PID is signalled. */
 export function schedulerOwnership(config: FactoryConfig, reuseLoop = false, dryRun = false): SchedulerLease | Survivor {
   const directory = join(config.root, '.state'); mkdirSync(directory, { recursive: true });
-  const lock = join(directory, 'schedule.lock'), path = join(lock, 'owner.json');
+  const lock = schedulerLock(config), path = join(lock, 'owner.json');
   const release = acquireLock(join(directory, 'schedule.recovery.lock'), process.pid, pid => processInstance(pid).state !== 'dead');
   if (!release) return refuse('recovery admission busy; retry the same invocation');
   try {
     const actual = processInstance(process.pid);
     if (actual.state !== 'running') return refuse('current process instance unavailable');
     const core = coreStore(config).read();
-    const identity = { installation: core?.installation.id ?? resolve(config.root), root: resolve(config.root), project: config.id, backend: 'i247' as const };
+    const identity = ownerInstallation(config, core);
     const previous = existsSync(lock) ? previousOwner(path, identity) : undefined;
     const reused = survivor(previous, reuseLoop, dryRun);
     if (reused) return reused;
