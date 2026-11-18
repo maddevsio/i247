@@ -29,6 +29,10 @@ export function preflightExpectations(config: FactoryConfig, role: string, proje
 }
 
 function questionRoute(config: FactoryConfig, role: string) {
-  if (config.roles[role].permissions.includes('task.assign')) return 'configured supervision route';
+  if (config.roles[role].permissions.includes('task.assign')) {
+    const supervisors = Object.keys(config.topology.actors).filter(id =>
+      config.topology.actors[id].placement === 'standalone' && config.roles[id].permissions.includes('supervision.read'));
+    return supervisors.length === 1 ? supervisors[0] : 'configured supervision route';
+  }
   return config.workflow?.entry?.roles.join(', ') ?? 'Missing workflow.entry.roles; configure explicit planning actors';
 }
