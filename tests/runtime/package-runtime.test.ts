@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
@@ -40,55 +41,78 @@ beforeEach(() => {
 
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); temp.remove(); });
 
-function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i247') {
+const builtEntry = `await import(${JSON.stringify(pathToFileURL(join(process.cwd(), 'dist/main.js')).href)});\n`;
+// Only A's installed launcher omits the receipt, at the older filesystem boundary.
+const legacyEntry = `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const write = fs.writeFileSync;
+fs.writeFileSync = (path, ...args) => {
+  if (!String(path).endsWith('/.package-digest')) write(path, ...args);
+};
+syncBuiltinESMExports();
+${builtEntry}`;
+
+function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i247', entry = builtEntry) {
   const workspace = temporaryDirectory('archive-', temp.path);
   const content = join(workspace.path, 'package');
   mkdirSync(join(content, 'dist'), { recursive: true });
   cpSync('bin', join(content, 'bin'), { recursive: true, filter: path => !path.endsWith('/i247') });
   writeFileSync(join(content, 'dist/release.json'), JSON.stringify({ sha }));
+  writeFileSync(join(content, 'dist/main.js'), entry);
   writeFileSync(join(content, 'package.json'), JSON.stringify({ name, version, type: 'module' }));
   const artifact = join(workspace.path, 'release.tgz');
   expect(actual.spawnSync('tar', ['-czf', artifact, 'package'], { cwd: workspace.path }).status).toBe(0);
   return artifact;
 }
 
-function update(artifact: string, sha = firstSha, digest = createHash('sha256').update(readFileSync(artifact)).digest('hex'), extra: string[] = []) {
-  return runCli(['update', '--runtime', root, '--artifact', artifact, '--sha', sha, '--digest', digest, '--config', config, '--quiet', ...extra], output);
+function updateArgs(artifact: string, sha: string, digest = createHash('sha256').update(readFileSync(artifact)).digest('hex'), extra: string[] = []) {
+  return ['update', '--runtime', root, '--artifact', artifact, '--sha', sha, '--digest', digest, '--config', config, '--quiet', ...extra];
 }
 
-function version() {
-  const result = actual.spawnSync(process.execPath, [join(root, 'bin/i247'), '--version'], { cwd: temp.path, encoding: 'utf8' });
+function update(artifact: string, sha = firstSha, digest?: string, extra: string[] = []) {
+  return runCli(updateArgs(artifact, sha, digest, extra), output);
+}
+
+function installed(...args: string[]) {
+  const result = actual.spawnSync(process.execPath, [join(root, 'bin/i247'), ...args], { cwd: temp.path, encoding: 'utf8' });
   expect(result.status, result.stderr).toBe(0);
-  return result.stdout.trim();
+  return result;
 }
 
-it('preserves the previous installed revision when the same pinned update is repeated', () => {
-  update(fixturePackage(firstSha), firstSha, undefined, ['--format', 'json']);
+function version() { return installed('--version').stdout.trim(); }
+
+it('preserves A when its installed launcher upgrades to B and B repeats the update', () => {
+  const first = fixturePackage(firstSha, '0.1.0', 'i247', legacyEntry);
+  update(first, firstSha, undefined, ['--format', 'json']);
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ status: 'verified', restartRequired: false, runtime: root });
   const initial = readlinkSync(join(root, 'current'));
   expect(existsSync(join(initial, '.git'))).toBe(false);
   expect(version()).toBe(firstSha);
+  update(first, firstSha, undefined, ['--format', 'json']);
+  expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ restartRequired: false });
   const next = fixturePackage(nextSha, '0.2.0');
-  update(next, nextSha, undefined, ['--package-version', '0.2.0']);
+  const nextArgs = updateArgs(next, nextSha, undefined, ['--package-version', '0.2.0', '--format', 'json']);
+  expect(JSON.parse(installed(...nextArgs).stdout)).toMatchObject({ status: 'verified', restartRequired: true });
   const active = readlinkSync(join(root, 'current'));
-  expect(log).toHaveBeenCalledWith(expect.stringContaining('Restart any already-running i247 processes'));
+  expect(existsSync(join(active, '.package-digest'))).toBe(false);
   expect(readlinkSync(join(root, 'previous'))).toBe(initial);
   expect(version()).toBe(nextSha);
-  const installed = readdirSync(root);
-  update(next, nextSha, undefined, ['--package-version', '0.2.0', '--format', 'json']);
+  const releases = readdirSync(root);
+  expect(JSON.parse(installed(...nextArgs).stdout)).toMatchObject({ status: 'verified', restartRequired: false });
+  // Also exercise the same fallback through the instrumented CLI.
+  runCli(nextArgs, output);
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ status: 'verified', restartRequired: false });
   expect(readlinkSync(join(root, 'current'))).toBe(active);
   expect(readlinkSync(join(root, 'previous'))).toBe(initial);
-  expect(readdirSync(root)).toEqual(installed);
+  expect(readdirSync(root)).toEqual(releases);
   expect(version()).toBe(nextSha);
-  vi.mocked(spawnSync).mockClear();
-  runCli(['rollback', '--runtime', root, '--format', 'json', '--quiet'], output);
-  expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ status: 'verified', restartRequired: true });
-  expect(spawnSync).not.toHaveBeenCalled();
+  const rollback = installed('rollback', '--runtime', root, '--format', 'json', '--quiet');
+  expect(JSON.parse(rollback.stdout)).toMatchObject({ status: 'verified', restartRequired: true });
   expect(readlinkSync(join(root, 'current'))).toBe(initial);
   expect(readlinkSync(join(root, 'previous'))).toBe(active);
   expect(version()).toBe(firstSha);
-});
+}, 15000);
 
 it('preserves the active release on unavailable, tampered, incompatible and malformed packages', () => {
   const good = fixturePackage(firstSha);

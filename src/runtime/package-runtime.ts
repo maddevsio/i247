@@ -1,11 +1,27 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { commandPhase } from '../platform/command-progress.js';
 import { activateRuntime, runtimeCommand } from './harness-runtime.js';
 
 type PackagePin = { artifact: string; sha: string; digest: string; version?: string };
 const packageDigest = '.package-digest';
+
+function packageContents(root: string) {
+  return Object.fromEntries(readdirSync(root, { recursive: true, withFileTypes: true }).map(entry => {
+    const path = join(entry.parentPath, entry.name);
+    const contents = entry.isFile() ? readFileSync(path) : entry.isSymbolicLink() ? readlinkSync(path) : null;
+    return [relative(root, path), contents];
+  }));
+}
+
+function alreadyActive(current: string, release: string, digest: string): boolean {
+  const receipt = join(current, packageDigest);
+  if (existsSync(receipt)) return readFileSync(receipt, 'utf8') === digest;
+  // Older package updaters wrote only the unpacked files and launcher link.
+  return existsSync(join(current, 'dist/release.json')) && isDeepStrictEqual(packageContents(current), packageContents(release));
+}
 
 function readArtifact(path: string): Buffer {
   try { return readFileSync(path); }
@@ -39,12 +55,11 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
     if (runtimeCommand('node', [launcher, '--version'], release, process.env).trim() !== pin.sha) throw new Error('Installed package source SHA does not match the pinned revision');
     try { runtimeCommand('node', [launcher, '--quiet', '--config', configPath, 'config', 'check'], release, process.env); }
     catch (error) { throw new Error(`Package could not validate configuration at ${configPath}`, { cause: error }); }
-    const activeDigest = current && join(current, packageDigest);
-    if (activeDigest && existsSync(activeDigest) && readFileSync(activeDigest, 'utf8') === pin.digest) {
+    symlinkSync('i247.mjs', join(release, 'bin/i247'));
+    if (current && alreadyActive(current, release, pin.digest)) {
       log(`Package already active: i247 ${manifest.version} (${pin.sha}) at ${current}`);
       return null;
     }
-    symlinkSync('i247.mjs', join(release, 'bin/i247'));
     writeFileSync(join(release, packageDigest), pin.digest);
     return `Package activated: i247 ${manifest.version} (${pin.sha}) at ${release}`;
   }, log);
