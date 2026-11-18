@@ -49,7 +49,7 @@ it('keeps the detector and observed triage reaction when advice is disabled, wit
     const data = boardSensor.read(boardState.config, 'example');
     expect(data.snapshot!.tasks[0].stalled!.line).toBeNull();
     expect(boardBrief(data)).toContain('Triage keep: Await stable contract; next proof: unknown; outcome: unknown');
-    expect(boardHumanBrief(data)).toContain('Triage keep: Await stable contract; next proof: unknown; outcome: unknown');
+    expect(boardHumanBrief(data)).not.toContain('Triage keep');
   } finally { clock.mockRestore(); }
 });
 
@@ -64,7 +64,10 @@ it('composes stalled advice independently of team advice from one acquisition an
   try {
     const report = await sense(boardState.config, 'example', 'board');
     const calls = [...boardState.calls];
-    const rendered = [renderSense(report), compactDigest(report), humanDigest({ role: 'coordinator', threadId: 'c', message: '', digest: report }, 'en')];
+    const rendered = [renderSense(report), compactDigest(report)];
+    const human = humanDigest({ role: 'coordinator', threadId: 'c', message: '', digest: report }, 'en');
+    expect(human).not.toContain('Handoff the stable contract.');
+    expect(human).not.toContain('#1: ⚠ stalled');
     expect(rendered.every(text => text.includes('#1: ⚠ stalled') && text.includes('Handoff the stable contract.'))).toBe(true);
     expect(rendered.every(text => !text.includes('Team:'))).toBe(true);
     expect(boardState.calls).toEqual(calls);

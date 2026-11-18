@@ -2,6 +2,7 @@ import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import * as files from 'node:fs';
+import * as sensing from '../../src/sensors/sense.js';
 import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 it('sends only rising thresholds, respects intervals, and persists across passes for both roles', async () => {
   const { config, directory, set } = scheduleFixture();
@@ -14,7 +15,8 @@ it('sends only rising thresholds, respects intervals, and persists across passes
     expect((await pass(9999)).messages).toEqual([]);
     expect((await pass(10000)).messages).toHaveLength(2);
     expect(driver.send.mock.calls.map(([message]) => message.threadId)).toEqual(['thread-s', 'thread-c']);
-    expect(driver.send.mock.calls[0][0].message).toContain('[quota timer] example · quota\nload: value=5; act-now=yes');
+    expect(driver.send.mock.calls[0][0].message).toContain('перед решением перепроверить наблюдения');
+    expect(driver.send.mock.calls[1][0].message).toContain('[quota timer] example · quota\nload: value=5; act-now=yes');
     expect((await pass(20000)).messages).toEqual([]);
     set(1); await pass(30000);
     set(7); expect((await pass(40000)).messages).toHaveLength(2);
@@ -102,4 +104,53 @@ it('runs a due one-shot once across passes and recipient replacement without adv
     expect((await pass(30000)).messages).toEqual([]);
     expect(driver.send).toHaveBeenCalledTimes(2);
   } finally { directory.remove(); }
+});
+
+
+it('does not persist dry-run acquisition or audience evaluation failures and releases the pass lock', async () => {
+  const { config, directory } = scheduleFixture('changed');
+  const driver = { send: vi.fn() };
+  const pass = () => runSchedules(config, 'example', true, { driver, now: () => 0 });
+  const actualSense = sensing.sense;
+  const evaluate = vi.spyOn(sensing, 'sense');
+  try {
+    files.writeFileSync(directory.path + '/load.json', 'invalid JSON');
+    await expect(pass()).rejects.toThrow();
+    files.writeFileSync(directory.path + '/load.json', '{"value":5}');
+    evaluate.mockImplementation((...args) => args[3]
+      ? Promise.reject(new Error('controlled audience evaluation failure')) : actualSense(...args));
+    await expect(pass()).rejects.toThrow('controlled audience evaluation failure');
+    expect(driver.send).not.toHaveBeenCalled();
+    expect(files.existsSync(directory.path + '/.state/schedule.json')).toBe(false);
+    evaluate.mockRestore();
+    expect((await pass()).messages).toHaveLength(2);
+    expect(files.existsSync(directory.path + '/.state/schedule.json')).toBe(false);
+  } finally { evaluate.mockRestore(); directory.remove(); }
+});
+
+
+it('delivers a healthy earlier due declaration before rethrowing a later acquisition failure, acquiring shared input once', async () => {
+  const { config, directory, set } = scheduleFixture('changed');
+  const later = structuredClone(config.scheduling!.schedules.quota);
+  if (later.contents.kind !== 'sensors') throw new Error('Expected sensor declaration');
+  later.contents.sensors = ['load', 'broken'];
+  config.scheduling!.schedules.later = later;
+  config.sensors!.broken = { ...config.sensors!.load, command: [process.execPath, '-e', 'console.log("invalid JSON")'] };
+  set(5);
+  const driver = { send: vi.fn() }, acquisition = vi.spyOn(sensing, 'sense'), now = 12345;
+  try {
+    await expect(runSchedules(config, 'example', false, { driver, now: () => now })).rejects.toThrow(SyntaxError);
+    expect(driver.send.mock.calls.map(([message]) => message.threadId)).toEqual(['thread-s', 'thread-c']);
+    expect(driver.send.mock.calls.every(([message]) => message.message.includes('example · quota'))).toBe(true);
+    expect(driver.send.mock.calls.every(([message]) => message.message.includes('load: value=5'))).toBe(true);
+    expect(acquisition.mock.calls.filter(([, , sensor]) => sensor === 'load')).toHaveLength(1);
+    expect(acquisition.mock.calls.filter(([, , sensor]) => sensor === 'broken')).toHaveLength(1);
+    const evaluations = acquisition.mock.calls.filter(([, , , role]) => role).map(call => call[4]);
+    expect(evaluations).toHaveLength(2);
+    expect(evaluations[0]).toHaveProperty('snapshots.now', now);
+    expect((evaluations[0] as { snapshots: unknown }).snapshots).toBe((evaluations[1] as { snapshots: unknown }).snapshots);
+    const receipts = JSON.parse(files.readFileSync(directory.path + '/.state/schedule.json', 'utf8'));
+    expect(Object.keys(receipts)).toHaveLength(2);
+    expect(Object.values(receipts)).toEqual([expect.objectContaining({ at: now, failed: false }), expect.objectContaining({ at: now, failed: false })]);
+  } finally { acquisition.mockRestore(); directory.remove(); }
 });

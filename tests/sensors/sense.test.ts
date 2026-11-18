@@ -1,6 +1,7 @@
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it, vi } from 'vitest';
 import { sense, renderSense } from '../../src/sensors/sense.js';
+import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as processes from '../../src/sensors/sensor-process.js';
@@ -145,4 +146,20 @@ it('routes the same read-only schedule health through sense and the natural dige
     expect(compactDigest(observed)).toContain('wake [t3] active: Fresh backend observation');
     expect(s.store.read()!.pending).toEqual(before!.pending);
   } finally { clock.mockRestore(); }
+});
+
+
+it('renders the direct automatic host signal only when its configured load threshold is crossed', async () => {
+  const config = configuration();
+  config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 15 }] }) };
+  const read = vi.spyOn(builtinSensors['host-load'], 'read').mockReturnValue({ load5: 16, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
+  try {
+    const crossed = await sense(config, 'example', 'host-load');
+    expect(crossed.sensors[0]).toMatchObject({ actNow: true, thresholds: [{ path: 'load5', above: 15, value: 16 }] });
+    expect(renderSense(crossed, true)).toBe('Host: configured threshold crossed; inspect status before intervention.\n');
+    read.mockReturnValue({ load5: 5.5, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
+    const below = await sense(config, 'example', 'host-load');
+    expect(below.sensors[0]).toMatchObject({ actNow: false, thresholds: [] });
+    expect(renderSense(below, true)).toBe('');
+  } finally { read.mockRestore(); }
 });

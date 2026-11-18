@@ -26,7 +26,8 @@ it.each(['linux', 'darwin', 'win32'] as const)('observes process-available bytes
   expect(report.sensors[0].thresholds).toEqual([{ path: 'disk.availableBytes', above: 80000, value: 81920 }]);
   const line = 'disk /selected/project: available 81920 B / total 409600 B (20.0% available) @ ' + observedAt;
   expect(renderSense(report)).toContain(line);
-  expect(hostLoadHumanBrief(data)).toContain(line);
+  expect(hostLoadHumanBrief(data)).toContain('Disk: free 0 of 0 GB (20%)');
+  expect(hostLoadHumanBrief(data)).not.toContain('/selected/project');
   expect(stat).toHaveBeenCalledExactlyOnceWith('/selected/project');
   stat.mockImplementation(() => { throw new Error('unsupported'); });
   expect((await sense(config, 'example', 'host-load')).sensors[0].actNow).toBe(false);
