@@ -8,6 +8,14 @@ import { configuration } from '../fixtures/config-fixture.js';
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
+function turnRateConfig(command: string[]) {
+  vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
+  const config = configuration();
+  config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
+  config.scheduling = { command, threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
+  return { ...config, scheduling: config.scheduling };
+}
+
 it('uses the scheduling executable and prefix argv without T3 on PATH', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'i247-turn-rate-'));
   try {
@@ -16,10 +24,7 @@ it('uses the scheduling executable and prefix argv without T3 on PATH', async ()
 if (JSON.stringify(process.argv.slice(2)) !== JSON.stringify(expected)) process.exit(1);
 console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:12,createdAt:'2026-11-15T10:00:00Z'},messages:[]}));`);
     vi.stubEnv('PATH', directory);
-    vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
-    const config = configuration();
-    config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
-    config.scheduling = { command: [process.execPath, cli, 'prefix'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
+    const config = turnRateConfig([process.execPath, cli, 'prefix']);
     const report = await sense(config, 'example', 'coordinator-turn-rate');
     expect(report.sensors[0].data).toMatchObject({ turnsPerHour: 6, source: 'coordinator', window: 'lifetime', runCount: 12 });
     expect(renderSense(report)).toBe('coordinator-turn-rate: 6 turns/h (lifetime) · act-now=no\n');
@@ -45,10 +50,7 @@ console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:${runCount},
     install(join(bin, 't3'), 12);
     install(join(pathBin, 't3'), 24);
     vi.stubEnv('PATH', pathBin);
-    vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
-    const config = configuration();
-    config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
-    config.scheduling = { command: ['t3'], threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
+    const config = turnRateConfig(['t3']);
     const read = async () => (await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data;
     expect(await read()).toMatchObject({ turnsPerHour: 12, window: 'lifetime' });
     vi.stubEnv('PATH', directory);
