@@ -21,3 +21,20 @@ it('ignores percentage drift while retaining threshold crossings, exhaustion and
   window.remaining_percent = null;
   expect(scheduleComparison(report, undefined, 0, 60000).data).not.toBe(initial);
 });
+
+
+it('compares a command-backed capacity failure as unavailable without reading null products or changing known history', () => {
+  const report = digestFixture().digest!;
+  const observed = scheduleComparison(report, undefined, 0, 60000);
+  const previous = { at: 0, data: observed.data, active: false, failed: false, known: observed.known };
+  const sensor = report.sensors[0];
+  Object.assign(sensor, { status: 'unavailable', data: null, actNow: null, thresholds: [], reason: 'command exited with code 2' });
+  const before = structuredClone(report), history = structuredClone(previous);
+  const failed = scheduleComparison(report, previous, 1000, 60000);
+  expect(failed.data).toBe('capacity: unavailable · act-now=unknown\n');
+  expect(failed.known).toEqual(observed.known);
+  expect(report).toEqual(before);
+  expect(previous).toEqual(history);
+  Object.assign(sensor, { reason: 'command exited with code 2 on a later attempt' });
+  expect(scheduleComparison(report, previous, 2000, 60000).data).toBe(failed.data);
+});

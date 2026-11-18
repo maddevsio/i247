@@ -54,7 +54,7 @@ function creditValue(credits: NonNullable<Quota['pools'][number]['credits']>, di
   return credits.has_credits === false ? words.none : words.unknown;
 }
 
-function renderWindow(window: Quota['pools'][number]['windows'][number], display: Display | undefined) {
+export function capacityWindowLine(window: Quota['pools'][number]['windows'][number], display: Display | undefined) {
   const label = duration(window.window_minutes, display?.language.startsWith('ru'));
   if (display) {
     const words = quotaWords(display.language);
@@ -77,7 +77,7 @@ export function capacityQuotaDetails(quota: Quota, display?: Display): string[] 
   const creditLabel = display ? words.credits : 'credits';
   const windows = quota.pools.flatMap((pool, index) => {
     const prefix = display && quota.pools.length > 1 ? `${words.pool} ${index + 1} · ` : '';
-    const entries = pool.windows.map(window => `${prefix}${renderWindow(window, display)}`);
+    const entries = pool.windows.map(window => `${prefix}${capacityWindowLine(window, display)}`);
     if (pool.credits) entries.push(`${prefix}${creditLabel} ${creditValue(pool.credits, display)}`);
     return entries;
   });

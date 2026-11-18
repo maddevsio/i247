@@ -16,8 +16,8 @@ export const hostLoadSensor = {
 
 type HostLoad = { load5: number | null; cpus: number; cpuPercent?: number | null; cpuIntervalMs?: number | null; disk?: z.infer<typeof hostDiskSchema> };
 
-function cpuBrief(data: HostLoad, language = 'en') {
-  const value = data.cpuPercent == null ? (language.startsWith('ru') ? 'неизвестно' : 'unknown') : data.cpuPercent.toFixed(1) + '%';
+function cpuBrief(data: HostLoad) {
+  const value = data.cpuPercent == null ? 'unknown' : data.cpuPercent.toFixed(1) + '%';
   return `; CPU: ${value}${data.cpuIntervalMs == null ? '' : ` / ${data.cpuIntervalMs} ms`}`;
 }
 
@@ -26,11 +26,24 @@ export function hostLoadBrief(data: HostLoad, thresholds: { path: string; above:
   return `host load ${value} (5m) / ${data.cpus} CPU${cpuBrief(data)}${thresholds.map(row => ` (${row.path} above ${row.above})`).join('')}${data.disk ? `; ${hostDiskBrief(data.disk)}` : ''}`;
 }
 
-/** Owner-facing line: localized decimal comma, short label with a colon. */
+function humanNumber(value: number | null | undefined, language: string, digits = 0) {
+  return value == null ? language.startsWith('ru') ? 'неизвестно' : 'unknown'
+    : new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+}
+
+function humanDisk(data: HostLoad['disk'], language: string) {
+  const ru = language.startsWith('ru');
+  const label = ru ? 'Диск: свободно' : 'Disk: free';
+  if (!data) return `${label} ${humanNumber(null, language)}`;
+  const available = data.availableBytes === null ? null : data.availableBytes / 1e9;
+  const total = data.totalBytes === null ? null : data.totalBytes / 1e9;
+  const percent = data.availablePercent === null ? humanNumber(null, language) : `${humanNumber(data.availablePercent, language)}%`;
+  return `${label} ${humanNumber(available, language)} ${ru ? 'из' : 'of'} ${humanNumber(total, language)} ${ru ? 'ГБ' : 'GB'} (${percent})`;
+}
+
+/** Human layout uses the acquired CPU/load/disk facts, without debug intervals or paths. */
 export function hostLoadHumanBrief(data: HostLoad, language = 'en') {
   const ru = language.startsWith('ru');
-  const value = data.load5 === null
-    ? (ru ? 'неизвестно' : 'unknown')
-    : new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(data.load5);
-  return `${ru ? 'Нагрузка (5 мин)' : 'Host load (5m)'}: ${value} / ${data.cpus} CPU${cpuBrief(data, language)}${data.disk ? `; ${hostDiskBrief(data.disk)}` : ''}`;
+  const cpu = data.cpuPercent == null ? humanNumber(null, language) : `${humanNumber(data.cpuPercent, language)}%`;
+  return `CPU: ${cpu} · ${ru ? 'Нагрузка за 5 мин' : 'Load over 5m'}: ${humanNumber(data.load5, language, 1)} ${ru ? 'на' : 'on'} ${data.cpus} CPU\n${humanDisk(data.disk, language)}`;
 }

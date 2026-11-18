@@ -75,7 +75,13 @@ it('uses the same acquired board with zero incremental GitHub requests and no hi
   expect(evaluateTeamAdvice({ ...input, board: null })).toMatchObject({ productive: null, waiting: null, unknown: null, advice: [] });
   expect(evaluateTeamAdvice({ ...input, capacity: undefined, facts: null, runtime: null }).advice).toEqual(result.advice);
   const partial = { ...input, facts: null };
-  expect(scheduledTeamAdvice(partial, evaluateTeamAdvice(partial), undefined, 'dispatcher').memory?.response).toBeNull();
+  const team = evaluateTeamAdvice(partial);
+  const first = scheduledTeamAdvice(partial, team, undefined, 'dispatcher');
+  expect(first.memory).toMatchObject({ response: null, emitted: 'initial' });
+  const receipt = { at: partial.now, data: '', active: true, failed: false, teamAdvice: first.memory };
+  expect(scheduledTeamAdvice(partial, team, receipt, 'dispatcher')).toMatchObject({
+    evaluation: { advice: [] }, memory: { emitted: 'none' }, freshAdvice: false,
+  });
   expect(boardState.calls).toEqual(before);
   expect(before.length).toBeGreaterThan(0);
 });

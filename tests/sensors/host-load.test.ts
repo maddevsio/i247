@@ -54,9 +54,20 @@ it('uses one structured CPU observation for thresholds and both audiences', asyn
   expect(report.sensors[0].thresholds).toEqual([{ path: 'cpuPercent', above: 50, value: 75 }]);
   expect(renderSense(report).split('; disk ')[0] + '\n').toBe('host load 10.0 (5m) / 4 CPU; CPU: 75.0% / 3000 ms (cpuPercent above 50)\n');
   const data = report.sensors[0].data as Parameters<typeof hostLoadBrief>[0];
-  expect(hostLoadHumanBrief(data)).toContain('CPU: 75.0% / 3000 ms');
+  expect(hostLoadHumanBrief(data)).toContain('CPU: 75% · Load over 5m: 10.0 on 4 CPU');
   expect(hostLoadHumanBrief({ ...data, cpuPercent: null, cpuIntervalMs: null }, 'ru')).toContain('CPU: неизвестно');
   expect(read).toHaveBeenCalledOnce();
   read.mockReturnValue({ cpuPercent: null, cpuIntervalMs: null });
   expect((await sense(config, 'example', 'host-load')).sensors[0].actNow).toBe(false);
+});
+
+it('renders compact decimal GB and preserves unknown or zero host measurements', () => {
+  const data = { load5: 4.7, cpus: 8, cpuPercent: 93, cpuIntervalMs: 21000,
+    disk: { path: '/controlled', observedAt: '2030-01-01T00:00:00Z', availableBytes: 811e9, totalBytes: 983e9, availablePercent: 82.5 } };
+  expect(hostLoadHumanBrief(data, 'ru')).toBe('CPU: 93% · Нагрузка за 5 мин: 4,7 на 8 CPU\nДиск: свободно 811 из 983 ГБ (83%)');
+  expect(hostLoadHumanBrief(data, 'en')).toContain('Disk: free 811 of 983 GB (83%)');
+  const unknown = { ...data, load5: null, cpuPercent: null, disk: { ...data.disk, availableBytes: null, totalBytes: null, availablePercent: null } };
+  expect(hostLoadHumanBrief(unknown, 'ru')).toContain('Диск: свободно неизвестно из неизвестно ГБ (неизвестно)');
+  expect(hostLoadHumanBrief(unknown, 'en')).toContain('CPU: unknown');
+  expect(hostLoadHumanBrief({ load5: 0, cpus: 8, cpuPercent: 0 }, 'en')).toBe('CPU: 0% · Load over 5m: 0.0 on 8 CPU\nDisk: free unknown');
 });

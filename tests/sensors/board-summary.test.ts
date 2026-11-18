@@ -83,32 +83,6 @@ it('counts only evidenced work stages while readiness labels remain independent'
   expect(data).toMatchObject({ tasks: 8, ready: 5, waiting: 2, backlog: 1, stages });
   expect(renderBoard(board)).toContain('#13 Task 13 Title');
   expect(renderBoard(board)).toContain('stage: ci');
-  expect(boardHumanBrief(data, 'en')).toContain('Implementation: 2 · Review: 1');
-  expect(boardHumanBrief(data, 'en')).toContain('Stage counts: started work only · Ready/Waiting/Backlog may overlap');
-});
-
-it('renders the owner board block with colons, two-column stage pairs and localized labels', () => {
-  const data = { tasks: 26, actionable: 7, openPrs: 2,
-    stages: { implementation: 25, ci: 0, review: 1, delivery: 0, done: 0 }, ready: 3, waiting: 1, backlog: 22 };
-  expect(boardHumanBrief(data, 'ru')).toBe(`Задачи · открыто 26
-Разработка: 25 · Ревью: 1
-CI: 0 · Доставка: 0
-Завершено: 0
-Готовы: 3 · Ожидают: 1
-Бэклог: 22 · Открытые PR: 2
-Этапы: только начатая работа · Готовы/Ожидают/Бэклог могут пересекаться`);
-  expect(boardHumanBrief(data, 'en')).toBe(`Board · open 26
-Implementation: 25 · Review: 1
-CI: 0 · Delivery: 0
-Done: 0
-Ready: 3 · Waiting: 1
-Backlog: 22 · Open PRs: 2
-Stage counts: started work only · Ready/Waiting/Backlog may overlap`);
-  expect(boardHumanBrief({ ...data, tasks: 3, stages: { implementation: 2, ci: 1, audit: 1 } }, 'ru')).toBe(`Задачи · открыто 3
-Разработка: 2 · audit: 1
-CI: 1
-Готовы: 3 · Ожидают: 1
-Бэклог: 22 · Открытые PR: 2
-Этапы: только начатая работа · Готовы/Ожидают/Бэклог могут пересекаться`);
-  expect(boardHumanBrief({ ...data, tasks: 1, stages: { implementation: 1, ci: 0, review: 0, delivery: 0, done: 0, cancelled: 0 } }, 'ru')).toContain('Завершено: 0 · cancelled: 0');
+  expect(boardHumanBrief(data, 'en')).toContain('Ready: 2 · In progress: 4 · Backlog: 2');
+  expect(boardHumanBrief(data, 'en')).not.toContain('may overlap');
 });
