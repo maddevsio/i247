@@ -14,6 +14,22 @@ import { throttleSnapshot } from '../fixtures/throttle-fixture.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 
+function capacityObservation(now: number, remaining: number, resetSeconds: number) {
+  const snapshot = throttleSnapshot(remaining);
+  snapshot.observed_at = new Date(now).toISOString();
+  snapshot.products[0].quota.observed_at = snapshot.observed_at;
+  snapshot.products[0].quota.pools[0].windows[0].resets_at = new Date(now + resetSeconds * 1000).toISOString();
+  return snapshot;
+}
+
+function expectSupEvent(messages: DigestMessage[], count: number, proof: string, absent: string) {
+  expect(messages).toHaveLength(count);
+  const message = messages[count - 1];
+  expect(message.message).toContain(proof);
+  expect(message.message).not.toContain(absent);
+  return message;
+}
+
 it('prepares only admitted due acquisitions once and delivers existing stalled/quota/host facts to SUP before owner without changing quiet memory', async () => {
   const { config, directory } = scheduleFixture('changed');
   const factory = readTrackedConfig('i247.yaml'), now = Date.parse(bodyTime) + 3 * 3600000;
@@ -27,9 +43,7 @@ it('prepares only admitted due acquisitions once and delivers existing stalled/q
   config.roles.supervisor.alias = 'sup'; config.roles.coordinator.alias = 'crd';
   config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'Europe/Moscow', tokenEnv: 'UNUSED', chatIdEnv: 'UNUSED' } } };
   boardState.issues = [issue(7, owned(7))];
-  const capacity = throttleSnapshot(0); capacity.observed_at = new Date(now).toISOString();
-  capacity.products[0].quota.observed_at = capacity.observed_at;
-  capacity.products[0].quota.pools[0].windows[0].resets_at = new Date(now + 3600000).toISOString();
+  const capacity = capacityObservation(now, 0, 3600);
   const calls: string[] = [], sent: DigestMessage[] = [], readBoard = boardSensor.read;
   const board = vi.spyOn(builtinSensors.board, 'read').mockImplementation(() => { calls.push('board'); return readBoard(boardState.config, 'example'); });
   vi.spyOn(builtinSensors.capacity, 'read').mockImplementation(async () => { calls.push('capacity'); return capacity; });
@@ -74,9 +88,7 @@ function staggeredFixture() {
       contents: { kind: 'sensors', sensors: ['board'], condition: 'changed' } },
   } });
   boardState.issues = [issue(7, owned(7))];
-  const quota = throttleSnapshot(50);
-  quota.observed_at = new Date(now).toISOString(); quota.products[0].quota.observed_at = quota.observed_at;
-  quota.products[0].quota.pools[0].windows[0].resets_at = new Date(now + 7200000).toISOString();
+  const quota = capacityObservation(now, 50, 7200);
   const readBoard = boardSensor.read, sent: DigestMessage[] = [];
   const board = vi.spyOn(builtinSensors.board, 'read').mockImplementation(() => readBoard(boardState.config, 'example'));
   const capacity = vi.spyOn(builtinSensors.capacity, 'read').mockResolvedValue(quota);
@@ -112,18 +124,14 @@ it('keeps staggered SUP quotas quiet when owner board is not due after a deliver
     quota.products[0].quota.ordinary_usage_allowed = false;
     await pass(1800);
     expect(board).toHaveBeenCalledTimes(3);
-    expect(sup()).toHaveLength(2);
-    expect(sup()[1].message).toContain('ordinary quota is limited');
-    expect(sup()[1].message).not.toContain('#7');
-    expect(sup()[1].message).toContain('Board: No new data.');
-    expect(sup()[1].digest!.sensors.map(sensor => sensor.id)).not.toContain('board');
+    const limited = expectSupEvent(sup(), 2, 'ordinary quota is limited', '#7');
+    expect(limited.message).toContain('Board: No new data.');
+    expect(limited.digest!.sensors.map(sensor => sensor.id)).not.toContain('board');
     boardState.issues = [issue(8, owned(8))];
     await pass(1801);
     await pass(2701);
     expect(board).toHaveBeenCalledTimes(5); expect(capacity).toHaveBeenCalledTimes(4);
-    expect(sup()).toHaveLength(3);
-    expect(sup()[2].message).toContain('next verifiable result for #8');
-    expect(sup()[2].message).not.toContain('#7');
+    expectSupEvent(sup(), 3, 'next verifiable result for #8', '#7');
     const actualSense = senseSource.sense;
     const template = sup()[2].digest!, boardTemplate = template.sensors.find(sensor => sensor.id === 'board')!;
     vi.spyOn(senseSource, 'sense').mockImplementation((...args) => args[2] === 'board'
@@ -131,9 +139,7 @@ it('keeps staggered SUP quotas quiet when owner board is not due after a deliver
         sensors: [{ ...boardTemplate, status: 'unavailable', data: null, actNow: null, thresholds: [] }] })
       : actualSense(...args));
     await pass(3601);
-    expect(sup()).toHaveLength(4);
-    expect(sup()[3].message).toContain('board: unavailable');
-    expect(sup()[3].message).not.toContain('#8');
+    expectSupEvent(sup(), 4, 'board: unavailable', '#8');
 
   } finally { vi.restoreAllMocks(); vi.useRealTimers(); directory.remove(); }
 });
