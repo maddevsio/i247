@@ -36,16 +36,16 @@ export function validateExecutionTopology(input: ExecutionTopologyInput): Valida
   for (const field of executionTopologySchema.keyof().options) {
     if (field !== 'actors') validateSelector(input, field, diagnostics);
   }
-  const { coordinator, entrypoint } = input;
+  const { entrypoint } = input;
   if (entrypoint !== undefined && Object.hasOwn(input.actors, entrypoint) && input.actors[entrypoint].placement !== 'standalone') diagnostics.push({
     path: 'entrypoint', problem: `Entrypoint ${entrypoint} is a delegate`,
     correction: 'Select a standalone role as the preferred cold-start entrypoint',
   });
   validateCycles(input.actors, diagnostics);
-  if (diagnostics.length || coordinator === undefined || entrypoint === undefined) return { valid: false, diagnostics };
+  if (diagnostics.length || entrypoint === undefined) return { valid: false, diagnostics };
   return { valid: true, graph: {
     actors: Object.fromEntries(Object.entries(input.actors).map(([id, role]) => [id, { ...role }])),
-    coordinator, entrypoint,
+    entrypoint,
   } };
 }
 

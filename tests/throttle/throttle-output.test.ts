@@ -33,7 +33,7 @@ it('shows the planned reset and coordinator action with known or unknown banked 
   const bucket = throttleBucket();
   bucket.remedy = { order: ['reset', 'narrow'], resets: 3, keep: 1, usable: true, credits: false };
   const status = evaluateThrottle([bucket], [], throttleNow);
-  expect(throttleLines(status).join('\n')).toContain('reset planned; banked resets 3; coordinator: capacity-reset --provider codex');
+  expect(throttleLines(status).join('\n')).toContain('reset planned; banked resets 3; authorized capacity.reset actor: capacity-reset --provider codex');
   delete status.reasons[0].bankedResets;
   expect(throttleLines(status).join('\n')).toContain('banked resets unknown');
 });

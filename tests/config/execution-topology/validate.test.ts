@@ -10,14 +10,14 @@ function topology(): ExecutionTopologyInput {
       builder: { placement: 'delegate', parent: 'planner' },
       reviewer: { placement: 'delegate', parent: 'planner' },
     },
-    coordinator: 'planner', entrypoint: 'observer',
+    entrypoint: 'observer',
   };
 }
 
 it.each(['observer', 'planner'])('accepts renamed actors with standalone entrypoint %s', entrypoint => {
   const input = topology();
   expect(validateExecutionTopology({ ...input, entrypoint })).toEqual({
-    valid: true, graph: { actors: input.actors, coordinator: 'planner', entrypoint },
+    valid: true, graph: { actors: input.actors, entrypoint },
   });
 });
 
@@ -30,7 +30,7 @@ it('keeps semantic coordination independent of parent placement', () => {
     reviewer: { placement: 'standalone' },
   };
   expect(validateExecutionTopology({ ...input, actors })).toEqual({
-    valid: true, graph: { actors, coordinator: 'planner', entrypoint: 'observer' },
+    valid: true, graph: { actors, entrypoint: 'observer' },
   });
 });
 
@@ -68,8 +68,6 @@ it.each([
 });
 
 it.each([
-  ['coordinator', undefined, 'Missing coordinator actor selector'],
-  ['coordinator', 'outsider', 'Unknown coordinator actor outsider'],
   ['entrypoint', undefined, 'Missing entrypoint actor selector'],
   ['entrypoint', 'outsider', 'Unknown entrypoint actor outsider'],
 ] as const)('rejects %s selector %s', (field, selected, problem) => {
@@ -97,7 +95,7 @@ it('reports a self cycle and a multi-actor cycle once each, including a chain en
     planner: { placement: 'delegate', parent: 'reviewer' },
     auditor: { placement: 'delegate', parent: 'auditor' },
   };
-  const result = validateExecutionTopology({ ...input, configuredRoles: Object.keys(actors), actors, coordinator: 'observer' });
+  const result = validateExecutionTopology({ ...input, configuredRoles: Object.keys(actors), actors });
   expect(result.valid).toBe(false);
   if (result.valid) throw new Error('Expected invalid graph');
   expect(result.diagnostics.filter(row => row.problem.startsWith('Parent cycle:'))).toEqual([
@@ -108,7 +106,6 @@ it('reports a self cycle and a multi-actor cycle once each, including a chain en
 
 it('rejects an empty graph with explicit selector corrections', () => {
   expect(validateExecutionTopology({ configuredRoles: [], actors: {} })).toEqual({ valid: false, diagnostics: [
-    { path: 'coordinator', problem: 'Missing coordinator actor selector', correction: 'Set topology.coordinator to one existing configured actor ID' },
     { path: 'entrypoint', problem: 'Missing entrypoint actor selector', correction: 'Set topology.entrypoint to one existing configured actor ID' },
   ] });
 });

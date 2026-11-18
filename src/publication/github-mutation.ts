@@ -25,6 +25,8 @@ export function runMutation<T extends Update | Decision>(config: FactoryConfig, 
   authorize(config, actor, tool);
   const input = schema.parse(raw);
   if (input.action === 'retry') return runMutation(config, actor, retainedOperation(config, input, tool), tool, schema, operation, clock, observations, complete);
+  if (input.action === 'assign' || input.action === 'assign-decision' || input.action === 'rework') authorize(config, actor, 'task.assign');
+  if (input.action === 'release') authorize(config, actor, 'task.release');
   return mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now), clock, observations, complete);
 }
 
@@ -40,7 +42,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale BODY version; reconcile before explicit retry');
   const now = clock().toISOString();
   validateFreshRequirements(current, input, before, settings);
-  const state = createMutationState(config, actor, input, context, now);
+  const state = createMutationState(actor, input, context, now);
   operation(state, settings, now);
   if (input.action === 'assign') refreshRequirements(state, before.body, settings.taskSections);
   state.version = (current?.version ?? 0) + 1;  state.updatedAt = now;
@@ -89,9 +91,9 @@ function validateFreshRequirements(current: BodyState | null, input: Update | De
   if (current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release' && current.requirements.hash !== requirements(before.body, settings.taskSections).hash) throw new Error('Current MAIN requirements changed; reconcile first');
 }
 
-function createMutationState(config: FactoryConfig, actor: Actor, input: Update | Decision, context: MutationContext, now: string) {
+function createMutationState(actor: Actor, input: Update | Decision, context: MutationContext, now: string) {
   const { settings, before, current } = context;
-  return current ? structuredClone(current) : initialState(settings, actor, input.issue, before.body, before.html_url, now, input.action === 'assign' && actor.role === config.topology.coordinator, input.action === 'release' && actor.role === config.topology.coordinator);
+  return current ? structuredClone(current) : initialState(settings, actor, input.issue, before.body, before.html_url, now, input.action === 'assign', input.action === 'release');
 }
 
 function persistMutation(context: MutationContext, state: BodyState, input: Update | Decision, observations?: PublicationObservations) {

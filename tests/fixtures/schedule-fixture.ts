@@ -27,7 +27,7 @@ export function scheduleFixture(condition = 'threshold') {
   config.root = directory.path;
   config.sensors = { load: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(require("fs").readFileSync("load.json","utf8"))'], thresholds: [{ path: 'value', above: 3 }] }) };
   config.scheduling = schedulingSchema.parse({ command: ['t3'], threads: { supervisor: 'thread-s', coordinator: 'thread-c' }, schedules: {
-    quota: { backend: 'i247', owner: config.topology.coordinator, timing: { kind: 'interval', intervalSeconds: 10 },
+    quota: { backend: 'i247', owner: 'coordinator', timing: { kind: 'interval', intervalSeconds: 10 },
       audience: ['supervisor', 'coordinator'], contents: { kind: 'sensors', sensors: ['load'], condition } },
   } });
   const set = (value: number) => writeFileSync(directory.path + '/load.json', JSON.stringify({ value }));

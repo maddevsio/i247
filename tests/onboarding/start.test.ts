@@ -79,7 +79,7 @@ it('renders text and JSON, discovers root config and ignores the installed runti
 it('exposes the canonical entrypoint host request and exact profile in text and JSON', () => {
   ready();
   withStartupFixture(fixture => {
-    const config = { ...fixture.config, topology: { coordinator: 'dispatcher', entrypoint: 'dispatcher', actors: {
+    const config = { ...fixture.config, topology: { entrypoint: 'dispatcher', actors: {
       dispatcher: { placement: 'standalone' },
     } } };
     files.writeFileSync(fixture.path, YAML.stringify(config));

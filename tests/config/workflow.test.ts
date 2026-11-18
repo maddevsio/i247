@@ -19,7 +19,8 @@ it.each(['i247.yaml', 'examples/factory.yaml'])('validates the current process i
   expect(model.stages.review.roles).toEqual(project.githubReadiness!.decisions!.review.roles);
   expect(model.stages.review.criteria).toEqual([project.githubReadiness!.taskDefaults!.outcomes[2]]);
   expect(model.stages.done.terminal).toBe(true);
-  expect(model.stages.delivery.roles).toEqual([config.topology.coordinator]);
+  expect(model.stages.delivery.owner).toEqual({ roles: ['coordinator'] });
+  expect(model.stages.delivery.roles).toEqual(['coordinator']);
   if (file === 'i247.yaml') {
     expect(model.stages.acceptance).toBeUndefined();
     expect(project.githubReadiness!.decisions!.acceptance).toBeUndefined();
@@ -49,7 +50,7 @@ it('keeps legacy configuration without a workflow and supports stages without re
   const project = config;
   delete project.githubReadiness;
   project.workflow = { initial: 'done', stages: { done: {
-    owner: { coordinator: true }, entry: ['Assigned'], output: 'Finished', criteria: [], terminal: true, transitions: [],
+    owner: { roles: ['implementer'] }, entry: ['Assigned'], output: 'Finished', criteria: [], terminal: true, transitions: [],
   } } };
   const model = readWorkflow(parseConfig(config), project)!;
   expect(model.stages.done.criteria).toEqual([]);
@@ -67,9 +68,9 @@ it('returns no delivery roles for a workflow without a terminal or delivery stag
   const config = configuration();
   const project = config;
   delete project.githubReadiness;
-  project.workflow = { initial: 'done', stages: { done: { owner: { coordinator: true }, entry: ['Assigned'], output: 'Finished', criteria: [], terminal: true, transitions: [] } } };
+  project.workflow = { initial: 'done', stages: { done: { owner: { roles: ['implementer'] }, entry: ['Assigned'], output: 'Finished', criteria: [], terminal: true, transitions: [] } } };
   expect(deliveryStageRoles(readWorkflow(parseConfig(config), project)!)).toEqual([]);
-  project.workflow = { initial: 'work', stages: { work: { owner: { coordinator: true }, entry: ['Assigned'], output: 'Worked', criteria: [], terminal: false, transitions: [] } } };
+  project.workflow = { initial: 'work', stages: { work: { owner: { roles: ['implementer'] }, entry: ['Assigned'], output: 'Worked', criteria: [], terminal: false, transitions: [] } } };
   expect(deliveryStageRoles(readWorkflow(parseConfig(config), project)!)).toEqual([]);
 });
 
@@ -120,4 +121,60 @@ it('rejects an empty stage registry through shared schema diagnostics', () => {
   const config = current();
   config.workflow!.stages = {};
   expect(() => parseConfig(config)).toThrow('At least one workflow stage is required');
+});
+
+it('rejects missing and ambiguous delivery paths without selecting the first stage', () => {
+  const config = current(), stages = config.workflow!.stages;
+  stages.done.terminal = false;
+  expect(() => parseConfig(config)).toThrow('Missing terminal workflow stage');
+  expect(observedWorkflowStage(readWorkflow(config, config), () => true, true)).toBeUndefined();
+  expect(observedWorkflowStage(readWorkflow(config, config), () => true)).toBeUndefined();
+  stages.done.terminal = true;
+  stages.ci.terminal = true;
+  expect(() => parseConfig(config)).toThrow('Ambiguous terminal workflow stage: ci, done');
+  stages.ci.terminal = false;
+  expect(() => parseConfig({ ...config, workflow: { initial: 'done', stages: { done: stages.done } } }))
+    .toThrow('Missing workflow delivery route');
+  stages.ci.transitions.push({ to: 'done', when: 'Ambiguous delivery shortcut' });
+  expect(deliveryStageRoles(readWorkflow(config, config)!)).toEqual([]);
+  expect(() => parseConfig(config)).toThrow('Ambiguous workflow delivery route: ci, delivery');
+  stages.ci.transitions.pop();
+  stages.delivery.owner = { decision: 'review' };
+  expect(() => parseConfig(config)).toThrow('Delivery route requires one explicit role owner');
+  stages.delivery.owner = { roles: ['coordinator', 'supervisor'] };
+  expect(() => parseConfig(config)).toThrow('Delivery route requires one explicit role owner');
+});
+
+it('requires explicit operation authority for the configured delivery actor regardless of coordinator naming', () => {
+  const config = current();
+  config.roles.coordinator.permissions = ['github.update', 'task.assign'];
+  expect(() => parseConfig(config)).toThrow('Workflow delivery role coordinator lacks delivery.execute');
+  config.roles.shipper = { ...config.roles.coordinator, permissions: ['delivery.execute'] };
+  config.topology.actors = { ...config.topology.actors, shipper: { placement: 'standalone' } };
+  config.workflow!.stages.delivery.owner = { roles: ['shipper'] };
+  expect(() => parseConfig(config)).toThrow('Workflow delivery role shipper lacks github.update');
+  config.roles.shipper.permissions.push('github.update');
+  const validated = parseConfig(config), model = readWorkflow(validated, validated)!;
+  expect(deliveryStageRoles(model)).toEqual(['shipper']);
+  expect(observedWorkflowStage(model, () => true)).toBe('delivery');
+  expect(config.roles.coordinator.permissions).toEqual(['github.update', 'task.assign']);
+});
+
+it('refuses the removed coordinator owner shorthand rather than granting implicit routing', () => {
+  const config = current(), workflow = config.workflow!;
+  expect(() => parseConfig({ ...config, workflow: { ...workflow, stages: { ...workflow.stages,
+    delivery: { ...workflow.stages.delivery, owner: { coordinator: true } },
+  } } })).toThrow();
+});
+
+it('requires explicit assignment authority for configured pre-assignment actors', () => {
+  const config = current();
+  config.workflow!.entry = { roles: ['supervisor'], method: 'Approved scope reaches the configured planning actor' };
+  expect(() => parseConfig(config)).toThrow('Workflow entry role supervisor lacks task.assign');
+  config.roles.planner = { ...config.roles.supervisor, permissions: ['github.update', 'task.assign'] };
+  config.topology.actors = { ...config.topology.actors, planner: { placement: 'standalone' } };
+  config.workflow!.entry.roles = ['planner'];
+  expect(parseConfig(config).workflow!.entry!.roles).toEqual(['planner']);
+  config.roles.planner.permissions = ['task.assign'];
+  expect(() => parseConfig(config)).toThrow('Workflow entry role planner lacks github.update');
 });

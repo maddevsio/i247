@@ -55,7 +55,6 @@ it('checks same-scope contradictions with ids and permits distinct scopes and di
 it('selects roles, stages, verbs and points; deduplicates; keeps unknown expiry', () => {
   const config = configuration();
   config.roles.dispatcher = config.roles.coordinator;
-  config.topology.coordinator = 'dispatcher';
   const scoped: Unit = { id: 'scoped', version: 1, kind: 'context', applies: { audience: 'coordination', stages: ['implementation'], verbs: ['board'] },
     deliver: [{ point: 'turn' }], params: { flag: { schema: z.boolean(), default: true } }, render: p => String(p.flag), until: { repository: 'owner/repo', number: 1 } };
   const resolve = (role: string, stage?: string, verb?: string, closedIssues?: string[]) => resolvePolicies(config, { role, stage, verb, closedIssues, point: 'turn' }, [scoped, scoped]);

@@ -51,7 +51,7 @@ it('delivers a threshold digest from a green undecided board and stays quiet wit
   const config = setup(), directory = temporaryDirectory('flow-');
   config.root = directory.path;
   config.scheduling = schedulingSchema.parse({ command: ['t3'], threads: { coordinator: 'thread-c' }, schedules: {
-    flow: { backend: 'i247', owner: config.topology.coordinator, timing: { kind: 'interval', intervalSeconds: 10 },
+    flow: { backend: 'i247', owner: 'coordinator', timing: { kind: 'interval', intervalSeconds: 10 },
       audience: ['coordinator'], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } },
   } });
   boardState.issues = [issue(1, owned(1, 1)), issue(2)]; boardState.pulls = [pull(1)];

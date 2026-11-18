@@ -62,7 +62,7 @@ function configure(input: Input) {
     input.config.roles[role] = { ...input.config.roles.coordinator };
     input.config.topology.actors = { ...input.config.topology.actors, [role]: { placement: 'standalone' } };
   }
-  input.config.topology.actors = { ...input.config.topology.actors, builder: { placement: 'delegate', parent: input.config.topology.coordinator } };
+  input.config.topology.actors = { ...input.config.topology.actors, builder: { placement: 'delegate', parent: 'coordinator' } };
   input.config.sensors = { ...input.config.sensors, board: sensorConfigSchema.parse({ teamAdvice: input.settings }) };
 }
 

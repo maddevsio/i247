@@ -3,7 +3,7 @@ version: 1
 profiles:
   default: { provider: codex, model: example, effort: high }
 roles:
-  lead: { human: ask, profile: default, permissions: [ github.update ] }
+  lead: { human: ask, profile: default, permissions: [ github.update, task.assign, task.release, task.ready, delivery.execute, capacity.reset ] }
   builder:
     {
       human: inform,
@@ -21,7 +21,6 @@ topology:
     inspector:
       placement: delegate
       parent: lead
-  coordinator: lead
   entrypoint: lead
 id: compact
 root: ../..
@@ -51,6 +50,7 @@ githubReadiness:
           next: Record decision
         }
 workflow:
+  entry: { roles: [ lead ], method: Approved scope reaches the planning actor. }
   initial: build
   stages:
     build:
@@ -67,12 +67,12 @@ workflow:
         - { to: build, when: Changes requested }
         - { to: ship, when: Approved }
     ship:
-      owner: { coordinator: true }
+      owner: { roles: [ lead ] }
       entry: [ All required outcomes pass ]
       output: Verified delivery
       transitions: [ { to: done, when: Delivery verified } ]
     done:
-      owner: { coordinator: true }
+      owner: { roles: [ lead ] }
       entry: [ Delivered ]
       output: Closed task
       terminal: true

@@ -26,7 +26,7 @@ export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> |
 export function taskCandidate(config: ReadinessConfig, status: Status, factory: FactoryConfig) {
   const evidence = observeCandidate(config, status);
   const { candidate, ci, projected } = evidence;
-  projectDeliveredCandidate(evidence, factory);
+  projectDeliveredCandidate(config, evidence, factory);
   if (status.nativeState === 'open' && !status.publication.some(p => p.status === 'pending')) {
     if (status.progress) projectOpenCandidate(config, evidence, factory);
     else if (status.requirementsCurrent) projectUnreportedCandidate(config, evidence);
@@ -60,13 +60,14 @@ function observeCandidate(config: ReadinessConfig, status: Status) {
 
 type CandidateEvidence = ReturnType<typeof observeCandidate>;
 
-function projectDeliveredCandidate(evidence: CandidateEvidence, factory: FactoryConfig) {
+function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
   const { status, candidate, projected } = evidence;
   if (status.nativeState === 'closed' && candidate?.merged) {
     const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
     projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
     projected.reason = 'GitHub reports the candidate merged and the issue closed.';
-    projected.next = recorded ? `Report verified delivery to the ${factory.topology.coordinator}` : `Retry: i247 deliver --project <project> --role ${factory.topology.coordinator} --session <coordinator-thread> --issue ${status.issue} --pr ${candidate.number}`;
+    const route = deliveryOwner(config, factory);
+    projected.next = typeof route !== 'string' ? route.diagnostic : recorded ? `Report verified delivery to the ${route}` : `Retry: i247 deliver --project <project> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
     projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
   }
 }
@@ -102,7 +103,8 @@ function projectCandidateCi(config: ReadinessConfig, evidence: CandidateEvidence
   const { projected, ci } = evidence;
   projected.phase = `⏳ pending — ${config.delivery.freshness === 'head-contains-base' ? 'exact-head' : 'merge-result'} CI required`;
   if (staleBaseHandled(config, ci, evidence.decisions)) {
-    projected.next = `${deliveryOwner(config, factory)}: run guarded deliver (refreshes base CI)`;
+    const route = deliveryOwner(config, factory);
+    projected.next = typeof route === 'string' ? `${route}: run guarded deliver (refreshes base CI)` : route.diagnostic;
   } else {
     projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: obtain green merge-result CI for this head; retain task-impl, review and acceptance';
   }
@@ -110,8 +112,13 @@ function projectCandidateCi(config: ReadinessConfig, evidence: CandidateEvidence
 
 /** Resolve the role that runs guarded delivery from the configured workflow, never a role-name literal. */
 function deliveryOwner(config: ReadinessConfig, factory: FactoryConfig) {
-  const roles = config.workflow ? deliveryStageRoles(config.workflow) : [];
-  return (roles.length ? roles : [factory.topology.coordinator]).join(', ');
+  const roles = [...new Set(config.workflow ? deliveryStageRoles(config.workflow) : [])];
+  if (!roles.length) return { diagnostic: 'Missing workflow delivery route; configure an explicit delivery stage owner and transition to the terminal stage' };
+  if (roles.length > 1) return { diagnostic: `Ambiguous workflow delivery route: ${roles.join(', ')}; select one explicit delivery role before retrying` };
+  const role = roles[0];
+  const permissions = factory.roles[role]?.permissions;
+  if (!permissions?.includes('github.update') || !permissions.includes('delivery.execute')) return { diagnostic: `Invalid workflow delivery role ${role}; configure github.update and delivery.execute permissions before retrying` };
+  return role;
 }
 
 function candidateCriterionPassed(config: ReadinessConfig, { status, decisions, ci }: CandidateEvidence, row: ReadinessConfig['outcomes'][number]) {

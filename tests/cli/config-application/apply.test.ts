@@ -16,6 +16,10 @@ afterEach(vi.restoreAllMocks);
 
 it('reports real BEFORE/AFTER consistently and preserves direct next-load and active snapshots', () => {
   const s = applicationScenario();
+  s.config.roles.shipper = { ...s.config.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
+  s.config.topology.actors = { ...s.config.topology.actors, shipper: { placement: 'standalone' } };
+  s.config.workflow!.stages.delivery.owner = { roles: ['shipper'] };
+  s.config.scheduling!.threads.shipper = 'delivery-thread';
   delete s.config.notifications; s.persist();
   expect(s.config.notifications).toBeUndefined();
   const send = vi.fn(); vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send });
@@ -29,7 +33,7 @@ it('reports real BEFORE/AFTER consistently and preserves direct next-load and ac
   expect(loadConfig(s.file).delivery.strategy).toBe('batch');
   const b = s.apply();
   expect(b).toMatchObject({ change: { oldEffective: 'serial', newDesired: 'batch', applicationStatus: 'ready-for-next-invocation' }, queueConsumption: { latestRevision: a.revision, status: 'pending' }, announcement: { status: 'queued' } });
-  expect(send.mock.calls[0][0]).toMatchObject({ role: 'coordinator', threadId: 'configured-thread', message: expect.stringContaining('"serial" -> "batch"') });
+  expect(send.mock.calls[0][0]).toMatchObject({ role: 'shipper', threadId: 'delivery-thread', message: expect.stringContaining('"serial" -> "batch"') });
   expect(send.mock.calls[0][0].message).toContain(b.revision);
   s.apply(); expect(send).toHaveBeenCalledTimes(1);
   const adopted = consumeDeliveryConfiguration(loadConfig(s.file), 'example');

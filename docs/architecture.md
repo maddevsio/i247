@@ -16,6 +16,16 @@ The Markdown decoder maps scalar front matter and the unchanged body to that
 same request object; encoding metadata declares each supported verb’s body field.
 Command lifecycle descriptions remain in the [write-command reference](task-verbs.md).
 
+Role names and execution placement grant no authority. Concrete permissions govern
+assignment, release, direct readiness, guarded delivery and capacity reset spending.
+GitHub publication still requires its transport permission. Workflow entry roles
+name planning actors; explicit stage roles or decision references name subsequent
+owners. Missing or ambiguous delivery routes are diagnosed rather than replaced by
+a global coordinator. Task/session ownership and independent revision-bound decisions
+remain authoritative. Topology contains placement, parent and cold-start entrypoint
+only. Installation configuration conversion and restart are one-time operator actions
+with effective-value and actual binding readback, outside the runtime.
+
 `command-progress.ts` provides invocation-scoped progress on stderr without
 changing command results. `withPhaseProgress(command, action, options)` accepts
 synchronous or async actions and injectable monotonic clock, counters and sink.

@@ -108,7 +108,7 @@ it('prints a project-specific existing publisher as the drift repair command in 
     for (const format of ['text', 'json']) {
       const lines: string[] = [];
       expect(runCli(['pr-status', '--config', file.path, '--project', 'example', '--pr', '17', '--issue', '8', '--format', format], value => lines.push(value))).toBeUndefined();
-      expect(lines.join('')).toContain('i247 pr-status-update --project example --role coordinator --session <bound-session> --pr 17 --issue 8');
+      expect(lines.join('')).toContain('i247 pr-status-update --project example --role <body-writer-role> --session <bound-session> --pr 17 --issue 8');
     }
   } finally { file.remove(); }
 });

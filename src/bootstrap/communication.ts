@@ -6,7 +6,7 @@ import { productDocumentationUrl } from '../config/product-documentation.js';
 
 /** Canonical communication text is shared by all briefing formats. */
 export function communicationRules({ roleId, role, project, config }: StartupInputs, alias?: string) {
-  const kind = roleId === config.topology.coordinator ? audiences.coordination : role.permissions.includes('supervision.read') ? audiences.supervision : null;
+  const kind = role.permissions.includes('supervision.read') ? audiences.supervision : role.permissions.some(permission => ['task.assign', 'delivery.execute'].includes(permission)) ? audiences.coordination : null;
   return {
     alias: messageAlias(config, roleId, alias),
     communicationLanguages: {

@@ -47,7 +47,7 @@ export function receipt(state: ownerGithubBody.BodyState, id: string) {
   state.requests.push({ id, digest: 'b'.repeat(64), publication: { pr: Number(state.issue.split('/').at(-1)) + 100, sha: ownerFixture.candidateSha, workCycle: 1, status: 'published', error: null } });
 }
 
-export function issue(number: number, state: ownerGithubBody.BodyState | null = null, text: string | null = body, native = 'open') {
+export function issue(number: number, state: ownerGithubBody.BodyState | null = null, text: string | null = body, native: 'open' | 'closed' = 'open') {
   return { number, native: nativeFacts.nativeTaskFixture(number), title: `Task ${number}\nTitle`, body: state ? ownerGithubBody.replaceBodyState(text!, state) : text, html_url: ownerGithubFixture.taskUrl(number), updated_at: ownerGithubFixture.bodyTime, state: native, labels: [{ name: 'ready' }] };
 }
 

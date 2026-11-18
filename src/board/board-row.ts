@@ -14,6 +14,7 @@ import type { boardIssue } from './board-graphql-schema.js';
 import * as taskObservation from '../task/task-observation.js';
 import { projectTaskFacts } from '../task/task-status.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { planningRoles, deliveryRoles } from './action-roles.js';
 
 export type Task = ReturnType<typeof projectTaskFacts>;
 type BoardContext = {
@@ -33,14 +34,14 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
   const facts = observeRow(issue, context);
   const { task, pull, readiness, contract } = facts;
   const marks = Object.fromEntries(contract.outcomes.map(outcome => [outcome.id, readiness?.rows.find(row => row.id === outcome.id)?.verdict ?? 'unknown']));
-  const epic = epicAction(issue, issues, context.config.topology.coordinator);
+  const epic = epicAction(issue, issues, planningRoles(context.config));
   const action = epic ?? rowAction(facts, marks, project, context.config);
   const gate = pull && !epic ? taskFieldsDriver(project).deliveryBlocker(project.priorities, option, issues.map(issue => issue.native), fieldId) : null;
   if (gate) {
     readiness!.wait = gate;
     readiness!.next = gate;
     readiness!.readiness = '⏳ incomplete — priority delivery gate';
-    readiness!.blockers.unshift({ criterion: 'Priority delivery gate', owner: context.config.topology.coordinator, next: gate });
+    readiness!.blockers.unshift({ criterion: 'Priority delivery gate', owner: deliveryRoles(context.config), next: gate });
     action.next = gate + '; implementation, review and acceptance may continue';
   }
   return { issue: task.issue, title: task.title, priority: taskFieldsDriver(project).taskPriority(project.priorities, option), priorityPolicy: taskFieldsDriver(project).priorityPolicy(project.priorities, option)?.name ?? null, native: { parent: issue.native.parent, type: issue.native.issueType, priority: option, blocking: issue.native.blocking.nodes, subIssues: issue.native.subIssues.nodes }, labels: task.labels, owner: task.owner, decisionAssignees: decisionAssignees(task), stage: evidencedStage(task, readiness, contract), phase: task.phase, startedAt: task.execution?.startedAt ?? null,

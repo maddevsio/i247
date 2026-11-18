@@ -14,11 +14,10 @@ export const commandCatalog = z.array(z.strictObject({
 
 function availableCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);
-  const coordinatorCommands = ['task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue'];
   const permissions = config.roles[role].permissions;
-  const issueWrites = ['task-new', 'task-edit', 'task-triage'];
-  return commandCatalog.filter(command => (!coordinatorCommands.includes(command.name) || role === config.topology.coordinator)
-    && (!issueWrites.includes(command.name) || permissions.includes('github.update'))
+  const issueWrites = ['task-new', 'task-edit', 'task-triage', 'task-assign', 'task-release', 'task-ready', 'deliver', 'deliver-queue'];
+  return commandCatalog.filter(command => (!issueWrites.includes(command.name) || permissions.includes('github.update'))
+    && (command.name !== 'capacity-reset' || permissions.includes('capacity.snapshot'))
     && (command.permission === null || permissions.includes(command.permission)));
 }
 

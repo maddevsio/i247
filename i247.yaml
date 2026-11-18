@@ -58,6 +58,11 @@ roles:
       - finding.write
       - task.triage
       - capacity.snapshot
+      - task.assign
+      - task.release
+      - task.ready
+      - delivery.execute
+      - capacity.reset
   implementer:
     human: none
     alias: "imp"
@@ -123,7 +128,6 @@ topology:
     acceptor:
       placement: delegate
       parent: coordinator
-  coordinator: coordinator
   entrypoint: supervisor
 id: i247
 handover: { driver: github, issue: 461 }
@@ -388,6 +392,9 @@ githubReadiness:
         next: Assigned reviewer records own scoped decision
 workflow:
   # Process entry precedes assignment; initial remains the per-task default stage.
+  entry:
+    roles: [ coordinator ]
+    method: Approved scope is assigned by the configured planning actor.
   initial: implementation
   stages:
     implementation:
@@ -413,7 +420,7 @@ workflow:
         - { to: delivery, when: Review approves }
         - { to: implementation, when: Review requests changes }
     delivery:
-      owner: { coordinator: true }
+      owner: { roles: [ coordinator ] }
       entry: [ All required outcomes pass and current-base delivery gate passes ]
       output: Verified merge and issue closure
       transitions:
@@ -421,7 +428,7 @@ workflow:
         - { to: ci, when: Current-base CI needs refresh }
         - { to: implementation, when: Candidate needs conflict resolution or correction }
     done:
-      owner: { coordinator: true }
+      owner: { roles: [ coordinator ] }
       entry: [ Delivery verified ]
       output: Durable delivered record
       terminal: true
