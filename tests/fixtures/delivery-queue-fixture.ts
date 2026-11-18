@@ -204,9 +204,10 @@ function queueSnapshot(query: string) {
   const number = Number(/pullRequest\(number:(\d+)/.exec(query)![1]);
   queueState.currentPr = number;
   const pull = queueState.pulls.get(number)!;
-  const issue = queueState.issues.get(number)!;
+  const issueNumber = Number(/issue\(number:(\d+)/.exec(query)![1]);
+  const issue = queueState.issues.get(issueNumber)!;
   const data = snapshotFixture({ pull: { ...pull, base: { ...pull.base, sha: queueState.liveBase }, head: { ...pull.head, ref: pull.head.ref! }, labels: [], mergeable_state: 'clean' },
-    issues: new Map([[number, { ...issue, title: '', updated_at: bodyTime }]]), checks: [{ id: 1, name: 'check', head_sha: pull.head.sha, status: 'completed', conclusion: 'success', html_url: nativeCiEvidence().jobs[0].html_url, app: { slug: 'github-actions' } }], reviews: [] }, number);
+    issues: new Map([[issueNumber, { ...issue, title: '', updated_at: bodyTime }]]), checks: [{ id: 1, name: 'check', head_sha: pull.head.sha, status: 'completed', conclusion: 'success', html_url: nativeCiEvidence().jobs[0].html_url, app: { slug: 'github-actions' } }], reviews: [] }, issueNumber);
   data.repository.defaultBranchRef.compare.behindBy = queueState.behind.has(number) ? 1 : 0;
   return data;
 }
