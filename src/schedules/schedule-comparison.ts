@@ -39,7 +39,13 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
     const capacity = sensor.data as CapacitySnapshot;
     const products = capacity.products.map(product => {
       const key = product.product;
-      const current = capacityProductBrief(product);
+      // Compare knownness and exhaustion, not percentage drift within the same decision state.
+      const quota = { ...product.quota, pools: product.quota.pools.map(pool => ({ ...pool,
+        windows: pool.windows.map(window => ({ ...window,
+          remaining_percent: window.remaining_percent === null ? null : window.remaining_percent === 0 ? 0 : 1,
+        })),
+      })) };
+      const current = capacityProductBrief({ ...product, quota });
       if (product.quota.status !== 'unknown') known[key] = { at: now - (product.quota.age_seconds ?? 0) * 1000, data: current };
       const last = known[key];
       return product.quota.status === 'unknown' && last && now - last.at <= freshMs ? last.data : current;

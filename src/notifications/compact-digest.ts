@@ -7,11 +7,11 @@ import { teamAdviceBrief } from '../sensors/team-advice.js';
 type Report = NonNullable<DigestMessage['digest']>;
 
 /** Keep agent vocabulary, separating sensors and capacity providers into scan-friendly sections. */
-export function compactDigest(report: Report) {
+export function compactDigest(report: Report, detailedCapacity = false) {
   const { teamAdvice, ...observations } = report;
   return report.sensors.map(sensor => {
     if (sensor.id === 'capacity' && sensor.status === 'observed') {
-      return capacityLines(sensor.data as CapacitySnapshot, report.project, 'en').join('\n\n')
+      return capacityLines(sensor.data as CapacitySnapshot, report.project, 'en', undefined, detailedCapacity).join('\n\n')
         + (sensor.actNow === true ? '\nCapacity: configured threshold crossed; inspect status.' : '');
     }
     return renderSense({ ...observations, sensors: [sensor] }, true).trim().replaceAll(' · ', '; ');

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import * as processes from 'node:child_process';
+import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import { telegramDriver } from '../../src/notifications/telegram-driver.js';
 import { t3CliDriver } from '../../src/schedules/schedule-driver.js';
@@ -134,6 +135,11 @@ it('reports selected credit continuation without dumping balances or granting un
   expect(en).not.toMatch(/35921|35,921|RESET|0%|reset:/);
   expect(JSON.stringify(data)).toBe(before);
   expect(humanDigest(message, 'ru')).toContain('продолжение за кредиты');
+  message.capacityDetail = true;
+  expect(humanDigest(message, 'en')).toContain('codex: credits continuation');
+  expect(humanDigest(message, 'en')).toContain('credits 35.9K');
+  expect(compactDigest(message.digest!, true)).toContain('codex: credits continuation');
+  expect(JSON.stringify(data)).toBe(before);
   const reason = data.throttling[message.digest!.project].reasons[0];
   reason.selectedRemedy = 'reset';
   expect(humanDigest(message, 'en')).toContain('codex: unavailable');

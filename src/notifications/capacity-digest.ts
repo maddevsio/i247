@@ -1,3 +1,4 @@
+import { capacityQuotaDetails } from '../capacity/render-capacity.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
 
@@ -19,8 +20,20 @@ function productStatus(data: Data, product: Data['products'][number], policy: Th
   return status === 'unavailable' && continued ? 'credits continuation' : status;
 }
 
-/** Automatic prose reports decisions; measurements, balances and reset timestamps stay in status/JSON. */
-export function capacityLines(data: Data, project: string, language: string, timezone?: string) {
+function observationStatus(data: Data) {
+  return `Observation: ${data.status} · ${data.freshness}${data.reason ? ` · ${data.reason}` : ''}`;
+}
+
+function productLines(data: Data, policy: ThrottleStatus | undefined, words: Record<ReturnType<typeof productStatus>, string>, detailed: boolean) {
+  return data.products.flatMap(product => {
+    const lines = [`${product.product}: ${words[productStatus(data, product, policy)]}`];
+    if (detailed) lines.push(`${product.product} observation: ${product.quota.status} · ${capacityQuotaDetails(product.quota, true).join(' · ')}`);
+    return lines;
+  });
+}
+
+/** Keep decision prose for all audiences; SUP also receives the same acquired quota detail. */
+export function capacityLines(data: Data, project: string, language: string, timezone?: string, detailed = false) {
   const ru = language.startsWith('ru');
   const words = ru
     ? { available: 'доступно', unavailable: 'недоступно', unverified: 'не подтверждено', 'credits continuation': 'продолжение за кредиты' }
@@ -28,7 +41,8 @@ export function capacityLines(data: Data, project: string, language: string, tim
   const policy = data.throttling?.[project];
   const heading = ru ? 'Ресурсы' : 'Capacity';
   const lines = [timezone ? `${heading} · ${timezone}` : heading];
-  for (const product of data.products) lines.push(`${product.product}: ${words[productStatus(data, product, policy)]}`);
+  if (detailed) lines.push(observationStatus(data));
+  lines.push(...productLines(data, policy, words, detailed));
   if (policy && policy.mode !== 'normal') lines.push(`${ru ? 'Ограничение' : 'Policy'}: ${policy.mode}`);
   if (data.github?.status === 'low' || data.githubGraphql?.status === 'low') lines.push(ru ? 'GitHub: ограничьте запросы до восстановления бюджета.' : 'GitHub: limit requests until the budget recovers.');
   return [lines.join('\n')];
