@@ -63,6 +63,14 @@ function observationFailure(error: unknown, timeout: number, explicit: boolean) 
   return { status: 'unavailable' as const, reason: 'Sensor source returned no valid observation' };
 }
 
+function observationWorker(settings: SensorConfig, targeted: boolean, acquisition?: Acquisition) {
+  const shared = acquisition?.shared;
+  const boundedBuiltin = targeted && !settings.command && settings.timeoutMs !== undefined;
+  const useWorker = !acquisition?.inline && (!targeted || acquisition?.bounded || boundedBuiltin || shared && !settings.command);
+  const rawShared: true | undefined = boundedBuiltin || shared ? true : undefined;
+  return { useWorker, rawShared };
+}
+
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */
 async function observeSense(config: FactoryConfig, project: string, sensor?: string, role?: string, acquisition?: Acquisition) {
   const configured = config.sensors ?? {};
@@ -70,17 +78,15 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
   if (sensor && !Object.hasOwn(registry, sensor)) throw new VerbRefusal(`Unknown sensor: ${sensor}`);
   const selected = Object.entries(registry).filter(([id, settings]) => (!sensor || sensor === id) && settings.enabled && (id !== 'thread-observation' || !role || observationAudience(config, settings.audience).includes(role)) && (!role || !settings.audience.length || settings.audience.includes(role)));
   const shared = acquisition?.shared;
-  const isolated = !sensor || acquisition?.bounded;
   const sensors = await Promise.all(selected.map(async ([id, settings]) => {
     const builtin = Object.hasOwn(builtinSensors, id) ? builtinSensors[id as keyof typeof builtinSensors] : undefined;
     if (!settings.command && !builtin) throw new VerbRefusal(`Sensor ${id} requires a command`);
     const schema = settings.command ? commandOutput : builtin!.schema;
     const timeout = settings.timeoutMs ?? defaultSensorTimeoutMs;
-    const targetedDeadline = Boolean(sensor && !settings.command && settings.timeoutMs !== undefined);
-    const usesWorker = !acquisition?.inline && (isolated || targetedDeadline || shared && !settings.command);
+    const { useWorker, rawShared } = observationWorker(settings, Boolean(sensor), acquisition);
     let data;
     try {
-      data = schema.parse(usesWorker ? await sensorProcess(config, project, id, targetedDeadline || shared ? true : undefined)
+      data = schema.parse(useWorker ? await sensorProcess(config, project, id, rawShared)
         : settings.command ? commandData(settings.command, config.root, timeout) : await builtin!.read(config, project));
     } catch (error) {
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, actNow: null, thresholds: [],
