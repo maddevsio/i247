@@ -1,5 +1,4 @@
 import { retainThreadObservations } from '../sensors/thread-observation/retention.js';
-import { observeInvocation } from '../state/state-guards.js';
 import { coreStore } from '../config/state/core-store.js';
 import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
 import { activeWorkerCount } from '../notifications/worker-digest.js';
@@ -19,6 +18,7 @@ import { resolveBinding } from '../config/state/bindings.js';
 import { observationAudience } from '../sensors/thread-observation/subjects.js';
 import { scheduledTeamAdvice } from '../sensors/team-advice.js';
 import { teamAdviceSettings } from '../config/sensor-config.js';
+import { schedulerOwnership, type SchedulerLease } from './schedule-ownership.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
@@ -222,18 +222,18 @@ async function deliverDigest(driver: SendDriver, message: DigestMessage, previou
 }
 
 /** Own the existing lock across one pass or an entire foreground loop. */
-export function scheduleRunner(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}) {
+export function scheduleRunner(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}, ownership?: SchedulerLease) {
   const target = config;
   if (config.id !== project) throw new VerbRefusal('Project identity mismatch; select an installation with --config');
   const scheduling = target.scheduling;
   if (!scheduling) throw new VerbRefusal('Project has no scheduling configuration');
   const work = Object.entries(scheduling.schedules).filter((entry): entry is [string, Schedule] => entry[1].backend === 'i247' && entry[1].enabled);
   const store = scheduleStore(target.root);
-  store.lock();
-  try { if (!dryRun) observeInvocation(config, 'Actual foreground schedule writer'); }
-  catch (error) { store.release(); throw error; }
+  const lease = ownership ?? schedulerOwnership(config, false, dryRun);
+  try { if (!dryRun) lease.register(); }
+  catch (error) { lease.release(); throw error; }
   return {
-    release: store.release,
+    release: lease.release,
     async pass() {
       const core = coreStore(config).read();
       const now = (dependencies.now ?? Date.now)();

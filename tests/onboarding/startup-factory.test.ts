@@ -13,6 +13,7 @@ import { coreStore } from '../../src/config/state/core-store.js';
 import { scheduleDeclarationSchema, schedulingSchema } from '../../src/config/schedule-config.js';
 import { parseConfig } from '../../src/config/config.js';
 import { recordRunnerObservation } from '../../src/schedules/schedule-observations.js';
+import * as processes from '../../src/platform/process-instance.js';
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 function graph(fixture: ReturnType<typeof startupFixture>, entrypoint = 'observer') {
   const role = fixture.config.roles.dispatcher;
@@ -117,7 +118,7 @@ it('requires readable setup and a recent successful scheduler pass before done',
     expect(startupFactory(fixture.config, 'selector').step).toBe('scheduling');
     project.scheduling.schedules.flow = scheduleDeclarationSchema.parse({ backend: 'i247', owner: 'dispatcher',
       timing: { kind: 'interval', intervalSeconds: 300 }, audience: ['dispatcher'], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } });
-    expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule status selector');
+    expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
     files.mkdirSync(join(fixture.root, '.state'));
     const path = join(fixture.root, '.state/schedule.json');
     for (const at of [0, 1000001, 'invalid']) {
@@ -232,6 +233,32 @@ it('continues from the canonical standalone graph to existing scheduler receipts
     vi.spyOn(Date, 'now').mockReturnValueOnce(Date.now() - 1);
     observedScheduler(fixture, false);
     expect(startupFactory(fixture.config, 'selector').step).toBe('done');
+    const before = coreStore(fixture.config).read();
+    const instance = vi.spyOn(processes, 'processInstance').mockReturnValue({ state: 'dead' });
+    try {
+      expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
+      instance.mockReturnValue({ state: 'unknown' });
+      expect(startupFactory(fixture.config, 'selector')).toMatchObject({ next: 'i247 schedule status selector',
+        checked: expect.stringContaining('establishes no automatic T3 reconnect hook') });
+      expect(coreStore(fixture.config).read()).toEqual(before);
+      instance.mockReturnValue({ state: 'running', identity: 'foreign-reused-pid' });
+      expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
+      coreStore(fixture.config).update((state, save) => {
+        const retired = { ...Object.values(state!.schedules!)[0], enabled: false, nextRunAt: null };
+        delete retired.processInstance;
+        state!.schedules!.retiredLegacy = retired;
+        save(state!);
+      });
+      const withHistory = coreStore(fixture.config).read();
+      expect(startupFactory(fixture.config, 'selector')).toMatchObject({ next: 'i247 schedule loop selector',
+        checked: expect.stringContaining('unavailable') });
+      expect(coreStore(fixture.config).read()).toEqual(withHistory);
+      coreStore(fixture.config).update((state, save) => {
+        for (const receipt of Object.values(state!.schedules!)) delete receipt.processInstance;
+        save(state!);
+      });
+      expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule status selector');
+    } finally { instance.mockRestore(); }
   });
 });
 
