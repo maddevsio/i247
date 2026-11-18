@@ -44,9 +44,9 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
     }
     const loop = vi.spyOn(await import('../../src/schedules/schedule-loop.js'), 'loopSchedules').mockResolvedValue(undefined);
     await runCli(['schedule', 'loop', '--config', path, '--project', 'example'], vi.fn());
-    expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), undefined, false);
+    expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), undefined, false, path);
     await runCli(['schedule', 'loop', '--config', path, '--project', 'example', '--tick-seconds', '2', '--dry-run'], vi.fn());
-    expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), 2, true);
+    expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), 2, true, path);
     const result = { status: 'reused' as const, pid: 112233,
       processIdentity: { instance: 'boot:42', installation: 'installation', backend: 'i247' as const, verified: true as const },
       configuration: { recordedLoopAcceptedRevision: 'A' as string | null, desiredRevision: 'B', acceptanceBinding: 'unbound' as const,

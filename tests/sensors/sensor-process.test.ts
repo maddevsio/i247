@@ -28,3 +28,15 @@ it('propagates process deadlines and malformed results without raw child diagnos
     await expect(sensorProcess(configuration(), 'example', 'board')).rejects.toThrow();
   }
 });
+
+it('passes the operational sensor deadline to the owning process', async () => {
+  vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+    const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
+    callback(null, '{}', '');
+    return { stdin: { end: vi.fn() } } as never;
+  });
+  const config = configuration();
+  config.sensors = { board: { enabled: true, audience: [], waitingMinutes: 20, thresholds: [], timeoutMs: 400 } };
+  await sensorProcess(config, 'example', 'board');
+  expect(vi.mocked(execFile).mock.lastCall?.[2]).toMatchObject({ timeout: 400 });
+});

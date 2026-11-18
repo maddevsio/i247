@@ -184,20 +184,25 @@ async function deliverDigest(driver: SendDriver, message: DigestMessage, previou
   }
 }
 
+function runnerScheduling(config: FactoryConfig, project: string) {
+  if (config.id !== project) throw new VerbRefusal('Project identity mismatch; select an installation with --config');
+  if (!config.scheduling) throw new VerbRefusal('Project has no scheduling configuration');
+  return config.scheduling;
+}
+
 /** Own the existing lock across one pass or an entire foreground loop. */
 export function scheduleRunner(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}, ownership?: SchedulerLease) {
   const target = config;
-  if (config.id !== project) throw new VerbRefusal('Project identity mismatch; select an installation with --config');
-  const scheduling = target.scheduling;
-  if (!scheduling) throw new VerbRefusal('Project has no scheduling configuration');
-  const work = Object.entries(scheduling.schedules).filter((entry): entry is [string, Schedule] => entry[1].backend === 'i247' && entry[1].enabled);
+  runnerScheduling(config, project);
   const store = scheduleStore(target.root);
   const lease = ownership ?? schedulerOwnership(config, false, dryRun);
   try { if (!dryRun) lease.register(); }
   catch (error) { lease.release(); throw error; }
   return {
     release: lease.release,
-    async pass() {
+    async pass(config = target) {
+      const scheduling = runnerScheduling(config, project);
+      const work = Object.entries(scheduling.schedules).filter((entry): entry is [string, Schedule] => entry[1].backend === 'i247' && entry[1].enabled);
       const core = coreStore(config).read();
       const now = (dependencies.now ?? Date.now)();
       const selected = admittedSchedules(config, core, work, now);

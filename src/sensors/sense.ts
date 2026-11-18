@@ -6,7 +6,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { observationAudience } from './thread-observation/subjects.js';
 import { builtinSensors } from './builtin-sensors.js';
 import { sensorProcess } from './sensor-process.js';
-import { sensorConfigSchema, teamAdviceSettings, type SensorConfig } from '../config/sensor-config.js';
+import { defaultSensorTimeoutMs, sensorConfigSchema, teamAdviceSettings, type SensorConfig } from '../config/sensor-config.js';
 import { evaluateTeamAdvice } from './team-advice.js';
 import type { boardSensor } from './board-summary.js';
 import type { threadObservationSensor } from './thread-observation/sensor.js';
@@ -26,10 +26,10 @@ export function augmentSenseReport<T extends object>(config: FactoryConfig, repo
   return { ...report, teamAdvice: { ...result, advice: result.advice.filter(item => !role || item.role === role) } };
 }
 
-function commandData(command: string[], cwd: string) {
+function commandData(command: string[], cwd: string, timeout: number) {
   const resolved = cliCommand(command);
   return JSON.parse(execFileSync(resolved[0], resolved.slice(1), {
-    cwd, env: nodeEnvironment(), encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd, env: nodeEnvironment(), encoding: 'utf8', timeout, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
   }));
 }
 
@@ -57,7 +57,8 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
     const schema = settings.command ? commandOutput : builtin!.schema;
     let data;
     try {
-      data = schema.parse(!sensor ? await sensorProcess(config, project, id) : settings.command ? commandData(settings.command, config.root) : await builtin!.read(config, project));
+      data = schema.parse(!sensor ? await sensorProcess(config, project, id)
+        : settings.command ? commandData(settings.command, config.root, settings.timeoutMs ?? defaultSensorTimeoutMs) : await builtin!.read(config, project));
     } catch (error) {
       if (sensor) throw error;
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, status: observationFailure(error), actNow: null, thresholds: [] };
