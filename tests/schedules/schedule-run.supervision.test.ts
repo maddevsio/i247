@@ -1,6 +1,10 @@
 import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
 import { bodyTime } from '../fixtures/github-fixture.js';
+import { schedulingSchema } from '../../src/config/schedule-config.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
+import * as senseSource from '../../src/sensors/sense.js';
+import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
@@ -49,5 +53,82 @@ it('prepares only admitted due acquisitions once and delivers existing stalled/q
     const count = sent.length; calls.length = 0;
     await pass(now + 1000); expect(calls).toEqual([]); expect(sent).toHaveLength(count);
     await pass(now + 900000); expect(sent).toHaveLength(count); expect(board).toHaveBeenCalledTimes(2);
+  } finally { vi.restoreAllMocks(); vi.useRealTimers(); directory.remove(); }
+});
+
+
+it('keeps staggered SUP quotas quiet when owner board is not due after a delivery failure, but sends real changes without stale board proof', async () => {
+  const { config, directory } = scheduleFixture('changed');
+  const now = Date.parse(bodyTime) + 3 * 3600000;
+  vi.useFakeTimers().setSystemTime(now);
+  const policy = readTrackedConfig('i247.yaml').tasks.stall;
+  config.roles.supervisor.language = 'en';
+  config.tasks.stall = policy; boardState.config.tasks.stall = policy;
+  config.sensors = { capacity: sensorConfigSchema.parse({}), board: sensorConfigSchema.parse({}) };
+  const timing = { kind: 'interval', intervalSeconds: 900 };
+  config.scheduling = schedulingSchema.parse({ command: ['unused'], threads: {
+    supervisor: 'sup-controlled', coordinator: 'crd-controlled', owner: 'owner-controlled' }, schedules: {
+    quotas: { backend: 'i247', owner: 'coordinator', audience: ['supervisor', 'coordinator'], timing,
+      contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } },
+    owner: { backend: 'i247', owner: 'coordinator', audience: ['owner'], timing,
+      contents: { kind: 'sensors', sensors: ['board'], condition: 'changed' } },
+  } });
+  boardState.issues = [issue(7, owned(7))];
+  const quota = throttleSnapshot(50);
+  quota.observed_at = new Date(now).toISOString(); quota.products[0].quota.observed_at = quota.observed_at;
+  quota.products[0].quota.pools[0].windows[0].resets_at = new Date(now + 7200000).toISOString();
+  const readBoard = boardSensor.read, sent: DigestMessage[] = [];
+  const board = vi.spyOn(builtinSensors.board, 'read').mockImplementation(() => readBoard(boardState.config, 'example'));
+  const capacity = vi.spyOn(builtinSensors.capacity, 'read').mockResolvedValue(quota);
+  let failCoordinator = true;
+  const driver = { send(message: DigestMessage) {
+    if (message.role === 'coordinator' && failCoordinator) { failCoordinator = false; throw new Error('Controlled uncertain delivery'); }
+    sent.push(structuredClone(message));
+  } };
+  const pass = (seconds: number) => { vi.setSystemTime(now + seconds * 1000); return runSchedules(config, 'example', false, { driver, now: () => now + seconds * 1000 }); };
+  const sup = () => sent.filter(message => message.role === 'supervisor');
+  const receipt = (role: string, declaration: string, thread: string) => scheduleStore(config.root).read()[JSON.stringify([declaration, role, thread])];
+  try {
+    await expect(pass(0)).rejects.toThrow('outcome unknown');
+    expect(sent.map(message => message.role)).toEqual(['supervisor']);
+    expect(sup()[0].message).toContain('next verifiable result for #7');
+    const initial = receipt('supervisor', 'quotas', 'sup-controlled');
+    await pass(1);
+    expect(sent.map(message => message.role)).toEqual(['supervisor', 'owner']);
+    expect(board).toHaveBeenCalledTimes(2);
+    await pass(900);
+    expect(board).toHaveBeenCalledTimes(2);
+    expect(sup()).toHaveLength(1);
+    expect(receipt('supervisor', 'quotas', 'sup-controlled')).toMatchObject({ at: now + 900000, data: initial.data, failed: false });
+    expect(receipt('owner', 'owner', 'owner-controlled').at).toBe(now + 1000);
+    await pass(901);
+    const window = quota.products[0].quota.pools[0].windows[0];
+    Object.assign(window, { remaining_percent: 0, used_percent: 100, state: 'exhausted' });
+    quota.products[0].quota.ordinary_usage_allowed = false;
+    await pass(1800);
+    expect(board).toHaveBeenCalledTimes(3);
+    expect(sup()).toHaveLength(2);
+    expect(sup()[1].message).toContain('ordinary quota is limited');
+    expect(sup()[1].message).not.toContain('#7');
+    expect(sup()[1].message).toContain('Board: No new data.');
+    expect(sup()[1].digest!.sensors.map(sensor => sensor.id)).not.toContain('board');
+    boardState.issues = [issue(8, owned(8))];
+    await pass(1801);
+    await pass(2701);
+    expect(board).toHaveBeenCalledTimes(5); expect(capacity).toHaveBeenCalledTimes(4);
+    expect(sup()).toHaveLength(3);
+    expect(sup()[2].message).toContain('next verifiable result for #8');
+    expect(sup()[2].message).not.toContain('#7');
+    const actualSense = senseSource.sense;
+    const template = sup()[2].digest!, boardTemplate = template.sensors.find(sensor => sensor.id === 'board')!;
+    vi.spyOn(senseSource, 'sense').mockImplementation((...args) => args[2] === 'board'
+      ? Promise.resolve({ ...template, observedAt: new Date().toISOString(), teamAdvice: undefined,
+        sensors: [{ ...boardTemplate, status: 'unavailable', data: null, actNow: null, thresholds: [] }] })
+      : actualSense(...args));
+    await pass(3601);
+    expect(sup()).toHaveLength(4);
+    expect(sup()[3].message).toContain('board: unavailable');
+    expect(sup()[3].message).not.toContain('#8');
+
   } finally { vi.restoreAllMocks(); vi.useRealTimers(); directory.remove(); }
 });

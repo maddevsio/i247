@@ -24,13 +24,34 @@ function hostComparison(raw: unknown) {
     diskKnown: typeof data?.disk?.availablePercent === 'number' };
 }
 
+type Report = Awaited<ReturnType<typeof sense>>;
+type SupplementaryBoard = { declaredSensors: readonly string[]; board?: Report };
+
+/** Retain comparison signatures only; absent acquisition never becomes fresh delivery evidence. */
+function supplementaryBoard(report: Report, previous: ScheduleState[string] | undefined,
+  known: NonNullable<ScheduleState[string]['known']>, context?: SupplementaryBoard) {
+  if (!context || !context.declaredSensors.includes('capacity') || context.declaredSensors.includes('board')) {
+    return { sensors: report.sensors, signature: '', stalled: undefined };
+  }
+  const key = '@supervision/board';
+  const source = context.board ? report.sensors.find(sensor => sensor.id === 'board') : undefined;
+  let stalled = previous?.stalled;
+  if (source) {
+    const rows = source.status === 'observed' ? boardComparison(source.data as Parameters<typeof boardComparison>[0]).stalled : [];
+    stalled = rows.length ? JSON.stringify(rows) : undefined;
+    known[key] = { at: Date.parse(context.board!.observedAt), data: JSON.stringify({ status: source.status, stalled: rows }) };
+  }
+  return { sensors: report.sensors.filter(sensor => sensor.id !== 'board'), signature: known[key]?.data ?? '', stalled };
+}
+
 /** Comparison memory never substitutes a known value into the delivered observation. */
-export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, previous: ScheduleState[string] | undefined, now: number, freshMs: number) {
+export function scheduleComparison(report: Report, previous: ScheduleState[string] | undefined, now: number, freshMs: number, context?: SupplementaryBoard) {
   const { teamAdvice, ...observation } = report;
   const known = { ...previous?.known };
-  const stalled = report.sensors.filter(sensor => sensor.id === 'board' && sensor.status === 'observed')
+  const supplementary = supplementaryBoard(report, previous, known, context);
+  const stalled = supplementary.sensors.filter(sensor => sensor.id === 'board' && sensor.status === 'observed')
     .flatMap(sensor => boardComparison(sensor.data as Parameters<typeof boardComparison>[0]).stalled);
-  const data = report.sensors.map(sensor => {
+  const data = supplementary.sensors.map(sensor => {
     if (sensor.id === 'board' && sensor.status === 'observed') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
       thresholds: sensor.thresholds, data: boardComparison(sensor.data as Parameters<typeof boardComparison>[0]) });
     if (sensor.id === 'thread-observation') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
@@ -59,5 +80,5 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
   }).join('');
   // Evaluated facts only: acquisition timestamps must not cause unchanged advice to resend.
   const advice = teamAdvice ? JSON.stringify(teamAdvice) : '';
-  return { data: data + advice, known, stalled: stalled.length ? JSON.stringify(stalled) : undefined };
+  return { data: data + advice + supplementary.signature, known, stalled: stalled.length ? JSON.stringify(stalled) : supplementary.stalled };
 }

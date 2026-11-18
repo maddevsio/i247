@@ -2,7 +2,6 @@ import { retainThreadObservations } from '../sensors/thread-observation/retentio
 import { observeInvocation } from '../state/state-guards.js';
 import { coreStore } from '../config/state/core-store.js';
 import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
-import { boardStalledRows } from '../sensors/board-summary.js';
 import { activeWorkerCount } from '../notifications/worker-digest.js';
 import { compactDigest } from '../notifications/compact-digest.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
@@ -104,16 +103,17 @@ function observedWorkers(config: FactoryConfig, observations: Map<string, Report
 function supervisionCycle(cycle: Cycle, context: AudienceContext): Cycle {
   const board = cycle.report.sensors.some(sensor => sensor.id === 'capacity') ? context.observations.get('board')?.sensors ?? [] : [];
   return { ...cycle, report: { ...cycle.report, sensors: [...cycle.report.sensors,
-    ...board.filter(sensor => sensor.status === 'observed' && boardStalledRows(sensor.data as Parameters<typeof boardStalledRows>[0]).length
-      && !cycle.report.sensors.some(existing => existing.id === sensor.id))] } };
+    ...board.filter(sensor => !cycle.report.sensors.some(existing => existing.id === sensor.id))] } };
 }
 
 function audienceDigest(config: FactoryConfig, role: string, report: Report, delivered: Report, detailed: boolean) {
   const language = config.roles[role]?.language ?? config.language;
   const timezone = Object.values(config.notifications?.channels ?? {}).find(channel => channel.timezone)?.timezone;
   const actors = Object.entries(config.roles).filter(([, settings]) => settings.permissions.includes('task.assign')).map(([id, settings]) => settings.alias ?? id);
-  return compactDigest(detailed ? delivered : report, detailed, detailed ? language : 'en', detailed ? timezone : undefined,
+  const text = compactDigest(detailed ? delivered : report, detailed, detailed ? language : 'en', detailed ? timezone : undefined,
     { recipient: config.roles[role]?.alias ?? role, assignmentActors: actors });
+  const noBoard = detailed && report.sensors.some(sensor => sensor.id === 'capacity') && !report.sensors.some(sensor => sensor.id === 'board');
+  return noBoard ? `${text}\n\n${language.startsWith('ru') ? 'Задачи: новых данных нет.' : 'Board: No new data.'}` : text;
 }
 
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
@@ -131,7 +131,8 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   if (!dryRun) retainThreadObservations(config, report);
   const deliveryReport = withCapacityPolicy(config, project, report);
   const data = audienceDigest(config, role, report, deliveryReport, capacityDetail);
-  const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs);
+  const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs,
+    capacityDetail ? { declaredSensors: settings.contents.sensors, board: context.observations.get('board') } : undefined);
   const { active, send } = digestIntent(report, previous, settings.contents.condition, comparison, scheduled.freshAdvice);
   // Dry-run intents live only in this disposable pass, so declarations still share dedupe without persistence.
   state[key] = { at: now, ...comparison, active, failed: send, teamAdvice: scheduled.memory };
