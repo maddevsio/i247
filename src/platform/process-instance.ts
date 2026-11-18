@@ -1,20 +1,39 @@
 import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { platform } from 'node:os';
 
 export type ProcessInstance = { state: 'running'; identity: string } | { state: 'dead' | 'unknown' };
+let selfIdentity: string | undefined;
 
-/** Linux boot/start identity distinguishes a process from a later occupant of its PID. No signals. */
-export function processInstance(pid: number): ProcessInstance {
+function linuxInstance(pid: number): ProcessInstance {
+  let boot: string;
+  try { boot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); }
+  catch { return { state: 'unknown' }; }
+  if (!/^[a-f0-9-]{36}$/.test(boot)) return { state: 'unknown' };
   let stat: string;
+  try { stat = readFileSync(`/proc/${pid}/stat`, 'utf8'); }
+  catch (error) { return { state: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'dead' : 'unknown' }; }
+  const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+  if (['Z', 'X'].includes(fields[0])) return { state: 'dead' };
+  if (!/^\d+$/.test(fields[19])) return { state: 'unknown' };
+  return { state: 'running', identity: `${boot}:${fields[19]}` };
+}
+
+/** Darwin's ps establishes absence only; a present PID never verifies a foreign instance here. */
+function darwinInstance(pid: number): ProcessInstance {
+  if (pid === process.pid) return { state: 'running', identity: selfIdentity ??= `self:${randomUUID()}` };
   try {
-    stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
-  } catch (error) {
-    return { state: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'dead' : 'unknown' };
-  }
-  try {
-    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-    if (['Z', 'X'].includes(fields[0])) return { state: 'dead' };
-    if (!/^\d+$/.test(fields[19])) return { state: 'unknown' };
-    const boot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
-    return { state: 'running', identity: `${boot}:${fields[19]}` };
-  } catch { return { state: 'unknown' }; }
+    const result = spawnSync('/bin/ps', ['-p', String(pid), '-o', 'pid='], { encoding: 'utf8', timeout: 1000, maxBuffer: 4096 });
+    if (!result.error && result.status === 1 && String(result.stdout).trim() === '' && String(result.stderr).trim() === '') return { state: 'dead' };
+  } catch { /* An unavailable process source is not proof of death. */ }
+  return { state: 'unknown' };
+}
+
+/** No signals: verify Linux boot/start identity, or preserve uncertainty for external Darwin instances. */
+export function processInstance(pid: number): ProcessInstance {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return { state: 'unknown' };
+  if (platform() === 'linux') return linuxInstance(pid);
+  if (platform() === 'darwin') return darwinInstance(pid);
+  return { state: 'unknown' };
 }

@@ -1,5 +1,4 @@
 import { coreStore } from '../config/state/core-store.js';
-import { registerGuard } from '../state/state-guards.js';
 import { acceptConfiguration, desiredRevision } from '../config/state/config-adoption.js';
 import type { FactoryConfig } from '../config/config.js';
 import { scheduleRunner } from './schedule-run.js';
@@ -28,7 +27,6 @@ export async function loopSchedules(config: FactoryConfig, project: string, repo
   process.on('SIGTERM', stop);
   try {
     if (!dryRun) {
-      if (coreStore(config).read()) registerGuard(config, 'schedule-loop', String(process.pid), 'Actual schedule loop startup');
       acceptConfiguration(config, 'schedule-loop');
     }
     while (!stopped) {

@@ -1,5 +1,4 @@
 import { retainThreadObservations } from '../sensors/thread-observation/retention.js';
-import { observeInvocation } from '../state/state-guards.js';
 import { coreStore } from '../config/state/core-store.js';
 import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
 import { compactDigest } from '../notifications/compact-digest.js';
@@ -194,7 +193,7 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
   const work = Object.entries(scheduling.schedules).filter((entry): entry is [string, Schedule] => entry[1].backend === 'i247' && entry[1].enabled);
   const store = scheduleStore(target.root);
   const lease = ownership ?? schedulerOwnership(config, false, dryRun);
-  try { if (!dryRun) observeInvocation(config, 'Actual foreground schedule writer'); }
+  try { if (!dryRun) lease.register(); }
   catch (error) { lease.release(); throw error; }
   return {
     release: lease.release,

@@ -17,7 +17,6 @@ function historicalReceipt() {
     state!.stop = { active: true, source: 'OWNER STOP' };
     const receipt = state!.schedules![key]; receipt.schedulerId = '112233'; receipt.processInstance = 'old-instance';
     state!.schedules!.foreign = { ...receipt, installationId: '00000000-0000-4000-8000-000000000000' };
-    state!.guards['schedule-loop'] = { pid: 112233, source: 'Previous actual loop', observedAt: new Date().toISOString() };
     save(state!);
   });
   return { ...s, key };

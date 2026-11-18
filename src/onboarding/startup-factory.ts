@@ -77,7 +77,10 @@ function schedulerStep(project: Project, selector: string): StartupStep {
   const status = scheduleStatus(project);
   const reconnect = status.schedules.some(row => row.desired.backend === 'i247' && row.expected === 'enabled'
     && (row.status === 'missing' || row.status === 'unavailable'
-      && row.observations.every(receipt => processInstance(Number(receipt.schedulerId)).state === 'dead')));
+      && row.observations.every(receipt => {
+        const actual = processInstance(Number(receipt.schedulerId));
+        return actual.state === 'dead' || actual.state === 'running' && receipt.processInstance !== undefined && actual.identity !== receipt.processInstance;
+      })));
   return step(status.healthy ? 'done' : 'schedules',
     `${renderScheduleHealth(status)}. A declaration is not an installed timer. Read actual receipts and per-backend plans; reconcile existing owners without creating a second loop or inferring perpetual liveness. This plan invokes no recovery and establishes no automatic T3 reconnect hook; ambiguous liveness requires status inspection.`,
     status.healthy ? 'done' : `i247 schedule ${reconnect ? 'loop' : 'status'} ${selector}`);

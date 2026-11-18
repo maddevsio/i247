@@ -1,5 +1,5 @@
 import { processInstance } from '../../src/platform/process-instance.js';
-import * as guards from '../../src/state/state-guards.js';
+import * as ownership from '../../src/schedules/schedule-ownership.js';
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { expect, it, vi, onTestFinished } from 'vitest';
 import { stringify } from 'yaml';
@@ -143,10 +143,11 @@ it('honors persisted STOP at new work and natural pass boundaries, then records 
     expect(resumeOwnerStop(config, 'owner-resume:example', 'Explicit OWNER resume reference')).toMatchObject({ processesRestarted: false, sessionsCreated: false });
     expect(store.read()?.stop).toMatchObject({ active: false, source: 'Explicit OWNER resume reference' });
     expect(await runSchedules(config, 'example', false, { driver: { send } })).toMatchObject({ messages: [] });
-    const observe = guards.observeInvocation;
-    const admission = vi.spyOn(guards, 'observeInvocation').mockImplementationOnce((...args) => {
-      writeFileSync(store.directory + '/state.json', 'invalid core');
-      return observe(...args);
+    const claim = ownership.schedulerOwnership;
+    const admission = vi.spyOn(ownership, 'schedulerOwnership').mockImplementationOnce((selected, reuse, dryRun) => {
+      const lease = claim(selected, reuse ?? false, dryRun);
+      if (lease.kind !== 'owned') return lease;
+      return { ...lease, register() { writeFileSync(store.directory + '/state.json', 'invalid core'); lease.register(); } };
     });
     try { expect(() => scheduleRunner(config, 'example')).toThrow('Corrupt managed state'); }
     finally { admission.mockRestore(); }

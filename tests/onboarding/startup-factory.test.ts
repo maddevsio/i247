@@ -241,6 +241,13 @@ it('continues from the canonical standalone graph to existing scheduler receipts
       expect(startupFactory(fixture.config, 'selector')).toMatchObject({ next: 'i247 schedule status selector',
         checked: expect.stringContaining('establishes no automatic T3 reconnect hook') });
       expect(coreStore(fixture.config).read()).toEqual(before);
+      instance.mockReturnValue({ state: 'running', identity: 'foreign-reused-pid' });
+      expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
+      coreStore(fixture.config).update((state, save) => {
+        for (const receipt of Object.values(state!.schedules!)) delete receipt.processInstance;
+        save(state!);
+      });
+      expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule status selector');
     } finally { instance.mockRestore(); }
   });
 });

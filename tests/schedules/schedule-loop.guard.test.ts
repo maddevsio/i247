@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import * as os from 'node:os';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { resetState } from '../../src/state/state-maintenance.js';
@@ -9,11 +13,18 @@ import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import * as sensing from '../../src/sensors/sense.js';
 
+vi.mock('node:os', { spy: true });
+
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-it('registers its actual process at loop startup and releases the existing schedule lock on signal', async () => {
+function emptyScheduler() {
   const s = stateInstallation(); s.store.initialize();
   s.config.scheduling = { command: ['unused'], alias: 'controlled', threads: {}, schedules: {} };
+  return s;
+}
+
+it('registers its actual process at loop startup and releases the existing schedule lock on signal', async () => {
+  const s = emptyScheduler();
   s.store.update((state, save) => { state!.recovery.status = 'operator-reconciled'; save(state!); });
   const result = await loopSchedules(s.config, 'consumer', () => {
     expect(s.store.read()?.guards['schedule-loop'].pid).toBe(process.pid);
@@ -22,7 +33,8 @@ it('registers its actual process at loop startup and releases the existing sched
     process.emit('SIGTERM');
   });
   expect(result).toBeUndefined();
-  expect(s.store.read()?.guards['schedule-loop'].pid).toBe(process.pid);
+  expect(s.store.read()?.guards['schedule-loop']).toBeUndefined();
+  expect(s.store.read()?.guards[`process:${process.pid}`]).toBeUndefined();
 });
 
 it('reuses an old-revision survivor after a profile-only edit without accepting the new snapshot', async () => {
@@ -62,4 +74,34 @@ it('reuses an old-revision survivor after a profile-only edit without accepting 
     expect(Object.values(s.store.read()!.schedules!).map(row => row.acceptedRevision)).toEqual(Array(4).fill(accepted));
     expect(s.store.read()!.configuration.accepted['schedule-loop']).toBe(accepted);
   } finally { process.emit('SIGTERM'); await running; }
+});
+
+it('clears its exact guards on clean STOP shutdown so a live old PID cannot block another process', async () => {
+  const s = emptyScheduler();
+  s.store.update((state, save) => { state!.stop = { active: true, source: 'OWNER STOP' }; save(state!); });
+  await loopSchedules(s.config, 'consumer', () => { process.emit('SIGTERM'); });
+  expect(s.store.read()!.guards['schedule-loop']).toBeUndefined();
+  expect(s.store.read()!.guards[`process:${process.pid}`]).toBeUndefined();
+  const foreign = { pid: process.pid, processInstance: 'foreign-instance', source: 'Unrelated live work', observedAt: new Date().toISOString() };
+  s.store.update((state, save) => { state!.guards.unrelated = foreign; save(state!); });
+  const source = pathToFileURL(resolve('src/schedules/schedule-loop.ts')).href;
+  const code = `import { loopSchedules } from ${JSON.stringify(source)};
+    process.kill = () => { throw new Error('PID signal forbidden'); };
+    await loopSchedules(JSON.parse(process.argv[1]), 'consumer', () => process.emit('SIGTERM'));
+    console.log('completed');`;
+  const child = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code, JSON.stringify(s.config)], { encoding: 'utf8', timeout: 15000 });
+  expect(child.status, child.stdout + child.stderr).toBe(0);
+  expect(child.stdout).toContain('completed');
+  expect(s.store.read()!.guards).toEqual({ unrelated: foreign });
+  expect(s.store.read()!.stop).toEqual({ active: true, source: 'OWNER STOP' });
+}, 20000);
+
+it('starts a fresh Darwin scheduler without requiring procfs', async () => {
+  const s = emptyScheduler();
+  vi.spyOn(os, 'platform').mockReturnValue('darwin');
+  await loopSchedules(s.config, 'consumer', () => {
+    expect(s.store.read()!.guards['schedule-loop'].processInstance).toMatch(/^self:/);
+    process.emit('SIGTERM');
+  });
+  expect(s.store.read()!.guards).toEqual({});
 });
