@@ -34,7 +34,7 @@
           "role": "supervisor",
           "threadId": "thread-s",
           "status": "dry-run",
-          "message": "[i247 scheduler · automation] example · quota\nload: value=4; act-now=yes\n"
+          "message": "[i247 scheduler · automation] example · quota\nsupervisor: verify the observations with the assignment owner before deciding.\nReason: work impact is unverified.\nProof: load: status=observed; act-now=true\n\nload: value=4; act-now=yes\n"
         }
       ]
     }

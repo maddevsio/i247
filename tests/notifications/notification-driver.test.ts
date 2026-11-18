@@ -71,12 +71,12 @@ it('uses the project language when no human reply language is configured', async
   vi.stubGlobal('fetch', http);
   vi.stubEnv('BOT_REF', 'fixture'); vi.stubEnv('CHAT_REF', 'fixture');
   config.notifications = notificationsSchema.parse({ channels: {
-    fixture: { driver: 'telegram', tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', format: 'human', events: ['schedule-digest'] },
+    fixture: { driver: 'telegram', timezone: 'UTC', tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', format: 'human', events: ['schedule-digest'] },
   } });
   config.scheduling!.schedules.quota.audience = ['owner'];
   delete config.roles.supervisor;
   try {
     await runSchedules(config, 'example', false, { now: () => 0 });
-    expect(JSON.parse(http.mock.calls[0][1]!.body as string).text).toContain('<b>Digest · example</b>');
+    expect(JSON.parse(http.mock.calls[0][1]!.body as string).text).toContain('<b>Digest · example · UTC</b>');
   } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); directory.remove(); }
 });

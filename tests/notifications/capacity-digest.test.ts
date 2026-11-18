@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { capacityLines } from '../../src/notifications/capacity-digest.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
@@ -27,7 +28,7 @@ it('renders plain SUP provider groups and local window times from the same facts
   expect(detailed).not.toMatch(/codex: unavailable|недоступен|продолжение|<b>|⚠️|9220|71%/);
   expect(renderCapacity(data)).toContain('credits 125.5');
   expect(compactDigest(message.digest!)).not.toMatch(/Пул|125.5|34%|resets:/);
-  expect(humanDigest(message, 'en')).not.toContain('125.5');
+  expect(humanDigest(message, 'en')).toContain('125.5');
   expect(data).toEqual(before);
 });
 
@@ -58,4 +59,11 @@ it('shows unknown window facts, expired observations and exact credit balances i
   expect(text).toContain('Credits 9220.27\nRESET bank: unknown');
   expect(text).not.toContain('credits continuation');
   expect(compactDigest(message.digest!, true, 'ru', 'UTC')).toContain('окно: осталось неизвестно · сброс неизвестно · окно истекло');
+});
+
+it('retains a configured timezone in the legacy compact capacity heading', () => {
+  const data = digestFixture().digest!.sensors[0].data as CapacitySnapshot;
+  const compact = capacityLines(data, 'fixture', 'ru', 'America/New_York')[0];
+  expect(compact.split('\n')[0]).toBe('Ресурсы · America/New_York');
+  expect(compact).not.toMatch(/45%|RESET|Credits/);
 });
