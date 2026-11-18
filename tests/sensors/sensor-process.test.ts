@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { execFile } from 'node:child_process';
+import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import { sensorProcess } from '../../src/sensors/sensor-process.js';
 import { configuration } from '../fixtures/config-fixture.js';
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
@@ -49,4 +50,15 @@ it('carries a worker acquisition failure back as structured evidence', async () 
     return { stdin: { end: vi.fn() } } as never;
   });
   await expect(sensorProcess(configuration(), 'example', 'board')).rejects.toMatchObject({ observation });
+});
+
+it('preserves worker refusals and exceptional evaluation failures as errors', async () => {
+  for (const [error, expected] of [['refused', VerbRefusal], ['evaluation', Error]] as const) {
+    vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+      const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
+      callback(null, JSON.stringify({ error }), 'private worker trace');
+      return { stdin: { end: vi.fn() } } as never;
+    });
+    await expect(sensorProcess(configuration(), 'example', 'board')).rejects.toThrow(expected);
+  }
 });

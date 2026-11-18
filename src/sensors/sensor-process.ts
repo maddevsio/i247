@@ -1,8 +1,10 @@
 import { execFile } from 'node:child_process';
 import type { FactoryConfig } from '../config/config.js';
 import { defaultSensorTimeoutMs } from '../config/sensor-config.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 type AcquisitionFailure = { status: 'pending/slow' | 'unavailable'; reason: string };
+type WorkerOutput = { data: unknown } | { failure: AcquisitionFailure } | { error: 'refused' | 'evaluation' };
 
 export class SensorAcquisitionFailure extends Error {
   constructor(readonly observation: AcquisitionFailure) { super(observation.reason); }
@@ -12,14 +14,20 @@ export class SensorAcquisitionFailure extends Error {
 export function sensorProcess(config: FactoryConfig, project: string, sensor: string): Promise<unknown> {
   const module = new URL('./sense.js', import.meta.url);
   const accounting = new URL('../github/github-accounting.js', import.meta.url);
+  const refusal = new URL('../model/verb-refusal.js', import.meta.url);
   const script = `import { withGithubCommand } from ${JSON.stringify(accounting.href)};
+    import { VerbRefusal } from ${JSON.stringify(refusal.href)};
     import { sense } from ${JSON.stringify(module.href)};
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
     const { config, project, sensor } = JSON.parse(input);
     await withGithubCommand(async () => {
-      const { data, status, reason } = (await sense(config, project, sensor)).sensors[0];
-      console.log(JSON.stringify(status === 'observed' ? { data } : { failure: { status, reason } }));
+      try {
+        const { data, status, reason } = (await sense(config, project, sensor)).sensors[0];
+        console.log(JSON.stringify(status === 'observed' ? { data } : { failure: { status, reason } }));
+      } catch (error) {
+        console.log(JSON.stringify({ error: error instanceof VerbRefusal ? 'refused' : 'evaluation' }));
+      }
     });
   `;
   return new Promise((resolve, reject) => {
@@ -30,8 +38,10 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
       if (counts) process.stderr.write(`sensor ${sensor}: ${counts}\n`);
       if (error) { reject(error); return; }
       try {
-        const output = JSON.parse(stdout) as { data: unknown; failure?: AcquisitionFailure };
-        if (output.failure) reject(new SensorAcquisitionFailure(output.failure));
+        const output = JSON.parse(stdout) as WorkerOutput;
+        if ('failure' in output) reject(new SensorAcquisitionFailure(output.failure));
+        else if ('error' in output) reject(output.error === 'refused' ? new VerbRefusal('Sensor evaluation refused by the worker')
+          : new Error('Sensor evaluation failed before producing an observation'));
         else resolve(output.data);
       } catch (error) { reject(error); }
     });
