@@ -77,7 +77,7 @@ function schedulerStep(project: Project, selector: string): StartupStep {
   const status = scheduleStatus(project);
   const reconnect = status.schedules.some(row => row.desired.backend === 'i247' && row.expected === 'enabled'
     && (row.status === 'missing' || row.status === 'unavailable'
-      && row.observations.every(receipt => {
+      && row.observations.filter(receipt => receipt.enabled !== false).every(receipt => {
         const actual = processInstance(Number(receipt.schedulerId));
         return actual.state === 'dead' || actual.state === 'running' && receipt.processInstance !== undefined && actual.identity !== receipt.processInstance;
       })));
