@@ -111,19 +111,33 @@ The configurable `alias` prefixes each digest; its default is `[i247 scheduler Â
 The message also names the project and schedule.
 `t3 thread send <thread> <message>` queues by default (no `--wait`); this sends to existing threads only; it never launches agents.
 
-Start the foreground scheduler with absolute paths (no cron required):
+Start the foreground scheduler directly with the installed CLI:
 
 ```sh
-/absolute/node /absolute/i247/bin/i247.mjs schedule loop --config /absolute/factory.yaml --project example --tick-seconds 60 --format json
+i247 schedule loop --config /absolute/factory.yaml --project example
 ```
 
 It runs a pass immediately, then every 60 seconds by default. `--tick-seconds`
 accepts whole seconds from 1 to 999999. Each schedule still enforces its own
 minimum interval. Passes never overlap; a pass longer than the tick is followed
-by the next pass immediately. Ctrl+C / SIGTERM finishes the active pass and
-releases the lock. Observation failures are logged to stderr and the loop
+by the next pass immediately. Ctrl+C / SIGTERM finishes the active pass, records
+the loop's own receipts as inactive and releases the lock. Run the same command
+again to restart with fresh receipts and the existing execution and digest history.
+Observation failures are logged to stderr and the loop
 continues on its next tick. Uncertain digest sends log a notice and retry at the next due interval;
 a duplicate digest is possible. `--dry-run` can also be used with the loop.
+
+During the PoC, run one scheduler per installation on one host. The
+`.state/schedule.lock` directory coordinates launches that share the installation
+directory. Schedulers started in separate directories or on separate hosts can
+duplicate delivery when they serve the same schedules. All configured recipients
+must be reachable through the single endpoint used by `scheduling.command`.
+
+`i247 schedule status` and the `schedule-health` sensor show the start command
+when local schedules are enabled and the lock is absent. The briefing shows the
+same hint to the audience configured by `sensors.schedule-health.audience`.
+When the lock owner cannot be verified, inspect the owner identified by the status
+hint before attempting to launch.
 
 Bare `t3`, `codex` and `claude` commands resolve from PATH first, then the standard
 T3 directory (`~/.t3/bin/t3`), `~/.local/bin`, npm's configured prefix
@@ -171,8 +185,7 @@ repeated unchanged digests, including after process restart. A send intent is
 persisted before the CLI runs. A failed/interrupted send has an unknown outcome.
 The next due interval retries the digest and logs a notice, even if the sensor
 data is unchanged. No state reset is needed. This may duplicate an already
-delivered message; exactly-once external execution is not claimed. After an abandoned process,
-verify no pass is running before removing its lock directory.
+delivered message; exactly-once external execution is not claimed.
 
 ## Owner messenger notifications
 

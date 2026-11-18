@@ -79,6 +79,7 @@ function nextRunHealth(row: Row, observed: ScheduleObservation, now: number): Fi
 }
 
 type HealthRow = ReturnType<typeof scheduleHealth>['schedules'][number];
+type RenderedHealth = ReturnType<typeof scheduleHealth> & { loop?: { hint?: string } };
 
 function sharedFinding(row: HealthRow, automatic: boolean) {
   return automatic
@@ -86,12 +87,14 @@ function sharedFinding(row: HealthRow, automatic: boolean) {
 }
 
 /** Automatic prose lists matching observed findings once, without inferring another underlying cause. */
-export function renderScheduleHealth(health: ReturnType<typeof scheduleHealth>, automatic = false) {
+export function renderScheduleHealth(health: RenderedHealth, automatic = false) {
   const groups = new Map<string, { ids: string[]; row: HealthRow }>();
   for (const row of health.schedules) {
     const key = sharedFinding(row, automatic), group = groups.get(key);
     if (group) group.ids.push(row.id);
     else groups.set(key, { ids: [row.id], row });
   }
-  return [...groups.values()].map(({ ids, row }) => `${ids.join(', ')} [${row.desired.backend}] ${row.status}: ${row.reason}`).join('\n');
+  const lines = [...groups.values()].map(({ ids, row }) => `${ids.join(', ')} [${row.desired.backend}] ${row.status}: ${row.reason}`);
+  if (health.loop?.hint) lines.unshift(health.loop.hint);
+  return lines.join('\n');
 }
