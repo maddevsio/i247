@@ -127,11 +127,21 @@ it('rejects missing and ambiguous delivery paths without selecting the first sta
   const config = current(), stages = config.workflow!.stages;
   stages.done.terminal = false;
   expect(() => parseConfig(config)).toThrow('Missing terminal workflow stage');
+  expect(observedWorkflowStage(readWorkflow(config, config), () => true, true)).toBeUndefined();
+  expect(observedWorkflowStage(readWorkflow(config, config), () => true)).toBeUndefined();
   stages.done.terminal = true;
+  stages.ci.terminal = true;
+  expect(() => parseConfig(config)).toThrow('Ambiguous terminal workflow stage: ci, done');
+  stages.ci.terminal = false;
+  const workflow = config.workflow!;
+  expect(() => parseConfig({ ...config, workflow: { initial: 'done', stages: { done: stages.done } } }))
+    .toThrow('Missing workflow delivery route');
   stages.ci.transitions.push({ to: 'done', when: 'Ambiguous delivery shortcut' });
   expect(deliveryStageRoles(readWorkflow(config, config)!)).toEqual([]);
   expect(() => parseConfig(config)).toThrow('Ambiguous workflow delivery route: ci, delivery');
   stages.ci.transitions.pop();
+  stages.delivery.owner = { decision: 'review' };
+  expect(() => parseConfig(config)).toThrow('Delivery route requires one explicit role owner');
   stages.delivery.owner = { roles: ['coordinator', 'supervisor'] };
   expect(() => parseConfig(config)).toThrow('Delivery route requires one explicit role owner');
 });

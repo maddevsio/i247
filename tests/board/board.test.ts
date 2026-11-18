@@ -51,12 +51,13 @@ it('preserves unknown sources, dependencies, conflicts, stale evidence and publi
 });
 
 it('routes failed CI, draft delivery and absent owner facts conservatively', () => {
-  const declared = readTrackedConfig('examples/factory.yaml');
-  boardState.config.workflow = declared.workflow;
-  boardState.config.githubReadiness!.decisions = declared.githubReadiness!.decisions;
   boardState.issues = [issue(1, owned(1)), issue(2, owned(2, 1)), issue(3, owned(3, 3)), issue(4, null)];
   boardState.pulls = [pull(1), pull(2), pull(3, true), pull(4)];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next.action).toContain('after CI');
+  const declared = readTrackedConfig('examples/factory.yaml');
+  boardState.config.workflow = declared.workflow;
+  boardState.config.githubReadiness!.decisions = declared.githubReadiness!.decisions;
   let board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].next.action).toContain('Owner records evidence'); expect(board.tasks[1].next.action).toContain('CI');
   expect(board.tasks[3].next.actor).toBe('coordinator');

@@ -48,6 +48,10 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
   runCli(['briefing', '--config', path, '--project', 'example', '--role', 'implementer'], value => output.push(value));
   expect(scenario.collect).not.toHaveBeenCalled();
   expect(output[0]).toContain('briefing');
+  const untouched = vi.fn(() => 'validate selectors');
+  expect(withThrottleCommand(cliInput(['briefing', '--config', path, '--role', 'unknown'], vi.fn()), untouched)).toBe('validate selectors');
+  expect(withThrottleCommand(cliInput(['briefing', '--config', path], vi.fn()), untouched)).toBe('validate selectors');
+  expect(scenario.collect).not.toHaveBeenCalled();
   expect(() => runCli(['capacity', '--config', path, '--role', 'implementer', '--session', 'worker'], vi.fn())).toThrow('Forbidden: capacity.snapshot');
   expect(() => runCli(['board', '--config', path, '--project', 'example', '--role', 'coordinator'], vi.fn())).toThrow('board requires');
   expect(() => runCli(['board'], vi.fn())).toThrow('board requires');

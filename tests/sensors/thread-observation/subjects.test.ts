@@ -62,7 +62,10 @@ it('reports missing or unreadable task-instance receipts without using global wo
   setup.config.topology.actors = { ...setup.config.topology.actors, planner: { placement: 'delegate', parent: 'observer' } };
   setup.config.roles.observer.permissions = [];
   setup.config.scheduling = { command: ['/not-executed'], threads: { planner: 'global-worker' }, schedules: {}, alias: '[test]' };
-  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer'] }) };
+  expect(observationSubjects(setup.config)).toEqual([]);
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ threadObservation: { workerRoles: ['planner'] } }) };
+  expect(observationSubjects(setup.config)).toEqual([]);
+  setup.config.sensors['thread-observation'].audience = ['observer'];
   const report = await sense(setup.config, setup.config.id, 'thread-observation', 'observer');
   expect(report.sensors[0].data).toMatchObject({ subjects: [{ subjectRole: 'observer', status: 'unknown', binding: { threadId: null } }] });
   setup.store.initialize();
@@ -79,6 +82,12 @@ pendingRequestCount:1,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`)
   setup.config.scheduling = { command: [process.execPath, cli], threads: {}, schedules: {}, alias: '[test]' };
   setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['planner', 'observer'],
     threadObservation: { workerRoles: ['builder', 'missing', 'observer'], freshnessMs: 10000, contextSourcePath: '/configured/source' } }) };
+  const alternate = sessionBindingKey('builder', 'wrong-key-thread', 'task-42');
+  setup.store.update((state, save) => {
+    state!.bindings[alternate] = { ...state!.bindings[key] };
+    save(state!);
+  });
+  expect(observationSubjects(setup.config).map(subject => subject.key)).not.toContain(alternate);
   const read = async (role?: string) => (await sense(setup.config, setup.config.id, 'thread-observation', role)).sensors[0].data as unknown as { subjects: Array<{ key: string }> };
   const parentView = await read('planner');
   expect(parentView.subjects.some(subject => subject.key === key)).toBe(true);
@@ -88,5 +97,7 @@ pendingRequestCount:1,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`)
   expect((await read()).subjects.some(subject => subject.key === key)).toBe(false);
   writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'completed',
 pendingRequestCount:0,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`);
+  expect((await read('planner')).subjects.some(subject => subject.key === key)).toBe(false);
+  writeFileSync(cli, 'console.log(JSON.stringify({ thread: { threadId: process.argv[4] } }));');
   expect((await read('planner')).subjects.some(subject => subject.key === key)).toBe(false);
 });
