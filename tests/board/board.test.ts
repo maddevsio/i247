@@ -1,5 +1,5 @@
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
-import { deliveryWorkflowFixture } from '../fixtures/delivery-workflow-fixture.js';
+import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { boardState, body, header, issue, native, owned, pull, receipt } from '../fixtures/board-fixture.js';
 import { projectBoard } from '../../src/board/board.js';

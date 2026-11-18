@@ -1,4 +1,4 @@
-import { deliveryWorkflowFixture } from '../fixtures/delivery-workflow-fixture.js';
+import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';

@@ -1,4 +1,4 @@
-import { deliveryWorkflowFixture } from '../fixtures/delivery-workflow-fixture.js';
+import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
 import { expect, it } from 'vitest';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
