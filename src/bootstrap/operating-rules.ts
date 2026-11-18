@@ -3,14 +3,14 @@ import type { FactoryConfig } from '../config/config.js';
 import { github } from '../pr/pr-observation.js';
 
 /** Expiry is observed from GitHub; failed observations never imply expiration. */
-export function operatingRules(project: FactoryConfig, role: string) {
+export function operatingRules(project: FactoryConfig, role: string, observe = true) {
   return (project.operatingRules ?? []).filter(rule => rule.appliesTo.includes(role)).map(rule => {
     let state: 'active' | 'expired' | 'unknown' = 'active';
     if (rule.until) {
       const [repository, number] = rule.until.split('#');
       const repo = repository || project.githubReadiness?.repository;
       state = 'unknown';
-      if (repo) {
+      if (observe && repo) {
         try {
           const issue = z.object({ state: z.enum(['open', 'closed']) }).parse(github(`repos/${repo}/issues/${number}`));
           state = issue.state === 'closed' ? 'expired' : 'active';

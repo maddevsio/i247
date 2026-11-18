@@ -30,7 +30,7 @@ it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets ever
       if (rule.appliesTo.includes(role)) expect(first).toContain(rule.text);
     }
     expect(output.indexOf('identity:')).toBeLessThan(output.indexOf('scheduling:'));
-    expect(output.indexOf('scheduling:')).toBeLessThan(output.indexOf('next:'));
+    expect(output.indexOf('next:')).toBeLessThan(output.indexOf('scheduling:'));
     expect(output.indexOf('next:')).toBeLessThan(output.indexOf('sections:'));
     expect(output).not.toMatch(/acceptance/i);
     if (JSON.parse(source).decisionGuidance) {
@@ -81,7 +81,7 @@ it('bounds untrusted long fields and large rule collections with detail pointers
   const output = renderBriefing(JSON.stringify(context), ['x'.repeat(1000)]);
   budget(output);
   expect(output).toContain('rule: see --section all');
-  expect(output).toContain('next: see --section next');
+  expect(output).toContain("next: i247 task-status --project 'example' --issue N; see --section next");
   expect(output).toContain('operatingRules:');
   expect(renderBriefing(startupContext(configuration(), 'reviewer', 'example'))).toContain('decisionGuidance:');
   context.operatingRules = [];

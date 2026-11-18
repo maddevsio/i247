@@ -1,3 +1,11 @@
+import { vi } from 'vitest';
+import { runCli } from '../../src/cli/cli.js';
+import { writeFileSync, readFileSync } from 'node:fs';
+import { parse, stringify } from 'yaml';
+import { scopedConfigFile } from '../fixtures/fixture.js';
+import { githubExec } from '../../src/github/github-process.js';
+vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub read'); }) }));
+
 import { expect, it } from 'vitest';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails } from '../../src/bootstrap/render-briefing.js';
@@ -55,4 +63,31 @@ it('retains universal product and legacy compatibility facts', () => {
   const context = JSON.parse(startupContext(consumerConfig(), 'builder', 'consumer', consumerConfigPath));
   expect(context.runtime).toContain("'i247'");
   expect(context.prReadiness.protocol).toBe('https://github.com/maddevsio/i247/blob/main/docs/worker-protocol.md');
+});
+
+it('keeps static issue sections and default supervisor/coordinator startup local', async () => {
+  const fixture = scopedConfigFile();
+  const config = parse(readFileSync(fixture.path, 'utf8'));
+  config.operational = { driver: 'github-variables' };
+  config.capacity = { throttle: { providers: {}, github: {} } };
+  config.sensors = { live: { enabled: true, at: ['briefing'], audience: ['supervisor', 'coordinator'], thresholds: [] } };
+  config.operatingRules = [{ id: 'bounded-expiry', text: 'Retain rule until observed closed.', appliesTo: ['supervisor', 'coordinator'], until: 'outside/notetaker#7', source: 'owner-approved fixture' }];
+  writeFileSync(fixture.path, stringify(config));
+  const measurements: { role: string; section: string; characters: number; lines: number; githubCalls: number }[] = [];
+  for (const role of ['supervisor', 'coordinator']) {
+    for (const section of ['', 'project', 'runtime', 'next', 'validation', 'commands', 'roleContext', 'operatingRules']) {
+      let stdout = '';
+      await runCli(['briefing', '--config', fixture.path, '--project', 'example', '--role', role, '--issue', '773',
+        ...(section ? ['--section', section, '--format', 'json'] : [])], text => { stdout += text; });
+      expect(githubExec).not.toHaveBeenCalled();
+      if (section === 'operatingRules') expect(JSON.parse(stdout)[0].state).toBe('unknown');
+      if (!section) {
+        expect(stdout.indexOf('next:')).toBeLessThan(stdout.indexOf('scheduling:'));
+        expect(stdout).toContain(`briefing: ${role}`);
+        expect(stdout).toMatch(/next: (?!see)/);
+      }
+      measurements.push({ role, section: section || 'default', characters: stdout.length, lines: stdout.trimEnd().split('\n').length, githubCalls: vi.mocked(githubExec).mock.calls.length });
+    }
+  }
+  console.info('briefing local measurements', JSON.stringify(measurements));
 });

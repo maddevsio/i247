@@ -2,7 +2,7 @@
 
 #613 is the planning precondition for #536. This replaces its tentative domain waves; it does not authorize the port. No Go implementation is included. Existing [#623](https://github.com/maddevsio/i247/issues/623), which absorbs #589 and depends on #536, is the LAST wave; it is not a new draft in this batch.
 
-#536 still requires #595, the listed TS bug deliveries and disposition of remaining features. Its service-install comment is recorded below; existing behavior remains the migration contract.
+#595 closed on 2026-11-15; #536 still requires the listed TS bug deliveries and disposition of remaining features. Its service-install comment is recorded below; existing behavior remains the migration contract.
 
 
 ## Observed TypeScript graph

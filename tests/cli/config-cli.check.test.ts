@@ -4,6 +4,11 @@ import * as yaml from 'yaml';
 import { expect, it, vi } from 'vitest';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
 import { githubExec } from '../../src/github/github-process.js';
+import * as adoption from '../../src/config/state/config-adoption.js';
+import * as schedules from '../../src/schedules/schedule-observations.js';
+import * as labels from '../../src/bootstrap/config-labels.js';
+import * as fields from '../../src/task-fields/task-fields-driver.js';
+import { scopedConfigFile } from '../fixtures/fixture.js';
 import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
 import * as cli from '../../src/cli/cli.js';
 import { configuration } from '../fixtures/config-fixture.js';
@@ -75,4 +80,15 @@ it('checks native options online and names the missing mapping and available opt
     await cli.runCli(['config', 'check', '--config', file, '--project', 'example'], text => output.push(text));
     expect(output.join('')).toContain('Native Priority options: Urgent');
   } finally { process.exitCode = previous; native.mockRestore(); directory.remove(); }
+});
+
+it.each(['check', 'status', 'labels'])('refuses mismatched project before config %s effects', async command => {
+  const fixture = scopedConfigFile();
+  const effects = [vi.spyOn(adoption, 'adoptionReport'), vi.spyOn(schedules, 'scheduleStatus'),
+    vi.spyOn(labels, 'bootstrapLabels'), vi.spyOn(fields, 'taskFieldsDriver')];
+  try {
+    await expect(async () => cli.runCli(['config', command, '--config', fixture.path, '--project', 'other'], () => {}))
+      .rejects.toThrow('Project identity mismatch: selected example, asserted other');
+    effects.forEach(effect => expect(effect).not.toHaveBeenCalled());
+  } finally { vi.restoreAllMocks(); }
 });

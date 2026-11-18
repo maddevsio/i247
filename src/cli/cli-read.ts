@@ -1,3 +1,6 @@
+import { briefingMode } from '../bootstrap/briefing-mode.js';
+import { readTrackedConfig } from '../config/tracked-config.js';
+import type { FactoryConfig } from '../config/config.js';
 import { assertProject } from '../config/project-identity.js';
 import { configurationContext } from '../policy/config-application-context.js';
 import * as adrOwner from '../adr/adr-project.js';
@@ -49,31 +52,21 @@ export function showBriefing(invocation: CliContext) {
   if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE --project PROJECT');
   if (positionals.length !== 1 || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config, --role and --project; task context is optional separate input');
   validateBriefingPlan(values);
-  const config = loadConfig(values.config);
+  const mode = briefingMode(values);
+  const config = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);
   if (values['check-plan']) return checkBriefingPlan(invocation, config);
-  const task = values.issue ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
-  const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
-  const alias = assignment ? assignment.owner : undefined;
-  const context = JSON.parse(startupContext(config, values.role, values.project, values.config, alias));
-  context.configuration = configurationContext(config, values.project, values.config, values.role);
-  if (assignment && context.validation.checkout) {
-    const repository = config.githubReadiness!.repository;
-    context.validation.checkout = briefingCheckout({ repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
-  }
-  if (values.role === config.topology.coordinator && config.githubReadiness) context.board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
-  if (values.issue) {
-    context.adrs = adrOwner.matchedAdrs(config, task!.labels);
-  }
-  return sensors.withSensorAlerts(config, values.project, values.role, alerts => {
+  const { context, task } = briefingContext(config, values, mode);
+  const render = (alerts: Parameters<Parameters<typeof sensors.withSensorAlerts>[3]>[0]) => {
     context.sensorAlerts = alerts;
     const source = JSON.stringify(context, null, 2) + '\n';
     const rules = briefingRules(config, values.role!, values.project!, values.config!);
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
-    const section = values.section as string | undefined;
-    if (section) return write(renderBriefingSection(source, section));
+    if (mode.section) return write(renderBriefingSection(source, mode.section));
     if (values.format !== 'json' && context.configuration) write(context.configuration.text);
     write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules));
-  });
+  };
+  return mode.complete || mode.section === 'sensorAlerts'
+    ? sensors.withSensorAlerts(config, values.project, values.role, render) : render([]);
 
 }
 
@@ -83,4 +76,20 @@ function briefingCheckout(identity: Parameters<typeof taskCheckout>[0]): string 
     if (record && !record.plan) return `Your bound worktree is ${record.path}; never edit the primary checkout.`;
   } catch { /* Unavailable local binding keeps the neutral worktree instruction. */ }
   return 'Run from your worktree; never edit the primary checkout.';
+}
+
+function briefingContext(config: FactoryConfig, values: CliContext['values'], mode: ReturnType<typeof briefingMode>) {
+  const task = values.issue && mode.live
+    ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
+  const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
+  const context = JSON.parse(startupContext(config, values.role!, values.project!, values.config, assignment?.owner, mode.complete));
+  context.configuration = configurationContext(config, values.project!, values.config!, values.role!);
+  if (assignment && context.validation.checkout) {
+    context.validation.checkout = briefingCheckout({ repository: config.githubReadiness!.repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
+  }
+  if ((mode.complete || mode.section === 'board') && values.role === config.topology.coordinator && config.githubReadiness) {
+    context.board = throttleBoard(config, values.project!, boardOwner.projectBoard(config, values.project!));
+  }
+  if (task) context.adrs = adrOwner.matchedAdrs(config, task.labels);
+  return { context, task };
 }

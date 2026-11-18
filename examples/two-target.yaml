@@ -82,9 +82,6 @@ id: alpha
 root: ..
 context:
   entry: README.md
-  directory: docs
-  product: README.md
-  architecture: docs/architecture.md
 verification: &a2
   quality:
     target: check

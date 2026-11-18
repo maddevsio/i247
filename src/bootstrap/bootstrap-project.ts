@@ -28,13 +28,13 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
 }
 export type StartupInputs = ReturnType<typeof startupInputs>;
 
-export function startupProject(context: StartupInputs) {
+export function startupProject(context: StartupInputs, observe = true) {
   const { project, roleId, projectId } = context;
   return {
     version: 1,
     kind: 'startup-context',
     policy: Object.fromEntries(Object.entries(project.policy).filter(([key, value]) => value !== policy.defaultPolicy[key as keyof typeof policy.defaultPolicy])),
-    operatingRules: operatingRules(project, roleId).filter(rule => rule.state !== 'expired'),
+    operatingRules: operatingRules(project, roleId, observe).filter(rule => rule.state !== 'expired'),
     role: roleId,
     humanContact: resolveHumanContact(context.config, roleId),
     workflowEntry: project.workflow?.entry ?? null,
