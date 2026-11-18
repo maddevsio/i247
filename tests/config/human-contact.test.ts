@@ -10,7 +10,7 @@ it.each(['i247.yaml', 'examples/factory.yaml', 'tests/fixtures/workflow-no-accep
   const config = fixture(file);
   const [projectId, project] = [[config.id, config] as const][0];
   for (const [roleId, role] of Object.entries(config.roles)) {
-    const source = startupContext(config, roleId, projectId);
+    const source = startupContext(config, roleId, projectId, file, undefined, false);
     const context = JSON.parse(source);
     expect(context.workflowEntry).toEqual(config.workflow?.entry ?? null);
     expect(context.executionTopology.entrypoint).toBe(config.topology.entrypoint);

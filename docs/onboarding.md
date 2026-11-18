@@ -26,7 +26,7 @@ i247 help
 Verify Claude Code and Codex authentication and available capacity, plus T3 access
 to the target checkout. Provider observations are advisory; unknown capacity
 stays unknown. Choose an absolute location for the reviewed config and runtime.
-The examples use `/srv/factory/notetaker.yaml`, `/srv/projects/notetaker` and
+The examples use `/srv/projects/notetaker/i247.yaml`, `/srv/projects/notetaker` and
 `/srv/factory/runtime`; replace them with writable locations on your machine.
 
 ## 2. Prepare the target repository
@@ -77,19 +77,28 @@ Merge the bootstrap PR through the repository's existing authorized process.
 
 ## 3. Write and validate project configuration
 
-Save your factory configuration as `/srv/factory/notetaker.yaml`. Replace root,
-`bodyWriter` (the authenticated publishing GitHub login), workflow, provider models
-and smoke selectors with real values. `1` below means an existing readable issue
-and PR selected by the operator, not a request to create them. For an empty
-repository, use the repository-bootstrap PR and a real bootstrap issue; finish
-these prerequisites before installing the runtime.
+From the unrelated target checkout, keep its own README and generate its root config:
 
-Start from the commented [factory configuration example](../examples/factory.yaml)
-and [input schema](../src/config/config.ts). Set the real project
-root, repository, publishing login, role profiles, context, independent decision
-criteria and existing smoke selectors. Keep CONFIG and PROJECT consistent in
-all commands below; the example paths here remain illustrative.
+```sh
+cd /srv/projects/notetaker
+i247 init --defaults --project notetaker
+i247 config check
+i247 briefing --role supervisor --project notetaker
+```
 
+Review `i247.yaml` before starting. Init detects the repository, publishing login,
+workflow and job names, uses the existing README as entry context, and removes
+factory-specific role context. It creates one installation, with the default
+implementation → CI → independent review → delivery workflow. No product
+acceptance stage or internal i247 docs are assumed; configure additional stages
+and existing project context deliberately when your process needs them.
+
+Use `/srv/projects/notetaker/i247.yaml` as CONFIG throughout the examples below.
+Root is relative to that file. Select provider models available in your account;
+init does not establish T3 identities or delivery authority. The commented
+[example](../examples/factory.yaml) and [schema](../src/config/config.ts) explain
+optional fields. For runtime smoke selectors, choose real existing readable issue
+and PR records; finish repository prerequisites before installing the runtime.
 
 Map every `priorities[].option` to the exact option name in the target
 organization's native Priority field (for example, `Urgent` rather than
@@ -97,7 +106,7 @@ organization's native Priority field (for example, `Urgent` rather than
 
 ```sh
 gh api graphql -f query='query { organization(login:"YOUR_ORG") { issueFields(first:100) { nodes { ... on IssueFieldSingleSelect { name options { name } } } } } }'
-i247 config check --config /srv/factory/notetaker.yaml --project notetaker
+i247 config check --config /srv/projects/notetaker/i247.yaml --project notetaker
 ```
 
 With `--project`, config check reads the native catalog online and reports the
@@ -106,11 +115,11 @@ available Priority options. Omit `--project` for offline configuration validatio
 From the factory checkout, validate each role against the exact file:
 
 ```sh
-i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role supervisor
-i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role coordinator
-i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role implementer
-i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role reviewer
-i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role acceptor
+i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role supervisor
+i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator
+i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role implementer
+i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role reviewer
+i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role acceptor
 ```
 
 Context may set `entry` (read first), `directory` (further context on demand),
@@ -152,7 +161,7 @@ and PR state label (including `needs-update`, `changes-requested` and
 `in-acceptance`). Repeating this command is safe:
 
 ```sh
-i247 config labels --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
+i247 config labels --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
 ```
 
 Delivery warns with a label creation command if a configured base label is later
@@ -184,7 +193,7 @@ assigning them. Reconcile their body with the factory task template and choose
 the configured priority and enabled native issue type, then run:
 
 ```sh
-i247 task-edit --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue 50 --type Task --priority medium --state auto
+i247 task-edit --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue 50 --type Task --priority medium --state auto
 ```
 
 The first edit creates managed metadata and sets the native type and Priority.
@@ -215,8 +224,8 @@ Notetaker users need to understand how to run the application locally.
 In the coordinator's trusted session, dry-run first, then publish:
 
 ```sh
-i247 task-new --state auto --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium --dry-run
-i247 task-new --state auto --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium
+i247 task-new --state auto --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium --dry-run
+i247 task-new --state auto --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium
 ```
 
 Built-in priorities (higher ranks go first):
@@ -249,10 +258,10 @@ Alongside the coordinator, open a separate T3 supervisor dialog using the
 configured effort/options when present. Start it with:
 
 ```text
-Act as the supervising agent for --project notetaker, --config /srv/factory/notetaker.yaml.
+Act as the supervising agent for --project notetaker, --config /srv/projects/notetaker/i247.yaml.
 Use --role supervisor and your actual T3 thread ID as SESSION on writes.
 Read the runtime principles and run:
-i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role supervisor
+i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role supervisor
 Oversee the factory and discuss product/technical questions with the human owner.
 Make scope/priority decisions only within delegated authority, file tasks/findings,
 curate ADRs and relay owner decisions to the coordinator.
@@ -273,12 +282,12 @@ and recording actual scope approval. The five-minute cadence is an explicit
 operator choice in this prompt, not a factory default:
 
 ```text
-Act as notetaker coordinator. --config /srv/factory/notetaker.yaml,
+Act as notetaker coordinator. --config /srv/projects/notetaker/i247.yaml,
 --project notetaker. Use only /srv/factory/runtime/current for live commands.
 Use --role coordinator and your actual T3 thread ID as SESSION on writes.
 Start and resume with:
-i247 handover --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
-i247 briefing --config /srv/factory/notetaker.yaml --project notetaker --role coordinator
+i247 handover --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
+i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator
 Read the returned route and the factory docs/coordinator-entry.md,
 docs/worker-protocol.md and docs/task-verbs.md in the runtime.
 Reconcile board, actual assignments, pending publications and PR facts first.
@@ -307,8 +316,8 @@ Start one bounded assignment first. With `N` replaced by the returned issue numb
 and the implementer's real session selected by T3, the coordinator uses:
 
 ```sh
-i247 task-status --config /srv/factory/notetaker.yaml --project notetaker --issue N --format json
-i247 task-assign --config /srv/factory/notetaker.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue N --target-role implementer --target-session actual-worker-thread-id
+i247 task-status --config /srv/projects/notetaker/i247.yaml --project notetaker --issue N --format json
+i247 task-assign --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue N --target-role implementer --target-session actual-worker-thread-id
 ```
 
 Confirm owner/session readback; assignment alone does not prove execution started.

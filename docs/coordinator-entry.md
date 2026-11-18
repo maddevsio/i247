@@ -18,8 +18,9 @@ with independent decisions and green gates;
 verify merge and close only completed issue scope. Supervisor owns product/scope decisions.
 
 On start and after compaction, read briefing, then run `i247 handover read --project i247
---role coordinator --session <actual-thread-id>` followed by `briefing`. The inventory
-reads open GitHub tasks, ownership bindings, publications and next actions.
+--role coordinator --session <actual-thread-id>`. Then run `i247 board --project i247`
+for open tasks and next actions. Handover reads latest records; add `--inventory`
+only when the full ownership/publication inventory is needed.
 Private agent memory is not a source of factory rules. Record material facts as
 supported decisions or comments; there is no off-record handover section.
 

@@ -19,17 +19,18 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
   };
   add('briefing', `${status.role} · ${status.project.id} · language: ${status.project.language}`);
   add('identity', `Alias: ${status.alias}. Use --role ${status.role} --session <actual-T3-thread-id>; briefing grants no assignment.`);
+  // Keep the next action before optional observations and context.
+  const next = `next: ${status.nextCommand ?? status.next}`;
+  lines.push(Buffer.byteLength(next) <= 280 ? next : `next: i247 task-status --project '${status.project.id}' --issue N; see --section next for role guidance.`);
   add('languages', status.communicationLanguages);
   workingRules.forEach(rule => add('rule', rule));
   add('communicationWorkaround', status.communicationWorkaround.split('. ')[0] + '.');
-  sentences('scheduling', status.scheduling);
   if (status.decisionGuidance) status.decisionGuidance.forEach((rule: string) => sentences('decisionGuidance', rule));
   else add('decisionGuidance', 'No decision for this role in the configured workflow; follow task-status.');
   for (const rule of status.operatingRules) add('operatingRules', `${rule.id} [${rule.state}]: ${rule.text}`);
+  sentences('scheduling', status.scheduling.split('. ')[0] + '.');
+  add('scheduling', 'Configured schedule details: see --section scheduling (or --format json).');
   addSupervisionGuidance(add, status.supervision);
-  // Keep the next action before optional observations and context.
-  const next = `next: ${status.next}`;
-  lines.push(Buffer.byteLength(next) <= 280 ? next : 'next: see --section next; follow task-status for the current assignment and prerequisites.');
   for (const alert of status.sensorAlerts ?? []) add('sensorAlerts', renderSensorAlerts([alert]).split(' · ').slice(0, 2).join(' · '));
   for (const line of throttleLines(status.board?.throttling)) add('board', line);
   for (const adr of status.adrs ?? []) add('adrs', `${adr.id} — ${adr.title}`);
@@ -41,7 +42,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
   add('artifacts', status.artifactGuidance);
   add('project', status.project.context);
   add('roleContext', status.roleContext.map((entry: { path: string; section?: string }) => entry.path + (entry.section ? ' § ' + entry.section : '')));
-  for (const group of ['rules: validation, decisionGuidance, operatingRules, policies, communicationRules', 'workflow: decisionSequence, workflowEntry, coordinationPolicy, supervision', 'context: project, roleContext, adrs; tools: runtime, commands, inputModes, next', 'identity: alias, communication, communicationWorkaround, profile, launch']) lines.push(`sections: ${group}`);
+  for (const group of ['rules: validation, decisionGuidance, operatingRules, policies, communicationRules', 'workflow: decisionSequence, workflowEntry, coordinationPolicy, supervision', 'context: project, roleContext, adrs; tools: runtime, commands, inputModes, next, nextCommand', 'identity: alias, communication, communicationWorkaround, profile, launch']) lines.push(`sections: ${group}`);
   lines.push('details: briefing with the same selectors + --section <key>; --section all for full text; --format json for complete context.');
   return lines.join('\n') + '\n';
 }

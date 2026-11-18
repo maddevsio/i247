@@ -67,7 +67,7 @@ it('refuses invalid requests without changing the file store', () => {
   }
   expect(() => run(['set', '--role', 'implementer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow('Forbidden: config.operational');
   expect(() => run(['set', '--role', 'reviewer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow();
-  expect(() => runCli(['config', 'show', '--project', 'example'], () => {})).toThrow('requires --config');
+  expect(() => runCli(['config', 'show', '--project', 'example'], () => {})).toThrow('requires i247.yaml');
   const legacy = scenario();
   fs.writeFileSync(legacy.store, 'root: /bad\n');
   expect(() => configFile.loadConfig(legacy.file)).toThrow('Not an operational key');

@@ -1,3 +1,4 @@
+import { localBriefing } from '../bootstrap/briefing-mode.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
 import { loadConfig } from '../config/config-file.js';
@@ -7,6 +8,7 @@ import { sense, renderSense } from './sense.js';
 export function withActionSensors<T>(context: CliContext, action: () => T | Promise<T>): T | Promise<T> {
   const { values, command } = context;
   if (!values.config || !values.project) return action();
+  if (localBriefing(command, values)) return action();
   let tracked;
   try { tracked = readTrackedConfig(values.config); }
   catch { return action(); }

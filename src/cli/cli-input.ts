@@ -12,7 +12,7 @@ export function cliInput(args: string[], write: (text: string) => void, validate
   const { values: flags, positionals } = parseArgs(options);
   const [command] = positionals;
   const values = flags as CliFlags;
-  const defaultConfig = values['default-config'] === undefined ? undefined : discoverConfig(process.cwd(), ['init', 'start'].includes(command) ? undefined : values['default-config']);
+  const defaultConfig = values['default-config'] === undefined ? undefined : discoverConfig(process.cwd());
   delete values['default-config'];
 
   validateCliFormat(command, values.format);

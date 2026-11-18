@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import * as checkouts from '../../src/task/task-checkout.js';
 import { runCli } from '../../src/cli/cli.js';
+import { showBriefing } from '../../src/cli/cli-read.js';
+import { cliInput } from '../../src/cli/cli-input.js';
 
 it('uses only the active assignment binding, keeping unavailable or cleaning checkouts neutral', () => {
   const { f, dir } = githubCliState;
@@ -22,4 +24,8 @@ it('uses only the active assignment binding, keeping unavailable or cleaning che
   }
   expect(lookup).toHaveBeenLastCalledWith({ repository: f.config.githubReadiness!.repository, issue: 8, assignmentId: f.state().assignment!.id, role: 'implementer', sessionId: f.state().assignment!.sessionId });
   lookup.mockRestore();
+});
+
+it('refuses an unconfigured briefing at its owning boundary', () => {
+  expect(() => showBriefing(cliInput(['briefing', '--role', 'implementer', '--project', 'example'], vi.fn()))).toThrow('briefing requires --config PATH --role ROLE --project PROJECT');
 });

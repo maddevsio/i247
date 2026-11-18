@@ -1,3 +1,4 @@
+import { discoverConfig } from '../config/config-discovery.js';
 import { resolveHumanContact } from '../config/human-contact.js';
 import { resolve } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
@@ -16,7 +17,7 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
   const project = config;
 
   const launcher = 'i247';
-  const configSelector = resolve(configPath) === resolve('i247.yaml')
+  const configSelector = resolve(configPath) === resolve(discoverConfig() ?? 'i247.yaml')
     ? '' : ` --config '${resolve(configPath).replaceAll("'", "'\\''")}'`;
   const selector = `--project '${projectId.replaceAll("'", "'\\''")}'${configSelector}`;
   const trusted = `'${launcher.replaceAll("'", "'\\''")}' ${selector}`;
@@ -28,13 +29,13 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
 }
 export type StartupInputs = ReturnType<typeof startupInputs>;
 
-export function startupProject(context: StartupInputs) {
+export function startupProject(context: StartupInputs, observe: boolean) {
   const { project, roleId, projectId } = context;
   return {
     version: 1,
     kind: 'startup-context',
     policy: Object.fromEntries(Object.entries(project.policy).filter(([key, value]) => value !== policy.defaultPolicy[key as keyof typeof policy.defaultPolicy])),
-    operatingRules: operatingRules(project, roleId).filter(rule => rule.state !== 'expired'),
+    operatingRules: operatingRules(project, roleId, observe).filter(rule => rule.state !== 'expired'),
     role: roleId,
     humanContact: resolveHumanContact(context.config, roleId),
     workflowEntry: project.workflow?.entry ?? null,

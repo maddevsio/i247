@@ -1,3 +1,4 @@
+import { assertProject } from '../config/project-identity.js';
 import { acceptConfiguration, adoptionReport } from '../config/state/config-adoption.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { bootstrapLabels } from '../bootstrap/config-labels.js';
@@ -25,10 +26,11 @@ export function runConfigCli(context: CliContext) {
   if (positionals[1] === 'reference') { write(renderConfigReference(values.format)); return; }
   if (!values.config) throw new VerbRefusal('config requires --config');
   if (positionals[1] === 'apply') return applyConfig(context, configForApply(values));
-  if (positionals[1] === 'status') { const selected = readTrackedConfig(values.config); const report = { ...adoptionReport(selected), schedules: scheduleStatus(selected) }; output(report, () => JSON.stringify(report, null, 2) + '\n'); return; }
+  if (positionals[1] === 'status') return configStatus(values.config, values.project, output);
   if (positionals[1] === 'check') { checkConfig(values.config, output, values.project); return; }
   const config = readTrackedConfig(values.config);
   const id = values.project!;
+  assertProject(config, id);
   if (positionals[1] === 'labels') {
     if (!values.role || !values.session) throw new VerbRefusal('config labels requires --role --session');
     authorize(config, { role: values.role, sessionId: values.session }, 'github.update');
@@ -81,6 +83,7 @@ function authorizeOperationalWriter(config: FactoryConfig, values: CliContext['v
 function checkConfig(path: string, output: CliContext['output'], id?: string) {
   try {
     const config = readTrackedConfig(path);
+    if (id) assertProject(config, id);
     const project = id ? config : undefined;
     const catalog = project?.githubReadiness ? taskFieldsDriver(project).catalog(project.githubReadiness.repository) : null;
     if (catalog) {
@@ -97,4 +100,11 @@ function checkConfig(path: string, output: CliContext['output'], id?: string) {
     output({ valid: false, problems: error.problems }, () => `${error.message}\n`);
     process.exitCode = 2;
   }
+}
+
+function configStatus(path: string, id: string | undefined, output: CliContext['output']) {
+  const selected = readTrackedConfig(path);
+  if (id) assertProject(selected, id);
+  const report = { ...adoptionReport(selected), schedules: scheduleStatus(selected) };
+  output(report, () => JSON.stringify(report, null, 2) + '\n');
 }

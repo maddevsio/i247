@@ -5,11 +5,11 @@ import { communicationRules } from './communication.js';
 import type { FactoryConfig } from '../config/config.js';
 
 /** Read-only startup guidance: selecting a role here never grants a runtime identity. */
-export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath = 'i247.yaml', alias?: string): string {
+export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath = 'i247.yaml', alias?: string, observe = true): string {
   const context = startupInputs(config, roleId, projectId, configPath);
   const { role, selected } = context;
   const output = JSON.stringify({
-    ...startupProject(context),
+    ...startupProject(context, observe),
     ...startupValidation(context),
     ...communicationRules(context, alias),
     ...taskHandoffs(context),

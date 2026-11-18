@@ -41,20 +41,35 @@ Clone this repository, then run `make install` (Node.js and npm are required).
 It installs a launcher into the first writable directory on PATH; keep the checkout.
 Use `make install BINDIR=/your/bin` to choose another directory on PATH.
 Run `i247 --version` from any directory to print the installed Git revision.
-Commit `i247.yaml` at your target repository root; the CLI discovers it upwards from cwd.
-Use `--config /path/to/i247.yaml` to override discovery.
-Paths in the configuration resolve relative to its location.
-Run `gh auth status`, then `i247 briefing --role implementer --project i247`.
-Run `i247 help` for commands. Use your assigned role when joining a factory.
+From your target repository root, generate one project configuration:
 
-This reads startup guidance for the implementer role; it does not assign work.
-Use your assigned role when joining an existing factory. Agents start with
-[AGENTS.md](AGENTS.md) and follow the briefing's next action.
+```sh
+cd /path/to/your/project
+gh auth status
+i247 init --defaults
+i247 config check
+i247 briefing --role supervisor
+```
 
-**Setting up another repository?** Follow [from project X to a running factory](docs/onboarding.md)
-for configuration, runtime installation and the first coordinator launch.
-The [example configuration](examples/factory.yaml) and
-[two-project example](examples/two-target.yaml) show how to adapt the factory.
+`init` detects the repository, publishing login and workflow job names. Review the
+root `i247.yaml`, provider profiles and CI identity contract before starting the
+factory with `i247 start`. The target's own README is its initial context; no i247
+internal docs need to be copied into it. Configuration paths resolve relative to
+the config file, discovered upwards from the project root or a subdirectory.
+Without a root `i247.yaml`, project commands refuse and point to `i247 init`. Use `--config /path/to/i247.yaml`
+to select another installation, and `--project id` to assert its identity.
+`config check` without `--project` validates locally; with it, native metadata
+options are also checked online.
+
+Joining an existing factory: use your assigned role and follow briefing's `next:`.
+Briefing supplies guidance and grants no assignment. Static sections such as
+`--section next` are local; `--format json` and `--section all` retain full context
+and explicit live observations. Use `i247 help` for commands.
+
+Follow [from project X to a running factory](docs/onboarding.md) to review the
+configuration, install a verified runtime and launch the first coordinator.
+The [commented example](examples/factory.yaml) explains optional fields; the
+[independent installation example](examples/two-target.yaml) shows a separate config.
 
 Browse [this factory's issues](https://github.com/maddevsio/i247/issues), or run
 `i247 board --project i247` for a read-only overview.

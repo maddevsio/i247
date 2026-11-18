@@ -30,8 +30,8 @@ it('shows configured artifact language to every role in JSON and text, and route
         expect(text).toContain('taskCreation: Create tasks only with ');
         expect(context.taskCreation).toContain('--priority <configured-name>');
         expect(context.commands).toContainEqual(expect.objectContaining({ command: 'i247 task-new' }));
-        expect(context.taskTemplate).toBe('.github/ISSUE_TEMPLATE/task.md');
-        expect(text).toContain('taskTemplate: .github/ISSUE_TEMPLATE/task.md');
+        expect(context.taskTemplate).toBe('https://github.com/maddevsio/i247/blob/main/.github/ISSUE_TEMPLATE/task.md');
+        expect(text).toContain('taskTemplate: https://github.com/maddevsio/i247/blob/main/.github/ISSUE_TEMPLATE/task.md');
       } else {
         expect(context.taskCreation).toBeNull();
         expect(text).not.toContain('taskCreation:');

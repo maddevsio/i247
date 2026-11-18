@@ -1,6 +1,6 @@
 {
   "name": "handover",
-  "inputs": "--project id --role id --session thread [--text text] [--inventory]",
+  "inputs": "read|record --project id --role id --session thread [--text text] [--inventory]",
   "description": "Read latest role handovers; opt in to full inventory, or record a handover",
   "permission": null,
   "order": 28,
