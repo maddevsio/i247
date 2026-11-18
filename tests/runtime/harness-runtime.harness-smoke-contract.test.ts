@@ -39,7 +39,8 @@ it('passes generated smoke argv through the owning CLI parser and real capacity 
         files.writeFileSync(paths.join(source, 'commands.json'), JSON.stringify(catalog.commandCatalog));
       }
       if (command === 'node') {
-        const argv = args.slice(3);
+        expect(args[0]).toBe('dist/main.js');
+        const argv = args.slice(1);
         const name = argv.at(-1)!;
         visited.push(name);
         if (name === 'task-status' || name === 'pr-status' || name === 'board') {

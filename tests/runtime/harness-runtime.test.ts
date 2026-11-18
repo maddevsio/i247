@@ -111,6 +111,7 @@ function runtimeScenario(actualFs: typeof fs) {
       writeFileSync(join(args.at(-1)!, 'src/commands/commands.json'), JSON.stringify(['briefing', 'task-status', 'pr-status', 'capacity', ...(scenarioState.board ? ['board'] : [])].map(name => ({ name }))));
     }
     if (command === 'node') {
+      expect(args[0]).toBe('dist/main.js');
       expect(env.XDG_CACHE_HOME).toMatch(/release-.*\/\.smoke$/);
       expect(args).toContain('--format');
       expect(args).toContain('json');

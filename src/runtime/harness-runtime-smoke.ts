@@ -78,7 +78,7 @@ function observeSmokeRevision(entry: SmokeEntry, name: string, selectors: string
     log('board: not provided by this revision');
     return null;
   }
-  return run('node', ['--import', 'tsx', 'src/main.ts', '--config', entry.config, '--format', 'json', ...selectors, name], path, smokeEnv);
+  return run('node', ['dist/main.js', '--config', entry.config, '--format', 'json', ...selectors, name], path, smokeEnv);
 }
 
 function compareSmokeFacts(entry: SmokeEntry, name: string, baseline: Map<string, string>, observed: Map<string, string>) {
