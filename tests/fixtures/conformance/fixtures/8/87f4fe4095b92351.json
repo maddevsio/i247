@@ -60,7 +60,8 @@
           "task.create",
           "task.edit",
           "finding.write",
-          "task.triage"
+          "task.triage",
+          "capacity.reset"
         ]
       },
       "implementer": {

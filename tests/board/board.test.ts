@@ -1,3 +1,4 @@
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { deliveryWorkflowFixture } from '../fixtures/delivery-workflow-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { boardState, body, header, issue, native, owned, pull, receipt } from '../fixtures/board-fixture.js';
@@ -50,12 +51,14 @@ it('preserves unknown sources, dependencies, conflicts, stale evidence and publi
 });
 
 it('routes failed CI, draft delivery and absent owner facts conservatively', () => {
-  boardState.config.workflow = deliveryWorkflowFixture();
+  const declared = readTrackedConfig('examples/factory.yaml');
+  boardState.config.workflow = declared.workflow;
+  boardState.config.githubReadiness!.decisions = declared.githubReadiness!.decisions;
   boardState.issues = [issue(1, owned(1)), issue(2, owned(2, 1)), issue(3, owned(3, 3)), issue(4, null)];
   boardState.pulls = [pull(1), pull(2), pull(3, true), pull(4)];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
   let board = projectBoard(boardState.config, 'example');
-  expect(board.tasks[0].next.action).toContain('after CI'); expect(board.tasks[1].next.action).toContain('CI');
+  expect(board.tasks[0].next.action).toContain('Assigned owner records scoped evidence'); expect(board.tasks[1].next.action).toContain('CI');
   expect(board.tasks[3].next.actor).toBe('coordinator');
   vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
   board = projectBoard(boardState.config, 'example'); expect(board.tasks[2].next.action).toContain('draft');
@@ -140,7 +143,9 @@ it('shows merge-result strategy and directs only missing freshness CI to its ope
 });
 
 it('keeps retained head green available for decisions and leaves fresh CI to guarded delivery', () => {
-  boardState.config.workflow = deliveryWorkflowFixture();
+  const declared = readTrackedConfig('examples/factory.yaml');
+  boardState.config.workflow = declared.workflow;
+  boardState.config.githubReadiness!.decisions = declared.githubReadiness!.decisions;
   boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
   boardState.issues = [issue(1, owned(1, 1)), issue(2, owned(2, 3))];
   boardState.pulls = [1, 2].map(number => ({ ...pull(number), base: { sha: 'd'.repeat(40), ref: 'main' } }));

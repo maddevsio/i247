@@ -60,7 +60,8 @@
           "task.create",
           "task.edit",
           "finding.write",
-          "task.triage"
+          "task.triage",
+          "delivery.execute"
         ]
       },
       "implementer": {
@@ -221,6 +222,40 @@
     "id": "example",
     "state": {
       "directory": "$ROOT/managed"
+    },
+    "workflow": {
+      "initial": "delivery",
+      "stages": {
+        "delivery": {
+          "owner": {
+            "roles": [
+              "coordinator"
+            ]
+          },
+          "entry": [
+            "Evidence verified"
+          ],
+          "output": "Verified delivery",
+          "transitions": [
+            {
+              "to": "done",
+              "when": "Delivery verified"
+            }
+          ]
+        },
+        "done": {
+          "owner": {
+            "roles": [
+              "coordinator"
+            ]
+          },
+          "entry": [
+            "Delivery verified"
+          ],
+          "output": "Delivery recorded",
+          "terminal": true
+        }
+      }
     }
   },
   "managed/state.json": {
