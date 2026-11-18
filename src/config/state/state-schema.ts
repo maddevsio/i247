@@ -25,6 +25,7 @@ const binding = z.strictObject({ threadId: text, source: text, observedAt: z.iso
 export const scheduleObservationSchema = z.strictObject({
   installationId: z.uuid(), scheduleId: z.string().regex(/^[a-z][a-z0-9_-]*$/),
   backend: z.enum(['t3', 'i247']), schedulerId: z.string().trim().min(1).max(256),
+  processInstance: text.optional(),
   observedAt: z.iso.datetime(), source: text,
   availability: z.enum(['observed', 'unavailable']), enabled: z.boolean().nullable(), nextRunAt: z.iso.datetime().nullable(),
   ownerSession: text.nullable(), recipients: keyed(text).refine(value => Object.keys(value).length <= 128, 'Schedule recipient bound exceeded'),

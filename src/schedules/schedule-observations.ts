@@ -9,6 +9,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { completedOnce, scheduleInventory } from './schedule-inventory.js';
 import { scheduleHealth } from './schedule-health.js';
 import type { ScheduleDeclaration } from '../config/schedule-config.js';
+import { processInstance } from '../platform/process-instance.js';
 
 /** Register an observed task/process; this cannot create, enable, restart or cancel it. */
 export function bindScheduleObservation(config: FactoryConfig, actor: Actor, input: unknown, now = Date.now()) {
@@ -27,8 +28,8 @@ function verifyProcess(receipt: ScheduleObservation) {
   const pid = Number(receipt.schedulerId);
   if (!Number.isSafeInteger(pid) || pid <= 0) throw new VerbRefusal('i247 scheduler identity must be an actual positive process PID');
   if (receipt.availability === 'observed' && receipt.enabled) {
-    try { process.kill(pid, 0); }
-    catch { throw new VerbRefusal('Scheduler process is absent or unavailable; preserve its binding and register an unavailable/disabled observation'); }
+    const actual = processInstance(pid);
+    if (actual.state !== 'running' || actual.identity !== receipt.processInstance) throw new VerbRefusal('Scheduler process is absent, foreign or unavailable; preserve its binding and register an unavailable/disabled observation with actual process instance');
   }
 }
 
@@ -37,7 +38,7 @@ function saveObservation(config: FactoryConfig, receipt: ScheduleObservation) {
     if (!state || state.lifecycle !== 'initialized') throw new VerbRefusal('Initialize or restore installation state before binding a scheduler receipt');
     if (receipt.installationId !== state.installation.id) throw new VerbRefusal('Foreign installation scheduler receipt refused');
     if (receipt.backend === 'i247') verifyProcess(receipt);
-    const key = JSON.stringify([receipt.backend, receipt.scheduleId, receipt.schedulerId]);
+    const key = JSON.stringify([receipt.backend, receipt.scheduleId, receipt.schedulerId, ...(receipt.backend === 'i247' && receipt.processInstance ? [receipt.processInstance] : [])]);
     const previous = state.schedules?.[key];
     if (previous && Date.parse(previous.observedAt) > Date.parse(receipt.observedAt)) throw new VerbRefusal('Older scheduler observation refused; preserve the latest actual receipt');
     if (previous && isDeepStrictEqual(previous, receipt)) return { changed: false, receipt: previous };
@@ -64,11 +65,11 @@ export function scheduleStatus(config: FactoryConfig, now = Date.now()) {
 }
 
 
-/** A PID probe can invalidate a running claim, but never refresh its cadence/consumption timestamp. */
+/** Instance observation invalidates PID reuse; it never refreshes cadence/consumption timestamps. */
 function observeProcess(receipt: ScheduleObservation): ScheduleObservation {
   if (receipt.backend !== 'i247' || receipt.enabled !== true) return receipt;
-  try { process.kill(Number(receipt.schedulerId), 0); return receipt; }
-  catch { return { ...receipt, availability: 'unavailable', enabled: null }; }
+  const actual = processInstance(Number(receipt.schedulerId));
+  return actual.state === 'running' && actual.identity === receipt.processInstance ? receipt : { ...receipt, availability: 'unavailable', enabled: null };
 }
 
 /** STOP permits only an explicitly bound, current-process obligation; desired one-shots grant no exception. */
@@ -76,7 +77,9 @@ export function pendingScheduleObligation(config: FactoryConfig, core: CoreState
   if (!core || core.lifecycle !== 'initialized' || core.recovery.hold) return;
   const row = scheduleStatus(config, now).schedules.find(row => row.id === id);
   if (!row?.mandatory || row.desired.timing.kind !== 'once') return;
-  const receipt = row.observations.find(value => value.schedulerId === String(process.pid) && value.backend === 'i247');
+  const instance = processInstance(process.pid);
+  const receipt = row.observations.find(value => value.schedulerId === String(process.pid) && value.backend === 'i247'
+    && instance.state === 'running' && value.processInstance === instance.identity);
   if (!receipt || receipt.completedAt || receipt.enabled !== true || receipt.acceptedRevision !== desiredRevision(config)) return;
   if (!isDeepStrictEqual(receipt.timing, row.desired.timing) || !isDeepStrictEqual(receipt.contents, row.desired.contents)) return;
   // Overdue obligations still need discharge; other unknown/drifting facts never grant STOP authority.
@@ -95,12 +98,15 @@ export function runnerScheduleCompleted(core: CoreState | undefined, id: string,
 /** Called by the actual foreground runner after its pass, never inferred from a desired declaration. */
 export function recordRunnerObservation(config: FactoryConfig, id: string, settings: Extract<ScheduleDeclaration, { backend: 'i247' }>,
   execution: { now: number; enabled: boolean; nextRunAt: string | null; lastAttempt?: ScheduleObservation['lastAttempt']; completedAt?: string }) {
+  const actual = processInstance(process.pid);
+  if (actual.state !== 'running') throw new VerbRefusal('Current scheduler instance unavailable; no running receipt inferred');
   return coreStore(config).update((state, save) => {
     if (!state || state.lifecycle !== 'initialized') return;
-    const key = JSON.stringify(['i247', id, String(process.pid)]), previous = state.schedules?.[key];
+    const key = JSON.stringify(['i247', id, String(process.pid), actual.identity]), previous = state.schedules?.[key];
     const sameTiming = previous && isDeepStrictEqual(previous.timing, settings.timing);
     const receipt: ScheduleObservation = {
       installationId: state.installation.id, scheduleId: id, backend: 'i247', schedulerId: String(process.pid),
+      processInstance: actual.identity,
       observedAt: new Date(execution.now).toISOString(), source: 'Actual foreground i247 schedule pass', availability: 'observed',
       enabled: execution.enabled, nextRunAt: execution.nextRunAt, ownerSession: resolveBinding(config, settings.owner).threadId ?? null,
       recipients: Object.fromEntries(settings.audience.flatMap(role => {

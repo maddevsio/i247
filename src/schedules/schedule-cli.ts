@@ -40,7 +40,10 @@ export async function runScheduleCli({ values, positionals, output }: CliContext
     return;
   }
   const report = (result: Awaited<ReturnType<typeof runSchedules>>) => output(result, () => result.messages.map(row => `${row.status} · ${row.role} · ${row.threadId}\n${row.message}\n`).join(''));
-  if (positionals[1] === 'loop') await loopSchedules(config, values.project, report, values['tick-seconds'] === undefined ? undefined : Number(values['tick-seconds']), values['dry-run'] === true);
+  if (positionals[1] === 'loop') {
+    const reused = await loopSchedules(config, values.project, report, values['tick-seconds'] === undefined ? undefined : Number(values['tick-seconds']), values['dry-run'] === true);
+    if (reused) output(reused, () => `Reusing verified i247 scheduler PID ${reused.pid}; no second loop started\n`);
+  }
   else {
     if (values['tick-seconds'] !== undefined) throw new VerbRefusal('--tick-seconds requires schedule loop');
     report(await runSchedules(config, values.project, values['dry-run'] === true));

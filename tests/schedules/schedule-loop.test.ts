@@ -18,7 +18,7 @@ it('runs immediately and on the default tick, retaining exclusion until SIGINT w
   try {
     await vi.advanceTimersByTimeAsync(0);
     expect(report).toHaveBeenCalledTimes(1);
-    await expect(loopSchedules(config, 'example', report)).rejects.toThrow('Schedule overlap');
+    await expect(loopSchedules(config, 'example', report)).resolves.toEqual({ status: 'reused', pid: process.pid });
     await expect(runSchedules(config, 'example')).rejects.toThrow('Schedule overlap');
     await vi.advanceTimersByTimeAsync(59999);
     expect(report).toHaveBeenCalledTimes(1);
@@ -123,4 +123,14 @@ it('backs off after an overdue exception and keeps running until a signal', asyn
     await running;
     expect(report).toHaveBeenCalledOnce();
   } finally { process.emit('SIGINT'); await running; directory.remove(); }
+});
+
+it('refuses a foreign project or absent scheduling before acquiring a loop', async () => {
+  const { config, directory } = scheduleFixture();
+  try {
+    await expect(loopSchedules(config, 'foreign', vi.fn())).rejects.toThrow('configured project');
+    delete config.scheduling;
+    await expect(loopSchedules(config, 'example', vi.fn())).rejects.toThrow('scheduling');
+    expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(false);
+  } finally { directory.remove(); }
 });

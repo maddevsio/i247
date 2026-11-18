@@ -3,10 +3,14 @@ import { registerGuard } from '../state/state-guards.js';
 import { acceptConfiguration } from '../config/state/config-adoption.js';
 import type { FactoryConfig } from '../config/config.js';
 import { scheduleRunner } from './schedule-run.js';
+import { schedulerOwnership } from './schedule-ownership.js';
 
 /** Signals finish the active pass, wake an idle loop, and release its single lock. */
 export async function loopSchedules(config: FactoryConfig, project: string, report: (result: Awaited<ReturnType<ReturnType<typeof scheduleRunner>['pass']>>) => void, tickSeconds = 60, dryRun = false) {
-  const runner = scheduleRunner(config, project, dryRun);
+  if (config.id !== project || !config.scheduling) throw new Error('Schedule loop requires the configured project and scheduling');
+  const ownership = schedulerOwnership(config, true, dryRun);
+  if (ownership.kind === 'reused') return { status: 'reused' as const, pid: ownership.pid };
+  const runner = scheduleRunner(config, project, dryRun, {}, ownership);
   let stopped = false;
   let wake: (() => void) | undefined;
   const stop = () => { stopped = true; wake?.(); };

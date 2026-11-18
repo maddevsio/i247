@@ -74,7 +74,9 @@ function observeThread(raw: string | undefined, thread: string) {
 
 function schedulerStep(project: Project, selector: string): StartupStep {
   const status = scheduleStatus(project);
+  const reconnect = status.schedules.some(row => row.desired.backend === 'i247' && row.expected === 'enabled'
+    && ['missing', 'unavailable'].includes(row.status));
   return step(status.healthy ? 'done' : 'schedules',
     `${renderScheduleHealth(status)}. A declaration is not an installed timer. Read actual receipts and per-backend plans; reconcile existing owners without creating a second loop or inferring perpetual liveness.`,
-    status.healthy ? 'done' : `i247 schedule status ${selector}`);
+    status.healthy ? 'done' : `i247 schedule ${reconnect ? 'loop' : 'status'} ${selector}`);
 }

@@ -42,11 +42,15 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
     for (const tick of ['0', '-1', '0.5', '1000000']) {
       expect(() => runCli(['schedule', 'loop', '--config', path, '--project', 'example', '--tick-seconds', tick], vi.fn())).toThrow();
     }
-    const loop = vi.spyOn(await import('../../src/schedules/schedule-loop.js'), 'loopSchedules').mockResolvedValue();
+    const loop = vi.spyOn(await import('../../src/schedules/schedule-loop.js'), 'loopSchedules').mockResolvedValue(undefined);
     await runCli(['schedule', 'loop', '--config', path, '--project', 'example'], vi.fn());
     expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), undefined, false);
     await runCli(['schedule', 'loop', '--config', path, '--project', 'example', '--tick-seconds', '2', '--dry-run'], vi.fn());
     expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), 2, true);
+    loop.mockResolvedValue({ status: 'reused', pid: 112233 });
+    const reused = vi.fn();
+    await runCli(['schedule', 'loop', '--config', path, '--project', 'example'], reused);
+    expect(reused).toHaveBeenCalledWith('Reusing verified i247 scheduler PID 112233; no second loop started\n');
 
     for (const args of [['schedule'], ['schedule', 'bad', '--config', path, '--project', 'example'], ['schedule', 'run', '--config', path]]) {
       await expect(runScheduleCli(cliInput(args, vi.fn()))).rejects.toThrow('requires config and project');
