@@ -1,17 +1,16 @@
-import { resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
+import { stringify } from 'yaml';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { showBriefing } from '../../src/cli/cli-read.js';
-import * as configFile from '../../src/config/config-file.js';
+import { loadConfig } from '../../src/config/config-file.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as observation from '../../src/sensors/sensor-process.js';
-import { configuration } from '../fixtures/config-fixture.js';
+import { operationalScenario } from '../fixtures/operational-config-fixture.js';
 
 it('bounds an explicitly selected briefing sensor and names the next available read', async () => {
-  const config = configuration();
-  const path = resolve('configured file.yaml');
-  const load = vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
+  const { config, file: path, store } = operationalScenario();
   const read = vi.spyOn(observation, 'sensorProcess');
   const write = vi.fn();
   const briefing = () => showBriefing(cliInput(['briefing', '--config', path, '--project', 'example',
@@ -20,6 +19,7 @@ it('bounds an explicitly selected briefing sensor and names the next available r
   const sensor = sensorConfigSchema.parse({ command: ['controlled-reading'], timeoutMs: 9000,
     thresholds: [{ path: 'load', above: 1 }], briefing: { timeoutMs: 100 } });
   config.sensors = { reading: sensor };
+  writeFileSync(path, stringify(config));
   try {
     read.mockRejectedValue(Object.assign(new Error('internal diagnostics'), { killed: true }));
     await briefing();
@@ -32,8 +32,13 @@ it('bounds an explicitly selected briefing sensor and names the next available r
       digest: { backend: 'i247', owner: 'coordinator', audience: ['implementer'], timing: { kind: 'interval', intervalSeconds: 60 },
         contents: { kind: 'sensors', condition: 'changed', sensors: ['reading'] } },
     } });
+    writeFileSync(path, stringify(config));
+    writeFileSync(store, 'sensors.reading.briefing.timeoutMs: 75\n');
     await briefing();
-    expect(alerts()[0].next).toBe('Configured destination for digest is implementer (observed-thread).');
+    expect(read.mock.calls.at(-1)![0].sensors?.reading.timeoutMs).toBe(75);
+    expect(loadConfig(path).sensors?.reading.timeoutMs).toBe(9000);
+    expect(alerts()[0]).toMatchObject({ reason: 'Observation exceeded its 75 ms deadline',
+      next: 'Configured destination for digest is implementer (observed-thread).' });
 
     read.mockResolvedValue({ load: 2 });
     await briefing();
@@ -41,5 +46,5 @@ it('bounds an explicitly selected briefing sensor and names the next available r
     read.mockResolvedValue({ load: 1 });
     await briefing();
     expect(alerts()).toEqual([]);
-  } finally { load.mockRestore(); read.mockRestore(); }
+  } finally { read.mockRestore(); }
 });
