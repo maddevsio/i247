@@ -81,14 +81,15 @@ function prepareRemedies(config: FactoryConfig, snapshot: CapacitySnapshot, buck
   return limitResetPlans(buckets);
 }
 
-/** Project policy from one observed snapshot for human display; no probe, state write or admission effect. */
-export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnapshot): ThrottleStatus | undefined {
+/** Project policy from one observed snapshot for scheduled display; no probe, state write or admission effect. */
+export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnapshot): (ThrottleStatus & { buckets: string[] }) | undefined {
 
   const project = config;
   const policy = project?.capacity.throttle;
   if (!policy) return undefined;
   const now = Date.now();
-  return evaluateThrottle(throttleBuckets(policy, snapshot, project.policy.capacityFreshMs, now, now), [], now);
+  const buckets = throttleBuckets(policy, snapshot, project.policy.capacityFreshMs, now, now);
+  return { ...evaluateThrottle(buckets, [], now), buckets: buckets.map(bucket => bucket.key) };
 }
 
 export function requireThrottle(config: FactoryConfig, projectId: string): ThrottleStatus | undefined {

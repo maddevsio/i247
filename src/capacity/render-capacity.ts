@@ -35,7 +35,7 @@ function duration(minutes: number | null, ru = false) {
   return minutes % 60 === 0 ? `${minutes / 60}h` : `${minutes}m`;
 }
 
-function resetTime(value: string | null, display: Display) {
+export function resetTime(value: string | null, display: Display) {
   if (value === null) return unknown(display);
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: display.timezone,
     day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'shortOffset',

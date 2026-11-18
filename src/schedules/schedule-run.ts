@@ -4,6 +4,7 @@ import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
 import { eligibleWorkerRoles } from '../sensors/thread-observation/current-roster.js';
 import { activeWorkerCount } from '../notifications/worker-digest.js';
 import { compactDigest } from '../notifications/compact-digest.js';
+import { hasQuotaBreach } from '../notifications/quota-advice.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { projectedThrottle } from '../throttle/throttle-runtime.js';
 import { scheduleThread, scheduleDriver } from './schedule-routing.js';
@@ -50,7 +51,8 @@ function scheduledAdvice(config: FactoryConfig, report: Report, cycle: Cycle, pr
 
 function digestIntent(report: Report, previous: ScheduleState[string] | undefined, condition: string, comparison: ReturnType<typeof scheduleComparison>, freshAdvice: boolean) {
   const advice = Boolean(report.teamAdvice?.advice.length);
-  const active = report.sensors.some(sensor => sensor.actNow) || advice || Boolean(comparison.stalled);
+  const active = report.sensors.some(sensor => sensor.actNow || sensor.id === 'capacity' && sensor.status === 'observed'
+    && hasQuotaBreach(sensor.data as CapacitySnapshot, report.project)) || advice || Boolean(comparison.stalled);
   const changed = condition === 'threshold'
     ? active && (!previous?.active || Boolean(comparison.stalled && comparison.stalled !== previous.stalled))
     : comparison.data !== previous?.data;
@@ -75,12 +77,12 @@ function observedWorkers(config: FactoryConfig, report: Report) {
   return activeWorkerCount(config, sensor?.data, Date.parse(report.observedAt));
 }
 
-function audienceDigest(config: FactoryConfig, role: string, report: Report, delivered: Report, detailed: boolean) {
+function audienceDigest(config: FactoryConfig, role: string, report: Report, detailed: boolean) {
   const language = config.roles[role]?.language ?? config.language;
   const timezone = Object.values(config.notifications?.channels ?? {}).find(channel => channel.timezone)?.timezone;
-  const actors = Object.entries(config.roles).filter(([, settings]) => settings.permissions.includes('task.assign')).map(([id, settings]) => settings.alias ?? id);
-  const text = compactDigest(detailed ? delivered : report, detailed, language, detailed ? timezone : undefined,
-    { recipient: config.roles[role]?.alias ?? role, assignmentActors: actors });
+  const thresholds = Object.fromEntries(report.sensors.map(sensor => [sensor.id, config.sensors?.[sensor.id]?.thresholds ?? []]));
+  const context = role === 'owner' ? undefined : { thresholds };
+  const text = compactDigest(report, detailed, language, detailed || context ? timezone : undefined, context);
   const noBoard = detailed && report.sensors.some(sensor => sensor.id === 'capacity') && !report.sensors.some(sensor => sensor.id === 'board');
   return noBoard ? `${text}\n\n${language.startsWith('ru') ? 'Задачи: новых данных нет.' : 'Board: No new data.'}` : text;
 }
@@ -93,12 +95,11 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const previous = state[key];
   if (!scheduleDue(settings, previous, now, context.sendOwnerNow)) return;
   const capacityDetail = config.roles[role]?.permissions.includes('supervision.read') === true;
-  const evaluation = await sense(config, project, undefined, role, cycle);
+  const evaluation = withCapacityPolicy(config, project, await sense(config, project, undefined, role, cycle));
   const scheduled = scheduledAdvice(config, evaluation, cycle, previous, role);
   const report = scheduled.report;
   if (!dryRun) retainThreadObservations(config, report);
-  const deliveryReport = withCapacityPolicy(config, project, report);
-  const data = audienceDigest(config, role, report, deliveryReport, capacityDetail);
+  const data = audienceDigest(config, role, report, capacityDetail);
   const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs);
   const workersConfigured = role === 'owner' && config.sensors?.['thread-observation']?.enabled
     && settings.contents.sensors.includes('thread-observation') && eligibleWorkerRoles(config).length > 0;
@@ -113,7 +114,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const message = { role, threadId, capacityDetail, activeWorkers, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
   await deliverDigest(scheduleDriver(config, role, active, driver),
-    { ...message, digest: deliveryReport }, previous);
+    { ...message, digest: report }, previous);
   state[key].failed = false;
   store.save(state);
   return { ...message, status: 'sent' as const };

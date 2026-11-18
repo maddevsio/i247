@@ -60,9 +60,9 @@ it('prepares due acquisitions once and delivers explicitly selected stalled/quot
     await pass(now);
     expect(new Set(calls).size).toBe(6); expect(calls).toHaveLength(6);
     const quota = sent.find(message => message.role === 'supervisor' && message.message.includes(' · quotas\n'))!;
-    expect(quota.message).toContain('адресат: crd');
+    expect(quota.message).not.toMatch(/адресат:|перепроверить/);
     expect(quota.message).toContain('load5=16 > 15');
-    expect(quota.message).toContain('следующий проверяемый результат #7');
+    expect(quota.message).toContain('#7');
     expect(quota.message).not.toContain('работа заблокирована');
     expect(quota.digest!.sensors.map(sensor => sensor.id)).toContain('board');
     const owner = sent.find(message => message.role === 'owner')!;
@@ -136,7 +136,7 @@ it('keeps independent declarations quiet or sending from their own inputs and re
     quota.products[0].quota.ordinary_usage_allowed = false;
     await pass(1800);
     expect(board).toHaveBeenCalledTimes(2);
-    const limited = expectSupEvent(sup(), 2, 'ordinary quota is limited', '#7');
+    const limited = expectSupEvent(sup(), 2, 'source disallows ordinary usage', '#7');
     expect(limited.digest!.sensors.map(sensor => sensor.id)).not.toContain('board');
     boardState.issues = [issue(8, owned(8))];
     await pass(1802); await pass(2703);

@@ -4,8 +4,9 @@ import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
-import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { mockSharedSensorWorker, scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
+import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 
 it('projects selected credits continuation into SUP detail while retaining CRD and owner contracts', async () => {
@@ -36,7 +37,7 @@ it('projects selected credits continuation into SUP detail while retaining CRD a
     expect(sent[0].message).toContain('Банк RESET: 2');
     expect(sent[0].message).toContain('Ресурсы · example · Europe/Moscow');
     for (const message of sent.slice(1)) {
-      expect(message.message).toContain('codex: unavailable');
+      expect(message.message).toContain('codex: credits continuation');
       expect(message.message).not.toContain('credits 101');
       expect(message.capacityDetail).toBe(false);
     }
@@ -48,5 +49,39 @@ it('projects selected credits continuation into SUP detail while retaining CRD a
     await runSchedules(config, 'example', false, { driver: { send: message => { sent.push(message); } }, now: () => 10000 });
     expect(sent).toHaveLength(6);
     expect((sent[3].digest!.sensors[0].data as CapacitySnapshot & { throttling?: unknown }).throttling).toBeUndefined();
+  } finally { vi.restoreAllMocks(); directory.remove(); }
+});
+
+it('delivers a new quota decision to both configured roles when a nonzero threshold changes', async () => {
+  const { config, directory } = scheduleFixture('changed');
+  mockSharedSensorWorker();
+  const snapshot = throttleSnapshot(21);
+  const window = snapshot.products[0].quota.pools[0].windows[0];
+  config.capacity.throttle = throttlePolicy();
+  config.sensors = { capacity: sensorConfigSchema.parse({}) };
+  config.scheduling!.schedules.quota = scheduleDeclarationSchema.parse({
+    backend: 'i247', owner: 'coordinator', audience: ['supervisor', 'coordinator'],
+    timing: { kind: 'interval', intervalSeconds: 10 },
+    contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' },
+  });
+  const send = vi.fn<(message: DigestMessage) => void>();
+  const pass = (offset: number) => runSchedules(config, 'example', false, { driver: { send }, now: () => throttleNow + offset });
+  vi.spyOn(Date, 'now').mockReturnValue(throttleNow);
+  vi.spyOn(builtinSensors.capacity, 'read').mockResolvedValue(snapshot);
+  try {
+    const steps = [
+      { at: 0, remaining: 21, expected: ['Действие не требуется.', 'No action required.'] },
+      { at: 10000, remaining: 19, expected: ['соблюдай лимит для Codex', 'observe the Codex cap'] },
+      { at: 20000, remaining: 18, expected: [] },
+      { at: 30000, remaining: 0, expected: ['приостанови новые назначения', 'pause new Codex assignments until'] },
+    ];
+    for (const { at, remaining, expected } of steps) {
+      const before = send.mock.calls.length;
+      window.remaining_percent = remaining;
+      await pass(at);
+      const messages = send.mock.calls.slice(before).map(([message]) => message.message);
+      expect(messages).toHaveLength(expected.length);
+      expect(messages).toEqual(expected.map(text => expect.stringContaining(text)));
+    }
   } finally { vi.restoreAllMocks(); directory.remove(); }
 });

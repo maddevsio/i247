@@ -17,10 +17,10 @@ it('shows verified list counts including a partial page and does not infer queue
   expect(rendered('ru')).toContain('IMP #778 · работает · контекст 80% · очередь 0');
   const queuedItem = { queuedRunId: 'queued', text: 'Controlled queued message', truncated: true };
   input.queue!.pages = [{ items: [queuedItem, queuedItem], nextCursor: 2 }];
-  expect(rendered('ru')).toContain('очередь не менее 1 · проверить, меняет ли очередь текущую работу');
-  expect(rendered('en')).toContain('queue at least 1 · check whether queued messages change the current work');
+  expect(rendered('ru')).toContain('очередь не менее 1 · превышен порог 0');
+  expect(rendered('en')).toContain('queue at least 1 · threshold 0 crossed');
   input.queue!.pages.push({ items: [{ queuedRunId: 'next' }], nextCursor: null });
-  expect(rendered('en')).toContain('IMP #778 · running · context 80% · queue 2 · check whether queued messages change the current work');
+  expect(rendered('en')).toContain('IMP #778 · running · context 80% · queue 2 · threshold 0 crossed');
   input.runtime!.thread.activeRunId = null;
   input.runtime!.thread.pendingBackgroundTasks = [{ taskId: 'background', kind: 'worker' }];
   input.queue = null;

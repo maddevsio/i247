@@ -1,6 +1,7 @@
 import { threadObservationComparison } from '../sensors/thread-observation/comparison.js';
 import type { sense } from '../sensors/sense.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import type { ThrottleStatus } from '../config/throttle-schema.js';
 import { capacityBrief, capacityProductBrief } from '../sensors/capacity-brief.js';
 import { renderSense } from '../sensors/sense-render.js';
 import type { ScheduleState } from './schedule-store.js';
@@ -22,6 +23,16 @@ function hostComparison(raw: unknown) {
   const data = raw as { cpus?: number; load5?: number | null; cpuPercent?: number | null; disk?: { availablePercent: number | null } } | null;
   return { cpus: data?.cpus, loadKnown: typeof data?.load5 === 'number', cpuKnown: typeof data?.cpuPercent === 'number',
     diskKnown: typeof data?.disk?.availablePercent === 'number' };
+}
+
+function capacityPolicyComparison(capacity: CapacitySnapshot & { throttling?: Record<string, ThrottleStatus | undefined> }, project: string) {
+  const policy = capacity.throttling?.[project];
+  if (!policy) return '';
+  return JSON.stringify({
+    unknown: policy.unknown,
+    reasons: policy.reasons?.map(({ key, strategy, selectedRemedy, cap, reset, freshness, visibilityOnly }) =>
+      [key, strategy, selectedRemedy, cap, reset?.slice(0, 16), freshness, visibilityOnly]),
+  });
 }
 
 /** Comparison memory never substitutes a known value into the delivered observation. */
@@ -55,7 +66,7 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
     });
     // Keep throttle changes; request-by-request GitHub quota counts are message-only.
     const rest = capacityBrief({ ...capacity, products: [], github: null, githubGraphql: null });
-    return `${products.join(' · ')} · ${rest} · act-now=${sensor.actNow}\n`;
+    return `${products.join(' · ')} · ${rest} · act-now=${sensor.actNow}\n${capacityPolicyComparison(capacity, report.project)}`;
   }).join('');
   // Evaluated facts only: acquisition timestamps must not cause unchanged advice to resend.
   const advice = teamAdvice ? JSON.stringify(teamAdvice) : '';

@@ -1,130 +1,100 @@
 import type { DigestMessage } from '../schedules/schedule-driver.js';
-import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
-import type { ThrottleStatus } from '../config/throttle-schema.js';
-import { capacityProductStatus } from './capacity-digest.js';
-import { capacityWindowLine } from '../capacity/render-capacity.js';
-import { boardStalledRows } from '../sensors/board-summary.js';
-import { renderScheduleHealth } from '../schedules/schedule-health.js';
+import { quotaAdvice } from './quota-advice.js';
+import type { threadObservationSensor } from '../sensors/thread-observation/sensor.js';
 
 type Report = NonNullable<DigestMessage['digest']>;
 type Sensor = Report['sensors'][number];
-export type SupervisionContext = { recipient: string; assignmentActors: string[] };
-type Display = { language: string; timezone: string; recipient: string; coordinator: string };
-type Capacity = CapacitySnapshot & { throttling?: Record<string, ThrottleStatus | undefined> };
+type Threshold = { path: string; above: number };
+export type SupervisionContext = {
+  thresholds: Readonly<Record<string, readonly Threshold[]>>;
+};
 
-function decision(action: string, reason: string, proof: string, display: Display) {
-  return display.language.startsWith('ru')
-    ? `${display.recipient}: ${action}\nПричина: ${reason}.\nДоказательство: ${proof}`
-    : `${display.recipient}: ${action}\nReason: ${reason}.\nProof: ${proof}`;
+function words(ru: boolean) {
+  return ru ? {
+    decide: 'Решай сам по доступным данным.', normal: 'Действие не требуется.',
+    scheduler: 'Состояние планировщика не измерено.', missing: 'не измерено', noObservations: 'Наблюдения отсутствуют.',
+    queue: 'Треды · очередь не измерена.', incompleteQueue: 'Треды · полный размер очереди не измерен.',
+  } : {
+    decide: 'Decide using the available evidence.', normal: 'No action required.',
+    scheduler: 'Scheduler state unmeasured.', missing: 'unmeasured', noObservations: 'No observations.',
+    queue: 'Threads · queue unmeasured.', incompleteQueue: 'Threads · full queue size unmeasured.',
+  };
 }
 
-function unverifiedQuota(product: Capacity['products'][number], data: Capacity, display: Display) {
-  const ru = display.language.startsWith('ru'), quota = product.quota;
-  return decision(ru ? `перед выбором ${product.product} перепроверить наблюдение квоты; адресат: ${display.coordinator}.`
-    : `verify the ${product.product} quota observation with ${display.coordinator} before selecting it.`,
-  ru ? 'текущая квота не подтверждена; влияние на работу неизвестно' : 'current quota is unverified; work impact is unknown',
-  `${product.product}: status=${quota.status}; freshness=${quota.freshness}; snapshot=${data.freshness}${quota.reason ? `; ${quota.reason}` : ''}`, display);
+function measurement(data: unknown, path: string) {
+  let value = data;
+  for (const segment of path.split('.')) {
+    if (value === null || typeof value !== 'object' || !Object.hasOwn(value, segment)) return undefined;
+    value = (value as Record<string, unknown>)[segment];
+  }
+  return value;
 }
 
-function quotaDecisions(sensor: Sensor, project: string, display: Display) {
-  const data = sensor.data as Capacity;
-  const policy = data.throttling?.[project], ru = display.language.startsWith('ru');
-  return data.products.flatMap(product => {
-    const status = capacityProductStatus(data, product, policy?.mode === 'stop' ? undefined : policy);
-    if (status === 'unverified') return [unverifiedQuota(product, data, display)];
-    if (status !== 'unavailable' && status !== 'credits continuation') return [];
-    const window = product.quota.pools.flatMap(pool => pool.windows).find(window => window.state === 'exhausted' || window.remaining_percent === 0);
-    const proof = `${product.product}: ${window ? capacityWindowLine(window, display) : ru ? 'обычная работа запрещена источником' : 'source disallows ordinary usage'}`;
-    return status === 'credits continuation'
-      ? [decision(ru ? 'ручное вмешательство по этой квоте не требуется.' : 'no manual quota intervention required.',
-        ru ? 'продолжение за кредиты явно разрешено свежей политикой' : 'fresh policy explicitly permits credit continuation', proof, display)]
-      : [decision(ru ? `проверить применимость ограничения ${product.product} к ближайшему назначению; адресат: ${display.coordinator}.`
-        : `check with ${display.coordinator} whether the ${product.product} restriction affects the next assignment.`,
-      ru ? 'обычная квота ограничена; влияние на назначения не установлено' : 'ordinary quota is limited; assignment impact is unverified', proof, display)];
-  });
-}
-
-function hostDecision(sensor: Sensor, display: Display) {
-  if (sensor.actNow !== true || !sensor.thresholds.length) return [];
-  const ru = display.language.startsWith('ru');
-  return [decision(ru ? `запросить точечную проверку нагрузки хоста; адресат: ${display.coordinator}.` : `ask ${display.coordinator} for a bounded host-load check.`,
-    ru ? 'превышен настроенный порог; влияние на работу требует проверки' : 'configured threshold crossed; work impact needs verification',
-    sensor.thresholds.map(row => `${row.path}=${row.value} > ${row.above}`).join('; '), display)];
-}
-
-function stalledDecision(sensor: Sensor, display: Display) {
-  const rows = boardStalledRows(sensor.data as Parameters<typeof boardStalledRows>[0]).filter(row => row.stalled!.line);
-  if (!rows.length) return [];
-  const ru = display.language.startsWith('ru'), issues = rows.map(row => `#${row.issue}`).join(', ');
-  return [decision(ru ? `проверить текущий шаг и следующий проверяемый результат ${issues}; адресат: ${display.coordinator}.`
-    : `check the current step and next verifiable result for ${issues} with ${display.coordinator}.`,
-  ru ? 'активен существующий stalled-сигнал; сама задержка не доказывает блокировку работы' : 'existing stalled signal is active; delay alone does not prove blocked work',
-  rows.map(row => `#${row.issue}: ${row.stalled!.line}`).join('\n'), display)];
-}
-
-function scheduleDecision(sensor: Sensor, display: Display) {
-  const health = sensor.data as Parameters<typeof renderScheduleHealth>[0];
-  if (sensor.actNow !== true) return [];
-  const ru = display.language.startsWith('ru');
-  return [decision(ru ? `сверить существующие подтверждения планировщика до вмешательства; адресат: ${display.coordinator}.`
-    : `check existing scheduler receipts with ${display.coordinator} before intervention.`,
-  ru ? 'существующий сигнал состояния расписаний требует проверки; новый цикл не запрашивается'
-    : 'existing schedule-health signal needs verification; no new loop requested', renderScheduleHealth(health, true), display)];
-}
-
-function sensorDecisions(sensor: Sensor, report: Report, display: Display) {
-  if (sensor.status !== 'observed') return [];
-  if (sensor.id === 'capacity') return quotaDecisions(sensor, report.project, display);
-  if (sensor.id === 'host-load') return hostDecision(sensor, display);
-  if (sensor.id === 'board') return stalledDecision(sensor, display);
-  if (sensor.id === 'schedule-health') return scheduleDecision(sensor, display);
+function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: boolean) {
+  const text = words(ru);
+  const crossed = sensor.thresholds.map(row => `${row.path}=${row.value} > ${row.above}`);
+  if (crossed.length) return [`${sensor.id} · ${crossed.join(', ')}.`];
+  const readings = configured.map(({ path }) => ({ path, value: measurement(sensor.data, path) }));
+  const missing = readings.filter(({ path, value }) => typeof value !== 'number' || !Number.isFinite(value)
+    || path.endsWith('.visibleQueuedCount') && measurement(sensor.data, path.replace(/visibleQueuedCount$/, 'complete')) !== true)
+    .map(row => row.path);
+  if (missing.length) return [`${sensor.id} · ${missing.join(', ')}: ${text.missing}. ${text.decide}`];
+  if (readings.length) return [`${sensor.id} · ${readings.map(row => `${row.path}=${row.value}`).join(', ')}. ${text.normal}`];
   return [];
 }
 
-function missingObservation(sensor: Sensor) {
-  if (sensor.status !== 'observed') return true;
-  const data = sensor.data as { status?: string; freshness?: string; available?: boolean; load5?: number | null };
-  return (sensor.id === 'host-load' && data.load5 === null) || ['unknown', 'unavailable', 'partial'].includes(data.status ?? '')
-    || ['unknown', 'stale'].includes(data.freshness ?? '') || data.available === false;
+function threadGap(sensor: Sensor, ru: boolean) {
+  const text = words(ru);
+  const data = sensor.data as ReturnType<typeof threadObservationSensor> | null;
+  const queues = (Array.isArray(data?.subjects) ? data.subjects : []).map(subject => subject.observation?.queue);
+  if (!queues.length || queues.some(queue => queue?.visibleQueuedCount == null)) return [`${text.queue} ${text.decide}`];
+  if (queues.some(queue => !queue!.complete)) return [`${text.incompleteQueue} ${text.decide}`];
+  return [];
 }
 
-function observationProof(sensor: Sensor) {
-  const data = sensor.data as { status?: string; freshness?: string; available?: boolean; reason?: string; load5?: number | null; cpuPercent?: number | null } | null;
-  const facts = { status: sensor.status, source: data?.status, freshness: data?.freshness,
-    reason: 'reason' in sensor ? sensor.reason.replace(/\s+/g, ' ').trim().slice(0, 160) : data?.reason,
-    available: data?.available, 'act-now': sensor.actNow,
-    ...(sensor.id === 'host-load' ? { load5: data?.load5, cpuPercent: data?.cpuPercent } : {}) };
-  return `${sensor.id}: ${Object.entries(facts).filter(([, value]) => value !== undefined)
-    .map(([key, value]) => `${key}=${value ?? 'unknown'}`).join('; ')}`;
+function capacityAdvice(sensor: Sensor, project: string, display: { language: string; timezone: string; ru: boolean }) {
+  const data = sensor.data as Parameters<typeof quotaAdvice>[0];
+  const lines = quotaAdvice(data, project, display);
+  if (!lines.length && !data.products.length) {
+    const { ru } = display, text = words(ru);
+    lines.push(`${ru ? 'Квоты' : 'Quotas'} · ${text.missing}${data.reason ? `: ${data.reason}` : ''}. ${text.decide}`);
+  }
+  return lines;
 }
 
-function evidenceCheck(proof: string, display: Display) {
-  const ru = display.language.startsWith('ru');
-  return decision(ru ? `перед решением перепроверить наблюдения; адресат: ${display.coordinator}.`
-    : `verify the observations with ${display.coordinator} before deciding.`,
-  ru ? 'влияние на работу не подтверждено' : 'work impact is unverified', proof, display);
+function sensorAdvice(sensor: Sensor, report: Report, display: { language: string; timezone: string; ru: boolean }, configured: readonly Threshold[]) {
+  const { ru } = display;
+  const text = words(ru);
+  const thresholds = thresholdLines(sensor, configured, ru);
+  if (sensor.id === 'thread-observation') {
+    return thresholds.length ? thresholds : threadGap(sensor, ru);
+  }
+  if ('reason' in sensor) {
+    if (sensor.id !== 'capacity' && !configured.length) return [];
+    const reason = sensor.reason.replace(/\s+/g, ' ').trim().slice(0, 160);
+    return [`${sensor.id} · ${text.missing}: ${reason}. ${text.decide}`];
+  }
+  if (sensor.id === 'capacity') return [...capacityAdvice(sensor, report.project, display), ...thresholds];
+  if (sensor.id === 'schedule-health') {
+    const health = sensor.data as { available: boolean };
+    if (!health.available) return [`${text.scheduler} ${text.decide}`];
+  }
+  return thresholds;
 }
 
-function displaySettings(language: string, timezone: string | undefined, context: SupervisionContext | undefined): Display {
-  const ru = language.startsWith('ru');
-  return { language, timezone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-    recipient: context?.recipient ?? 'SUP', coordinator: context?.assignmentActors.join(', ') || (ru ? 'ответственный за назначения' : 'the assignment owner') };
-}
-
-/** Operational decisions consume the evaluated pass only; no collection, routing or intervention. */
+/** Use the delivered audience's existing observations and configured policy. */
 export function supervisionLead(report: Report, language: string, timezone?: string, context?: SupervisionContext) {
   const ru = language.startsWith('ru');
-  const display = displaySettings(language, timezone, context);
-  const advice = (report.teamAdvice?.advice ?? []).map(item => decision(`${item.role}: ${item.message}`,
-    item.condition, item.issues.map(issue => `#${issue}`).join(', ') || (ru ? 'оценка команды' : 'team evaluation'), display));
-  const decisions = [...advice, ...report.sensors.flatMap(sensor => {
-    const selected = sensorDecisions(sensor, report, display);
-    return selected.length ? selected : missingObservation(sensor) ? [evidenceCheck(observationProof(sensor), display)] : [];
-  })];
-  if (decisions.length) return decisions.join('\n\n');
-  const proof = report.sensors.map(observationProof).join('; ') || (ru ? 'наблюдения отсутствуют' : 'no observations');
-  if (!report.sensors.length || report.sensors.some(sensor => sensor.actNow === true)) return evidenceCheck(proof, display);
-  return decision(ru ? 'вмешательство по полученным сигналам не требуется.' : 'no intervention required by the received signals.',
-    ru ? 'подтверждённое действие не выведено; неизвестные данные не доказывают блокировку или доступность платного продолжения'
-      : 'no supported action derived; unknown data proves neither blocked work nor paid continuation', proof, display);
+  const display = { language, timezone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, ru };
+  const team = report.teamAdvice;
+  const lines = (team?.advice ?? []).map(item => item.message);
+  if (team?.productive != null && team.productive >= team.desiredProductive) {
+    lines.push(`${ru ? 'Команда' : 'Team'} · ${words(ru).normal}`);
+  }
+  for (const sensor of report.sensors) lines.push(...sensorAdvice(sensor, report, display, context?.thresholds?.[sensor.id] ?? []));
+  if (!report.sensors.length && !lines.length) {
+    const text = words(ru);
+    lines.push(`${text.noObservations} ${text.decide}`);
+  }
+  return lines.join('\n');
 }

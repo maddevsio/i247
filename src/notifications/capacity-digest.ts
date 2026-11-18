@@ -13,7 +13,7 @@ function availability(quota: CapacitySnapshot['products'][number]['quota']) {
   return 'available';
 }
 
-export function capacityProductStatus(data: Data, product: Data['products'][number], policy: ThrottleStatus | undefined) {
+function capacityProductStatus(data: Data, product: Data['products'][number], policy: ThrottleStatus | undefined) {
   const { quota } = product;
   if (data.freshness === 'stale' || quota.freshness === 'last_known' || quota.status !== 'available') return 'unverified';
   const status = availability(quota);
@@ -53,12 +53,7 @@ function detailedLines(data: Data, project: string, language: string, selectedTi
   return lines;
 }
 
-function githubBudgetLine(ru: boolean, human: boolean) {
-  return human ? ru ? 'GitHub: бюджет низкий.' : 'GitHub: budget low.'
-    : ru ? 'GitHub: ограничьте запросы до восстановления бюджета.' : 'GitHub: limit requests until the budget recovers.';
-}
-
-/** Keep decision prose for all audiences; SUP also receives the same acquired quota detail. */
+/** Render quota facts for the selected audience. */
 export function capacityLines(data: Data, project: string, language: string, timezone?: string, detailed: boolean | 'human' = false) {
   const ru = language.startsWith('ru');
   const words = ru
@@ -69,6 +64,6 @@ export function capacityLines(data: Data, project: string, language: string, tim
   const lines = detailed ? detailedLines(data, project, language, timezone, detailed === 'human')
     : [timezone ? `${heading} · ${timezone}` : heading, ...data.products.map(product => `${product.product}: ${words[capacityProductStatus(data, product, policy)]}`)];
   if (policy && policy.mode !== 'normal') lines.push(`${ru ? 'Ограничение' : 'Policy'}: ${policy.mode}`);
-  if (data.github?.status === 'low' || data.githubGraphql?.status === 'low') lines.push(githubBudgetLine(ru, detailed === 'human'));
+  if (data.github?.status === 'low' || data.githubGraphql?.status === 'low') lines.push(ru ? 'GitHub: бюджет низкий.' : 'GitHub: budget low.');
   return [lines.join('\n')];
 }
