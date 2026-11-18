@@ -31,16 +31,19 @@ it('propagates process deadlines and malformed results without raw child diagnos
   }
 });
 
-it('passes the operational sensor deadline to the owning process', async () => {
+it('passes the operational deadline and the acquired roster input to the owning process', async () => {
+  const end = vi.fn();
   vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
     const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
     callback(null, '{"data":{}}', '');
-    return { stdin: { end: vi.fn() } } as never;
+    return { stdin: { end } } as never;
   });
   const config = configuration();
-  config.sensors = { board: { enabled: true, audience: [], waitingMinutes: 20, thresholds: [], timeoutMs: 400 } };
-  await sensorProcess(config, 'example', 'board');
+  config.sensors = { 'thread-observation': { enabled: true, audience: [], waitingMinutes: 20, thresholds: [], timeoutMs: 400 } };
+  const workerBoard = { tasks: [] };
+  await sensorProcess(config, 'example', 'thread-observation', true, workerBoard);
   expect(vi.mocked(execFile).mock.lastCall?.[2]).toMatchObject({ timeout: 400 });
+  expect(JSON.parse(end.mock.calls[0][0])).toMatchObject({ rawShared: true, workerBoard });
 });
 
 it('carries a worker acquisition failure back as structured evidence', async () => {

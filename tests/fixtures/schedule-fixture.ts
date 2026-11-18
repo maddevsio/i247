@@ -11,8 +11,8 @@ import * as worker from '../../src/sensors/sensor-process.js';
 
 /** Let controlled source mocks run through the same inline selection used by the worker. */
 export function mockSharedSensorWorker() {
-  const process = vi.spyOn(worker, 'sensorProcess').mockImplementation(async (config, project, id, rawShared) => {
-    const result = await sense(config, project, id, undefined, rawShared ? { shared: true, inline: true } : undefined);
+  const process = vi.spyOn(worker, 'sensorProcess').mockImplementation(async (config, project, id, rawShared, workerBoard) => {
+    const result = await sense(config, project, id, undefined, rawShared ? { shared: true, inline: true, workerBoard } : undefined);
     const reading = result.sensors[0];
     if ('reason' in reading) throw new worker.SensorAcquisitionFailure({ status: reading.status, reason: reading.reason });
     return reading.data;

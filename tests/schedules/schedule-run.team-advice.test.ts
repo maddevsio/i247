@@ -184,10 +184,10 @@ it('joins actual acquired runtime and canonical progress while preserving worker
     const reports = send.mock.calls.map(([message]) => message.digest!);
     expect(reports).toHaveLength(4);
     expect(reports.every(report => report.teamAdvice?.productive === 1 && report.teamAdvice.workers[0].issue === 10)).toBe(true);
-    expect(reports.every(report => {
-      const data = report.sensors.find(sensor => sensor.id === 'thread-observation')!.data as { subjects: Array<{ worker: boolean }> };
-      return data.subjects.every(subject => !subject.worker);
-    })).toBe(true);
+    for (const [message] of send.mock.calls) {
+      const data = message.digest!.sensors.find(sensor => sensor.id === 'thread-observation')!.data as { subjects: Array<{ worker: boolean }> };
+      expect(data.subjects.filter(subject => subject.worker)).toHaveLength(message.role === 'coordinator' ? 1 : 0);
+    }
     s.config.sensors!.board.teamAdvice!.desiredProductive = 1;
     vi.setSystemTime(throttleNow + 10000);
     send.mockClear();
