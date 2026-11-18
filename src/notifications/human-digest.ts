@@ -28,7 +28,7 @@ export function humanDigest(message: DigestMessage, language: string, timezone?:
   const words: Labels = labels(language);
   const { teamAdvice, ...report } = message.digest;
   const sections = report.sensors.flatMap(sensor => sensor.id === 'capacity' && sensor.status === 'observed'
-    ? capacityLines(sensor.data as CapacitySnapshot, report.project, language, timezone).map(section)
+    ? capacityLines(sensor.data as CapacitySnapshot, report.project, language, timezone, message.capacityDetail === true).map(section)
     : sensor.id === 'board' && sensor.status === 'observed'
       ? [section(boardHumanBrief(sensor.data as Parameters<typeof boardHumanBrief>[0], language))]
       : sensor.id === 'host-load' && sensor.status === 'observed'
