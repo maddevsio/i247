@@ -4,15 +4,38 @@ import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { capacityBrief, capacityProductBrief } from '../sensors/capacity-brief.js';
 import { renderSense } from '../sensors/sense-render.js';
 import type { ScheduleState } from './schedule-store.js';
+import { boardComparison } from '../sensors/board-summary.js';
+
+function automaticThreadComparison(raw: unknown) {
+  const data = threadObservationComparison(raw) as { subjects?: Array<{ observation?: { context: Record<string, unknown> } }> } | null;
+  for (const subject of data?.subjects ?? []) {
+    const context = subject.observation?.context;
+    if (context) for (const key of ['usedTokens', 'maxTokens', 'fillRatio', 'actionableFillRatio', 'remaining']) Reflect.deleteProperty(context, key);
+  }
+  return data;
+}
+
+function hostComparison(raw: unknown) {
+  const data = raw as { cpus?: number; load5?: number | null; cpuPercent?: number | null; disk?: { availablePercent: number | null } } | null;
+  return { cpus: data?.cpus, loadKnown: typeof data?.load5 === 'number', cpuKnown: typeof data?.cpuPercent === 'number',
+    diskKnown: typeof data?.disk?.availablePercent === 'number' };
+}
 
 /** Comparison memory never substitutes a known value into the delivered observation. */
 export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, previous: ScheduleState[string] | undefined, now: number, freshMs: number) {
+  const { teamAdvice, ...observation } = report;
   const known = { ...previous?.known };
+  const stalled = report.sensors.filter(sensor => sensor.id === 'board' && sensor.status === 'observed')
+    .flatMap(sensor => boardComparison(sensor.data as Parameters<typeof boardComparison>[0]).stalled);
   const data = report.sensors.map(sensor => {
+    if (sensor.id === 'board' && sensor.status === 'observed') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
+      thresholds: sensor.thresholds, data: boardComparison(sensor.data as Parameters<typeof boardComparison>[0]) });
     if (sensor.id === 'thread-observation') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
       thresholds: sensor.thresholds.map(({ path, above }) => ({ path, above })),
-      data: threadObservationComparison(sensor.data) });
-    if (sensor.id !== 'capacity') return renderSense({ ...report, sensors: [sensor] });
+      data: automaticThreadComparison(sensor.data) });
+    if (sensor.id === 'host-load') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
+      thresholds: sensor.thresholds.map(({ path, above }) => ({ path, above })), data: hostComparison(sensor.data) });
+    if (sensor.id !== 'capacity') return renderSense({ ...observation, sensors: [sensor] });
     const capacity = sensor.data as CapacitySnapshot;
     const products = capacity.products.map(product => {
       const key = product.product;
@@ -25,5 +48,7 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
     const rest = capacityBrief({ ...capacity, products: [], github: null, githubGraphql: null });
     return `${products.join(' · ')} · ${rest} · act-now=${sensor.actNow}\n`;
   }).join('');
-  return { data, known };
+  // Evaluated facts only: acquisition timestamps must not cause unchanged advice to resend.
+  const advice = teamAdvice ? JSON.stringify(teamAdvice) : '';
+  return { data: data + advice, known, stalled: stalled.length ? JSON.stringify(stalled) : undefined };
 }

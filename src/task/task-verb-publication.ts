@@ -1,6 +1,6 @@
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import { releaseTaskCheckouts } from './task-checkout.js';
-import { triageNotification } from './task-sinking.js';
+import { triageNotification } from './task-stalled.js';
 import { z } from 'zod';
 import { currentDecision, readBodyState } from '../publication/github-body.js';
 import { finishGithubCommand, recordGithubDecision, updateGithubTask } from './github-update.js';

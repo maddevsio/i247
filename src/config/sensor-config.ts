@@ -1,4 +1,19 @@
 import { z } from 'zod';
+import type { FactoryConfig } from './config.js';
+import { configProblem } from './config-diagnostics.js';
+
+const role = z.string().regex(/^[a-z][a-z0-9_-]*$/);
+const route = { enabled: z.boolean().default(true), recipients: z.array(role).min(1).max(128) };
+const teamAdvice = z.strictObject({
+  desiredProductive: z.number().int().nonnegative().safe().meta({ operational: true }),
+  workerRoles: z.array(role).min(1).max(128),
+  routes: z.array(z.discriminatedUnion('condition', [
+    z.strictObject({ ...route, condition: z.literal('confirmed-opportunity'), advice: z.literal('action-or-reason') }),
+    z.strictObject({ ...route, condition: z.literal('uncertain-opportunity'), advice: z.literal('check-applicability') }),
+    z.strictObject({ ...route, condition: z.literal('planning-need'), advice: z.literal('plan-independent-work') }),
+    z.strictObject({ ...route, condition: z.literal('persistent-unhandled-opportunity'), advice: z.literal('escalate-unhandled') }),
+  ])).max(128).meta({ operational: true }),
+});
 
 export const sensorConfigSchema = z.strictObject({
   enabled: z.boolean().default(true).describe('Enable this sensor.'),
@@ -7,6 +22,7 @@ export const sensorConfigSchema = z.strictObject({
   waitingMinutes: z.number().finite().nonnegative().default(20).meta({ operational: true }).describe('Flow waiting age in minutes; missing timestamps remain unknown.'),
   windowDays: z.number().finite().positive().optional().meta({ operational: true }).describe('Delivery-waste observation window in days (default 1).'),
   command: z.array(z.string().min(1)).min(1).optional().describe('Command argv producing a JSON object; executed without a shell in the project root.'),
+  teamAdvice: teamAdvice.optional().describe('Board augmentation over supplied observations; desired productive workers is distinct from tasks.maxActive. Routes grant no execution authority.'),
   threadObservation: z.strictObject({
     workerRoles: z.array(z.string().regex(/^[a-z][a-z0-9_-]*$/)).default([]).describe('Opt-in delegated subjects; actual task/parent receipts and owning coordinator routing remain required.'),
     freshnessMs: z.number().finite().nonnegative().optional().describe('Maximum observation age; absent means point observation only.'),
@@ -19,3 +35,23 @@ export const sensorConfigSchema = z.strictObject({
 }).describe('Built-in overrides or a command sensor.');
 
 export type SensorConfig = z.infer<typeof sensorConfigSchema>;
+
+/** Config reference checks only; runtime binding readbacks remain with the existing scheduler. */
+export function validateTeamAdviceRecipients(config: FactoryConfig) {
+  const settings = config.sensors?.board?.teamAdvice;
+  if (!settings) return;
+  const check = (value: string, path: string) => {
+    if (!Object.hasOwn(config.roles, value) || !Object.hasOwn(config.topology.actors, value)) {
+      configProblem(path, `Unknown team-advice role: ${value}`, 'A configured actor role ID', Object.keys(config.roles)[0]);
+    }
+  };
+  settings.workerRoles.forEach((value, index) => check(value, `sensors.board.teamAdvice.workerRoles[${index}]`));
+  settings.routes.forEach((entry, index) => entry.recipients.forEach((value, recipient) =>
+    check(value, `sensors.board.teamAdvice.routes[${index}].recipients[${recipient}]`)));
+  return settings;
+}
+
+export function teamAdviceSettings(config: FactoryConfig) {
+  const settings = validateTeamAdviceRecipients(config);
+  return config.sensors?.board?.enabled ? settings : undefined;
+}

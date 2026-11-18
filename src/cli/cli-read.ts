@@ -20,6 +20,14 @@ import { requireCliOptions, type CliContext } from './cli-input.js';
 
 import { taskCheckout } from '../task/task-checkout.js';
 import { checkBriefingPlan, renderBriefingPlan, validateBriefingPlan } from '../preflight/cli.js';
+import { augmentSenseReport } from '../sensors/sense.js';
+import type { FactoryConfig } from '../config/config.js';
+
+function advisedBoard(config: FactoryConfig, project: string) {
+  const board = throttleBoard(config, project, boardOwner.projectBoard(config, project));
+  return augmentSenseReport(config, board, { now: Date.now(), board, facts: board.tasks.map(task => task.facts),
+    capacity: undefined, runtime: null, core: undefined });
+}
 
 export function showCommandHelp(context: CliContext) {
   const { values, positionals, name, output } = context;
@@ -36,7 +44,7 @@ export function showBoard(context: CliContext) {
   const values = requireCliOptions(context, ['config', 'project'], ['config', 'project', 'format'], 'board requires config and project; no extra arguments');
   const { output } = context;
   const config = loadConfig(values.config);
-  const board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
+  const board = advisedBoard(config, values.project);
   return sensors.withSensorAlerts(config, values.project, undefined, sensorAlerts => {
     const report = { ...board, sensorAlerts };
     output(report, () => renderBoard(report));
@@ -60,7 +68,7 @@ export function showBriefing(invocation: CliContext) {
     const repository = config.githubReadiness!.repository;
     context.validation.checkout = briefingCheckout({ repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
   }
-  if (values.role === config.topology.coordinator && config.githubReadiness) context.board = throttleBoard(config, values.project, boardOwner.projectBoard(config, values.project));
+  if (values.role === config.topology.coordinator && config.githubReadiness) context.board = advisedBoard(config, values.project);
   if (values.issue) {
     context.adrs = adrOwner.matchedAdrs(config, task!.labels);
   }

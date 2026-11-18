@@ -36,7 +36,8 @@ it('dry-runs tracked i247 quota digests and supervisor alerts at the configured 
     expect(health(quiet).every(row => row.message.includes('unknown'))).toBe(true);
     expect(original(quiet).map(row => row.role)).toEqual(['supervisor', 'coordinator', 'owner']);
     expect(original(quiet).slice(0, 2).every(row => row.message.includes('automation] i247 · quotas'))).toBe(true);
-    expect(original(quiet).slice(0, 2).every(row => row.message.includes('Controlled standalone observation; context unknown'))).toBe(true);
+    expect(original(quiet).slice(0, 2).every(row => !row.message.includes('Thread '))).toBe(true);
+    expect(original(quiet).every(row => !row.message.includes('Controlled standalone observation; context unknown'))).toBe(true);
     expect(original(quiet)[2].message).not.toContain('thread-observation:');
     expect(original(quiet)[2].message).toContain('i247 · owner-digest');
     expect(original(quiet)[2].message).toContain('board: open tasks=7');

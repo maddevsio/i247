@@ -119,10 +119,13 @@ it('collects and renders both real sensor cases together without a thread-runtim
   expect(report.sensors.map(sensor => sensor.id)).toEqual(['local-findings', 'thread-observation']);
   expect(report.sensors.every(sensor => sensor.status === 'observed')).toBe(true);
   const text = renderSense(report), digest = compactDigest(report);
+  expect(text).toContain('thread-observation:');
+  expect(text).toContain('unknown');
+  expect(digest).not.toContain('Thread visibility');
+  expect(digest).not.toContain('Runtime source=');
   for (const rendered of [text, digest]) {
     expect(rendered).toContain('local-findings: observed; unresolved=0 repeated=0 stale=0');
-    expect(rendered).toContain('thread-observation:');
-    expect(rendered).toContain('unknown');
+
   }
   expect(s.store.read()).toEqual(before);
 });
