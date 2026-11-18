@@ -88,3 +88,26 @@ it('detects changes to a crossed threshold even while the same observed count st
   expect(compare(original)).not.toBe(compare(revised));
   expect(compare(original)).toContain(JSON.stringify({ path, above: 0 }));
 });
+
+it('keeps per-turn receipt changes quiet while preserving execution changes and the original observations', async () => {
+  const current = await report();
+  const data = current.sensors[0].data as unknown as { subjects: Array<{ observation: ReturnType<typeof projectThreadObservation> }> };
+  const input = snapshot();
+  Object.assign(input.runtime!.thread, { activeRunId: 'run-A', latestRunId: 'run-A', status: 'running' });
+  data.subjects[0].observation = projectThreadObservation(input);
+  const original = structuredClone(current);
+  const first = scheduleComparison(current, undefined, 0, 1000).data;
+  const next = structuredClone(current);
+  const nextData = next.sensors[0].data as unknown as typeof data;
+  const observation = nextData.subjects[0].observation;
+  Object.assign(observation.context, { providerTurnId: 'turn-B', nativeTurnId: 'native-turn-B', attemptId: 'attempt-B', rootNodeId: 'root-B', runId: 'run-B' });
+  Object.assign(observation.queue.runtime!, { activeRunId: 'run-B', latestRunId: 'run-B' });
+  const nextOriginal = structuredClone(next);
+  expect(compactDigest(next)).toBe(compactDigest(current));
+  expect(scheduleComparison(next, undefined, 0, 1000).data).toBe(first);
+  expect(current).toEqual(original);
+  expect(next).toEqual(nextOriginal);
+  Object.assign(input.runtime!.thread, { activeRunId: null, status: 'completed' });
+  nextData.subjects[0].observation = projectThreadObservation(input);
+  expect(scheduleComparison(next, undefined, 0, 1000).data).not.toBe(first);
+});
