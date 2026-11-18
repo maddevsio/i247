@@ -62,9 +62,7 @@
     "node": [
       {
         "args": [
-          "--import",
-          "tsx",
-          "src/main.ts",
+          "dist/main.js",
           "--config",
           "$ROOT/config.json",
           "--format",
@@ -79,9 +77,7 @@
       },
       {
         "args": [
-          "--import",
-          "tsx",
-          "src/main.ts",
+          "dist/main.js",
           "--config",
           "$ROOT/config.json",
           "--format",
@@ -96,9 +92,7 @@
       },
       {
         "args": [
-          "--import",
-          "tsx",
-          "src/main.ts",
+          "dist/main.js",
           "--config",
           "$ROOT/config.json",
           "--format",
@@ -113,9 +107,7 @@
       },
       {
         "args": [
-          "--import",
-          "tsx",
-          "src/main.ts",
+          "dist/main.js",
           "--config",
           "$ROOT/config.json",
           "--format",
@@ -130,9 +122,7 @@
       },
       {
         "args": [
-          "--import",
-          "tsx",
-          "src/main.ts",
+          "dist/main.js",
           "--config",
           "$ROOT/config.json",
           "--format",
@@ -149,9 +139,7 @@
       },
       {
         "args": [
-          "--import",
-          "tsx",
-          "src/main.ts",
+          "dist/main.js",
           "--config",
           "$ROOT/config.json",
           "--format",
@@ -168,9 +156,7 @@
       },
       {
         "args": [
-          "--import",
-          "tsx",
-          "src/main.ts",
+          "dist/main.js",
           "--config",
           "$ROOT/config.json",
           "--format",
@@ -185,9 +171,7 @@
       },
       {
         "args": [
-          "--import",
-          "tsx",
-          "src/main.ts",
+          "dist/main.js",
           "--config",
           "$ROOT/config.json",
           "--format",
@@ -202,9 +186,7 @@
       },
       {
         "args": [
-          "--import",
-          "tsx",
-          "src/main.ts",
+          "dist/main.js",
           "--config",
           "$ROOT/config.json",
           "--format",
@@ -217,9 +199,7 @@
       },
       {
         "args": [
-          "--import",
-          "tsx",
-          "src/main.ts",
+          "dist/main.js",
           "--config",
           "$ROOT/config.json",
           "--format",
