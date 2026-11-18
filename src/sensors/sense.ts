@@ -46,7 +46,11 @@ function observationFailure(error: unknown, timeout: number, explicit: boolean) 
   if (error instanceof SensorAcquisitionFailure) return error.observation;
   if (error instanceof VerbRefusal) throw error;
   if (error instanceof Error) {
-    if (('code' in error && error.code === 'ETIMEDOUT') || ('killed' in error && error.killed === true)) {
+    const code = 'code' in error ? error.code : undefined;
+    if (code === 'ENOBUFS' || code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+      return { status: 'unavailable' as const, reason: 'Sensor source exceeded its output limit' };
+    }
+    if (code === 'ETIMEDOUT' || ('killed' in error && error.killed === true)) {
       return { status: 'pending/slow' as const, reason: `Observation exceeded its ${timeout} ms deadline` };
     }
     if ('status' in error || 'cmd' in error || 'syscall' in error) {
