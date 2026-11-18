@@ -5,7 +5,7 @@ import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as processes from '../../src/sensors/sensor-process.js';
-import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
+import { mockSharedSensorWorker, scheduleInstallation } from '../fixtures/schedule-fixture.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { bindScheduleObservation, scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
@@ -120,6 +120,7 @@ it('collects independent sensors concurrently and preserves unknown results on d
 });
 
 it('routes the same read-only schedule health through sense and the natural digest without worker noise or invented installation', async () => {
+  mockSharedSensorWorker();
   const s = scheduleInstallation([{ id: 'external-return', source: 'Actual loan receipt', obligation: 'Return existing allocation' }]);
   const now = Date.parse('2026-11-17T17:00:00Z');
   const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
@@ -130,6 +131,7 @@ it('routes the same read-only schedule health through sense and the natural dige
     } });
     expect((await sense(s.config, s.config.id, 'schedule-health', 'supervisor')).sensors).toEqual([]);
     s.config.sensors = { 'schedule-health': readTrackedConfig('i247.yaml').sensors!['schedule-health'] };
+    expect(s.config.sensors['schedule-health'].timeoutMs).toBe(30000);
     const before = s.store.read(), report = await sense(s.config, s.config.id, 'schedule-health', 'supervisor');
     expect(report.sensors[0]).toMatchObject({ status: 'observed', actNow: true, data: { healthy: false, unknown: 1, schedules: [{ status: 'missing' }] } });
     expect(report.sensors[0].data).toEqual(scheduleStatus(s.config, now));

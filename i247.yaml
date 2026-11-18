@@ -3,10 +3,6 @@ policy:
   ciWaitInitialMs: 30000
   ciWaitMaxMs: 30000
 profiles:
-  gpt-6-2-astra-medium:
-    provider: codex
-    model: gpt-6.2-astra
-    effort: medium
   gpt-6-2-sol-low-priority:
     provider: codex
     model: gpt-6.2-sol
@@ -34,7 +30,7 @@ roles:
     alias: "super"
     language: ru
     agentLanguage: en
-    profile: gpt-6-2-astra-medium
+    profile: gpt-6-2-sol-low-priority
     permissions:
       - capacity.snapshot
       - github.update
@@ -211,6 +207,7 @@ operatingRules:
     source: "supervisor 2026-11-11"
 sensors:
   thread-observation:
+    timeoutMs: 30000
     enabled: true
     audience: [ supervisor, coordinator ]
     threadObservation:
@@ -218,15 +215,18 @@ sensors:
       freshnessMs: 900000
       contextSourcePath: /home/example/.t3/userdata/statev2.sqlite
   schedule-health:
+    timeoutMs: 30000
     enabled: true
     audience: [ supervisor, coordinator ]
     thresholds:
       - { path: unknown, above: 0 }
       - { path: actionable, above: 0 }
   host-load:
+    timeoutMs: 30000
     at: [ task-assign, board ]
     thresholds: [ { path: load5, above: 15 } ]
   flow:
+    timeoutMs: 30000
     at: [ task-assign, board ]
     audience: [ coordinator ]
     waitingMinutes: 20
@@ -235,22 +235,39 @@ sensors:
       - { path: decidedWaiting, above: 0 }
       - { path: readyWaiting, above: 0 }
   startup-friction:
+    timeoutMs: 30000
     audience: [ supervisor, owner ]
     # Incoming keyword matches in the latest 100 messages, not unique agents.
     thresholds: [ { path: maxGroupMessages, above: 30 } ]
   delivery-waste:
+    timeoutMs: 30000
     at: [ board ]
     audience: [ supervisor, coordinator ]
     thresholds: [ { path: runsPerDelivery, above: 2 } ]
   coordinator-turn-rate:
+    timeoutMs: 30000
     audience: [ supervisor ]
   message-load:
+    timeoutMs: 30000
     at: [ board ]
     audience: [ supervisor ]
     # Header compliance and inbound volume in the sampled coordinator thread.
     thresholds:
       - { path: noIntent, above: 10 }
       - { path: perHour, above: 20 }
+  board:
+    timeoutMs: 30000
+  capacity:
+    timeoutMs: 30000
+  ci-times:
+    timeoutMs: 30000
+  conflicts:
+    timeoutMs: 30000
+  lead-time:
+    timeoutMs: 30000
+  local-findings:
+    timeoutMs: 30000
+
 notifications:
   channels:
     owner-telegram:
@@ -267,11 +284,15 @@ scheduling:
       backend: i247
       owner: coordinator
       enabled: true
-      timing: { kind: interval, intervalSeconds: 900 }
-      audience: [ supervisor, coordinator ]
+      timing:
+        kind: interval
+        intervalSeconds: 900
+      audience:
+        - supervisor
       contents:
         kind: sensors
-        sensors: [ schedule-health ]
+        sensors:
+          - schedule-health
         condition: threshold
     flow:
       backend: i247
@@ -296,7 +317,6 @@ scheduling:
         intervalSeconds: 900
       audience:
         - supervisor
-        - coordinator
       contents:
         kind: sensors
         sensors:
@@ -323,7 +343,7 @@ scheduling:
     act-now:
       backend: i247
       owner: coordinator
-      enabled: true
+      enabled: false
       timing:
         kind: interval
         intervalSeconds: 900
