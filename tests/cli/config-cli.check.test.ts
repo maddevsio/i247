@@ -1,3 +1,5 @@
+import { runConfigCli } from '../../src/cli/config-cli.js';
+import { cliInput } from '../../src/cli/cli-input.js';
 import * as fs from 'node:fs';
 import * as paths from 'node:path';
 import * as yaml from 'yaml';
@@ -91,4 +93,12 @@ it.each(['check', 'status', 'labels'])('refuses mismatched project before config
       .rejects.toThrow('Project identity mismatch: selected example, asserted other');
     effects.forEach(effect => expect(effect).not.toHaveBeenCalled());
   } finally { vi.restoreAllMocks(); }
+});
+
+it('keeps config status local without an optional project assertion', () => {
+  const fixture = scopedConfigFile();
+  const output: string[] = [];
+  runConfigCli(cliInput(['config', 'status', '--config', fixture.path, '--format', 'json'], text => output.push(text), true));
+  expect(JSON.parse(output.join(''))).toHaveProperty('schedules');
+  expect(githubExec).not.toHaveBeenCalled();
 });

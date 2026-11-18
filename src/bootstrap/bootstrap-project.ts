@@ -28,7 +28,7 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
 }
 export type StartupInputs = ReturnType<typeof startupInputs>;
 
-export function startupProject(context: StartupInputs, observe = true) {
+export function startupProject(context: StartupInputs, observe: boolean) {
   const { project, roleId, projectId } = context;
   return {
     version: 1,

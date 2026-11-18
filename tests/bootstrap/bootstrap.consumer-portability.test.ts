@@ -28,7 +28,7 @@ function expectSelectedProjectFacts(source: string) {
   expect(source).not.toContain('--role supervisor');
   expect(source).not.toMatch(/(^|[\s(])docs\/[a-z-]+\.md/);
   for (const match of source.match(/maddevsio\/i247[^"\\\s]*/g) ?? []) {
-    expect(match).toMatch(/^maddevsio\/i247\/blob\/main\/docs\//);
+    expect(match).toMatch(/^maddevsio\/i247\/blob\/main\/(?:docs\/|\.github\/ISSUE_TEMPLATE\/task\.md$)/);
   }
 }
 
