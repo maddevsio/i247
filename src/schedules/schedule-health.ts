@@ -81,7 +81,7 @@ function nextRunHealth(row: Row, observed: ScheduleObservation, now: number): Fi
 type HealthRow = ReturnType<typeof scheduleHealth>['schedules'][number];
 
 function sharedFinding(row: HealthRow, automatic: boolean) {
-  return automatic && (row.action || row.status === 'unavailable')
+  return automatic
     ? JSON.stringify([row.desired.backend, row.status, row.reason]) : row.id;
 }
 

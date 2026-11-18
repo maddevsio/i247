@@ -25,13 +25,13 @@ export const boardSensor = {
   },
 };
 
-function stalledRows(data: z.infer<typeof schema>) {
+export function boardStalledRows(data: z.infer<typeof schema>) {
   const board = data.snapshot as ReturnType<typeof projectBoard> | undefined;
   return Array.isArray(board?.tasks) ? board.tasks.filter(task => task.stalled?.line || task.stalled?.reaction) : [];
 }
 
 function stalledBrief(data: z.infer<typeof schema>) {
-  return stalledRows(data).flatMap(task => [
+  return boardStalledRows(data).flatMap(task => [
     ...(task.stalled?.line ? [`#${task.issue}: ${task.stalled.line}`] : []),
     ...(task.stalled?.reaction ? [`#${task.issue}: ${stalledReactionLine(task.stalled.reaction)}`] : []),
   ]).join('\n');
@@ -40,7 +40,7 @@ function stalledBrief(data: z.infer<typeof schema>) {
 /** Clock ages stay in delivery; selected action and actual reaction changes drive the existing comparison. */
 export function boardComparison(data: z.infer<typeof schema>) {
   const { tasks, actionable, openPrs, stages, ready, waiting, backlog } = data;
-  const stalled = stalledRows(data).map(task => ({ issue: task.issue, active: Boolean(task.stalled!.line),
+  const stalled = boardStalledRows(data).map(task => ({ issue: task.issue, active: Boolean(task.stalled!.line),
     ownReturns: task.stalled!.ownReturns, externalReturns: task.stalled!.externalReturns, advice: task.stalled!.advice,
     dependencies: task.dependencies, ageBaseline: task.stalled!.ageBaseline, since: task.stalled!.since, reaction: task.stalled!.reaction }));
   return { tasks, actionable, openPrs, stages, ready, waiting, backlog, stalled };

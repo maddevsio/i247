@@ -184,6 +184,10 @@ it('groups matching scheduler findings once in automatic prose while retaining r
   const report = digestFixture().digest!;
   report.sensors = [{ ...report.sensors[0], id: 'schedule-health', data: health, actNow: true }];
   expect(compactDigest(report).split(reason)).toHaveLength(2);
+  expect(compactDigest(report, true, 'en', 'UTC').split(reason)).toHaveLength(2);
+  report.sensors[0].actNow = false;
+  expect(compactDigest(report, true, 'en', 'UTC')).toContain('no intervention required');
+  report.sensors[0].actNow = true;
   const comparison = scheduleComparison(report, undefined, now, 900000).data;
   expect(comparison.split(reason)).toHaveLength(5);
   report.observedAt = '2026-11-17T17:01:00Z';

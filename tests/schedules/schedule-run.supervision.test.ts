@@ -1,0 +1,53 @@
+import { expect, it, vi } from 'vitest';
+import { boardState, issue, owned } from '../fixtures/board-fixture.js';
+import { bodyTime } from '../fixtures/github-fixture.js';
+import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
+import { boardSensor } from '../../src/sensors/board-summary.js';
+import { runSchedules } from '../../src/schedules/schedule-run.js';
+import { throttleSnapshot } from '../fixtures/throttle-fixture.js';
+import { humanDigest } from '../../src/notifications/human-digest.js';
+import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
+
+it('prepares only admitted due acquisitions once and delivers existing stalled/quota/host facts to SUP before owner without changing quiet memory', async () => {
+  const { config, directory } = scheduleFixture('changed');
+  const factory = readTrackedConfig('i247.yaml'), now = Date.parse(bodyTime) + 3 * 3600000;
+  vi.useFakeTimers().setSystemTime(now);
+  config.sensors = factory.sensors; config.scheduling = factory.scheduling;
+  config.tasks.stall = factory.tasks.stall; boardState.config.tasks.stall = factory.tasks.stall;
+  config.scheduling!.threads = { supervisor: 'sup-controlled', coordinator: 'crd-controlled' };
+  config.scheduling!.schedules['act-now'].enabled = false;
+  config.scheduling!.schedules.quotas.audience = ['supervisor'];
+  config.scheduling!.schedules['schedule-health'].audience = ['supervisor'];
+  config.roles.supervisor.alias = 'sup'; config.roles.coordinator.alias = 'crd';
+  config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'Europe/Moscow', tokenEnv: 'UNUSED', chatIdEnv: 'UNUSED' } } };
+  boardState.issues = [issue(7, owned(7))];
+  const capacity = throttleSnapshot(0); capacity.observed_at = new Date(now).toISOString();
+  capacity.products[0].quota.observed_at = capacity.observed_at;
+  capacity.products[0].quota.pools[0].windows[0].resets_at = new Date(now + 3600000).toISOString();
+  const calls: string[] = [], sent: DigestMessage[] = [], readBoard = boardSensor.read;
+  const board = vi.spyOn(builtinSensors.board, 'read').mockImplementation(() => { calls.push('board'); return readBoard(boardState.config, 'example'); });
+  vi.spyOn(builtinSensors.capacity, 'read').mockImplementation(async () => { calls.push('capacity'); return capacity; });
+  vi.spyOn(builtinSensors['host-load'], 'read').mockImplementation(() => { calls.push('host'); return { cpus: 8, load5: 16, cpuPercent: 93, cpuIntervalMs: 1000 }; });
+  vi.spyOn(builtinSensors['thread-observation'], 'read').mockImplementation(() => { calls.push('threads'); return { subjects: [], audience: ['supervisor', 'coordinator'], status: 'unknown' } as never; });
+  vi.spyOn(builtinSensors['schedule-health'], 'read').mockImplementation(() => { calls.push('health'); return { schedules: [], actNow: false, unknown: 0, actionable: 0, healthy: true, available: true, project: 'example', installationId: 'controlled', audience: ['supervisor'], desiredRevision: 'controlled', hint: 'Controlled empty health' }; });
+  vi.spyOn(builtinSensors.flow, 'read').mockImplementation(() => { calls.push('flow'); return { waitingMinutes: 20, greenWaiting: 0, greenPrs: [], deliveringPrs: [], decidedWaiting: 0, decidedPrs: [], readyWaiting: 0, freeSlots: null, idleRunners: 2, runners: 2 }; });
+  try {
+    const pass = (time: number) => runSchedules(config, 'example', false, { now: () => time, driver: { send(message) { expect(calls).toContain('board'); sent.push(message); } } });
+    await pass(now);
+    expect(new Set(calls).size).toBe(6); expect(calls).toHaveLength(6);
+    const quota = sent.find(message => message.role === 'supervisor' && message.message.includes(' · quotas\n'))!;
+    expect(quota.message).toContain('адресат: crd');
+    expect(quota.message).toContain('load5=16 > 15');
+    expect(quota.message).toContain('следующий проверяемый результат #7');
+    expect(quota.message).not.toContain('работа заблокирована');
+    expect(quota.digest!.sensors.map(sensor => sensor.id)).toContain('board');
+    const owner = sent.find(message => message.role === 'owner')!;
+    expect(owner.threadId).toBe('owner'); expect(owner.activeWorkers).toBeNull();
+    expect(humanDigest(owner, 'ru', 'Europe/Moscow')).not.toMatch(/адресат:|Доказательство:|Требуется действие/);
+    const count = sent.length; calls.length = 0;
+    await pass(now + 1000); expect(calls).toEqual([]); expect(sent).toHaveLength(count);
+    await pass(now + 900000); expect(sent).toHaveLength(count); expect(board).toHaveBeenCalledTimes(2);
+  } finally { vi.restoreAllMocks(); vi.useRealTimers(); directory.remove(); }
+});

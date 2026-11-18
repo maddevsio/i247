@@ -28,5 +28,5 @@ it('keeps display-only quota host and full-age drift quiet while preserving a co
   next.digest!.sensors[1].thresholds = [{ path: 'load5', above: 15, value: 16 }];
   expect(compare(next)).not.toBe(compare(first));
   expect(compactDigest(next.digest!)).toContain('Host: configured threshold crossed; inspect status before intervention.');
-  expect(humanDigest(next, 'ru', 'UTC')).toContain('⚠️ Требуется действие');
+  expect(humanDigest(next, 'ru', 'UTC')).not.toContain('⚠️ Требуется действие');
 });

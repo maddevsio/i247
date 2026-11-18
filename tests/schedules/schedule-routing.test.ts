@@ -25,7 +25,8 @@ it('delivers owner changed digests and rising alerts through the default channel
     expect(http).toHaveBeenCalledTimes(2);
     const bodies = http.mock.calls.map(([, init]) => JSON.parse(init!.body as string));
     expect(bodies[0]).toMatchObject({ chat_id: 'FIXTURE_CHAT', text: '<b>Сводка · example · UTC</b>\n\nload: value=2' });
-    expect(bodies[1].text).toContain('⚠️ Требуется действие');
+    expect(bodies[1].text).toContain('load: value=5');
+    expect(bodies[1].text).not.toContain('⚠️ Требуется действие');
     set(9);
     config.sensors!.load.audience = ['coordinator'];
     expect((await runSchedules(config, 'example', false, { now: () => 20000 })).messages).toEqual([]);

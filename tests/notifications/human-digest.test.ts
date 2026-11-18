@@ -171,7 +171,7 @@ it('preserves supplied policy restrictions and the selected local reset time', (
   expect(text).toContain('20.11 10:45 GMT-5');
 });
 
-it('escapes free text and non-capacity sensors, showing action only when requested', () => {
+it('escapes free text and non-capacity sensors without adding operational instructions to owner layout', () => {
   expect(humanDigest({ role: 'owner', threadId: 'owner', message: '<b>a & b</b>' }, 'en')).toBe('&lt;b&gt;a &amp; b&lt;/b&gt;');
   const message = digestFixture();
   const driver = telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF' });
@@ -180,7 +180,7 @@ it('escapes free text and non-capacity sensors, showing action only when request
   message.digest!.sensors[0].status = 'unavailable';
   expect(humanDigest(message, 'en', 'UTC')).toBe('<b>Digest · i247&lt;&amp;&gt; · UTC</b>\n\ncustom&lt;&amp;&gt;: unavailable');
   message.digest!.sensors[0].actNow = true;
-  expect(humanDigest(message, 'ru')).toContain('⚠️ Требуется действие');
+  expect(humanDigest(message, 'ru')).not.toContain('⚠️ Требуется действие');
 });
 
 it('delivers quota host and task sections in one human message while preserving compact operational text', async () => {
@@ -205,7 +205,7 @@ it('delivers quota host and task sections in one human message while preserving 
     expect(text).toContain('Норма: нет полных данных');
     message.digest!.sensors[1].actNow = true;
     expect(humanDigest(message, 'en')).toContain('<b>Host</b>\nCPU: unknown');
-    expect(humanDigest(message, 'en')).toContain('⚠️ Action needed');
+    expect(humanDigest(message, 'en')).not.toContain('⚠️ Action needed');
   } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
 });
 

@@ -34,7 +34,7 @@ it('projects fresh worker counts from the shared acquired cycle without exposing
     expect(sent.map(message => [message.role, message.threadId])).toEqual([['supervisor', 'thread-s'], ['owner', 'owner']]);
     const owner = sent[1];
     expect(owner.activeWorkers).toBe(3);
-    expect(owner.quotaActors).toEqual(['dispatch']);
+    expect(owner).not.toHaveProperty('quotaActors');
     expect(owner.digest!.sensors.map(sensor => sensor.id)).toEqual(['board']);
     expect(humanDigest(owner, 'ru', 'UTC')).toContain('<b>Воркеры</b>\nАктивные: 3');
     expect(raw).toEqual(before);

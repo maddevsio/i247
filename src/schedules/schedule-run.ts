@@ -2,6 +2,7 @@ import { retainThreadObservations } from '../sensors/thread-observation/retentio
 import { observeInvocation } from '../state/state-guards.js';
 import { coreStore } from '../config/state/core-store.js';
 import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
+import { boardStalledRows } from '../sensors/board-summary.js';
 import { activeWorkerCount } from '../notifications/worker-digest.js';
 import { compactDigest } from '../notifications/compact-digest.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
@@ -25,7 +26,7 @@ type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
 type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
 type Schedule = Extract<NonNullable<FactoryConfig['scheduling']>['schedules'][string], { backend: 'i247' }>;
-type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: Map<string, Report> };
+type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: Map<string, Report>; snapshots?: Cycle['snapshots'] };
 type Cycle = Extract<NonNullable<Parameters<typeof sense>[4]>, { report: unknown }>;
 
 function currentAudienceThread(config: FactoryConfig, id: string, role: string) {
@@ -53,7 +54,7 @@ async function observe(config: FactoryConfig, project: string, settings: Schedul
 
 function acquiredCycle(config: FactoryConfig, report: Report, context: AudienceContext): Cycle {
   const acquired = { ...report, sensors: [...context.observations.values()].flatMap(value => value.sensors) };
-  return { report, snapshots: senseSnapshots(config, acquired, context.core, context.now) };
+  return { report, snapshots: context.snapshots ?? senseSnapshots(config, acquired, context.core, context.now) };
 }
 
 function scheduledAdvice(config: FactoryConfig, report: Report, cycle: Cycle, previous: ScheduleState[string] | undefined, role: string) {
@@ -100,6 +101,21 @@ function observedWorkers(config: FactoryConfig, observations: Map<string, Report
   return activeWorkerCount(config, sensor?.data, Date.parse(observedAt));
 }
 
+function supervisionCycle(cycle: Cycle, context: AudienceContext): Cycle {
+  const board = cycle.report.sensors.some(sensor => sensor.id === 'capacity') ? context.observations.get('board')?.sensors ?? [] : [];
+  return { ...cycle, report: { ...cycle.report, sensors: [...cycle.report.sensors,
+    ...board.filter(sensor => sensor.status === 'observed' && boardStalledRows(sensor.data as Parameters<typeof boardStalledRows>[0]).length
+      && !cycle.report.sensors.some(existing => existing.id === sensor.id))] } };
+}
+
+function audienceDigest(config: FactoryConfig, role: string, report: Report, delivered: Report, detailed: boolean) {
+  const language = config.roles[role]?.language ?? config.language;
+  const timezone = Object.values(config.notifications?.channels ?? {}).find(channel => channel.timezone)?.timezone;
+  const actors = Object.entries(config.roles).filter(([, settings]) => settings.permissions.includes('task.assign')).map(([id, settings]) => settings.alias ?? id);
+  return compactDigest(detailed ? delivered : report, detailed, detailed ? language : 'en', detailed ? timezone : undefined,
+    { recipient: config.roles[role]?.alias ?? role, assignmentActors: actors });
+}
+
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
   context: AudienceContext, cycle: Cycle) {
   const { state, store, now, dryRun, driver } = context;
@@ -107,15 +123,14 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const key = audienceKey(id, settings, role, threadId);
   const previous = state[key];
   if (!scheduleDue(settings, previous, now)) return;
-  const evaluation = await sense(config, project, undefined, role, cycle);
+  const capacityDetail = config.roles[role]?.permissions.includes('supervision.read') === true;
+  const supplied = capacityDetail ? supervisionCycle(cycle, context) : cycle;
+  const evaluation = await sense(config, project, undefined, role, supplied);
   const scheduled = scheduledAdvice(config, evaluation, cycle, advicePrevious(config, state, previous, role, threadId), role);
   const report = scheduled.report;
   if (!dryRun) retainThreadObservations(config, report);
   const deliveryReport = withCapacityPolicy(config, project, report);
-  const capacityDetail = config.roles[role]?.permissions.includes('supervision.read') === true;
-  const language = config.roles[role]?.language ?? config.language;
-  const timezone = Object.values(config.notifications?.channels ?? {}).find(channel => channel.timezone)?.timezone;
-  const data = compactDigest(capacityDetail ? deliveryReport : report, capacityDetail, capacityDetail ? language : 'en', capacityDetail ? timezone : undefined);
+  const data = audienceDigest(config, role, report, deliveryReport, capacityDetail);
   const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs);
   const { active, send } = digestIntent(report, previous, settings.contents.condition, comparison, scheduled.freshAdvice);
   // Dry-run intents live only in this disposable pass, so declarations still share dedupe without persistence.
@@ -123,8 +138,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   if (!dryRun) store.save(state);
   if (!send) return;
   const activeWorkers = observedWorkers(config, context.observations, report.observedAt);
-  const quotaActors = Object.entries(config.roles).filter(([, settings]) => settings.permissions.includes('task.assign')).map(([id, settings]) => settings.alias ?? id);
-  const message = { role, threadId, capacityDetail, activeWorkers, quotaActors, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
+  const message = { role, threadId, capacityDetail, activeWorkers, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
   await deliverDigest(scheduleDriver(config, role, active, driver),
     { ...message, digest: deliveryReport }, previous);
@@ -177,6 +191,18 @@ function admittedSchedules(config: FactoryConfig, core: CoreState | undefined, w
   return core?.stop?.active ? unfinished.filter(([id]) => pendingScheduleObligation(config, core, id, now)) : unfinished;
 }
 
+async function prepareDueSnapshots(config: FactoryConfig, project: string, selected: [string, Schedule][], context: AudienceContext) {
+  for (const [id, settings] of selected) {
+    const due = settings.audience.filter(role => scheduleDue(settings,
+      context.state[audienceKey(id, settings, role, currentAudienceThread(config, id, role))], context.now));
+    if (!due.length) continue;
+    try { await observe(config, project, settings, due, context.observations); }
+    catch (error) { if (!context.dryRun) recordPass(config, id, settings, context.state, context.now, true); throw error; }
+  }
+  const acquired = [...context.observations.values()].at(-1);
+  if (acquired) context.snapshots = acquiredCycle(config, acquired, context).snapshots;
+}
+
 function scheduleDue(settings: Schedule, previous: ScheduleState[string] | undefined, now: number) {
   if (settings.timing.kind === 'interval') return !previous || now - previous.at >= settings.timing.intervalSeconds * 1000;
   return now >= Date.parse(settings.timing.at) && (!previous || previous.failed);
@@ -211,8 +237,9 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
       const selected = admittedSchedules(config, core, work, now);
       if (core?.stop?.active && selected.length === 0) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], stopped: core.stop };
       if (core && (core.lifecycle !== 'initialized' || core.recovery.hold || core.maintenance || core.relocation || core.restoration)) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], blocked: 'Initialization/recovery or maintenance pending' };
-      const context = { state: store.read(), store, now, dryRun, driver: dependencies.driver, core, observations: new Map<string, Report>() };
+      const context: AudienceContext = { state: store.read(), store, now, dryRun, driver: dependencies.driver, core, observations: new Map<string, Report>() };
       const messages: Delivery[] = [];
+      await prepareDueSnapshots(config, project, selected, context);
       for (const [id, settings] of selected) {
         messages.push(...await runDeclaration(config, project, id, settings, context));
       }
