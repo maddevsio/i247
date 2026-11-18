@@ -1,0 +1,25 @@
+{
+  "verb": "update",
+  "name": "unavailable local artifact",
+  "kind": "refusal",
+  "args": [
+    "--runtime",
+    "runtime",
+    "--artifact",
+    "release.tgz",
+    "--sha",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "--digest",
+    "44b01af79c0784e5cbc684a3071ac92ef7b79506f1fca88fe356bf45edb762de",
+    "--config",
+    "factory.yaml",
+    "--quiet",
+    "--format",
+    "json"
+  ],
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "Local release package unavailable"
+  }
+}

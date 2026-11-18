@@ -1,0 +1,7 @@
+{
+  "name": "rollback",
+  "inputs": "--runtime path",
+  "description": "Restore the previous runtime in the selected installation offline",
+  "permission": null,
+  "order": 36
+}

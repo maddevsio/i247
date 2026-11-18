@@ -1,0 +1,44 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { commandPhase } from '../platform/command-progress.js';
+import { activateRuntime, runtimeCommand } from './harness-runtime.js';
+
+type PackagePin = { artifact: string; sha: string; digest: string; version?: string };
+
+function readArtifact(path: string): Buffer {
+  try { return readFileSync(path); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    throw new Error(`Local release package unavailable: ${path}; supply a retained artifact and its trusted pins`, { cause: error });
+  }
+}
+
+/** The caller obtains the artifact and its pins from a trusted source. */
+export function updatePackage(root: string, config: string, pin: PackagePin, log: (line: string) => void): boolean {
+  if (!/^[a-f0-9]{40}$/.test(pin.sha) || !/^[a-f0-9]{64}$/.test(pin.digest)) {
+    throw new Error('Package update requires a full source SHA and SHA-256 digest in lowercase hex');
+  }
+  commandPhase('verify artifact');
+  const bytes = readArtifact(pin.artifact);
+  if (createHash('sha256').update(bytes).digest('hex') !== pin.digest) throw new Error('Package SHA-256 digest mismatch');
+  const configPath = resolve(config);
+  return activateRuntime(root, release => {
+    commandPhase('unpack verified artifact');
+    const archive = join(release, '.artifact.tgz');
+    writeFileSync(archive, bytes);
+    runtimeCommand('tar', ['-xzf', archive, '--strip-components', '1'], release, process.env);
+    rmSync(archive);
+    const manifest = JSON.parse(readFileSync(join(release, 'package.json'), 'utf8')) as { name: string; version: string };
+    if (manifest.name !== 'i247' || typeof manifest.version !== 'string' || (pin.version !== undefined && pin.version !== manifest.version)) {
+      throw new Error('Package name or version does not match the selected i247 release');
+    }
+    commandPhase('verify installed package and configuration');
+    const launcher = 'bin/i247.mjs';
+    if (runtimeCommand('node', [launcher, '--version'], release, process.env).trim() !== pin.sha) throw new Error('Installed package source SHA does not match the pinned revision');
+    try { runtimeCommand('node', [launcher, '--quiet', '--config', configPath, 'config', 'check'], release, process.env); }
+    catch (error) { throw new Error(`Package could not validate configuration at ${configPath}`, { cause: error }); }
+    symlinkSync('i247.mjs', join(release, 'bin/i247'));
+    return `Package activated: i247 ${manifest.version} (${pin.sha}) at ${release}`;
+  }, log);
+}

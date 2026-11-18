@@ -34,7 +34,8 @@ export function runtimeSmoke(manifest: { project: string; config: string; issue:
   const revisions = current ? [current, release] : [release];
   const catalogs = revisions.map(path => {
     const grouped = join(path, 'src/commands/commands.json');
-    const catalog = existsSync(grouped) ? grouped : join(path, 'src/commands.json');
+    const legacy = join(path, 'src/commands.json');
+    const catalog = [grouped, legacy].find(file => existsSync(file)) ?? join(path, 'dist/commands/commands.json');
     return JSON.parse(readFileSync(catalog, 'utf8')) as { name: string }[];
   });
   for (const entry of manifest) {

@@ -1,0 +1,7 @@
+{
+  "name": "update",
+  "inputs": "--runtime path --artifact path --sha source-sha --digest sha256 [--package-version version] --config path",
+  "description": "Install or update from a trusted local npm package using a full source SHA and SHA-256 digest",
+  "permission": null,
+  "order": 35
+}

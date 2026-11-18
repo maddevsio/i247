@@ -1,0 +1,67 @@
+{
+  "verb": "update",
+  "name": "verified local artifact",
+  "kind": "success",
+  "args": [
+    "--runtime",
+    "runtime",
+    "--artifact",
+    "release.tgz",
+    "--sha",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "--digest",
+    "44b01af79c0784e5cbc684a3071ac92ef7b79506f1fca88fe356bf45edb762de",
+    "--config",
+    "factory.yaml",
+    "--quiet",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "release.tgz": "recorded archive bytes"
+  },
+  "transport": [],
+  "processes": {
+    "tar": [
+      {
+        "args": [
+          "-xzf",
+          "*",
+          "--strip-components",
+          "1"
+        ],
+        "files": {
+          "$CWD/package.json": "{\"name\":\"i247\",\"version\":\"0.1.0\"}",
+          "$CWD/bin/i247.mjs": ""
+        }
+      }
+    ],
+    "node": [
+      {
+        "args": [
+          "bin/i247.mjs",
+          "--version"
+        ],
+        "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "args": [
+          "bin/i247.mjs",
+          "--quiet",
+          "--config",
+          "$ROOT/factory.yaml",
+          "config",
+          "check"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "command": "update",
+      "status": "verified",
+      "restartRequired": false
+    }
+  }
+}

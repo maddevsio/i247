@@ -24,7 +24,7 @@
     "healthgate": "npm run health -- --check",
     "quick": "node --import tsx src/quality/quick-check-main.ts",
     "organisation": "node --import tsx src/quality/organisation-main.ts",
-    "prepack": "npm run build",
+    "prepack": "node bin/build.mjs --package",
     "docs": "node --import tsx src/quality/organisation-main.ts",
     "docs-refresh": "node --import tsx src/quality/organisation-main.ts --refresh",
     "prequick": "node --import tsx src/quality/local-check-main.ts",
@@ -35,6 +35,7 @@
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },
+  "bundleDependencies": true,
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@rolldown/binding-wasm32-wasi": "1.2.18",
@@ -53,6 +54,7 @@
     "i247.yaml",
     "docs/",
     "README.md",
+    "!dist/.build-stamp.json",
     "!dist/code-quality/",
     "!dist/npm-cache-scenarios.json",
     "examples/factory.yaml"
