@@ -67,7 +67,10 @@ it('keeps action sensors advisory, honors enablement and audience, and supports 
     plugin: sensorConfigSchema.parse({ at: ['board'], command: [process.execPath, '-e', 'console.log("{\\"value\\":4}")'] }),
   };
   expect(await withActionSensors(context, action)).toBe('done');
-  expect(stderr.mock.calls.map(row => row[0])).toEqual(['NOTICE · broken: unavailable\n', 'NOTICE · plugin: value=4 · act-now=no\n']);
+  expect(stderr.mock.calls.map(row => row[0])).toEqual([
+    'NOTICE · broken: unavailable (Sensor source execution failed) · act-now=unknown\n',
+    'NOTICE · plugin: value=4 · act-now=no\n',
+  ]);
   config.sensors = { off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }) };
   expect(withActionSensors(context, action)).toBe('done');
   config.sensors.off.enabled = true;

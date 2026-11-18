@@ -51,9 +51,9 @@ function threadDigestBrief(raw: unknown, actNow: boolean | null) {
   return `Thread attention: ${summary}. Queue/approval state is unverified; inspect status before intervention.\n`;
 }
 
-export function renderSense(report: SenseReport, automatic = false) {
+export function renderSense(report: SenseReport, automatic = false, includeReason = true) {
   return report.sensors.map(sensor => {
-    if (sensor.status !== 'observed') return `${sensor.id}: ${sensor.status}${automatic && 'reason' in sensor
+    if (sensor.status !== 'observed') return `${sensor.id}: ${sensor.status}${includeReason && 'reason' in sensor
       ? ` (${sensor.reason.replace(/\s+/g, ' ').trim().slice(0, 160)})` : ''} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`;
     if (sensor.id === 'thread-observation') {
       return automatic ? threadDigestBrief(sensor.data, sensor.actNow) : threadSensorBrief(sensor.data, sensor.actNow);

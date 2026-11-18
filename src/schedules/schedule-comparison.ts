@@ -38,7 +38,7 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
       data: automaticThreadComparison(sensor.data) });
     if (sensor.id === 'host-load') return JSON.stringify({ status: sensor.status, actNow: sensor.actNow,
       thresholds: sensor.thresholds.map(({ path, above }) => ({ path, above })), data: hostComparison(sensor.data) });
-    if (sensor.id !== 'capacity') return renderSense({ ...observation, sensors: [sensor] });
+    if (sensor.id !== 'capacity') return renderSense({ ...observation, sensors: [sensor] }, false, false);
     const capacity = sensor.data as CapacitySnapshot;
     const products = capacity.products.map(product => {
       const key = product.product;
