@@ -3,19 +3,20 @@ import { basename, dirname, resolve } from 'node:path';
 import type { FactoryConfig } from './config.js';
 import { primaryRoot } from './state/state-path.js';
 
-const sources = new WeakMap<object, { path: string; root: string; id: string }>();
+const sources = new WeakMap<object, { invocation: string; installation: string; root: string; id: string }>();
 
 /** File provenance is runtime context, never another desired YAML field or selector. */
 export function setConfigSource(config: FactoryConfig, path: string): FactoryConfig {
   const absolute = resolve(path);
-  sources.set(config, { path: existsSync(absolute) ? resolve(primaryRoot(dirname(absolute)), basename(absolute)) : absolute, root: config.root, id: config.id });
+  const installation = existsSync(absolute) ? resolve(primaryRoot(dirname(absolute)), basename(absolute)) : absolute;
+  sources.set(config, { invocation: absolute, installation, root: config.root, id: config.id });
   return config;
 }
 
-export function selectedConfigSource(config: Pick<FactoryConfig, 'id' | 'root'>): string | null {
+export function selectedConfigSource(config: Pick<FactoryConfig, 'id' | 'root'>, location: 'installation' | 'invocation' = 'installation'): string | null {
   const source = sources.get(config);
   if (!source) return null;
-  return source.root === config.root && source.id === config.id ? source.path : null;
+  return source.root === config.root && source.id === config.id ? source[location] : null;
 }
 
 /** Preserve selected-file provenance across real invocation snapshots and overlay validation. */
