@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { getPriority, platform } from 'node:os';
+import { platform } from 'node:os';
 
 export type ProcessInstance = { state: 'running'; identity: string } | { state: 'dead' | 'unknown' };
 let selfIdentity: string | undefined;
@@ -13,17 +13,8 @@ function linuxInstance(pid: number): ProcessInstance {
   if (!/^[a-f0-9-]{36}$/.test(boot)) return { state: 'unknown' };
   let stat: string;
   try { stat = readFileSync(`/proc/${pid}/stat`, 'utf8'); }
-  catch (error) {
-    // hidepid=2 also returns ENOENT for live processes. Only an independent,
-    // read-only kernel PID lookup can establish absence when stat is hidden.
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      try { getPriority(pid); }
-      catch (probe) {
-        if ((probe as { info?: { code?: string } }).info?.code === 'ESRCH') return { state: 'dead' };
-      }
-    }
-    return { state: 'unknown' };
-  }
+  // hidepid=2 also returns ENOENT for live processes; missing visibility is not death.
+  catch { return { state: 'unknown' }; }
   const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
   if (['Z', 'X'].includes(fields[0])) return { state: 'dead' };
   if (!/^\d+$/.test(fields[19])) return { state: 'unknown' };

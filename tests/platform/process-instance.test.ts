@@ -15,7 +15,7 @@ const boot = '00000000-0000-4000-8000-000000000000';
 it('observes the actual current process without sending a signal', () => {
   const signal = vi.spyOn(process, 'kill');
   expect(processInstance(process.pid)).toEqual({ state: 'running', identity: expect.stringMatching(/^[a-f0-9-]+:\d+$/) });
-  expect(processInstance(2147483647)).toEqual({ state: 'dead' });
+  expect(processInstance(2147483647)).toEqual({ state: 'unknown' });
   expect(signal).not.toHaveBeenCalled();
 });
 
@@ -24,7 +24,7 @@ it.each(['Z', 'X'])('recognizes a %s process as conclusively stopped', state => 
   expect(processInstance(1)).toEqual({ state: 'dead' });
 });
 
-it('distinguishes unavailable procfs from a proved absent process', () => {
+it('keeps unavailable or malformed procfs identity unknown', () => {
   expect(processInstance(NaN)).toEqual({ state: 'unknown' });
   expect(processInstance(-process.pid)).toEqual({ state: 'unknown' });
   vi.mocked(readFileSync).mockImplementationOnce(() => { throw Object.assign(new Error('no procfs'), { code: 'ENOENT' }); });
@@ -63,15 +63,6 @@ it('preserves a verified live owner when only its PID stat becomes hidden', asyn
   expect(processInstance(process.ppid)).toEqual(identity);
   expect(schedulerOwnership(s.config, true)).toMatchObject({ kind: 'reused', pid: process.ppid, instance: identity.identity });
   lease.release();
-});
-
-it('retains uncertainty when an independent PID lookup cannot establish absence', () => {
-  const read = vi.mocked(readFileSync).mockReturnValueOnce(boot).mockImplementationOnce(() => { throw Object.assign(new Error('hidden'), { code: 'ENOENT' }); });
-  const priority = vi.spyOn(os, 'getPriority').mockImplementation(() => { throw new Error('unavailable'); });
-  expect(processInstance(1)).toEqual({ state: 'unknown' });
-  read.mockReturnValueOnce(boot).mockImplementationOnce(() => { throw Object.assign(new Error('hidden'), { code: 'ENOENT' }); });
-  priority.mockImplementation(() => { throw Object.assign(new Error('denied'), { info: { code: 'EACCES' } }); });
-  expect(processInstance(1)).toEqual({ state: 'unknown' });
 });
 
 it('allows fresh Darwin self identity without procfs and keeps external live identity unknown', () => {
