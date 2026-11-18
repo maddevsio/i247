@@ -3,6 +3,35 @@ import { expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
 import { prStatus, readinessMarkdown } from '../../src/pr/pr-status.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { readWorkflow } from '../../src/config/workflow.js';
+
+it('publishes during pending CI and requires current green CI for independent review', () => {
+  const settings = configured(false);
+  const project = verbState.f.config;
+  project.workflow = readTrackedConfig('i247.yaml').workflow;
+  project.workflow!.stages.implementation.criteria = ['SCOPE'];
+  project.workflow!.stages.ci.criteria = ['CI'];
+  settings.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
+  const check = verbState.f.checks[0];
+  check.status = 'in_progress';
+  run('task-impl', { pr: 17, summary: 'Local gate passed' });
+  const owned = verbState.f.state().progress;
+  expect(owned).toMatchObject({ sha: data.candidateSha, evidence: [verbState.f.pull.html_url] });
+  expect(() => assign()).toThrow(`Workflow entry requires green CI for ${data.candidateSha}`);
+  check.status = 'completed';
+  assign();
+  check.status = 'in_progress';
+  expect(() => review()).toThrow(`Workflow entry requires green CI for ${data.candidateSha}`);
+  check.status = 'completed';
+  review();
+  expect(verbState.f.state().progress).toEqual(owned);
+  expect(verbState.f.state().decisions.at(-1)).toMatchObject({ sha: data.candidateSha, verdict: 'passed' });
+  const readiness = readinessForIssue({ ...settings, workflow: readWorkflow(project, project) }, 8);
+  verbState.f.pull.head.sha = data.previousSha;
+  expect(() => review()).toThrow('head changed since the original request');
+  expect(readinessMarkdown(prStatus(readiness, observePr(readiness, 17)))).toContain('- [ ] Independent review passed');
+});
 
 it('records bounded per-AC implementation evidence and keeps gate outcomes separate', () => {
   const settings = verbState.f.config.githubReadiness!;

@@ -33,11 +33,13 @@ action from the live candidate: resolve conflicts, obtain strategy-selected CI, 
 Historical worker instructions remain in JSON as `reported`; they do not override
 current evidence. A ready phase does not bypass the delivery gate.
 
-At the configured CI stage, read `ci-status` and dispatch its suggested command once if needed,
-then run `i247 ci-status --project example --sha <full-head-sha> --ref <branch> --pr N --wait`.
-Follow briefing for result publication timing: publish `task-impl` before independent
-decisions when they precede CI; the default i247 process publishes immediately after
-CI success. On failure read the brief, fix and repeat the validation chain. WAIT polls read-only for up to 30 minutes, shows
+Publish `task-impl` for the current head after the local gate and push. At the
+configured CI stage, read `ci-status` and dispatch its suggested command once if
+needed, then yield while CI is pending. Independent review in i247 requires the
+current result and green CI. On failure read the brief, fix and repeat the
+validation chain. When explicitly waiting, add `--wait` to
+`i247 ci-status --project example --sha <full-head-sha> --ref <branch> --pr N`.
+WAIT polls read-only for up to 30 minutes, shows
 queued duration on stderr, and prints the normal result (including JSON when
 requested); it exits 0 for success and 2 for failure, cancellation, timeout or
 unavailable/stale evidence. It never dispatches CI.
