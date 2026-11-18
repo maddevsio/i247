@@ -16,31 +16,75 @@ export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapsho
     .replace('\nnext:', `\n${[...providers, ...Object.values(status.throttling ?? {}).flatMap(throttleLines)].join('\n')}\nnext:`);
 }
 
-function renderCredits(credits: NonNullable<CapacitySnapshot['products'][number]['quota']['pools'][number]['credits']>): string {
-  if (credits.unlimited === true) return 'credits unlimited';
-  if (credits.balance != null) {
-    const value = credits.balance;
-    return `credits ${value >= 1000 ? `${(value / 1000).toFixed(1)}K` : String(value)}`;
-  }
-  return `credits ${credits.has_credits === true ? 'available' : credits.has_credits === false ? 'none' : 'unknown'}`;
+type Quota = CapacitySnapshot['products'][number]['quota'];
+type Display = { language: string; timezone: string };
+
+function quotaWords(language?: string) {
+  return language?.startsWith('ru')
+    ? { unknown: 'неизвестно', ageUnknown: 'возраст неизвестен', unlimited: 'без ограничений', available: 'есть', none: 'нет', credits: 'Кредиты', pool: 'Пул', remaining: 'осталось', reset: 'сброс', expired: 'окно истекло', resets: 'Банк RESET', lastKnown: 'Последние известные данные' }
+    : { unknown: 'unknown', ageUnknown: 'age unknown', unlimited: 'unlimited', available: 'available', none: 'none', credits: 'Credits', pool: 'Pool', remaining: 'remaining', reset: 'reset', expired: 'expired window', resets: 'RESET bank', lastKnown: 'last known' };
 }
 
-/** Shared observed quota detail; pool ordinals preserve source order without inventing identities. */
-export function capacityQuotaDetails(quota: CapacitySnapshot['products'][number]['quota'], distinguishPools = false): string[] {
+function unknown(display: Display | undefined) {
+  return quotaWords(display?.language).unknown;
+}
+
+function duration(minutes: number | null, ru = false) {
+  if (minutes === null) return ru ? 'окно' : 'window';
+  if (minutes % 1440 === 0) return `${minutes / 1440}d`;
+  return minutes % 60 === 0 ? `${minutes / 60}h` : `${minutes}m`;
+}
+
+function resetTime(value: string | null, display: Display) {
+  if (value === null) return unknown(display);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: display.timezone,
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'shortOffset',
+  }).formatToParts(new Date(value)).map(part => [part.type, part.value]));
+  return `${parts.day}.${parts.month} ${parts.hour}:${parts.minute} ${parts.timeZoneName}`;
+}
+
+function creditValue(credits: NonNullable<Quota['pools'][number]['credits']>, display: Display | undefined) {
+  const words = quotaWords(display?.language);
+  if (credits.unlimited === true) return words.unlimited;
+  if (credits.balance != null) {
+    const value = credits.balance;
+    return !display && value >= 1000 ? `${(value / 1000).toFixed(1)}K` : String(value);
+  }
+  if (credits.has_credits === true) return words.available;
+  return credits.has_credits === false ? words.none : words.unknown;
+}
+
+function renderWindow(window: Quota['pools'][number]['windows'][number], display: Display | undefined) {
+  const label = duration(window.window_minutes, display?.language.startsWith('ru'));
+  if (display) {
+    const words = quotaWords(display.language);
+    const remaining = window.remaining_percent === null ? unknown(display) : `${window.remaining_percent}%`;
+    const state = window.state === 'expired_window' ? ` · ${words.expired}` : '';
+    return `${label}: ${words.remaining} ${remaining} · ${words.reset} ${resetTime(window.resets_at, display)}${state}`;
+  }
+  return `${label}: ${window.remaining_percent === null ? 'unknown' : `${window.remaining_percent}% left`}${window.state === 'open' ? '' : `, ${window.state === 'exhausted' ? 'exhausted' : 'expired'}`}${window.resets_at === null ? '' : `, resets ${window.resets_at.slice(5, 16).replace('T', ' ')}Z`}`;
+}
+
+function renderResets(resets: Quota['resets'], display: Display | undefined) {
+  const label = display ? quotaWords(display.language).resets : 'resets';
+  const expiries = resets?.expires_at.slice(0, 3).map(value => display ? resetTime(value, display) : value.slice(5, 10)) ?? [];
+  return `${label}: ${resets?.available_count ?? unknown(display)}${expiries.length ? ` (${expiries.join(', ')})` : ''}`;
+}
+
+/** Shared quota facts; SUP adds local times and source-order pool ordinals, never source identities. */
+export function capacityQuotaDetails(quota: Quota, display?: Display): string[] {
+  const words = quotaWords(display?.language);
+  const creditLabel = display ? words.credits : 'credits';
   const windows = quota.pools.flatMap((pool, index) => {
-    const entries = pool.windows.map(w => {
-      const minutes = w.window_minutes;
-      const duration = minutes === null ? 'window' : minutes % 1440 === 0 ? `${minutes / 1440}d` : minutes % 60 === 0 ? `${minutes / 60}h` : `${minutes}m`;
-      return `${duration}: ${w.remaining_percent === null ? 'unknown' : `${w.remaining_percent}% left`}${w.state === 'open' ? '' : `, ${w.state === 'exhausted' ? 'exhausted' : 'expired'}`}${w.resets_at === null ? '' : `, resets ${w.resets_at.slice(5, 16).replace('T', ' ')}Z`}`;
-    });
-    if (pool.credits) entries.push(renderCredits(pool.credits));
-    return distinguishPools && quota.pools.length > 1 ? [`pool ${index + 1}: ${entries.join(' · ')}`] : entries;
+    const prefix = display && quota.pools.length > 1 ? `${words.pool} ${index + 1} · ` : '';
+    const entries = pool.windows.map(window => `${prefix}${renderWindow(window, display)}`);
+    if (pool.credits) entries.push(`${prefix}${creditLabel} ${creditValue(pool.credits, display)}`);
+    return entries;
   });
-  const resets = quota.resets;
-  windows.push(`resets: ${resets?.available_count ?? 'unknown'}${resets && resets.expires_at.length > 0 ? ` (${resets.expires_at.slice(0, 3).map(value => value.slice(5, 10)).join(', ')})` : ''}`);
-  if (!quota.pools.some(pool => pool.credits)) windows.push('credits unknown');
-  if (quota.freshness === 'last_known') windows.push(`last known ${quota.age_seconds === null ? 'age unknown' : `${quota.age_seconds}s`}`);
-  if (quota.ordinary_usage_allowed === false) windows.push('ordinary usage disallowed');
+  windows.push(renderResets(quota.resets, display));
+  if (!quota.pools.some(pool => pool.credits)) windows.push(`${creditLabel} ${unknown(display)}`);
+  if (quota.freshness === 'last_known') windows.push(`${words.lastKnown} ${quota.age_seconds === null ? words.ageUnknown : `${quota.age_seconds}s`}`);
+  if (quota.ordinary_usage_allowed === false && !display) windows.push('ordinary usage disallowed');
   if (quota.reason) windows.push(quota.reason);
   return windows;
 }

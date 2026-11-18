@@ -107,7 +107,9 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   if (!dryRun) retainThreadObservations(config, report);
   const deliveryReport = withCapacityPolicy(config, project, report);
   const capacityDetail = config.roles[role]?.permissions.includes('supervision.read') === true;
-  const data = compactDigest(capacityDetail ? deliveryReport : report, capacityDetail);
+  const language = config.roles[role]?.language ?? config.language;
+  const timezone = Object.values(config.notifications?.channels ?? {}).find(channel => channel.timezone)?.timezone;
+  const data = compactDigest(capacityDetail ? deliveryReport : report, capacityDetail, capacityDetail ? language : 'en', capacityDetail ? timezone : undefined);
   const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs);
   const { active, send } = digestIntent(report, previous, settings.contents.condition, comparison, scheduled.freshAdvice);
   // Dry-run intents live only in this disposable pass, so declarations still share dedupe without persistence.

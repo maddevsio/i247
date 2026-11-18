@@ -136,10 +136,14 @@ it('reports selected credit continuation without dumping balances or granting un
   expect(JSON.stringify(data)).toBe(before);
   expect(humanDigest(message, 'ru')).toContain('продолжение за кредиты');
   message.capacityDetail = true;
-  expect(humanDigest(message, 'en')).toContain('codex: credits continuation');
-  expect(humanDigest(message, 'en')).toContain('credits 35.9K');
-  expect(compactDigest(message.digest!, true)).toContain('codex: credits continuation');
+  expect(humanDigest(message, 'en')).toContain('ordinary quota limited; credits continuation permitted by policy');
+  expect(humanDigest(message, 'en')).toContain('Credits 35921.130636');
+  expect(compactDigest(message.digest!, true)).toContain('credits continuation permitted by policy');
   expect(JSON.stringify(data)).toBe(before);
+  data.throttling[message.digest!.project].mode = 'stop';
+  expect(compactDigest(message.digest!, true)).not.toContain('credits continuation');
+  data.throttling[message.digest!.project].mode = 'normal';
+  message.capacityDetail = false;
   const reason = data.throttling[message.digest!.project].reasons[0];
   reason.selectedRemedy = 'reset';
   expect(humanDigest(message, 'en')).toContain('codex: unavailable');

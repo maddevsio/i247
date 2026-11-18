@@ -20,6 +20,7 @@ it('projects selected credits continuation into SUP detail while retaining CRD a
     load: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({ value: 1 }))'] }),
   };
   config.scheduling!.threads.owner = 'owner-thread';
+  config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], tokenEnv: 'UNUSED', chatIdEnv: 'UNUSED', timezone: 'Europe/Moscow' } } };
   config.scheduling!.schedules.quota = scheduleDeclarationSchema.parse({ backend: 'i247', owner: 'coordinator',
     timing: { kind: 'interval', intervalSeconds: 10 }, audience: ['supervisor', 'coordinator', 'owner'],
     contents: { kind: 'sensors', sensors: ['capacity', 'load'], condition: 'changed' } });
@@ -30,9 +31,10 @@ it('projects selected credits continuation into SUP detail while retaining CRD a
     await runSchedules(config, 'example', false, { driver: { send: message => { sent.push(message); } }, now: () => 0 });
     expect(sent).toHaveLength(3);
     expect(sent.map(message => message.role)).toEqual(['supervisor', 'coordinator', 'owner']);
-    expect(sent[0].message).toContain('codex: credits continuation');
-    expect(sent[0].message).toContain('credits 101');
-    expect(sent[0].message).toContain('resets: 2');
+    expect(sent[0].message).toContain('обычная квота ограничена; продолжение за кредиты разрешено политикой');
+    expect(sent[0].message).toContain('Кредиты 101');
+    expect(sent[0].message).toContain('Банк RESET: 2');
+    expect(sent[0].message).toContain('Ресурсы · example · Europe/Moscow');
     for (const message of sent.slice(1)) {
       expect(message.message).toContain('codex: unavailable');
       expect(message.message).not.toContain('credits 101');

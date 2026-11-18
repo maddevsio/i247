@@ -29,14 +29,14 @@ it('compares compact quota briefs, ignoring observation times and ages and perce
   const expectUnknown = async (time: number) => {
     const result = await pass(time);
     expect(result.messages).toHaveLength(2);
-    expect(result.messages[0].message).toContain('codex: unverified');
+    expect(result.messages[0].message).toContain('codex: неизвестно');
   };
   try {
     quota.status = 'unknown'; quota.pools = []; save();
     expect((await pass(-10000)).messages).toHaveLength(2);
     quota.status = 'available'; quota.pools = [{ windows: [window] }]; save();
     readCommand.mockClear();
-    expect((await pass(0, true)).messages[0].message).toContain('7d: 68.1% left');
+    expect((await pass(0, true)).messages[0].message).toContain('7d: осталось 68.1%');
     expect(readCommand).toHaveBeenCalledTimes(1);
     const delivered = await pass(0);
     expect(delivered.messages.map(item => [item.role, item.threadId])).toEqual([['supervisor', 'thread-s'], ['coordinator', 'thread-c']]);

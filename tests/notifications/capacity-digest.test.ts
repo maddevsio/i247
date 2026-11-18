@@ -5,7 +5,7 @@ import { renderCapacity } from '../../src/capacity/render-capacity.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
 import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 
-it('renders the same multi-pool quota, reset bank and credit facts only for SUP without mutating them', () => {
+it('renders plain SUP provider groups and local window times from the same facts without granting paid continuation', () => {
   const message = digestFixture();
   const data = message.digest!.sensors[0].data as CapacitySnapshot;
   const quota = data.products[0].quota;
@@ -18,32 +18,44 @@ it('renders the same multi-pool quota, reset bank and credit facts only for SUP 
     { windows: [{ ...window, window_minutes: 1440, remaining_percent: 76 }] },
   ];
   const before = structuredClone(data);
-  const detailed = compactDigest(message.digest!, true);
-  const provider = renderCapacity(data).split('\n').find(line => line.startsWith('codex available'))!
-    .replace('codex available', 'codex observation: available');
-  expect(detailed.replace(/pool \d+: /g, '')).toContain(provider);
-  expect(detailed).toContain('Observation: available · fresh\ncodex: unavailable');
-  for (const value of ['pool 1: 5h: 0% left, exhausted, resets 11-20 15:45Z', '7d: 34% left',
-    'credits 125.5', 'pool 2: 1d: 76% left', 'resets: 2 (11-20, 11-25)']) expect(detailed).toContain(value);
-  expect(compactDigest(message.digest!)).not.toMatch(/pool|125.5|34%|resets:/);
+  const detailed = compactDigest(message.digest!, true, 'ru', 'Europe/Moscow');
+  expect(detailed).toContain('Ресурсы · i247<&> · Europe/Moscow\ncodex: обычная квота ограничена');
+  for (const line of ['Пул 1 · 5h: осталось 0% · сброс 20.11 18:45 GMT+3',
+    'Пул 1 · 7d: осталось 34% · сброс 20.11 18:45 GMT+3', 'Пул 1 · Кредиты 125.5',
+    'Пул 2 · 1d: осталось 76% · сброс 20.11 18:45 GMT+3',
+    'Банк RESET: 2 (20.11 03:00 GMT+3, 25.11 03:00 GMT+3)']) expect(detailed.split('\n')).toContain(line);
+  expect(detailed).not.toMatch(/codex: unavailable|недоступен|продолжение|<b>|⚠️|9220|71%/);
+  expect(renderCapacity(data)).toContain('credits 125.5');
+  expect(compactDigest(message.digest!)).not.toMatch(/Пул|125.5|34%|resets:/);
   expect(humanDigest(message, 'en')).not.toContain('125.5');
-  message.capacityDetail = true;
-  expect(humanDigest(message, 'en').replace(/pool \d+: /g, '')).toContain(provider);
   expect(data).toEqual(before);
 });
 
-it('labels stale and last-known details without granting current availability or losing unavailable status', () => {
+it('keeps unknown and unavailable provider observations on one line with honest last-known status', () => {
   const message = digestFixture();
   const data = message.digest!.sensors[0].data as CapacitySnapshot;
-  data.freshness = 'stale'; data.reason = 'stale';
+  data.freshness = 'stale';
   const quota = data.products[0].quota;
   quota.status = 'unavailable'; quota.freshness = 'last_known'; quota.age_seconds = 120;
   quota.reason = 'network_error';
-  const text = compactDigest(message.digest!, true);
-  expect(text).toContain('Observation: available · stale · stale');
-  expect(text).toContain('codex: unverified\ncodex observation: unavailable');
-  expect(text).toContain('last known 120s');
-  expect(text).toContain('network_error');
-  quota.age_seconds = null; quota.pools = [];
-  expect(compactDigest(message.digest!, true)).toContain('resets: unknown · credits unknown · last known age unknown');
+  const text = compactDigest(message.digest!, true, 'en', 'UTC');
+  expect(text).toContain('Observation: stale\ncodex: observation unavailable · last known (120s) · network_error');
+  expect(text).not.toMatch(/45%|Credits|RESET/);
+  quota.status = 'unknown'; quota.age_seconds = null;
+  expect(compactDigest(message.digest!, true, 'ru', 'UTC')).toContain('codex: неизвестно');
+  expect(compactDigest(message.digest!, true, 'ru', 'UTC').split('\n').filter(line => line.startsWith('codex'))).toHaveLength(1);
+});
+
+it('shows unknown window facts, expired observations and exact credit balances in the selected timezone', () => {
+  const message = digestFixture();
+  const data = message.digest!.sensors[0].data as CapacitySnapshot;
+  const quota = data.products[0].quota;
+  Object.assign(quota.pools[0].windows[0], { window_minutes: null, remaining_percent: null, resets_at: null, state: 'expired_window' });
+  quota.pools[0].credits = { has_credits: true, unlimited: false, balance: 9220.27 };
+  const text = compactDigest(message.digest!, true, 'en', 'America/New_York');
+  expect(text).toContain('Capacity · i247<&> · America/New_York\ncodex: ordinary quota unverified');
+  expect(text).toContain('window: remaining unknown · reset unknown · expired window');
+  expect(text).toContain('Credits 9220.27\nRESET bank: unknown');
+  expect(text).not.toContain('credits continuation');
+  expect(compactDigest(message.digest!, true, 'ru', 'UTC')).toContain('окно: осталось неизвестно · сброс неизвестно · окно истекло');
 });
