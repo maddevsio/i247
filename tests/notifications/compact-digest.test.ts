@@ -33,6 +33,18 @@ it('keeps unavailable sensors and host-load summaries in their own named section
   expect(compactDigest(report)).toContain('Host: configured threshold crossed; inspect status before intervention.');
 });
 
+it('keeps absent thread facts quiet and reports a configured crossing without inventing queue state', () => {
+  const report = digestFixture().digest!;
+  const sensor = report.sensors[0];
+  sensor.id = 'thread-observation'; sensor.data = null; sensor.actNow = null;
+  const before = structuredClone(report);
+  expect(compactDigest(report)).toBe('\n');
+  expect(report).toEqual(before);
+  sensor.actNow = true;
+  expect(compactDigest(report)).toBe('Thread attention: configured thread threshold crossed. Queue/approval state is unverified; inspect status before intervention.\n');
+  expect(sensor.data).toBeNull();
+});
+
 it('renders the shared evaluation once after all sensor sections without replacing unknown facts', () => {
   const report = digestFixture().digest!;
   report.sensors.push({ ...report.sensors[0], id: 'other', status: 'unavailable' });
