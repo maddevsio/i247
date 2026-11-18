@@ -52,8 +52,11 @@ it('uses actual configured host threshold crossings and existing stalled signals
 
 it('keeps unknown observations uncertain and uses only already-routed team advice', () => {
   const report = digestFixture().digest!;
-  report.sensors[0].status = 'unavailable'; report.sensors[0].data = null;
-  expect(supervisionLead(report, 'en', 'UTC', context)).toContain('verify the observations');
+  report.sensors[0] = { ...report.sensors[0], status: 'unavailable', data: null, actNow: null, thresholds: [],
+    reason: ' Sensor source\n execution failed ' + 'x'.repeat(200) };
+  const lead = supervisionLead(report, 'en', 'UTC', context);
+  expect(lead).toContain('verify the observations');
+  expect(lead).toContain('reason=' + ('Sensor source execution failed ' + 'x'.repeat(200)).slice(0, 160) + ';');
   expect(supervisionLead(report, 'ru', 'UTC')).toContain('влияние на работу не подтверждено');
   report.teamAdvice = { desiredProductive: 2, hardLimit: 4, productive: null, waiting: null, unknown: null, workers: [], opportunity: null,
     advice: [{ role: 'sup', condition: 'uncertain-opportunity', kind: 'check-applicability', issues: [7], message: 'Check dependencies for #7.' }] };
@@ -90,12 +93,12 @@ it('turns embedded missing quota/partial team evidence and empty input into boun
   const { report, data } = quotaReport();
   data.status = 'unknown'; data.freshness = 'unknown'; data.products = [];
   const template = report.sensors[0];
-  report.sensors.push({ ...template, id: 'thread-observation', data: { status: 'partial', subjects: [] }, actNow: null });
+  report.sensors.push({ ...template, id: 'thread-observation', data: { status: 'partial', reason: 'context source missing', subjects: [] }, actNow: null });
   const before = structuredClone(report);
   const lead = supervisionLead(report, 'en', 'UTC', context);
   expect(lead).toContain('verify the observations with crd before deciding');
   expect(lead).toContain('source=unknown; freshness=unknown');
-  expect(lead).toContain('thread-observation: status=observed; source=partial; act-now=unknown');
+  expect(lead).toContain('thread-observation: status=observed; source=partial; reason=context source missing; act-now=unknown');
   expect(lead).not.toMatch(/no intervention required|work is blocked|paid continuation permitted|workers=0/);
   expect(report).toEqual(before);
   report.sensors = report.sensors.slice(1);

@@ -63,7 +63,7 @@ export function showBriefing(invocation: CliContext) {
   const config = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);
   if (values['check-plan']) return checkBriefingPlan(invocation, config);
   const { context, task } = briefingContext(config, values, mode);
-  const render = (alerts: Parameters<Parameters<typeof sensors.withSensorAlerts>[3]>[0]) => {
+  const render = (alerts: Parameters<Parameters<typeof sensors.withBriefingSensorAlerts>[4]>[0]) => {
     context.sensorAlerts = alerts;
     const source = JSON.stringify(context, null, 2) + '\n';
     const rules = briefingRules(config, values.role!, values.project!, values.config!);
@@ -73,7 +73,7 @@ export function showBriefing(invocation: CliContext) {
     write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules));
   };
   return mode.complete || mode.section === 'sensorAlerts'
-    ? sensors.withSensorAlerts(config, values.project, values.role, render) : render([]);
+    ? sensors.withBriefingSensorAlerts(config, values.project, values.role, values.config, render) : render([]);
 
 }
 

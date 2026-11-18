@@ -26,7 +26,9 @@ function emptyScheduler() {
 it('registers its actual process at loop startup and releases the existing schedule lock on signal', async () => {
   const s = emptyScheduler();
   s.store.update((state, save) => { state!.recovery.status = 'operator-reconciled'; save(state!); });
-  const result = await loopSchedules(s.config, 'consumer', () => {
+  const result = await loopSchedules(s.config, 'consumer', pass => {
+    expect(pass).toHaveProperty('blocked');
+    expect(s.store.read()?.configuration.accepted['schedule-loop']).toBeUndefined();
     expect(s.store.read()?.guards['schedule-loop'].pid).toBe(process.pid);
     expect(s.store.read()?.recovery.status).toBe('unknown');
     expect(() => resetState(s.config, 'all', 'destroy:consumer:all')).toThrow('Active writer');
@@ -67,11 +69,12 @@ it('reuses an old-revision survivor after a profile-only edit without accepting 
     expect(readFileSync(ownerPath, 'utf8')).toBe(owner);
     expect(s.store.read()).toEqual(before);
     expect(adoptionReport(requested).consumers.find(row => row.consumer === 'schedule-loop'))
-      .toMatchObject({ accepted, status: 'pending', adoption: 'process-restart' });
-    expect(scheduleStatus(requested).schedules.map(row => row.status)).toEqual(['pending', 'pending', 'pending', 'pending']);
+      .toMatchObject({ accepted, status: 'pending', adoption: 'next-safe-pass' });
+    const unchanged = scheduleStatus(requested).schedules;
+    expect(unchanged.map(row => row.status)).toEqual(['active', 'active', 'active', 'active']);
     await vi.advanceTimersByTimeAsync(1000);
     expect(report).toHaveBeenCalledTimes(2);
-    expect(Object.values(s.store.read()!.schedules!).map(row => row.acceptedRevision)).toEqual(Array(4).fill(accepted));
+    expect(Object.values(s.store.read()!.schedules!).map(row => row.acceptedRevision)).toEqual(unchanged.map(row => row.expectedRevision));
     expect(s.store.read()!.configuration.accepted['schedule-loop']).toBe(accepted);
   } finally { process.emit('SIGTERM'); await running; }
 });

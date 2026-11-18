@@ -52,7 +52,7 @@ function enabledHealth(inventory: ScheduleInventory, row: Row, observed: Schedul
     return finding('obsolete-recipient', true, 'Observed owner or recipient differs from current pin/runtime binding; rebind explicitly');
   }
   if (observed.lastAttempt?.result === 'failed') return finding('failed', true, 'Last execution or delivery failed; inspect the actual receipt');
-  if (!inventory.revision || observed.acceptedRevision !== inventory.revision || observed.enabled !== true) return finding('pending', true, 'Desired revision/enabled intent has not been confirmed by the backend');
+  if (!inventory.revision || ![row.expectedRevision, inventory.revision].includes(observed.acceptedRevision ?? '') || observed.enabled !== true) return finding('pending', true, 'Desired revision/enabled intent has not been confirmed by the backend');
   if (!matchesDeclaration(row, observed)) return finding('pending', true, 'Observed cadence or contents differ from desired; explicit backend update and readback required');
   return nextRunHealth(row, observed, now);
 }

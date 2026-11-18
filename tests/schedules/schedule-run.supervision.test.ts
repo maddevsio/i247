@@ -2,11 +2,11 @@ import { assert, expect, it, vi } from 'vitest';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { bodyTime } from '../fixtures/github-fixture.js';
+import { mockSharedSensorWorker, scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as senseSource from '../../src/sensors/sense.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
-import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { boardSensor } from '../../src/sensors/board-summary.js';
@@ -33,6 +33,7 @@ function expectSupEvent(messages: DigestMessage[], count: number, proof: string,
 
 it('prepares due acquisitions once and delivers explicitly selected stalled/quota/host facts to SUP without changing quiet memory', async () => {
   const { config, directory } = scheduleFixture('changed');
+  mockSharedSensorWorker();
   const factory = readTrackedConfig('i247.yaml'), now = Date.parse(bodyTime) + 3 * 3600000;
   vi.useFakeTimers().setSystemTime(now);
   config.sensors = factory.sensors; config.scheduling = factory.scheduling;
@@ -84,6 +85,7 @@ function malformedCapacity(config: ReturnType<typeof scheduleFixture>['config'])
 
 function staggeredFixture() {
   const { config, directory } = scheduleFixture('changed');
+  mockSharedSensorWorker();
   const now = Date.parse(bodyTime) + 3 * 3600000;
   vi.useFakeTimers().setSystemTime(now);
   const policy = readTrackedConfig('i247.yaml').tasks.stall;
@@ -144,7 +146,8 @@ it('keeps independent declarations quiet or sending from their own inputs and re
     const template = sent.filter(message => message.role === 'owner').at(-1)!.digest!;
     const unknown = vi.spyOn(senseSource, 'sense').mockImplementation((...args) => args[2] === 'board'
       ? Promise.resolve({ ...template, observedAt: new Date().toISOString(), teamAdvice: undefined,
-        sensors: template.sensors.map(sensor => ({ ...sensor, status: 'unavailable', data: null, actNow: null, thresholds: [] })) })
+        sensors: template.sensors.map(sensor => ({ ...sensor, status: 'unavailable', reason: 'Sensor source execution failed',
+          data: null, actNow: null, thresholds: [] })) })
       : actualSense(...args));
     await pass(3604);
     expect(sup()).toHaveLength(2);

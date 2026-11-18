@@ -36,7 +36,7 @@ it('records actual recurring process/revision/attempt receipts without treating 
     await runSchedules(s.config, 'example', false, { driver: { send }, now: () => now });
     const report = scheduleStatus(s.config, now);
     expect(report).toMatchObject({ healthy: true, schedules: [{ status: 'active', observations: [{
-      schedulerId: String(process.pid), acceptedRevision: desiredRevision(s.config),
+      schedulerId: String(process.pid), acceptedRevision: report.schedules[0].expectedRevision,
       nextRunAt: new Date(now + 10000).toISOString(), lastAttempt: { result: 'success' },
     }] }] });
     await runSchedules(s.config, 'example', false, { driver: { send }, now: () => now + 1000 });
@@ -92,6 +92,9 @@ it('permits only an explicitly bound pending one-shot under STOP and never react
     expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
     bind({ nextRunAt: null });
     expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
+    bind({ acceptedRevision: null });
+    expect(scheduleStatus(s.config, now).schedules[0].status).toBe('pending');
+    expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
     bind();
     const before = s.store.read();
     expect((await pass(true)).messages).toHaveLength(1);
@@ -103,6 +106,7 @@ it('permits only an explicitly bound pending one-shot under STOP and never react
     s.config.scheduling!.alias = 'Unconsumed replacement configuration';
     expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
     s.config.scheduling!.alias = alias;
+    bind({ acceptedRevision: scheduleStatus(s.config, now).schedules[0].expectedRevision });
     expect((await pass()).messages).toHaveLength(1);
     expect(s.store.read()).toMatchObject({ stop: { active: true }, pending: [{ id: 'return-loan' }] });
     // Dispatch completion does not fabricate external loan return or remove the pending obligation.

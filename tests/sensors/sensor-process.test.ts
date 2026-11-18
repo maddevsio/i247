@@ -1,6 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { execFile } from 'node:child_process';
+import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import { sensorProcess } from '../../src/sensors/sensor-process.js';
+import { sense } from '../../src/sensors/sense.js';
 import { configuration } from '../fixtures/config-fixture.js';
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 
@@ -10,7 +12,7 @@ it('bounds the real process boundary, supplies config over stdin and parses obse
   vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
     expect(args[2]).toMatchObject({ timeout: 10000, maxBuffer: 1048576 });
     const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
-    callback(null, '{"tasks":3}', 'github calls: 2 (writes 0)\n');
+    callback(null, '{"data":{"tasks":3}}', 'github calls: 2 (writes 0)\n');
     return { stdin: { end } } as never;
   });
   expect(await sensorProcess(configuration(), 'example', 'board')).toEqual({ tasks: 3 });
@@ -26,5 +28,41 @@ it('propagates process deadlines and malformed results without raw child diagnos
       return { stdin: { end: vi.fn() } } as never;
     });
     await expect(sensorProcess(configuration(), 'example', 'board')).rejects.toThrow();
+  }
+});
+
+it('passes the operational sensor deadline to the owning process', async () => {
+  vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+    const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
+    callback(null, '{"data":{}}', '');
+    return { stdin: { end: vi.fn() } } as never;
+  });
+  const config = configuration();
+  config.sensors = { board: { enabled: true, audience: [], waitingMinutes: 20, thresholds: [], timeoutMs: 400 } };
+  await sensorProcess(config, 'example', 'board');
+  expect(vi.mocked(execFile).mock.lastCall?.[2]).toMatchObject({ timeout: 400 });
+});
+
+it('carries a worker acquisition failure back as structured evidence', async () => {
+  const observation = { status: 'unavailable', reason: 'Sensor source execution failed' };
+  vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+    const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
+    callback(null, JSON.stringify({ failure: observation }), '');
+    return { stdin: { end: vi.fn() } } as never;
+  });
+  vi.mocked(execFile).mockClear();
+  const report = await sense(configuration(), 'example', 'board', undefined, { shared: true });
+  expect(report.sensors).toMatchObject([{ id: 'board', ...observation, data: null, actNow: null, thresholds: [] }]);
+  expect(execFile).toHaveBeenCalledOnce();
+});
+
+it('preserves worker refusals and exceptional evaluation failures as errors', async () => {
+  for (const [error, expected] of [['refused', VerbRefusal], ['evaluation', Error]] as const) {
+    vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+      const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
+      callback(null, JSON.stringify({ error }), 'private worker trace');
+      return { stdin: { end: vi.fn() } } as never;
+    });
+    await expect(sensorProcess(configuration(), 'example', 'board')).rejects.toThrow(expected);
   }
 });

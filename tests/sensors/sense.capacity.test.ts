@@ -7,15 +7,16 @@ import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
-import { renderSense, sense } from '../../src/sensors/sense.js';
+import { renderSense, sense, senseSnapshots } from '../../src/sensors/sense.js';
 import * as sensorProcess from '../../src/sensors/sensor-process.js';
-import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { mockSharedSensorWorker, scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { throttleNow, throttleReset, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 const audience = ['supervisor', 'coordinator'];
 const weeklyReset = '2026-11-20T00:00:00.000Z';
 
 function quotaScenario() {
+  mockSharedSensorWorker();
   const { config, directory } = scheduleFixture('changed');
   const quota = config.scheduling!.schedules.quota;
   assert(quota.backend === 'i247');
@@ -66,7 +67,14 @@ it('reports the same exhausted OpenCode 7d observation to both roles and the due
 
     const disabled = Object.fromEntries(Object.keys(builtinSensors).map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
     config.sensors = { ...disabled, ...config.sensors, probe: sensorConfigSchema.parse({ command: ['probe'] }) };
-    vi.spyOn(sensorProcess, 'sensorProcess').mockImplementation(async (_config, _project, id) => id === 'capacity' ? snapshot : { count: 1 });
+    const isolate = vi.spyOn(sensorProcess, 'sensorProcess').mockClear()
+      .mockImplementation(async (_config, _project, id) => id === 'capacity' ? snapshot : { count: 1 });
+    const bounded = await sense(config, config.id, 'capacity', 'coordinator', { bounded: true });
+    expect(bounded.sensors[0].data).toMatchObject({ capacityRestrictions: [{ action: 'notify', windowMinutes: 10080 }] });
+    const supplied = await sense(config, config.id, 'capacity', 'coordinator',
+      { report: bounded, snapshots: senseSnapshots(config, bounded, undefined, throttleNow) });
+    expect(supplied.sensors).toEqual(bounded.sensors);
+    expect(isolate).toHaveBeenCalledOnce();
     const full = renderSense(await sense(config, config.id, undefined, 'coordinator'));
     expect(full).toContain('opencode ordinary quota restricted');
     expect(full).toContain('probe: count=1');

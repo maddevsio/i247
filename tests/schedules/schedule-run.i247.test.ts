@@ -6,12 +6,14 @@ import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import * as childProcess from 'node:child_process';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { mockSharedSensorWorker } from '../fixtures/schedule-fixture.js';
 import { existsSync } from 'node:fs';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 
 afterEach(() => vi.restoreAllMocks());
 
 it('dry-runs tracked i247 quota digests and supervisor alerts at the configured threshold', async () => {
+  mockSharedSensorWorker();
   // Read tracked structure only: no live operational store, network or T3 process.
   const config = operational.applyOperational(readTrackedConfig('i247.yaml'), 'i247', {
     'supervisor.threadId': 'test-supervisor', 'scheduling.threads': { supervisor: 'test-supervisor', coordinator: 'test-coordinator' },

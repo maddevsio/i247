@@ -30,11 +30,12 @@ function filePath(project: Project, configPath: string, file: string) {
   return path;
 }
 
-export function readOperational(config: FactoryConfig, id: string, configPath: string): Record<string, unknown> {
+export function readOperational(config: FactoryConfig, id: string, configPath: string, onFile?: (path: string) => void): Record<string, unknown> {
   const project = config;
   if (!project.operational) return {};
   if (project.operational.driver === 'file') {
     const path = filePath(project, configPath, project.operational.path);
+    onFile?.(path);
     return filesystem.existsSync(path) ? z.record(z.string(), z.unknown()).parse(parseOperationalValue(filesystem.readFileSync(path, 'utf8'))) : {};
   }
   const lines = github(project, ['--paginate', '--jq', '.variables[] | tojson']).trim();

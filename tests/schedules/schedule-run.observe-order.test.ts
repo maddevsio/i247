@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
+import { mockSharedSensorWorker } from '../fixtures/schedule-fixture.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { configuration } from '../fixtures/config-fixture.js';
@@ -9,6 +10,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 afterEach(() => vi.restoreAllMocks());
 
 it('finishes asynchronous capacity observation before synchronous board reads', async () => {
+  mockSharedSensorWorker();
   const config = configuration();
   const directory = temporaryDirectory('schedule-observe-order-');
   config.root = directory.path;
