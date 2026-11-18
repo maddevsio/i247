@@ -28,13 +28,13 @@ export function humanDigest(message: DigestMessage, language: string, timezone?:
   const words: Labels = labels(language);
   const { teamAdvice, ...report } = message.digest;
   const sections = report.sensors.flatMap(sensor => sensor.id === 'capacity' && sensor.status === 'observed'
-    ? capacityLines(sensor.data as CapacitySnapshot, report.project, language, timezone, 'human').map(block => section([words.quotas, ...block.split('\n').slice(1)].join('\n')))
+    ? capacityLines(sensor.data as CapacitySnapshot, report.project, language, timezone, 'human', message.quotaActors).map(block => section([words.quotas, ...block.split('\n').slice(1)].join('\n')))
     : sensor.id === 'board' && sensor.status === 'observed'
       ? [section(boardHumanBrief(sensor.data as Parameters<typeof boardHumanBrief>[0], language, Date.parse(report.observedAt)))]
       : sensor.id === 'host-load' && sensor.status === 'observed'
         ? [section(`${words.host}\n${hostLoadHumanBrief(sensor.data as Parameters<typeof hostLoadHumanBrief>[0], language)}`)]
     : [escapeHtml(renderSense({ ...report, sensors: [sensor] }, true).trim().replace(/ · act-now=(?:no|yes|unknown)$/, '').replaceAll(' · ', '; '))]).filter(Boolean);
   if (report.sensors.some(sensor => sensor.id === 'board')) sections.push(section(workerDigest(message.activeWorkers, language)));
-  if (report.sensors.some(sensor => sensor.actNow) || teamAdvice?.advice.length) sections.push(`⚠️ ${words.action}`);
+  if (report.sensors.some(sensor => sensor.id !== 'capacity' && sensor.actNow) || teamAdvice?.advice.length) sections.push(`⚠️ ${words.action}`);
   return `<b>${escapeHtml(`${words.title} · ${report.project} · ${timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}`)}</b>\n\n${sections.join('\n\n')}`;
 }

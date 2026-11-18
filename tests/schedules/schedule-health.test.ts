@@ -4,6 +4,9 @@ import { notificationsSchema } from '../../src/config/notification-config.js';
 import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 import { registerBinding, resolveBinding } from '../../src/config/state/bindings.js';
 import { scheduleInventory, type ScheduleObservation } from '../../src/schedules/schedule-inventory.js';
+import { compactDigest } from '../../src/notifications/compact-digest.js';
+import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
+import { digestFixture } from '../fixtures/digest-fixture.js';
 import { renderScheduleHealth, scheduleHealth } from '../../src/schedules/schedule-health.js';
 
 const at = '2026-11-17T17:00:00Z', now = Date.parse(at);
@@ -27,6 +30,7 @@ function scenario(backend: 't3' | 'i247') {
 it.each(['t3', 'i247'] as const)('uses the same desired/observed health projection for %s', backend => {
   const s = scenario(backend);
   expect(scheduleHealth(s.project(), now)).toMatchObject({ healthy: true, actNow: false, schedules: [{ status: 'active' }] });
+  expect(renderScheduleHealth(scheduleHealth(s.project(), now), true)).toContain(`${backend}] active`);
   const cases: [Partial<ScheduleObservation>, string][] = [
     [{ availability: 'unavailable' }, 'unavailable'], [{ observedAt: '2026-11-16T17:00:00Z' }, 'stale'],
     [{ nextRunAt: '2026-11-17T16:59:00Z' }, 'overdue'], [{ nextRunAt: null }, 'unknown'],
@@ -44,6 +48,7 @@ it.each(['t3', 'i247'] as const)('uses the same desired/observed health projecti
     const result = scheduleHealth(s.project([{ ...s.observation, ...change }]), now);
     expect(result, status).toMatchObject({ healthy: false, schedules: [{ status }] });
     expect(renderScheduleHealth(result)).toContain(`${backend}] ${status}`);
+    expect(renderScheduleHealth(result, true)).toContain(`${backend}] ${status}`);
   }
   expect(scheduleHealth(s.project([]), now)).toMatchObject({ healthy: false, schedules: [{ status: 'missing' }] });
   expect(scheduleHealth(s.project([s.observation, { ...s.observation, schedulerId: 'duplicate' }]), now).schedules[0].status).toBe('duplicate');
@@ -160,4 +165,34 @@ it('keeps both incident PIDs retired beyond the freshness window while checking 
       schedules: [{ status: 'unknown' }] });
   }
   expect(s.core).toEqual(before);
+});
+
+it('groups matching scheduler findings once in automatic prose while retaining raw facts and meaningful comparison', () => {
+  const s = scenario('i247');
+  const ids = ['schedule-health', 'flow', 'quotas', 'owner-digest'];
+  const inventory = scheduleInventory(s.config, Object.fromEntries(ids.map(id => [id, s.declaration])), {
+    core: s.core, bindings: s.bindings, availability: 'observed',
+    observations: ids.map(scheduleId => ({ ...s.observation, scheduleId, nextRunAt: '2026-11-17T16:59:00Z' })),
+  });
+  inventory.schedules[3].observations.push({ ...s.observation, enabled: false, nextRunAt: null,
+    schedulerId: 'retired-other', observedAt: '2026-11-16T17:00:00Z' });
+  const health = scheduleHealth(inventory, now), before = structuredClone(health);
+  const reason = 'Observed next run is overdue beyond the configured grace';
+  expect(renderScheduleHealth(health, true)).toBe(`schedule-health, flow, quotas, owner-digest [i247] overdue: ${reason}`);
+  expect(renderScheduleHealth(health).split('\n')).toHaveLength(4);
+  expect(health).toEqual(before);
+  const report = digestFixture().digest!;
+  report.sensors = [{ ...report.sensors[0], id: 'schedule-health', data: health, actNow: true }];
+  expect(compactDigest(report).split(reason)).toHaveLength(2);
+  const comparison = scheduleComparison(report, undefined, now, 900000).data;
+  expect(comparison.split(reason)).toHaveLength(5);
+  report.observedAt = '2026-11-17T17:01:00Z';
+  expect(scheduleComparison(report, undefined, now, 900000).data).toBe(comparison);
+  inventory.schedules[3].observations[0].lastAttempt = { at, result: 'failed' };
+  const changed = scheduleHealth(inventory, now);
+  expect(renderScheduleHealth(changed, true).split('\n')).toHaveLength(2);
+  report.sensors[0].data = changed;
+  expect(scheduleComparison(report, undefined, now, 900000).data).not.toBe(comparison);
+  for (const row of inventory.schedules) row.observations = [];
+  expect(renderScheduleHealth(scheduleHealth(inventory, now), true)).toContain('missing: No actual scheduler receipt');
 });

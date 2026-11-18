@@ -64,7 +64,7 @@ export function renderSense(report: SenseReport, automatic = false) {
       return hostLoadBrief(data, sensor.thresholds) + '\n';
     }
     if (sensor.id === 'local-findings') return localFindingsLine(sensor.data as ReturnType<typeof localFindingsSensor.read>, sensor.actNow);
-    if (sensor.id === 'schedule-health') return renderScheduleHealth(sensor.data as Parameters<typeof renderScheduleHealth>[0]) + '\n';
+    if (sensor.id === 'schedule-health') return renderScheduleHealth(sensor.data as Parameters<typeof renderScheduleHealth>[0], automatic) + '\n';
     return numericSensorLine(sensor);
   }).join('') + teamAdviceBrief(report.teamAdvice);
 

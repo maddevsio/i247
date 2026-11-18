@@ -78,6 +78,20 @@ function nextRunHealth(row: Row, observed: ScheduleObservation, now: number): Fi
   return finding('active', false, 'Fresh backend observation matches desired revision, enabled intent and current recipients');
 }
 
-export function renderScheduleHealth(health: ReturnType<typeof scheduleHealth>) {
-  return health.schedules.map(row => `${row.id} [${row.desired.backend}] ${row.status}: ${row.reason}`).join('\n');
+type HealthRow = ReturnType<typeof scheduleHealth>['schedules'][number];
+
+function sharedFinding(row: HealthRow, automatic: boolean) {
+  return automatic && (row.action || row.status === 'unavailable')
+    ? JSON.stringify([row.desired.backend, row.status, row.reason]) : row.id;
+}
+
+/** Automatic prose lists matching observed findings once, without inferring another underlying cause. */
+export function renderScheduleHealth(health: ReturnType<typeof scheduleHealth>, automatic = false) {
+  const groups = new Map<string, { ids: string[]; row: HealthRow }>();
+  for (const row of health.schedules) {
+    const key = sharedFinding(row, automatic), group = groups.get(key);
+    if (group) group.ids.push(row.id);
+    else groups.set(key, { ids: [row.id], row });
+  }
+  return [...groups.values()].map(({ ids, row }) => `${ids.join(', ')} [${row.desired.backend}] ${row.status}: ${row.reason}`).join('\n');
 }

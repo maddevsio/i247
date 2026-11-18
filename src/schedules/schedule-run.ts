@@ -123,7 +123,8 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   if (!dryRun) store.save(state);
   if (!send) return;
   const activeWorkers = observedWorkers(config, context.observations, report.observedAt);
-  const message = { role, threadId, capacityDetail, activeWorkers, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
+  const quotaActors = Object.entries(config.roles).filter(([, settings]) => settings.permissions.includes('task.assign')).map(([id, settings]) => settings.alias ?? id);
+  const message = { role, threadId, capacityDetail, activeWorkers, quotaActors, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
   await deliverDigest(scheduleDriver(config, role, active, driver),
     { ...message, digest: deliveryReport }, previous);

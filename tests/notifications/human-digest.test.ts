@@ -8,17 +8,10 @@ import { t3CliDriver } from '../../src/schedules/schedule-driver.js';
 import { digestFixture, boardDigestData } from '../fixtures/digest-fixture.js';
 import { capacityResultSchema, type CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../../src/config/throttle-schema.js';
+import { creditPolicy } from '../fixtures/notifications/quota-policy.js';
 
 vi.mock('node:child_process', { spy: true });
 
-function creditPolicy(): ThrottleStatus {
-  return { mode: 'normal', maxImplementers: null, unknown: [], reasons: [{
-    key: 'codex/10080/empty', bucket: 'codex/10080', rule: 'empty', strategy: 'stop',
-    selectedRemedy: 'credits', skippedRemedies: [], bankedResets: 3, cap: null, remaining: 0, below: 1,
-    reset: '2026-11-20T15:45:00Z', observedAt: '2026-11-20T15:00:00Z', freshness: 'fresh',
-    visibilityOnly: true, binding: null,
-  }] };
-}
 
 function capacityDigest() {
   const message = digestFixture();
