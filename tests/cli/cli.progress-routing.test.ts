@@ -54,7 +54,8 @@ test.each(['body', 'startup', 'false'] as const)('preserves quiet progress and J
   vi.useFakeTimers();
   const directory = temporaryDirectory('quiet-json-');
   const path = directory.path + '/request.json';
-  const payload = { project: 'example', format: 'json', ...(mode === 'startup' ? {} : { quiet: mode === 'body' }) };
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(configuration());
+  const payload = { config: '/controlled/config.json', project: 'example', format: 'json', ...(mode === 'startup' ? {} : { quiet: mode === 'body' }) };
   writeFileSync(path, JSON.stringify(payload));
   vi.spyOn(throttle, 'withThrottleCommand').mockImplementation((_context, operation) => operation());
   vi.mocked(read.showBoard).mockImplementation(context => {

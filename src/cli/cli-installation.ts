@@ -18,8 +18,9 @@ export function selectInstallation(context: CliContext) {
   values.project ??= selected.id;
 }
 
-function requiresInstallation({ command, positionals }: CliContext) {
+function requiresInstallation({ command, values, positionals }: CliContext) {
   if (['init', 'start'].includes(command)) return false;
+  if (command === 'owner-report' && !values.config) return false;
   if (command === 'config' && positionals[1] === 'reference') return false;
   return command === 'github-call' || commandRegistrations.find(entry => entry.name === command)?.inputs.includes('--project');
 }

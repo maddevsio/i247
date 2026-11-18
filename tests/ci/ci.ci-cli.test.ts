@@ -96,7 +96,7 @@ expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'success', re
 });
 
 it('requires configuration before observing hosted CI', () => {
-  expect(() => cli.runCli(['ci-status', '--project', 'example', '--sha', head], () => {})).toThrow('requires config');
+  expect(() => cli.runCli(['ci-status', '--project', 'example', '--sha', head], () => {})).toThrow('requires i247.yaml');
 });
 
 it('names the required ref flag before dispatching', () => {

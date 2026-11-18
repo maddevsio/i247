@@ -52,7 +52,7 @@ it('refuses malformed command selectors, unknown catalogs, metadata and tags', (
     expect(() => call(...args)).toThrow();
   }
   expect(() => runCli(['adr', 'check'], () => {})).toThrow('requires');
-  expect(() => runCli(['adr', 'check', '--project', 'example'], () => {})).toThrow('configured');
+  expect(() => runCli(['adr', 'check', '--project', 'example'], () => {})).toThrow('requires i247.yaml');
   expect(() => runCli(['adr', 'supersede', 'first-decision', 'replacement', 'third', '--project', 'example'], () => {})).toThrow('no extra arguments');
   expect(() => runCli(['adr', 'check', '--config', join(root, 'config.yaml')], () => {})).not.toThrow();
   expect(() => adrWriter.newAdr(root, 'Title', ['unknown'])).toThrow('Unknown decision tag');
