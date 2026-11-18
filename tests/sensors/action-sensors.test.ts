@@ -65,11 +65,13 @@ it('keeps action sensors advisory, honors enablement and audience, and supports 
     off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }),
     filtered: sensorConfigSchema.parse({ at: ['board'], audience: ['owner'] }),
     broken: sensorConfigSchema.parse({ at: ['board'], command: [process.execPath, '-e', 'process.exit(1)'] }),
+    malformed: sensorConfigSchema.parse({ at: ['board'], command: [process.execPath, '-e', 'console.log("invalid JSON")'] }),
     plugin: sensorConfigSchema.parse({ at: ['board'], command: [process.execPath, '-e', 'console.log("{\\"value\\":4}")'] }),
   };
   expect(await withActionSensors(context, action)).toBe('done');
   expect(stderr.mock.calls.map(row => row[0])).toEqual([
     'NOTICE · broken: unavailable (Sensor source execution failed) · act-now=unknown\n',
+    'NOTICE · malformed: unavailable\n',
     'NOTICE · plugin: value=4 · act-now=no\n',
   ]);
   config.sensors = { off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }) };

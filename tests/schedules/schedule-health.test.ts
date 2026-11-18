@@ -97,6 +97,11 @@ it('projects the existing owner notification route without fabricating an owner 
   expect(result.healthy).toBe(true);
   expect(result.schedules[0].recipients).toMatchObject([{ role: 'owner', route: 'notification', threadId: null }]);
   expect(Object.hasOwn(s.config.topology.actors, 'owner')).toBe(false);
+  const accepted = { ...s.observation, recipients: { owner: 'owner' }, acceptedRevision: result.schedules[0].expectedRevision };
+  expect(scheduleHealth(s.project([accepted]), now).schedules[0].status).toBe('active');
+  expect(scheduleHealth(s.project([{ ...accepted, acceptedRevision: null }]), now).schedules[0].status).toBe('pending');
+  s.core.configuration.desired = null;
+  expect(scheduleHealth(s.project([accepted]), now).schedules[0].status).toBe('pending');
 });
 
 it.each(['t3', 'i247'] as const)('distinguishes verified retirement from active duplicates and unresolved %s history without resolving obligations', backend => {

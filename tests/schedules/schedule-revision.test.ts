@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { effectiveScheduleRevision } from '../../src/schedules/schedule-revision.js';
+import { notificationsSchema } from '../../src/config/notification-config.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 
 it('keeps the same revision for role and briefing settings unused by a compact schedule', () => {
@@ -19,5 +20,25 @@ it('keeps the same revision for role and briefing settings unused by a compact s
     expect(detailed).not.toBe(compact);
     role.language = 'en';
     expect(effectiveScheduleRevision(config, schedule)).not.toBe(detailed);
+  } finally { directory.remove(); }
+});
+
+it('keeps confirmation when explicit delivery defaults match the project defaults', () => {
+  const { config, directory } = scheduleFixture();
+  try {
+    const schedule = config.scheduling!.schedules.quota;
+    const role = config.roles.supervisor;
+    schedule.audience = ['supervisor', 'owner'];
+    config.notifications = notificationsSchema.parse({ channels: { owner: {
+      driver: 'telegram', tokenEnv: 'TOKEN_REFERENCE', chatIdEnv: 'CHAT_REFERENCE', events: ['schedule-digest'],
+    } } });
+    delete role.alias;
+    delete role.language;
+    const fallback = effectiveScheduleRevision(config, schedule);
+    role.alias = 'supervisor';
+    role.language = config.language;
+    expect(effectiveScheduleRevision(config, schedule)).toBe(fallback);
+    role.language = config.language === 'en' ? 'ru' : 'en';
+    expect(effectiveScheduleRevision(config, schedule)).not.toBe(fallback);
   } finally { directory.remove(); }
 });

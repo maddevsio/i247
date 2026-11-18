@@ -13,14 +13,20 @@ it('bounds an explicitly selected briefing sensor and names the next available r
   const { config, file: path, store } = operationalScenario();
   const read = vi.spyOn(observation, 'sensorProcess');
   const write = vi.fn();
-  const briefing = () => showBriefing(cliInput(['briefing', '--config', path, '--project', 'example',
-    '--role', 'implementer', '--section', 'sensorAlerts'], write));
+  const briefing = (section = 'sensorAlerts') => showBriefing(cliInput(['briefing', '--config', path, '--project', 'example',
+    '--role', 'implementer', '--section', section], write));
   const alerts = () => JSON.parse(write.mock.lastCall![0]);
   const sensor = sensorConfigSchema.parse({ command: ['controlled-reading'], timeoutMs: 9000,
     thresholds: [{ path: 'load', above: 1 }], briefing: { timeoutMs: 100 } });
-  config.sensors = { reading: sensor };
-  writeFileSync(path, stringify(config));
   try {
+    config.sensors = { reading: { ...sensor, briefing: undefined } };
+    writeFileSync(path, stringify(config));
+    await briefing();
+    expect(alerts()).toEqual([]);
+    expect(read).not.toHaveBeenCalled();
+
+    config.sensors.reading = sensor;
+    writeFileSync(path, stringify(config));
     read.mockRejectedValue(Object.assign(new Error('internal diagnostics'), { killed: true }));
     await briefing();
     expect(read.mock.calls[0][0].sensors?.reading.timeoutMs).toBe(100);
@@ -39,6 +45,8 @@ it('bounds an explicitly selected briefing sensor and names the next available r
     expect(loadConfig(path).sensors?.reading.timeoutMs).toBe(9000);
     expect(alerts()[0]).toMatchObject({ reason: 'Observation exceeded its 75 ms deadline',
       next: 'Configured destination for digest is implementer (observed-thread).' });
+    await briefing('all');
+    expect(write.mock.lastCall![0]).toContain('NOT OBSERVED · reading: Observation exceeded its 75 ms deadline. Configured destination for digest is implementer (observed-thread).');
 
     read.mockResolvedValue({ load: 2 });
     await briefing();
@@ -46,5 +54,12 @@ it('bounds an explicitly selected briefing sensor and names the next available r
     read.mockResolvedValue({ load: 1 });
     await briefing();
     expect(alerts()).toEqual([]);
+
+    sensor.audience = ['supervisor'];
+    writeFileSync(path, stringify(config));
+    read.mockClear();
+    await briefing();
+    expect(alerts()).toEqual([]);
+    expect(read).not.toHaveBeenCalled();
   } finally { read.mockRestore(); }
 });

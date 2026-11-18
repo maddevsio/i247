@@ -64,6 +64,15 @@ it('adopts atomic YAML and overlay replacements under one lease and keeps the la
     expect(receipt()).toBe(desiredRevision(startup));
     const token = readFileSync(owner, 'utf8');
 
+    const directory = s.config.state.directory;
+    s.config.state.directory = join(s.temp.path, 'other-managed-state');
+    mkdirSync(s.config.state.directory);
+    expect((await nextPass(() => replace(s.file, stringify(s.config)))).messages).toEqual([]);
+    expect(loadConfig(s.file).state.directory).toBe(s.config.state.directory);
+    expect(receipt()).toBe(desiredRevision(startup));
+    expect(diagnostics).toHaveBeenCalledWith(expect.stringContaining('Project, managed state and scheduling must remain valid'));
+    s.config.state.directory = directory;
+
     s.config.sensors!.local.timeoutMs = 1600;
     expect((await nextPass(() => replace(s.file, stringify(s.config)))).messages).toEqual([]);
     const yamlRevision = desiredRevision(loadConfig(s.file));
