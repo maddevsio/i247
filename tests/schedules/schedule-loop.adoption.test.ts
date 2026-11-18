@@ -1,8 +1,11 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, readFileSync, renameSync, watch, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
+import { runCli } from '../../src/cli/cli.js';
 import { loadConfig } from '../../src/config/config-file.js';
+import { selectedConfigSource } from '../../src/config/config-source.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
@@ -11,6 +14,8 @@ import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import * as sensing from '../../src/sensors/sense.js';
 import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
+
+vi.mock('node:fs', { spy: true });
 
 function replace(path: string, data: string) {
   const draft = path + '.next';
@@ -80,6 +85,59 @@ it('adopts atomic YAML and overlay replacements under one lease and keeps the la
     expect(reading.observations[0].acceptedRevision).toBe(reading.expectedRevision);
     expect(readFileSync(owner, 'utf8')).toBe(token);
   } finally { process.emit('SIGTERM'); await running; }
+});
+
+function alternateSelector(path: string) {
+  const alternate = join(path, 'external');
+  const marker = join(path, '.git', 'worktrees', 'external');
+  mkdirSync(alternate);
+  mkdirSync(marker, { recursive: true });
+  writeFileSync(join(alternate, '.git'), `gitdir: ${marker}\n`);
+  writeFileSync(join(marker, 'commondir'), '../..\n');
+  return join(alternate, 'config.yaml');
+}
+
+it('watches the original CLI selector and closes its watches and lease after a report error', async () => {
+  const s = installation();
+  const selector = alternateSelector(s.temp.path);
+  replace(selector, stringify(s.config));
+  expect(selectedConfigSource(loadConfig(selector))).toBe(s.file);
+  const watchers = vi.mocked(watch);
+  watchers.mockClear();
+  const closed: Promise<unknown>[] = [];
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  const diagnostics = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const output = vi.fn();
+  const report = (message: string) => {
+    for (const result of watchers.mock.results.slice(closed.length)) {
+      closed.push(once(result.value, 'close'));
+    }
+    output(message);
+    if (output.mock.calls.length === 1) {
+      s.config.scheduling!.schedules.readings.timing = { kind: 'interval', intervalSeconds: 2 };
+      clock.mockReturnValue(now + 2000);
+      replace(selector, stringify(s.config));
+      return;
+    }
+    process.emit('SIGTERM');
+    throw new Error('controlled output failure');
+  };
+  try {
+    await runCli(['schedule', 'loop', '--project', 'consumer', '--config', selector, '--tick-seconds', '120', '--format', 'json'], report);
+    await Promise.all(closed);
+    expect(output).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveLength(3);
+    expect(diagnostics).toHaveBeenCalledWith(expect.stringContaining('controlled output failure'));
+    expect(s.store.read()!.configuration.accepted['schedule-loop']).toBe(desiredRevision(loadConfig(selector)));
+    expect(desiredRevision(loadConfig(s.file))).not.toBe(desiredRevision(loadConfig(selector)));
+    expect(existsSync(join(s.config.root, '.state', 'schedule.lock'))).toBe(false);
+    expect(s.store.read()!.guards['schedule-loop']).toBeUndefined();
+  } finally {
+    process.emit('SIGTERM');
+    clock.mockRestore();
+    diagnostics.mockRestore();
+  }
 });
 
 it('keeps an in-flight pass on its snapshot when YAML is replaced during acquisition', async () => {
