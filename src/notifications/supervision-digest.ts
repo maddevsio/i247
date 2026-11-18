@@ -90,7 +90,8 @@ function missingObservation(sensor: Sensor) {
 
 function observationProof(sensor: Sensor) {
   const data = sensor.data as { status?: string; freshness?: string; available?: boolean; reason?: string; load5?: number | null; cpuPercent?: number | null } | null;
-  const facts = { status: sensor.status, source: data?.status, freshness: data?.freshness, reason: data?.reason,
+  const facts = { status: sensor.status, source: data?.status, freshness: data?.freshness,
+    reason: 'reason' in sensor ? sensor.reason.replace(/\s+/g, ' ').trim().slice(0, 160) : data?.reason,
     available: data?.available, 'act-now': sensor.actNow,
     ...(sensor.id === 'host-load' ? { load5: data?.load5, cpuPercent: data?.cpuPercent } : {}) };
   return `${sensor.id}: ${Object.entries(facts).filter(([, value]) => value !== undefined)
