@@ -23,7 +23,7 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
     const { config, project, sensor, rawShared } = JSON.parse(input);
     await withGithubCommand(async () => {
       try {
-        const { data, status, reason } = (await sense(config, project, sensor, undefined, rawShared ? { shared: true, inline: true } : undefined)).sensors[0];
+        const { data, status, reason } = (await sense(config, project, sensor, undefined, rawShared ? { shared: true, inline: true } : { inline: true })).sensors[0];
         console.log(JSON.stringify(status === 'observed' ? { data } : { failure: { status, reason } }));
       } catch (error) {
         console.log(JSON.stringify({ error: error instanceof VerbRefusal ? 'refused' : 'evaluation' }));

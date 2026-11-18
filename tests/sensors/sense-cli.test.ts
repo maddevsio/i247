@@ -1,10 +1,15 @@
 import { localInventory } from '../../src/findings/local-service.js';
+import { execFile } from 'node:child_process';
 import * as input from '../../src/cli/cli-input.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it, vi } from 'vitest';
 import { showSense } from '../../src/sensors/sense-cli.js';
 import * as files from 'node:fs';
 import { configuration } from '../fixtures/config-fixture.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
+import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
+
+vi.mock('node:child_process', { spy: true });
 
 it('accepts CLI selectors and renders text and JSON through the registered command', async () => {
   const { runCli } = await import('../../src/cli/cli.js');
@@ -21,6 +26,33 @@ it('accepts CLI selectors and renders text and JSON through the registered comma
     }
     await expect(showSense(input.cliInput(['sense'], vi.fn()))).rejects.toThrow('sense requires config and project');
   } finally { directory.remove(); }
+});
+
+it('bounds a targeted built-in read from the public sense command', async () => {
+  const directory = temporaryDirectory('sense-targeted-deadline-');
+  const path = directory.path + '/factory.json';
+  const config = configuration();
+  config.sensors = { 'host-load': sensorConfigSchema.parse({ timeoutMs: 5, thresholds: [{ path: 'load5', above: 1 }] }) };
+  files.writeFileSync(path, JSON.stringify(config));
+  const payload = vi.fn();
+  const child = vi.mocked(execFile).mockClear().mockImplementationOnce((...args: unknown[]) => {
+    expect(args[2]).toMatchObject({ timeout: 5 });
+    const reply = args[3] as (error: Error, stdout: string, stderr: string) => void;
+    reply(Object.assign(new Error('controlled worker deadline'), { killed: true }), '', '');
+    return { stdin: { end: payload } } as never;
+  });
+  const host = vi.spyOn(builtinSensors['host-load'], 'read');
+  try {
+    const write = vi.fn();
+    await showSense(input.cliInput(['sense', '--config', path, '--project', 'example',
+      '--role', 'supervisor', '--sensor', 'host-load', '--format', 'json'], write));
+    expect(JSON.parse(write.mock.lastCall![0]).sensors).toMatchObject([{
+      id: 'host-load', status: 'pending/slow', reason: 'Observation exceeded its 5 ms deadline', data: null, actNow: null, thresholds: [],
+    }]);
+    expect(JSON.parse(payload.mock.lastCall![0])).toMatchObject({ sensor: 'host-load', rawShared: true });
+    expect(child).toHaveBeenCalledOnce();
+    expect(host).not.toHaveBeenCalled();
+  } finally { child.mockRestore(); host.mockRestore(); directory.remove(); }
 });
 
 it('shows board threshold crossings and skips unselected board acquisition in briefing', async () => {

@@ -25,7 +25,8 @@ type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
 type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
 type Schedule = Extract<NonNullable<FactoryConfig['scheduling']>['schedules'][string], { backend: 'i247' }>;
-type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: Map<string, Report> };
+type Acquisition = { report: Report } | { report?: never; error: unknown };
+type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: Map<string, Acquisition> };
 type Cycle = Extract<NonNullable<Parameters<typeof sense>[4]>, { report: unknown }>;
 
 function currentAudienceThread(config: FactoryConfig, id: string, role: string) {
@@ -36,16 +37,21 @@ function currentAudienceThread(config: FactoryConfig, id: string, role: string) 
   return threadId;
 }
 
-async function observe(config: FactoryConfig, project: string, settings: Schedule, roles: string[], acquired: Map<string, Report>) {
+async function observe(config: FactoryConfig, project: string, settings: Schedule, roles: string[], acquired: Map<string, Acquisition>) {
   // Sequential: a later synchronous reader such as the board must not block an earlier asynchronous collector's deadline callbacks.
   const reports: Awaited<ReturnType<typeof sense>>[] = [];
   for (const id of new Set(settings.contents.sensors)) {
     const audience = config.sensors?.[id]?.audience ?? [];
     if (audience.length && !roles.some(role => audience.includes(role))) continue;
     if (id === 'thread-observation' && !roles.some(role => observationAudience(config, audience).includes(role))) continue;
-    let report = acquired.get(id);
-    if (!report) { report = await sense(config, project, id, undefined, { shared: true }); acquired.set(id, report); }
-    reports.push(report);
+    let observation = acquired.get(id);
+    if (!observation) {
+      observation = await sense(config, project, id, undefined, { shared: true })
+        .then(report => ({ report }), (error: unknown) => ({ error }));
+      acquired.set(id, observation);
+    }
+    if ('error' in observation) throw observation.error;
+    reports.push(observation.report);
   }
   const sensors = reports.flatMap(report => report.sensors);
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
@@ -84,8 +90,8 @@ function withCapacityPolicy(config: FactoryConfig, project: string, report: Repo
     : item) } as Report;
 }
 
-function observedWorkers(config: FactoryConfig, observations: Map<string, Report>, observedAt: string) {
-  const sensor = observations.get('thread-observation')?.sensors.find(sensor => sensor.id === 'thread-observation' && sensor.status === 'observed');
+function observedWorkers(config: FactoryConfig, observations: Map<string, Acquisition>, observedAt: string) {
+  const sensor = observations.get('thread-observation')?.report?.sensors.find(sensor => sensor.id === 'thread-observation' && sensor.status === 'observed');
   return activeWorkerCount(config, sensor?.data, Date.parse(observedAt));
 }
 
@@ -245,7 +251,7 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
       const selected = admittedSchedules(config, core, work, now);
       if (core?.stop?.active && selected.length === 0) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], stopped: core.stop };
       if (core && (core.lifecycle !== 'initialized' || core.recovery.hold || core.maintenance || core.relocation || core.restoration)) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], blocked: 'Initialization/recovery or maintenance pending' };
-      const context: AudienceContext = { state: store.read(), store, now, dryRun, driver: dependencies.driver, core, observations: new Map<string, Report>() };
+      const context: AudienceContext = { state: store.read(), store, now, dryRun, driver: dependencies.driver, core, observations: new Map<string, Acquisition>() };
       const failures = await prepareDueSnapshots(config, project, selected, context);
       const messages = await dispatchPreparedDeclarations(config, project, selected, context, failures);
       return { version: 1, kind: 'schedule', project, dryRun, messages };
