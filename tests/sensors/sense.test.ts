@@ -57,10 +57,13 @@ it('refuses unknown selectors, absent command, malformed output and failed proce
   await expect(sense(config, 'example', 'missing')).rejects.toThrow('Unknown sensor');
   config.sensors = { custom: sensorConfigSchema.parse({}) };
   await expect(sense(config, 'example', 'custom')).rejects.toThrow('requires a command');
-  for (const script of ['console.log("bad")', 'console.log("[]")', 'process.exit(1)']) {
+  for (const script of ['console.log("bad")', 'console.log("[]")']) {
     config.sensors.custom = sensorConfigSchema.parse({ command: [process.execPath, '-e', script] });
     await expect(sense(config, 'example', 'custom')).rejects.toThrow();
   }
+  config.sensors.custom = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'process.exit(1)'] });
+  expect((await sense(config, 'example', 'custom')).sensors[0])
+    .toMatchObject({ status: 'unavailable', reason: 'Sensor source execution failed', data: null, actNow: null });
 });
 
 it('renders measured turn rates including zero and explains unavailable rates', async () => {
@@ -106,7 +109,8 @@ it('collects independent sensors concurrently and preserves unknown results on d
     const report = await sense(config, 'example');
     expect(report.sensors.map(row => row.status)).toEqual(['observed', 'pending/slow', 'unavailable']);
     expect(report.sensors[1]).toMatchObject({ data: null, actNow: null });
-    expect(renderSense(report)).toBe('capacity: GitHub REST unknown · GitHub GraphQL unknown · act-now=no\nboard: pending/slow · act-now=unknown\nconflicts: unavailable · act-now=unknown\n');
+    expect(renderSense(report)).toBe('capacity: GitHub REST unknown · GitHub GraphQL unknown · act-now=no\nboard: pending/slow (Observation exceeded its 10000 ms deadline) · act-now=unknown\nconflicts: unavailable (Sensor source returned no valid observation) · act-now=unknown\n');
+    expect(renderSense(report, true)).toContain('board: pending/slow (Observation exceeded its 10000 ms deadline) · act-now=unknown');
     config.sensors = { empty: sensorConfigSchema.parse({ command: ['unused'] }) };
     read.mockRejectedValue(new Error('unavailable'));
     expect((await sense(config, 'example')).sensors[0].status).toBe('unavailable');

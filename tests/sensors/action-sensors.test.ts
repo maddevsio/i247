@@ -10,12 +10,13 @@ import os from 'node:os';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import * as admission from '../../src/cli/cli-admission.js';
-import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { mockSharedSensorWorker, scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 
 afterEach(vi.restoreAllMocks);
 
 it('keeps detailed opted-in task-assign facts and scheduled host threshold observations', async () => {
+  mockSharedSensorWorker();
   const { config, directory } = scheduleFixture();
   vi.spyOn(fs, 'statfsSync').mockReturnValue({ bsize: 4096, blocks: 100, bavail: 20, bfree: 30, files: 1, ffree: 1, type: 1 });
   vi.spyOn(Date.prototype, 'toISOString').mockReturnValue('2026-11-16T20:00:00.000Z');
@@ -64,10 +65,15 @@ it('keeps action sensors advisory, honors enablement and audience, and supports 
     off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }),
     filtered: sensorConfigSchema.parse({ at: ['board'], audience: ['owner'] }),
     broken: sensorConfigSchema.parse({ at: ['board'], command: [process.execPath, '-e', 'process.exit(1)'] }),
+    malformed: sensorConfigSchema.parse({ at: ['board'], command: [process.execPath, '-e', 'console.log("invalid JSON")'] }),
     plugin: sensorConfigSchema.parse({ at: ['board'], command: [process.execPath, '-e', 'console.log("{\\"value\\":4}")'] }),
   };
   expect(await withActionSensors(context, action)).toBe('done');
-  expect(stderr.mock.calls.map(row => row[0])).toEqual(['NOTICE · broken: unavailable\n', 'NOTICE · plugin: value=4 · act-now=no\n']);
+  expect(stderr.mock.calls.map(row => row[0])).toEqual([
+    'NOTICE · broken: unavailable (Sensor source execution failed) · act-now=unknown\n',
+    'NOTICE · malformed: unavailable\n',
+    'NOTICE · plugin: value=4 · act-now=no\n',
+  ]);
   config.sensors = { off: sensorConfigSchema.parse({ enabled: false, at: ['board'] }) };
   expect(withActionSensors(context, action)).toBe('done');
   config.sensors.off.enabled = true;

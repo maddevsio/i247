@@ -129,22 +129,28 @@ it('does not persist dry-run acquisition or audience evaluation failures and rel
 });
 
 
-it('delivers a healthy earlier due declaration before rethrowing a later acquisition failure, acquiring shared input once', async () => {
+it('dispatches a healthy declaration and reports the first error after one rejected read shared by two due declarations', async () => {
   const { config, directory, set } = scheduleFixture('changed');
-  const later = structuredClone(config.scheduling!.schedules.quota);
-  if (later.contents.kind !== 'sensors') throw new Error('Expected sensor declaration');
-  later.contents.sensors = ['load', 'broken'];
-  config.scheduling!.schedules.later = later;
-  config.sensors!.broken = { ...config.sensors!.load, command: [process.execPath, '-e', 'console.log("invalid JSON")'] };
+  const quota = config.scheduling!.schedules.quota;
+  const broken = structuredClone(quota);
+  if (broken.contents.kind !== 'sensors') throw new Error('Expected sensor declaration');
+  broken.contents.sensors = ['load', 'thread-observation'];
+  config.scheduling!.schedules = { first: broken, quota, last: structuredClone(broken) };
+  const marker = directory.path + '/reads.log';
+  config.sensors!['thread-observation'] = { ...config.sensors!.load, audience: ['supervisor', 'coordinator'],
+    command: [process.execPath, '-e', 'require("node:fs").appendFileSync(process.argv[1], "read\\n"); console.log("invalid JSON")', marker] };
   set(5);
   const driver = { send: vi.fn() }, acquisition = vi.spyOn(sensing, 'sense'), now = 12345;
   try {
-    await expect(runSchedules(config, 'example', false, { driver, now: () => now })).rejects.toThrow(SyntaxError);
+    const failure = await runSchedules(config, 'example', false, { driver, now: () => now }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(SyntaxError);
     expect(driver.send.mock.calls.map(([message]) => message.threadId)).toEqual(['thread-s', 'thread-c']);
     expect(driver.send.mock.calls.every(([message]) => message.message.includes('example · quota'))).toBe(true);
     expect(driver.send.mock.calls.every(([message]) => message.message.includes('load: value=5'))).toBe(true);
     expect(acquisition.mock.calls.filter(([, , sensor]) => sensor === 'load')).toHaveLength(1);
-    expect(acquisition.mock.calls.filter(([, , sensor]) => sensor === 'broken')).toHaveLength(1);
+    const brokenCall = acquisition.mock.calls.findIndex(([, , sensor]) => sensor === 'thread-observation');
+    expect(files.readFileSync(marker, 'utf8')).toBe('read\n');
+    await expect(acquisition.mock.results[brokenCall].value).rejects.toBe(failure);
     const evaluations = acquisition.mock.calls.filter(([, , , role]) => role).map(call => call[4]);
     expect(evaluations).toHaveLength(2);
     expect(evaluations[0]).toHaveProperty('snapshots.now', now);

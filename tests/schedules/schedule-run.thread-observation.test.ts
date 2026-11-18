@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
+import { mockSharedSensorWorker } from '../fixtures/schedule-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
@@ -10,6 +11,7 @@ import { sense } from '../../src/sensors/sense.js';
 afterEach(() => vi.useRealTimers());
 
 it('retains bounded latest observations only in the existing scheduled writer, preserving dry-run and STOP', async () => {
+  mockSharedSensorWorker();
   const setup = stateInstallation(); setup.store.initialize();
   setup.store.update((state, save) => { state!.recovery.hold = false; save(state!); });
   const recipient = setup.config.topology.entrypoint, coordinator = 'coordinator';

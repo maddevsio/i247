@@ -2,6 +2,7 @@ import { coreStore } from '../config/state/core-store.js';
 import { scheduleObservationSchema, type CoreState, type ScheduleObservation } from '../config/state/state-schema.js';
 import { isDeepStrictEqual } from 'node:util';
 import { desiredRevision } from '../config/state/config-adoption.js';
+import { effectiveScheduleRevision } from './schedule-revision.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -80,7 +81,7 @@ export function pendingScheduleObligation(config: FactoryConfig, core: CoreState
   const instance = processInstance(process.pid);
   const receipt = row.observations.find(value => value.schedulerId === String(process.pid) && value.backend === 'i247'
     && instance.state === 'running' && value.processInstance === instance.identity);
-  if (!receipt || receipt.completedAt || receipt.enabled !== true || receipt.acceptedRevision !== desiredRevision(config)) return;
+  if (!receipt || receipt.completedAt || receipt.enabled !== true || ![row.expectedRevision, desiredRevision(config)].includes(receipt.acceptedRevision ?? '')) return;
   if (!isDeepStrictEqual(receipt.timing, row.desired.timing) || !isDeepStrictEqual(receipt.contents, row.desired.contents)) return;
   // Overdue obligations still need discharge; other unknown/drifting facts never grant STOP authority.
   if (!['active', 'overdue', 'failed'].includes(row.status)) return;
@@ -112,7 +113,7 @@ export function recordRunnerObservation(config: FactoryConfig, id: string, setti
       recipients: Object.fromEntries(settings.audience.flatMap(role => {
         const thread = role === 'owner' ? 'owner' : resolveBinding(config, role).threadId;
         return thread ? [[role, thread]] : [];
-      })), acceptedRevision: desiredRevision(config), timing: settings.timing, contents: settings.contents,
+      })), acceptedRevision: effectiveScheduleRevision(config, settings), timing: settings.timing, contents: settings.contents,
       lastAttempt: execution.lastAttempt ?? (sameTiming ? previous.lastAttempt : undefined),
       completedAt: execution.completedAt ?? (sameTiming ? previous.completedAt : undefined), obligationId: previous?.obligationId,
     };

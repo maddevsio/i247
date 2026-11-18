@@ -32,7 +32,7 @@ export function adoptionReport(config: FactoryConfig) {
     .map(([key, record]) => sessionTransition(config, key, record, revision, stateStatus));
   return { desired: revision, stateStatus, sessionTransitions, consumers: [
     { consumer: 'cli', adoption: 'next-invocation', accepted: accepted.cli ?? null, status: accepted.cli === revision ? 'accepted' : accepted.cli ? 'pending' : 'unknown' },
-    { consumer: 'schedule-loop', adoption: 'process-restart', accepted: accepted['schedule-loop'] ?? null, status: accepted['schedule-loop'] === revision ? 'accepted' : accepted['schedule-loop'] ? 'pending' : 'unknown' },
+    { consumer: 'schedule-loop', adoption: 'next-safe-pass', accepted: accepted['schedule-loop'] ?? null, status: accepted['schedule-loop'] === revision ? 'accepted' : accepted['schedule-loop'] ? 'pending' : 'unknown' },
     { consumer: 'role-sessions', adoption: 'session-replacement', accepted: null, status: 'unknown' },
   ], hint: 'Announcements do not prove consumption. Active invocations/candidates retain snapshots. No process or session was restarted.' };
 }

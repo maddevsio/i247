@@ -1,10 +1,24 @@
 import { writeFileSync } from 'node:fs';
+import { onTestFinished, vi } from 'vitest';
 import { configuration } from './config-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { scheduleDeclarationSchema, schedulingSchema } from '../../src/config/schedule-config.js';
 import { initializedInstallation } from './configuration/state-installation.js';
 import type { CoreState } from '../../src/config/state/state-schema.js';
+import { sense } from '../../src/sensors/sense.js';
+import * as worker from '../../src/sensors/sensor-process.js';
+
+/** Let controlled source mocks run through the same inline selection used by the worker. */
+export function mockSharedSensorWorker() {
+  const process = vi.spyOn(worker, 'sensorProcess').mockImplementation(async (config, project, id, rawShared) => {
+    const result = await sense(config, project, id, undefined, rawShared ? { shared: true, inline: true } : undefined);
+    const reading = result.sensors[0];
+    if ('reason' in reading) throw new worker.SensorAcquisitionFailure({ status: reading.status, reason: reading.reason });
+    return reading.data;
+  });
+  onTestFinished(() => process.mockRestore());
+}
 
 /** Shared initialized scheduler boundary; pending obligations remain real core records. */
 export function scheduleInstallation(pending: CoreState['pending'] = []) {

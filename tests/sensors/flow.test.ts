@@ -11,6 +11,7 @@ import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as schedules from '../../src/schedules/schedule-run.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { mockSharedSensorWorker } from '../fixtures/schedule-fixture.js';
 import { applyOperational } from '../../src/config/operational-values.js';
 
 function setup() {
@@ -48,6 +49,7 @@ it('counts recently readied unassigned sub-issues and tasks with removed depende
 });
 
 it('delivers a threshold digest from a green undecided board and stays quiet without waiting work', async () => {
+  mockSharedSensorWorker();
   const config = setup(), directory = temporaryDirectory('flow-');
   config.root = directory.path;
   config.scheduling = schedulingSchema.parse({ command: ['t3'], threads: { coordinator: 'thread-c' }, schedules: {
