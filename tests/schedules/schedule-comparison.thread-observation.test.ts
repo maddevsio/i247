@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { sensorConfigSchema, type SensorConfig } from '../../src/config/sensor-config.js';
-import { sense } from '../../src/sensors/sense.js';
+import { sense, renderSense } from '../../src/sensors/sense.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 import { projectThreadObservation } from '../../src/sensors/thread-observation/observation.js';
@@ -22,14 +22,14 @@ async function report(thresholds: SensorConfig['thresholds'] = [], pendingReques
   return sense(setup.config, setup.config.id, 'thread-observation');
 }
 
-it('ignores fresh receipt timestamps while preserving the full dated delivery', async () => {
+it('ignores receipt timestamps in automatic prose while preserving full dated status', async () => {
   vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
   const first = await report();
   vi.setSystemTime(new Date('2030-01-01T12:01:00Z'));
   const second = await report();
-  expect(compactDigest(first)).not.toBe(compactDigest(second));
+  expect(compactDigest(first)).toBe(compactDigest(second));
   expect(scheduleComparison(first, undefined, 0, 1000).data).toBe(scheduleComparison(second, undefined, 60000, 1000).data);
-  expect(compactDigest(second)).toContain('2030-01-01T12:01:00.000Z');
+  expect(renderSense(second)).toContain('2030-01-01T12:01:00.000Z');
 });
 
 it('preserves context/queue fidelity and thresholds without comparing clock-derived ages', async () => {
@@ -44,9 +44,13 @@ it('preserves context/queue fidelity and thresholds without comparing clock-deri
   input.runtime = null;
   data.subjects[0].observation = projectThreadObservation(input);
   expect(scheduleComparison(current, undefined, 0, 1000).data).not.toBe(original);
+  const runtimeUnknown = scheduleComparison(current, undefined, 0, 1000).data;
   input.context!.turns[0].payload.tokenUsage.usedTokens = 90;
   data.subjects[0].observation = projectThreadObservation(input);
-  expect(scheduleComparison(current, undefined, 0, 1000).data).not.toBe(original);
+  expect(scheduleComparison(current, undefined, 0, 1000).data).toBe(runtimeUnknown);
+  current.sensors[0].actNow = true;
+  current.sensors[0].thresholds = [{ path: 'subjects.0.observation.context.actionableFillRatio', above: 0.85, value: 0.9 }];
+  expect(compactDigest(current)).toContain('configured thread threshold crossed');
 });
 
 it('compares meaningful source, route, status and owning fact changes', async () => {
@@ -78,6 +82,7 @@ it('detects changes to a crossed threshold even while the same observed count st
   expect(original.sensors[0].thresholds).toEqual([{ path, above: 0, value: 2 }]);
   expect(revised.sensors[0].thresholds).toEqual([{ path, above: 1, value: 2 }]);
   expect(original.sensors[0].actNow).toBe(true);
+  expect(compactDigest(original)).toContain('coordinator: 2 pending runtime requests');
   expect(revised.sensors[0].actNow).toBe(true);
   const compare = (value: typeof original) => scheduleComparison(value, undefined, 0, 1000).data;
   expect(compare(original)).not.toBe(compare(revised));

@@ -16,8 +16,7 @@ record the active coordinator/supervisor thread IDs.
 1. On clean main, run `make install`, then `i247 --version` from another directory.
 2. Preserve and remove the old repository variables with `gh variable list`,
    `gh variable get NAME`, and `gh variable delete NAME`, selecting `--repo maddevsio/i247`:
-   `I247_SUPERVISION_MAXACTIVEIMPLEMENTERS`, `I247_SINKING_AGEHOURS`,
-   `I247_SINKING_OWNRETURNS`, and `I247_SINKING_EXTERNALRETURNS`, if present.
+   obsolete supervision and stall variables, if present.
    Old keys are intentionally unsupported; remove them before using the new CLI.
 3. From the i247 root, use `i247 config set --project i247 --role supervisor --session ACTUAL_SUPERVISOR --key KEY --value VALUE` for these values:
 
@@ -42,7 +41,7 @@ record the active coordinator/supervisor thread IDs.
 
 Notetaker configuration migration is deferred to #589: move its existing config
 into the notetaker repository as `i247.yaml`, set the project root to `.`, migrate
-`supervision.maxActiveImplementers` to `tasks.maxActive`, `sinking` to `tasks.stall`
-(`ageHours` becomes `afterHours`) and `deliveryQueue` to `delivery.queue`. Transfer
+`supervision.maxActiveImplementers` to `tasks.maxActive` and `deliveryQueue` to
+`delivery.queue`; configure stall thresholds through `tasks.stall`. Transfer
 thread bindings to its operational store. Open the notetaker PR for the owner to
 merge, then follow the same installed-CLI and read-only verification steps there.

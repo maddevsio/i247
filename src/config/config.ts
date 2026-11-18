@@ -40,10 +40,24 @@ const outcomeRows = z.array(z.strictObject({
 })).min(1).refine(rows => unique(rows.map(row => row.id)), 'Outcome IDs must be unique')
   .refine(rows => rows.some(row => row.requiredForDelivery), 'At least one delivery criterion required');
 
-export const sinkingThresholds = z.strictObject({
+const stalledAdviceRule = z.strictObject({
+  level: z.number().int().positive().safe().describe('Higher levels take precedence; ties use configuration order.'),
+  metric: z.enum(['ageHours', 'ownReturns', 'externalReturns']),
+  at: z.number().positive().finite().describe('Inclusive threshold; age is hours since assignment or latest triage.'),
+  action: z.string().trim().min(1).max(180).regex(/^[^\r\n]+$/, 'Use one short action sentence.'),
+}).refine(value => value.metric === 'ageHours' || Number.isSafeInteger(value.at), 'Return thresholds must be positive safe integers.');
+
+export const stalledAdviceSchema = z.strictObject({
+  enabled: z.boolean().default(true),
+  rules: z.array(stalledAdviceRule).default([]).refine(values => new Set(values.map(value => `${value.metric}:${value.at}`)).size === values.length,
+    'Duplicate metric/threshold rules are ambiguous; keep one action per threshold.'),
+});
+
+export const stalledThresholds = z.strictObject({
   ownReturns: z.number().int().positive().default(3).meta({ operational: true }),
   externalReturns: z.number().int().positive().default(3).meta({ operational: true }),
   afterHours: z.number().positive().finite().default(6).meta({ operational: true }),
+  advice: stalledAdviceSchema.optional().describe('Optional concise advice augmentation; disabled leaves base stalled detection intact.'),
 });
 const contractDeliverySchema = z.strictObject({ strategy: deliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: deliveryBatchSchema.optional() });
 const deliverySchema = z.strictObject({ strategy: operationalDeliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: operationalDeliveryBatchSchema.prefault({}), queue: z.strictObject({
@@ -82,7 +96,7 @@ export const configSchema = z.strictObject({
     notifications: notificationsSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     workflow: workflowSchema.optional(),
-    tasks: z.strictObject({ driver: z.enum(['native', 'labels']).default('native').describe('Task metadata implementation.'), types: z.array(text).min(1).default(['Task', 'Feature', 'Bug', 'Epic']).describe('Issue type names for the labels driver.'), maxActive: z.number().int().positive().safe().optional().meta({ operational: true }), stall: sinkingThresholds.prefault({}) }).prefault({}).describe('Task driver, labels type names, active implementer ceiling and stall thresholds.'),
+    tasks: z.strictObject({ driver: z.enum(['native', 'labels']).default('native').describe('Task metadata implementation.'), types: z.array(text).min(1).default(['Task', 'Feature', 'Bug', 'Epic']).describe('Issue type names for the labels driver.'), maxActive: z.number().int().positive().safe().optional().meta({ operational: true }), stall: stalledThresholds.prefault({}) }).prefault({}).describe('Task driver, labels type names, active implementer ceiling and stall thresholds.'),
     policies: policiesSchema.optional(),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),

@@ -279,7 +279,7 @@ it('allows a host command override only when scheduling is configured', () => {
   expect(() => policy.applyOperational(config, 'example', { 'scheduling.command': [] })).toThrow();
 });
 
-it('edits desired sinking thresholds for the supervisor', () => {
+it('edits desired stalled thresholds for the supervisor', () => {
   const s = operationalFixture.desiredScenario();
   s.config.tasks.stall = { afterHours: 6, ownReturns: 3, externalReturns: 3 };
   fs.writeFileSync(s.file, yaml.stringify(s.config));

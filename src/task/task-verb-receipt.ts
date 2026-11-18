@@ -1,4 +1,4 @@
-import { sinkingSignal } from './task-sinking.js';
+import { stalledSignal } from './task-stalled.js';
 import { createHash } from 'node:crypto';
 import { retirePublications } from '../publication/publication-state.js';
 import { issueRequirements } from './task-observation.js';
@@ -12,7 +12,7 @@ type Request = NonNullable<CandidateContext['state']>['requests'][number];
 function triageRequest(context: CandidateContext, candidate: Request | undefined) {
   const { state, settings } = context;
   if (candidate?.command?.finishedAt === null) return candidate;
-  if (state?.triage?.requestId !== candidate?.id || sinkingSignal(state, settings.sinking, Date.now())?.line) return undefined;
+  if (state?.triage?.requestId !== candidate?.id || stalledSignal(state, settings.stalled, Date.now())?.line) return undefined;
   return candidate;
 }
 

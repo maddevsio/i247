@@ -41,11 +41,14 @@ providerInstanceId:'synthetic-provider',model:'synthetic-model'},messages:[]}));
     observation: { subject: { instance: key }, context: { usedTokens: null }, queue: { visibleQueuedCount: null,
       runtime: { pendingRuntimeRequests: 7, approvalState: 'unknown', productiveExecution: 'unknown' } } },
   }, { subjectRole: 'observer' }] });
-  const digest = compactDigest(report);
-  expect(digest).toContain(key);
-  expect(digest).toContain('Runtime source=T3 CLI thread show');
-  expect(digest).toContain('Queue visible=unknown');
-  expect(digest).toContain('approvals=unknown');
+  const digest = compactDigest(report), detailed = renderSense(report);
+  expect(detailed).toContain(key);
+  expect(detailed).toContain('Runtime source=T3 CLI thread show');
+  expect(detailed).toContain('Queue visible=unknown');
+  expect(detailed).toContain('approvals=unknown');
+  expect(digest).toContain('planner: 7 pending runtime requests');
+  expect(digest).toContain('observer: 7 pending runtime requests');
+  expect(digest).not.toContain('Runtime source=');
   expect(digest).not.toContain('forbidden-global-worker');
   expect(renderSense(report)).toContain('liveness=unknown');
   expect(setup.store.read()).toEqual(before);

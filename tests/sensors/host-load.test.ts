@@ -28,6 +28,10 @@ it('validates and documents action verb lists in the config reference', () => {
   expect(configReference().find(row => row.key === 'sensors.*.at')?.description).toContain('NOTICE');
 });
 
+it('renders a diskless detailed host observation without inventing filesystem facts', () => {
+  expect(hostLoadBrief({ load5: 2, cpus: 4 }, [])).toBe('host load 2.0 (5m) / 4 CPU; CPU: unknown');
+});
+
 it('avoids a second reading through legacy board and briefing alerts for action sensors', async () => {
   const config = configuration();
   config.sensors = { 'host-load': sensorConfigSchema.parse({ at: ['board'], thresholds: [{ path: 'load5', above: 10 }] }) };

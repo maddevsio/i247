@@ -15,7 +15,7 @@ import { runSchedules } from '../../src/schedules/schedule-run.js';
 
 afterEach(vi.restoreAllMocks);
 
-it('prints the same host-load brief at task-assign and in a threshold digest, only when opted in', async () => {
+it('keeps detailed opted-in task-assign facts and concise configured host threshold advice', async () => {
   const { config, directory } = scheduleFixture();
   vi.spyOn(fs, 'statfsSync').mockReturnValue({ bsize: 4096, blocks: 100, bavail: 20, bfree: 30, files: 1, ffree: 1, type: 1 });
   vi.spyOn(Date.prototype, 'toISOString').mockReturnValue('2026-11-16T20:00:00.000Z');
@@ -39,7 +39,7 @@ it('prints the same host-load brief at task-assign and in a threshold digest, on
     expect(load).toHaveBeenCalledOnce();
     expect(stderr).toHaveBeenCalledWith(expect.stringContaining('NOTICE · host load 15.1 (5m) / 8 CPU; CPU: unknown (load5 above 10); disk '));
     const digest = await runSchedules(config, 'example', true, { now: () => 0 });
-    expect(digest.messages[0].message.split('\n').slice(1).join('\n')).toBe(stderr.mock.calls[0][0].toString().replace('NOTICE · ', ''));
+    expect(digest.messages[0].message.split('\n').slice(1).join('\n')).toBe('Host: configured threshold crossed; inspect status before intervention.\n');
     delete config.sensors!['host-load'].at;
     stderr.mockClear();
     await runContext(context);

@@ -29,15 +29,15 @@ it('compares compact quota briefs, ignoring observation times and ages but sendi
   const expectUnknown = async (time: number) => {
     const result = await pass(time);
     expect(result.messages).toHaveLength(2);
-    expect(result.messages[0].message).toContain('codex unknown');
+    expect(result.messages[0].message).toContain('codex: unverified');
   };
   try {
     quota.status = 'unknown'; quota.pools = []; save();
     expect((await pass(-10000)).messages).toHaveLength(2);
     quota.status = 'available'; quota.pools = [{ windows: [window] }]; save();
     const digest = (await pass(0, true)).messages[0].message;
-    expect(digest.split('\n').filter(Boolean)).toHaveLength(5);
-    expect(digest).toContain('capacity:\ncodex available 7d 68% left open reset 2026-11-01T00:00Z\n\nGitHub REST 3200/5000; GitHub GraphQL unknown; throttle normal\nact-now=no');
+    expect(digest.split('\n').filter(Boolean)).toHaveLength(3);
+    expect(digest).toContain('Capacity\ncodex: available');
     await pass(0);
     quota.observed_at = '2026-11-02T00:00:00Z'; quota.age_seconds = 60; quota.freshness = 'cache_fresh';
     window.resets_at = '2026-11-01T00:00:00.500Z'; save();
