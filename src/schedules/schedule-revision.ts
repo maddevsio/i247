@@ -13,14 +13,18 @@ function sensorInputs(settings: NonNullable<Inputs['sensors']>[string] | undefin
 function i247Inputs(config: Inputs, entry: Extract<ScheduleDeclaration, { backend: 'i247' }>) {
   const channels = config.notifications?.channels ?? {};
   const notifyOwner = entry.audience.includes('owner') && Object.keys(channels).length > 0;
-  const formats = entry.audience.map(role => [config.roles[role]?.alias ?? role, config.roles[role]?.language ?? config.language,
-    config.roles[role]?.permissions.includes('supervision.read') ?? false]);
+  const supervision = entry.audience.flatMap(role => {
+    const settings = config.roles[role];
+    return settings?.permissions.includes('supervision.read') ? [[role, settings.alias ?? role, settings.language ?? config.language]] : [];
+  });
   return {
     alias: config.scheduling?.alias,
     command: !notifyOwner || entry.audience.some(role => role !== 'owner') ? config.scheduling?.command : undefined,
-    notifications: notifyOwner ? channels : undefined,
-    timezone: formats.some(([, , detail]) => detail === true) ? Object.values(channels).find(channel => channel.timezone)?.timezone : undefined,
-    formats,
+    notification: notifyOwner ? { channels, language: config.roles.supervisor?.language ?? config.language } : undefined,
+    timezone: supervision.length ? Object.values(channels).find(channel => channel.timezone)?.timezone : undefined,
+    supervision,
+    assignmentActors: supervision.length ? Object.entries(config.roles).filter(([, role]) => role.permissions.includes('task.assign'))
+      .map(([id, role]) => role.alias ?? id) : undefined,
     sensors: entry.contents.sensors.map(id => sensorInputs(config.sensors?.[id])),
     capacity: entry.contents.sensors.includes('capacity') ? [config.capacity, config.policy.capacityFreshMs, config.policy.capacityHistoryMs] : undefined,
   };
