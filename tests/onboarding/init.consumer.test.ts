@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { cliInput } from '../../src/cli/cli-input.js';
 import { runCli } from '../../src/cli/cli.js';
 import { probe } from '../../src/onboarding/process.js';
 vi.mock('../../src/onboarding/process.js', () => ({ probe: vi.fn() }));
@@ -28,6 +29,10 @@ it('initializes an unrelated checkout with its own README and gets a local first
       expect(briefing).toMatch(/next: i247 |next: 'i247'/);
       expect(briefing).not.toContain('docs/worker-protocol.md');
     }
+    let action = '';
+    await runCli(['briefing', '--default-config', '/unused/launcher-fallback.yaml', '--role', 'supervisor', '--section', 'nextCommand'], text => { action += text; });
+    expect(JSON.parse(action)).toBe("'i247' --project 'notetaker' start");
+    expect(cliInput(['--project', 'notetaker', 'start'], () => {}, true).command).toBe('start');
     console.info('consumer proof: own README preserved; init writes one root config; offline check valid; three role briefings return first action');
   } finally { process.chdir(cwd); directory.remove(); }
 });

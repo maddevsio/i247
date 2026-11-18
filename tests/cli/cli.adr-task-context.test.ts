@@ -28,7 +28,9 @@ it('task status and specialist briefing show matching active IDs/titles only', (
     expect(JSON.parse(output).alias).toBe(role === 'implementer' ? 'worker' : role === 'reviewer' ? 'reviewer' : 'acceptor');
     expect(JSON.parse(output).adrs).toEqual([...expected].sort((a, b) => a.id.localeCompare(b.id)));
     runCli(['briefing', ...args, '--role', role], write);
-    expect(output).toContain('owned-cli — Owned CLI decision');
+    expect(output).not.toContain('owned-cli — Owned CLI decision');
+    runCli(['briefing', ...args, '--role', role, '--section', 'adrs'], write);
+    expect(JSON.parse(output)).toEqual(expected);
     expect(output).not.toContain('## Context');
     runCli(['briefing', ...args, '--role', role, '--section', 'all'], write);
     expect(output).toContain('ADR owned-cli — Owned CLI decision');

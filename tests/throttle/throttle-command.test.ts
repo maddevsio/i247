@@ -29,7 +29,7 @@ it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, fals
     const selector = command === 'board' ? [] : command === 'briefing' ? ['--role', 'coordinator'] : ['--role', 'coordinator', '--session', 'coordinator'];
     const output: string[] = [];
     for (const format of command === 'capacity' ? ['json'] : ['json', 'text']) {
-      await runCli([command, '--config', path, '--project', 'example', ...selector, '--format', format], value => output.push(value));
+      await runCli([command, '--config', path, '--project', 'example', ...selector, '--format', format, ...liveTextDetails(command, format)], value => output.push(value));
     }
     const status = JSON.parse(output[0]);
     if (command === 'capacity') output.push(renderCapacity(status));
@@ -65,3 +65,7 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
   expect(runCli(['board', '--config', path, '--project', 'example'], vi.fn())).toBeUndefined();
   expect(scenario.collect).not.toHaveBeenCalled();
 });
+
+function liveTextDetails(command: string, format: string) {
+  return command === 'briefing' && format === 'text' ? ['--section', 'all'] : [];
+}

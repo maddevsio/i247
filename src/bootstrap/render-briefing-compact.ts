@@ -20,7 +20,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
   add('briefing', `${status.role} · ${status.project.id} · language: ${status.project.language}`);
   add('identity', `Alias: ${status.alias}. Use --role ${status.role} --session <actual-T3-thread-id>; briefing grants no assignment.`);
   // Keep the next action before optional observations and context.
-  const next = `next: ${status.next}`;
+  const next = `next: ${status.nextCommand ?? status.next}`;
   lines.push(Buffer.byteLength(next) <= 280 ? next : `next: i247 task-status --project '${status.project.id}' --issue N; see --section next for role guidance.`);
   add('languages', status.communicationLanguages);
   workingRules.forEach(rule => add('rule', rule));
@@ -42,7 +42,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
   add('artifacts', status.artifactGuidance);
   add('project', status.project.context);
   add('roleContext', status.roleContext.map((entry: { path: string; section?: string }) => entry.path + (entry.section ? ' § ' + entry.section : '')));
-  for (const group of ['rules: validation, decisionGuidance, operatingRules, policies, communicationRules', 'workflow: decisionSequence, workflowEntry, coordinationPolicy, supervision', 'context: project, roleContext, adrs; tools: runtime, commands, inputModes, next', 'identity: alias, communication, communicationWorkaround, profile, launch']) lines.push(`sections: ${group}`);
+  for (const group of ['rules: validation, decisionGuidance, operatingRules, policies, communicationRules', 'workflow: decisionSequence, workflowEntry, coordinationPolicy, supervision', 'context: project, roleContext, adrs; tools: runtime, commands, inputModes, next, nextCommand', 'identity: alias, communication, communicationWorkaround, profile, launch']) lines.push(`sections: ${group}`);
   lines.push('details: briefing with the same selectors + --section <key>; --section all for full text; --format json for complete context.');
   return lines.join('\n') + '\n';
 }

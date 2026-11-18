@@ -41,7 +41,7 @@ it('shows crossings on board and briefing without showing uncrossed readings', a
     await showBoard(input.cliInput(['board', '--config', 'fixture', '--project', 'example'], write));
     expect(write.mock.calls.at(-1)![0]).toContain('ACT NOW · board: tasks=0 > -1');
     for (const role of ['implementer', 'reviewer']) {
-      await showBriefing(input.cliInput(['briefing', '--config', 'fixture', '--project', 'example', '--role', role], write));
+      await showBriefing(input.cliInput(['briefing', '--config', 'fixture', '--project', 'example', '--role', role, '--section', 'all'], write));
       expect(write.mock.calls.at(-1)![0]).toContain('ACT NOW · board: tasks=0 > -1');
     }
     config.sensors.board.enabled = false;

@@ -72,6 +72,7 @@ it('keeps the default supervisor brief pointing at the closed-loop guidance', ()
 it('bounds untrusted long fields and large rule collections with detail pointers', () => {
   const context = JSON.parse(startupContext(configuration(), 'implementer', 'example'));
   context.next = 'я'.repeat(1000);
+  context.nextCommand = 'я'.repeat(1000);
   context.runtime = 'x'.repeat(1000);
   context.project.context.entry = 'x'.repeat(1000);
   context.operatingRules = Array.from({ length: 100 }, (_, i) => ({ id: i, state: 'active', text: 'rule '.repeat(50) }));

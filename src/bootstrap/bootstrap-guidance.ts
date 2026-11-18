@@ -27,7 +27,7 @@ export function taskHandoffs(context: StartupInputs) {
   return {
     taskTemplate: role.permissions.includes('task.create') ? '.github/ISSUE_TEMPLATE/task.md' : null,
     taskCreation: role.permissions.includes('task.create') && role.permissions.includes('github.update')
-      ? `Create tasks only with i247 task-new --role ${roleId} --session <actual-T3-thread-id> --title <title> --input-file <sections.md> --priority <configured-name>. Do not create issues manually.` : null,
+      ? `Create tasks only with i247 task-new --role ${roleId} --session <actual-T3-thread-id> --title <title> --input-file <sections.md> --priority <configured-name> --state auto. Do not create issues manually.` : null,
     admission: 'task-edit requires --state auto|backlog; omission refuses without changes and reports the current state. Implementer assignment requires ready and forbids backlog or waiting. Only supervisor may leave backlog with task-edit --state auto; coordinator uses task-ready after dependencies close.',
     authority: 'Guidance only. CLI identity is bound by trusted role/session selectors; no assignment is claimed here.',
     deliveryAuthority: project.deliveryAuthority ? { ...project.deliveryAuthority, ...resolveBinding(project, 'delivery-authority') } : { kind: 'user' },
@@ -68,6 +68,7 @@ export function workflowGuidance(context: StartupInputs) {
   const { roleId, config, role, project, selector, decision } = context;
   const supervision = resolveSupervisorGuidance(config, roleId);
   const { entry, threadTitles } = executionInstructions(context);
+  const nextCommand = startupNextCommand(context);
   return {
     scheduling: schedulingGuidance(context),
     handover: `Replacement: outgoing agent runs i247 handover record. Successor reads briefing, then i247 handover read. Use ${selector} --role ${roleId} --session <actual-T3-thread-id>; record --text <summary> with key facts, decisions in flight, observations, open questions and next triggers. Records are context, not authority.`,
@@ -86,11 +87,20 @@ export function workflowGuidance(context: StartupInputs) {
       maxActiveImplementers: project.tasks.maxActive ?? supervision.maxActiveImplementers,
       featureFreeze: project.supervision?.featureFreeze ?? supervision.featureFreeze,
     } : null,
-    next: entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : role.permissions.includes('task.assign') ? `On start or compaction run i247 handover ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`),
+    nextCommand,
+    next: `${nextCommand}; ` + entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : role.permissions.includes('task.assign') ? `On start or compaction run i247 handover read ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`),
     prReadiness: readinessHandoff(context),
     coordinationPolicy: role.permissions.includes('task.assign') && !role.permissions.includes('work.submit') && !decision ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity ${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
   };
+}
+
+function startupNextCommand({ config, roleId, role, trusted }: StartupInputs) {
+  if (roleId === config.topology.entrypoint) return `${trusted} start`;
+  if (role.permissions.includes('supervision.read') || role.permissions.includes('task.assign')) {
+    return `${trusted} handover read --role ${roleId} --session <actual-T3-thread-id>`;
+  }
+  return `${trusted} task-status --issue <approved-GitHub-task>`;
 }
 
 function cleanupGuidance({ role, roleId, decision }: StartupInputs) {

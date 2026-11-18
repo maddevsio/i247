@@ -19,3 +19,10 @@ it('names differing case-sensitive CI declarations locally', () => {
   config.githubReadiness!.ciSource = { repository: config.githubReadiness!.repository, workflow: 'check.yml', requiredJobs: ['check', 'lint'] };
   expect(() => parseConfig(config)).toThrow('requiredChecks only ["Lint"]; requiredJobs only ["lint"]');
 });
+
+it('reports a job required by ciSource but absent from requiredChecks', () => {
+  const config = configuration();
+  config.githubReadiness!.requiredChecks = ['check'];
+  config.githubReadiness!.ciSource = { repository: config.githubReadiness!.repository, workflow: 'check.yml', requiredJobs: ['check', 'Lint'] };
+  expect(() => parseConfig(config)).toThrow('requiredChecks only []; requiredJobs only ["Lint"]');
+});

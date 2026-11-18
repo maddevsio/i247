@@ -90,6 +90,10 @@ function briefingContext(config: FactoryConfig, values: CliContext['values'], mo
     ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
   const context = JSON.parse(startupContext(config, values.role!, values.project!, values.config, assignment?.owner, mode.complete));
+  if (values.issue) {
+    context.nextCommand = context.nextCommand.replace('<approved-GitHub-task>', values.issue);
+    context.next = context.next.replaceAll('<approved-GitHub-task>', values.issue);
+  }
   context.configuration = configurationContext(config, values.project!, values.config!, values.role!);
   if (assignment && context.validation.checkout) {
     context.validation.checkout = briefingCheckout({ repository: config.githubReadiness!.repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
