@@ -1,3 +1,4 @@
+import { discoverConfig } from '../config/config-discovery.js';
 import { resolveHumanContact } from '../config/human-contact.js';
 import { resolve } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
@@ -16,7 +17,7 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
   const project = config;
 
   const launcher = 'i247';
-  const configSelector = resolve(configPath) === resolve('i247.yaml')
+  const configSelector = resolve(configPath) === resolve(discoverConfig() ?? 'i247.yaml')
     ? '' : ` --config '${resolve(configPath).replaceAll("'", "'\\''")}'`;
   const selector = `--project '${projectId.replaceAll("'", "'\\''")}'${configSelector}`;
   const trusted = `'${launcher.replaceAll("'", "'\\''")}' ${selector}`;

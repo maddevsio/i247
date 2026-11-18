@@ -3,23 +3,23 @@ policy:
   ciWaitInitialMs: 30000
   ciWaitMaxMs: 30000
 profiles:
-  thinker:
+  gpt-6-2-astra-medium:
     provider: codex
-    model: gpt-6-astra
+    model: gpt-6.2-astra
     effort: medium
-  fast:
+  gpt-6-2-sol-low-priority:
     provider: codex
-    model: gpt-6.1-sol
+    model: gpt-6.2-sol
     effort: low
     options: { serviceTier: priority }
-  default:
+  gpt-6-2-sol-medium-default:
     provider: codex
-    model: gpt-6.1-sol
+    model: gpt-6.2-sol
     effort: medium
     options: { serviceTier: default }
-  gpt-6-1-sol-medium:
+  gpt-6-2-sol-medium:
     provider: codex
-    model: gpt-6.1-sol
+    model: gpt-6.2-sol
     effort: medium
   deepseek-v4-1-flash:
     provider: opencode
@@ -34,7 +34,7 @@ roles:
     alias: "super"
     language: ru
     agentLanguage: en
-    profile: thinker
+    profile: gpt-6-2-astra-medium
     permissions:
       - capacity.snapshot
       - github.update
@@ -49,7 +49,7 @@ roles:
     human: inform
     alias: "crd"
     language: en
-    profile: fast
+    profile: gpt-6-2-sol-low-priority
     permissions:
       - github.update
       - config.operational
@@ -72,9 +72,9 @@ roles:
           why: Follow the assigned implementation and verification route.
         }
     language: en
-    profile: default
+    profile: gpt-6-2-sol-medium-default
     candidates:
-      - gpt-6-1-sol-medium
+      - gpt-6-2-sol-medium
       - deepseek-v4-1-flash
       - deepseek-v4-pro
     permissions:
@@ -95,7 +95,7 @@ roles:
           why: Publish the assigned review through the supported command.
         }
     language: en
-    profile: default
+    profile: gpt-6-2-sol-medium-default
     permissions:
       - github.decision
       - review.record
@@ -109,7 +109,7 @@ roles:
           why: Verify acceptance criteria and publish product acceptance evidence.
         }
     language: en
-    profile: default
+    profile: gpt-6-2-sol-medium-default
     permissions:
       - github.decision
       - acceptance.record

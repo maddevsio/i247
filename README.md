@@ -55,7 +55,8 @@ i247 briefing --role supervisor
 root `i247.yaml`, provider profiles and CI identity contract before starting the
 factory with `i247 start`. The target's own README is its initial context; no i247
 internal docs need to be copied into it. Configuration paths resolve relative to
-the config file, discovered upwards from cwd. Use `--config /path/to/i247.yaml`
+the config file, discovered upwards from the project root or a subdirectory.
+Without a root `i247.yaml`, project commands refuse and point to `i247 init`. Use `--config /path/to/i247.yaml`
 to select another installation, and `--project id` to assert its identity.
 `config check` without `--project` validates locally; with it, native metadata
 options are also checked online.
