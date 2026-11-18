@@ -56,10 +56,13 @@ it('refuses unknown selectors, absent command, malformed output and failed proce
   await expect(sense(config, 'example', 'missing')).rejects.toThrow('Unknown sensor');
   config.sensors = { custom: sensorConfigSchema.parse({}) };
   await expect(sense(config, 'example', 'custom')).rejects.toThrow('requires a command');
-  for (const script of ['console.log("bad")', 'console.log("[]")', 'process.exit(1)']) {
+  for (const script of ['console.log("bad")', 'console.log("[]")']) {
     config.sensors.custom = sensorConfigSchema.parse({ command: [process.execPath, '-e', script] });
     await expect(sense(config, 'example', 'custom')).rejects.toThrow();
   }
+  config.sensors.custom = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'process.exit(1)'] });
+  expect((await sense(config, 'example', 'custom')).sensors[0])
+    .toMatchObject({ status: 'unavailable', reason: 'Sensor source execution failed', data: null, actNow: null });
 });
 
 it('renders measured turn rates including zero and explains unavailable rates', async () => {

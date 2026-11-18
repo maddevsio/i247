@@ -5,6 +5,7 @@ import type { FactoryConfig } from '../config/config.js';
 import type { CoreState } from '../config/state/state-schema.js';
 import type { resolveBinding } from '../config/state/bindings.js';
 import type { ScheduleObservation } from '../config/state/state-schema.js';
+import { effectiveScheduleRevision } from './schedule-revision.js';
 
 /** Read projection of actual host receipts, not another persisted state or scheduler. */
 export type { ScheduleObservation } from '../config/state/state-schema.js';
@@ -15,7 +16,7 @@ export type ScheduleInventoryContext = Readonly<{
   observations: readonly ScheduleObservation[];
   availability: 'observed' | 'unavailable';
 }>;
-type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context' | 'notifications' | 'scheduling'>;
+type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context' | 'notifications' | 'scheduling' | 'sensors' | 'capacity' | 'policy' | 'language'>;
 
 /** Accept the existing topology, binding resolver results and core observations without reading or writing them. */
 export function scheduleInventory(config: Config, declarations: unknown, context: ScheduleInventoryContext) {
@@ -32,7 +33,7 @@ export function scheduleInventory(config: Config, declarations: unknown, context
         && core!.pending.some(pending => pending.id === value.obligationId));
       const expected: 'unknown' | 'completed' | 'disabled' | 'stopped' | 'enabled' = !core || core.lifecycle !== 'initialized' || core.recovery.hold ? 'unknown'
         : completed ? 'completed' : !entry.enabled ? 'disabled' : core.stop?.active && !mandatory ? 'stopped' : 'enabled';
-      return { id, desired: entry, expected, mandatory,
+      return { id, desired: entry, expected, mandatory, expectedRevision: effectiveScheduleRevision(config, entry),
         owner: bindingFor(entry.owner, context.bindings),
         recipients: entry.audience.map(role => bindingFor(role, context.bindings, entry.backend === 'i247' && Object.keys(config.notifications?.channels ?? {}).length > 0)),
         observations: observations.map(value => publicObservation(value, entry.audience)), procedure: procedure(entry, config),

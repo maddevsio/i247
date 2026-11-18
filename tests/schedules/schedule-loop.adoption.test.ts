@@ -8,6 +8,7 @@ import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
+import { scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
 
 function replace(path: string, data: string) {
@@ -66,11 +67,16 @@ it('adopts atomic YAML and overlay replacements under one lease and keeps the la
     expect(receipt()).toBe(yamlRevision);
     expect(diagnostics).toHaveBeenCalledWith(expect.stringContaining('keeping last valid configuration'));
 
-    expect((await nextPass(() => replace(s.overlay, 'sensors.local.timeoutMs: 1200\n'))).messages).toEqual([]);
+    expect((await nextPass(() => {
+      replace(s.overlay, 'sensors.local.timeoutMs: 1200\n');
+      expect(scheduleStatus(loadConfig(s.file)).schedules[0].status).toBe('pending');
+    })).messages).toEqual([]);
     const adopted = desiredRevision(loadConfig(s.file));
     expect(receipt()).toBe(adopted);
     expect(adopted).not.toBe(yamlRevision);
-    expect(Object.values(s.store.read()!.schedules!)[0].acceptedRevision).toBe(adopted);
+    const reading = scheduleStatus(loadConfig(s.file)).schedules[0];
+    expect(reading.status).toBe('active');
+    expect(reading.observations[0].acceptedRevision).toBe(reading.expectedRevision);
     expect(readFileSync(owner, 'utf8')).toBe(token);
   } finally { process.emit('SIGTERM'); await running; }
 });

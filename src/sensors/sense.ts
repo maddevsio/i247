@@ -5,7 +5,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { observationAudience } from './thread-observation/subjects.js';
 import { builtinSensors } from './builtin-sensors.js';
-import { sensorProcess } from './sensor-process.js';
+import { SensorAcquisitionFailure, sensorProcess } from './sensor-process.js';
 import { defaultSensorTimeoutMs, sensorConfigSchema, teamAdviceSettings, type SensorConfig } from '../config/sensor-config.js';
 import { evaluateTeamAdvice } from './team-advice.js';
 import type { boardSensor } from './board-summary.js';
@@ -17,6 +17,7 @@ import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 const commandOutput = z.record(z.string(), z.json());
 type AdviceSnapshots = Omit<Parameters<typeof evaluateTeamAdvice>[0], 'config' | 'settings'>;
 type AdviceResult = ReturnType<typeof evaluateTeamAdvice>;
+type Acquisition = { shared: true; bounded?: never } | { bounded: true; shared?: never };
 
 /** Compose once from the caller's acquired cycle; absent snapshots never trigger retrieval. */
 export function augmentSenseReport<T extends object>(config: FactoryConfig, report: T, snapshots?: AdviceSnapshots, role?: string): T & { teamAdvice?: AdviceResult } {
@@ -41,27 +42,41 @@ function crossedThresholds(data: unknown, thresholds: SensorConfig['thresholds']
   });
 }
 
-function observationFailure(error: unknown) {
-  return error instanceof Error && 'killed' in error && error.killed ? 'pending/slow' : 'unavailable';
+function observationFailure(error: unknown, timeout: number, explicit: boolean) {
+  if (error instanceof SensorAcquisitionFailure) return error.observation;
+  if (error instanceof VerbRefusal) throw error;
+  if (error instanceof Error) {
+    if (('code' in error && error.code === 'ETIMEDOUT') || ('killed' in error && error.killed === true)) {
+      return { status: 'pending/slow' as const, reason: `Observation exceeded its ${timeout} ms deadline` };
+    }
+    if ('status' in error || 'cmd' in error || 'syscall' in error) {
+      return { status: 'unavailable' as const, reason: 'Sensor source execution failed' };
+    }
+  }
+  if (explicit) throw error;
+  return { status: 'unavailable' as const, reason: 'Sensor source returned no valid observation' };
 }
 
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */
-async function observeSense(config: FactoryConfig, project: string, sensor?: string, role?: string, shared = false) {
+async function observeSense(config: FactoryConfig, project: string, sensor?: string, role?: string, acquisition?: Acquisition) {
   const configured = config.sensors ?? {};
   const registry = { ...Object.fromEntries(Object.entries(builtinSensors).map(([id, builtin]) => [id, sensorConfigSchema.parse({ enabled: 'defaultEnabled' in builtin ? builtin.defaultEnabled : true })])), ...configured };
   if (sensor && !Object.hasOwn(registry, sensor)) throw new VerbRefusal(`Unknown sensor: ${sensor}`);
   const selected = Object.entries(registry).filter(([id, settings]) => (!sensor || sensor === id) && settings.enabled && (id !== 'thread-observation' || !role || observationAudience(config, settings.audience).includes(role)) && (!role || !settings.audience.length || settings.audience.includes(role)));
+  const shared = acquisition?.shared;
+  const isolated = !sensor || acquisition?.bounded;
   const sensors = await Promise.all(selected.map(async ([id, settings]) => {
     const builtin = Object.hasOwn(builtinSensors, id) ? builtinSensors[id as keyof typeof builtinSensors] : undefined;
     if (!settings.command && !builtin) throw new VerbRefusal(`Sensor ${id} requires a command`);
     const schema = settings.command ? commandOutput : builtin!.schema;
+    const timeout = settings.timeoutMs ?? defaultSensorTimeoutMs;
     let data;
     try {
-      data = schema.parse(!sensor ? await sensorProcess(config, project, id)
-        : settings.command ? commandData(settings.command, config.root, settings.timeoutMs ?? defaultSensorTimeoutMs) : await builtin!.read(config, project));
+      data = schema.parse(isolated ? await sensorProcess(config, project, id)
+        : settings.command ? commandData(settings.command, config.root, timeout) : await builtin!.read(config, project));
     } catch (error) {
-      if (sensor) throw error;
-      return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, status: observationFailure(error), actNow: null, thresholds: [] };
+      return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, actNow: null, thresholds: [],
+        ...observationFailure(error, timeout, Boolean(sensor)) };
     }
     if (id === 'thread-observation' && !shared) data = commandOutput.parse(threadObservationForAudience(data, role));
     const thresholds = crossedThresholds(data, settings.thresholds);
@@ -96,18 +111,24 @@ function forAudience(config: FactoryConfig, report: AcquiredReport, role?: strin
   return { ...report, sensors };
 }
 
+type SenseOptions = { report: AcquiredReport; snapshots: AdviceSnapshots } | Acquisition;
+
+function splitOptions(options?: SenseOptions) {
+  if (!options) return {};
+  return 'report' in options ? { supplied: options } : { acquisition: options };
+}
+
 /** A supplied cycle reuses both its report and owning facts; it never runs any collector. */
-export async function sense(config: FactoryConfig, project: string, sensor?: string, role?: string,
-  cycle?: { report: AcquiredReport; snapshots: AdviceSnapshots } | { shared: true }) {
-  const supplied = cycle && 'report' in cycle ? cycle : undefined;
+export async function sense(config: FactoryConfig, project: string, sensor?: string, role?: string, cycle?: SenseOptions) {
+  const { supplied, acquisition } = splitOptions(cycle);
   if (config.id !== project || supplied && supplied.report.project !== project) throw new VerbRefusal('Unknown project');
   teamAdviceSettings(config);
   const report = supplied ? forAudience(config, supplied.report, role, sensor)
-    : await observeSense(config, project, sensor, role, Boolean(cycle && 'shared' in cycle));
+    : await observeSense(config, project, sensor, role, acquisition);
   const snapshots = supplied?.snapshots ?? senseSnapshots(config, report, undefined, Date.parse(report.observedAt));
   const result = augmentSenseReport(config, report, snapshots, role);
   const { capacity } = snapshots;
-  if (cycle || !capacity || (!capacity.products.length && !capacity.reason)) return result;
+  if (supplied || acquisition?.shared || !capacity || (!capacity.products.length && !capacity.reason)) return result;
   const capacityRestrictions = roleCapacityRestrictions(config, capacity);
   const data = builtinSensors.capacity.schema.parse({ ...capacity, capacityRestrictions });
   const sensors = result.sensors.map(sensor => sensor.id === 'capacity' ? { ...sensor, data } : sensor);

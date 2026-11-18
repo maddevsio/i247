@@ -3,6 +3,7 @@ import type { FactoryConfig } from './config.js';
 import { configProblem } from './config-diagnostics.js';
 
 const role = z.string().regex(/^[a-z][a-z0-9_-]*$/);
+const observationTimeout = z.number().int().positive().max(1200000);
 const route = { enabled: z.boolean().default(true), recipients: z.array(role).min(1).max(128) };
 const teamAdvice = z.strictObject({
   desiredProductive: z.number().int().nonnegative().safe().meta({ operational: true }),
@@ -19,7 +20,10 @@ export const sensorConfigSchema = z.strictObject({
   enabled: z.boolean().default(true).describe('Enable this sensor.'),
   at: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).optional().describe('CLI verbs that print this sensor brief as a NOTICE at action time; never blocks the action.'),
   audience: z.array(z.string().min(1)).default([]).describe('Interested roles; empty means every role.'),
-  timeoutMs: z.number().int().positive().max(1200000).optional().meta({ operational: true }).describe('Observation deadline in milliseconds for this sensor.'),
+  timeoutMs: observationTimeout.optional().meta({ operational: true }).describe('Observation deadline in milliseconds for this sensor.'),
+  briefing: z.strictObject({
+    timeoutMs: observationTimeout.meta({ operational: true }).describe('Independent observation deadline for briefing.'),
+  }).optional().describe('Select this sensor explicitly for briefing.'),
   waitingMinutes: z.number().finite().nonnegative().default(20).meta({ operational: true }).describe('Flow waiting age in minutes; missing timestamps remain unknown.'),
   windowDays: z.number().finite().positive().optional().meta({ operational: true }).describe('Delivery-waste observation window in days (default 1).'),
   command: z.array(z.string().min(1)).min(1).optional().describe('Command argv producing a JSON object; executed without a shell in the project root.'),

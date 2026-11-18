@@ -68,10 +68,11 @@ it('reuses an old-revision survivor after a profile-only edit without accepting 
     expect(s.store.read()).toEqual(before);
     expect(adoptionReport(requested).consumers.find(row => row.consumer === 'schedule-loop'))
       .toMatchObject({ accepted, status: 'pending', adoption: 'process-restart' });
-    expect(scheduleStatus(requested).schedules.map(row => row.status)).toEqual(['pending', 'pending', 'pending', 'pending']);
+    const unchanged = scheduleStatus(requested).schedules;
+    expect(unchanged.map(row => row.status)).toEqual(['active', 'active', 'active', 'active']);
     await vi.advanceTimersByTimeAsync(1000);
     expect(report).toHaveBeenCalledTimes(2);
-    expect(Object.values(s.store.read()!.schedules!).map(row => row.acceptedRevision)).toEqual(Array(4).fill(accepted));
+    expect(Object.values(s.store.read()!.schedules!).map(row => row.acceptedRevision)).toEqual(unchanged.map(row => row.expectedRevision));
     expect(s.store.read()!.configuration.accepted['schedule-loop']).toBe(accepted);
   } finally { process.emit('SIGTERM'); await running; }
 });

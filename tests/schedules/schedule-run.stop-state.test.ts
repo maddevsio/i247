@@ -36,7 +36,7 @@ it('records actual recurring process/revision/attempt receipts without treating 
     await runSchedules(s.config, 'example', false, { driver: { send }, now: () => now });
     const report = scheduleStatus(s.config, now);
     expect(report).toMatchObject({ healthy: true, schedules: [{ status: 'active', observations: [{
-      schedulerId: String(process.pid), acceptedRevision: desiredRevision(s.config),
+      schedulerId: String(process.pid), acceptedRevision: report.schedules[0].expectedRevision,
       nextRunAt: new Date(now + 10000).toISOString(), lastAttempt: { result: 'success' },
     }] }] });
     await runSchedules(s.config, 'example', false, { driver: { send }, now: () => now + 1000 });

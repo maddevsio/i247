@@ -17,3 +17,20 @@ it('uses the observation budget for direct command sources', async () => {
     expect(source).toHaveBeenLastCalledWith(command[0], [], expect.objectContaining({ timeout: expected }));
   }
 });
+
+it('preserves the same source timeout and unavailable facts for explicit and shared selection', async () => {
+  const config = configuration();
+  config.sensors = { reading: sensorConfigSchema.parse({ command: ['controlled-reading'], timeoutMs: 250 }) };
+  const source = vi.mocked(execFileSync);
+  for (const [error, status, reason] of [
+    [Object.assign(new Error('private process output'), { code: 'ETIMEDOUT' }), 'pending/slow', 'Observation exceeded its 250 ms deadline'],
+    [Object.assign(new Error('private process output'), { status: 2 }), 'unavailable', 'Sensor source execution failed'],
+  ]) {
+    source.mockClear().mockImplementation(() => { throw error; });
+    const explicit = await sense(config, config.id, 'reading');
+    const shared = await sense(config, config.id, 'reading', undefined, { shared: true });
+    expect(source).toHaveBeenCalledTimes(2);
+    expect(shared.sensors).toEqual(explicit.sensors);
+    expect(shared.sensors[0]).toMatchObject({ status, reason, data: null, actNow: null, thresholds: [] });
+  }
+});
