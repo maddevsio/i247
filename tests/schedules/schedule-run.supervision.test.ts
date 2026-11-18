@@ -146,7 +146,8 @@ it('keeps independent declarations quiet or sending from their own inputs and re
     const template = sent.filter(message => message.role === 'owner').at(-1)!.digest!;
     const unknown = vi.spyOn(senseSource, 'sense').mockImplementation((...args) => args[2] === 'board'
       ? Promise.resolve({ ...template, observedAt: new Date().toISOString(), teamAdvice: undefined,
-        sensors: template.sensors.map(sensor => ({ ...sensor, status: 'unavailable', data: null, actNow: null, thresholds: [] })) })
+        sensors: template.sensors.map(sensor => ({ ...sensor, status: 'unavailable', reason: 'Sensor source execution failed',
+          data: null, actNow: null, thresholds: [] })) })
       : actualSense(...args));
     await pass(3604);
     expect(sup()).toHaveLength(2);
