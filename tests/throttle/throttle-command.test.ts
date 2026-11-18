@@ -1,4 +1,5 @@
 import { localInventory } from '../../src/findings/local-service.js';
+import { renderBriefing } from '../../src/bootstrap/render-briefing-compact.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import { writeFileSync } from 'node:fs';
@@ -38,7 +39,10 @@ it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, fals
     expect(output[1]).toContain(mode === 'normal' ? 'throttle: normal (not throttled)' : `throttle: ${mode}`);
     if (mode !== 'normal') expect(output[1]).toContain('until 2026-11-13T01:00:00Z');
     if (unknown) expect(output[1]).toContain('throttle quota unknown: codex/300');
-    if (command === 'briefing') expect(output[1]).toContain('Report throttle state changes to the configured supervisor');
+    if (command === 'briefing') {
+      expect(output[1]).toContain('Report throttle state changes to the configured supervisor');
+      expect(renderBriefing(output[0])).toContain(`board: throttle: ${mode}`);
+    }
   }
   expect(scenario.collect).toHaveBeenCalledTimes(5);
 });
@@ -49,8 +53,8 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
   expect(scenario.collect).not.toHaveBeenCalled();
   expect(output[0]).toContain('briefing');
   const untouched = vi.fn(() => 'validate selectors');
-  expect(withThrottleCommand(cliInput(['briefing', '--config', path, '--role', 'unknown'], vi.fn()), untouched)).toBe('validate selectors');
-  expect(withThrottleCommand(cliInput(['briefing', '--config', path], vi.fn()), untouched)).toBe('validate selectors');
+  expect(withThrottleCommand(cliInput(['briefing', '--config', path, '--role', 'unknown', '--format', 'json'], vi.fn()), untouched)).toBe('validate selectors');
+  expect(withThrottleCommand(cliInput(['briefing', '--config', path, '--format', 'json'], vi.fn()), untouched)).toBe('validate selectors');
   expect(scenario.collect).not.toHaveBeenCalled();
   expect(() => runCli(['capacity', '--config', path, '--role', 'implementer', '--session', 'worker'], vi.fn())).toThrow('Forbidden: capacity.snapshot');
   expect(() => runCli(['board', '--config', path, '--project', 'example', '--role', 'coordinator'], vi.fn())).toThrow('board requires');
