@@ -61,27 +61,45 @@ export function boardBrief(data: z.infer<typeof schema>, language = 'en') {
   return `${ru ? 'Открытые задачи' : 'open tasks'}=${data.tasks}; ${stages}\n${ru ? 'Готовы' : 'ready'}=${data.ready}; ${ru ? 'ожидают' : 'waiting'}=${data.waiting}; ${ru ? 'бэклог' : 'backlog'}=${data.backlog}; ${ru ? 'открытые PR' : 'open PRs'}=${data.openPrs}${advice ? `\n${advice}` : ''}`;
 }
 
-/** Owner-facing block: short localized lines with colons, never equals signs. */
-export function boardHumanBrief(data: z.infer<typeof schema>, language = 'en') {
+type HumanTask = ReturnType<typeof projectBoard>['tasks'][number];
+
+function taskAge(task: HumanTask, now: number | undefined) {
+  const elapsed = task.startedAt && now !== undefined ? now - Date.parse(task.startedAt) : NaN;
+  return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null;
+}
+
+function elapsedWork(age: number, language: string) {
+  const hours = Math.floor(age / 3600000);
+  const minutes = Math.floor(age / 60000) % 60;
+  return language.startsWith('ru') ? `${hours} ч ${minutes} мин` : `${hours}h ${minutes}m`;
+}
+
+function normLines(tasks: HumanTask[], language: string, now: number | undefined) {
   const ru = language.startsWith('ru');
+  const rows = tasks.map(task => ({ task, age: taskAge(task, now) }));
+  const over = rows.filter(row => row.age !== null && row.age > 3600000);
+  const unknown = rows.filter(row => row.age === null).length;
+  const within = rows.length - over.length - unknown;
+  const status = over.length ? `${ru ? '⚠ Дольше нормы' : '⚠ Over norm'}: ${over.length} ${ru ? 'из' : 'of'} ${rows.length}`
+    : `${ru ? 'В пределах нормы' : 'Within norm'}: ${within} ${ru ? 'из' : 'of'} ${rows.length}`;
   const names = stageNames(language, true);
-  const stages = Object.entries(data.stages).map(([stage, count]) => `${names[stage] ?? stage}: ${count}`);
-  // The four pipeline stages keep the accepted two-column rows; extra terminal stages keep their own rows.
-  const pipeline = stages.slice(0, 4);
-  const half = Math.ceil(pipeline.length / 2);
-  const pairs = pipeline.slice(half).map((right, index) => `${pipeline[index]} · ${right}`);
-  if (pipeline.length % 2 === 1) pairs.push(pipeline[half - 1]);
-  const tail = stages.slice(4);
-  const tailPairs = Array.from({ length: Math.ceil(tail.length / 2) },
-    (_, index) => tail.slice(index * 2, index * 2 + 2).join(' · '));
-  const advice = stalledBrief(data);
-  return [
-    `${ru ? 'Задачи' : 'Board'} · ${ru ? 'открыто' : 'open'} ${data.tasks}`,
-    ...pairs,
-    ...tailPairs,
-    `${ru ? 'Готовы' : 'Ready'}: ${data.ready} · ${ru ? 'Ожидают' : 'Waiting'}: ${data.waiting}`,
-    `${ru ? 'Бэклог' : 'Backlog'}: ${data.backlog} · ${ru ? 'Открытые PR' : 'Open PRs'}: ${data.openPrs}`,
-    ru ? 'Этапы: только начатая работа · Готовы/Ожидают/Бэклог могут пересекаться'
-      : 'Stage counts: started work only · Ready/Waiting/Backlog may overlap',
-  ].join('\n') + (advice ? `\n${advice}` : '');
+  return [status, ...over.map(({ task, age }) => ru
+    ? `#${task.issue} · шаг: ${names[task.stage!] ?? task.stage} · в работе ${elapsedWork(age!, language)} при норме 1 ч`
+    : `#${task.issue} · step: ${names[task.stage!] ?? task.stage} · working ${elapsedWork(age!, language)} against 1h norm`),
+  ...(unknown ? [`${ru ? 'Возраст неизвестен' : 'Age unknown'}: ${unknown} ${ru ? 'из' : 'of'} ${rows.length}`] : [])];
+}
+
+/** Unique owning board rows, including CI/review/delivery; triage never resets original work age. */
+export function boardHumanBrief(data: z.infer<typeof schema>, language = 'en', now?: number) {
+  const ru = language.startsWith('ru');
+  const board = data.snapshot as ReturnType<typeof projectBoard> | undefined;
+  const tasks = Array.isArray(board?.tasks) ? [...new Map(board.tasks.map(task => [task.issue, task])).values()] : null;
+  if (tasks === null) return ru ? 'Задачи\nГотовы к работе: неизвестно · В работе: неизвестно · Бэклог: неизвестно\nНорма: нет полных данных'
+    : 'Tasks\nReady: unknown · In progress: unknown · Backlog: unknown\nNorm: incomplete data';
+  const active = tasks.filter(task => Boolean(task.stage));
+  const ready = tasks.filter(task => !task.stage && task.facts.advisory.admission.state === 'yes').length;
+  const backlog = tasks.length - active.length - ready;
+  return [ru ? 'Задачи' : 'Tasks', ru ? `Готовы к работе: ${ready} · В работе: ${active.length} · Бэклог: ${backlog}`
+    : `Ready: ${ready} · In progress: ${active.length} · Backlog: ${backlog}`,
+  ...normLines(active, language, now)].join('\n');
 }

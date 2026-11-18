@@ -2,7 +2,7 @@ import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 import { execFileSync } from 'node:child_process';
 import type { sense } from '../sensors/sense.js';
 
-export interface DigestMessage { role: string; threadId: string; message: string; capacityDetail?: boolean; digest?: Awaited<ReturnType<typeof sense>> }
+export interface DigestMessage { role: string; threadId: string; message: string; capacityDetail?: boolean; activeWorkers?: number | null; digest?: Awaited<ReturnType<typeof sense>> }
 export interface SendDriver {
   format?(message: DigestMessage): string;
   send(message: DigestMessage): void | Promise<void>;

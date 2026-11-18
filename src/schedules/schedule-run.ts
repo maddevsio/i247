@@ -2,6 +2,7 @@ import { retainThreadObservations } from '../sensors/thread-observation/retentio
 import { observeInvocation } from '../state/state-guards.js';
 import { coreStore } from '../config/state/core-store.js';
 import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
+import { activeWorkerCount } from '../notifications/worker-digest.js';
 import { compactDigest } from '../notifications/compact-digest.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { projectedThrottle } from '../throttle/throttle-runtime.js';
@@ -94,6 +95,11 @@ function withCapacityPolicy(config: FactoryConfig, project: string, report: Repo
     : item) } as Report;
 }
 
+function observedWorkers(config: FactoryConfig, observations: Map<string, Report>, observedAt: string) {
+  const sensor = observations.get('thread-observation')?.sensors.find(sensor => sensor.id === 'thread-observation' && sensor.status === 'observed');
+  return activeWorkerCount(config, sensor?.data, Date.parse(observedAt));
+}
+
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
   context: AudienceContext, cycle: Cycle) {
   const { state, store, now, dryRun, driver } = context;
@@ -116,7 +122,8 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   state[key] = { at: now, ...comparison, active, failed: send, teamAdvice: scheduled.memory };
   if (!dryRun) store.save(state);
   if (!send) return;
-  const message = { role, threadId, capacityDetail, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
+  const activeWorkers = observedWorkers(config, context.observations, report.observedAt);
+  const message = { role, threadId, capacityDetail, activeWorkers, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
   await deliverDigest(scheduleDriver(config, role, active, driver),
     { ...message, digest: deliveryReport }, previous);

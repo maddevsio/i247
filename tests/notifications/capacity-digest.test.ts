@@ -27,7 +27,7 @@ it('renders plain SUP provider groups and local window times from the same facts
   expect(detailed).not.toMatch(/codex: unavailable|недоступен|продолжение|<b>|⚠️|9220|71%/);
   expect(renderCapacity(data)).toContain('credits 125.5');
   expect(compactDigest(message.digest!)).not.toMatch(/Пул|125.5|34%|resets:/);
-  expect(humanDigest(message, 'en')).not.toContain('125.5');
+  expect(humanDigest(message, 'en')).toContain('125.5');
   expect(data).toEqual(before);
 });
 

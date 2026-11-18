@@ -6,7 +6,7 @@ import { notificationsSchema } from '../../src/config/notification-config.js';
 function ownerScheduleFixture(condition = 'changed') {
   const fixture = scheduleFixture(condition);
   fixture.config.notifications = notificationsSchema.parse({ channels: {
-    telegram: { driver: 'telegram', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'OPERATIONAL_REFERENCE', events: ['schedule-digest', 'sensor-alert'] },
+    telegram: { driver: 'telegram', timezone: 'UTC', chatIdEnv: 'FIXTURE_CHAT', tokenEnv: 'OPERATIONAL_REFERENCE', events: ['schedule-digest', 'sensor-alert'] },
   } });
   fixture.config.scheduling!.schedules.quota.audience = ['owner'];
   return fixture;
@@ -24,7 +24,7 @@ it('delivers owner changed digests and rising alerts through the default channel
     await runSchedules(config, 'example', false, { now: () => 10000 });
     expect(http).toHaveBeenCalledTimes(2);
     const bodies = http.mock.calls.map(([, init]) => JSON.parse(init!.body as string));
-    expect(bodies[0]).toMatchObject({ chat_id: 'FIXTURE_CHAT', text: '<b>Сводка · example</b>\nload: value=2' });
+    expect(bodies[0]).toMatchObject({ chat_id: 'FIXTURE_CHAT', text: '<b>Сводка · example · UTC</b>\n\nload: value=2' });
     expect(bodies[1].text).toContain('⚠️ Требуется действие');
     set(9);
     config.sensors!.load.audience = ['coordinator'];

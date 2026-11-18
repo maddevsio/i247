@@ -1,13 +1,13 @@
 import { expect, it, vi } from 'vitest';
 import * as processes from 'node:child_process';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
+import { capacityLines } from '../../src/notifications/capacity-digest.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import { telegramDriver } from '../../src/notifications/telegram-driver.js';
 import { t3CliDriver } from '../../src/schedules/schedule-driver.js';
 import { digestFixture, boardDigestData } from '../fixtures/digest-fixture.js';
 import { capacityResultSchema, type CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../../src/config/throttle-schema.js';
-import { hostLoadHumanBrief } from '../../src/sensors/host-load.js';
 
 vi.mock('node:child_process', { spy: true });
 
@@ -70,23 +70,24 @@ function ownerMessage() {
   return message;
 }
 
-it('renders the owner host line with a localized decimal and honest unknown', () => {
-  expect(hostLoadHumanBrief({ load5: 6, cpus: 8 }, 'ru')).toBe('Нагрузка (5 мин): 6,0 / 8 CPU; CPU: неизвестно');
-  expect(hostLoadHumanBrief({ load5: 6, cpus: 8 }, 'en')).toBe('Host load (5m): 6.0 / 8 CPU; CPU: unknown');
-  expect(hostLoadHumanBrief({ load5: null, cpus: 8 }, 'ru')).toBe('Нагрузка (5 мин): неизвестно / 8 CPU; CPU: неизвестно');
-  expect(hostLoadHumanBrief({ load5: null, cpus: 8 }, 'en')).toBe('Host load (5m): unknown / 8 CPU; CPU: unknown');
-});
-
-it('renders the owner facts as concise availability and canonical board without quota or host counters', () => {
+it('renders acquired quota and host facts under bold human headings while missing unique board/worker coverage stays unknown', () => {
   const text = humanDigest(ownerMessage(), 'ru', 'Europe/Moscow');
-  expect(text).toContain('<b>Ресурсы · Europe/Moscow</b>');
-  expect(text).toContain('codex: не подтверждено\nclaude: не подтверждено\nopencode: доступно\nkimi: не подтверждено');
-  expect(text).toContain('<b>Задачи · открыто 26</b>');
-  expect(text).not.toMatch(/CPU|30%|69%|74%|сброс|receipt/);
+  for (const part of [
+    '<b>Сводка · i247 · Europe/Moscow</b>\n\n<b>Квоты</b>',
+    'codex: неизвестно\nclaude: неизвестно\nopencode: обычная квота доступна',
+    '5h: осталось 30% · сброс 16.11 22:01 GMT+3',
+    '7d: осталось 69%',
+    'окно: осталось 74%',
+    '\n\n<b>Хост</b>\nCPU: неизвестно · Нагрузка за 5 мин: 6,0 на 8 CPU',
+    '\n\n<b>Задачи</b>\nГотовы к работе: неизвестно',
+    '\n\n<b>Воркеры</b>\nАктивные: нет полных данных',
+  ]) expect(text).toContain(part);
+  expect(text).not.toMatch(/receipt|Триаж|Open PRs/);
 });
 
-it('renders the same digest as compact T3 text and escaped Russian Telegram HTML at controlled boundaries', async () => {
+it('sends one escaped Russian Telegram HTML body while retaining the compact T3 and explicit compact-channel contracts', async () => {
   const message = digestFixture();
+  const before = structuredClone(message);
   const execute = vi.spyOn(processes, 'execFileSync').mockReturnValue('');
   const http = vi.fn<typeof fetch>().mockImplementation(async () => new Response('{"ok":true}'));
   vi.stubEnv('BOT_REF', 'fixture'); vi.stubEnv('CHAT_REF', 'fixture');
@@ -94,75 +95,87 @@ it('renders the same digest as compact T3 text and escaped Russian Telegram HTML
     t3CliDriver(['/fixture/t3']).send(message);
     expect(execute.mock.calls[0][1]).toEqual(['thread', 'send', 'owner', '[scheduler] i247<&> · quotas\nCapacity\ncodex: available\nGitHub: limit requests until the budget recovers.\n']);
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', timezone: 'Europe/Moscow' }, http, 'ru').send(message);
-    expect(JSON.parse(http.mock.calls[0][1]!.body as string)).toEqual({ chat_id: 'fixture', parse_mode: 'HTML',
-      text: '<b>Сводка · i247&lt;&amp;&gt;</b>\n<b>Ресурсы · Europe/Moscow</b>\ncodex: доступно\nGitHub: ограничьте запросы до восстановления бюджета.' });
+    const body = JSON.parse(http.mock.calls[0][1]!.body as string);
+    expect(body).toMatchObject({ chat_id: 'fixture', parse_mode: 'HTML' });
+    expect(body.text).toContain('<b>Сводка · i247&lt;&amp;&gt; · Europe/Moscow</b>\n\n<b>Квоты</b>');
+    expect(body.text).toContain('5h: осталось 45% · сброс 20.11 18:45 GMT+3');
+    expect(body.text).not.toContain('&amp;lt;');
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', format: 'compact' }, http).send(message);
     expect(JSON.parse(http.mock.calls[1][1]!.body as string)).toEqual({ chat_id: 'fixture', text: message.message });
+    expect(message).toEqual(before);
   } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
 });
 
-it('keeps exhausted and unverified capacity distinct while omitting measurements from automatic prose', () => {
+it('keeps ordinary exhaustion, unknown observations and unknown or expired windows distinct', () => {
   const { message, sensor, quota, window } = capacityDigest();
   window.remaining_percent = 10; window.resets_at = null; window.window_minutes = null;
   sensor.actNow = true;
-  expect(humanDigest(message, 'en')).toBe('<b>Digest · i247&lt;&amp;&gt;</b>\n<b>Capacity</b>\ncodex: available\n\n⚠️ Action needed');
+  expect(humanDigest(message, 'en', 'UTC')).toContain('codex: ordinary quota available\nwindow: remaining 10% · reset unknown');
   window.state = 'exhausted';
-  expect(humanDigest(message, 'en')).toContain('codex: unavailable');
+  expect(humanDigest(message, 'en')).toContain('codex: ordinary quota limited');
   window.state = 'open'; window.remaining_percent = 0;
-  expect(humanDigest(message, 'en')).toContain('codex: unavailable');
+  expect(humanDigest(message, 'en')).toContain('codex: ordinary quota limited');
   window.remaining_percent = null;
-  expect(humanDigest(message, 'en')).toContain('codex: unverified');
+  expect(humanDigest(message, 'en')).toContain('codex: ordinary quota unverified');
   window.remaining_percent = 50; window.state = 'expired_window';
-  expect(humanDigest(message, 'en')).toContain('codex: unverified');
+  expect(humanDigest(message, 'en')).toContain('expired window');
   window.state = 'open'; quota.status = 'unknown';
-  expect(humanDigest(message, 'en')).toContain('codex: unverified');
+  expect(humanDigest(message, 'en')).toContain('codex: unknown');
   quota.status = 'available'; quota.ordinary_usage_allowed = false;
-  expect(humanDigest(message, 'en')).toContain('codex: unavailable');
+  expect(humanDigest(message, 'ru')).toContain('обычная квота ограничена');
   quota.ordinary_usage_allowed = null; quota.pools = [];
-  expect(humanDigest(message, 'en')).toContain('codex: unverified');
+  expect(humanDigest(message, 'en')).toContain('codex: ordinary quota unverified');
 });
 
-it('reports selected credit continuation without dumping balances or granting unselected continuation', () => {
+it('shows observed balances but grants paid continuation only for a selected fresh permitted policy', () => {
   const { message, data, quota, window } = capacityDigest();
-  window.remaining_percent = 0; window.state = 'exhausted';
-  quota.ordinary_usage_allowed = false;
+  window.remaining_percent = 0; window.state = 'exhausted'; quota.ordinary_usage_allowed = false;
   quota.resets = { available_count: 3, expires_at: [] };
   quota.pools[0].credits = { has_credits: true, unlimited: false, balance: 35921.130636 };
+  const withoutPolicy = humanDigest(message, 'en', 'UTC');
+  expect(withoutPolicy).toContain('Credits 35921.130636');
+  expect(withoutPolicy).not.toContain('credits continuation');
   data.throttling = { [message.digest!.project]: creditPolicy() };
   const before = JSON.stringify(data);
-  const en = humanDigest(message, 'en', 'UTC');
-  expect(en).toContain('codex: credits continuation');
-  expect(en).not.toMatch(/35921|35,921|RESET|0%|reset:/);
-  expect(JSON.stringify(data)).toBe(before);
-  expect(humanDigest(message, 'ru')).toContain('продолжение за кредиты');
-  message.capacityDetail = true;
   expect(humanDigest(message, 'en')).toContain('ordinary quota limited; credits continuation permitted by policy');
-  expect(humanDigest(message, 'en')).toContain('Credits 35921.130636');
-  expect(compactDigest(message.digest!, true)).toContain('credits continuation permitted by policy');
+  expect(humanDigest(message, 'ru')).toContain('продолжение за кредиты разрешено политикой');
   expect(JSON.stringify(data)).toBe(before);
-  data.throttling[message.digest!.project].mode = 'stop';
-  expect(compactDigest(message.digest!, true)).not.toContain('credits continuation');
-  data.throttling[message.digest!.project].mode = 'normal';
-  message.capacityDetail = false;
-  const reason = data.throttling[message.digest!.project].reasons[0];
+  const policy = data.throttling[message.digest!.project];
+  policy.mode = 'stop';
+  expect(humanDigest(message, 'en')).not.toContain('credits continuation');
+  policy.mode = 'normal';
+  const reason = policy.reasons[0];
   reason.selectedRemedy = 'reset';
-  expect(humanDigest(message, 'en')).toContain('codex: unavailable');
+  expect(humanDigest(message, 'en')).not.toContain('credits continuation');
   reason.selectedRemedy = 'credits'; reason.freshness = 'last_known';
-  expect(humanDigest(message, 'en')).toContain('codex: unavailable');
+  expect(humanDigest(message, 'en')).not.toContain('credits continuation');
   reason.freshness = 'fresh'; reason.bucket = 'claude/300';
-  expect(humanDigest(message, 'en')).toContain('codex: unavailable');
+  expect(humanDigest(message, 'en')).not.toContain('credits continuation');
   quota.freshness = 'last_known';
-  expect(humanDigest(message, 'en')).toContain('codex: unverified');
+  expect(humanDigest(message, 'en')).toContain('codex: ordinary quota unverified');
   quota.freshness = 'live'; data.freshness = 'stale';
-  expect(humanDigest(message, 'en')).toContain('codex: unverified');
+  expect(humanDigest(message, 'en')).toContain('Observation: stale');
+  expect(compactDigest(message.digest!)).not.toContain('35921');
 });
 
-it('reports supplied policy restrictions without exposing quota reset clocks', () => {
+it('labels retained recovery facts as last known without changing the SUP unknown-provider projection', () => {
+  const { message, data, quota } = capacityDigest();
+  quota.status = 'unknown'; quota.freshness = 'last_known'; quota.age_seconds = 90;
+  quota.pools[0].credits = { balance: 125.5, unlimited: false, has_credits: true };
+  quota.resets = { available_count: 2, expires_at: [] };
+  const body = humanDigest(message, 'en', 'UTC');
+  expect(body).toContain('codex: unknown · last known (90s)');
+  expect(body).toMatch(/5h: remaining 45%[\s\S]*Credits 125.5[\s\S]*RESET bank: 2[\s\S]*last known 90s/);
+  expect(body).not.toContain('credits continuation');
+  expect(capacityLines(data, message.digest!.project, 'en', 'UTC', true)[0]).not.toContain('125.5');
+});
+
+it('preserves supplied policy restrictions and the selected local reset time', () => {
   const { message, data } = capacityDigest();
   data.throttling = { [message.digest!.project]: { ...creditPolicy(), mode: 'stop' } };
   const text = humanDigest(message, 'en', 'America/New_York');
   expect(text).toContain('Policy: stop');
-  expect(text).not.toMatch(/11\/20|15:45|remaining|balance/);
+  expect(text).toContain('20.11 10:45 GMT-5');
 });
 
 it('escapes free text and non-capacity sensors, showing action only when requested', () => {
@@ -172,19 +185,16 @@ it('escapes free text and non-capacity sensors, showing action only when request
   expect(driver.format!(message)).toContain('<b>Digest');
   message.digest!.sensors[0].id = 'custom<&>';
   message.digest!.sensors[0].status = 'unavailable';
-  expect(humanDigest(message, 'en')).toBe('<b>Digest · i247&lt;&amp;&gt;</b>\ncustom&lt;&amp;&gt;: unavailable');
+  expect(humanDigest(message, 'en', 'UTC')).toBe('<b>Digest · i247&lt;&amp;&gt; · UTC</b>\n\ncustom&lt;&amp;&gt;: unavailable');
   message.digest!.sensors[0].actNow = true;
   expect(humanDigest(message, 'ru')).toContain('⚠️ Требуется действие');
 });
 
-it('delivers three sensor sections in one human message and one compact T3 message', async () => {
+it('delivers quota host and task sections in one human message while preserving compact operational text', async () => {
   const message = digestFixture();
   const template = message.digest!.sensors[0];
-  message.digest!.sensors.push(
-    { ...template, id: 'host-load', data: { load5: 2, cpus: 4 } as never },
-    { ...template, id: 'board', data: boardDigestData() as never },
-  );
-  const { compactDigest } = await import('../../src/notifications/compact-digest.js');
+  message.digest!.sensors.push({ ...template, id: 'host-load', data: { load5: 2, cpus: 4 } as never },
+    { ...template, id: 'board', data: boardDigestData() as never });
   message.message = compactDigest(message.digest!);
   const execute = vi.spyOn(processes, 'execFileSync').mockReturnValue('');
   const http = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"ok":true}'));
@@ -197,37 +207,32 @@ it('delivers three sensor sections in one human message and one compact T3 messa
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF' }, http, 'ru').send(message);
     expect(http).toHaveBeenCalledTimes(1);
     const text = JSON.parse(http.mock.calls[0][1]!.body as string).text;
-    expect(text).toContain('Ресурсы');
-    expect(text).not.toContain('CPU');
-    expect(text).toContain('\n\n<b>Задачи · открыто 7</b>\nРазработка: 4 · Ревью: 1\nCI: 1 · Доставка: 1\nГотовы: 2 · Ожидают: 1\nБэклог: 0 · Открытые PR: 2');
-    expect(humanDigest(message, 'en')).toContain('\n\n<b>Board · open 7</b>');
+    for (const heading of ['Квоты', 'Хост', 'Задачи', 'Воркеры']) expect(text).toContain(`<b>${heading}</b>`);
+    expect(text).toContain('Нагрузка за 5 мин: 2,0 на 4 CPU');
+    expect(text).toContain('Норма: нет полных данных');
     message.digest!.sensors[1].actNow = true;
-    expect(humanDigest(message, 'en')).toContain('<b>Host</b>\nConfigured threshold crossed; inspect status before intervention.');
+    expect(humanDigest(message, 'en')).toContain('<b>Host</b>\nCPU: unknown');
+    expect(humanDigest(message, 'en')).toContain('⚠️ Action needed');
   } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
 });
 
 it('preserves unavailable board and host observations instead of reporting zero', () => {
-  const message = digestFixture();
-  const sensor = message.digest!.sensors[0];
-  sensor.data = null as never;
+  const message = digestFixture(); const sensor = message.digest!.sensors[0]; sensor.data = null as never;
   for (const id of ['board', 'host-load']) {
-    sensor.id = id;
-    sensor.status = 'pending/slow';
+    sensor.id = id; sensor.status = 'pending/slow';
     expect(humanDigest(message, 'en')).toContain(`${id}: pending/slow`);
   }
 });
 
-it('delivers the same team evaluation once and escapes observed worker text at the HTML boundary', () => {
+it('omits internal team/triage narratives and never treats its empty worker list as full observed coverage', () => {
   const message = digestFixture();
+  message.digest!.sensors.push({ ...message.digest!.sensors[0], id: 'board', data: boardDigestData() });
   message.digest!.teamAdvice = { desiredProductive: 2, hardLimit: 4, productive: 0, waiting: 0, unknown: 1,
     workers: [{ issue: 7, role: 'implementer', owner: 'worker<&>', threadId: 'thread-7', state: 'unknown' }],
     opportunity: { condition: 'uncertain-opportunity', issues: [7], signature: 'a'.repeat(64) },
-    advice: [{ condition: 'uncertain-opportunity', kind: 'check-applicability', role: 'planner', issues: [7],
-      message: 'Check dependencies, capacity and resource ownership for #7 before assignment.' }] };
+    advice: [{ condition: 'uncertain-opportunity', kind: 'check-applicability', role: 'planner', issues: [7], message: 'NARRATIVE MUST NOT APPEAR' }] };
   const text = humanDigest(message, 'en', 'UTC');
-  expect(text.split('Team:')).toHaveLength(2);
-  expect(text).toContain('worker&lt;&amp;&gt; · implementer · #7: unknown');
-  expect(text).not.toContain('&amp;lt;');
-  expect(text).toContain('planner: Check dependencies, capacity and resource ownership for #7 before assignment.');
-  expect(text).toContain('⚠️ Action needed');
+  expect(text).not.toMatch(/Team:|worker&lt;|planner|NARRATIVE/);
+  expect(text).toContain('<b>Workers</b>\nActive: incomplete data');
+  expect(text).not.toContain('Active: 0');
 });
