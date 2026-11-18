@@ -1,4 +1,4 @@
-import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { deliveryWorkflowFixture } from '../fixtures/delivery-workflow-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { boardState, body, header, issue, native, owned, pull, receipt } from '../fixtures/board-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
@@ -50,7 +50,7 @@ it('preserves unknown sources, dependencies, conflicts, stale evidence and publi
 });
 
 it('routes failed CI, draft delivery and absent owner facts conservatively', () => {
-  boardState.config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
+  boardState.config.workflow = deliveryWorkflowFixture();
   boardState.issues = [issue(1, owned(1)), issue(2, owned(2, 1)), issue(3, owned(3, 3)), issue(4, null)];
   boardState.pulls = [pull(1), pull(2), pull(3, true), pull(4)];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
@@ -140,7 +140,7 @@ it('shows merge-result strategy and directs only missing freshness CI to its ope
 });
 
 it('keeps retained head green available for decisions and leaves fresh CI to guarded delivery', () => {
-  boardState.config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
+  boardState.config.workflow = deliveryWorkflowFixture();
   boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
   boardState.issues = [issue(1, owned(1, 1)), issue(2, owned(2, 3))];
   boardState.pulls = [1, 2].map(number => ({ ...pull(number), base: { sha: 'd'.repeat(40), ref: 'main' } }));
@@ -152,7 +152,7 @@ it('keeps retained head green available for decisions and leaves fresh CI to gua
 });
 
 it('gives an adoption command for an existing issue with no native type or metadata', () => {
-  boardState.config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
+  boardState.config.workflow = deliveryWorkflowFixture();
   boardState.issues = [issue(50, null, null)];
   native(50).issueType = null;
   const task = projectBoard(boardState.config, 'example').tasks[0];

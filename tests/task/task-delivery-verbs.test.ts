@@ -1,3 +1,4 @@
+import { deliveryWorkflowFixture } from '../fixtures/delivery-workflow-fixture.js';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
@@ -111,7 +112,7 @@ it('recovers missing delivery records after merge and uncertain record writes', 
     return JSON.parse(output[0]);
   };
   const original = readFileSync(fixtureFile.path, 'utf8');
-  writeFileSync(fixtureFile.path, JSON.stringify({ ...loadConfig(fixtureFile.path), workflow: loadConfig('examples/factory.yaml').workflow }));
+  writeFileSync(fixtureFile.path, JSON.stringify({ ...loadConfig(fixtureFile.path), workflow: deliveryWorkflowFixture() }));
   try {
     expect(status().phase).toBe('Delivered (record pending)');
     expect(status().next).toContain('--issue 8 --pr 17');

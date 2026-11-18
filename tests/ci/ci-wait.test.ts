@@ -88,7 +88,7 @@ it('refuses waiting for unrelated commands and advertises the worker chain and c
       if (role === 'implementer') expect(output).toContain('On CI success publish task-impl immediately');
       else expect(output).not.toContain('On CI success publish task-impl immediately');
       if (role === 'coordinator') {
-        expect(output).toContain('Act immediately on start and every event/tick');
+        expect(output).toContain('Act on actionable events using only your permitted assignment and workflow commands');
         expect(output).toContain('Yield only when nothing is actionable');
       }
     }

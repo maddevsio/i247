@@ -1,4 +1,4 @@
-import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { deliveryWorkflowFixture } from '../fixtures/delivery-workflow-fixture.js';
 import { readWorkflow } from '../../src/config/workflow.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { actors } from '../fixtures/fixture.js';
@@ -104,7 +104,7 @@ it('prints a project-specific existing publisher as the drift repair command in 
   const { f, config } = labeled();
   const file = fixtureConfigFile();
   f.config.githubReadiness!.stateLabels = config.stateLabels;
-  f.config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
+  f.config.workflow = deliveryWorkflowFixture();
   writeFileSync(file.path, JSON.stringify(f.config));
   try {
     for (const format of ['text', 'json']) {
@@ -118,7 +118,6 @@ it('prints a project-specific existing publisher as the drift repair command in 
 it('retains canonical results through label failure and recovers with the original publication retry', () => {
   const { f, config } = labeled();
   f.config.githubReadiness!.stateLabels = config.stateLabels;
-  f.config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
   f.pull.draft = false;
   const real = execute.getMockImplementation()!;
   let fail = true;

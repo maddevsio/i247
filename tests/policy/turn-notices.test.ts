@@ -1,4 +1,4 @@
-import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { deliveryWorkflowFixture } from '../fixtures/delivery-workflow-fixture.js';
 import { applicationScenario } from '../fixtures/configuration/config-application.js';
 import { consumeDeliveryConfiguration } from '../../src/delivery/delivery-config-consumption.js';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -13,7 +13,7 @@ afterEach(vi.restoreAllMocks);
 
 it('prints current matching policy notices on stderr and preserves stdout', () => {
   const config = configuration();
-  config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
+  config.workflow = deliveryWorkflowFixture();
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const stdout = vi.fn();

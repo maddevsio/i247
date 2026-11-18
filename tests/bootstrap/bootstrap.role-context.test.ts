@@ -31,7 +31,7 @@ it.each([false, true])('briefs shared then addressed context in list order (cust
   ];
   config.roles.reviewer.context = [{ path: 'docs/architecture.md', why: 'Review boundaries' }];
   const parsed = parseConfig(config);
-  for (const role of [worker, 'reviewer', 'coordinator']) {
+  for (const role of [worker, 'reviewer', custom ? 'dispatcher' : 'coordinator']) {
     const source = startupContext(parsed, role, 'example');
     const json = JSON.parse(source);
     expect(json.project.context).toEqual(parsed.context);
@@ -93,7 +93,7 @@ it.each(['observer', 'planner'])('guides the renamed %s entrypoint independently
   const config = executionConfig(entrypoint);
   for (const role of Object.keys(config.roles)) {
     const context = JSON.parse(startupContext(config, role, config.id));
-    expect(context.executionTopology).toEqual({ entrypoint, coordinator: 'planner', actors: config.topology.actors, current: config.topology.actors![role] });
+    expect(context.executionTopology).toEqual({ entrypoint, actors: config.topology.actors, current: config.topology.actors![role] });
     expect(context.profile).toEqual({ id: config.roles[role].profile, ...config.profiles[config.roles[role].profile] });
     expect(context.threadTitles).toContain('grant no permissions');
     expect(context.threadTitles).toContain('only when work is assigned');
@@ -158,7 +158,7 @@ it('renders only configured role schedules and their backend procedure without c
   const inspection = { backend: 't3', owner: 'inspector', timing: { kind: 'interval', intervalSeconds: 900 },
     contents: { kind: 'prompt', prompt: 'Observe assigned review.' } };
   config.scheduling = schedulingSchema.parse({ command: ['unused'], schedules: {
-    review: { ...inspection, audience: ['planner'] },
+    review: { ...inspection, audience: ['planner', 'observer'] },
     'private-review': { ...inspection, audience: ['inspector'] },
     supervise: { backend: 't3', owner: 'observer', audience: ['observer'], timing: { kind: 'interval', intervalSeconds: 900 },
       contents: { kind: 'prompt', prompt: 'Observe outstanding owner obligations.' } },
