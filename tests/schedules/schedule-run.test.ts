@@ -78,7 +78,7 @@ it('does not acquire sensor work for disabled declarations or execute T3 prompts
   const { config, directory } = scheduleFixture();
   const driver = { send: vi.fn() };
   config.scheduling!.schedules.quota.enabled = false;
-  config.scheduling!.schedules.wakeup = scheduleDeclarationSchema.parse({ backend: 't3', owner: config.topology.coordinator,
+  config.scheduling!.schedules.wakeup = scheduleDeclarationSchema.parse({ backend: 't3', owner: 'coordinator',
     audience: ['supervisor'], timing: { kind: 'interval', intervalSeconds: 60 }, contents: { kind: 'prompt', prompt: 'Observe approved work.' } });
   try {
     expect((await runSchedules(config, 'example', false, { driver, now: () => 10000 })).messages).toEqual([]);

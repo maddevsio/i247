@@ -55,8 +55,8 @@ it('requires configured decision purposes rather than selecting unreviewed scope
   expect((await run()).entries).toEqual([]);
 });
 
-it('enforces trusted coordinator identity, project contract and positive bounds', async () => {
-  expect(() => deliverQueue(queueState.config, 'example', actors.implementer)).toThrow('coordinator');
+it('enforces explicit delivery authority, project contract and positive bounds', async () => {
+  expect(() => deliverQueue(queueState.config, 'example', actors.implementer)).toThrow('Forbidden: delivery.execute');
   expect(() => deliverQueue(queueState.config, 'missing', actors.coordinator)).toThrow('readiness');
   expect(() => run(0)).toThrow();
   delete queueState.config.githubReadiness;

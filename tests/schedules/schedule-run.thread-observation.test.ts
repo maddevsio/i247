@@ -12,14 +12,14 @@ afterEach(() => vi.useRealTimers());
 it('retains bounded latest observations only in the existing scheduled writer, preserving dry-run and STOP', async () => {
   const setup = stateInstallation(); setup.store.initialize();
   setup.store.update((state, save) => { state!.recovery.hold = false; save(state!); });
-  const recipient = setup.config.topology.entrypoint, coordinator = setup.config.topology.coordinator;
+  const recipient = setup.config.topology.entrypoint, coordinator = 'coordinator';
   const cli = join(setup.temp.path, 'metadata.cjs');
   writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'completed',
 pendingRequestCount:0,blockedOnThreadWait:false,pendingBackgroundTasks:[]},messages:[]}));`);
   setup.config.scheduling = schedulingSchema.parse({ command: [process.execPath, cli], threads: { [coordinator]: 'observed', [recipient]: 'recipient' }, alias: '[test]',
     schedules: { context: { backend: 'i247', owner: coordinator, audience: [recipient], timing: { kind: 'interval', intervalSeconds: 1 },
       contents: { kind: 'sensors', sensors: ['thread-observation'], condition: 'changed' } } } });
-  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [recipient], threadObservation: { freshnessMs: 300000 } }) };
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [recipient, coordinator], threadObservation: { freshnessMs: 300000 } }) };
   const path = join(setup.store.directory, 'thread-observation', 'latest.json');
   vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
   await sense(setup.config, setup.config.id, 'thread-observation', recipient);

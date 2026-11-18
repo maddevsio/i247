@@ -4,11 +4,33 @@ import { runCli } from '../../src/cli/cli.js';
 import * as input from '../../src/cli/cli-input.js';
 import * as read from '../../src/cli/cli-read.js';
 import * as help from '../../src/cli/cli-help.js';
-import { commandCatalog, commandHelp } from '../../src/cli/command-catalog.js';
+import { commandCatalog, commandHelp, roleCommands } from '../../src/cli/command-catalog.js';
+import type { Capability } from '../../src/config/config.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
 
 const file = scopedConfigFile();
+
+it.each(['task-assign', 'task-release'] as const)('exposes %s only with transport and matching operation permission regardless of role name', command => {
+  const config = loadConfig(file.path);
+  const permission = command === 'task-assign' ? 'task.assign' : 'task.release';
+  const other = command === 'task-assign' ? 'task.release' : 'task.assign';
+  expect(commandCatalog.find(entry => entry.name === command)?.permission).toBe(permission);
+  for (const role of ['coordinator', 'planner']) {
+    config.roles[role] = { ...config.roles.coordinator, permissions: [] };
+    const available = () => roleCommands(config, role).some(entry => entry.command === `i247 ${command}`);
+    const describe = () => commandHelp(config, role, command, 'example', file.path);
+    for (const permissions of [[], ['github.update'], [permission], ['github.update', other]] as Capability[][]) {
+      config.roles[role].permissions = permissions;
+      expect(available()).toBe(false);
+      expect(describe).toThrow('Command unavailable for configured role');
+    }
+    config.roles[role].permissions = ['github.update', permission];
+    expect(available()).toBe(true);
+    expect(describe().command).toContain(`--role ${role}`);
+  }
+});
+
 it.each(['implementer', 'reviewer', 'supervisor', 'coordinator'])('focuses help for the %s fixture and exposes the full catalog on request', role => {
   const fixture = JSON.parse(readFileSync(new URL(`../fixtures/role-help/${role}.json`, import.meta.url), 'utf8'));
   const args = ['help', '--config', file.path, '--role', fixture.role];

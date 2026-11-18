@@ -106,7 +106,6 @@
         "parent": "coordinator"
       }
     },
-    "coordinator": "coordinator",
     "entrypoint": "supervisor"
   },
   "root": ".",

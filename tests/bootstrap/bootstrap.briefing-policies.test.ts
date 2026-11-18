@@ -13,7 +13,7 @@ it('renders every JSON policy in full on its own line for every configured role'
     for (const policy of status.policies) {
       expect(lines.filter(line => line === `policies: ${policy}`)).toHaveLength(1);
     }
-    if (role === config.topology.coordinator) {
+    if (role === 'coordinator') {
       expect(status.coordinationPolicy).not.toBeNull();
       for (const [key, value] of Object.entries(status.coordinationPolicy)) {
         for (const policy of Array.isArray(value) ? value : [value]) {

@@ -29,15 +29,17 @@ it('refuses each ownership rule with recovery guidance', () => {
   const independent = { ...base('independent', 'assign-decision'), ...target, purpose: 'review', targetRole: 'reviewer' } as Extract<Update, { action: 'assign-decision' }>;
   const apply = (input: Update, snapshot = structuredClone(state), actor = actors.coordinator) =>
     () => ownership.applyOwnership(config, actor, input, snapshot, settings(), bodyTime);
-  refusal(apply(release, undefined, actors.implementer), 'Only coordinator may release');
+  expect(apply(release, undefined, actors.implementer)).toThrow(VerbRefusal);
+  expect(apply(release, undefined, actors.implementer)).toThrow('Forbidden: task.release');
   refusal(apply({ ...release, assignmentId: 'foreign' }), 'Current primary assignment');
   const assigned = { ...state.assignment!, id: 'decision', role: 'reviewer', active: false };
   refusal(apply({ ...release, assignmentId: 'decision' }, { ...state, decisionAssignments: [assigned] }), 'Current decision assignment');
-  refusal(apply(assign), 'Only coordinator may assign');
+  refusal(apply(assign), 'no duplicate ownership');
   const inactive = { ...state, assignment: { ...state.assignment!, active: false } };
   refusal(apply({ ...assign, scope: ['FOREIGN'] }, structuredClone(inactive)), 'outside configured');
   refusal(apply({ ...assign, targetId: state.assignment!.id }, structuredClone(inactive)), 'ID already used');
-  refusal(apply(rework, undefined, actors.implementer), 'Only configured coordinator');
+  expect(apply(rework, undefined, actors.implementer)).toThrow(VerbRefusal);
+  expect(apply(rework, undefined, actors.implementer)).toThrow('Forbidden: task.assign');
   refusal(apply(rework, structuredClone(inactive)), 'Active primary');
   refusal(apply(rework), 'Stale work cycle');
   refusal(apply({ ...independent, targetSession: state.assignment!.sessionId }), 'non-independent');
@@ -50,7 +52,7 @@ it('refuses each worker rule with recovery guidance', () => {
   const start = { ...base('start', 'start'), assignmentId: state.assignment!.id, workCycle: 1, facts: {} } as Extract<Update, { action: 'start' }>;
   const apply = (operation: Update, snapshot = structuredClone(state), actor = actors.implementer) =>
     () => worker.applyWorkerUpdate(updateState.f.config, actor, operation, snapshot, settings(), bodyTime);
-  refusal(apply(input, undefined, actors.coordinator), 'Coordinator cannot author');
+  expect(apply(input, undefined, actors.coordinator)).toThrow('Forbidden: work.submit');
   refusal(apply(input, undefined, { ...actors.implementer, sessionId: 'foreign' }), 'ownership required');
   refusal(apply({ ...start, assignmentId: 'foreign' }), 'Current primary assignment');
   const execution = { assignmentId: state.assignment!.id, workCycle: 1, input: null, output: null, resources: null, checkpointDue: null, wait: null, next: null, startedAt: bodyTime, progressedAt: null, progress: null };

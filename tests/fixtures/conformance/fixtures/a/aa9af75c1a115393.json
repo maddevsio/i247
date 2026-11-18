@@ -60,7 +60,8 @@
           "task.create",
           "task.edit",
           "finding.write",
-          "task.triage"
+          "task.triage",
+          "delivery.execute"
         ]
       },
       "implementer": {
@@ -107,7 +108,6 @@
           "parent": "coordinator"
         }
       },
-      "coordinator": "coordinator",
       "entrypoint": "supervisor"
     },
     "root": ".",

@@ -7,11 +7,31 @@ import * as taskProjection from '../../src/task/task-status.js';
 import * as readinessConfig from '../../src/pr/pr-observation.js';
 import * as ci from '../../src/ci/ci.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 
-it('uses configured admission actors and submission authority', () => {
+it('keeps missing planning routing explicit instead of choosing a renamed permission holder', () => {
   boardState.config = actionTopologyFixture();
   boardState.issues = [issue(1)];
-  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'dispatcher', action: 'Verify admission and assign builder' });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'Missing workflow.entry.roles; configure explicit planning actors', action: 'Verify admission and assign builder' });
+});
+
+it('routes planning, delivery and epic work to separately configured actors', () => {
+  const config = boardState.config;
+  const template = readTrackedConfig('examples/factory.yaml');
+  config.workflow = template.workflow;
+  config.githubReadiness!.decisions = template.githubReadiness!.decisions;
+  config.roles.planner = { ...config.roles.coordinator, permissions: ['github.update', 'task.assign'] };
+  config.roles.shipper = { ...config.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
+  config.workflow!.entry!.roles = ['planner'];
+  config.workflow!.stages.delivery.owner = { roles: ['shipper'] };
+  config.workflow!.stages.done.owner = { roles: ['shipper'] };
+  boardState.issues = [issue(1)];
+  expect(projectBoard(config, 'example').tasks[0].next.actor).toBe('planner');
+  boardState.issues = [{ ...issue(1), labels: [{ name: 'epic' }] }];
+  expect(projectBoard(config, 'example').tasks[0].next.actor).toBe('planner');
+  boardState.issues = [issue(1, owned(1, 3))];
+  boardState.pulls = [pull(1)];
+  expect(projectBoard(config, 'example').tasks[0].next).toEqual({ actor: 'shipper', action: 'Run guarded deliver' });
 });
 
 it('walks reordered individual outcomes, including multiple decision purposes and a human', () => {
@@ -19,7 +39,7 @@ it('walks reordered individual outcomes, including multiple decision purposes an
   boardState.issues = [issue(1, owned(1))];
   boardState.pulls = [pull(1)];
   const next = () => projectBoard(boardState.config, 'example').tasks[0].next;
-  expect(next()).toEqual({ actor: 'dispatcher', action: 'Obtain independent audit (auditor)' });
+  expect(next()).toEqual({ actor: 'Missing workflow.entry.roles; configure explicit planning actors', action: 'Obtain independent audit (auditor)' });
   settings.taskDefaults!.outcomes.shift();
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
   expect(next()).toEqual({ actor: 'builder', action: 'Inspect current-head CI' });
@@ -28,9 +48,9 @@ it('walks reordered individual outcomes, including multiple decision purposes an
   boardState.issues = [issue(1, owned(1, 1))];
   expect(next()).toEqual({ actor: 'human', action: 'Obtain independent release (human)' });
   settings.taskDefaults!.outcomes.splice(2, 1);
-  expect(next()).toEqual({ actor: 'dispatcher', action: 'Obtain independent inspect (builder)' });
+  expect(next()).toEqual({ actor: 'Missing workflow.entry.roles; configure explicit planning actors', action: 'Obtain independent inspect (builder)' });
   settings.taskDefaults!.outcomes.pop();
-  expect(next()).toEqual({ actor: 'dispatcher', action: 'Run guarded deliver' });
+  expect(next()).toEqual({ actor: 'Missing explicit workflow delivery route', action: 'Run guarded deliver' });
 });
 
 it('uses configured decision order and human hints in task-status, retaining CI as an intervening stage', () => {
@@ -50,14 +70,16 @@ it('uses configured decision order and human hints in task-status, retaining CI 
   expect(next()).toContain('release (human)');
 });
 
-it('retains the outcome hint when no decision policy owns a required row', () => {
+it('diagnoses a required outcome without a configured decision owner', () => {
   const settings = topologySettings();
   settings.decisions = {};
   settings.taskDefaults!.outcomes[0].requiredForDelivery = false;
   boardState.issues = [issue(1, owned(1, 1))];
   boardState.pulls = [pull(1)];
   const action = projectBoard(boardState.config, 'example').tasks[0].next;
-  expect([action.actor, action.action]).toEqual(['dispatcher', 'Ask human']);
+  expect(action.actor).toBe('Missing workflow.entry.roles; configure explicit planning actors');
+  expect(action.action).toContain('Missing decision route for HUMAN');
+  expect(projectBoard(boardState.config, 'example').tasks[0].actionable).toBe(false);
 });
 
 it('follows configured stages before any result, retaining pending-publication precedence', () => {
@@ -102,8 +124,8 @@ it('keeps a pending publication ahead of configured pre-result outcomes', () => 
   expect(status.next).toContain('retry the same command');
 });
 
-it('derives epic actors from the configured coordinator', () => {
+it('does not supply an implicit epic actor when the planning route is absent', () => {
   topologySettings();
   boardState.issues = [{ ...issue(1), labels: [{ name: 'epic' }] }];
-  expect(projectBoard(boardState.config, 'example').tasks[0].next.actor).toBe('dispatcher');
+  expect(projectBoard(boardState.config, 'example').tasks[0].next.actor).toBe('Missing workflow.entry.roles; configure explicit planning actors');
 });

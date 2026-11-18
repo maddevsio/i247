@@ -33,14 +33,17 @@ console.log(JSON.stringify({thread:{threadId:a[2],activeRunId:'active',latestRun
 pendingRequestCount:7,blockedOnThreadWait:false,pendingBackgroundTasks:[],updatedAt:'2000-01-01T00:00:00Z',
 providerInstanceId:'synthetic-provider',model:'synthetic-model'},messages:[]}));`);
   setup.config.scheduling = { command: [process.execPath, executable], threads: { planner: 'forbidden-global-worker' }, schedules: {}, alias: '[test]' };
-  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer', 'implementer'] }) };
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer', 'implementer'], threadObservation: { workerRoles: ['planner'] } }) };
   const before = setup.store.read();
   const report = await sense(setup.config, setup.config.id, 'thread-observation', 'observer');
-  expect(report.sensors[0].data).toMatchObject({ audience: ['observer'], subjects: [{
+  const observed = report.sensors[0].data as { audience: string[]; subjects: Array<Record<string, unknown>> };
+  expect(observed.audience).toEqual(['observer']);
+  expect(observed.subjects.find(subject => subject.key === key)).toMatchObject({
     key, subjectRole: 'planner', binding: { threadId: 'child-thread', provenance: 'runtime-registered', liveness: 'unknown' },
     observation: { subject: { instance: key }, context: { usedTokens: null }, queue: { visibleQueuedCount: null,
       runtime: { pendingRuntimeRequests: 7, approvalState: 'unknown', productiveExecution: 'unknown' } } },
-  }, { subjectRole: 'observer' }] });
+  });
+  expect(observed.subjects).toEqual(expect.arrayContaining([expect.objectContaining({ subjectRole: 'observer' })]));
   const digest = compactDigest(report), detailed = renderSense(report);
   expect(detailed).toContain(key);
   expect(detailed).toContain('Runtime source=T3 CLI thread show');
@@ -62,12 +65,15 @@ it('reports missing or unreadable task-instance receipts without using global wo
   setup.config.topology.actors = { ...setup.config.topology.actors, planner: { placement: 'delegate', parent: 'observer' } };
   setup.config.roles.observer.permissions = [];
   setup.config.scheduling = { command: ['/not-executed'], threads: { planner: 'global-worker' }, schedules: {}, alias: '[test]' };
-  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer'] }) };
+  expect(observationSubjects(setup.config)).toEqual([]);
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ threadObservation: { workerRoles: ['planner'] } }) };
+  expect(observationSubjects(setup.config)).toEqual([]);
+  setup.config.sensors['thread-observation'].audience = ['observer'];
   const report = await sense(setup.config, setup.config.id, 'thread-observation', 'observer');
-  expect(report.sensors[0].data).toMatchObject({ subjects: [], brief: expect.stringContaining('task-instance binding unavailable') });
+  expect(report.sensors[0].data).toMatchObject({ subjects: [{ subjectRole: 'observer', status: 'unknown', binding: { threadId: null } }] });
   setup.store.initialize();
   writeFileSync(join(setup.config.state.directory!, 'state.json'), '{');
-  expect(observationSubjects(setup.config)).toEqual([]);
+  expect(observationSubjects(setup.config)).toMatchObject([{ role: 'observer', binding: { stateStatus: expect.stringContaining('unavailable') } }]);
 });
 
 it('selects opt-in worker task instances and shows actionable observations only to their actual parent', async () => {
@@ -79,6 +85,12 @@ pendingRequestCount:1,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`)
   setup.config.scheduling = { command: [process.execPath, cli], threads: {}, schedules: {}, alias: '[test]' };
   setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['planner', 'observer'],
     threadObservation: { workerRoles: ['builder', 'missing', 'observer'], freshnessMs: 10000, contextSourcePath: '/configured/source' } }) };
+  const alternate = sessionBindingKey('builder', 'wrong-key-thread', 'task-42');
+  setup.store.update((state, save) => {
+    state!.bindings[alternate] = { ...state!.bindings[key] };
+    save(state!);
+  });
+  expect(observationSubjects(setup.config).map(subject => subject.key)).not.toContain(alternate);
   const read = async (role?: string) => (await sense(setup.config, setup.config.id, 'thread-observation', role)).sensors[0].data as unknown as { subjects: Array<{ key: string }> };
   const parentView = await read('planner');
   expect(parentView.subjects.some(subject => subject.key === key)).toBe(true);
@@ -88,5 +100,7 @@ pendingRequestCount:1,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`)
   expect((await read()).subjects.some(subject => subject.key === key)).toBe(false);
   writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'completed',
 pendingRequestCount:0,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`);
+  expect((await read('planner')).subjects.some(subject => subject.key === key)).toBe(false);
+  writeFileSync(cli, 'console.log(JSON.stringify({ thread: { threadId: process.argv[4] } }));');
   expect((await read('planner')).subjects.some(subject => subject.key === key)).toBe(false);
 });

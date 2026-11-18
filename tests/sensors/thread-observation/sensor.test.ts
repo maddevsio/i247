@@ -14,7 +14,7 @@ afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 function installation() {
   const setup = stateInstallation();
   renameRoles(setup.config, { coordinator: 'planner', supervisor: 'observer' });
-  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer'] }) };
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['planner', 'observer'] }) };
   setup.config.scheduling = { command: ['/portable/t3'], threads: {}, schedules: {}, alias: '[test]' };
   return setup;
 }
@@ -63,7 +63,7 @@ function registeredInstallation(threadId: string, source: string) {
   it('excludes the sensor by default and renders unresolved binding without claiming health', async () => {
     const setup = installation(); delete setup.config.sensors;
     expect((await sense(setup.config, setup.config.id, 'thread-observation')).sensors).toEqual([]);
-    setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['observer'] }) };
+    setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['planner', 'observer'] }) };
     const report = await sense(setup.config, setup.config.id, 'thread-observation', 'observer');
     const human = renderSense(report);
     expect(human).toContain('unknown;');

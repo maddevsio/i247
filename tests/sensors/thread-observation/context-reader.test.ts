@@ -37,9 +37,9 @@ it('reads actual readonly SQLite through configured production acquisition with 
   const before = readFileSync(path);
   vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
   vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: snapshot().runtime!.thread }));
-  const role = setup.config.topology.coordinator, audience = setup.config.topology.entrypoint;
+  const role = 'coordinator', audience = setup.config.topology.entrypoint;
   setup.config.scheduling = { command: ['/controlled-cli'], threads: { [role]: 'thread-A' }, schedules: {}, alias: '[test]' };
-  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [audience],
+  setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [role, audience],
     threadObservation: { freshnessMs: 60000, contextSourcePath: path } }) };
   const report = await sense(setup.config, setup.config.id, 'thread-observation', audience);
   expect(report.sensors[0].data).toMatchObject({ observation: { context: {

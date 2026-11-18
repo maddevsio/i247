@@ -20,7 +20,7 @@ it('adds projected effective policy to the human digest without changing the com
     load: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({ value: 1 }))'] }),
   };
   config.scheduling!.threads.owner = 'owner-thread';
-  config.scheduling!.schedules.quota = scheduleDeclarationSchema.parse({ backend: 'i247', owner: config.topology.coordinator,
+  config.scheduling!.schedules.quota = scheduleDeclarationSchema.parse({ backend: 'i247', owner: 'coordinator',
     timing: { kind: 'interval', intervalSeconds: 10 }, audience: ['owner'],
     contents: { kind: 'sensors', sensors: ['capacity', 'load'], condition: 'changed' } });
   writeFileSync(directory.path + '/capacity.json', JSON.stringify(snapshot));

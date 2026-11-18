@@ -7,7 +7,7 @@ import type { BindingPlacement } from '../../../src/config/state/state-schema.js
 
 function graph() {
   const s = initializedInstallation();
-  s.config.topology = { coordinator: 'coordinator', entrypoint: 'supervisor', actors: Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
+  s.config.topology = { entrypoint: 'supervisor', actors: Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
     role === 'implementer' || role === 'reviewer' ? { placement: 'delegate', parent: 'coordinator' } : { placement: 'standalone' },
   ])) };
   s.config.scheduling = { command: ['t3'], alias: 'test', schedules: {}, threads: {} };

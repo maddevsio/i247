@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { preflightExpectations } from '../../src/preflight/expectations.js';
 import { checkPreflight, renderPreflightCheck } from '../../src/preflight/check.js';
@@ -24,7 +25,7 @@ it('resolves decision and coordinator steps from fixture ownership instead of ro
   const inspector = preflightExpectations(config, 'inspector', 'compact', 'fixture.yaml');
   expect(checkPreflight('never ask the user; notify human owner', inspector).wrongContact).toEqual(['notify human owner']);
   const lead = preflightExpectations(config, 'lead', 'compact', 'fixture.yaml');
-  expect(checkPreflight('ask owner; contact operator', lead).wrongContact).toEqual([]);
+  expect(checkPreflight('ask owner; contact operator', lead).wrongContact).toEqual(['contact operator']);
 });
 
 it('requires declared reading and handles installed CLI paths and duplicate findings', () => {
@@ -41,7 +42,19 @@ it('requires declared reading and handles installed CLI paths and duplicate find
 it('uses configured decision purposes and supports projects without a workflow', () => {
   const live = readTrackedConfig('i247.yaml');
   expect(preflightExpectations(live, 'reviewer', 'i247', 'i247.yaml').expected).toContain('review');
-  expect(preflightExpectations(live, 'coordinator', 'i247', 'i247.yaml').contact).toBe('supervisor');
+  const planner = preflightExpectations(live, 'coordinator', 'i247', 'i247.yaml');
+  const plan = [...planner.files, ...planner.expected.map(verb => `i247 ${verb}`)].join('\n');
+  expect(checkPreflight(plan, planner).pass).toBe(true);
+  expect(checkPreflight(plan + '\nask supervisor', planner).pass).toBe(true);
+  expect(checkPreflight(plan + '\nask reviewer', planner).wrongContact).toEqual(['ask reviewer']);
+  const renamed = structuredClone(live);
+  delete renamed.scheduling;
+  renameRoles(renamed, { supervisor: 'observer', coordinator: 'planner' });
+  const renamedPlanner = preflightExpectations(renamed, 'planner', 'i247', 'i247.yaml');
+  expect(checkPreflight('ask observer; ask supervisor', renamedPlanner).wrongContact).toEqual(['ask supervisor']);
+  renamed.roles.secondObserver = renamed.roles.observer;
+  renamed.topology.actors = { ...renamed.topology.actors, secondObserver: { placement: 'standalone' } };
+  expect(checkPreflight('ask observer', preflightExpectations(renamed, 'planner', 'i247', 'i247.yaml')).wrongContact).toEqual(['ask observer']);
   const project = live;
   project.workflow!.stages.review.owner = { decision: 'acceptance' };
   project.githubReadiness!.decisions!.acceptance = { ...project.githubReadiness!.decisions!.review, roles: ['acceptor'] };

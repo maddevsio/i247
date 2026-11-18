@@ -68,7 +68,7 @@ export function showBriefing(invocation: CliContext) {
     const repository = config.githubReadiness!.repository;
     context.validation.checkout = briefingCheckout({ repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
   }
-  if (values.role === config.topology.coordinator && config.githubReadiness) context.board = advisedBoard(config, values.project);
+  if (config.roles[values.role].permissions.includes('task.assign') && config.githubReadiness) context.board = advisedBoard(config, values.project);
   if (values.issue) {
     context.adrs = adrOwner.matchedAdrs(config, task!.labels);
   }

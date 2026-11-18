@@ -10,10 +10,14 @@ import * as roles from '../fixtures/role-capability-fixture.js';
 
 afterEach(vi.restoreAllMocks);
 
-it('repairs a missed announcement for a renamed configured coordinator without claiming consumption', () => {
+
+it('repairs a missed announcement for a renamed explicit delivery owner without claiming consumption', () => {
   const s = fixtures.applicationScenario();
-  roles.renameRoles(s.config);
-  const role = s.config.topology.coordinator;
+  const names = roles.renameRoles(s.config);
+  for (const stage of Object.values(s.config.workflow!.stages)) {
+    if ('roles' in stage.owner) stage.owner.roles = stage.owner.roles.map(role => names[role] ?? role);
+  }
+  const role = 'dispatcher';
   s.config.context = { entry: 'PRODUCT.md', directory: 'handbook' };
   s.config.githubReadiness!.repository = 'acme/warehouse';
   s.config.githubReadiness!.ciSource!.repository = 'acme/warehouse';
@@ -41,6 +45,17 @@ it('keeps damaged evidence from gating unrelated actions or exposing state conte
   consumption.consumeDeliveryConfiguration(s.config, 'example');
   const directory = s.config.state.directory;
   fs.writeFileSync(paths.join(directory, 'state.json'), 'secret invalid state');
-  expect(contextOwner.configurationContext(s.config, 'example', s.file, s.config.topology.coordinator)).toMatchObject({ status: 'unavailable' });
-  expect(contextOwner.configurationContext(s.config, 'example', s.file, s.config.topology.coordinator)!.text).not.toContain('secret');
+  expect(contextOwner.configurationContext(s.config, 'example', s.file, 'coordinator')).toMatchObject({ status: 'unavailable' });
+  expect(contextOwner.configurationContext(s.config, 'example', s.file, 'coordinator')!.text).not.toContain('secret');
+});
+
+it('selects configuration context from explicit delivery ownership rather than coordinator identity', () => {
+  const s = fixtures.applicationScenario();
+  s.config.roles.shipper = { ...s.config.roles.coordinator };
+  s.config.workflow!.stages.delivery.owner = { roles: ['shipper'] };
+  consumption.consumeDeliveryConfiguration(s.config, 'example');
+  expect(contextOwner.configurationContext(s.config, 'example', s.file, 'coordinator')).toBeUndefined();
+  expect(contextOwner.configurationContext(s.config, 'example', s.file, 'shipper')).toMatchObject({ queueConsumption: { status: 'observed' } });
+  delete s.config.workflow;
+  expect(contextOwner.configurationContext(s.config, 'example', s.file, 'coordinator')).toBeUndefined();
 });

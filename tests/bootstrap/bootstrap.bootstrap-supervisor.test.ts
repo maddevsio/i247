@@ -1,3 +1,4 @@
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -10,6 +11,7 @@ import { configuration } from '../fixtures/config-fixture.js';
 
 it('routes coordinator blocking questions to the configured supervisor in JSON and text', () => {
   const config = configuration();
+  config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
   config.supervisor = { threadId: ' supervisor-role-thread ' };
   config.deliveryAuthority!.threadId = 'different-product-owner';
   renameRoles(config, { coordinator: 'dispatcher' });

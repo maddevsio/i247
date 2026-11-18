@@ -84,7 +84,7 @@ function runtimeScenario(actualFs: typeof fs) {
 
   const config = join(temp.path, 'config.yaml');
 
-  const source = `version: 1\nid: example\nroot: .\ncontext: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5, effort: medium}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {actors: {coordinator: {placement: standalone}}, coordinator: coordinator, entrypoint: coordinator}\n`;
+  const source = `version: 1\nid: example\nroot: .\ncontext: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5, effort: medium}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {actors: {coordinator: {placement: standalone}}, entrypoint: coordinator}\n`;
 
   const manifest = '\nharnessSmoke:\n  - {project: example, config: config.yaml, issue: 133, pr: 1}\n';
 
@@ -111,6 +111,7 @@ function runtimeScenario(actualFs: typeof fs) {
       writeFileSync(join(args.at(-1)!, 'src/commands/commands.json'), JSON.stringify(['briefing', 'task-status', 'pr-status', 'capacity', ...(scenarioState.board ? ['board'] : [])].map(name => ({ name }))));
     }
     if (command === 'node') {
+      expect(args[0]).toBe('dist/main.js');
       expect(env.XDG_CACHE_HOME).toMatch(/release-.*\/\.smoke$/);
       expect(args).toContain('--format');
       expect(args).toContain('json');

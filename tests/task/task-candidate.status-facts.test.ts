@@ -70,6 +70,43 @@ function candidate() {
   config.outcomes.push(...status.decisions.map(d => ({ id: d.scope, meaning: d.purpose, source: 'decision' as const, next: 'Decide', requiredForDelivery: true })));
   return { config, status, project: () => taskCandidate(config, status, f.config) };
 }
+
+function deliveryRoute(c: ReturnType<typeof candidate>, roles = ['shipper']) {
+  f.config.roles.shipper = { ...f.config.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
+  c.config.workflow = { initial: 'ship', stages: {
+    ship: { owner: { roles }, roles, entry: ['Approved candidate'], output: 'Verified delivery', criteria: [], terminal: false, transitions: [{ to: 'done', when: 'Delivered' }] },
+    done: { owner: { roles }, roles, entry: ['Delivered'], output: 'Delivery recorded', criteria: [], terminal: true, transitions: [] },
+  } };
+}
+
+it('routes closed merged candidate reporting and exact-head record retry to the explicit delivery role', () => {
+  const c = candidate();
+  deliveryRoute(c);
+  c.status.nativeState = 'closed'; f.pull.merged = true;
+  const original = structuredClone(c.status);
+  expect(c.project()).toMatchObject({ phase: 'Delivered (record pending)', next: 'Retry: i247 deliver --project <project> --role shipper --session <actual-delivery-session> --issue 8 --pr 17' });
+  expect(c.status).toEqual(original);
+  c.status.delivery = { pr: 17, sha: candidateSha, at: githubFixtures.bodyTime };
+  expect(c.project()).toMatchObject({ phase: 'Delivered — merge and closure recorded', next: 'Report verified delivery to the shipper' });
+  f.pull.head.sha = previousSha;
+  expect(c.project().phase).toBe('Delivered (record pending)');
+});
+
+it('keeps observed delivery facts while diagnosing missing, ambiguous and unauthorized configured routes', () => {
+  const c = candidate();
+  c.status.nativeState = 'closed'; f.pull.merged = true;
+  expect(c.project()).toMatchObject({ phase: 'Delivered (record pending)', next: expect.stringContaining('Missing workflow delivery route') });
+  deliveryRoute(c, ['shipper', 'coordinator']);
+  expect(c.project().next).toContain('Ambiguous workflow delivery route: shipper, coordinator');
+  deliveryRoute(c);
+  f.config.roles.shipper.permissions = ['github.update'];
+  expect(c.project().next).toContain('Invalid workflow delivery role shipper');
+  f.config.roles.shipper.permissions = ['delivery.execute'];
+  expect(c.project().next).toContain('configure github.update and delivery.execute');
+  delete f.config.roles.shipper;
+  expect(c.project().next).toContain('Invalid workflow delivery role shipper');
+});
+
 it('shows ready and deliver only with current result, CI and all required decisions', () => {
   const c = candidate();
   expect(c.project()).toMatchObject({ phase: expect.stringContaining('ready'), next: expect.stringContaining('deliver') });
@@ -154,7 +191,13 @@ it.each([false, null, undefined])('does not report a fully approved candidate re
 
 it('leaves stale-base CI to guarded delivery instead of requesting a coordinator redispatch', () => {
   const c = candidate();
+  deliveryRoute(c);
   c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
-  expect(c.project().next).toBe('coordinator: run guarded deliver (refreshes base CI)');
+  expect(c.project().next).toBe('shipper: run guarded deliver (refreshes base CI)');
+  c.status.publication = [{ status: 'pending' }] as typeof c.status.publication;
+  expect(c.project().next).toBe(c.status.next);
+  c.status.publication = [];
+  delete c.config.workflow;
+  expect(c.project().next).toContain('Missing workflow delivery route');
 });
