@@ -88,11 +88,11 @@ function staggeredFixture() {
   const pass = (seconds: number) => { vi.setSystemTime(now + seconds * 1000); return runSchedules(config, 'example', false, { driver, now: () => now + seconds * 1000 }); };
   const sup = () => sent.filter(message => message.role === 'supervisor');
   const receipt = (role: string, declaration: string, thread: string) => scheduleStore(config.root).read()[JSON.stringify([declaration, role, thread])];
-  return { config, directory, now, board, capacity, pass, sup, receipt, sent };
+  return { config, directory, now, board, capacity, quota, pass, sup, receipt, sent };
 }
 
 it('keeps staggered SUP quotas quiet when owner board is not due after a delivery failure, but sends real changes without stale board proof', async () => {
-  const { directory, now, board, capacity, pass, sup, receipt, sent } = staggeredFixture();
+  const { directory, now, board, capacity, quota, pass, sup, receipt, sent } = staggeredFixture();
   try {
     await expect(pass(0)).rejects.toThrow('outcome unknown');
     expect(sent.map(message => message.role)).toEqual(['supervisor']);
