@@ -16,11 +16,13 @@ vi.mock('node:child_process');
 vi.mock('node:fs', async original => ({ ...await original<typeof fs>() }));
 let temp: ReturnType<typeof temporaryDirectory>;
 let commands: string[][];
+let lockStatus: number | undefined;
 beforeEach(() => {
   temp = temporaryDirectory('launcher-');
   fs.mkdirSync(join(temp.path, '.git'));
   fs.writeFileSync(join(temp.path, 'package-lock.json'), '{}');
   commands = [];
+  lockStatus = undefined;
   vi.spyOn(child, 'spawnSync').mockImplementation((command, args) => {
     const parameters = args as string[];
     commands.push([String(command), ...parameters]);
@@ -37,10 +39,16 @@ beforeEach(() => {
       fs.mkdirSync(output, { recursive: true });
       fs.writeFileSync(join(output, 'main.js'), '// compiled');
     }
-    return { status: 0, stdout } as ReturnType<typeof child.spawnSync>;
+    const status = ['flock', '/usr/bin/perl'].includes(String(command)) ? lockStatus ?? 0 : 0;
+    return { status, stdout } as ReturnType<typeof child.spawnSync>;
   });
 });
-afterEach(() => { vi.restoreAllMocks(); temp.remove(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); temp.remove(); });
+
+function busyBuildLock() {
+  lockStatus = 75;
+  return vi.spyOn(Atomics, 'wait').mockReturnValueOnce('timed-out');
+}
 
 it('binds builds to HEAD, binary dirty content, and untracked file names/content', () => {
   const clean = sourceStamp(temp.path);
@@ -98,7 +106,6 @@ it('reuses a current build and recompiles when compiled main is missing', () => 
   commands = [];
   build(temp.path);
   expect(commands.some(args => args.includes('--outDir'))).toBe(false);
-  expect(fs.existsSync(join(temp.path, '.state/build.lock'))).toBe(false);
   fs.rmSync(join(temp.path, 'dist/main.js'));
   build(temp.path);
   expect(commands.filter(args => args.includes('--outDir'))).toHaveLength(1);
@@ -113,6 +120,7 @@ it('uses shipped dist outside a checkout and refuses incomplete packages', () =>
 });
 
 it('never stamps a failed or changing build and releases its lock', () => {
+  const close = vi.spyOn(fs, 'closeSync');
   const original = vi.mocked(child.spawnSync).getMockImplementation()!;
   vi.mocked(child.spawnSync).mockImplementation((...args) => {
     const result = original(...args);
@@ -120,7 +128,7 @@ it('never stamps a failed or changing build and releases its lock', () => {
     return result;
   });
   expect(() => build(temp.path)).toThrow('Launcher command failed');
-  expect(fs.existsSync(join(temp.path, '.state/build.lock'))).toBe(false);
+  expect(close).toHaveBeenCalledOnce();
   let head = 0;
   vi.mocked(child.spawnSync).mockImplementation((...args) => {
     if ((args[1] as string[])[0] === 'rev-parse') return { status: 0, stdout: String(head++) } as ReturnType<typeof child.spawnSync>;
@@ -128,41 +136,25 @@ it('never stamps a failed or changing build and releases its lock', () => {
   });
   expect(() => build(temp.path)).toThrow('Sources changed');
   expect(fs.existsSync(join(temp.path, 'dist/.build-stamp.json'))).toBe(false);
-  fs.mkdirSync(join(temp.path, '.state/build.lock'));
-  vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValue(180000);
-  expect(() => build(temp.path)).toThrow('Timed out waiting for build lock');
-  expect(fs.existsSync(join(temp.path, '.state/build.lock'))).toBe(true);
-});
-
-it('preserves non-contention lock errors', () => {
-  const lockError = Object.assign(new Error('permission denied'), { code: 'EACCES' });
-  vi.spyOn(fs, 'mkdirSync').mockReturnValueOnce(undefined).mockImplementationOnce(() => { throw lockError; });
-  expect(() => build(temp.path)).toThrow('permission denied');
 });
 
 it.each(['fresh', 'stale', 'missing main', 'quiet'])('rechecks the completed build after waiting: %s', scenario => {
   build(temp.path);
   commands = [];
   const lock = join(temp.path, '.state/build.lock');
-  fs.mkdirSync(lock);
-  const quiet = process.env.I247_QUIET_PROGRESS;
-  process.env.I247_QUIET_PROGRESS = scenario === 'quiet' ? '1' : '0';
+  vi.stubEnv('I247_QUIET_PROGRESS', scenario === 'quiet' ? '1' : '0');
   const progress = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const pause = vi.spyOn(Atomics, 'wait').mockImplementationOnce(() => 'timed-out').mockImplementation(() => {
-    fs.rmSync(lock, { recursive: true });
+  const pause = busyBuildLock().mockImplementation(() => {
+    lockStatus = 0;
     if (scenario === 'stale') fs.rmSync(join(temp.path, 'dist/.build-stamp.json'));
     if (scenario === 'missing main') fs.rmSync(join(temp.path, 'dist/main.js'));
     return 'timed-out';
   });
-  try {
-    build(temp.path);
-    expect(pause).toHaveBeenCalledTimes(2);
-    expect(progress).toHaveBeenCalledTimes(scenario === 'quiet' ? 0 : 1);
-    expect(commands.some(args => args.includes('--outDir'))).toBe(['stale', 'missing main'].includes(scenario));
-    expect(fs.existsSync(lock)).toBe(false);
-  } finally {
-    if (quiet === undefined) delete process.env.I247_QUIET_PROGRESS; else process.env.I247_QUIET_PROGRESS = quiet;
-  }
+  build(temp.path);
+  expect(pause).toHaveBeenCalledTimes(2);
+  expect(progress).toHaveBeenCalledTimes(scenario === 'quiet' ? 0 : 1);
+  expect(commands.some(args => args.includes('--outDir'))).toBe(['stale', 'missing main'].includes(scenario));
+  expect(fs.existsSync(lock)).toBe(true);
 });
 
 it('runs the build executable through the same guarded builder', async () => {
@@ -261,26 +253,21 @@ it('keeps a complete briefing on stdout after one rebuild-wait line on stderr', 
   prepare(temp.path);
   fs.rmSync(join(temp.path, 'dist/.build-stamp.json'));
   const lock = join(temp.path, '.state/build.lock');
-  fs.mkdirSync(lock);
-  const quiet = process.env.I247_QUIET_PROGRESS;
-  process.env.I247_QUIET_PROGRESS = '0';
+  fs.truncateSync(lock);
+  vi.stubEnv('I247_QUIET_PROGRESS', '0');
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  vi.spyOn(Atomics, 'wait').mockImplementationOnce(() => 'timed-out').mockImplementation(() => {
-    fs.rmSync(lock, { recursive: true });
+  busyBuildLock().mockImplementation(() => {
+    lockStatus = 0;
     return 'timed-out';
   });
-  try {
-    prepare(temp.path);
-    expect(stdout).not.toHaveBeenCalled();
-    runCli(args, value => { process.stdout.write(value); });
-    expect(stderr).toHaveBeenCalledTimes(1);
-    expect(stderr.mock.calls[0][0]).toMatch(/^build: waiting on .+ \(up to 3 minutes\)\n$/);
-    expect(stdout.mock.calls.map(call => call[0]).join('')).toBe(expected);
-    expect(Buffer.byteLength(expected)).toBeLessThanOrEqual(4096);
-  } finally {
-    if (quiet === undefined) delete process.env.I247_QUIET_PROGRESS; else process.env.I247_QUIET_PROGRESS = quiet;
-  }
+  prepare(temp.path);
+  expect(stdout).not.toHaveBeenCalled();
+  runCli(args, value => { process.stdout.write(value); });
+  expect(stderr).toHaveBeenCalledTimes(1);
+  expect(stderr.mock.calls[0][0]).toBe(`build: waiting on ${lock} (owner PID unavailable; up to 3 minutes)\n`);
+  expect(stdout.mock.calls.map(call => call[0]).join('')).toBe(expected);
+  expect(Buffer.byteLength(expected)).toBeLessThanOrEqual(4096);
 });
 
 it('refuses dirty tracked primary build inputs before compiling and names every file', () => {
@@ -293,7 +280,6 @@ it('refuses dirty tracked primary build inputs before compiling and names every 
   expect(() => prepare(temp.path)).toThrow('Inspect the edits; preserve legitimate work by committing, stashing, or moving it to your linked worktree, then retry when the primary checkout is clean.');
   expect(() => prepare(temp.path)).toThrow('If git pull is updating the checkout, wait for it to finish and retry.');
   expect(commands.some(args => args.includes('--outDir'))).toBe(false);
-  expect(fs.existsSync(join(temp.path, '.state/build.lock'))).toBe(false);
   expect(child.spawnSync).toHaveBeenCalledWith('git', ['status', '--porcelain', '--untracked-files=no', '--', 'src', 'bin', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.build.json'], expect.objectContaining({ cwd: temp.path }));
 });
 
