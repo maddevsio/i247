@@ -53,7 +53,8 @@ function threadDigestBrief(raw: unknown, actNow: boolean | null) {
 
 export function renderSense(report: SenseReport, automatic = false) {
   return report.sensors.map(sensor => {
-    if (sensor.status !== 'observed') return `${sensor.id}: ${sensor.status} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`;
+    if (sensor.status !== 'observed') return `${sensor.id}: ${sensor.status}${automatic && 'reason' in sensor
+      ? ` (${sensor.reason.replace(/\s+/g, ' ').trim().slice(0, 160)})` : ''} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`;
     if (sensor.id === 'thread-observation') {
       return automatic ? threadDigestBrief(sensor.data, sensor.actNow) : threadSensorBrief(sensor.data, sensor.actNow);
     }
