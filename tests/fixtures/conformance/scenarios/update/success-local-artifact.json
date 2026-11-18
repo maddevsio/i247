@@ -39,14 +39,12 @@
     "node": [
       {
         "args": [
-          "bin/i247.mjs",
           "--version"
         ],
         "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
       },
       {
         "args": [
-          "bin/i247.mjs",
           "--quiet",
           "--config",
           "$ROOT/factory.yaml",

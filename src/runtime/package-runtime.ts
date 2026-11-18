@@ -31,6 +31,15 @@ function readArtifact(path: string): Buffer {
   }
 }
 
+function verifyLauncher(launcher: string, cwd: string, sha: string, config: string): void {
+  let version: string;
+  try { version = runtimeCommand(launcher, ['--version'], cwd, process.env).trim(); }
+  catch (error) { throw new Error(`Package launcher could not execute at ${resolve(cwd, launcher)}`, { cause: error }); }
+  if (version !== sha) throw new Error('Installed package source SHA does not match the pinned revision');
+  try { runtimeCommand(launcher, ['--quiet', '--config', config, 'config', 'check'], cwd, process.env); }
+  catch (error) { throw new Error(`Package could not validate configuration at ${config}`, { cause: error }); }
+}
+
 /** The caller obtains the artifact and its pins from a trusted source. */
 export function updatePackage(root: string, config: string, pin: PackagePin, log: (line: string) => void): boolean {
   if (!/^[a-f0-9]{40}$/.test(pin.sha) || !/^[a-f0-9]{64}$/.test(pin.digest)) {
@@ -51,12 +60,10 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
       throw new Error('Package name or version does not match the selected i247 release');
     }
     commandPhase('verify installed package and configuration');
-    const launcher = 'bin/i247.mjs';
-    if (runtimeCommand('node', [launcher, '--version'], release, process.env).trim() !== pin.sha) throw new Error('Installed package source SHA does not match the pinned revision');
-    try { runtimeCommand('node', [launcher, '--quiet', '--config', configPath, 'config', 'check'], release, process.env); }
-    catch (error) { throw new Error(`Package could not validate configuration at ${configPath}`, { cause: error }); }
     symlinkSync('i247.mjs', join(release, 'bin/i247'));
+    verifyLauncher('./bin/i247', release, pin.sha, configPath);
     if (current && alreadyActive(current, release, pin.digest)) {
+      verifyLauncher(resolve(root, 'bin/i247'), current, pin.sha, configPath);
       log(`Package already active: i247 ${manifest.version} (${pin.sha}) at ${current}`);
       return null;
     }

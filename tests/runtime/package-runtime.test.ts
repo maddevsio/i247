@@ -1,11 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
+import { nodeEnvironment } from '../../src/runtime/cli-command.js';
 import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
@@ -33,7 +34,7 @@ beforeEach(() => {
     // The built child is represented by the same CLI and config-check implementation.
     const exit = process.exitCode;
     try {
-      runCli(args.slice(1), () => {});
+      runCli([...args], () => {});
       return { status: process.exitCode ?? 0, stdout: '' } as ReturnType<typeof spawnSync>;
     } finally { process.exitCode = exit; }
   });
@@ -53,11 +54,12 @@ fs.writeFileSync = (path, ...args) => {
 syncBuiltinESMExports();
 ${builtEntry}`;
 
-function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i247', entry = builtEntry) {
+function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i247', entry = builtEntry, mode = 0o755) {
   const workspace = temporaryDirectory('archive-', temp.path);
   const content = join(workspace.path, 'package');
   mkdirSync(join(content, 'dist'), { recursive: true });
   cpSync('bin', join(content, 'bin'), { recursive: true, filter: path => !path.endsWith('/i247') });
+  chmodSync(join(content, 'bin/i247.mjs'), mode);
   writeFileSync(join(content, 'dist/release.json'), JSON.stringify({ sha }));
   writeFileSync(join(content, 'dist/main.js'), entry);
   writeFileSync(join(content, 'package.json'), JSON.stringify({ name, version, type: 'module' }));
@@ -74,8 +76,12 @@ function update(artifact: string, sha = firstSha, digest?: string, extra: string
   return runCli(updateArgs(artifact, sha, digest, extra), output);
 }
 
+function launch(command: string, args: string[]) {
+  return actual.spawnSync(command, args, { cwd: temp.path, encoding: 'utf8', env: nodeEnvironment(), timeout: 15000 });
+}
+
 function installed(...args: string[]) {
-  const result = actual.spawnSync(process.execPath, [join(root, 'bin/i247'), ...args], { cwd: temp.path, encoding: 'utf8' });
+  const result = launch(join(root, 'bin/i247'), args);
   expect(result.status, result.stderr).toBe(0);
   return result;
 }
@@ -107,12 +113,41 @@ it('preserves A when its installed launcher upgrades to B and B repeats the upda
   expect(readlinkSync(join(root, 'previous'))).toBe(initial);
   expect(readdirSync(root)).toEqual(releases);
   expect(version()).toBe(nextSha);
+  const executable = join(active, 'bin/i247.mjs');
+  const stable = join(root, 'bin/i247');
+  chmodSync(executable, 0o644);
+  expect(launch(stable, ['--version']).error).toMatchObject({ code: 'EACCES' });
+  const brokenRepeat = launch(process.execPath, [stable, ...nextArgs]);
+  expect(brokenRepeat).toMatchObject({ status: 2, stdout: '', stderr: expect.stringContaining('Package launcher could not execute') });
+  expect(() => runCli(nextArgs, output)).toThrow('Package launcher could not execute');
+  expect(readlinkSync(join(root, 'current'))).toBe(active);
+  expect(readlinkSync(join(root, 'previous'))).toBe(initial);
+  expect(readdirSync(root)).toEqual(releases);
+  chmodSync(executable, 0o755);
   const rollback = installed('rollback', '--runtime', root, '--format', 'json', '--quiet');
   expect(JSON.parse(rollback.stdout)).toMatchObject({ status: 'verified', restartRequired: true });
   expect(readlinkSync(join(root, 'current'))).toBe(initial);
   expect(readlinkSync(join(root, 'previous'))).toBe(active);
   expect(version()).toBe(firstSha);
-}, 15000);
+}, 30000);
+
+it('refuses a pinned non-executable launcher and preserves the working runtime', () => {
+  update(fixturePackage(firstSha));
+  update(fixturePackage(nextSha), nextSha);
+  const current = readlinkSync(join(root, 'current'));
+  const previous = readlinkSync(join(root, 'previous'));
+  const releases = readdirSync(root);
+  const archive = fixturePackage(nextSha, '0.1.0', 'i247', builtEntry, 0o644);
+  const args = updateArgs(archive, nextSha, undefined, ['--format', 'json']);
+  expect(launch(join(root, 'bin/i247'), args)).toMatchObject({
+    status: 2, stdout: '', stderr: expect.stringContaining('Package launcher could not execute'),
+  });
+  expect(() => runCli(args, output)).toThrow('Package launcher could not execute');
+  expect(readlinkSync(join(root, 'current'))).toBe(current);
+  expect(readlinkSync(join(root, 'previous'))).toBe(previous);
+  expect(readdirSync(root)).toEqual(releases);
+  expect(version()).toBe(nextSha);
+});
 
 it('preserves the active release on unavailable, tampered, incompatible and malformed packages', () => {
   const good = fixturePackage(firstSha);
