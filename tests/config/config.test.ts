@@ -184,3 +184,16 @@ it('validates the optional urgent message priority privilege', () => {
     expect(() => ownerConfig.parseConfig({ ...config,  ...{ ...config, priorities: [{ name: 'expedite', urgentMessages }] } , id: "example"})).toThrow();
   }
 });
+
+it('loads optional stalled advice through tasks.stall and rejects ambiguous rules with the configuration path', () => {
+  const config = configuration();
+  expect(ownerConfig.parseConfig(config).tasks.stall.advice).toBeUndefined();
+  const rule = { level: 1, metric: 'ageHours', at: 1, action: 'Identify the remaining outcome.' };
+  const withAdvice = (advice: unknown) => ({ ...config, tasks: { ...config.tasks, stall: { ...config.tasks.stall, advice } } });
+  expect(ownerConfig.parseConfig(withAdvice({ rules: [rule] })).tasks.stall.advice).toEqual({ enabled: true, rules: [rule] });
+  expect(ownerConfig.parseConfig(withAdvice({ enabled: false })).tasks.stall.advice).toEqual({ enabled: false, rules: [] });
+  expect(() => ownerConfig.parseConfig(withAdvice({ rules: [rule, rule] }))).toThrow('tasks.stall.advice.rules: Duplicate metric/threshold');
+  expect(() => ownerConfig.parseConfig(withAdvice({ rules: [{ ...rule, metric: 'ownReturns', at: 1.5 }] }))).toThrow('Return thresholds must be positive safe integers');
+  expect(() => ownerConfig.parseConfig(withAdvice({ rules: [{ ...rule, action: 'One\nTwo' }] }))).toThrow('one short action sentence');
+  expect(() => ownerConfig.parseConfig({ ...config, tasks: { ...config.tasks, stalled: config.tasks.stall } })).toThrow();
+});

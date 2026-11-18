@@ -18,13 +18,15 @@ it('ports the existing observation owners and exposes schemas', async () => {
   const state = temporaryDirectory('sense-local-state-');
   config.state.directory = state.path;
   vi.spyOn(capacity, 'throttleCapacity').mockResolvedValue({ products: [] } as never);
-  vi.spyOn(board, 'projectBoard').mockReturnValue({ tasks: [{ labels: ['ready'], stage: 'implementation' }, { labels: [], stage: undefined }], actionable: [1], openPrs: 1 } as never);
+  const boardSnapshot = { tasks: [{ labels: ['ready'], stage: 'implementation' }, { labels: [], stage: undefined }], actionable: [1], openPrs: 1 };
+  vi.spyOn(board, 'projectBoard').mockReturnValue(boardSnapshot as never);
   vi.spyOn(conflicts, 'conflictHotspots').mockReturnValue({ since: '1d', files: [] });
   try {
     config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
     vi.spyOn(processes, 'sensorProcess').mockImplementation(async (config, project, id) => (await sense(config, project, id)).sensors[0].data);
     const report = await sense(config, 'example');
-    expect(report.sensors.filter(row => !['startup-friction', 'local-findings'].includes(row.id)).map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1, openPrs: 1, stages: { implementation: 1, ci: 0, review: 0, delivery: 0 }, ready: 1, waiting: 0, backlog: 0 }, { since: '1d', files: [] }]);
+    expect(report.sensors.filter(row => !['startup-friction', 'local-findings'].includes(row.id)).map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1, openPrs: 1, stages: { implementation: 1, ci: 0, review: 0, delivery: 0 }, ready: 1, waiting: 0, backlog: 0, snapshot: boardSnapshot }, { since: '1d', files: [] }]);
+    expect((report.sensors.find(row => row.id === 'board')!.data as { snapshot: unknown }).snapshot).toBe(boardSnapshot);
     expect(report.sensors.find(row => row.id === 'local-findings')).toMatchObject({ status: 'observed', data: { status: 'unknown', counts: null, top: [] } });
     expect(report.sensors.every(row => row.schema.type === 'object' && !row.actNow)).toBe(true);
     expect(capacity.throttleCapacity).toHaveBeenCalledWith(config, 'example');

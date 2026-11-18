@@ -240,7 +240,7 @@
   {
     "verb": "task-triage",
     "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
-    "scenario": "triage sinking task",
+    "scenario": "triage stalled task",
     "REST": 8,
     "GraphQL": 0,
     "coreCost": 8,

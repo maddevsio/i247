@@ -79,6 +79,40 @@ records the invariant boundary and deferred migration areas under #174.
 See [priority ranking and switches](task-verbs.md) for the current behavior and
 the [schema](../src/config/config.ts) for accepted configuration.
 
+## Stalled task advice
+
+`tasks.stall` remains the sole stall configuration key. Its existing `afterHours`,
+`ownReturns` and `externalReturns` thresholds activate the signal. Optional
+`advice` augments that signal; `enabled: false` suppresses recommendations while
+leaving base status and detection usable. With no custom rules, the signal gives
+one concise action for own returns, external returns or age, in that order.
+
+```yaml
+tasks:
+  stall:
+    afterHours: 1
+    ownReturns: 3
+    externalReturns: 3
+    advice:
+      enabled: true
+      rules:
+        - { level: 1, metric: ageHours, at: 1, action: Identify the remaining user outcome and remove unnecessary scope. }
+        - { level: 2, metric: ownReturns, at: 3, action: Inspect the recurring defect before resubmitting. }
+        - { level: 2, metric: externalReturns, at: 3, action: Resolve the dependency or ownership conflict. }
+        - { level: 3, metric: ageHours, at: 6, action: Ask the supervising role to resolve the remaining blocker. }
+```
+
+A rule has only `level`, `metric`, `at` and `action`. Levels are positive safe
+integers; the highest matching level wins. Equal levels use the first configured
+rule. Thresholds are inclusive positive finite numbers; return thresholds must
+be safe integers. Duplicate metric/threshold pairs are refused. Actions are
+single-line text of 1–180 characters; write one short actionable sentence.
+Custom rules with no match yield no recommendation. Age rules use the existing
+assignment/latest-triage window (`ageHours`); `totalAgeHours` separately preserves
+elapsed age from assignment. Advice executes no intervention or task creation.
+Existing scheduled audiences and role bindings control delivery; no extra timer
+or literal coordinator/supervisor identity is required.
+
 ## Generated schema defaults
 
 Refresh these values with `make docs-refresh`; `make check` verifies the block.
@@ -155,6 +189,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `scheduling.threads`: `{}`
 - `sensors.*.audience`: `[]`
 - `sensors.*.enabled`: `true`
+- `sensors.*.teamAdvice.routes[].enabled`: `true`
 - `sensors.*.threadObservation.workerRoles`: `[]`
 - `sensors.*.thresholds`: `[]`
 - `sensors.*.waitingMinutes`: `20`
@@ -167,6 +202,8 @@ Values describe schema defaults, rather than installation-specific policy.
 - `tasks`: `{}`
 - `tasks.driver`: `"native"`
 - `tasks.stall`: `{}`
+- `tasks.stall.advice.enabled`: `true`
+- `tasks.stall.advice.rules`: `[]`
 - `tasks.stall.afterHours`: `6`
 - `tasks.stall.externalReturns`: `3`
 - `tasks.stall.ownReturns`: `3`

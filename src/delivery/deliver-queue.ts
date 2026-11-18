@@ -26,7 +26,10 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
   return (async () => {
     const selected = candidates.slice(0, limit);
     if (settings.delivery.freshness === 'merge-result' && (context.project.delivery?.batch?.max ?? 3) > 1) {
-      await deliverBatchQueue(context, selected, entries, items => deliverSerial(context, items, entries));
+      const unique = selected.filter((item, index) => selected.findIndex(peer => peer.pr === item.pr) === index);
+      const repeated = selected.filter(item => !unique.includes(item));
+      await deliverBatchQueue(context, unique, entries, items => deliverSerial(context, items, entries));
+      await deliverSerial(context, repeated, entries);
     } else await deliverSerial(context, selected, entries);
     return { kind: 'deliver-queue', project: projectId, entries, delivered: entries.filter(entry => entry.status === 'delivered').length,
       skipped: entries.filter(entry => entry.status === 'skipped').length, remaining: Math.max(0, candidates.length - limit) };

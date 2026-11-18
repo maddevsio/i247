@@ -172,11 +172,21 @@ delivery:
     commitAuthorEmail: factory@example.invalid
 root: ..
 tasks:
-  {
-    driver: native,
-    maxActive: 2,
-    stall: { ownReturns: 3, externalReturns: 3, afterHours: 6 }
-  } # Task driver and triage thresholds; use labels for personal repos, see docs/onboarding.md.
+  driver: native # Use labels for personal repos; see docs/onboarding.md.
+  maxActive: 2
+  stall:
+    ownReturns: 3
+    externalReturns: 3
+    afterHours: 6
+    # Optional advice; existing thresholds above still activate detection.
+    # Highest matching level wins; equal levels use configuration order.
+    advice:
+      enabled: true
+      rules:
+        - { level: 1, metric: ageHours, at: 6, action: Identify the remaining user outcome and remove unnecessary scope. }
+        - { level: 2, metric: ownReturns, at: 3, action: Inspect the recurring defect before resubmitting. }
+        - { level: 2, metric: externalReturns, at: 3, action: Resolve the dependency or ownership conflict. }
+        - { level: 3, metric: ageHours, at: 12, action: Ask the supervising role to resolve the remaining blocker. }
 priorities:
   - name: critical
     option: Critical

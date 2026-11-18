@@ -12,12 +12,13 @@ it('finishes asynchronous capacity observation before synchronous board reads', 
   const config = configuration();
   const directory = temporaryDirectory('schedule-observe-order-');
   config.root = directory.path;
-  config.sensors = { capacity: sensorConfigSchema.parse({}), board: sensorConfigSchema.parse({}) };
+  config.sensors = { capacity: sensorConfigSchema.parse({}), board: sensorConfigSchema.parse({}),
+    'thread-observation': sensorConfigSchema.parse({ audience: ['owner'] }) };
   config.scheduling = schedulingSchema.parse({
     command: ['t3'], threads: { owner: 'owner-thread' },
     schedules: { 'owner-digest': { backend: 'i247', owner: config.topology.coordinator,
       timing: { kind: 'interval', intervalSeconds: 10 }, audience: ['owner'],
-      contents: { kind: 'sensors', sensors: ['capacity', 'board'], condition: 'changed' } } },
+      contents: { kind: 'sensors', sensors: ['capacity', 'board', 'thread-observation'], condition: 'changed' } } },
   });
   let capacitySettled = false;
   vi.spyOn(builtinSensors.capacity, 'read').mockImplementation(() => Promise.resolve().then(() => {
@@ -30,12 +31,14 @@ it('finishes asynchronous capacity observation before synchronous board reads', 
     return { tasks: 1, actionable: 0, openPrs: 0, stages: { implementation: 1 }, ready: 0, waiting: 0, backlog: 0 };
   });
   const send = vi.fn();
+  const threadRead = vi.spyOn(builtinSensors['thread-observation'], 'read');
   try {
     const result = await runSchedules(config, 'example', false, { driver: { send }, now: () => 0 });
     expect(boardSawCapacity).toHaveReturnedWith(true);
     expect(result.messages).toHaveLength(1);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(result.messages[0].message).toContain('capacity:');
+    expect(threadRead).not.toHaveBeenCalled();
+    expect(result.messages[0].message).toContain('Capacity');
     expect(result.messages[0].message).toContain('board:');
   } finally { directory.remove(); }
 });

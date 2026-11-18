@@ -34,7 +34,9 @@ function classify(inventory: ScheduleInventory, row: Row, now: number): Finding 
 function observationHealth(row: Row, observed: ScheduleObservation, now: number): Finding | undefined {
   if (observed.availability !== 'observed') return finding('unavailable', false, 'Backend observation failed; retain actual bindings and retry observation');
   const age = now - Date.parse(observed.observedAt);
-  if (!Number.isFinite(age) || age < 0 || age > row.desired.observationMaxAgeSeconds * 1000) return finding('stale', true, 'Observation is stale or its clock is unknown; reobserve before reconciliation');
+  // A confirmed inactive process has no next run; elapsed time alone cannot reactivate that binding.
+  const retired = observed.backend === 'i247' && observed.enabled === false && observed.nextRunAt === null;
+  if (!Number.isFinite(age) || age < 0 || !retired && age > row.desired.observationMaxAgeSeconds * 1000) return finding('stale', true, 'Observation is stale or its clock is unknown; reobserve before reconciliation');
   if (!observed.schedulerId.trim()) return finding('unknown', true, 'Actual scheduler identity is missing');
   for (const at of [observed.completedAt, observed.lastAttempt?.at]) {
     if (at !== undefined && (!Number.isFinite(Date.parse(at)) || Date.parse(at) > Date.parse(observed.observedAt))) {

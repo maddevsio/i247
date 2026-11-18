@@ -1,6 +1,6 @@
 ---
-id: sinking-task-triage
-title: Sinking task thresholds and explicit triage
+id: stalled-task-triage
+title: Stalled task thresholds and explicit triage
 status: accepted
 date: '2026-11-15'
 tags:

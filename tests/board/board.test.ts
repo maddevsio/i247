@@ -3,11 +3,14 @@ import { boardState, body, header, issue, native, owned, pull, receipt } from '.
 import { projectBoard } from '../../src/board/board.js';
 import * as ci from '../../src/ci/ci.js';
 import * as output from '../../src/board/render-board.js';
-import { nativeCiEvidence } from '../fixtures/fixture.js';
+import { nativeCiEvidence, scopedConfigFile } from '../fixtures/fixture.js';
 import { bodyTime } from '../fixtures/github-fixture.js';
 import { nativeTaskFixture } from '../fixtures/native-fixture.js';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
 import { changeLocalFinding } from '../../src/findings/local-service.js';
+import { runCli } from '../../src/cli/cli.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
+import { writeFileSync } from 'node:fs';
 
 it('aggregates the complete workflow with one read per collection and unique CI head', () => {
   const started = owned(2);
@@ -197,4 +200,25 @@ it('renders the canonical local query with stable IDs while retaining historical
   changeLocalFinding(s.config, { operation: 'update', id: record.id, 'fixed-by': '#753' }, 'Recorded fix; runtime verification remains pending', now + 86400000);
   const fresh = projectBoard(s.config, s.config.id, now + 86400000);
   expect(output.renderBoard(fresh)).toContain(`${record.id} Lost update | race | open | occurrences: 2 | fixes: #753\n`);
+});
+
+it('uses the acquired CLI board facts for named uncertain advice without additional GitHub requests', async () => {
+  const file = scopedConfigFile();
+  boardState.issues = [issue(1)];
+  const read = async () => {
+    writeFileSync(file.path, JSON.stringify(boardState.config));
+    const output: string[] = [];
+    await runCli(['board', '--config', file.path, '--project', 'example', '--format', 'json'], text => output.push(text));
+    return JSON.parse(output[0]);
+  };
+  await read();
+  const budget = [...boardState.calls];
+  boardState.calls = [];
+  boardState.config.sensors = { board: sensorConfigSchema.parse({ teamAdvice: { desiredProductive: 2, workerRoles: ['implementer'], routes: [
+    { condition: 'uncertain-opportunity', advice: 'check-applicability', recipients: ['coordinator'] },
+  ] } }) };
+  const advised = await read();
+  expect(boardState.calls).toEqual(budget);
+  expect(advised.tasks[0].facts.advisory.conflicts.state).toBe('unknown');
+  expect(advised.teamAdvice.advice).toMatchObject([{ kind: 'check-applicability', issues: [1], role: 'coordinator' }]);
 });

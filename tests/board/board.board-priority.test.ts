@@ -81,6 +81,7 @@ it('ignores stale priority and blocked labels before and after cleanup', () => {
   expect(board.actionable.map(task => task.issue)).toEqual([1, 2, 3]);
   ownerBoardFixture.boardState.issues = ownerBoardFixture.boardState.issues.map(issue => ({ ...issue, labels: [{ name: 'ready' }] }));
   const cleaned = ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example');
-  expect(cleaned.tasks).toEqual(board.tasks.map(task => ({ ...task, labels: ['ready'] })));
+  expect(board.tasks[0].facts.labels).toEqual(['ready', 'priority:high', 'priority:low', 'blocked']);
+  expect(cleaned.tasks).toEqual(board.tasks.map(task => ({ ...task, labels: ['ready'], facts: { ...task.facts, labels: ['ready'] } })));
   expect(cleaned.actionable.map(task => task.issue)).toEqual(board.actionable.map(task => task.issue));
 });

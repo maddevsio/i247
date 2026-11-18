@@ -74,13 +74,34 @@ it('projects exactly one status signal without adding transport reads and suppre
   const quiet = projectTaskStatus(settings, 8, now);
   const count = verbState.f.calls.length - before;
   const second = verbState.f.calls.length;
-  const sinking = projectTaskStatus(settings, 8, now + 6 * 3600000);
+  const stalled = projectTaskStatus(settings, 8, now + 6 * 3600000);
   expect(verbState.f.calls.length - second).toBe(count);
   expect(renderTask(quiet, { project: 'example', config: 'fixture' })).not.toContain('⚠ stalled');
-  expect(renderTask(sinking, { project: 'example', config: 'fixture' }).match(/⚠ stalled/g)).toHaveLength(1);
-  expect(taskStatusMarkdown(sinking).split('<details>')[0].match(/⚠ stalled/g)).toHaveLength(1);
+  expect(renderTask(stalled, { project: 'example', config: 'fixture' }).match(/⚠ stalled/g)).toHaveLength(1);
+  expect(taskStatusMarkdown(stalled).split('<details>')[0].match(/⚠ stalled/g)).toHaveLength(1);
   verbState.f.issues.get(8)!.state = 'closed';
-  expect(projectTaskStatus(settings, 8, now + 7 * 3600000).sinking).toBeNull();
+  expect(projectTaskStatus(settings, 8, now + 7 * 3600000).stalled).toBeNull();
+});
+
+it('records useful triage after two elapsed hours and renders unknown reaction without reducing total age', () => {
+  const assignmentAt = verbState.f.state().assignment!.at;
+  const assigned = Date.parse(assignmentAt);
+  verbState.f.config.tasks.stall = { afterHours: 1, ownReturns: 3, externalReturns: 3 };
+  const settings = { ...verbState.f.config.githubReadiness!, stalled: verbState.f.config.tasks.stall };
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(assigned + 2 * 3600000);
+    expect(projectTaskStatus(settings, 8).stalled).toMatchObject({ ageHours: 2, totalAgeHours: 2 });
+    run('task-triage', { action: 'keep', reason: 'Finish the remaining user outcome with candidate proof' }, data.actors.coordinator);
+    const state = verbState.f.state();
+    expect(state.assignment!.at).toBe(assignmentAt);
+    expect(state.triage).toMatchObject({ action: 'keep', counts: { ageHours: 2 } });
+    const status = projectTaskStatus(settings, 8);
+    expect(status.stalled).toMatchObject({ ageHours: 0, totalAgeHours: 2, ageBaseline: 'triage', reaction: { outcome: 'unknown', proof: null } });
+    expect(renderTask(status, { project: 'example', config: 'fixture' })).toContain('stalled_reaction: Triage keep: Finish the remaining user outcome with candidate proof; next proof: unknown; outcome: unknown');
+    vi.setSystemTime(assigned + 3 * 3600000);
+    expect(projectTaskStatus(settings, 8).stalled).toMatchObject({ ageHours: 1, totalAgeHours: 3, line: expect.stringContaining('total age 3.0h; baseline age 1.0h since triage') });
+  } finally { vi.useRealTimers(); }
 });
 
 it('records triage through renamed authority and refuses revoked capability before writes', () => {
