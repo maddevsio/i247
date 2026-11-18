@@ -6,44 +6,67 @@ import { expect, it } from 'vitest';
 import { lockHash } from '../bin/launcher-state.mjs';
 import { sourceLauncherScenario } from './fixtures/launcher/source-checkout.js';
 
-it('two concurrent launchers share one build and both execute fresh output', async () => {
+function launchCheckout(binary: string, cwd: string, env: NodeJS.ProcessEnv) {
+  const child = spawn(binary, ['--help'], { cwd, env, timeout: 15000 });
+  const result = { stdout: '', stderr: '', child, done: once(child, 'close') };
+  child.stdout.on('data', data => { result.stdout += String(data); });
+  child.stderr.on('data', data => { result.stderr += String(data); });
+  return result;
+}
+
+it.each([false, true])('concurrent launchers share one completed build (interrupted owner: %s)', async interrupted => {
   const { temp, binary, env } = sourceLauncherScenario();
-  mkdirSync(join(temp.path, '.state'));
-  writeFileSync(join(temp.path, '.state/dependencies-installed.json'), JSON.stringify(lockHash(temp.path)));
+  const state = join(temp.path, '.state');
+  const builds = join(temp.path, 'builds');
+  const release = join(temp.path, 'release');
+  mkdirSync(state);
+  writeFileSync(join(state, 'dependencies-installed.json'), JSON.stringify(lockHash(temp.path)));
+  // A stale diagnostic PID can name an unrelated process that is still alive.
+  writeFileSync(join(state, 'build.lock'), `${process.pid}\n`);
   writeFileSync(join(temp.path, 'node_modules/typescript/bin/tsc'), `
     const fs = require('node:fs');
+    const first = !fs.existsSync('builds');
     fs.appendFileSync('builds', 'build\\n');
-    process.stderr.write('compiler ready\\n');
-    while (!fs.existsSync('release')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    if (first) {
+      process.stderr.write('compiler ready\\n');
+      const deadline = Date.now() + 10000;
+      while (!fs.existsSync('release')) {
+        if (Date.now() >= deadline) throw new Error('fixture did not release compiler');
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+      }
+    }
     fs.mkdirSync('.i247-build-output');
     fs.copyFileSync('src/main.ts', '.i247-build-output/main.js');
   `);
-  const first = spawn(binary, ['--help'], { cwd: temp.path, env, timeout: 15000 });
-  const firstDone = once(first, 'close');
-  let firstOutput = '';
-  first.stdout.on('data', data => { firstOutput += String(data); });
-  const [ready] = await once(first.stderr, 'data');
-  expect(String(ready)).toContain('compiler ready');
-  const second = spawn(binary, ['--help'], { cwd: temp.path, env, timeout: 15000 });
-  let stderr = '';
-  let secondOutput = '';
-  second.stdout.on('data', data => { secondOutput += String(data); });
-  second.stderr.on('data', data => {
-    stderr += String(data);
-    if (stderr.includes('build: waiting on')) writeFileSync(join(temp.path, 'release'), '');
-  });
+  const launch = () => launchCheckout(binary, temp.path, env);
+  const first = launch();
+  const retries: ReturnType<typeof launch>[] = [];
   try {
-    const [firstResult, secondResult] = await Promise.all([firstDone, once(second, 'close')]);
-    expect(firstResult[0]).toBe(0);
-    expect(secondResult[0], stderr).toBe(0);
-    expect(firstOutput).toBe('started\n');
-    expect(secondOutput).toBe('started\n');
-    expect(stderr.match(/build: waiting on/g)).toHaveLength(1);
-    expect(stderr).not.toContain('EEXIST');
-    expect(readFileSync(join(temp.path, 'builds'), 'utf8')).toBe('build\n');
+    const [ready] = await once(first.child.stderr, 'data');
+    expect(String(ready)).toContain('compiler ready');
+    if (interrupted) {
+      const exit = once(first.child, 'exit');
+      first.child.kill('SIGKILL');
+      expect(await exit).toEqual([null, 'SIGKILL']);
+    }
+    retries.push(launch(), launch());
+    const reports = await Promise.all(retries.map(retry => once(retry.child.stderr, 'data')));
+    for (const [waiting] of reports) {
+      expect(String(waiting)).toContain(`last recorded builder PID ${first.child.pid}`);
+    }
+    expect(readFileSync(builds, 'utf8')).toBe('build\n');
+    writeFileSync(release, '');
+    if (!interrupted) retries.push(first);
+    for (const result of retries) {
+      expect((await result.done)[0], result.stderr).toBe(0);
+      expect(result.stdout).toBe('started\n');
+    }
+    expect(readFileSync(builds, 'utf8')).toBe('build\n'.repeat(interrupted ? 2 : 1));
   } finally {
-    first.kill();
-    second.kill();
+    writeFileSync(release, '');
+    first.child.kill();
+    for (const retry of retries) retry.child.kill();
+    await Promise.all([first.done, ...retries.map(retry => retry.done)]);
     temp.remove();
   }
 }, 30000);
