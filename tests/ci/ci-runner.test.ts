@@ -1,7 +1,7 @@
 import * as budgetFixtures from '../fixtures/github-budget.js';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as checkResults from '../../src/quality/check-result.js';
 import { runCiPlan } from '../../src/ci/ci-plan-runner.js';
@@ -19,7 +19,6 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.mocked(spawnSync)
 it('runs and persists phases, skips after failure, and always summarizes early or partial execution', () => {
   passingCommand();
   expect(runCiPhase('identity', env)).toBe(true);
-  expect(report().pr).toBe('');
   const dispatch = { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'feature', EXPECTED_SHA: candidateSha,
     CANDIDATE_PR: '39', CANDIDATE_SHORT_SHA: candidateSha.slice(0, 7), CANDIDATE_REF: 'feature' };
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: candidateSha } as ReturnType<typeof spawnSync>)
@@ -31,6 +30,7 @@ it('runs and persists phases, skips after failure, and always summarizes early o
   expect(runCiPhase('install', env)).toBe(true);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'real command output', stderr: 'notes' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('gates', env)).toBe(true);
+  writeSmokeReport('passed');
   expect(runCiPhase('conformance', env)).toBe(true);
   runCiPhase('smoke', env);
   runCiPhase('launcher', env);
@@ -98,16 +98,64 @@ function passingCommand() {
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: candidateSha } as ReturnType<typeof spawnSync>);
 }
 
-it('appends health output through the same safe fence renderer without interpreting tool text', () => {
+function writeSmokeReport(status: string) {
+  writeFileSync(join(temporary.path, 'tests.json'), JSON.stringify({ testResults: [
+    { name: resolve('tests/main.black-box-smoke.test.ts'), assertionResults: [{ status }] },
+  ] }));
+}
+
+it('appends current healthgate output without rerunning it or interpreting tool text', () => {
+  passingCommand();
+  const current = { ...env, GITHUB_RUN_ID: 'health-report' };
+  runCiPhase('identity', current);
   const output = '- Expected\n+ Received\n  <source> | & `name`\n```\n`````\n  aligned ^\n';
-  writeFileSync(join(temporary.path, 'health.log'), output);
+  vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: output } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('healthgate', current)).toBe(true);
+  expect(vi.mocked(spawnSync).mock.lastCall?.[2]).toMatchObject({ env: { I247_HEALTH_DIRECTORY: join(temporary.path, 'i247-health-health-report-1') } });
   writeFileSync(env.GITHUB_STEP_SUMMARY, 'Existing summary\n');
-  expect(runCiPhase('health-summary', env)).toBe(true);
+  vi.mocked(spawnSync).mockClear();
+  expect(runCiPhase('health-summary', current)).toBe(true);
   const summary = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
   expect(summary).toBe(['Existing summary\n', '## Source health and complexity (report only)', '',
     'Health and the dead-code gate share the repository scope and .jscpd.json; the detailed complexity ranking scans src. See docs/code-quality.md.', '',
     '<details><summary>jscpd report</summary>', '', '``````', output, '``````', '</details>', ''].join('\n'));
   expect(spawnSync).not.toHaveBeenCalled();
+});
+
+it('uses a report-only fallback after early failure with a current successful install', () => {
+  passingCommand();
+  const current = { ...env, GITHUB_RUN_ID: 'health-report', GITHUB_RUN_ATTEMPT: '2' };
+  writeFileSync(env.GITHUB_STEP_SUMMARY, '');
+  expect(runCiPhase('health-summary', current)).toBe(true);
+  expect(spawnSync).not.toHaveBeenCalled();
+  expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toBe('');
+  runCiPhase('identity', current);
+  runCiPhase('install', current);
+  vi.mocked(spawnSync).mockReturnValue({ status: 1, stderr: 'Early failure' } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('lint', current)).toBe(false);
+  vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'Attempt 2 health report' } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('health-summary', current)).toBe(true);
+  expect(spawnSync).toHaveBeenLastCalledWith('npm', ['run', 'health'], expect.anything());
+  expect(vi.mocked(spawnSync).mock.lastCall?.[2]).toMatchObject({ env: { I247_HEALTH_DIRECTORY: join(temporary.path, 'i247-health-health-report-2') } });
+  const summary = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
+  expect(summary).toContain('Attempt 2 health report');
+  expect(summary).not.toContain('+ Received');
+  expect(report().stages.some((stage: { name: string }) => stage.name === 'healthgate')).toBe(false);
+});
+
+it('retains the failed healthgate and avoids rescanning an attempted gate with no captured output', () => {
+  passingCommand();
+  const current = { ...env, GITHUB_RUN_ID: 'health-gate-failure' };
+  runCiPhase('identity', current);
+  runCiPhase('install', current);
+  vi.mocked(spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof spawnSync>);
+  expect(runCiPhase('healthgate', current)).toBe(false);
+  vi.mocked(spawnSync).mockClear();
+  writeFileSync(env.GITHUB_STEP_SUMMARY, '');
+  expect(runCiPhase('health-summary', current)).toBe(true);
+  expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toBe('');
+  expect(spawnSync).not.toHaveBeenCalled();
+  expect(report().stages.at(-1)).toMatchObject({ name: 'healthgate', status: 'failed' });
 });
 
 it('runs final conformance on the merge candidate and records its tested SHA', () => {
@@ -153,21 +201,43 @@ it('plans selective documentation runs with visible skips and preserves exact re
   }
   runCiPhase('install', plannedEnv);
   runCiPhase('gates', plannedEnv);
+  vi.mocked(spawnSync).mockClear();
+  expect(runCiPhase('health-summary', plannedEnv)).toBe(true);
+  expect(spawnSync).not.toHaveBeenCalled();
   runCiPhase('summary', plannedEnv);
   expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('skipped: documentation');
   expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toMatch(/\| conformance \|[^\n]*skipped: documentation/);
 });
 
-it('plans full on main and executes the built-verb smoke', () => {
+it('plans full on main and reuses built smoke evidence from the full suite', () => {
   passingCommand();
   runCiPhase('identity', env);
   expect(runCiPlan(env)).toBe(true);
   expect(report().expected_stages.filter((name: string) => name === 'conformance')).toEqual(['conformance']);
   expect(report().stages.at(-1)).toMatchObject({ name: 'plan', diagnostic: 'push to main' });
+  expect(runCiPhase('tests', env)).toBe(true);
+  writeSmokeReport('passed');
+  vi.mocked(spawnSync).mockClear();
   expect(runCiPhase('smoke', env)).toBe(true);
-  expect(spawnSync).toHaveBeenLastCalledWith('npm', ['exec', '--', 'vitest', 'run', 'tests/main.black-box-smoke.test.ts', '--coverage=false'], expect.anything());
+  expect(report().stages.at(-1)).toMatchObject({ name: 'smoke', status: 'passed', diagnostic: 'Executed in the full test suite' });
+  expect(spawnSync).not.toHaveBeenCalled();
   expect(runCiPhase('launcher', env)).toBe(true);
   expect(spawnSync).toHaveBeenLastCalledWith(process.execPath, ['tests/fixtures/launcher/package-smoke.mjs'], expect.anything());
+});
+
+it('refuses built smoke evidence without current passing assertions', () => {
+  passingCommand();
+  const current = { ...env, GITHUB_RUN_ATTEMPT: '2' };
+  expect(runCiPhase('smoke', current)).toBe(false);
+  runCiPhase('identity', current);
+  runCiPhase('tests', current);
+  for (const report of ['invalid', JSON.stringify({ testResults: [] })]) {
+    writeFileSync(join(temporary.path, 'tests.json'), report);
+    expect(runCiPhase('smoke', current)).toBe(false);
+  }
+  writeSmokeReport('skipped');
+  expect(runCiPhase('smoke', current)).toBe(false);
+  expect(report().stages.at(-1)).toMatchObject({ name: 'smoke', status: 'failed' });
 });
 
 it('refuses planning against a stale or malformed identity report', () => {
@@ -189,6 +259,7 @@ it.each(['src/cli/cli.ts', 'i247.yaml', 'tests/fixtures/conformance/scenarios/ob
   expect(report().expected_stages.filter((name: string) => name === 'conformance')).toEqual(['conformance']);
   runCiPhase('install', dispatch);
   runCiPhase('gates', dispatch);
+  writeSmokeReport('passed');
   runCiPhase('smoke', dispatch);
   expect(checkResults.checkBrief(report()).status).toBe('unknown');
   // A passing unit suite and dist smoke do not establish a passing full matrix.

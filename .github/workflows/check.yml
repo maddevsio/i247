@@ -235,10 +235,10 @@ jobs:
       - name: Build CLI
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=build
-      - name: Smoke test built CLI
+      - name: Verify built CLI smoke in full test results
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=smoke
-      - name: Launcher package and timing smoke
+      - name: Launcher and offline package smoke
         if: steps.delivered.outputs.shortpass != 'true' && (success() && steps.plan.outputs.selective != 'true')
         env:
           NPM_CONFIG_CACHE: ${{ steps.local.outputs.root }}
@@ -270,11 +270,7 @@ jobs:
       - name: Report source health and complexity
         if: steps.delivered.outputs.shortpass != 'true' && (always() && steps.install.outcome == 'success' && steps.plan.outputs.selective != 'true')
         continue-on-error: true
-        shell: bash
-        run: |
-          set -euo pipefail
-          make health 2>&1 | tee "$RUNNER_TEMP/health.log"
-          make ci-check PHASE=health-summary
+        run: make ci-check PHASE=health-summary
       - name: Retain structured result
         timeout-minutes: 5
         if: steps.delivered.outputs.shortpass != 'true' && (always())
@@ -295,9 +291,7 @@ jobs:
             ${{ runner.temp }}/check.log
             ${{ runner.temp }}/test-progress.json
             dist/npm-cache-scenarios.json
-            ${{ runner.temp }}/health.log
-            dist/code-quality/health/
-            dist/code-quality/complexity/
+            ${{ runner.temp }}/i247-health-${{ github.run_id }}-${{ github.run_attempt }}/
           if-no-files-found: ignore
           retention-days: 7
       - name: Clean launcher package and report free disk
