@@ -131,3 +131,33 @@ it.each(['t3', 'i247'] as const)('keeps a rescheduled %s one-shot unconfirmed wi
     schedules: [{ expected: 'completed', status: 'completed', observations: [previous] }] });
   expect(s.core).toEqual(before);
 });
+
+it('keeps both incident PIDs retired beyond the freshness window while checking an observed replacement', () => {
+  const s = scenario('i247');
+  const before = structuredClone(s.core);
+  s.declaration.enabled = false;
+  const retired = [
+    { ...s.observation, schedulerId: '3955231', observedAt: '2026-11-17T22:25:48.458Z', enabled: false, nextRunAt: null },
+    { ...s.observation, schedulerId: '4010851', observedAt: '2026-11-17T23:25:12.265Z', enabled: false, nextRunAt: null },
+  ];
+  const advanced = Date.parse('2026-11-18T00:25:12.265Z');
+  for (const clock of [Date.parse(retired[1].observedAt) + 1000, advanced]) {
+    expect(scheduleHealth(s.project(retired), clock)).toMatchObject({ healthy: true, actNow: false, unknown: 0,
+      schedules: [{ status: 'disabled', observations: retired }] });
+  }
+  s.declaration.enabled = true;
+  const replacement = { ...s.observation, schedulerId: '4020000', observedAt: new Date(advanced).toISOString(),
+    nextRunAt: new Date(advanced + 60000).toISOString() };
+  expect(scheduleHealth(s.project([...retired, replacement]), advanced)).toMatchObject({ healthy: true,
+    schedules: [{ status: 'active', observations: [...retired, replacement] }] });
+  for (const unresolved of [
+    { ...retired[0], availability: 'unavailable' as const },
+    { ...retired[0], observedAt: 'invalid clock' },
+    { ...retired[0], observedAt: new Date(advanced + 1).toISOString() },
+    { ...retired[0], enabled: true },
+  ]) {
+    expect(scheduleHealth(s.project([unresolved, retired[1], replacement]), advanced)).toMatchObject({ healthy: false,
+      schedules: [{ status: 'unknown' }] });
+  }
+  expect(s.core).toEqual(before);
+});

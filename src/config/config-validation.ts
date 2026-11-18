@@ -72,6 +72,7 @@ export function validateConfigReferences(config: FactoryConfig, baseDirectory: s
     config.capacitySource.cacheFile = resolve(baseDirectory, config.capacitySource.cacheFile);
   }
   validateRoles(config);
+  validateSensorAdviceReferences(config);
   if (config.scheduling) resolveScheduleDeclarations(config, config.scheduling.schedules);
 }
 
@@ -100,6 +101,18 @@ function validateDecisions(config: FactoryConfig, project: Project, prefix: stri
     if (seen.has(policy.criterion)) configProblem(`${path}.criterion`, 'Decision criteria must be unique', 'A distinct outcome per decision', outcomes.find(row => row.id !== policy.criterion)?.id ?? 'TASK-REVIEW');
     seen.add(policy.criterion);
     if (!outcomes.some(row => row.id === policy.criterion)) configProblem(`${path}.criterion`, 'Decision criterion must name a configured review or decision outcome', 'A configured review or decision outcome ID', outcomes[0]?.id ?? 'TASK-REVIEW');
+  }
+}
+
+function validateSensorAdviceReferences(config: FactoryConfig) {
+  const settings = config.sensors?.board?.teamAdvice;
+  if (!settings) return;
+  const references = settings.workerRoles.map((role, index) => ({ role, path: `workerRoles[${index}]` }));
+  settings.routes.forEach((route, index) => route.recipients.forEach((role, recipient) =>
+    references.push({ role, path: `routes[${index}].recipients[${recipient}]` })));
+  for (const { role, path } of references) {
+    reference(config.roles, role, 'team-advice role', `sensors.board.teamAdvice.${path}`);
+    reference(config.topology.actors, role, 'team-advice role', `sensors.board.teamAdvice.${path}`);
   }
 }
 

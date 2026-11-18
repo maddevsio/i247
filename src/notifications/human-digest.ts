@@ -32,8 +32,8 @@ export function humanDigest(message: DigestMessage, language: string, timezone?:
     : sensor.id === 'board' && sensor.status === 'observed'
       ? [section(boardHumanBrief(sensor.data as Parameters<typeof boardHumanBrief>[0], language))]
       : sensor.id === 'host-load' && sensor.status === 'observed'
-        ? [section(hostDigest(sensor.data as Parameters<typeof hostDigest>[0], language, timezone))]
-    : [escapeHtml(renderSense({ ...report, sensors: [sensor] }).trim().replace(/ · act-now=(?:no|yes|unknown)$/, '').replaceAll(' · ', '; '))]);
+        ? sensor.actNow === true ? [section(hostDigest(sensor.actNow, language))] : []
+    : [escapeHtml(renderSense({ ...report, sensors: [sensor] }, true).trim().replace(/ · act-now=(?:no|yes|unknown)$/, '').replaceAll(' · ', '; '))]).filter(Boolean);
   if (teamAdvice) sections.push(escapeHtml(teamAdviceBrief(teamAdvice).trimEnd()));
   if (report.sensors.some(sensor => sensor.actNow) || teamAdvice?.advice.length) sections.push(`⚠️ ${words.action}`);
   return `<b>${escapeHtml(`${words.title} · ${report.project}`)}</b>\n${sections.join('\n\n')}`;

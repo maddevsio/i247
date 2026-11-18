@@ -24,10 +24,9 @@ it('runs immediately and on the default tick, retaining exclusion until SIGINT w
     expect(report).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(report).toHaveBeenCalledTimes(2);
-    expect(sense.mock.calls.map(([, , sensor, role]) => [sensor, role])).toEqual([
-      ['load', undefined], [undefined, 'supervisor'], [undefined, 'coordinator'],
-      ['load', undefined], [undefined, 'supervisor'], [undefined, 'coordinator'],
-    ]);
+    expect(sense).toHaveBeenCalledTimes(6);
+    expect(sense.mock.calls.filter(call => call[4] && 'shared' in call[4])).toHaveLength(2);
+    expect(sense.mock.calls.filter(call => call[4] && 'report' in call[4])).toHaveLength(4);
   } finally { process.emit('SIGINT'); await running; directory.remove(); }
   expect(process.listenerCount('SIGINT')).toBe(before);
   expect(vi.getTimerCount()).toBe(0);

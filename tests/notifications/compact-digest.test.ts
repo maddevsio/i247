@@ -5,19 +5,20 @@ import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import { evaluateTeamAdvice } from '../../src/sensors/team-advice.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
-it('separates providers, GitHub budgets and other sensors without emoji or joined lines', () => {
+it('summarizes availability and budget actions without raw counters or resets', () => {
   const report = digestFixture().digest!;
   const capacity = report.sensors[0];
   const data = capacity.data as CapacitySnapshot;
   data.products.push({ ...data.products[0], product: 'claude' });
   report.sensors.push({ ...capacity, actNow: false, id: 'flow', data: { waitingMinutes: 4, greenWaiting: 2, greenPrs: [1, 2], decidedWaiting: 0, decidedPrs: [], deliveringPrs: [], idleRunners: 1, runners: 1, readyWaiting: 0, freeSlots: 1 } });
-  expect(compactDigest(report)).toContain('capacity:\ncodex available 5h 45% left open reset 2026-11-20T15:45Z\nclaude available');
-  expect(compactDigest(report)).toContain('\n\nGitHub REST 4000/5000; GitHub GraphQL 10/5000\nact-now=no\n\nflow: ');
+  expect(compactDigest(report)).toContain('Capacity\ncodex: available\nclaude: available');
+  expect(compactDigest(report)).toContain('GitHub: limit requests until the budget recovers.\n\nflow: ');
+  expect(compactDigest(report)).not.toMatch(/4000|5000|45%|reset/);
   expect(compactDigest(report)).not.toContain(' · ');
   capacity.actNow = true;
-  expect(compactDigest(report)).toContain('act-now=yes');
+  expect(compactDigest(report)).toContain('Capacity: configured threshold crossed; inspect status.');
   capacity.actNow = null;
-  expect(compactDigest(report)).toContain('act-now=unknown');
+  expect(compactDigest(report)).not.toContain('act-now=unknown');
 });
 
 it('keeps unavailable sensors and host-load summaries in their own named sections', () => {
@@ -27,7 +28,21 @@ it('keeps unavailable sensors and host-load summaries in their own named section
   report.sensors[0].id = 'host-load';
   report.sensors[0].status = 'observed';
   report.sensors[0].data = { load5: 2, cpus: 4 };
-  expect(compactDigest(report)).toBe('host load 2.0 (5m) / 4 CPU; CPU: unknown\n');
+  expect(compactDigest(report)).toBe('\n');
+  report.sensors[0].actNow = true;
+  expect(compactDigest(report)).toContain('Host: configured threshold crossed; inspect status before intervention.');
+});
+
+it('keeps absent thread facts quiet and reports a configured crossing without inventing queue state', () => {
+  const report = digestFixture().digest!;
+  const sensor = report.sensors[0];
+  sensor.id = 'thread-observation'; sensor.data = null; sensor.actNow = null;
+  const before = structuredClone(report);
+  expect(compactDigest(report)).toBe('\n');
+  expect(report).toEqual(before);
+  sensor.actNow = true;
+  expect(compactDigest(report)).toBe('Thread attention: configured thread threshold crossed. Queue/approval state is unverified; inspect status before intervention.\n');
+  expect(sensor.data).toBeNull();
 });
 
 it('renders the shared evaluation once after all sensor sections without replacing unknown facts', () => {

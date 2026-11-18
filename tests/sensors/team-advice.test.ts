@@ -13,6 +13,8 @@ import { sensorConfigSchema, teamAdviceSettings } from '../../src/config/sensor-
 import { augmentSenseReport, sense } from '../../src/sensors/sense.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 import { renderBoard } from '../../src/board/render-board.js';
+import { parseConfig } from '../../src/config/config.js';
+import { validateConfigReferences } from '../../src/config/config-validation.js';
 
 type Input = Parameters<typeof evaluateTeamAdvice>[0];
 const at = new Date(throttleNow).toISOString();
@@ -20,8 +22,7 @@ const at = new Date(throttleNow).toISOString();
 function setup(numbers = [1]): Input {
   const config = boardState.config;
   delete config.tasks.maxActive;
-  config.profiles['controlled-codex'] = { provider: 'codex', model: 'gpt-6.1-sol' };
-  config.roles.builder = { ...config.roles.implementer, candidates: ['controlled-codex'] };
+  config.roles.builder = { ...config.roles.implementer, candidates: ['default'] };
   config.capacity.throttle = throttlePolicy();
   boardState.issues = numbers.map(number => issue(number));
   return { config, now: throttleNow, board: projectBoard(config, config.id, throttleNow), capacity: throttleSnapshot(80),
@@ -40,7 +41,7 @@ function worker(input: Input, number: number, progress: string | null = null) {
   state.execution = { assignmentId: state.assignment!.id, workCycle: 1, startedAt: at, progressedAt: at, progress,
     input: 'Task', output: 'Result', resources: [`file-${number}`], checkpointDue: null, wait: null, next: 'Implement' };
   const source = issue(number, state);
-  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, number), taskFromIssue(source),
+  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, number), taskFromIssue({ ...source, state: 'open' }),
     { complete: true, items: [] }, input.now, () => null);
   boardState.issues.push(source);
   input.board = projectBoard(input.config, input.config.id, input.now);
@@ -140,7 +141,7 @@ it('routes blocked-queue planning to configured roles and disables routes explic
 
 it('does not upgrade actual unassigned resource-unknown projections to action advice', () => {
   const input = setup();
-  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, 1), taskFromIssue(issue(1)),
+  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, 1), taskFromIssue({ ...issue(1), state: 'open' }),
     { complete: true, items: [] }, input.now, () => null);
   input.facts = [facts];
   expect(facts.advisory.conflicts.state).toBe('unknown');
@@ -151,7 +152,7 @@ it('does not upgrade actual unassigned resource-unknown projections to action ad
 
 it('requires every positive observation before offering one named action or concrete deferral', () => {
   const input = setup([1, 2]);
-  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, 1), taskFromIssue(issue(1)),
+  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, 1), taskFromIssue({ ...issue(1), state: 'open' }),
     { complete: true, items: [] }, input.now, () => null);
   // Controlled known-resource observation at the owning projection boundary; the current bulk adapter leaves it unknown.
   facts.advisory.conflicts = { state: 'no', reason: 'resources_disjoint', references: [], next: 'Clear', matches: [] };
@@ -220,13 +221,19 @@ it('validates condition/advice pairs and configured role references before acqui
   const invalid = { ...input.settings, routes: [{ condition: 'planning-need', advice: 'action-or-reason', recipients: ['planner'] }] };
   expect(sensorConfigSchema.safeParse({ teamAdvice: invalid }).success).toBe(false);
   expect(sensorConfigSchema.safeParse({ teamAdvice: { ...input.settings, desiredProductive: -1 } }).success).toBe(false);
+  input.config.sensors!.board.teamAdvice!.routes[0].enabled = false;
   input.config.sensors!.board.teamAdvice!.routes[0].recipients = ['unbound-role'];
   const calls = [...boardState.calls];
   await expect(sense(input.config, input.config.id, 'board')).rejects.toThrow('Unknown team-advice role');
+  expect(() => parseConfig(input.config)).toThrow('Unknown team-advice role');
   expect(boardState.calls).toEqual(calls);
   configure(input);
-  input.config.topology.actors = Object.fromEntries(Object.entries(input.config.topology.actors).filter(([role]) => role !== 'builder'));
+  const actors = { ...input.config.topology.actors };
+  delete actors.builder;
+  input.config.topology.actors = actors;
   expect(() => teamAdviceSettings(input.config)).toThrow('Unknown team-advice role');
+  expect(() => validateConfigReferences(input.config, input.config.root)).toThrow('Unknown team-advice role');
+  configure(input);
   input.config.sensors!.board.enabled = false;
   expect(teamAdviceSettings(input.config)).toBeUndefined();
 });

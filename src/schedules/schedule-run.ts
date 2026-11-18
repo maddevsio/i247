@@ -62,10 +62,12 @@ function scheduledAdvice(config: FactoryConfig, report: Report, cycle: Cycle, pr
   return { report: { ...report, teamAdvice: result.evaluation }, memory: result.memory, freshAdvice: result.freshAdvice };
 }
 
-function digestIntent(report: Report, previous: ScheduleState[string] | undefined, condition: string, comparison: string, freshAdvice: boolean) {
+function digestIntent(report: Report, previous: ScheduleState[string] | undefined, condition: string, comparison: ReturnType<typeof scheduleComparison>, freshAdvice: boolean) {
   const advice = Boolean(report.teamAdvice?.advice.length);
-  const active = report.sensors.some(sensor => sensor.actNow) || advice;
-  const changed = condition === 'threshold' ? active && !previous?.active : comparison !== previous?.data;
+  const active = report.sensors.some(sensor => sensor.actNow) || advice || Boolean(comparison.stalled);
+  const changed = condition === 'threshold'
+    ? active && (!previous?.active || Boolean(comparison.stalled && comparison.stalled !== previous.stalled))
+    : comparison.data !== previous?.data;
   return { active, send: Boolean((report.sensors.length || advice) && (previous?.failed || freshAdvice || changed)) };
 }
 
@@ -105,7 +107,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   if (!dryRun) retainThreadObservations(config, report);
   const data = compactDigest(report);
   const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs);
-  const { active, send } = digestIntent(report, previous, settings.contents.condition, comparison.data, scheduled.freshAdvice);
+  const { active, send } = digestIntent(report, previous, settings.contents.condition, comparison, scheduled.freshAdvice);
   // Dry-run intents live only in this disposable pass, so declarations still share dedupe without persistence.
   state[key] = { at: now, ...comparison, active, failed: send, teamAdvice: scheduled.memory };
   if (!dryRun) store.save(state);
