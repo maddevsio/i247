@@ -9,7 +9,7 @@ import { humanDigest } from '../../src/notifications/human-digest.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
-import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { mockSharedSensorWorker, scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { boardSensor, boardBrief, boardHumanBrief } from '../../src/sensors/board-summary.js';
@@ -86,6 +86,7 @@ it('composes stalled advice independently of team advice from one acquisition an
 });
 
 it('delivers stalled thresholds through renamed audiences with team advice off and suppresses ticking ages', async () => {
+  mockSharedSensorWorker();
   const fixture = scheduleFixture('threshold');
   const config = boardState.config;
   config.root = fixture.config.root;

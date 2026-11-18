@@ -1,10 +1,13 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
+import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { sense } from '../../src/sensors/sense.js';
 import * as processes from '../../src/sensors/sensor-process.js';
 import { configuration } from '../fixtures/config-fixture.js';
+import { workerSubject } from '../fixtures/notifications/worker-fixture.js';
+import { throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 vi.mock('node:child_process', { spy: true });
 
@@ -60,4 +63,41 @@ it('preserves validation refusals and unexpected errors for selected reads', asy
     await expect(sense(config, config.id, 'reading', undefined, { shared: true })).rejects.toBe(error);
     expect(source).toHaveBeenCalledTimes(2);
   }
+});
+
+it('bounds one shared built-in process while the inline reader preserves raw shared facts', async () => {
+  const config = configuration();
+  config.sensors = {
+    board: sensorConfigSchema.parse({ timeoutMs: 75 }),
+    capacity: sensorConfigSchema.parse({}),
+    'thread-observation': sensorConfigSchema.parse({}),
+  };
+  const input = vi.fn();
+  const child = vi.mocked(execFile).mockImplementationOnce((...args: unknown[]) => {
+    expect(args[2]).toMatchObject({ timeout: 75 });
+    const reply = args[3] as (error: Error, out: string, diagnostics: string) => void;
+    reply(Object.assign(new Error('hidden source output'), { killed: true }), '', '');
+    return { stdin: { end: input } } as never;
+  });
+  const board = vi.spyOn(builtinSensors.board, 'read');
+  const rawThreads = { status: 'partial', subjects: [workerSubject('implementer', 'worker-thread')] };
+  const rawCapacity = throttleSnapshot(0);
+  const threads = vi.spyOn(builtinSensors['thread-observation'], 'read').mockReturnValue(rawThreads as never);
+  const capacity = vi.spyOn(builtinSensors.capacity, 'read').mockResolvedValue(rawCapacity);
+  try {
+    const slow = await sense(config, config.id, 'board', undefined, { shared: true });
+    expect(slow.sensors[0]).toMatchObject({ data: null, actNow: null, status: 'pending/slow',
+      reason: 'Observation exceeded its 75 ms deadline' });
+    expect(JSON.parse(input.mock.calls[0][0])).toMatchObject({ sensor: 'board', rawShared: true });
+    expect(board).not.toHaveBeenCalled();
+
+    const inline = { shared: true, inline: true } as const;
+    const workerReport = await sense(config, config.id, 'thread-observation', undefined, inline);
+    expect(workerReport.sensors[0].data).toEqual(rawThreads);
+    const capacityReport = await sense(config, config.id, 'capacity', undefined, inline);
+    expect(capacityReport.sensors[0].data).toEqual(rawCapacity);
+    expect(capacity).toHaveBeenCalledOnce();
+    expect(threads).toHaveBeenCalledOnce();
+    expect(child).toHaveBeenCalledOnce();
+  } finally { child.mockRestore(); board.mockRestore(); threads.mockRestore(); capacity.mockRestore(); }
 });

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { mockSharedSensorWorker } from '../fixtures/schedule-fixture.js';
 import { throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
@@ -14,6 +15,7 @@ import { registerBinding, sessionBindingKey } from '../../src/config/state/bindi
 import { execFileSync } from 'node:child_process';
 
 function setup() {
+  mockSharedSensorWorker();
   const directory = temporaryDirectory('scheduled-team-advice-');
   const config = boardState.config;
   config.root = directory.path + '/project';

@@ -17,7 +17,7 @@ import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 const commandOutput = z.record(z.string(), z.json());
 type AdviceSnapshots = Omit<Parameters<typeof evaluateTeamAdvice>[0], 'config' | 'settings'>;
 type AdviceResult = ReturnType<typeof evaluateTeamAdvice>;
-type Acquisition = { shared: true; bounded?: never } | { bounded: true; shared?: never };
+type Acquisition = { shared: true; inline?: true; bounded?: never } | { bounded: true; shared?: never; inline?: never };
 
 /** Compose once from the caller's acquired cycle; absent snapshots never trigger retrieval. */
 export function augmentSenseReport<T extends object>(config: FactoryConfig, report: T, snapshots?: AdviceSnapshots, role?: string): T & { teamAdvice?: AdviceResult } {
@@ -69,6 +69,7 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
   const selected = Object.entries(registry).filter(([id, settings]) => (!sensor || sensor === id) && settings.enabled && (id !== 'thread-observation' || !role || observationAudience(config, settings.audience).includes(role)) && (!role || !settings.audience.length || settings.audience.includes(role)));
   const shared = acquisition?.shared;
   const isolated = !sensor || acquisition?.bounded;
+  const usesWorker = (settings: SensorConfig) => isolated || shared && !acquisition?.inline && !settings.command;
   const sensors = await Promise.all(selected.map(async ([id, settings]) => {
     const builtin = Object.hasOwn(builtinSensors, id) ? builtinSensors[id as keyof typeof builtinSensors] : undefined;
     if (!settings.command && !builtin) throw new VerbRefusal(`Sensor ${id} requires a command`);
@@ -76,7 +77,7 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
     const timeout = settings.timeoutMs ?? defaultSensorTimeoutMs;
     let data;
     try {
-      data = schema.parse(isolated ? await sensorProcess(config, project, id)
+      data = schema.parse(usesWorker(settings) ? await sensorProcess(config, project, id, shared)
         : settings.command ? commandData(settings.command, config.root, timeout) : await builtin!.read(config, project));
     } catch (error) {
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, actNow: null, thresholds: [],

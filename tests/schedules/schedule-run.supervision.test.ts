@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
 import { bodyTime } from '../fixtures/github-fixture.js';
-import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { mockSharedSensorWorker, scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { boardSensor } from '../../src/sensors/board-summary.js';
@@ -12,6 +12,7 @@ import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 
 it('prepares only admitted due acquisitions once and delivers existing stalled/quota/host facts to SUP before owner without changing quiet memory', async () => {
   const { config, directory } = scheduleFixture('changed');
+  mockSharedSensorWorker();
   const factory = readTrackedConfig('i247.yaml'), now = Date.parse(bodyTime) + 3 * 3600000;
   vi.useFakeTimers().setSystemTime(now);
   config.sensors = factory.sensors; config.scheduling = factory.scheduling;

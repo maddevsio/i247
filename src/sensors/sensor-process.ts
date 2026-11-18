@@ -11,7 +11,7 @@ export class SensorAcquisitionFailure extends Error {
 }
 
 /** A process boundary lets the deadline interrupt synchronous GitHub and command readers too. */
-export function sensorProcess(config: FactoryConfig, project: string, sensor: string): Promise<unknown> {
+export function sensorProcess(config: FactoryConfig, project: string, sensor: string, rawShared?: true): Promise<unknown> {
   const module = new URL('./sense.js', import.meta.url);
   const accounting = new URL('../github/github-accounting.js', import.meta.url);
   const refusal = new URL('../model/verb-refusal.js', import.meta.url);
@@ -20,10 +20,10 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
     import { sense } from ${JSON.stringify(module.href)};
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
-    const { config, project, sensor } = JSON.parse(input);
+    const { config, project, sensor, rawShared } = JSON.parse(input);
     await withGithubCommand(async () => {
       try {
-        const { data, status, reason } = (await sense(config, project, sensor)).sensors[0];
+        const { data, status, reason } = (await sense(config, project, sensor, undefined, rawShared ? { shared: true, inline: true } : undefined)).sensors[0];
         console.log(JSON.stringify(status === 'observed' ? { data } : { failure: { status, reason } }));
       } catch (error) {
         console.log(JSON.stringify({ error: error instanceof VerbRefusal ? 'refused' : 'evaluation' }));
@@ -45,6 +45,6 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
         else resolve(output.data);
       } catch (error) { reject(error); }
     });
-    child.stdin!.end(JSON.stringify({ config, project, sensor }));
+    child.stdin!.end(JSON.stringify({ config, project, sensor, rawShared }));
   });
 }

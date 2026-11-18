@@ -10,12 +10,13 @@ import os from 'node:os';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import * as admission from '../../src/cli/cli-admission.js';
-import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { mockSharedSensorWorker, scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 
 afterEach(vi.restoreAllMocks);
 
 it('keeps detailed opted-in task-assign facts and scheduled host threshold observations', async () => {
+  mockSharedSensorWorker();
   const { config, directory } = scheduleFixture();
   vi.spyOn(fs, 'statfsSync').mockReturnValue({ bsize: 4096, blocks: 100, bavail: 20, bfree: 30, files: 1, ffree: 1, type: 1 });
   vi.spyOn(Date.prototype, 'toISOString').mockReturnValue('2026-11-16T20:00:00.000Z');
