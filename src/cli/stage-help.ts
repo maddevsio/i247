@@ -16,7 +16,7 @@ export function stageCommands(config: FactoryConfig, role: string, model: Workfl
   const delivery = deliveryStages(model);
   const add = (names: string[], why: string) => names.forEach(name => commands.set(`i247 ${name}`, why));
   if (stage.terminal) add(['task-status', 'task-cleanup'], stage.output);
-  else if (delivery.length === 1 && stage.id === delivery[0].id && stage.criteria.length === 0) add(['pr-status', 'deliver'], stage.output);
+  else if (delivery.length === 1 && stageId === delivery[0].id && stage.criteria.length === 0) add(['pr-status', 'deliver'], stage.output);
   else {
     for (const row of stage.criteria) {
       const names = row.source === 'result' ? ['task-start', 'task-impl'] : row.source === 'ci' ? ['pr-status', 'ci-status'] : ['pr-status', 'decide'];

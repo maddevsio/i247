@@ -107,7 +107,6 @@
           "parent": "coordinator"
         }
       },
-      "coordinator": "coordinator",
       "entrypoint": "supervisor"
     },
     "capacitySource": {

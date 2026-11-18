@@ -33,7 +33,6 @@
             "placement": "standalone"
           }
         },
-        "coordinator": "coordinator",
         "entrypoint": "coordinator"
       },
       "state": {

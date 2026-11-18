@@ -24,7 +24,7 @@ it('resolves decision and coordinator steps from fixture ownership instead of ro
   const inspector = preflightExpectations(config, 'inspector', 'compact', 'fixture.yaml');
   expect(checkPreflight('never ask the user; notify human owner', inspector).wrongContact).toEqual(['notify human owner']);
   const lead = preflightExpectations(config, 'lead', 'compact', 'fixture.yaml');
-  expect(checkPreflight('ask owner; contact operator', lead).wrongContact).toEqual([]);
+  expect(checkPreflight('ask owner; contact operator', lead).wrongContact).toEqual(['contact operator']);
 });
 
 it('requires declared reading and handles installed CLI paths and duplicate findings', () => {
@@ -41,7 +41,7 @@ it('requires declared reading and handles installed CLI paths and duplicate find
 it('uses configured decision purposes and supports projects without a workflow', () => {
   const live = readTrackedConfig('i247.yaml');
   expect(preflightExpectations(live, 'reviewer', 'i247', 'i247.yaml').expected).toContain('review');
-  expect(preflightExpectations(live, 'coordinator', 'i247', 'i247.yaml').contact).toBe('supervisor');
+  expect(preflightExpectations(live, 'coordinator', 'i247', 'i247.yaml').contact).toBe('configured supervision route');
   const project = live;
   project.workflow!.stages.review.owner = { decision: 'acceptance' };
   project.githubReadiness!.decisions!.acceptance = { ...project.githubReadiness!.decisions!.review, roles: ['acceptor'] };

@@ -1,3 +1,4 @@
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { expect, it } from 'vitest';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
@@ -14,6 +15,7 @@ import { writeFileSync } from 'node:fs';
 
 it('advertises read commands and only permitted role verbs in both briefing formats', () => {
   const config = configuration();
+  config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
   for (const role of ['coordinator', 'implementer', 'reviewer', 'acceptor']) {
     const source = startupContext(config, role, 'example');
     const context = JSON.parse(source);
