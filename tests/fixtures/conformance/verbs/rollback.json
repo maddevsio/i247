@@ -1,0 +1,27 @@
+{
+  "group": "creation-runtime",
+  "publication": false,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "command": {
+        "type": "string"
+      },
+      "runtime": {
+        "type": "string"
+      },
+      "status": {
+        "const": "verified"
+      },
+      "restartRequired": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "command",
+      "runtime",
+      "status",
+      "restartRequired"
+    ]
+  }
+}

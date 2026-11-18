@@ -28,7 +28,11 @@ export function prepare(root, config = join(root, 'i247.yaml')) {
 if (realpathSync(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
   const root = dirname(dirname(fileURLToPath(import.meta.url)));
   if (process.argv.includes('--version')) {
-    process.stdout.write(`${run(root, 'git', ['rev-parse', 'HEAD']).trim()}\n`);
+    const sha = existsSync(join(root, '.git'))
+      ? run(root, 'git', ['rev-parse', 'HEAD']).trim()
+      : savedStamp(join(root, 'dist/release.json'))?.sha;
+    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Package requires a full source SHA in dist/release.json');
+    process.stdout.write(`${sha}\n`);
     process.exit(0);
   }
   process.env.I247_INVOKED_LAUNCHER = resolve(process.argv[1]);

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -12,31 +13,27 @@ function execute(command, args, cwd = root) {
   return result.stdout;
 }
 try {
-  execute(resolve('bin/i247'), ['--help']);
-  const packed = JSON.parse(execute('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', temp]));
+  const source = execute(resolve('bin/i247'), ['--version']).trim();
+  const packed = JSON.parse(execute('npm', ['pack', '--json', '--pack-destination', temp]));
+  const archive = join(temp, packed[0].filename);
   const prefix = join(temp, 'prefix');
   mkdirSync(prefix);
-  const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
-  const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
-  const archive = `file:${join(temp, packed[0].filename)}`;
-  const consumer = { name: 'launcher-smoke', version: '1.0.0', dependencies: { i247: archive } };
-  const packages = Object.fromEntries(Object.entries(lock.packages).filter(([path, value]) => path && !value.dev));
-  packages[''] = consumer;
-  packages['node_modules/i247'] = { version: manifest.version, resolved: archive, integrity: packed[0].integrity,
-    dependencies: manifest.dependencies, bin: manifest.bin };
-  writeFileSync(join(prefix, 'package.json'), JSON.stringify(consumer));
-  writeFileSync(join(prefix, 'package-lock.json'), JSON.stringify({ ...consumer, lockfileVersion: 3, requires: true, packages }));
-  execute('npm', ['ci', '--offline', '--ignore-scripts', '--omit=dev', '--prefix', prefix]);
+  execute('npm', ['install', '--offline', '--ignore-scripts', '--omit=dev', '--prefix', prefix, archive], temp);
   const binary = join(prefix, 'node_modules/.bin/i247');
   if (!execute(binary, ['--help'], temp).includes('i247')) throw new Error('Package help missing');
+  if (execute(binary, ['--version'], temp).trim() !== source) throw new Error('Package source SHA differs from build checkout');
   if (!execute(binary, ['config', 'reference', '--format', 'text'], temp)) throw new Error('Package read returned no output');
+  const runtime = join(temp, 'runtime');
+  const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
+  execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', resolve('examples/factory.yaml')], temp);
+  if (execute(join(runtime, 'bin/i247'), ['--version'], temp).trim() !== source) throw new Error('Activated launcher did not report the package SHA');
   if (process.env.GITHUB_ENV) {
     const adapter = join(temp, 'i247-conformance');
     writeFileSync(adapter, `#!/bin/sh\nset -eu\nroot=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)\nexec "$I247_CONFORMANCE_NODE" "$root/prefix/node_modules/i247/bin/i247.mjs" "$@"\n`, { mode: 0o755 });
     appendFileSync(process.env.GITHUB_ENV, `I247_PACKAGE_TEMP=${temp}\nI247_CONFORMANCE_BINARY=${adapter}\n`);
     retained = true; // The following CI matrix owns this job-scoped package.
   }
-  console.log('Packed offline installation: help and config reference passed; Node npm bin supports Windows shims.');
+  console.log('Packed offline installation: exact source SHA, help and config reference passed.');
 } finally {
   if (!retained) rmSync(temp, { recursive: true, force: true });
 }

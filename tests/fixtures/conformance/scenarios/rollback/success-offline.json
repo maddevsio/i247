@@ -1,0 +1,29 @@
+{
+  "verb": "rollback",
+  "name": "restore retained release offline",
+  "kind": "success",
+  "args": [
+    "--runtime",
+    "runtime",
+    "--quiet",
+    "--format",
+    "json"
+  ],
+  "transport": [],
+  "files": {
+    "runtime/old/bin/i247": "old launcher",
+    "runtime/previous-release/bin/i247": "previous launcher"
+  },
+  "links": {
+    "runtime/current": "old",
+    "runtime/previous": "previous-release"
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "command": "rollback",
+      "status": "verified",
+      "restartRequired": true
+    }
+  }
+}

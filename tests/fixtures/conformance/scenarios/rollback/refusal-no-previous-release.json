@@ -1,0 +1,17 @@
+{
+  "verb": "rollback",
+  "name": "no retained previous release",
+  "kind": "refusal",
+  "args": [
+    "--runtime",
+    "runtime",
+    "--quiet",
+    "--format",
+    "json"
+  ],
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "No previous runtime"
+  }
+}
