@@ -102,3 +102,7 @@ it('keeps config status local without an optional project assertion', () => {
   expect(JSON.parse(output.join(''))).toHaveProperty('schedules');
   expect(githubExec).not.toHaveBeenCalled();
 });
+
+it('refuses config check without a selected file before reading configuration', () => {
+  expect(() => runConfigCli(cliInput(['config', 'check'], vi.fn()))).toThrow('config requires --config');
+});
