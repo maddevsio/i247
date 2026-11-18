@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { quotaAdvice } from '../../src/notifications/quota-advice.js';
 import { projectedThrottle } from '../../src/throttle/throttle-runtime.js';
-import { throttleSchema } from '../../src/config/throttle-schema.js';
+import { throttleSchema, type ThrottleLevel } from '../../src/config/throttle-schema.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
 
@@ -9,10 +9,9 @@ const english = { language: 'en', timezone: 'UTC', ru: false };
 const russian = { language: 'ru', timezone: 'Europe/Moscow', ru: true };
 const now = '2026-11-20T15:00:00Z';
 
-function settings(options: unknown) {
-  return { windows: [{ windowMinutes: 300, thresholds: [
-    { id: 'low', belowPercent: 20, recoverPercent: 25, ...options as object },
-  ] }] };
+function settings(options: Partial<ThrottleLevel>) {
+  const threshold: ThrottleLevel = { id: 'low', belowPercent: 20, recoverPercent: 25, strategy: 'notify', ...options };
+  return { windows: [{ windowMinutes: 300, thresholds: [threshold] }] };
 }
 
 function measured(remaining: number) {
@@ -52,7 +51,9 @@ it('renders the selected remedy without converting notify, visibility or credit 
 
 it('renders a configured implementer cap, available reset remedy and a stop with unknown time', () => {
   const { quota, window, apply, render } = measured(5);
-  apply({ providers: { codex: settings({ strategy: 'narrow', maxImplementers: 2 }) } });
+  const codex = settings({ strategy: 'narrow', maxImplementers: 2 });
+  codex.windows[0].thresholds.push({ id: 'extra', belowPercent: 10, recoverPercent: 15, strategy: 'narrow', maxImplementers: 3 });
+  apply({ providers: { codex } });
   expect(render()).toContain('observe the Codex cap of 2 implementers until 20.11 15:45 GMT');
   expect(render(russian)).toContain('соблюдай лимит для Codex — 2 исполнителей');
   quota.resets = { available_count: 3, expires_at: [] };

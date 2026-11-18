@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
+import { throttleSchema } from '../../src/config/throttle-schema.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
@@ -52,12 +53,9 @@ it('projects selected credits continuation into SUP detail while retaining CRD a
   } finally { vi.restoreAllMocks(); directory.remove(); }
 });
 
-it('delivers a new quota decision to both configured roles when a nonzero threshold changes', async () => {
+function scheduledQuota(snapshot: CapacitySnapshot) {
   const { config, directory } = scheduleFixture('changed');
   mockSharedSensorWorker();
-  const snapshot = throttleSnapshot(21);
-  const window = snapshot.products[0].quota.pools[0].windows[0];
-  config.capacity.throttle = throttlePolicy();
   config.sensors = { capacity: sensorConfigSchema.parse({}) };
   config.scheduling!.schedules.quota = scheduleDeclarationSchema.parse({
     backend: 'i247', owner: 'coordinator', audience: ['supervisor', 'coordinator'],
@@ -68,6 +66,14 @@ it('delivers a new quota decision to both configured roles when a nonzero thresh
   const pass = (offset: number) => runSchedules(config, 'example', false, { driver: { send }, now: () => throttleNow + offset });
   vi.spyOn(Date, 'now').mockReturnValue(throttleNow);
   vi.spyOn(builtinSensors.capacity, 'read').mockResolvedValue(snapshot);
+  return { config, directory, send, pass };
+}
+
+it('delivers a new quota decision to both configured roles when a nonzero threshold changes', async () => {
+  const snapshot = throttleSnapshot(21);
+  const window = snapshot.products[0].quota.pools[0].windows[0];
+  const { config, directory, send, pass } = scheduledQuota(snapshot);
+  config.capacity.throttle = throttlePolicy();
   try {
     const steps = [
       { at: 0, remaining: 21, expected: ['Действие не требуется.', 'No action required.'] },
@@ -82,6 +88,48 @@ it('delivers a new quota decision to both configured roles when a nonzero thresh
       const messages = send.mock.calls.slice(before).map(([message]) => message.message);
       expect(messages).toHaveLength(expected.length);
       expect(messages).toEqual(expected.map(text => expect.stringContaining(text)));
+    }
+  } finally { vi.restoreAllMocks(); directory.remove(); }
+});
+
+
+const notify = { id: 'notify', belowPercent: 10, recoverPercent: 12, strategy: 'notify' };
+it.each([
+  {
+    title: 'reports the effective cap and reset when a lower notify threshold also crossed',
+    thresholds: [{ id: 'cap', belowPercent: 20, recoverPercent: 25, strategy: 'narrow', maxImplementers: 1 }, notify],
+    partial: false,
+    expected: [
+      ['соблюдай лимит для OpenCode — 1 исполнителей до 13.11'],
+      ['observe the OpenCode cap of 1 implementers until 13.11'],
+    ],
+    forbidden: /Configured action: notify|Настроенное действие: уведомление/,
+  },
+  {
+    title: 'keeps confirmed notify and identifies the unresolved stop rule for an unmeasured pool',
+    thresholds: [{ ...notify, belowPercent: 20, recoverPercent: 25 }, { id: 'stop', belowPercent: 5, recoverPercent: 8, strategy: 'stop' }],
+    partial: true,
+    expected: [
+      ['Настроенное действие: уведомление.', 'остаток в одном или нескольких пулах не измерен', 'остановка при остатке ниже 5%', 'Решай сам по доступным данным.'],
+      ['Configured action: notify.', 'remaining quota in one or more pools is unmeasured', 'stop below 5%', 'Decide using the available evidence.'],
+    ],
+    forbidden: /pause new OpenCode assignments|приостанови новые назначения/,
+  },
+])('$title for SUP and CRD', async ({ thresholds, partial, expected, forbidden }) => {
+  const snapshot = throttleSnapshot(8);
+  const { quota } = snapshot.products[0];
+  snapshot.products[0].product = 'opencode';
+  const window = quota.pools[0].windows[0];
+  window.window_minutes = 10080;
+  if (partial) quota.pools.push({ windows: [{ ...window, remaining_percent: null }] });
+  const { config, directory, send, pass } = scheduledQuota(snapshot);
+  config.capacity.throttle = throttleSchema.parse({ providers: { opencode: { windows: [{ windowMinutes: 10080, thresholds }] } } });
+  try {
+    await pass(0);
+    expect(send.mock.calls.map(([message]) => message.role)).toEqual(['supervisor', 'coordinator']);
+    for (const [index, [message]] of send.mock.calls.entries()) {
+      for (const phrase of expected[index]) expect(message.message).toContain(phrase);
+      expect(message.message).not.toMatch(forbidden);
     }
   } finally { vi.restoreAllMocks(); directory.remove(); }
 });

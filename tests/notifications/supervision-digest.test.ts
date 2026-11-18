@@ -1,12 +1,12 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { hostLoadSensor } from '../../src/sensors/host-load.js';
 import { scheduleHealth } from '../../src/schedules/schedule-health.js';
 import { supervisionLead } from '../../src/notifications/supervision-digest.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
 import { throttleSchema } from '../../src/config/throttle-schema.js';
-import { evaluateThrottle } from '../../src/throttle/throttle-evaluate.js';
-import { throttleBuckets } from '../../src/throttle/throttle-observation.js';
+import { projectedThrottle } from '../../src/throttle/throttle-runtime.js';
+import { configuration } from '../fixtures/config-fixture.js';
 import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../../src/config/throttle-schema.js';
 
@@ -26,9 +26,11 @@ function evaluate(data: ReturnType<typeof quotaReport>['data'], report: ReturnTy
     { id: 'empty', belowPercent, recoverPercent: belowPercent + 2, strategy: 'stop' },
   ] }];
   const policy = throttleSchema.parse({ providers: { codex: { windows: rules(1) }, opencode: { windows: rules(1) }, kimi: { windows: rules(1) } } });
-  const now = Date.parse(report.observedAt);
-  const buckets = throttleBuckets(policy, data, 300000, now);
-  const result = { ...evaluateThrottle(buckets, [], now), buckets: buckets.map(bucket => bucket.key) };
+  const config = configuration();
+  config.capacity.throttle = policy;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(report.observedAt));
+  const result = projectedThrottle(config, data)!;
+  clock.mockRestore();
   Object.assign(data, { throttling: { [report.project]: result } });
   return result;
 }
@@ -42,6 +44,7 @@ it('renders observed quota action, normal quota and exact missing reasons in the
   report.sensors.push({ ...report.sensors[0], id: 'thread-observation', data: { status: 'partial', subjects: [] }, actNow: null });
   const policy = evaluate(data, report);
   expect(policy.unknown).toContain('opencode/10080');
+  expect(policy.unresolved['opencode/10080']).toEqual([]);
   const before = structuredClone(report);
   const delivered = compactDigest(report, true, 'ru', 'Europe/Moscow');
   expect(delivered.split('\n').slice(0, 3)).toEqual([

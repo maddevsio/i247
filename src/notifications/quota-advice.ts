@@ -3,7 +3,8 @@ import type { ThrottleReason } from '../config/throttle-schema.js';
 import { resetTime } from '../capacity/render-capacity.js';
 import type { projectedThrottle } from '../throttle/throttle-runtime.js';
 
-type Policy = Omit<NonNullable<ReturnType<typeof projectedThrottle>>, 'buckets'> & { buckets?: string[] };
+type Projection = NonNullable<ReturnType<typeof projectedThrottle>>;
+type Policy = Omit<Projection, 'buckets' | 'unresolved'> & Partial<Pick<Projection, 'buckets' | 'unresolved'>>;
 type Snapshot = CapacitySnapshot & { throttling?: Record<string, Policy | undefined> };
 type Product = Snapshot['products'][number];
 type Display = { language: string; timezone: string; ru: boolean };
@@ -58,30 +59,40 @@ function prescribedAction(reason: ThrottleReason, name: string, display: Display
   return ru ? 'Настроенное действие: уведомление.' : 'Configured action: notify.';
 }
 
-function strongestReasons(policy: Policy | undefined, data: Snapshot) {
-  const selected = new Map<string, ThrottleReason>();
+function confirmedBuckets(policy: Policy | undefined, data: Snapshot) {
+  const selected = new Map<string, ThrottleReason[]>();
   for (const reason of policy?.reasons ?? []) {
     if (reason.freshness !== 'fresh' || reason.remaining === null) continue;
     const product = data.products.find(item => reason.bucket.startsWith(item.product + '/'));
     if (product && (data.freshness === 'stale' || product.quota.status !== 'available' || product.quota.freshness === 'last_known')) continue;
-    const prior = selected.get(reason.bucket);
-    if (!prior || reason.below < prior.below) selected.set(reason.bucket, reason);
+    const reasons = selected.get(reason.bucket) ?? [];
+    reasons.push(reason);
+    selected.set(reason.bucket, reasons);
   }
   return selected;
 }
 
 export function hasQuotaBreach(data: Snapshot, project: string) {
-  return strongestReasons(data.throttling?.[project], data).size > 0;
+  return confirmedBuckets(data.throttling?.[project], data).size > 0;
 }
 
-function ruledLine(bucket: string, reason: ThrottleReason, display: Display) {
+function effectiveActions(reasons: ThrottleReason[], name: string, display: Display) {
+  const effective = reasons.filter(reason => !reason.visibilityOnly);
+  const stop = effective.find(reason => reason.strategy === 'stop');
+  if (stop) return prescribedAction(stop, name, display);
+  const caps = effective.filter(reason => reason.cap !== null).sort((a, b) => a.cap! - b.cap!);
+  if (caps.length) return prescribedAction(caps[0], name, display);
+  return [...new Set(reasons.map(reason => prescribedAction(reason, name, display)))].join(' ');
+}
+
+function ruledLine(bucket: string, reasons: ThrottleReason[], display: Display) {
   const [provider, window] = bucket.split('/');
   const name = names[provider as keyof typeof names] ?? 'GitHub';
   const metric = provider === 'github' ? window : quotaWindow(window, display.ru);
-  return `${name} · ${metric} ${reason.remaining}%. ${prescribedAction(reason, name, display)}`;
+  return `${name} · ${metric} ${reasons[0].remaining}%. ${effectiveActions(reasons, name, display)}`;
 }
 
-function normalGithub(policy: Policy | undefined, data: Snapshot, selected: ReadonlyMap<string, ThrottleReason>, display: Display) {
+function normalGithub(policy: Policy | undefined, data: Snapshot, selected: ReadonlyMap<string, ThrottleReason[]>, display: Display) {
   return ([['core', data.github], ['graphql', data.githubGraphql]] as const).flatMap(([name, quota]) => {
     const bucket = 'github/' + name;
     if (!quota || !policy?.buckets?.includes(bucket) || policy.unknown.includes(bucket) || selected.has(bucket)) return [];
@@ -97,13 +108,11 @@ function normalProviderWindows(product: Product, keys: string[], display: Displa
     .map(window => `${name} · ${quotaWindow(String(window.window_minutes), display.ru)} ${window.remaining_percent}%. ${noAction(display.ru)}`);
 }
 
-function ordinaryLines(product: Product, data: Snapshot, normal: string[], unknown: string[], display: Display) {
+function ordinaryLines(product: Product, data: Snapshot, normal: string[], missing: string[], display: Display) {
   const { quota } = product, { ru } = display;
   const name = names[product.product];
   const unknownQuota = () => `${name} · ${ru ? 'квота неизвестна' : 'quota unknown'}: ${missingQuota(product, data, display)}. ${judgment(ru)}`;
   if (quota.status !== 'available' || quota.freshness === 'last_known' || data.freshness !== 'fresh') return [unknownQuota()];
-  const missing = unknown.map(bucket =>
-    `${name} · ${quotaWindow(bucket.split('/')[1], ru)}: ${ru ? 'остаток измерен не полностью' : 'remaining quota incompletely measured'}. ${judgment(ru)}`);
   if (normal.length || missing.length) return [...normalProviderWindows(product, normal, display), ...missing];
   if (quota.ordinary_usage_allowed === false) return [`${name} · ${ru ? 'источник запрещает обычное использование' : 'source disallows ordinary usage'}.`];
   const windows = quota.pools.flatMap(pool => pool.windows);
@@ -111,15 +120,29 @@ function ordinaryLines(product: Product, data: Snapshot, normal: string[], unkno
     ? [unknownQuota()] : [];
 }
 
+function incompleteWindow(name: string, bucket: string, levels: Projection['unresolved'][string] | undefined, ru: boolean) {
+  const metric = quotaWindow(bucket.split('/')[1], ru);
+  if (!levels?.length) return `${name} · ${metric}: ${ru ? 'остаток измерен не полностью' : 'remaining quota incompletely measured'}. ${judgment(ru)}`;
+  const strategies = ru ? { notify: 'уведомление', narrow: 'ограничение', stop: 'остановка' }
+    : { notify: 'notify', narrow: 'narrow', stop: 'stop' };
+  const rules = levels.map(level => ru ? `${strategies[level.strategy]} при остатке ниже ${level.belowPercent}%`
+    : `${strategies[level.strategy]} below ${level.belowPercent}%`);
+  const gap = ru ? 'остаток в одном или нескольких пулах не измерен. Не подтверждены правила'
+    : 'remaining quota in one or more pools is unmeasured. Unresolved rules';
+  return `${name} · ${metric}: ${gap} (${rules.join(', ')}). ${judgment(ru)}`;
+}
+
 export function quotaAdvice(data: Snapshot, project: string, display: Display) {
   const { ru } = display;
-  const policy = data.throttling?.[project], selected = strongestReasons(policy, data);
-  const unknown = (policy?.unknown ?? []).filter(bucket => !selected.has(bucket));
+  const policy = data.throttling?.[project], selected = confirmedBuckets(policy, data);
+  const unknown = (policy?.unknown ?? []).filter(bucket => !selected.has(bucket) || policy?.unresolved?.[bucket]?.length !== 0);
   const lines = [...selected].map(([bucket, reason]) => ruledLine(bucket, reason, display));
   for (const product of data.products) {
     const prefix = product.product + '/';
     const normal = (policy?.buckets ?? []).filter(bucket => bucket.startsWith(prefix) && !selected.has(bucket) && !unknown.includes(bucket));
-    lines.push(...ordinaryLines(product, data, normal, unknown.filter(bucket => bucket.startsWith(prefix)), display));
+    const missing = unknown.filter(bucket => bucket.startsWith(prefix))
+      .map(bucket => incompleteWindow(names[product.product], bucket, selected.has(bucket) ? policy?.unresolved?.[bucket] : undefined, ru));
+    lines.push(...ordinaryLines(product, data, normal, missing, display));
   }
   const present = new Set<string>(data.products.map(product => product.product));
   for (const bucket of unknown) {

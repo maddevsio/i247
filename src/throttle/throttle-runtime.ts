@@ -9,7 +9,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { evaluateThrottle, type ThrottleBucket } from './throttle-evaluate.js';
 import { throttleBuckets } from './throttle-observation.js';
 import { throttleLines } from './throttle-output.js';
-import type { ThrottleStatus } from '../config/throttle-schema.js';
+import type { ThrottleLevel, ThrottleStatus } from '../config/throttle-schema.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from './throttle-store.js';
 import { throttleSource } from './throttle-source.js';
 
@@ -81,15 +81,23 @@ function prepareRemedies(config: FactoryConfig, snapshot: CapacitySnapshot, buck
   return limitResetPlans(buckets);
 }
 
-/** Project policy from one observed snapshot for scheduled display; no probe, state write or admission effect. */
-export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnapshot): (ThrottleStatus & { buckets: string[] }) | undefined {
+type ProjectedThrottle = ThrottleStatus & {
+  buckets: string[];
+  unresolved: Record<string, Pick<ThrottleLevel, 'belowPercent' | 'strategy'>[]>;
+};
 
-  const project = config;
-  const policy = project?.capacity.throttle;
+/** Project policy from one observed snapshot for scheduled display; no probe, state write or admission effect. */
+export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnapshot): ProjectedThrottle | undefined {
+  const policy = config.capacity.throttle;
   if (!policy) return undefined;
   const now = Date.now();
-  const buckets = throttleBuckets(policy, snapshot, project.policy.capacityFreshMs, now, now);
-  return { ...evaluateThrottle(buckets, [], now), buckets: buckets.map(bucket => bucket.key) };
+  const buckets = throttleBuckets(policy, snapshot, config.policy.capacityFreshMs, now, now);
+  const status = evaluateThrottle(buckets, [], now);
+  const confirmed = new Set(status.reasons.map(reason => reason.key));
+  const unresolved = Object.fromEntries(buckets.filter(bucket => status.unknown.includes(bucket.key)).map(bucket =>
+    [bucket.key, bucket.levels.filter(level => !confirmed.has(bucket.key + '/' + level.id))
+      .map(({ belowPercent, strategy }) => ({ belowPercent, strategy }))]));
+  return { ...status, buckets: buckets.map(bucket => bucket.key), unresolved };
 }
 
 export function requireThrottle(config: FactoryConfig, projectId: string): ThrottleStatus | undefined {
