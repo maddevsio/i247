@@ -133,7 +133,6 @@ it('rejects missing and ambiguous delivery paths without selecting the first sta
   stages.ci.terminal = true;
   expect(() => parseConfig(config)).toThrow('Ambiguous terminal workflow stage: ci, done');
   stages.ci.terminal = false;
-  const workflow = config.workflow!;
   expect(() => parseConfig({ ...config, workflow: { initial: 'done', stages: { done: stages.done } } }))
     .toThrow('Missing workflow delivery route');
   stages.ci.transitions.push({ to: 'done', when: 'Ambiguous delivery shortcut' });
