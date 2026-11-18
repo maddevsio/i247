@@ -237,6 +237,9 @@ it('continues from the canonical standalone graph to existing scheduler receipts
     const instance = vi.spyOn(processes, 'processInstance').mockReturnValue({ state: 'dead' });
     try {
       expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
+      instance.mockReturnValue({ state: 'unknown' });
+      expect(startupFactory(fixture.config, 'selector')).toMatchObject({ next: 'i247 schedule status selector',
+        checked: expect.stringContaining('establishes no automatic T3 reconnect hook') });
       expect(coreStore(fixture.config).read()).toEqual(before);
     } finally { instance.mockRestore(); }
   });
