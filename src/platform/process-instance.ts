@@ -13,7 +13,8 @@ function linuxInstance(pid: number): ProcessInstance {
   if (!/^[a-f0-9-]{36}$/.test(boot)) return { state: 'unknown' };
   let stat: string;
   try { stat = readFileSync(`/proc/${pid}/stat`, 'utf8'); }
-  catch (error) { return { state: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'dead' : 'unknown' }; }
+  // hidepid=2 also returns ENOENT for live processes; missing visibility is not death.
+  catch { return { state: 'unknown' }; }
   const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
   if (['Z', 'X'].includes(fields[0])) return { state: 'dead' };
   if (!/^\d+$/.test(fields[19])) return { state: 'unknown' };
