@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import * as os from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
 import { processInstance } from '../../src/platform/process-instance.js';
+import { schedulerOwnership } from '../../src/schedules/schedule-ownership.js';
+import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
 
 vi.mock('node:fs', { spy: true });
 vi.mock('node:child_process', { spy: true });
@@ -13,6 +15,7 @@ const boot = '00000000-0000-4000-8000-000000000000';
 it('observes the actual current process without sending a signal', () => {
   const signal = vi.spyOn(process, 'kill');
   expect(processInstance(process.pid)).toEqual({ state: 'running', identity: expect.stringMatching(/^[a-f0-9-]+:\d+$/) });
+  expect(processInstance(2147483647)).toEqual({ state: 'dead' });
   expect(signal).not.toHaveBeenCalled();
 });
 
@@ -29,10 +32,45 @@ it('distinguishes unavailable procfs from a proved absent process', () => {
   vi.mocked(readFileSync).mockReturnValueOnce('');
   expect(processInstance(1)).toEqual({ state: 'unknown' });
   vi.mocked(readFileSync).mockReturnValueOnce(boot).mockImplementationOnce(() => { throw Object.assign(new Error('gone'), { code: 'ENOENT' }); });
-  expect(processInstance(1)).toEqual({ state: 'dead' });
+  expect(processInstance(1)).toEqual({ state: 'unknown' });
   vi.mocked(readFileSync).mockReturnValueOnce(boot).mockImplementationOnce(() => { throw Object.assign(new Error('denied'), { code: 'EACCES' }); });
   expect(processInstance(1)).toEqual({ state: 'unknown' });
   vi.mocked(readFileSync).mockReturnValueOnce(boot).mockReturnValueOnce('malformed');
+  expect(processInstance(1)).toEqual({ state: 'unknown' });
+});
+
+it('preserves a verified live owner when only its PID stat becomes hidden', async () => {
+  const { readFileSync: read } = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const s = scheduleInstallation(), lease = schedulerOwnership(s.config, true);
+  if (lease.kind !== 'owned') throw new Error('Expected original fixture owner');
+  const path = s.config.root + '/.state/schedule.lock/owner.json';
+  const identity = processInstance(process.ppid);
+  if (identity.state !== 'running') throw new Error('Expected visible live parent process');
+  const owner = JSON.parse(readFileSync(path, 'utf8'));
+  writeFileSync(path, JSON.stringify({ ...owner, pid: process.ppid, instance: identity.identity }));
+  expect(schedulerOwnership(s.config, true)).toMatchObject({ kind: 'reused', pid: process.ppid, instance: identity.identity });
+  const metadata = readFileSync(path, 'utf8'), state = s.store.read(), signal = vi.spyOn(process, 'kill');
+  const visibility = vi.mocked(readFileSync).mockImplementation((...args) => {
+    if (String(args[0]) === `/proc/${process.ppid}/stat`) throw Object.assign(new Error('hidden PID'), { code: 'ENOENT' });
+    return read(...args);
+  });
+  try {
+    expect(() => schedulerOwnership(s.config, true)).toThrow('process instance/liveness unavailable');
+    expect(readFileSync(path, 'utf8')).toBe(metadata);
+    expect(s.store.read()).toEqual(state);
+    expect(signal).not.toHaveBeenCalled();
+  } finally { visibility.mockRestore(); }
+  expect(processInstance(process.ppid)).toEqual(identity);
+  expect(schedulerOwnership(s.config, true)).toMatchObject({ kind: 'reused', pid: process.ppid, instance: identity.identity });
+  lease.release();
+});
+
+it('retains uncertainty when an independent PID lookup cannot establish absence', () => {
+  const read = vi.mocked(readFileSync).mockReturnValueOnce(boot).mockImplementationOnce(() => { throw Object.assign(new Error('hidden'), { code: 'ENOENT' }); });
+  const priority = vi.spyOn(os, 'getPriority').mockImplementation(() => { throw new Error('unavailable'); });
+  expect(processInstance(1)).toEqual({ state: 'unknown' });
+  read.mockReturnValueOnce(boot).mockImplementationOnce(() => { throw Object.assign(new Error('hidden'), { code: 'ENOENT' }); });
+  priority.mockImplementation(() => { throw Object.assign(new Error('denied'), { info: { code: 'EACCES' } }); });
   expect(processInstance(1)).toEqual({ state: 'unknown' });
 });
 

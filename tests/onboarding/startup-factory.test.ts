@@ -244,6 +244,16 @@ it('continues from the canonical standalone graph to existing scheduler receipts
       instance.mockReturnValue({ state: 'running', identity: 'foreign-reused-pid' });
       expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
       coreStore(fixture.config).update((state, save) => {
+        const retired = { ...Object.values(state!.schedules!)[0], enabled: false, nextRunAt: null };
+        delete retired.processInstance;
+        state!.schedules!.retiredLegacy = retired;
+        save(state!);
+      });
+      const withHistory = coreStore(fixture.config).read();
+      expect(startupFactory(fixture.config, 'selector')).toMatchObject({ next: 'i247 schedule loop selector',
+        checked: expect.stringContaining('unavailable') });
+      expect(coreStore(fixture.config).read()).toEqual(withHistory);
+      coreStore(fixture.config).update((state, save) => {
         for (const receipt of Object.values(state!.schedules!)) delete receipt.processInstance;
         save(state!);
       });
