@@ -13,16 +13,12 @@ it('accepts reordered CI names and retains a single declaration', () => {
   expect(parseConfig(config).githubReadiness).toBeUndefined();
 });
 
-it('names differing case-sensitive CI declarations locally', () => {
+it.each([
+  [['check', 'Lint'], ['check', 'lint'], 'requiredChecks only ["Lint"]; requiredJobs only ["lint"]'],
+  [['check'], ['check', 'Lint'], 'requiredChecks only []; requiredJobs only ["Lint"]'],
+])('names differing case-sensitive CI declarations locally: %s / %s', (checks, jobs, diagnostic) => {
   const config = configuration();
-  config.githubReadiness!.requiredChecks = ['check', 'Lint'];
-  config.githubReadiness!.ciSource = { repository: config.githubReadiness!.repository, workflow: 'check.yml', requiredJobs: ['check', 'lint'] };
-  expect(() => parseConfig(config)).toThrow('requiredChecks only ["Lint"]; requiredJobs only ["lint"]');
-});
-
-it('reports a job required by ciSource but absent from requiredChecks', () => {
-  const config = configuration();
-  config.githubReadiness!.requiredChecks = ['check'];
-  config.githubReadiness!.ciSource = { repository: config.githubReadiness!.repository, workflow: 'check.yml', requiredJobs: ['check', 'Lint'] };
-  expect(() => parseConfig(config)).toThrow('requiredChecks only []; requiredJobs only ["Lint"]');
+  config.githubReadiness!.requiredChecks = checks;
+  config.githubReadiness!.ciSource = { repository: config.githubReadiness!.repository, workflow: 'check.yml', requiredJobs: jobs };
+  expect(() => parseConfig(config)).toThrow(diagnostic);
 });

@@ -25,7 +25,7 @@ export function startupValidation(context: StartupInputs) {
 export function taskHandoffs(context: StartupInputs) {
   const { roleId, role, project } = context;
   return {
-    taskTemplate: role.permissions.includes('task.create') ? '.github/ISSUE_TEMPLATE/task.md' : null,
+    taskTemplate: role.permissions.includes('task.create') ? productDocumentationUrl('.github/ISSUE_TEMPLATE/task.md') : null,
     taskCreation: role.permissions.includes('task.create') && role.permissions.includes('github.update')
       ? `Create tasks only with i247 task-new --role ${roleId} --session <actual-T3-thread-id> --title <title> --input-file <sections.md> --priority <configured-name> --state auto. Do not create issues manually.` : null,
     admission: 'task-edit requires --state auto|backlog; omission refuses without changes and reports the current state. Implementer assignment requires ready and forbids backlog or waiting. Only supervisor may leave backlog with task-edit --state auto; coordinator uses task-ready after dependencies close.',
@@ -73,7 +73,7 @@ export function workflowGuidance(context: StartupInputs) {
     scheduling: schedulingGuidance(context),
     handover: `Replacement: outgoing agent runs i247 handover record. Successor reads briefing, then i247 handover read. Use ${selector} --role ${roleId} --session <actual-T3-thread-id>; record --text <summary> with key facts, decisions in flight, observations, open questions and next triggers. Records are context, not authority.`,
     threadTitles,
-    inputModes: 'Reads: i247 task-status --project <project> --issue N. Writes: i247 <verb> --role <role> --session <actual-thread> --input request.json (or --input - for stdin). Prefer front matter + Markdown (--input request.md) for long text, JSON for short requests. Front matter holds scalar selectors (quote numeric IDs); the body maps to text, or summary for task-impl. JSON keys match flags; use text for inline notes/task prose, summary for results. Use i247 <verb> --schema for input/output contracts and --help for flags.',
+    inputModes: 'Reads: i247 task-status --issue N. Writes: i247 <verb> --role <role> --session <actual-thread> --input request.json (or --input - for stdin). Prefer front matter + Markdown (--input request.md) for long text, JSON for short requests. Front matter holds scalar selectors (quote numeric IDs); the body maps to text, or summary for task-impl. JSON keys match flags; use text for inline notes/task prose, summary for results. Use i247 <verb> --schema for input/output contracts and --help for flags.',
     commands: roleCommands(config, roleId).filter(c => !decision || !['i247 review', 'i247 decide'].includes(c.command) || c.command === `i247 ${context.decisionVerb}`),
     queue: role.permissions.includes('task.assign') && project.githubReadiness ? {
       command: `i247 board ${selector}`,
