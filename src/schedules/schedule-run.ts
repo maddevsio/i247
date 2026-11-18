@@ -192,16 +192,25 @@ function admittedSchedules(config: FactoryConfig, core: CoreState | undefined, w
 }
 
 async function prepareDueSnapshots(config: FactoryConfig, project: string, selected: [string, Schedule][], context: AudienceContext) {
+  let failure: { id: string; error: unknown } | undefined;
   for (const [id, settings] of selected) {
     try {
       const due = settings.audience.filter(role => scheduleDue(settings,
         context.state[audienceKey(id, settings, role, currentAudienceThread(config, id, role))], context.now));
       if (due.length) await observe(config, project, settings, due, context.observations);
     }
-    catch (error) { if (!context.dryRun) recordPass(config, id, settings, context.state, context.now, true); throw error; }
+    catch (error) { failure = { id, error }; break; }
   }
   const acquired = [...context.observations.values()].at(-1);
   if (acquired) context.snapshots = acquiredCycle(config, acquired, context).snapshots;
+  return failure;
+}
+
+function rethrowAcquisitionFailure(config: FactoryConfig, id: string, settings: Schedule, context: AudienceContext,
+  failure: Awaited<ReturnType<typeof prepareDueSnapshots>>) {
+  if (failure?.id !== id) return;
+  if (!context.dryRun) recordPass(config, id, settings, context.state, context.now, true);
+  throw failure.error;
 }
 
 function scheduleDue(settings: Schedule, previous: ScheduleState[string] | undefined, now: number) {
@@ -240,8 +249,9 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
       if (core && (core.lifecycle !== 'initialized' || core.recovery.hold || core.maintenance || core.relocation || core.restoration)) return { version: 1, kind: 'schedule', project, dryRun, messages: [] as Delivery[], blocked: 'Initialization/recovery or maintenance pending' };
       const context: AudienceContext = { state: store.read(), store, now, dryRun, driver: dependencies.driver, core, observations: new Map<string, Report>() };
       const messages: Delivery[] = [];
-      await prepareDueSnapshots(config, project, selected, context);
+      const failure = await prepareDueSnapshots(config, project, selected, context);
       for (const [id, settings] of selected) {
+        rethrowAcquisitionFailure(config, id, settings, context, failure);
         messages.push(...await runDeclaration(config, project, id, settings, context));
       }
       return { version: 1, kind: 'schedule', project, dryRun, messages };

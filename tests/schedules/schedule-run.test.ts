@@ -127,3 +127,30 @@ it('does not persist dry-run acquisition or audience evaluation failures and rel
     expect(files.existsSync(directory.path + '/.state/schedule.json')).toBe(false);
   } finally { evaluate.mockRestore(); directory.remove(); }
 });
+
+
+it('delivers a healthy earlier due declaration before rethrowing a later acquisition failure, acquiring shared input once', async () => {
+  const { config, directory, set } = scheduleFixture('changed');
+  const later = structuredClone(config.scheduling!.schedules.quota);
+  if (later.contents.kind !== 'sensors') throw new Error('Expected sensor declaration');
+  later.contents.sensors = ['load', 'broken'];
+  config.scheduling!.schedules.later = later;
+  config.sensors!.broken = { ...config.sensors!.load, command: [process.execPath, '-e', 'console.log("invalid JSON")'] };
+  set(5);
+  const driver = { send: vi.fn() }, acquisition = vi.spyOn(sensing, 'sense'), now = 12345;
+  try {
+    await expect(runSchedules(config, 'example', false, { driver, now: () => now })).rejects.toThrow(SyntaxError);
+    expect(driver.send.mock.calls.map(([message]) => message.threadId)).toEqual(['thread-s', 'thread-c']);
+    expect(driver.send.mock.calls.every(([message]) => message.message.includes('example · quota'))).toBe(true);
+    expect(driver.send.mock.calls.every(([message]) => message.message.includes('load: value=5'))).toBe(true);
+    expect(acquisition.mock.calls.filter(([, , sensor]) => sensor === 'load')).toHaveLength(1);
+    expect(acquisition.mock.calls.filter(([, , sensor]) => sensor === 'broken')).toHaveLength(1);
+    const evaluations = acquisition.mock.calls.filter(([, , , role]) => role).map(call => call[4]);
+    expect(evaluations).toHaveLength(2);
+    expect(evaluations[0]).toHaveProperty('snapshots.now', now);
+    expect((evaluations[0] as { snapshots: unknown }).snapshots).toBe((evaluations[1] as { snapshots: unknown }).snapshots);
+    const receipts = JSON.parse(files.readFileSync(directory.path + '/.state/schedule.json', 'utf8'));
+    expect(Object.keys(receipts)).toHaveLength(2);
+    expect(Object.values(receipts)).toEqual([expect.objectContaining({ at: now, failed: false }), expect.objectContaining({ at: now, failed: false })]);
+  } finally { acquisition.mockRestore(); directory.remove(); }
+});
