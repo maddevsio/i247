@@ -74,3 +74,21 @@ it('drains the batch SHA retries when queued CI fails between observations', asy
     expect(transport.retries).toEqual([99]);
   });
 });
+
+
+it.each(['shared-pr', 'invalid-title'] as const)('validates dispatch identity before retaining intent: %s', async mode => {
+  await preparedBatch(async (context, batch, transport) => {
+    if (mode === 'shared-pr') batch.members[1].pr = batch.members[0].pr;
+    else batch.ref = 'invalid\nref';
+    const marker = `${context.project.root}/${context.project.delivery.queue.stateDirectory}/${batch.merge}.batch-dispatch`;
+    if (mode === 'invalid-title') {
+      await expect(batchOwner.batchCi(context, batch)).rejects.toThrow('Invalid candidate title identity');
+      expect(fs.existsSync(marker)).toBe(false);
+      expect(transport.runs).toHaveLength(0);
+    } else {
+      expect((await batchOwner.batchCi(context, batch)).status).toBe('success');
+      expect(transport.runs).toHaveLength(1);
+      expect(JSON.parse(fs.readFileSync(marker, 'utf8')).members).toHaveLength(2);
+    }
+  });
+});

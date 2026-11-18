@@ -216,3 +216,26 @@ it.each([
       : ['start', 'retry', 'dropped']);
   });
 });
+
+
+it.each([false, true])('delivers both issue scopes of one PR without duplicate batch members: peer=%s', async peer => {
+  const transport = batchTransport(); add(1); add(2); if (peer) add(3);
+  edit(2, state => {
+    for (const decision of state.decisions) decision.pr = 1;
+    for (const request of state.requests) request.publication!.pr = 1;
+  });
+  await withQueueRoot(async () => {
+    const result = await run();
+    expect(result.entries, JSON.stringify(result)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ issue: 1, pr: 1, status: 'delivered' }),
+      expect.objectContaining({ issue: 2, pr: 1, status: 'delivered' }),
+    ]));
+    expect(result).toMatchObject({ delivered: peer ? 3 : 2, skipped: 0 });
+    expect(queueState.merged).toEqual(peer ? [1, 3] : [1]);
+    for (const issue of queueState.issues.values()) {
+      expect(issue.state).toBe('closed');
+      expect(readBodyState(issue.body, issue.html_url)!.deliveryVerification).toBeDefined();
+    }
+    expect(transport.runs).toHaveLength(peer ? 1 : 0);
+  });
+});
