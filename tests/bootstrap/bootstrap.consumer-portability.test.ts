@@ -91,3 +91,11 @@ it('keeps static issue sections and default supervisor/coordinator startup local
   }
   console.info('briefing local measurements', JSON.stringify(measurements));
 });
+
+it('reads supervision handover when another standalone role is the entrypoint', () => {
+  const config = consumerConfig();
+  config.topology.entrypoint = 'dispatcher';
+  const context = JSON.parse(startupContext(config, 'steward', 'consumer', consumerConfigPath));
+  expect(context.nextCommand).toContain('handover read --role steward --session <actual-T3-thread-id>');
+  expect(context.nextCommand).not.toContain(' start');
+});

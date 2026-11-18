@@ -91,6 +91,9 @@ it('bounds untrusted long fields and large rule collections with detail pointers
     context.artifactGuidance = 'Line one.\nLine two.';
     budget(renderBriefing(JSON.stringify(context)));
   }
+  delete context.nextCommand;
+  context.next = 'i247 task-status --project example --issue 8';
+  expect(renderBriefing(JSON.stringify(context))).toContain('next: i247 task-status --project example --issue 8');
 });
 
 it('keeps JSON complete and serves indexed sections without changing startup data', async () => {

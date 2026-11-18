@@ -69,3 +69,13 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
 function liveTextDetails(command: string, format: string) {
   return command === 'briefing' && format === 'text' ? ['--section', 'all'] : [];
 }
+
+it('keeps default planner briefing local and observes an explicitly selected board', async () => {
+  const args = ['briefing', '--config', path, '--project', 'example', '--role', 'coordinator'];
+  const output: string[] = [];
+  await runCli(args, text => output.push(text));
+  expect(scenario.collect).not.toHaveBeenCalled();
+  await runCli([...args, '--section', 'board', '--format', 'json'], text => output.push(text));
+  expect(JSON.parse(output.at(-1)!).throttling.mode).toBe('stop');
+  expect(scenario.collect).toHaveBeenCalledOnce();
+});
