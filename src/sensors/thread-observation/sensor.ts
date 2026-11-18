@@ -49,8 +49,7 @@ export function threadObservationSensor(config: FactoryConfig, project: string) 
       recipientThreadId: worker ? subject.recipientThreadId : null, brief: formatSensorResult(facts) };
   });
   return { ...subjects.find(subject => !subject.worker), status: 'partial', audience, subjects,
-    brief: subjects.length ? subjects.map(subject => subject.brief).join('; ')
-      : 'unknown; current task-instance binding unavailable; no global worker role fallback' };
+    brief: subjects.map(subject => subject.brief).join('; ') };
 }
 
 /** Command overrides may omit the owning brief; missing output stays unknown. */
