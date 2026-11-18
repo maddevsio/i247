@@ -53,18 +53,14 @@ function switchLink(root: string, name: string, destination: string): void {
   renameSync(pending, join(root, name));
 }
 
-/** Fresh releases never share dependencies with the development checkout or each other. */
-export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): void {
-  if (!['harness-install', 'harness-update', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
+/** Source and package releases share the same journal and pointer transaction. */
+export function activateRuntime(root: string, stage: ((release: string, current: string | null) => string | null) | null, log: (line: string) => void): boolean {
+  root = resolve(root);
   mkdirSync(root, { recursive: true });
   // Exclusive directory lock survives a crash: an operator must inspect before removing it.
   const lock = join(root, '.update-lock');
   mkdirSync(lock);
   try {
-    mkdirSync(join(root, 'bin'), { recursive: true });
-    const entry = join(root, 'bin/i247');
-    rmSync(entry, { force: true });
-    symlinkSync('../current/bin/i247', entry);
     const journal = join(root, 'activation.json');
     const finishActivation = () => {
       if (!existsSync(journal)) return;
@@ -75,44 +71,63 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     // Complete an interrupted pointer update before accepting another operation.
     finishActivation();
     const current = target(join(root, 'current'));
-    if (action === 'harness-rollback') {
-      const previous = target(join(root, 'previous'));
-      if (!previous) throw new Error('No previous runtime; install a verified release first');
-      writeFileSync(journal, JSON.stringify({ from: current, to: previous }));
-      switchLink(root, 'current', previous);
-      finishActivation();
-      log(`Runtime restored: ${previous}`);
-      return;
-    }
-    const config = loadConfig(configPath);
-    const smoke = config.harnessSmoke;
-    if (!smoke?.length) throw new Error('Configure harnessSmoke entries with project, config, issue and pr before updating');
-    const manifest = smoke.map(entry => ({ ...entry, config: resolve(dirname(configPath), entry.config) }));
-    const release = mkdtempSync(join(root, 'release-'));
-    const env = { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '', npm_config_cache: join(release, '.npm-cache') };
-    try {
-      commandPhase('resolve revision');
-      const sha = run('git', ['rev-parse', '--verify', `${ref}^{commit}`], process.cwd(), env).trim();
-      if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Runtime ref did not resolve to a full commit SHA');
-      commandPhase('clone');
-      run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
-      run('git', ['checkout', '--detach', sha], release, env);
-      commandPhase('npm install');
-      commandWaiting({ what: 'npm ci' });
-      run('npm', ['ci'], release, env);
-      runtimeConformance(release, env, run);
-      commandPhase('smoke verification');
-      runtimeSmoke(manifest, release, action === 'harness-update' && current ? resolve(root, current) : null, env, run, log);
-      commandPhase('activate');
-      writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
+    const activate = (release: string) => {
+      const bin = join(root, 'bin');
+      mkdirSync(bin, { recursive: true });
+      switchLink(bin, 'i247', '../current/bin/i247');
       writeFileSync(journal, JSON.stringify({ from: current, to: release }));
       switchLink(root, 'current', release);
       finishActivation();
-      log(`Runtime verified: ${sha} at ${release}`);
+    };
+    if (!stage) {
+      const previous = target(join(root, 'previous'));
+      if (!previous) throw new Error('No previous runtime; install a verified release first');
+      activate(previous);
+      log(`Runtime restored: ${previous}`);
+      return current !== null;
+    }
+    const release = mkdtempSync(join(root, 'release-'));
+    try {
+      const message = stage(release, current && resolve(root, current));
+      if (message === null) {
+        rmSync(release, { recursive: true, force: true });
+        return false;
+      }
+      commandPhase('activate');
+      activate(release);
+      log(message);
+      return current !== null;
     } catch (error) {
       // Activation is committed once current points at this release, even if reporting fails.
       if (target(join(root, 'current')) !== release && target(join(root, 'previous')) !== release) rmSync(release, { recursive: true, force: true });
       throw error;
     }
   } finally { rmSync(lock, { recursive: true }); }
+}
+
+/** Fresh releases never share dependencies with the development checkout or each other. */
+export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): void {
+  if (!['harness-install', 'harness-update', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
+  const stage = action === 'harness-rollback' ? null : (release: string, current: string | null) => {
+    const config = loadConfig(configPath);
+    const smoke = config.harnessSmoke;
+    if (!smoke?.length) throw new Error('Configure harnessSmoke entries with project, config, issue and pr before updating');
+    const manifest = smoke.map(entry => ({ ...entry, config: resolve(dirname(configPath), entry.config) }));
+    const env = { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '', npm_config_cache: join(release, '.npm-cache') };
+    commandPhase('resolve revision');
+    const sha = run('git', ['rev-parse', '--verify', `${ref}^{commit}`], process.cwd(), env).trim();
+    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Runtime ref did not resolve to a full commit SHA');
+    commandPhase('clone');
+    run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
+    run('git', ['checkout', '--detach', sha], release, env);
+    commandPhase('npm install');
+    commandWaiting({ what: 'npm ci' });
+    run('npm', ['ci'], release, env);
+    runtimeConformance(release, env, run);
+    commandPhase('smoke verification');
+    runtimeSmoke(manifest, release, action === 'harness-update' ? current : null, env, run, log);
+    writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
+    return `Runtime verified: ${sha} at ${release}`;
+  };
+  activateRuntime(root, stage, log);
 }

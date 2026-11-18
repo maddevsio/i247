@@ -185,6 +185,8 @@ function checkRuntimeRegressions(context: RuntimeScenario, first: string) {
 function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
   const { root, config, run, log, passed, scenarioState, calls } = context;
 
+  mkdirSync(join(first, 'dist/commands'), { recursive: true });
+  fs.renameSync(join(first, 'src/commands/commands.json'), join(first, 'dist/commands/commands.json'));
   scenarioState.candidate = passed;
 
   scenarioState.baseline = { owner: 'Unassigned', decisions: [{ ...passed.decisions[0], decision: { verdict: 'unknown' } }], rows: [{ id: 'RESULT', verdict: 'failed' }] };

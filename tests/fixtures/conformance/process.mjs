@@ -30,7 +30,7 @@ if (process.env.I247_CONFORMANCE_ROOT) {
     const original = childProcess[method];
     childProcess[method] = (command, args, options) => {
       const root = process.env.I247_CONFORMANCE_ROOT;
-      if (command === process.execPath && args[0] === 'dist/main.js') {
+      if (command === './bin/i247' || command === process.execPath && args[0] === 'dist/main.js') {
         return original(join(root, 'bin/node'), args, options);
       }
       if (command === process.execPath && args[0] === join(dirname(process.execPath), 'npm')) {
