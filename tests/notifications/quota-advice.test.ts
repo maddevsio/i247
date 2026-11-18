@@ -69,10 +69,15 @@ it('uses configured matching windows and identifies absent measurements by bucke
   const { data, quota, window, apply, render } = measured(25);
   quota.pools[0].windows.push({ ...window, window_minutes: 10080, remaining_percent: null });
   const codex = settings({ strategy: 'stop' });
+  codex.windows.push({ ...codex.windows[0], windowMinutes: 10080 });
   const providers = { codex, claude: { windows: [{ ...codex.windows[0], windowMinutes: 1440 }] } };
   const github = { core: { thresholds: codex.windows[0].thresholds } };
   apply({ providers, github });
-  expect(render()).toContain('Codex · five-hour quota 25%. No action required.');
+  expect(render()).toContain('Codex · five-hour quota 25%. No action required.\nCodex · weekly quota: remaining quota incompletely measured.');
+  window.remaining_percent = 0;
+  apply({ providers, github });
+  expect(render()).toContain('Codex · five-hour quota 0%. Act: pause new Codex assignments');
+  expect(render()).toContain('Codex · weekly quota: remaining quota incompletely measured.');
   expect(render()).toContain('Claude · 1440-minute quota: remaining quota unmeasured.');
   expect(render(russian)).toContain('Claude · квота за 1440 мин: остаток не измерен.');
   expect(render()).toContain('GitHub · core: remaining quota unmeasured.');
@@ -81,6 +86,7 @@ it('uses configured matching windows and identifies absent measurements by bucke
   expect(render()).toContain('Codex · five-hour quota: remaining quota incompletely measured.');
   expect(render(russian)).toContain('остаток измерен не полностью');
   data.github = { remaining: 1, limit: 100, resets_at: '2026-11-20T16:00:00Z' };
+  data.freshness = 'stale';
   apply({ github });
   expect(render()).toContain('GitHub · core 1%. Act: apply the configured GitHub stop');
   expect(render(russian)).toContain('примени настроенную остановку для GitHub');

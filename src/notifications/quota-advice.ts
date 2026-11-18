@@ -60,11 +60,10 @@ function prescribedAction(reason: ThrottleReason, name: string, display: Display
 
 function strongestReasons(policy: Policy | undefined, data: Snapshot) {
   const selected = new Map<string, ThrottleReason>();
-  if (data.freshness === 'stale') return selected;
   for (const reason of policy?.reasons ?? []) {
     if (reason.freshness !== 'fresh' || reason.remaining === null) continue;
     const product = data.products.find(item => reason.bucket.startsWith(item.product + '/'));
-    if (product && (product.quota.status !== 'available' || product.quota.freshness === 'last_known')) continue;
+    if (product && (data.freshness === 'stale' || product.quota.status !== 'available' || product.quota.freshness === 'last_known')) continue;
     const prior = selected.get(reason.bucket);
     if (!prior || reason.below < prior.below) selected.set(reason.bucket, reason);
   }
@@ -90,24 +89,26 @@ function normalGithub(policy: Policy | undefined, data: Snapshot, selected: Read
   });
 }
 
-function ordinaryLines(product: Product, data: Snapshot, keys: string[], unknown: string[], hasBreach: boolean, display: Display) {
+function normalProviderWindows(product: Product, keys: string[], display: Display) {
+  const name = names[product.product];
+  const windows = product.quota.pools.flatMap(pool => pool.windows);
+  return windows.filter(window => keys.includes(product.product + '/' + window.window_minutes)
+    && window.state !== 'expired_window' && window.remaining_percent !== null)
+    .map(window => `${name} · ${quotaWindow(String(window.window_minutes), display.ru)} ${window.remaining_percent}%. ${noAction(display.ru)}`);
+}
+
+function ordinaryLines(product: Product, data: Snapshot, normal: string[], unknown: string[], display: Display) {
   const { quota } = product, { ru } = display;
   const name = names[product.product];
-  if (quota.status !== 'available' || quota.freshness === 'last_known' || data.freshness !== 'fresh') {
-    return [`${name} · ${ru ? 'квота неизвестна' : 'quota unknown'}: ${missingQuota(product, data, display)}. ${judgment(ru)}`];
-  }
-  if (unknown.length) return unknown.map(bucket =>
+  const unknownQuota = () => `${name} · ${ru ? 'квота неизвестна' : 'quota unknown'}: ${missingQuota(product, data, display)}. ${judgment(ru)}`;
+  if (quota.status !== 'available' || quota.freshness === 'last_known' || data.freshness !== 'fresh') return [unknownQuota()];
+  const missing = unknown.map(bucket =>
     `${name} · ${quotaWindow(bucket.split('/')[1], ru)}: ${ru ? 'остаток измерен не полностью' : 'remaining quota incompletely measured'}. ${judgment(ru)}`);
-  if (hasBreach) return [];
-  const windows = quota.pools.flatMap(pool => pool.windows).filter(window => !keys.length
-    || keys.includes(product.product + '/' + window.window_minutes) && window.state !== 'expired_window');
+  if (normal.length || missing.length) return [...normalProviderWindows(product, normal, display), ...missing];
   if (quota.ordinary_usage_allowed === false) return [`${name} · ${ru ? 'источник запрещает обычное использование' : 'source disallows ordinary usage'}.`];
-  if (!windows.length || windows.some(window => window.state === 'expired_window' || window.remaining_percent === null || window.window_minutes === null)) {
-    return [`${name} · ${ru ? 'квота неизвестна' : 'quota unknown'}: ${missingQuota(product, data, display)}. ${judgment(ru)}`];
-  }
-  if (!keys.length) return [];
-  const readings = windows.map(window => `${quotaWindow(String(window.window_minutes), ru)} ${window.remaining_percent}%`);
-  return [`${name} · ${readings.join(' · ')}. ${noAction(ru)}`];
+  const windows = quota.pools.flatMap(pool => pool.windows);
+  return !windows.length || windows.every(window => window.state === 'expired_window' || window.remaining_percent === null || window.window_minutes === null)
+    ? [unknownQuota()] : [];
 }
 
 export function quotaAdvice(data: Snapshot, project: string, display: Display) {
@@ -117,9 +118,8 @@ export function quotaAdvice(data: Snapshot, project: string, display: Display) {
   const lines = [...selected].map(([bucket, reason]) => ruledLine(bucket, reason, display));
   for (const product of data.products) {
     const prefix = product.product + '/';
-    const keys = (policy?.buckets ?? []).filter(bucket => bucket.startsWith(prefix));
-    lines.push(...ordinaryLines(product, data, keys, unknown.filter(bucket => bucket.startsWith(prefix)),
-      [...selected.keys()].some(bucket => bucket.startsWith(prefix)), display));
+    const normal = (policy?.buckets ?? []).filter(bucket => bucket.startsWith(prefix) && !selected.has(bucket) && !unknown.includes(bucket));
+    lines.push(...ordinaryLines(product, data, normal, unknown.filter(bucket => bucket.startsWith(prefix)), display));
   }
   const present = new Set<string>(data.products.map(product => product.product));
   for (const bucket of unknown) {

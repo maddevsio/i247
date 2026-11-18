@@ -1,6 +1,5 @@
 import type { DigestMessage } from '../schedules/schedule-driver.js';
 import { quotaAdvice } from './quota-advice.js';
-import type { threadObservationSensor } from '../sensors/thread-observation/sensor.js';
 
 type Report = NonNullable<DigestMessage['digest']>;
 type Sensor = Report['sensors'][number];
@@ -13,11 +12,9 @@ function words(ru: boolean) {
   return ru ? {
     decide: 'Решай сам по доступным данным.', normal: 'Действие не требуется.',
     scheduler: 'Состояние планировщика не измерено.', missing: 'не измерено', noObservations: 'Наблюдения отсутствуют.',
-    queue: 'Треды · очередь не измерена.', incompleteQueue: 'Треды · полный размер очереди не измерен.',
   } : {
     decide: 'Decide using the available evidence.', normal: 'No action required.',
     scheduler: 'Scheduler state unmeasured.', missing: 'unmeasured', noObservations: 'No observations.',
-    queue: 'Threads · queue unmeasured.', incompleteQueue: 'Threads · full queue size unmeasured.',
   };
 }
 
@@ -34,22 +31,20 @@ function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: bo
   const text = words(ru);
   const crossed = sensor.thresholds.map(row => `${row.path}=${row.value} > ${row.above}`);
   if (crossed.length) return [`${sensor.id} · ${crossed.join(', ')}.`];
-  const readings = configured.map(({ path }) => ({ path, value: measurement(sensor.data, path) }));
-  const missing = readings.filter(({ path, value }) => typeof value !== 'number' || !Number.isFinite(value)
-    || path.endsWith('.visibleQueuedCount') && measurement(sensor.data, path.replace(/visibleQueuedCount$/, 'complete')) !== true)
-    .map(row => row.path);
-  if (missing.length) return [`${sensor.id} · ${missing.join(', ')}: ${text.missing}. ${text.decide}`];
-  if (readings.length) return [`${sensor.id} · ${readings.map(row => `${row.path}=${row.value}`).join(', ')}. ${text.normal}`];
-  return [];
-}
-
-function threadGap(sensor: Sensor, ru: boolean) {
-  const text = words(ru);
-  const data = sensor.data as ReturnType<typeof threadObservationSensor> | null;
-  const queues = (Array.isArray(data?.subjects) ? data.subjects : []).map(subject => subject.observation?.queue);
-  if (!queues.length || queues.some(queue => queue?.visibleQueuedCount == null)) return [`${text.queue} ${text.decide}`];
-  if (queues.some(queue => !queue!.complete)) return [`${text.incompleteQueue} ${text.decide}`];
-  return [];
+  const known: string[] = [], missing: string[] = [];
+  for (const { path } of configured) {
+    const value = measurement(sensor.data, path);
+    if (typeof value !== 'number' || !Number.isFinite(value)
+      || path.endsWith('.visibleQueuedCount') && measurement(sensor.data, path.replace(/visibleQueuedCount$/, 'complete')) !== true) {
+      missing.push(path);
+    } else {
+      known.push(`${path}=${value}`);
+    }
+  }
+  const lines: string[] = [];
+  if (known.length) lines.push(`${sensor.id} · ${known.join(', ')}. ${text.normal}`);
+  if (missing.length) lines.push(`${sensor.id} · ${missing.join(', ')}: ${text.missing}. ${text.decide}`);
+  return lines;
 }
 
 function capacityAdvice(sensor: Sensor, project: string, display: { language: string; timezone: string; ru: boolean }) {
@@ -66,9 +61,6 @@ function sensorAdvice(sensor: Sensor, report: Report, display: { language: strin
   const { ru } = display;
   const text = words(ru);
   const thresholds = thresholdLines(sensor, configured, ru);
-  if (sensor.id === 'thread-observation') {
-    return thresholds.length ? thresholds : threadGap(sensor, ru);
-  }
   if ('reason' in sensor) {
     if (sensor.id !== 'capacity' && !configured.length) return [];
     const reason = sensor.reason.replace(/\s+/g, ' ').trim().slice(0, 160);

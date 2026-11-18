@@ -44,13 +44,12 @@ it('renders observed quota action, normal quota and exact missing reasons in the
   expect(policy.unknown).toContain('opencode/10080');
   const before = structuredClone(report);
   const delivered = compactDigest(report, true, 'ru', 'Europe/Moscow');
-  expect(delivered.split('\n').slice(0, 4)).toEqual([
+  expect(delivered.split('\n').slice(0, 3)).toEqual([
     'OpenCode · недельная квота 0%. Действуй: приостанови новые назначения на OpenCode до 23.11 03:00 GMT+3.',
     'Codex · недельная квота 19%. Действие не требуется.',
     'Kimi · квота неизвестна: токен истёк. Решай сам по доступным данным.',
-    'Треды · очередь не измерена. Решай сам по доступным данным.',
   ]);
-  expect(delivered).not.toMatch(/адресат:|перепроверить|уведомление/);
+  expect(delivered).not.toMatch(/адресат:|перепроверить|уведомление|Треды · очередь не измерена\. Решай/);
   expect(report).toEqual(before);
   expect(supervisionLead(report, 'en', 'UTC')).toContain('Kimi · quota unknown: token expired. Decide using the available evidence.');
 });
@@ -71,10 +70,10 @@ it('keeps a complete threshold below bounds distinct from a partial lower bound'
   expect(lead(2)).toContain(`${path}=2. No action required.`);
   expect(supervisionLead(report, 'ru', 'UTC')).toBe('');
   queue.complete = false;
-  expect(supervisionLead(report, 'en', 'UTC')).toContain('full queue size unmeasured');
+  expect(supervisionLead(report, 'en', 'UTC')).toBe('');
   report.sensors[0].data = null;
   expect(lead(1)).toContain(`${path}: unmeasured`);
-  expect(supervisionLead(report, 'en', 'UTC')).toContain('Threads · queue unmeasured.');
+  expect(supervisionLead(report, 'en', 'UTC')).toBe('');
 });
 
 it('reports a host crossing even when an independent metric is missing and does not make up a host action', () => {
@@ -86,7 +85,10 @@ it('reports a host crossing even when an independent metric is missing and does 
   expect(supervisionLead(report, 'ru', 'UTC', context)).toBe('host-load · load5=16 > 15.');
   data.load5 = 4.18;
   report.sensors[0].thresholds = [];
-  expect(supervisionLead(report, 'ru', 'UTC', context)).toContain('cpuPercent: не измерено. Решай сам');
+  expect(supervisionLead(report, 'ru', 'UTC', context).split('\n')).toEqual([
+    'host-load · load5=4.18. Действие не требуется.',
+    'host-load · cpuPercent: не измерено. Решай сам по доступным данным.',
+  ]);
   expect(supervisionLead(report, 'ru', 'UTC', { ...context, thresholds: { 'host-load': thresholds['host-load'].slice(0, 1) } }))
     .toBe('host-load · load5=4.18. Действие не требуется.');
 });
