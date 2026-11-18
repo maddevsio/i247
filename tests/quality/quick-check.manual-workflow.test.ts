@@ -45,8 +45,8 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   expect(steps.find(step => step.run === 'make ci-check PHASE=conformance')).toMatchObject({ run: 'make ci-check PHASE=conformance' });
   expect(steps.find(step => step.run === 'make ci-check PHASE=conformance')!.if).toBe("steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.conformance == 'true')");
   const health = steps.find(step => step.name === 'Report source health and complexity')!;
-  expect(health.run).toContain('make ci-check PHASE=health-summary');
-  expect(health.run).not.toContain('```');
+  expect(health.run).toBe('make ci-check PHASE=health-summary');
+  expect(health.if).toContain("steps.install.outcome == 'success'");
   expect(steps.filter(step => step.name?.startsWith('Retain'))).toHaveLength(2);
 });
 
@@ -204,6 +204,7 @@ it('shows readable phase labels without changing phase commands or step IDs', ()
     expect.stringContaining('Verify candidate identity'), 'Plan required checks',
     'Check repository structure', 'Validate architecture decisions', 'Check TypeScript types', 'Lint source and tests',
     'Check for duplicate code', 'Check for dead code', 'Enforce code quality limits', 'Run tests with full coverage',
-    'Build CLI', 'Smoke test built CLI', 'Launcher package and timing smoke', 'Run conformance matrix', 'Generated check summary',
+    'Build CLI', 'Verify built CLI smoke in full test results', 'Launcher and offline package smoke', 'Run conformance matrix',
+    'Generated check summary', 'Report source health and complexity',
   ]);
 });

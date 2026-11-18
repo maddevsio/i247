@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
-afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); process.exitCode = 0; });
 it('entry point reports without Git or enforcement; check mode compares the main ancestor', async () => {
   await import('../../src/quality/health-main.ts');
   expect(execFileSync).not.toHaveBeenCalled();
@@ -28,10 +28,12 @@ it('entry point reports without Git or enforcement; check mode compares the main
   expect(process.exitCode).not.toBe(1);
 });
 it('permits initial introduction only when the inspected ancestor has no baseline', () => {
+  vi.stubEnv('I247_HEALTH_DIRECTORY', '/runner/attempt');
   vi.mocked(execFileSync).mockReturnValueOnce('abc').mockReturnValueOnce('');
   runHealthCheck(true);
   expect(process.exitCode).not.toBe(1);
   expect(vi.mocked(execFileSync).mock.calls).toHaveLength(2);
+  expect(readFileSync).toHaveBeenCalledWith('/runner/attempt/health/jscpd-dashboard.json', 'utf8');
 });
 it('fails closed on missing history, invalid files, score regression and a lowered contract', () => {
   vi.mocked(execFileSync).mockImplementationOnce(() => { throw new Error('missing\nhistory'); });

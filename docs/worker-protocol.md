@@ -22,22 +22,24 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    and open a PR to main with `Closes #N`. CI runs `make check`
    on the exact SHA; report the local result for that SHA. The gate requires 100% statements/branches/functions/lines,
    zero duplicates and zero dead code. No threshold changes or suppressions.
-5. Observe CI at its configured workflow stage, following briefing and task-status
-   prerequisites. Read CI guidance from `pr-check` or `ci-status`. Reuse exact-SHA green; wait for
-   pending CI. If no run exists, an authorized worker runs the suggested dispatch
-   once. On failure read the `ci-status` brief, fix, run the configured local gate and push.
-   Never cancel running PR checks by hand, including runs that look hung: status
-   commands only observe, and configured job and step timeouts end stuck work.
-   Inspect failures before retrying. Status commands do not start CI.
-6. Publish your own scoped result for the current PR head using the linked command
-   reference at the point shown by briefing: before independent decisions when
-   they precede CI, or immediately after CI succeeds for the default i247 process. For the standard “CI green; independent review; product
+5. After the local gate passes and you push, publish your own scoped result for
+   the current PR head using the linked command reference. Publish while CI is
+   pending. For the standard “CI green; independent review; product
    acceptance” AC, use `status: in-progress` and
    `remaining: "[gates] CI green; independent review; product acceptance"` only
    when gates are the sole remaining work. Leave other pending work, including
    post-landing live measurements, unmarked. Publication exit 0 confirms readback, even while
    delivery is pending. Repeat the same meaning-only command after an uncertain
    publication; never replace an uncertain operation with a new request.
+6. Observe CI at its configured workflow stage, following briefing and task-status
+   prerequisites. Read CI guidance from `pr-check` or `ci-status`. Reuse exact-SHA
+   green. If no run exists, an authorized worker runs the suggested dispatch once.
+   Yield while CI is queued or running. Green CI for the same head admits independent
+   review with the existing result. On failure read the `ci-status` brief, fix, run
+   the configured local gate, push and publish the new head’s result.
+   Never cancel running PR checks by hand, including runs that look hung: status
+   commands only observe, and configured job and step timeouts end stuck work.
+   Inspect failures before retrying. Status commands do not start CI.
 7. Follow the configured workflow's stages, owners and prerequisites shown by
    briefing and task-status. Each assigned independent decision owner reads their
    role's briefing (including matched ADRs), checks the exact candidate and
@@ -146,8 +148,8 @@ For example, after bootstrap, read issue 65 and its assignment with
 `i247 task-status --project example --issue 65 --format json`. Create a feature branch,
 make the change, run the configured local gate, push and open a PR to main with `Closes #65`.
 Use the [write command reference](task-verbs.md) to publish your result under the current assignment, then observe CI for the full
-pushed SHA. Run the suggested CI command once if no run exists; reuse green CI
-or wait for an existing run. Request independent review of that SHA. The reviewer
+pushed SHA. Run the suggested CI command once if no run exists. Yield
+while CI is pending. The current result and green CI admit independent review of that SHA. The reviewer
 starts the PR comment with `Review: APPROVE|CHANGES @ <sha>` and records their own
 assigned decision. Follow [worker protocol](worker-protocol.md) through
 acceptance, guarded merge and issue closure; a green check alone is not acceptance.

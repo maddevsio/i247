@@ -24,7 +24,7 @@ export function resultPublication({ config, project }: StartupInputs): string {
     const ci = stages.findIndex(stage => stage.criteria.some(row => row.source === 'ci'));
     if (decision >= 0 && ci > decision) return 'Publish task-impl for the configured result stage before independent decisions; observe CI when task-status reaches its configured stage.';
   }
-  return 'On CI success publish task-impl immediately.';
+  return 'After the local gate and push, publish task-impl for the current PR head. Check exact-SHA CI and dispatch once if suggested, then yield while CI is pending. Independent review requires the current result and green CI.';
 }
 
 /** Gate-only evidence names only decisions present in the resolved process. */
