@@ -54,7 +54,7 @@ function switchLink(root: string, name: string, destination: string): void {
 }
 
 /** Source and package releases share the same journal and pointer transaction. */
-export function activateRuntime(root: string, stage: ((release: string, current: string | null) => string) | null, log: (line: string) => void): boolean {
+export function activateRuntime(root: string, stage: ((release: string, current: string | null) => string | null) | null, log: (line: string) => void): boolean {
   root = resolve(root);
   mkdirSync(root, { recursive: true });
   // Exclusive directory lock survives a crash: an operator must inspect before removing it.
@@ -89,6 +89,10 @@ export function activateRuntime(root: string, stage: ((release: string, current:
     const release = mkdtempSync(join(root, 'release-'));
     try {
       const message = stage(release, current && resolve(root, current));
+      if (message === null) {
+        rmSync(release, { recursive: true, force: true });
+        return false;
+      }
       commandPhase('activate');
       activate(release);
       log(message);

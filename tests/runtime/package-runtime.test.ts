@@ -62,20 +62,31 @@ function version() {
   return result.stdout.trim();
 }
 
-it('installs, switches and rolls back through the stable launcher without Git, build or network', () => {
+it('preserves the previous installed revision when the same pinned update is repeated', () => {
   update(fixturePackage(firstSha), firstSha, undefined, ['--format', 'json']);
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ status: 'verified', restartRequired: false, runtime: root });
   const initial = readlinkSync(join(root, 'current'));
   expect(existsSync(join(initial, '.git'))).toBe(false);
   expect(version()).toBe(firstSha);
-  update(fixturePackage(nextSha, '0.2.0'), nextSha, undefined, ['--package-version', '0.2.0']);
+  const next = fixturePackage(nextSha, '0.2.0');
+  update(next, nextSha, undefined, ['--package-version', '0.2.0']);
+  const active = readlinkSync(join(root, 'current'));
   expect(log).toHaveBeenCalledWith(expect.stringContaining('Restart any already-running i247 processes'));
   expect(readlinkSync(join(root, 'previous'))).toBe(initial);
+  expect(version()).toBe(nextSha);
+  const installed = readdirSync(root);
+  update(next, nextSha, undefined, ['--package-version', '0.2.0', '--format', 'json']);
+  expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ status: 'verified', restartRequired: false });
+  expect(readlinkSync(join(root, 'current'))).toBe(active);
+  expect(readlinkSync(join(root, 'previous'))).toBe(initial);
+  expect(readdirSync(root)).toEqual(installed);
   expect(version()).toBe(nextSha);
   vi.mocked(spawnSync).mockClear();
   runCli(['rollback', '--runtime', root, '--format', 'json', '--quiet'], output);
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ status: 'verified', restartRequired: true });
   expect(spawnSync).not.toHaveBeenCalled();
+  expect(readlinkSync(join(root, 'current'))).toBe(initial);
+  expect(readlinkSync(join(root, 'previous'))).toBe(active);
   expect(version()).toBe(firstSha);
 });
 

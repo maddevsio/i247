@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { commandPhase } from '../platform/command-progress.js';
 import { activateRuntime, runtimeCommand } from './harness-runtime.js';
 
 type PackagePin = { artifact: string; sha: string; digest: string; version?: string };
+const packageDigest = '.package-digest';
 
 function readArtifact(path: string): Buffer {
   try { return readFileSync(path); }
@@ -23,7 +24,7 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
   const bytes = readArtifact(pin.artifact);
   if (createHash('sha256').update(bytes).digest('hex') !== pin.digest) throw new Error('Package SHA-256 digest mismatch');
   const configPath = resolve(config);
-  return activateRuntime(root, release => {
+  return activateRuntime(root, (release, current) => {
     commandPhase('unpack verified artifact');
     const archive = join(release, '.artifact.tgz');
     writeFileSync(archive, bytes);
@@ -38,7 +39,13 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
     if (runtimeCommand('node', [launcher, '--version'], release, process.env).trim() !== pin.sha) throw new Error('Installed package source SHA does not match the pinned revision');
     try { runtimeCommand('node', [launcher, '--quiet', '--config', configPath, 'config', 'check'], release, process.env); }
     catch (error) { throw new Error(`Package could not validate configuration at ${configPath}`, { cause: error }); }
+    const activeDigest = current && join(current, packageDigest);
+    if (activeDigest && existsSync(activeDigest) && readFileSync(activeDigest, 'utf8') === pin.digest) {
+      log(`Package already active: i247 ${manifest.version} (${pin.sha}) at ${current}`);
+      return null;
+    }
     symlinkSync('i247.mjs', join(release, 'bin/i247'));
+    writeFileSync(join(release, packageDigest), pin.digest);
     return `Package activated: i247 ${manifest.version} (${pin.sha}) at ${release}`;
   }, log);
 }
