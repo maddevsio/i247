@@ -7,7 +7,7 @@ import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 
 vi.mock('node:child_process', { spy: true });
 
-it('compares compact quota briefs, ignoring observation times and ages but sending percentage and state changes', async () => {
+it('compares compact quota briefs, ignoring observation times and ages and percentage drift but sending reset and state changes', async () => {
   const { config, directory } = scheduleFixture('changed');
   const target = config;
   const quotaSchedule = target.scheduling!.schedules.quota;
@@ -22,23 +22,25 @@ it('compares compact quota briefs, ignoring observation times and ages but sendi
   });
   const window = { window_minutes: 10080, remaining_percent: 68.1, state: 'open', resets_at: '2026-11-01T00:00:00Z' };
   const quota = { status: 'available', observed_at: '2026-11-01T00:00:00Z', age_seconds: null as number | null, freshness: 'live', pools: [{ windows: [window] }] };
-  const data = { products: [{ product: 'codex', quota }], github: { remaining: 3200, limit: 5000 }, throttling: { example: { mode: 'normal' } } };
+  const data = { status: 'available', freshness: 'fresh', products: [{ product: 'codex', quota }], github: { remaining: 3200, limit: 5000 }, throttling: { example: { mode: 'normal' } } };
   const save = () => writeFileSync(directory.path + '/capacity.json', JSON.stringify(data));
   const driver = { send: vi.fn() };
   const pass = (time: number, dryRun = false) => runSchedules(config, 'example', dryRun, { driver, now: () => time });
   const expectUnknown = async (time: number) => {
     const result = await pass(time);
     expect(result.messages).toHaveLength(2);
-    expect(result.messages[0].message).toContain('codex: unverified');
+    expect(result.messages[0].message).toContain('codex: неизвестно');
   };
   try {
     quota.status = 'unknown'; quota.pools = []; save();
     expect((await pass(-10000)).messages).toHaveLength(2);
     quota.status = 'available'; quota.pools = [{ windows: [window] }]; save();
-    const digest = (await pass(0, true)).messages[0].message;
-    expect(digest.split('\n').filter(Boolean)).toHaveLength(3);
-    expect(digest).toContain('Capacity\ncodex: available');
-    await pass(0);
+    readCommand.mockClear();
+    expect((await pass(0, true)).messages[0].message).toContain('7d: осталось 68.1%');
+    expect(readCommand).toHaveBeenCalledTimes(1);
+    const delivered = await pass(0);
+    expect(delivered.messages.map(item => [item.role, item.threadId])).toEqual([['supervisor', 'thread-s'], ['coordinator', 'thread-c']]);
+    expect(delivered.messages[1].message).not.toContain('68.1%');
     quota.observed_at = '2026-11-02T00:00:00Z'; quota.age_seconds = 60; quota.freshness = 'cache_fresh';
     window.resets_at = '2026-11-01T00:00:00.500Z'; save();
     expect((await pass(10000)).messages).toEqual([]);
@@ -48,7 +50,7 @@ it('compares compact quota briefs, ignoring observation times and ages but sendi
     window.resets_at = '2026-11-03T00:00:00Z'; save();
     expect((await pass(30000)).messages).toHaveLength(2);
     window.remaining_percent = 69.1; save();
-    expect((await pass(40000)).messages).toHaveLength(2);
+    expect((await pass(40000)).messages).toEqual([]);
     data.throttling.example.mode = 'narrow'; save();
     expect((await pass(50000)).messages).toHaveLength(2);
     window.state = 'exhausted'; save();

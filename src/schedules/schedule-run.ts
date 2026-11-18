@@ -81,7 +81,7 @@ function advicePrevious(config: FactoryConfig, state: ScheduleState, previous: S
   return receipts.length ? { ...receipts[0], failed: false } : previous;
 }
 
-/** Enrich only human delivery; compact comparison stays the stable sensor brief. */
+/** Enrich delivery from the acquired snapshot; comparison retains the stable sensor brief. */
 function withCapacityPolicy(config: FactoryConfig, project: string, report: Report): Report {
   const sensor = report.sensors.find(item => item.id === 'capacity' && item.status === 'observed');
   if (!sensor) return report;
@@ -105,17 +105,21 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const scheduled = scheduledAdvice(config, evaluation, cycle, advicePrevious(config, state, previous, role, threadId), role);
   const report = scheduled.report;
   if (!dryRun) retainThreadObservations(config, report);
-  const data = compactDigest(report);
+  const deliveryReport = withCapacityPolicy(config, project, report);
+  const capacityDetail = config.roles[role]?.permissions.includes('supervision.read') === true;
+  const language = config.roles[role]?.language ?? config.language;
+  const timezone = Object.values(config.notifications?.channels ?? {}).find(channel => channel.timezone)?.timezone;
+  const data = compactDigest(capacityDetail ? deliveryReport : report, capacityDetail, capacityDetail ? language : 'en', capacityDetail ? timezone : undefined);
   const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs);
   const { active, send } = digestIntent(report, previous, settings.contents.condition, comparison, scheduled.freshAdvice);
   // Dry-run intents live only in this disposable pass, so declarations still share dedupe without persistence.
   state[key] = { at: now, ...comparison, active, failed: send, teamAdvice: scheduled.memory };
   if (!dryRun) store.save(state);
   if (!send) return;
-  const message = { role, threadId, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
+  const message = { role, threadId, capacityDetail, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
   await deliverDigest(scheduleDriver(config, role, active, driver),
-    { ...message, digest: withCapacityPolicy(config, project, report) }, previous);
+    { ...message, digest: deliveryReport }, previous);
   state[key].failed = false;
   store.save(state);
   return { ...message, status: 'sent' as const };
