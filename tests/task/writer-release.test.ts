@@ -189,7 +189,7 @@ it('allows sequential desired target edits only on a verified writer while retai
     const current = readTrackedConfig(file);
     expect(Object.keys(current.scheduling!.schedules)).toEqual(['supervisor-tick', 'coordinator-tick']);
     const output = vi.fn(), receipt = paths.join(temp.path, 'receipt.json');
-    runCli(['config', 'apply', ...flags, '--key', 'scheduling'], output);
+    runCli(['config', 'apply', ...flags, '--key', 'scheduling', '--format', 'json'], output);
     expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ component: 'schedule loop', applicationStatus: 'pending', restartRequired: true });
     const core = coreStore(current); core.initialize();
     registerBinding(current, 'coordinator', 'actual', 'Controlled current host receipt');

@@ -7,13 +7,14 @@ import { adoptionReport } from '../../config/state/config-adoption.js';
 import type { CliContext } from '../cli-input.js';
 import { scheduleStatus } from '../../schedules/schedule-observations.js';
 import { renderScheduleHealth } from '../../schedules/schedule-health.js';
+import { renderSessionTransitions } from '../config-adoption-text.js';
 
 /** Validation and trusted operational-writer authority are checked by the dispatcher. */
 export function applyConfig({ values, output }: CliContext, config: FactoryConfig) {
   const id = values.project!;
   if (values.key && !values.key.startsWith('delivery.')) {
     const result = { ...changeAdoption(values.key, config), schedules: scheduleStatus(config) };
-    output(result, () => JSON.stringify(result) + '\n');
+    output(result, () => renderChangeAdoption(result));
     return;
   }
   const store = applicationState.applicationStore(config);
@@ -24,6 +25,20 @@ export function applyConfig({ values, output }: CliContext, config: FactoryConfi
     return { ...application.applicationReport(id, state), adoption: adoptionReport(config), schedules: scheduleStatus(config) };
   });
   output(result, () => application.renderApplication(result) + renderScheduleHealth(result.schedules) + '\n');
+}
+
+function renderChangeAdoption(row: ReturnType<typeof changeAdoption> & { schedules: ReturnType<typeof scheduleStatus> }) {
+  const outcome = [
+    `Config apply: ${row.key} · ${row.applicationStatus}`,
+    row.reason,
+    row.restartRequired ? 'Schedule loop restart required.' : undefined,
+    row.sessionReplacementRequired ? 'Session replacement requires owner verification.' : undefined,
+    row.migrationRequired ? 'Installation migration required.' : undefined,
+    ...renderSessionTransitions(row.affectedSessions ?? []),
+    row.next,
+    renderScheduleHealth(row.schedules),
+  ];
+  return outcome.filter(Boolean).join('\n') + '\n';
 }
 
 /** Adoption describes consumer boundaries, without creating or restarting a consumer. */

@@ -34,7 +34,7 @@ it.each([
   ['renders normal text status and requires the operational actor before any mutation', (s: ReturnType<typeof operator>) => {
   let text = '';
   runStateCli(cliInput(['state', 'status', '--config', s.file], value => { text += value; }));
-  expect(JSON.parse(text).valid).toBe(true);
+  expect(text).toContain('State status: OK · 1 file checked\n');
   for (const flags of [[], ['--role', 'coordinator']]) {
     const request = cliInput(['state', 'bind', '--config', s.file, '--key', 'audience', '--value', 'actual', '--text', 'Observed source', ...flags], () => {});
     expect(() => runStateCli(request)).toThrow();
