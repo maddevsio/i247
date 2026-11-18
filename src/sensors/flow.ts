@@ -4,13 +4,12 @@ import * as deliveryMarker from '../delivery/delivery-marker.js';
 import { readWorkflow, workflowStages } from '../config/workflow.js';
 import { projectBoard } from '../board/board.js';
 import { sensorConfigSchema } from '../config/sensor-config.js';
-import { taskLabelEqual } from '../config/policy.js';
 
 type Board = ReturnType<typeof projectBoard>;
 const schema = z.object({
   waitingMinutes: z.number(), greenWaiting: z.number(), greenPrs: z.array(z.number()),
   deliveringPrs: z.array(z.number()), decidedWaiting: z.number(), decidedPrs: z.array(z.number()), readyWaiting: z.number(),
-  freeSlots: z.number().nullable(), idleRunners: z.number(), runners: z.number(),
+  readyIssues: z.array(z.number()).optional(), freeSlots: z.number().nullable(), idleRunners: z.number(), runners: z.number(),
 });
 
 /** Pure projection of the board snapshot: no extra CI, runner or task polling. */
@@ -32,11 +31,13 @@ export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(),
   }
   const runningJobs = new Set(board.tasks.flatMap(task => (task.ci?.jobs ?? []).filter(job => job.status === 'in_progress').map(job => job.id)));
   const active = board.tasks.filter(task => task.assignment?.active && config.roles[task.assignment.role].permissions.includes('work.submit')).length;
-  const readyWaiting = board.tasks.filter(task => !task.assignment?.active && task.labels.some(label => taskLabelEqual(label, project.policy.taskReadyLabel))).length;
   const ceiling = project.tasks.maxActive;
   const freeSlots = ceiling === undefined ? null : Math.max(0, ceiling - active);
+  const readyIssues = freeSlots !== null && freeSlots > 0
+    ? board.tasks.filter(task => task.actionable && !task.assignment?.active).map(task => task.issue)
+    : [];
   return { deliveringPrs, waitingMinutes: settings.waitingMinutes, greenWaiting: greenPrs.length, greenPrs, decidedWaiting: decidedPrs.length, decidedPrs,
-    readyWaiting: freeSlots !== null && freeSlots > 0 ? readyWaiting : 0,
+    readyWaiting: readyIssues.length, readyIssues,
     freeSlots, idleRunners: Math.max(0, project.ci.runners - runningJobs.size), runners: project.ci.runners };
 }
 
@@ -54,11 +55,13 @@ function waitingPull(task: Board['tasks'][number], stages: ReturnType<typeof wor
 
 export const flowSensor = {
   schema,
-  read: (config: FactoryConfig, project: string) => flowFacts(config, projectBoard(config, project), Date.now(), deliveryMarker.localDeliveries(config)),
+  read: (config: FactoryConfig, project: string): z.infer<typeof schema> => flowFacts(config, projectBoard(config, project), Date.now(), deliveryMarker.localDeliveries(config)),
 };
 
 /** Runner counts are configured slots less observed running board jobs, not a pool health probe. */
 export function flowBrief(data: z.infer<typeof schema>) {
-  const refs = (prs: number[]) => prs.length ? ` (${prs.map(pr => `#${pr}`).join(' ')})` : '';
-  return `${data.greenWaiting} PRs green >${data.waitingMinutes}m without decision assignee${refs(data.greenPrs)} · ${data.decidedWaiting} decided not delivering${refs(data.decidedPrs)} · ${data.deliveringPrs.length} delivering${refs(data.deliveringPrs)} · ${data.idleRunners}/${data.runners} runner slots idle (board) · ${data.readyWaiting} ready unassigned · ${data.freeSlots ?? 'unknown'} implementer slots free`;
+  const refs = (numbers: number[]) => numbers.length ? ` (${numbers.map(number => `#${number}`).join(' ')})` : '';
+  const readyIssues = data.readyIssues ?? [];
+  const next = readyIssues.length ? ' · Check write conflicts before assignment.' : '';
+  return `${data.greenWaiting} PRs green >${data.waitingMinutes}m without decision assignee${refs(data.greenPrs)} · ${data.decidedWaiting} decided not delivering${refs(data.decidedPrs)} · ${data.deliveringPrs.length} delivering${refs(data.deliveringPrs)} · ${data.idleRunners}/${data.runners} runner slots idle (board) · ${data.readyWaiting} ready unassigned${refs(readyIssues)} · ${data.freeSlots ?? 'unknown'} implementer slots free${next}`;
 }
