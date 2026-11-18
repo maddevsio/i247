@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, renameSync, watch, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
@@ -93,6 +93,15 @@ it('adopts atomic YAML and overlay replacements under one lease and keeps the la
     expect(reading.status).toBe('active');
     expect(reading.observations[0].acceptedRevision).toBe(reading.expectedRevision);
     expect(readFileSync(owner, 'utf8')).toBe(token);
+
+    const stopped = await nextPass(() => {
+      s.store.update((state, save) => { state!.stop = { active: true, source: 'Controlled OWNER STOP' }; save(state!); });
+      replace(s.overlay, 'sensors.local.timeoutMs: 1100\n');
+    });
+    expect(stopped).toMatchObject({ stopped: { active: true }, messages: [] });
+    expect(desiredRevision(loadConfig(s.file))).not.toBe(adopted);
+    expect(receipt()).toBe(adopted);
+    expect(readFileSync(owner, 'utf8')).toBe(token);
   } finally { process.emit('SIGTERM'); await running; }
 });
 
@@ -159,6 +168,8 @@ it('keeps an in-flight pass on its snapshot when YAML is replaced during acquisi
   const acquired = new Promise<void>(resolve => { begin = resolve; });
   const paused = new Promise<void>(resolve => { resume = resolve; });
   const read = sensing.sense;
+  const watchers = vi.mocked(watch);
+  watchers.mockClear();
   const observe = vi.spyOn(sensing, 'sense').mockImplementationOnce(async (...args) => {
     begin();
     await paused;
@@ -173,8 +184,18 @@ it('keeps an in-flight pass on its snapshot when YAML is replaced during acquisi
   }, 120, false, s.file);
   try {
     await acquired;
+    const yamlWatcher = watchers.mock.results[0].value;
+    const changed = new Promise<void>(resolve => {
+      const onChange = (_: string, filename: string | Buffer | null) => {
+        if (filename !== basename(s.file)) return;
+        yamlWatcher.off('change', onChange);
+        resolve();
+      };
+      yamlWatcher.on('change', onChange);
+    });
     s.config.scheduling!.schedules.readings.timing = { kind: 'interval', intervalSeconds: 2 };
     replace(s.file, stringify(s.config));
+    await changed;
     const wanted = desiredRevision(loadConfig(s.file));
     expect(s.store.read()!.configuration.accepted['schedule-loop']).toBeUndefined();
     clock.mockReturnValue(now + 2000);
