@@ -71,6 +71,7 @@ export function validateConfigReferences(config: FactoryConfig, baseDirectory: s
     config.capacitySource.cwd = resolve(baseDirectory, config.capacitySource.cwd);
     config.capacitySource.cacheFile = resolve(baseDirectory, config.capacitySource.cacheFile);
   }
+  validateCiJobs(config);
   validateRoles(config);
   validateSensorAdviceReferences(config);
   if (config.scheduling) resolveScheduleDeclarations(config, config.scheduling.schedules);
@@ -120,5 +121,20 @@ function validateRoles(config: FactoryConfig) {
   for (const [name, role] of Object.entries(config.roles)) {
     reference(config.profiles, role.profile, 'profile', `roles.${name}.profile`);
     role.candidates?.forEach((id, index) => reference(config.profiles, id, 'profile', `roles.${name}.candidates[${index}]`));
+  }
+}
+
+/** Both declarations describe the same required candidate jobs. */
+function validateCiJobs(config: FactoryConfig) {
+  const readiness = config.githubReadiness;
+  if (!readiness?.ciSource) return;
+  const checks = readiness.requiredChecks;
+  const jobs = readiness.ciSource.requiredJobs;
+  const checksOnly = checks.filter(name => !jobs.includes(name));
+  const jobsOnly = jobs.filter(name => !checks.includes(name));
+  if (checksOnly.length || jobsOnly.length) {
+    configProblem('githubReadiness.ciSource.requiredJobs',
+      `CI job names differ: requiredChecks only ${JSON.stringify(checksOnly)}; requiredJobs only ${JSON.stringify(jobsOnly)}`,
+      'Equal case-sensitive membership in requiredChecks and ciSource.requiredJobs (order does not matter)', checks);
   }
 }

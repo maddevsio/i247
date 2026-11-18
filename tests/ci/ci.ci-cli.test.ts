@@ -4,6 +4,8 @@ import { expect, it, vi } from 'vitest';
 import { ciNext, ciSnapshot } from '../../src/ci/ci.js';
 import * as cli from '../../src/cli/cli.js';
 import { scopedConfigFile, configuration as config, candidateSha as head, previousSha as merge } from '../fixtures/fixture.js';
+import { showCliCi } from '../../src/cli/cli-ci.js';
+import { cliInput } from '../../src/cli/cli-input.js';
 
 const fixtureFile = scopedConfigFile();
 
@@ -44,6 +46,7 @@ it('binds optional PR context to exact HEAD and generates its dispatch identity 
 
 
 it('exposes a DB-free JSON CLI and rejects invalid invocation', () => {
+  expect(() => showCliCi(cliInput(['ci-status', '--project', 'example'], vi.fn()))).toThrow('ci-status requires config and project');
   const write = vi.fn();
   reply(run, { total_count: 1, jobs: [job] });
   cli.runCli(['--format', 'json', '--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', head, '--run', '42'], write);
@@ -96,7 +99,7 @@ expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'success', re
 });
 
 it('requires configuration before observing hosted CI', () => {
-  expect(() => cli.runCli(['ci-status', '--project', 'example', '--sha', head], () => {})).toThrow('requires config');
+  expect(() => cli.runCli(['ci-status', '--project', 'example', '--sha', head], () => {})).toThrow('requires i247.yaml');
 });
 
 it('names the required ref flag before dispatching', () => {

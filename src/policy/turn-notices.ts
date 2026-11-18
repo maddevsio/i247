@@ -1,3 +1,4 @@
+import { localBriefing } from '../bootstrap/briefing-mode.js';
 import { configurationContext } from './config-application-context.js';
 import { progressQuiet } from '../platform/command-progress.js';
 import type { CliContext } from '../cli/cli-input.js';
@@ -9,6 +10,7 @@ import { deliveryStageRoles, readWorkflow } from '../config/workflow.js';
 
 /** Notices use effective config and stderr, preserving machine-readable results. */
 export function policyNotices({ values, command }: CliContext) {
+  if (localBriefing(command, values)) return;
   if (values.quiet || progressQuiet() || !values.config || !values.project || (!values.role && !['board', 'ci-status', 'ci-dispatch'].includes(command))) return;
   if (!policyRegistry.some(unit => unit.deliver.some(point => point.point === 'turn' && point.verbs?.includes(command)))) return;
   let config;

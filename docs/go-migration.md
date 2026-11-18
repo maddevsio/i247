@@ -2,7 +2,7 @@
 
 #613 is the planning precondition for #536. This replaces its tentative domain waves; it does not authorize the port. No Go implementation is included. Existing [#623](https://github.com/maddevsio/i247/issues/623), which absorbs #589 and depends on #536, is the LAST wave; it is not a new draft in this batch.
 
-#536 still requires #595, the listed TS bug deliveries and disposition of remaining features. Its service-install comment is recorded below; existing behavior remains the migration contract.
+#595 closed on 2026-11-15; #536 still requires the listed TS bug deliveries and disposition of remaining features. Its service-install comment is recorded below; existing behavior remains the migration contract.
 
 
 ## Observed TypeScript graph
@@ -112,7 +112,7 @@ Ownership uses literal file paths and recursive directory prefixes (trailing sla
 | `internal/sensors/`, `tests/fixtures/conformance/scenarios/sense/` | sensors |
 | `internal/schedules/`, `tests/fixtures/conformance/scenarios/schedule/` | schedules |
 All shared test helpers, shared fixture blobs, module/lockfiles, launcher registry/generator, CI workflow and Makefile remain wave-0-owned throughout migration. Later dependency requests are queued to that owner and serialized before the requesting slice; never edit go.mod/go.sum in parallel. Prefer standard library dependencies; predeclare approved tools/libraries in wave 0. New verb fixtures stay under their owned scenario directories. Existing shared fixture blobs are read-only to later waves.
-Wave 8 completes #536 with Node removal as a serialized integration step after every slice, external sensor/schedule smoke and #595 architecture decision handling. The wave-0 owner retains root/shared-file ownership for that integration; assign a separate cleanup task only after all slice writers release and explicitly transfer paths. Do not delete TS implementations in parallel slice PRs. Record old/new CLI cold-start and suite wall times per wave without weakening behavior gates. This completes the port before the LAST wave, #623; #536 must not depend on #623, which would reverse the existing depends edge.
+Wave 8 completes #536 with Node removal as a serialized integration step after every slice, external sensor/schedule smoke and the completed [#595 architecture reconciliation](reports/adr-reconciliation-595.md). The wave-0 owner retains root/shared-file ownership for that integration; assign a separate cleanup task only after all slice writers release and explicitly transfer paths. Do not delete TS implementations in parallel slice PRs. Record old/new CLI cold-start and suite wall times per wave without weakening behavior gates. This completes the port before the LAST wave, #623; #536 must not depend on #623, which would reverse the existing depends edge.
 
 ## LAST wave 9: existing #623 (depends on #536 and every slice; absorbs #589)
 

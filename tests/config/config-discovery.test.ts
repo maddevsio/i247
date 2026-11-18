@@ -5,7 +5,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { join } from 'node:path';
 import { discoverConfig } from '../../src/config/config-discovery.js';
 
-it('finds the nearest root from nested directories and preserves launcher fallback outside targets', () => {
+it('finds the nearest root from nested directories without selecting a packaged fallback outside targets', () => {
   const temp = temporaryDirectory('i247-discovery-');
   const root = temp.path;
   try {
@@ -14,8 +14,7 @@ it('finds the nearest root from nested directories and preserves launcher fallba
     fs.writeFileSync(join(root, 'i247.yaml'), 'version: 1');
     expect(discoverConfig(join(child, 'nested'))).toBe(join(root, 'i247.yaml'));
     fs.writeFileSync(join(child, 'i247.yaml'), 'version: 1');
-    expect(discoverConfig(join(child, 'nested'), '/fallback')).toBe(join(child, 'i247.yaml'));
-    expect(discoverConfig('/', '/fallback')).toBe('/fallback');
+    expect(discoverConfig(join(child, 'nested'))).toBe(join(child, 'i247.yaml'));
     expect(discoverConfig('/')).toBeUndefined();
     expect(discoverConfig()).toBe(join(process.cwd(), 'i247.yaml'));
     expect(cliInput(['config', 'show', '--default-config', '/installation/i247.yaml', '--config', '/override.yaml'], () => {}).values.config).toBe('/override.yaml');

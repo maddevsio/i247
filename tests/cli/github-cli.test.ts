@@ -8,6 +8,7 @@ import { runCli } from '../../src/cli/cli.js';
 import * as fixture from '../fixtures/fixture.js';
 import recorded from '../fixtures/attachments-full.json' with { type: 'json' };
 import { canonicalState, taskUrl } from '../fixtures/github-fixture.js';
+import { githubCommandInput } from '../../src/cli/github-cli-input.js';
 
 
 it('uses the selected repository for issue and PR observations with overlapping numbers', () => {
@@ -95,4 +96,8 @@ it('integrates count, full+json reads, immediate downloads and JSON without sign
     expect(output.mock.calls[3][0]).toContain('attachments: 0');
     runCli([...args, '--format', 'json'], output);
     expect(JSON.parse(output.mock.calls[4][0]).attachments).toEqual({ count: 0, files: [] });
+});
+
+it('refuses GitHub status selectors without a configuration before observation', () => {
+  expect(() => githubCommandInput('task-status', { project: 'example', issue: '8' }, ['task-status'])).toThrow('GitHub status requires config, project and positive issue/PR number');
 });

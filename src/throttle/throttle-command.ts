@@ -1,3 +1,4 @@
+import { localBriefing } from '../bootstrap/briefing-mode.js';
 import { authorize } from '../config/authorization.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { loadConfig } from '../config/config-file.js';
@@ -10,6 +11,7 @@ export function withThrottleCommand<T>(context: CliContext, operation: () => T |
   const commands = ['board', 'briefing', 'capacity', 'task-assign', 'github-call', 'deliver', 'deliver-queue', 'ci-dispatch'];
   if (!commands.includes(command) || !values.config) return operation();
   if (command === 'board' && (!values.project || context.positionals.length !== 1 || Object.keys(values).some(key => !['config', 'project', 'format'].includes(key)))) return operation();
+  if (localBriefing(command, values)) return operation();
   const config = loadConfig(values.config);
   if (command === 'briefing' && !config.roles[values.role ?? '']?.permissions.includes('task.assign')) return operation();
   if (command === 'capacity') {

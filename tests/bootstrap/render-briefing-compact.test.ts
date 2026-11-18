@@ -30,7 +30,7 @@ it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets ever
       if (rule.appliesTo.includes(role)) expect(first).toContain(rule.text);
     }
     expect(output.indexOf('identity:')).toBeLessThan(output.indexOf('scheduling:'));
-    expect(output.indexOf('scheduling:')).toBeLessThan(output.indexOf('next:'));
+    expect(output.indexOf('next:')).toBeLessThan(output.indexOf('scheduling:'));
     expect(output.indexOf('next:')).toBeLessThan(output.indexOf('sections:'));
     expect(output).not.toMatch(/acceptance/i);
     if (JSON.parse(source).decisionGuidance) {
@@ -72,6 +72,7 @@ it('keeps the default supervisor brief pointing at the closed-loop guidance', ()
 it('bounds untrusted long fields and large rule collections with detail pointers', () => {
   const context = JSON.parse(startupContext(configuration(), 'implementer', 'example'));
   context.next = 'я'.repeat(1000);
+  context.nextCommand = 'я'.repeat(1000);
   context.runtime = 'x'.repeat(1000);
   context.project.context.entry = 'x'.repeat(1000);
   context.operatingRules = Array.from({ length: 100 }, (_, i) => ({ id: i, state: 'active', text: 'rule '.repeat(50) }));
@@ -81,7 +82,7 @@ it('bounds untrusted long fields and large rule collections with detail pointers
   const output = renderBriefing(JSON.stringify(context), ['x'.repeat(1000)]);
   budget(output);
   expect(output).toContain('rule: see --section all');
-  expect(output).toContain('next: see --section next');
+  expect(output).toContain("next: i247 task-status --project 'example' --issue N; see --section next");
   expect(output).toContain('operatingRules:');
   expect(renderBriefing(startupContext(configuration(), 'reviewer', 'example'))).toContain('decisionGuidance:');
   context.operatingRules = [];
@@ -90,6 +91,9 @@ it('bounds untrusted long fields and large rule collections with detail pointers
     context.artifactGuidance = 'Line one.\nLine two.';
     budget(renderBriefing(JSON.stringify(context)));
   }
+  delete context.nextCommand;
+  context.next = 'i247 task-status --project example --issue 8';
+  expect(renderBriefing(JSON.stringify(context))).toContain('next: i247 task-status --project example --issue 8');
 });
 
 it('keeps JSON complete and serves indexed sections without changing startup data', async () => {

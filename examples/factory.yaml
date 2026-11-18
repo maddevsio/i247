@@ -1,4 +1,7 @@
-# Illustrative installation, never the live i247 config. Replace repository, identity and paths.
+# Illustrative single-project installation, never the live i247 config.
+# Prefer i247 init --defaults from your target root; it detects facts and uses your README.
+# The example root points at this checkout so it validates here; init sets root to its own config directory.
+# Add role context only when your project owns those files. Replace repository and identity.
 # Example: i247 config set --config examples/factory.yaml --project example --role coordinator
 #   --session <actual-thread-id> --key ci.runners --value 2
 # Configuration format version.
@@ -76,11 +79,6 @@ roles:
   implementer:
     human: none
     alias: "imp"
-    context:
-      - {
-          path: docs/worker-protocol.md,
-          why: Follow the assigned implementation and verification route.
-        }
     language: en
     profile: default
     candidates:
@@ -94,16 +92,6 @@ roles:
   reviewer:
     human: none
     alias: "rev"
-    context:
-      - {
-          path: docs/worker-protocol.md,
-          why: Check independent review and exact revision evidence.
-        }
-      - {
-          path: docs/task-verbs.md,
-          section: Meaning-only write commands,
-          why: Publish the assigned review through the supported command.
-        }
     language: en
     profile: decision
     permissions:
@@ -112,12 +100,6 @@ roles:
   acceptor:
     human: none
     alias: "acc"
-    context:
-      - {
-          path: docs/task-verbs.md,
-          section: Meaning-only write commands,
-          why: Verify acceptance criteria and publish product acceptance evidence.
-        }
     language: en
     profile: decision
     permissions:
@@ -477,10 +459,6 @@ workflow:
       terminal: true
 context:
   entry: README.md
-  directory: docs
-  product: README.md
-  architecture: docs/architecture.md
-  reference: docs/interfaces.md
 operational:
   # file keeps local values outside git; github-variables uses repository Actions variables.
   driver: file
