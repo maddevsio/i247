@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { scheduleHealth } from '../../src/schedules/schedule-health.js';
 import { supervisionLead } from '../../src/notifications/supervision-digest.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
@@ -36,7 +37,7 @@ it('uses actual configured host threshold crossings and existing stalled signals
   report.sensors = [{ ...template, id: 'host-load', data: { load5: 4.7, cpuPercent: 93, cpus: 8 }, actNow: false }];
   expect(supervisionLead(report, 'en')).toContain('no intervention required by the received signals');
   report.sensors[0].actNow = true;
-  expect(supervisionLead(report, 'en')).toContain('verify the received signal');
+  expect(supervisionLead(report, 'en')).toContain('verify the observations');
   report.sensors[0].thresholds = [{ path: 'load5', value: 16, above: 15 }];
   const lead = supervisionLead(report, 'ru', 'UTC', context);
   expect(lead).toContain('запросить точечную проверку');
@@ -50,12 +51,15 @@ it('uses actual configured host threshold crossings and existing stalled signals
 
 it('keeps unknown observations uncertain and uses only already-routed team advice', () => {
   const report = digestFixture().digest!;
-  report.sensors[0].status = 'unavailable';
-  expect(supervisionLead(report, 'en', 'UTC', context)).toContain('verify the received signal');
+  report.sensors[0].status = 'unavailable'; report.sensors[0].data = null;
+  expect(supervisionLead(report, 'en', 'UTC', context)).toContain('verify the observations');
   expect(supervisionLead(report, 'ru', 'UTC')).toContain('влияние на работу не подтверждено');
   report.teamAdvice = { desiredProductive: 2, hardLimit: 4, productive: null, waiting: null, unknown: null, workers: [], opportunity: null,
     advice: [{ role: 'sup', condition: 'uncertain-opportunity', kind: 'check-applicability', issues: [7], message: 'Check dependencies for #7.' }] };
   expect(compactDigest(report, true, 'en', 'UTC', context).split('Check dependencies for #7.')).toHaveLength(2);
+  report.teamAdvice.advice[0].issues = [];
+  expect(supervisionLead(report, 'en', 'UTC', context)).toContain('Proof: team evaluation');
+  expect(supervisionLead(report, 'ru', 'UTC', context)).toContain('Доказательство: оценка команды');
   expect(supervisionLead({ ...report, teamAdvice: undefined, sensors: [] }, 'ru', 'UTC')).toContain('наблюдения отсутствуют');
   expect(supervisionLead({ ...report, teamAdvice: undefined, sensors: [] }, 'en', 'UTC')).toContain('no observations');
 });
@@ -79,4 +83,44 @@ it('identifies the exhausted OpenCode weekly window after a nonblocking short wi
   expect(lead).toContain('Доказательство: opencode: 7d: осталось 0% · сброс 23.11 03:00 GMT+3');
   expect(lead).not.toContain('осталось 79%');
   expect(lead).toContain('влияние на назначения не установлено');
+});
+
+it('turns embedded missing quota/partial team evidence and empty input into bounded checks, never an all-clear or blocked assignment', () => {
+  const { report, data } = quotaReport();
+  data.status = 'unknown'; data.freshness = 'unknown'; data.products = [];
+  const template = report.sensors[0];
+  report.sensors.push({ ...template, id: 'thread-observation', data: { status: 'partial', subjects: [] }, actNow: null });
+  const before = structuredClone(report);
+  const lead = supervisionLead(report, 'en', 'UTC', context);
+  expect(lead).toContain('verify the observations with crd before deciding');
+  expect(lead).toContain('source=unknown; freshness=unknown');
+  expect(lead).toContain('thread-observation: status=observed; source=partial; act-now=unknown');
+  expect(lead).not.toMatch(/no intervention required|work is blocked|paid continuation permitted|workers=0/);
+  expect(report).toEqual(before);
+  report.sensors = report.sensors.slice(1);
+  expect(supervisionLead(report, 'ru', 'UTC', context)).toContain('перепроверить наблюдения');
+  report.sensors = [];
+  expect(supervisionLead(report, 'en', 'UTC', context)).toMatch(/verify the observations[\s\S]*Proof: no observations/);
+});
+
+it('keeps last-known provider data explicitly unverified and checks before selection rather than declaring work blocked', () => {
+  const { report, data } = quotaReport();
+  const quota = data.products[0].quota;
+  quota.status = 'unknown'; quota.freshness = 'last_known'; quota.reason = 'token_expired';
+  const lead = supervisionLead(report, 'ru', 'UTC', context);
+  expect(lead).toContain('перед выбором codex перепроверить наблюдение квоты; адресат: crd');
+  expect(lead).toContain('status=unknown; freshness=last_known; snapshot=fresh; token_expired');
+  expect(lead).not.toMatch(/работа заблокирована|за кредиты разрешено/);
+  expect(supervisionLead(report, 'en', 'UTC', context)).toContain('before selecting it');
+});
+
+it('checks stale cached evidence and explicitly unavailable health instead of inferring readiness', () => {
+  const { report, data } = quotaReport();
+  data.products = []; data.status = 'available'; data.freshness = 'stale';
+  expect(supervisionLead(report, 'en', 'UTC', context)).toContain('freshness=stale');
+  expect(supervisionLead(report, 'en', 'UTC', context)).not.toContain('no intervention required');
+  const health = scheduleHealth({ project: 'example', installationId: null, audience: [], available: false,
+    revision: null, schedules: [] }, 0);
+  report.sensors = [{ ...report.sensors[0], id: 'schedule-health', data: health, actNow: false }];
+  expect(supervisionLead(report, 'en', 'UTC', context)).toMatch(/verify the observations[\s\S]*available=false/);
 });

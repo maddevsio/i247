@@ -18,11 +18,20 @@ function decision(action: string, reason: string, proof: string, display: Displa
     : `${display.recipient}: ${action}\nReason: ${reason}.\nProof: ${proof}`;
 }
 
+function unverifiedQuota(product: Capacity['products'][number], data: Capacity, display: Display) {
+  const ru = display.language.startsWith('ru'), quota = product.quota;
+  return decision(ru ? `перед выбором ${product.product} перепроверить наблюдение квоты; адресат: ${display.coordinator}.`
+    : `verify the ${product.product} quota observation with ${display.coordinator} before selecting it.`,
+  ru ? 'текущая квота не подтверждена; влияние на работу неизвестно' : 'current quota is unverified; work impact is unknown',
+  `${product.product}: status=${quota.status}; freshness=${quota.freshness}; snapshot=${data.freshness}${quota.reason ? `; ${quota.reason}` : ''}`, display);
+}
+
 function quotaDecisions(sensor: Sensor, project: string, display: Display) {
   const data = sensor.data as Capacity;
   const policy = data.throttling?.[project], ru = display.language.startsWith('ru');
   return data.products.flatMap(product => {
     const status = capacityProductStatus(data, product, policy?.mode === 'stop' ? undefined : policy);
+    if (status === 'unverified') return [unverifiedQuota(product, data, display)];
     if (status !== 'unavailable' && status !== 'credits continuation') return [];
     const window = product.quota.pools.flatMap(pool => pool.windows).find(window => window.state === 'exhausted' || window.remaining_percent === 0);
     const proof = `${product.product}: ${window ? capacityWindowLine(window, display) : ru ? 'обычная работа запрещена источником' : 'source disallows ordinary usage'}`;
@@ -72,6 +81,28 @@ function sensorDecisions(sensor: Sensor, report: Report, display: Display) {
   return [];
 }
 
+function missingObservation(sensor: Sensor) {
+  if (sensor.status !== 'observed') return true;
+  const data = sensor.data as { status?: string; freshness?: string; available?: boolean };
+  return ['unknown', 'unavailable', 'partial'].includes(data.status ?? '')
+    || ['unknown', 'stale'].includes(data.freshness ?? '') || data.available === false;
+}
+
+function observationProof(sensor: Sensor) {
+  const data = sensor.data as { status?: string; freshness?: string; available?: boolean; reason?: string } | null;
+  const facts = { status: sensor.status, source: data?.status, freshness: data?.freshness, reason: data?.reason,
+    available: data?.available, 'act-now': sensor.actNow };
+  return `${sensor.id}: ${Object.entries(facts).filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}=${value ?? 'unknown'}`).join('; ')}`;
+}
+
+function evidenceCheck(proof: string, display: Display) {
+  const ru = display.language.startsWith('ru');
+  return decision(ru ? `перед решением перепроверить наблюдения; адресат: ${display.coordinator}.`
+    : `verify the observations with ${display.coordinator} before deciding.`,
+  ru ? 'влияние на работу не подтверждено' : 'work impact is unverified', proof, display);
+}
+
 function displaySettings(language: string, timezone: string | undefined, context: SupervisionContext | undefined): Display {
   const ru = language.startsWith('ru');
   return { language, timezone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -84,13 +115,14 @@ export function supervisionLead(report: Report, language: string, timezone?: str
   const display = displaySettings(language, timezone, context);
   const advice = (report.teamAdvice?.advice ?? []).map(item => decision(`${item.role}: ${item.message}`,
     item.condition, item.issues.map(issue => `#${issue}`).join(', ') || (ru ? 'оценка команды' : 'team evaluation'), display));
-  const decisions = [...advice, ...report.sensors.flatMap(sensor => sensorDecisions(sensor, report, display))];
+  const decisions = [...advice, ...report.sensors.flatMap(sensor => {
+    const selected = sensorDecisions(sensor, report, display);
+    return selected.length ? selected : missingObservation(sensor) ? [evidenceCheck(observationProof(sensor), display)] : [];
+  })];
   if (decisions.length) return decisions.join('\n\n');
-  const proof = report.sensors.map(sensor => `${sensor.id}: ${sensor.status}; act-now=${sensor.actNow ?? 'unknown'}`).join('; ');
-  if (report.sensors.some(sensor => sensor.status !== 'observed' || sensor.actNow === true)) return decision(
-    ru ? `перед решением перепроверить полученный сигнал; адресат: ${display.coordinator}.` : `verify the received signal with ${display.coordinator} before deciding.`,
-    ru ? 'влияние на работу не подтверждено' : 'work impact is unverified', proof, display);
+  const proof = report.sensors.map(observationProof).join('; ') || (ru ? 'наблюдения отсутствуют' : 'no observations');
+  if (!report.sensors.length || report.sensors.some(sensor => sensor.actNow === true)) return evidenceCheck(proof, display);
   return decision(ru ? 'вмешательство по полученным сигналам не требуется.' : 'no intervention required by the received signals.',
     ru ? 'подтверждённое действие не выведено; неизвестные данные не доказывают блокировку или доступность платного продолжения'
-      : 'no supported action derived; unknown data proves neither blocked work nor paid continuation', proof || (ru ? 'наблюдения отсутствуют' : 'no observations'), display);
+      : 'no supported action derived; unknown data proves neither blocked work nor paid continuation', proof, display);
 }

@@ -193,10 +193,11 @@ function admittedSchedules(config: FactoryConfig, core: CoreState | undefined, w
 
 async function prepareDueSnapshots(config: FactoryConfig, project: string, selected: [string, Schedule][], context: AudienceContext) {
   for (const [id, settings] of selected) {
-    const due = settings.audience.filter(role => scheduleDue(settings,
-      context.state[audienceKey(id, settings, role, currentAudienceThread(config, id, role))], context.now));
-    if (!due.length) continue;
-    try { await observe(config, project, settings, due, context.observations); }
+    try {
+      const due = settings.audience.filter(role => scheduleDue(settings,
+        context.state[audienceKey(id, settings, role, currentAudienceThread(config, id, role))], context.now));
+      if (due.length) await observe(config, project, settings, due, context.observations);
+    }
     catch (error) { if (!context.dryRun) recordPass(config, id, settings, context.state, context.now, true); throw error; }
   }
   const acquired = [...context.observations.values()].at(-1);
