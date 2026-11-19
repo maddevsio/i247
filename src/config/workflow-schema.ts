@@ -20,6 +20,7 @@ export const workflowSchema = z.strictObject({
     entry: z.array(text).min(1).describe('All entry conditions, as human-readable guidance.'),
     output: text.describe('Expected stage result, including non-criterion outputs such as delivery.'),
     criteria: z.array(criterion).default([]).describe('Existing taskDefaults.outcomes IDs; decision owners inherit their criterion.'),
+    requires: z.array(criterion).refine(rows => new Set(rows).size === rows.length, 'Stage prerequisites must be unique').optional().describe('Outcome IDs required before entering this stage; omitted uses preceding stages.'),
     terminal: z.boolean().default(false).describe('Whether this stage ends the process.'),
     transitions: z.array(z.strictObject({ to: id.describe('Destination stage ID.'), when: text.describe('Condition permitting this transition.') })).default([]).describe('Allowed forward and return paths.'),
   })).refine(stages => Object.keys(stages).length > 0, 'At least one workflow stage is required'),

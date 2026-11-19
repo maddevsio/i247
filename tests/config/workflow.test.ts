@@ -6,6 +6,7 @@ import { parseConfig } from '../../src/config/config.js';
 import { ConfigValidationError } from '../../src/config/config-diagnostics.js';
 import { readFileSync } from 'node:fs';
 import { configuration } from '../fixtures/config-fixture.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
 
 function current() {
   return parseConfig(parse(readFileSync('i247.yaml', 'utf8')), process.cwd());
@@ -22,11 +23,14 @@ it.each(['i247.yaml', 'i247.bootstrap.yaml'])('validates the current process in 
   expect(model.stages.delivery.owner).toEqual({ roles: ['coordinator'] });
   expect(model.stages.delivery.roles).toEqual(['coordinator']);
   if (file === 'i247.yaml') {
+    expect(model.stages.review.requires.map(row => row.id)).toEqual(['TASK-IMPL']);
+    expect(model.stages.delivery.requires.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW']);
     expect(model.stages.acceptance).toBeUndefined();
     expect(project.githubReadiness!.decisions!.acceptance).toBeUndefined();
     expect(project.githubReadiness!.taskDefaults!.outcomes.map(row => row.id)).not.toContain('TASK-ACCEPTANCE');
     expect(model.stages.review.transitions).toContainEqual({ to: 'delivery', when: 'Review approves' });
   } else {
+    expect(model.stages.review.requires.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK']);
     expect(model.stages.acceptance.transitions).toContainEqual({ to: 'implementation', when: 'Product acceptance rejects' });
   }
 });
@@ -44,6 +48,19 @@ it('validates an alternative topology without a separate acceptor', () => {
   expect(Object.keys(model.stages)).toEqual(['build', 'inspect', 'ship', 'done']);
 });
 
+it('uses explicit delivery prerequisites as required outcomes and defaults omitted review prerequisites to prior stages', () => {
+  const config = current();
+  config.githubReadiness!.taskDefaults!.outcomes.find(row => row.id === 'TASK-IMPL')!.requiredForDelivery = false;
+  const parallel = readWorkflow(config, config)!;
+  expect(observedWorkflowStage(parallel, row => row.id === 'TASK-IMPL')).toBe('review');
+  expect(readinessForIssue({ ...config.githubReadiness!, workflow: parallel }, 8).outcomes.find(row => row.id === 'TASK-IMPL')!.requiredForDelivery).toBe(true);
+  delete config.workflow!.stages.review.requires;
+  expect(observedWorkflowStage(readWorkflow(config, config)!, row => row.id === 'TASK-IMPL')).toBe('ci');
+  expect(readWorkflow(config, config)!.stages.review.requires.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK']);
+  config.workflow!.stages.review.requires = ['TASK-IMPL', 'TASK-CHECK'];
+  expect(readWorkflow(config, config)!.stages.review.requires.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK']);
+});
+
 it('keeps legacy configuration without a workflow and supports stages without readiness', () => {
   const config = configuration();
   expect(readWorkflow(parseConfig(config), config)).toBeUndefined();
@@ -55,6 +72,8 @@ it('keeps legacy configuration without a workflow and supports stages without re
   const model = readWorkflow(parseConfig(config), project)!;
   expect(model.stages.done.criteria).toEqual([]);
   expect(observedWorkflowStage(model, () => true)).toBeUndefined();
+  project.workflow.stages.done.requires = ['MISSING'];
+  expect(() => parseConfig(config)).toThrow('Missing workflow prerequisite: MISSING');
 });
 
 it('resolves delivery stage roles from the configured workflow without role-name literals', () => {
@@ -86,6 +105,9 @@ it.each([
   }],
   ['criterion', 'stages.ci.criteria[0]', (config: ReturnType<typeof current>) => {
     config.workflow!.stages.ci.criteria = ['MISSING'];
+  }],
+  ['prerequisite', 'stages.review.requires[1]', (config: ReturnType<typeof current>) => {
+    config.workflow!.stages.review.requires!.push('MISSING');
   }],
   ['initial', 'initial', (config: ReturnType<typeof current>) => { config.workflow!.initial = 'missing'; }],
   ['decision', 'stages.review.owner.decision', (config: ReturnType<typeof current>) => {

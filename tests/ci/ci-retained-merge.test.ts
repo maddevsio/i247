@@ -5,6 +5,12 @@ import { ciSnapshot, ciNext } from '../../src/ci/ci.js';
 import { waitForCi } from '../../src/ci/ci-wait.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
+import { dispatchCliCi, showCliCi } from '../../src/cli/cli-ci.js';
+import { cliInput } from '../../src/cli/cli-input.js';
+import * as configFile from '../../src/config/config-file.js';
+import * as occupancy from '../../src/ci/ci-occupancy.js';
+import { readFileSync } from 'node:fs';
+import * as queue from '../../src/ci/queue-ci.js';
 
 const merge = 'c'.repeat(40), moved = 'd'.repeat(40);
 function fixture() {
@@ -39,6 +45,76 @@ it('retains a full-tuple green for the unchanged head while delivery still requi
   expect(ciNext(strict, 'feature', '17')).toMatchObject({ command: null, next: expect.stringContaining('deliver refreshes base CI') });
   f.run.display_title = mergeResultTitle('17', merge, head, base, false);
   expect(f.observe().status).toBe('success');
+});
+
+it('keeps a requested merge tuple when its run is absent instead of reusing other green', () => {
+  const f = fixture(), generated = 'e'.repeat(40), prior = f.read.getMockImplementation()!;
+  f.read.mockImplementation(endpoint => endpoint.endsWith(`/commits/${generated}`) ? { sha: generated, parents: [{ sha: moved }, { sha: head }] } : prior(endpoint));
+  expect(ciSnapshot(f.config, { ...f.request, merge: { merge: generated, base: moved } })).toMatchObject({ status: 'no-run', tested_sha: generated, base_sha: moved });
+  f.runs.length = 0;
+  expect(ciSnapshot(f.config, { ...f.request, merge: { merge: generated, base: moved } })).toMatchObject({ status: 'no-run', tested_sha: generated, base_sha: moved });
+});
+
+it('makes public CI guidance current while an explicit run remains inspectable', () => {
+  const f = fixture();
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
+  vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
+  const write = vi.fn();
+  const invoke = (...args: string[]) => {
+    showCliCi(cliInput(['ci-status', '--config', 'fixture', '--project', 'example', '--format', 'json', '--sha', head, '--pr', '17', '--ref', 'feature', ...args], write));
+    return JSON.parse(write.mock.calls.at(-1)![0]);
+  };
+  expect(() => invoke('--expected-merge', merge)).toThrow('Expected merge and base');
+  for (const options of [
+    ['--mode', 'merge-result', '--after-run', '42'],
+    ['--wait', '--after-run', '42'],
+    ['--wait', '--mode', 'merge-result', '--run', '42', '--after-run', '42'],
+    ['--wait', '--mode', 'merge-result', '--after-run', '0'],
+    ['--wait', '--mode', 'merge-result', '--after-run', '9007199254740992'],
+  ]) expect(() => invoke(...options)).toThrow('after-run requires a positive run ID');
+  expect(() => invoke('--mode', 'merge-result', '--expected-merge', 'bad', '--expected-base', base)).toThrow('Expected merge and base');
+  expect(invoke()).toMatchObject({ status: 'stale', next: { state: 'stale-merge-base', command: null } });
+  expect(invoke('--run', '42')).toMatchObject({ status: 'success', tested_sha: merge });
+  const generated = 'e'.repeat(40);
+  f.branch.commit.sha = base; f.pull.merge_commit_sha = generated;
+  const prior = f.read.getMockImplementation()!;
+  f.read.mockImplementation(endpoint => endpoint.endsWith(`/commits/${generated}`) ? { sha: generated, parents: [{ sha: base }, { sha: head }] }
+    : endpoint.includes('/runs?') ? { total_count: 0, workflow_runs: [] }
+      : endpoint.includes('/contents/') ? { content: readFileSync('.github/workflows/check.yml').toString('base64') } : prior(endpoint));
+  expect(invoke()).toMatchObject({ status: 'no-run', tested_sha: generated, next: { state: 'needs-ci', command: expect.stringContaining("--pr '17'") } });
+});
+
+it.each([false, true])('follows the emitted wait through base movement, replacing a failed run: %s', async retry => {
+  vi.useFakeTimers();
+  const f = fixture(), generated = 'e'.repeat(40);
+  f.pull.merge_commit_sha = generated;
+  f.config.policy.ciWaitInitialMs = 10;
+  const current: CiRun = { ...f.run, id: 43, head_sha: moved, status: 'in_progress', conclusion: null, display_title: mergeResultTitle('17', generated, head, moved) };
+  const jobs: CiJob[] = f.jobs.map(job => ({ ...job, run_id: 43, head_sha: moved, status: 'in_progress', conclusion: null,
+    steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', generated, head, moved, false)}`, status: 'completed', conclusion: 'success' }] }));
+  const prior = f.read.getMockImplementation()!;
+  const previous = { ...current, id: f.run.id, status: 'completed', conclusion: 'failure' };
+  let replacementVisible = !retry;
+  f.read.mockImplementation(endpoint => endpoint.endsWith(`/commits/${generated}`) ? { sha: generated, parents: [{ sha: moved }, { sha: head }] }
+    : endpoint.includes('/runs?') ? { total_count: 2, workflow_runs: [...(replacementVisible ? [current] : []), retry ? previous : f.run] }
+      : retry && endpoint.includes(`/runs/${previous.id}/`) ? { total_count: jobs.length, jobs: jobs.map(job => ({ ...job, run_id: previous.id, status: 'completed', conclusion: 'failure' })) }
+      : endpoint.endsWith('/runs/43') ? current : endpoint.includes('/runs/43/') ? { total_count: jobs.length, jobs } : prior(endpoint));
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
+  vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
+  vi.spyOn(queue, 'dispatchCi').mockReturnValue({ ...f.observe(), status: retry ? 'failure' : 'no-run', run: retry ? previous : null, tested_sha: generated, base_sha: moved });
+  const output = vi.fn();
+  dispatchCliCi(cliInput(['ci-dispatch', '--config', 'fixture', '--project', 'example', '--pr', '17', '--sha', head, '--ref', 'feature'], output));
+  const command = output.mock.calls[0][0].split('next: ')[1].trim().split(' ').slice(1);
+  expect(command).toEqual(expect.arrayContaining(['--expected-merge', generated, '--expected-base', moved]));
+  f.branch.commit.sha = 'f'.repeat(40); f.pull.merge_commit_sha = 'f'.repeat(40);
+  const waiting = showCliCi(cliInput([...command, '--config', 'fixture', '--format', 'json'], output));
+  if (retry) expect(command).toEqual(expect.arrayContaining(['--after-run', String(previous.id)]));
+  replacementVisible = true;
+  current.status = 'completed'; current.conclusion = 'success';
+  jobs[0].status = 'completed'; jobs[0].conclusion = 'success';
+  await vi.advanceTimersByTimeAsync(10);
+  await waiting;
+  expect(JSON.parse(output.mock.calls.at(-1)![0])).toMatchObject({ status: 'success', tested_sha: generated, base_sha: moved, run: { id: 43 } });
 });
 
 it.each(['success', 'failure', 'cancelled'])('follows the selected run through base movement to %s', async conclusion => {

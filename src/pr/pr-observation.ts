@@ -1,4 +1,5 @@
 import { integrationFields } from './pr-integration.js';
+import { deliveryStages } from '../config/workflow.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { assertBodyBudget, githubBodyByteLimit } from '../github/body-budget.js';
 import { readBodyState, type BodyState } from '../publication/github-body.js';
@@ -13,7 +14,8 @@ export type { ReadinessConfig } from '../config/readiness.js';
 /** Every issue uses the same configured task criteria. */
 export function readinessForIssue(config: ProjectReadiness, issue: number): ReadinessConfig {
   if (!config.taskDefaults) throw new Error('Issue requires configured shared taskDefaults');
-  return { ...config, ...config.taskDefaults, issue };
+  const required = config.workflow ? deliveryStages(config.workflow).flatMap(stage => stage.declaredRequires ?? []) : [];
+  return { ...config, ...config.taskDefaults, outcomes: config.taskDefaults.outcomes.map(row => required.includes(row.id) ? { ...row, requiredForDelivery: true } : row), issue };
 }
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);

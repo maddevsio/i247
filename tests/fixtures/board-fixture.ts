@@ -58,7 +58,7 @@ export function pull(number: number, draft = false) {
 
 beforeEach(() => {
   boardState.config = ownerFixture.configuration(); boardState.issues = []; boardState.pulls = []; boardState.calls = []; boardState.includeCatalog = false;
-  vi.spyOn(mergeObservations, 'boardMergeObservations').mockImplementation((settings, pulls) => pulls.map(pull => [`${pull.head.sha}:${pull.number}`, ci.ciSnapshot(settings, { sha: pull.head.sha, pr: String(pull.number), allowPreviousBase: true })] as const));
+  vi.spyOn(mergeObservations, 'boardMergeObservations').mockImplementation((settings, pulls, project) => pulls.map(pull => [`${pull.head.sha}:${pull.number}`, { ...ci.ciSnapshot(settings, { sha: pull.head.sha, pr: String(pull.number) }), project }] as const));
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(ownerFixture.nativeCiEvidence());
   vi.spyOn(boardCi, 'boardCi').mockImplementation(settings => ci.ciSnapshot(settings, { sha: ownerFixture.candidateSha }));
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
