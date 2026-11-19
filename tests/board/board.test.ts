@@ -154,7 +154,7 @@ it('keeps retained head green available for decisions and leaves fresh CI to gua
   const board = projectBoard(boardState.config, 'example');
   expect(board.tasks.find(task => task.issue === 1)!.next.action).toContain('Obtain independent review');
   expect(board.tasks.find(task => task.issue === 2)!.next).toEqual({ actor: 'coordinator', action: 'Run guarded deliver' });
-  expect(ci.ciSnapshot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ allowPreviousBase: true }));
+  expect(ci.ciSnapshot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ sha: expect.any(String), pr: expect.any(String) }));
 });
 
 it('gives an adoption command for an existing issue with no native type or metadata', () => {

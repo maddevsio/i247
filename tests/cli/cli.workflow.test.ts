@@ -119,11 +119,11 @@ it('refuses missing result evidence and absent decision stages, and admits decis
   const settings = readinessForIssue({ ...project.githubReadiness!, workflow: model }, 8);
   expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'review', data.candidateSha)).toThrow('TASK-IMPL');
   expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'unknown', data.candidateSha)).toThrow('no configured workflow stage');
-  model.stages.build.criteria = model.stages.build.criteria.filter(row => row.source === 'ci');
+  model.stages.inspect.requires = model.stages.build.criteria.filter(row => row.source === 'ci');
   expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'review', data.candidateSha)).toThrow('green CI');
-  model.stages.build.criteria = [];
+  model.stages.inspect.requires = [];
   expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'review', data.candidateSha)).not.toThrow();
-  model.stages.build.criteria = model.stages.inspect.criteria;
+  model.stages.inspect.requires = model.stages.inspect.criteria;
   expect(() => decisions.requireEarlierDecisions(settings, f.state(), 'review', data.candidateSha)).toThrow('Earlier decision review');
   run('task-impl', { pr: 17, summary: 'Candidate' }, builder);
   const state = f.state();

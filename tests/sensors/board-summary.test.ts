@@ -25,7 +25,7 @@ it('summarizes only open tasks, all open PRs and configured state labels from th
   expect(boardState.calls).toHaveLength(3);
   expect(boardState.calls.every(call => call === 'graphql')).toBe(true);
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...fixtures.nativeCiEvidence(), status: 'failure' });
-  expect(boardSensor.read(boardState.config, 'example').stages.ci).toBe(2);
+  expect(boardSensor.read(boardState.config, 'example').stages).toMatchObject({ ci: 1, review: 1 });
   project.sensors = { board: sensorConfigSchema.parse({ thresholds: [{ path: 'tasks', above: 0 }] }) };
   expect(renderSense(await sense(boardState.config, 'example', 'board'))).toContain('act-now=yes');
 });
@@ -75,14 +75,14 @@ it('counts only evidenced work stages while readiness labels remain independent'
     ? { ...fixtures.nativeCiEvidence(), status: 'pending' } : fixtures.nativeCiEvidence());
   const board = projectBoard(boardState.config, 'example');
   const stages = Object.fromEntries((board.workflowStages ?? []).map(stage => [stage, board.tasks.filter(task => task.stage === stage).length]));
-  expect(stages).toEqual({ implementation: 2, ci: 1, review: 1, delivery: 0, done: 0 });
+  expect(stages).toEqual({ implementation: 2, ci: 0, review: 2, delivery: 0, done: 0 });
   expect(board.tasks.filter(task => !task.stage).map(task => task.issue)).toEqual([10, 11, 12, 17]);
   expect(board.tasks.find(task => task.issue === 16)).toMatchObject({ stage: 'implementation', labels: ['waiting'] });
   expect(board.tasks.find(task => task.issue === 17)!.stage).toBeUndefined();
   const data = boardSensor.read(boardState.config, 'example');
   expect(data).toMatchObject({ tasks: 8, ready: 5, waiting: 2, backlog: 1, stages });
   expect(renderBoard(board)).toContain('#13 Task 13 Title');
-  expect(renderBoard(board)).toContain('stage: ci');
+  expect(renderBoard(board)).toContain('stage: review');
   expect(boardHumanBrief(data, 'en')).toContain('Ready: 2 · In progress: 4 · Backlog: 2');
   expect(boardHumanBrief(data, 'en')).not.toContain('may overlap');
 });

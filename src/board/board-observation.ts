@@ -40,7 +40,7 @@ export function observeBoard(project: FactoryConfig) {
   const heads = settings.taskDefaults!.outcomes.some(row => row.source === 'ci') ? [...new Set(candidates.map(pull => pull.head.sha))] : [];
   const ciByHead = new Map<string, ReturnType<typeof observeBoardCi>>();
   if (heads.length && settings.delivery.freshness !== 'head-contains-base') {
-    for (const [key, value] of boardMergeObservations(settings, candidates)) ciByHead.set(key, value);
+    for (const [key, value] of boardMergeObservations(settings, candidates, project.id)) ciByHead.set(key, value);
   } else if (heads.length) {
     const fields = heads.map(sha => `head${sha}:object(oid:"${sha}"){...on Commit{${query.boardSuiteFields}}}`);
     const data = z.object({ repository: z.record(z.string(), z.unknown()) }).parse(observeGraphql(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${fields.join(' ')}} rateLimit{cost remaining resetAt}}`, { owner, name })).repository;

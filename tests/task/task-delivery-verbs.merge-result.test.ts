@@ -177,7 +177,9 @@ it('names redispatch after a failed merge regenerates the merge commit and retai
   const observe = vi.mocked(api.ciApi).getMockImplementation()!;
   vi.mocked(api.ciApi).mockImplementation(endpoint => endpoint.endsWith('/commits/' + c.regenerated)
     ? { sha: c.regenerated, parents: [{ sha: c.f.pull.base.sha }, { sha: c.head }] } : observe(endpoint));
-  expect((await cliJson(c, 'task-status')).ci.status).toBe('success');
+  const status = await cliJson(c, 'task-status');
+  expect(status.ci.status).toBe('no-run');
+  expect(status.next).toContain('CI operator:');
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('ci-dispatch');
   c.observed.display_title = mergeResultTitle('17', c.regenerated, c.head, c.f.pull.base.sha, false);
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {

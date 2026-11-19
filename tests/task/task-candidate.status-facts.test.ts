@@ -9,6 +9,11 @@ import { projectTaskStatus } from '../../src/task/task-status.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';
 import { actors, candidateSha, previousSha, nativeCiEvidence, fixtureConfigFile } from '../fixtures/fixture.js';
+import * as ci from '../../src/ci/ci.js';
+import { boardMergeObservations } from '../../src/board/board-merge-observation.js';
+import { matrixBoardAction } from '../fixtures/ci/candidate-board-action.js';
+import * as ciApi from '../../src/ci/ci-api.js';
+import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixtures.githubFixture>;
 const fixtureFile = fixtureConfigFile();
@@ -40,7 +45,7 @@ it('observes the live candidate for JSON and text and renders all CI outcomes wi
   runCli([...args, '--format', 'json'], value => output.push(value));
   expect(f.ciSpy).toHaveBeenCalledTimes(1);
   runCli(args, value => output.push(value));
-  expect(f.ciSpy).toHaveBeenCalledWith(expect.anything(), { allowPreviousBase: true, sha: candidateSha, pr: '17' });
+  expect(f.ciSpy).toHaveBeenCalledWith(expect.anything(), { sha: candidateSha, pr: '17' });
   expect(output[1]).toContain('CI ✅');
   expect(JSON.parse(output[0]).ci.status).toBe('success');
 });
@@ -58,7 +63,6 @@ it.each(['review', 'decide'])('refuses %s before a result or for a stale result 
     expect(f.state()).toEqual(before);
   }
 });
-
 function candidate() {
   const state = f.state();
   state.progress = { sha: candidateSha, requirementsHash: state.requirements.hash, at: githubFixtures.bodyTime, reason: 'Reported work', next: 'Independent review and acceptance', trigger: 'Decision', evidence: [f.pull.html_url], slices: [] };
@@ -70,15 +74,18 @@ function candidate() {
   config.outcomes.push(...status.decisions.map(d => ({ id: d.scope, meaning: d.purpose, source: 'decision' as const, next: 'Decide', requiredForDelivery: true })));
   return { config, status, project: () => taskCandidate(config, status, f.config) };
 }
-
 function deliveryRoute(c: ReturnType<typeof candidate>, roles = ['shipper']) {
   f.config.roles.shipper = { ...f.config.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
   c.config.workflow = { initial: 'ship', stages: {
-    ship: { owner: { roles }, roles, entry: ['Approved candidate'], output: 'Verified delivery', criteria: [], terminal: false, transitions: [{ to: 'done', when: 'Delivered' }] },
-    done: { owner: { roles }, roles, entry: ['Delivered'], output: 'Delivery recorded', criteria: [], terminal: true, transitions: [] },
+    ship: { owner: { roles }, roles, entry: ['Approved candidate'], output: 'Verified delivery', criteria: [], requires: [], declaredRequires: undefined, terminal: false, transitions: [{ to: 'done', when: 'Delivered' }] },
+    done: { owner: { roles }, roles, entry: ['Delivered'], output: 'Delivery recorded', criteria: [], requires: [], declaredRequires: undefined, terminal: true, transitions: [] },
   } };
 }
-
+function reviewRoute(c: ReturnType<typeof candidate>, parallel: boolean) {
+  const workflow = c.config.workflow!;
+  workflow.stages.review = { owner: { decision: 'review' }, roles: ['reviewer'], entry: ['Result'], output: 'Review', criteria: [c.config.outcomes.find(row => row.id === 'review')!], requires: parallel ? [] : c.config.outcomes.filter(row => row.source === 'ci'), declaredRequires: undefined, terminal: false, transitions: [{ to: 'ship', when: 'Approved' }] };
+  workflow.initial = 'review';
+}
 it('routes closed merged candidate reporting and exact-head record retry to the explicit delivery role', () => {
   const c = candidate();
   deliveryRoute(c);
@@ -91,7 +98,6 @@ it('routes closed merged candidate reporting and exact-head record retry to the 
   f.pull.head.sha = previousSha;
   expect(c.project().phase).toBe('Delivered (record pending)');
 });
-
 it('keeps observed delivery facts while diagnosing missing, ambiguous and unauthorized configured routes', () => {
   const c = candidate();
   c.status.nativeState = 'closed'; f.pull.merged = true;
@@ -106,7 +112,6 @@ it('keeps observed delivery facts while diagnosing missing, ambiguous and unauth
   delete f.config.roles.shipper;
   expect(c.project().next).toContain('Invalid workflow delivery role shipper');
 });
-
 it('shows ready and deliver only with current result, CI and all required decisions', () => {
   const c = candidate();
   expect(c.project()).toMatchObject({ phase: expect.stringContaining('ready'), next: expect.stringContaining('deliver') });
@@ -132,6 +137,9 @@ it('keeps missing and unsuccessful CI explicit and preserves publication and clo
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'pending' });
   expect(c.project().next).toContain('Obtain green CI');
   expect(c.project().summary).toContain('(exact-head CI required)');
+  deliveryRoute(c);
+  c.status.decisions = [];
+  expect(c.project().next).toContain('Obtain green CI');
   c.status.nativeState = 'closed';
   expect(c.project().phase).toBe(c.status.phase);
   c.status.nativeState = 'open';
@@ -179,7 +187,6 @@ it('requires configured decision purposes even on optional rows and ignores opti
   c.config.decisions = { other: { ...policy, criterion: 'other' } };
   expect(c.project().phase).toContain('ready');
 });
-
 it.each([false, null, undefined])('does not report a fully approved candidate ready when mergeable is %s', mergeable => {
   const c = candidate();
   Object.assign(f.pull, { mergeable });
@@ -188,16 +195,105 @@ it.each([false, null, undefined])('does not report a fully approved candidate re
   expect(result.next).toContain(c.status.owner);
   expect(result.phase).not.toContain('ready');
 });
-
 it('leaves stale-base CI to guarded delivery instead of requesting a coordinator redispatch', () => {
   const c = candidate();
   deliveryRoute(c);
   c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
   expect(c.project().next).toBe('shipper: run guarded deliver (refreshes base CI)');
+  const acceptance = c.status.decisions[1];
+  const recorded = acceptance.decision;
+  acceptance.decision = null;
+  expect(c.project().phase).not.toContain('ready');
+  acceptance.decision = recorded;
   c.status.publication = [{ status: 'pending' }] as typeof c.status.publication;
   expect(c.project().next).toBe(c.status.next);
   c.status.publication = [];
   delete c.config.workflow;
   expect(c.project().next).toContain('Missing workflow delivery route');
+});
+const currentBaseCases = ['sequential', 'parallel', 'rollback'].flatMap(mode =>
+  ['same-base', 'same-base-regenerated', 'old-base', 'new-merge', 'old-base-green', 'new-merge-green', 'current-green'].map(observation => ({ mode, observation })));
+function matrixIdentity(observation: string, merge: string, moved: string, generated: string) {
+  return {
+    liveBase: ['same-base', 'same-base-regenerated', 'current-green'].includes(observation) ? previousSha : moved,
+    currentMerge: observation.includes('new-merge') || observation === 'same-base-regenerated' ? generated : merge,
+    green: observation.endsWith('green'),
+  };
+}
+it.each(currentBaseCases)('routes approved $mode candidate using strict $observation CI', ({ mode, observation }) => {
+  const c = candidate();
+  deliveryRoute(c);
+  reviewRoute(c, mode !== 'sequential');
+  c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
+  const merge = 'c'.repeat(40), moved = 'd'.repeat(40), generated = 'e'.repeat(40);
+  const { liveBase, currentMerge, green } = matrixIdentity(observation, merge, moved, generated);
+  const run = { ...nativeCiEvidence().run, event: 'workflow_dispatch', status: green ? 'completed' : 'in_progress', conclusion: green ? 'success' : null, display_title: mergeResultTitle('17', merge, candidateSha, previousSha) };
+  const jobs = nativeCiEvidence().jobs.map(job => ({ ...job, status: green ? 'completed' : 'in_progress', conclusion: green ? 'success' : null, completed_at: green ? job.completed_at : null,
+    steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, candidateSha, previousSha, false)}`, status: 'completed', conclusion: 'success' }] }));
+  f.ciSpy.mockRestore();
+  vi.spyOn(ciApi, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint.endsWith(`/commits/${candidateSha}`)) return { commit: { committer: { date: run.created_at } } };
+    if (endpoint.endsWith('/pulls/17')) return { state: 'open', mergeable: true, head: { sha: candidateSha }, base: { ref: 'main', sha: previousSha }, merge_commit_sha: currentMerge };
+    if (endpoint.endsWith('/branches/main')) return { commit: { sha: liveBase } };
+    if (endpoint.endsWith(`/commits/${merge}`)) return { sha: merge, parents: [{ sha: previousSha }, { sha: candidateSha }] };
+    if (endpoint.endsWith(`/commits/${generated}`)) return { sha: generated, parents: [{ sha: liveBase }, { sha: candidateSha }] };
+    if (endpoint.includes('/matching-refs/')) return [];
+    if (endpoint.includes('/runs?')) return endpoint.includes('head_sha=') && currentMerge === generated ? { total_count: 0, workflow_runs: [] } : { total_count: 1, workflow_runs: [run] };
+    if (endpoint.includes('/jobs?')) return { total_count: jobs.length, jobs };
+    if (endpoint.endsWith('/runs/42')) return run;
+    throw new Error(endpoint);
+  });
+  const retained = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17', allowPreviousBase: true }); expect(retained).toMatchObject({ status: green ? 'success' : 'pending', base_sha: previousSha, run: { id: 42 }, jobs: expect.arrayContaining(jobs) });
+  const approval = structuredClone(c.status.decisions); if (mode === 'rollback') reviewRoute(c, false);
+  expect(c.status.decisions).toEqual(approval);
+  const strict = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17' });
+  const next = ci.ciNext({ ...strict, project: 'i247' }, f.pull.head.ref, '17');
+  const projected = c.project(); const board = new Map(boardMergeObservations(c.config, [{ number: 17, head: { sha: candidateSha } }], 'i247')).get(`${candidateSha}:17`)!;
+  const action = matrixBoardAction(c, board, f.pull);
+  expect(board).toMatchObject({ status: strict.status, base_sha: strict.base_sha, tested_sha: strict.tested_sha });
+  expect(projected.ci?.status).toBe(strict.status); expect(projected.ci?.base_sha).toBe(strict.base_sha);
+  if (observation === 'same-base') {
+    expect(next).toMatchObject({ state: 'wait', command: null });
+    expect(action).toMatchObject({ actor: 'CI operator', next: next.next });
+    expect(projected.next).toBe('Observe existing exact-candidate CI; do not dispatch a duplicate; retain task-impl, review and acceptance');
+  } else if (observation.startsWith('old-base')) {
+    expect(next).toMatchObject({ state: 'stale-merge-base', command: null });
+    expect(action).toMatchObject({ actor: 'coordinator', next: 'Run guarded deliver (refreshes base CI)' });
+    expect(projected.next).toBe('shipper: run guarded deliver (refreshes base CI)');
+  } else if (observation === 'current-green') {
+    expect(next.state).toBe('verified-green'); expect(action.actor).toBe('coordinator');
+    expect(projected.phase).toContain('ready');
+  } else {
+    expect(next.state).toBe('needs-ci');
+    expect(next.command).toContain('ci-dispatch');
+    expect(action).toMatchObject({ actor: 'CI operator', next: next.command });
+    expect(projected.next).toContain('CI operator:');
+    const ref = f.pull.head.ref; Object.assign(f.pull.head, { ref: undefined });
+    expect(matrixBoardAction(c, board, f.pull).next).toContain('Unresolved CI observation'); Object.assign(f.pull.head, { ref });
+  }
+  if (mode === 'parallel' && observation === 'old-base') {
+    c.status.decisions[0].decision = null;
+    expect(c.project().next).toContain('review');
+    expect(c.project().ci?.status).toBe('stale');
+  }
+});
+it('does not let an old pending run mask a failure observed on the current base', () => {
+  const c = candidate();
+  deliveryRoute(c);
+  reviewRoute(c, true);
+  c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
+  f.ciSpy.mockImplementation((_config, request) => request.allowPreviousBase
+    ? { ...nativeCiEvidence(), status: 'pending', base_sha: previousSha }
+    : { ...nativeCiEvidence(), status: 'failure', base_sha: 'd'.repeat(40) });
+  expect(c.project().ci?.status).toBe('failure');
+  expect(c.project().next).toContain('CI operator:');
+  c.status.decisions[0].decision = null;
+  f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
+  expect(c.project().next).toContain('inspect CI and correct the candidate');
+  f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
+  const projected = c.project();
+  expect(projected.ci?.reason).toBe('merge_result_base_stale');
+  expect(projected.next).not.toContain('Guarded deliver obtains current-base CI');
+  expect(projected.next).toContain('review');
 });

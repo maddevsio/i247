@@ -26,6 +26,10 @@ export function validateWorkflow(config: FactoryConfig, project: Project, path: 
       const outcomes = project.githubReadiness?.taskDefaults?.outcomes ?? [];
       if (!outcomes.some(row => row.id === criterion)) configProblem(`${at}.criteria[${i}]`, `Missing workflow criterion: ${criterion}`, 'Name a configured taskDefaults.outcomes ID', outcomes[0]?.id ?? 'TASK-IMPL');
     });
+    stage.requires?.forEach((criterion, i) => {
+      const outcomes = project.githubReadiness?.taskDefaults?.outcomes ?? [];
+      if (!outcomes.some(row => row.id === criterion)) configProblem(`${at}.requires[${i}]`, `Missing workflow prerequisite: ${criterion}`, 'Name a configured taskDefaults.outcomes ID', outcomes[0]?.id ?? 'TASK-IMPL');
+    });
     stage.transitions.forEach((transition, i) => stageReference(transition.to, `${at}.transitions[${i}].to`));
   }
   const model = readWorkflow(config, project)!;

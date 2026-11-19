@@ -14,6 +14,8 @@ it.each([false, true])('shows active aliases until a decision is published (work
     project.workflow = readTrackedConfig('i247.yaml').workflow;
     project.workflow!.stages.implementation.criteria = ['SCOPE'];
     project.workflow!.stages.ci.criteria = [];
+    project.workflow!.stages.review.requires = ['SCOPE'];
+    project.workflow!.stages.delivery.requires = ['SCOPE', 'REVIEW'];
   }
   const settings = pr.readinessForIssue({ ...project.githubReadiness!, workflow: workflowModel.readWorkflow(verbState.f.config, project) }, 8);
   const current = () => taskCandidate(settings, tasks.projectTaskStatus(settings, 8), verbState.f.config);
