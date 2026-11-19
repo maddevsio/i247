@@ -2,6 +2,7 @@ import { threadObservationComparison } from '../sensors/thread-observation/compa
 import type { sense } from '../sensors/sense.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
+import type { projectedThrottle } from '../throttle/throttle-runtime.js';
 import { capacityBrief, capacityProductBrief } from '../sensors/capacity-brief.js';
 import { renderSense } from '../sensors/sense-render.js';
 import type { ScheduleState } from './schedule-store.js';
@@ -25,11 +26,14 @@ function hostComparison(raw: unknown) {
     diskKnown: typeof data?.disk?.availablePercent === 'number' };
 }
 
-function capacityPolicyComparison(capacity: CapacitySnapshot & { throttling?: Record<string, ThrottleStatus | undefined> }, project: string) {
+type CapacityPolicy = ThrottleStatus & Partial<Pick<NonNullable<ReturnType<typeof projectedThrottle>>, 'unresolved'>>;
+
+function capacityPolicyComparison(capacity: CapacitySnapshot & { throttling?: Record<string, CapacityPolicy | undefined> }, project: string) {
   const policy = capacity.throttling?.[project];
   if (!policy) return '';
   return JSON.stringify({
     unknown: policy.unknown,
+    unresolved: policy.unresolved,
     reasons: policy.reasons?.map(({ key, strategy, selectedRemedy, cap, reset, freshness, visibilityOnly }) =>
       [key, strategy, selectedRemedy, cap, reset?.slice(0, 16), freshness, visibilityOnly]),
   });

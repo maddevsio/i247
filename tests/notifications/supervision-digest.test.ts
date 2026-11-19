@@ -85,7 +85,10 @@ it('reports a host crossing even when an independent metric is missing and does 
   const thresholds = { 'host-load': [{ path: 'load5', above: 15 }, { path: 'cpuPercent', above: 95 }] };
   const context = { thresholds };
   Object.assign(report.sensors[0], { id: 'host-load', data, actNow: true, thresholds: [{ path: 'load5', value: 16, above: 15 }] });
-  expect(supervisionLead(report, 'ru', 'UTC', context)).toBe('host-load · load5=16 > 15.');
+  expect(supervisionLead(report, 'ru', 'UTC', context).split('\n')).toEqual([
+    'host-load · load5=16 > 15.',
+    'host-load · cpuPercent: не измерено. Решай сам по доступным данным.',
+  ]);
   data.load5 = 4.18;
   report.sensors[0].thresholds = [];
   expect(supervisionLead(report, 'ru', 'UTC', context).split('\n')).toEqual([

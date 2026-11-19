@@ -30,9 +30,9 @@ function measurement(data: unknown, path: string) {
 function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: boolean) {
   const text = words(ru);
   const crossed = sensor.thresholds.map(row => `${row.path}=${row.value} > ${row.above}`);
-  if (crossed.length) return [`${sensor.id} · ${crossed.join(', ')}.`];
   const known: string[] = [], missing: string[] = [];
-  for (const { path } of configured) {
+  for (const { path, above } of configured) {
+    if (sensor.thresholds.some(row => row.path === path && row.above === above)) continue;
     const value = measurement(sensor.data, path);
     if (typeof value !== 'number' || !Number.isFinite(value)
       || path.endsWith('.visibleQueuedCount') && measurement(sensor.data, path.replace(/visibleQueuedCount$/, 'complete')) !== true) {
@@ -41,8 +41,8 @@ function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: bo
       known.push(`${path}=${value}`);
     }
   }
-  const lines: string[] = [];
-  if (known.length) lines.push(`${sensor.id} · ${known.join(', ')}. ${text.normal}`);
+  const lines = crossed.length ? [`${sensor.id} · ${crossed.join(', ')}.`] : [];
+  if (!crossed.length && known.length) lines.push(`${sensor.id} · ${known.join(', ')}. ${text.normal}`);
   if (missing.length) lines.push(`${sensor.id} · ${missing.join(', ')}: ${text.missing}. ${text.decide}`);
   return lines;
 }

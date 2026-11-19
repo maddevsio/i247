@@ -106,7 +106,7 @@ it.each([
     forbidden: /Configured action: notify|Настроенное действие: уведомление/,
   },
   {
-    title: 'keeps confirmed notify and identifies the unresolved stop rule for an unmeasured pool',
+    title: 'keeps confirmed notify and sends changes to the unresolved stop rule for an unmeasured pool',
     thresholds: [{ ...notify, belowPercent: 20, recoverPercent: 25 }, { id: 'stop', belowPercent: 5, recoverPercent: 8, strategy: 'stop' }],
     partial: true,
     expected: [
@@ -130,6 +130,20 @@ it.each([
     for (const [index, [message]] of send.mock.calls.entries()) {
       for (const phrase of expected[index]) expect(message.message).toContain(phrase);
       expect(message.message).not.toMatch(forbidden);
+    }
+    if (partial) {
+      const rules = config.capacity.throttle.providers.opencode!.windows[0].thresholds;
+      rules[1].belowPercent = 6;
+      send.mockClear();
+      await pass(10000);
+      expect(send.mock.calls.map(([message]) => message.role)).toEqual(['supervisor', 'coordinator']);
+      expect(send.mock.calls[0][0].message).toContain('остановка при остатке ниже 6%');
+      expect(send.mock.calls[1][0].message).toContain('stop below 6%');
+      send.mockClear();
+      await pass(20000);
+      window.remaining_percent = 7;
+      await pass(30000);
+      expect(send).not.toHaveBeenCalled();
     }
   } finally { vi.restoreAllMocks(); directory.remove(); }
 });
