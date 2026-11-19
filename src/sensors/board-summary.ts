@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { boardStageCounts, projectBoard } from '../board/board.js';
 import { taskLabelEqual } from '../config/policy.js';
 import type { FactoryConfig } from '../config/config.js';
+import { rendererCopy } from '../locales/renderer-copy.js';
 import { stalledReactionLine } from '../task/task-stalled.js';
 
 const schema = z.object({
@@ -46,60 +47,46 @@ export function boardComparison(data: z.infer<typeof schema>) {
   return { tasks, actionable, openPrs, stages, ready, waiting, backlog, stalled };
 }
 
-function stageNames(language: string, human: boolean): Record<string, string> {
-  if (human) return language.startsWith('ru')
-    ? { implementation: 'Разработка', ci: 'CI', review: 'Ревью', delivery: 'Доставка', done: 'Завершено' }
-    : { implementation: 'Implementation', ci: 'CI', review: 'Review', delivery: 'Delivery', done: 'Done' };
-  return language.startsWith('ru') ? { implementation: 'разработка', ci: 'CI', review: 'ревью', delivery: 'поставка' } : {};
-}
-
 export function boardBrief(data: z.infer<typeof schema>, language = 'en') {
-  const ru = language.startsWith('ru');
-  const names = stageNames(language, false);
-  const stages = Object.entries(data.stages).map(([stage, count]) => `${names[stage] ?? stage}=${count}`).join(' ');
+  const copy = rendererCopy(language).board.compact;
+  const stages = Object.entries(data.stages).map(([stage, count]) => `${copy.stages[stage] ?? stage}=${count}`).join(' ');
   const advice = stalledBrief(data);
-  return `${ru ? 'Открытые задачи' : 'open tasks'}=${data.tasks}; ${stages}\n${ru ? 'Готовы' : 'ready'}=${data.ready}; ${ru ? 'ожидают' : 'waiting'}=${data.waiting}; ${ru ? 'бэклог' : 'backlog'}=${data.backlog}; ${ru ? 'открытые PR' : 'open PRs'}=${data.openPrs}${advice ? `\n${advice}` : ''}`;
+  return `${copy.heading(data.tasks)}; ${stages}\n${copy.counts(data.ready, data.waiting, data.backlog, data.openPrs)}${advice ? `\n${advice}` : ''}`;
 }
 
 type HumanTask = ReturnType<typeof projectBoard>['tasks'][number];
+type HumanCopy = ReturnType<typeof rendererCopy>['board']['human'];
 
 function taskAge(task: HumanTask, now: number | undefined) {
   const elapsed = task.startedAt && now !== undefined ? now - Date.parse(task.startedAt) : NaN;
   return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null;
 }
 
-function elapsedWork(age: number, language: string) {
+function elapsedWork(age: number, copy: HumanCopy) {
   const hours = Math.floor(age / 3600000);
   const minutes = Math.floor(age / 60000) % 60;
-  return language.startsWith('ru') ? `${hours} ч ${minutes} мин` : `${hours}h ${minutes}m`;
+  return copy.elapsed(hours, minutes);
 }
 
-function normLines(tasks: HumanTask[], language: string, now: number | undefined) {
-  const ru = language.startsWith('ru');
+function normLines(tasks: HumanTask[], copy: HumanCopy, now: number | undefined) {
   const rows = tasks.map(task => ({ task, age: taskAge(task, now) }));
   const over = rows.filter(row => row.age !== null && row.age > 3600000);
   const unknown = rows.filter(row => row.age === null).length;
   const within = rows.length - over.length - unknown;
-  const status = over.length ? `${ru ? '⚠ Дольше нормы' : '⚠ Over norm'}: ${over.length} ${ru ? 'из' : 'of'} ${rows.length}`
-    : `${ru ? 'В пределах нормы' : 'Within norm'}: ${within} ${ru ? 'из' : 'of'} ${rows.length}`;
-  const names = stageNames(language, true);
-  return [status, ...over.map(({ task, age }) => ru
-    ? `#${task.issue} · шаг: ${names[task.stage!] ?? task.stage} · в работе ${elapsedWork(age!, language)} при норме 1 ч`
-    : `#${task.issue} · step: ${names[task.stage!] ?? task.stage} · working ${elapsedWork(age!, language)} against 1h norm`),
-  ...(unknown ? [`${ru ? 'Возраст неизвестен' : 'Age unknown'}: ${unknown} ${ru ? 'из' : 'of'} ${rows.length}`] : [])];
+  const status = over.length ? `${copy.over}: ${copy.ratio(over.length, rows.length)}` : `${copy.within}: ${copy.ratio(within, rows.length)}`;
+  const names: Record<string, string> = copy.stages;
+  return [status, ...over.map(({ task, age }) => `#${task.issue} · ${copy.step(names[task.stage!] ?? task.stage!, elapsedWork(age!, copy))}`),
+    ...(unknown ? [`${copy.unknownAge}: ${copy.ratio(unknown, rows.length)}`] : [])];
 }
 
 /** Unique owning board rows, including CI/review/delivery; triage never resets original work age. */
 export function boardHumanBrief(data: z.infer<typeof schema>, language = 'en', now?: number) {
-  const ru = language.startsWith('ru');
+  const copy = rendererCopy(language).board.human;
   const board = data.snapshot as ReturnType<typeof projectBoard> | undefined;
   const tasks = Array.isArray(board?.tasks) ? [...new Map(board.tasks.map(task => [task.issue, task])).values()] : null;
-  if (tasks === null) return ru ? 'Задачи\nГотовы к работе: неизвестно · В работе: неизвестно · Бэклог: неизвестно\nНорма: нет полных данных'
-    : 'Tasks\nReady: unknown · In progress: unknown · Backlog: unknown\nNorm: incomplete data';
+  if (tasks === null) return [copy.title, copy.counts(copy.unknown, copy.unknown, copy.unknown), copy.incomplete].join('\n');
   const active = tasks.filter(task => Boolean(task.stage));
   const ready = tasks.filter(task => !task.stage && task.facts.advisory.admission.state === 'yes').length;
   const backlog = tasks.length - active.length - ready;
-  return [ru ? 'Задачи' : 'Tasks', ru ? `Готовы к работе: ${ready} · В работе: ${active.length} · Бэклог: ${backlog}`
-    : `Ready: ${ready} · In progress: ${active.length} · Backlog: ${backlog}`,
-  ...normLines(active, language, now)].join('\n');
+  return [copy.title, copy.counts(ready, active.length, backlog), ...normLines(active, copy, now)].join('\n');
 }

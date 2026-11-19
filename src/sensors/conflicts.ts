@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
+import { rendererCopy } from '../locales/renderer-copy.js';
 import { conflictHotspots } from '../quality/conflict-hotspots.js';
 
 export const conflictsSensor = {
@@ -23,20 +24,13 @@ export function presentConflicts(raw: unknown) {
   return topN === undefined ? result.data : { ...result.data, files: files.slice(0, topN) };
 }
 
-const russianDay: Record<Intl.LDMLPluralRule, string> = {
-  zero: 'дней', one: 'день', two: 'дня', few: 'дня', many: 'дней', other: 'дней',
-};
-const russianPlural = new Intl.PluralRules('ru');
-
 export function conflictsBrief(raw: unknown, language: string) {
   const presentation = presentConflicts(raw);
   if (!presentation) return;
   const { since, files, topN } = presentation;
   const days = Number(since.slice(0, -1));
-  const russian = language.startsWith('ru');
-  const window = russian ? `Конфликты за ${days} ${russianDay[russianPlural.select(days)]}`
-    : `Conflicts over ${days} ${days === 1 ? 'day' : 'days'}`;
-  const top = topN === undefined ? '' : ` · ${russian ? `топ-${topN}` : `top ${topN}`}`;
+  const copy = rendererCopy(language).conflicts;
+  const top = topN === undefined ? '' : ` · ${copy.top(topN)}`;
   const ranked = files.map(({ file, count }) => `${file} — ${count}`).join(', ');
-  return `${window}${top}: ${ranked || (russian ? 'нет конфликтов' : 'no conflicts')}`;
+  return `${copy.window(days)}${top}: ${ranked || copy.none}`;
 }

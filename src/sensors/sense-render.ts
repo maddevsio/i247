@@ -10,6 +10,7 @@ import { renderScheduleHealth } from '../schedules/schedule-health.js';
 import { teamAdviceBrief } from './team-advice.js';
 import type { threadObservationSensor } from './thread-observation/sensor.js';
 import { conflictsBrief } from './conflicts.js';
+import { conflictsSenseLine } from '../locales/renderer-copy.js';
 
 function localFindingsLine(data: ReturnType<typeof localFindingsSensor.read>, actNow: boolean | null) {
   const counts = data.counts;
@@ -38,7 +39,7 @@ function numericSensorLine(sensor: SenseReport['sensors'][number], language: str
   const actNow = sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no';
   if (sensor.id === 'conflicts') {
     const brief = conflictsBrief(sensor.data, language);
-    if (brief) return `${brief} · act-now=${actNow}\n`;
+    if (brief) return conflictsSenseLine(brief, actNow);
   }
   return `${sensor.id}: ${(sensor.id === 'capacity' ? capacityBrief(sensor.data as Parameters<typeof capacityBrief>[0]) : sensor.id === 'flow' ? flowBrief(sensor.data as Parameters<typeof flowBrief>[0]) : timingBrief(sensor.id, sensor.data!)) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed')} · act-now=${actNow}\n`;
 }

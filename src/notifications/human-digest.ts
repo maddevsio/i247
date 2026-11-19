@@ -5,6 +5,7 @@ import { hostLoadHumanBrief } from '../sensors/host-load.js';
 import { workerDigest } from './worker-digest.js';
 import { renderSense } from '../sensors/sense-render.js';
 import { capacityLines } from './capacity-digest.js';
+import { rendererCopy } from '../locales/renderer-copy.js';
 
 function escapeHtml(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -15,17 +16,10 @@ function section(block: string) {
   return [`<b>${escapeHtml(heading)}</b>`, ...body.map(escapeHtml)].join('\n');
 }
 
-function labels(language: string) {
-  return language.startsWith('ru')
-    ? { title: 'Сводка', quotas: 'Квоты', host: 'Хост' }
-    : { title: 'Digest', quotas: 'Quotas', host: 'Host' };
-}
-type Labels = ReturnType<typeof labels>;
-
 /** Human text is escaped once at the Telegram HTML boundary; compact text stays untouched. */
 export function humanDigest(message: DigestMessage, language: string, timezone?: string) {
   if (!message.digest) return escapeHtml(message.message);
-  const words: Labels = labels(language);
+  const words = rendererCopy(language).digest;
   const report = { ...message.digest, teamAdvice: undefined };
   const sections = report.sensors.flatMap(sensor => sensor.id === 'capacity' && sensor.status === 'observed'
     ? capacityLines(sensor.data as CapacitySnapshot, report.project, language, timezone, 'human').map(block => section([words.quotas, ...block.split('\n').slice(1)].join('\n')))

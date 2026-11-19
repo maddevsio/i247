@@ -1,6 +1,7 @@
 import { capacityQuotaDetails } from '../capacity/render-capacity.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
+import { rendererCopy } from '../locales/renderer-copy.js';
 
 type Display = { language: string; timezone: string; includeLastKnown: boolean };
 
@@ -23,47 +24,39 @@ function capacityProductStatus(data: Data, product: Data['products'][number], po
 }
 
 function unavailableProduct(product: Data['products'][number], display: Display) {
-  const ru = display.language.startsWith('ru');
+  const copy = rendererCopy(display.language).capacity;
   const { quota } = product;
-  const states = ru ? { unknown: 'неизвестно', unavailable: 'данные недоступны' } : { unknown: 'unknown', unavailable: 'observation unavailable' };
-  const state = states[quota.status as 'unknown' | 'unavailable'];
-  const last = quota.freshness === 'last_known' ? ` · ${ru ? 'последние известные данные' : 'last known'} ${quota.age_seconds === null ? '' : `(${quota.age_seconds}s)`}` : '';
+  const state = copy.missing[quota.status as 'unknown' | 'unavailable'];
+  const last = quota.freshness === 'last_known' ? ` · ${copy.lastKnown} ${quota.age_seconds === null ? '' : `(${quota.age_seconds}s)`}` : '';
   return [`${product.product}: ${state}${last}${quota.reason ? ` · ${quota.reason}` : ''}`,
     ...(display.includeLastKnown && quota.freshness === 'last_known' ? capacityQuotaDetails(quota, display) : [])];
 }
 
 function detailedProduct(data: Data, product: Data['products'][number], policy: ThrottleStatus | undefined, display: Display) {
-  const ru = display.language.startsWith('ru');
   const { quota } = product;
   if (quota.status !== 'available') return unavailableProduct(product, display);
   const status = capacityProductStatus(data, product, policy?.mode === 'stop' ? undefined : policy);
-  const words = ru
-    ? { available: 'обычная квота доступна', unavailable: 'обычная квота ограничена', unverified: 'обычная квота не подтверждена', 'credits continuation': 'обычная квота ограничена; продолжение за кредиты разрешено политикой' }
-    : { available: 'ordinary quota available', unavailable: 'ordinary quota limited', unverified: 'ordinary quota unverified', 'credits continuation': 'ordinary quota limited; credits continuation permitted by policy' };
-  return [`${product.product}: ${words[status]}`, ...capacityQuotaDetails(quota, display)];
+  const copy = rendererCopy(display.language).capacity;
+  return [`${product.product}: ${copy.ordinary[status]}`, ...capacityQuotaDetails(quota, display)];
 }
 
 function detailedLines(data: Data, project: string, language: string, selectedTimezone: string | undefined, includeLastKnown: boolean) {
   const timezone = selectedTimezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const ru = language.startsWith('ru');
-  const lines = [`${ru ? 'Ресурсы' : 'Capacity'} · ${project} · ${timezone}`];
-  const freshness = ru ? { stale: 'устарели', unknown: 'неизвестны' } : { stale: 'stale', unknown: 'unknown' };
-  if (data.freshness !== 'fresh') lines.push(`${ru ? 'Данные' : 'Observation'}: ${freshness[data.freshness]}`);
+  const copy = rendererCopy(language).capacity;
+  const lines = [`${copy.heading} · ${project} · ${timezone}`];
+  if (data.freshness !== 'fresh') lines.push(`${copy.observation}: ${copy.freshness[data.freshness]}`);
   for (const product of data.products) lines.push(...detailedProduct(data, product, data.throttling?.[project], { language, timezone, includeLastKnown }));
   return lines;
 }
 
 /** Render quota facts for the selected audience. */
 export function capacityLines(data: Data, project: string, language: string, timezone?: string, detailed: boolean | 'human' = false) {
-  const ru = language.startsWith('ru');
-  const words = ru
-    ? { available: 'доступно', unavailable: 'недоступно', unverified: 'не подтверждено', 'credits continuation': 'продолжение за кредиты' }
-    : { available: 'available', unavailable: 'unavailable', unverified: 'unverified', 'credits continuation': 'credits continuation' };
+  const copy = rendererCopy(language).capacity;
   const policy = data.throttling?.[project];
-  const heading = ru ? 'Ресурсы' : 'Capacity';
+  const { heading } = copy;
   const lines = detailed ? detailedLines(data, project, language, timezone, detailed === 'human')
-    : [timezone ? `${heading} · ${timezone}` : heading, ...data.products.map(product => `${product.product}: ${words[capacityProductStatus(data, product, policy)]}`)];
-  if (policy && policy.mode !== 'normal') lines.push(`${ru ? 'Ограничение' : 'Policy'}: ${policy.mode}`);
-  if (data.github?.status === 'low' || data.githubGraphql?.status === 'low') lines.push(ru ? 'GitHub: бюджет низкий.' : 'GitHub: budget low.');
+    : [timezone ? `${heading} · ${timezone}` : heading, ...data.products.map(product => `${product.product}: ${copy.summary[capacityProductStatus(data, product, policy)]}`)];
+  if (policy && policy.mode !== 'normal') lines.push(`${copy.policy}: ${policy.mode}`);
+  if (data.github?.status === 'low' || data.githubGraphql?.status === 'low') lines.push(copy.githubBudgetLow);
   return [lines.join('\n')];
 }
