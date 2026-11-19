@@ -101,7 +101,9 @@ it('projects the existing owner notification route without fabricating an owner 
   expect(scheduleHealth(s.project([accepted]), now).schedules[0].status).toBe('active');
   expect(scheduleHealth(s.project([{ ...accepted, acceptedRevision: null }]), now).schedules[0].status).toBe('pending');
   s.core.configuration.desired = null;
-  expect(scheduleHealth(s.project([accepted]), now).schedules[0].status).toBe('pending');
+  expect(scheduleHealth(s.project([accepted]), now).schedules[0].status).toBe('active');
+  expect(scheduleHealth(s.project([{ ...accepted, acceptedRevision: 'rev' }]), now).schedules[0].status).toBe('pending');
+  expect(scheduleHealth(s.project([{ ...accepted, recipients: {} }]), now).schedules[0].status).toBe('obsolete-recipient');
 });
 
 it.each(['t3', 'i247'] as const)('distinguishes verified retirement from active duplicates and unresolved %s history without resolving obligations', backend => {
