@@ -9,6 +9,7 @@ import type { localFindingsSensor } from './local-findings.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
 import { teamAdviceBrief } from './team-advice.js';
 import type { threadObservationSensor } from './thread-observation/sensor.js';
+import { conflictsBrief } from './conflicts.js';
 
 function localFindingsLine(data: ReturnType<typeof localFindingsSensor.read>, actNow: boolean | null) {
   const counts = data.counts;
@@ -33,8 +34,13 @@ function keyNumbers(data: unknown, prefix = ''): string[] {
 
 type SenseReport = Awaited<ReturnType<typeof import('./sense.js').sense>>;
 
-function numericSensorLine(sensor: SenseReport['sensors'][number]) {
-  return `${sensor.id}: ${(sensor.id === 'capacity' ? capacityBrief(sensor.data as Parameters<typeof capacityBrief>[0]) : sensor.id === 'flow' ? flowBrief(sensor.data as Parameters<typeof flowBrief>[0]) : timingBrief(sensor.id, sensor.data!)) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed')} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`;
+function numericSensorLine(sensor: SenseReport['sensors'][number], language: string) {
+  const actNow = sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no';
+  if (sensor.id === 'conflicts') {
+    const brief = conflictsBrief(sensor.data, language);
+    if (brief) return `${brief} · act-now=${actNow}\n`;
+  }
+  return `${sensor.id}: ${(sensor.id === 'capacity' ? capacityBrief(sensor.data as Parameters<typeof capacityBrief>[0]) : sensor.id === 'flow' ? flowBrief(sensor.data as Parameters<typeof flowBrief>[0]) : timingBrief(sensor.id, sensor.data!)) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed')} · act-now=${actNow}\n`;
 }
 
 function threadDigestBrief(raw: unknown, actNow: boolean | null) {
@@ -51,7 +57,7 @@ function threadDigestBrief(raw: unknown, actNow: boolean | null) {
   return `Threads: ${summary}.\n`;
 }
 
-export function renderSense(report: SenseReport, automatic = false, includeReason = true) {
+export function renderSense(report: SenseReport, automatic = false, includeReason = true, language = 'en') {
   return report.sensors.map(sensor => {
     if (sensor.status !== 'observed') return `${sensor.id}: ${sensor.status}${includeReason && 'reason' in sensor
       ? ` (${sensor.reason.replace(/\s+/g, ' ').trim().slice(0, 160)})` : ''} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`;
@@ -66,7 +72,7 @@ export function renderSense(report: SenseReport, automatic = false, includeReaso
     }
     if (sensor.id === 'local-findings') return localFindingsLine(sensor.data as ReturnType<typeof localFindingsSensor.read>, sensor.actNow);
     if (sensor.id === 'schedule-health') return renderScheduleHealth(sensor.data as Parameters<typeof renderScheduleHealth>[0], automatic) + '\n';
-    return numericSensorLine(sensor);
+    return numericSensorLine(sensor, language);
   }).join('') + teamAdviceBrief(report.teamAdvice);
 
 }

@@ -23,7 +23,7 @@ export function compactDigest(report: Report, detailedCapacity = false, language
       const brief = threadDigest(sensor.data, language);
       if (brief !== undefined) return brief;
     }
-    return renderSense({ ...observations, sensors: [sensor] }, true).trim().replaceAll(' · ', '; ');
+    return renderSense({ ...observations, sensors: [sensor] }, true, true, language).trim().replaceAll(' · ', '; ');
   }).filter(Boolean).join('\n\n');
   const team = lead && teamAdvice ? { ...teamAdvice, advice: [] } : teamAdvice;
   const detail = body + '\n' + teamAdviceBrief(team).replaceAll(' · ', '; ');
