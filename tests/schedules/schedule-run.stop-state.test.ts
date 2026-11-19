@@ -33,12 +33,18 @@ it('records actual recurring process/revision/attempt receipts without treating 
     await runSchedules(s.config, 'example', true, { driver: { send }, now: () => now });
     expect(s.store.read()).toEqual(before);
     expect(send).not.toHaveBeenCalled();
-    await runSchedules(s.config, 'example', false, { driver: { send }, now: () => now });
-    const report = scheduleStatus(s.config, now);
-    expect(report).toMatchObject({ healthy: true, schedules: [{ status: 'active', observations: [{
-      schedulerId: String(process.pid), acceptedRevision: report.schedules[0].expectedRevision,
-      nextRunAt: new Date(now + 10000).toISOString(), lastAttempt: { result: 'success' },
-    }] }] });
+    const runner = scheduleRunner(s.config, 'example', false, { driver: { send }, now: () => now });
+    try {
+      await runner.pass();
+      const report = scheduleStatus(s.config, now);
+      expect(report).toMatchObject({ healthy: true, schedules: [{ status: 'active', observations: [{
+        schedulerId: String(process.pid), acceptedRevision: report.schedules[0].expectedRevision,
+        nextRunAt: new Date(now + 10000).toISOString(), lastAttempt: { result: 'success' },
+      }] }] });
+    } finally { runner.release(); }
+    expect(Object.values(s.store.read()!.schedules!)).toEqual([expect.objectContaining({
+      enabled: false, nextRunAt: null, source: 'Actual foreground i247 schedule pass release',
+    })]);
     await runSchedules(s.config, 'example', false, { driver: { send }, now: () => now + 1000 });
     expect(scheduleStatus(s.config, now + 1000).schedules[0].observations[0].lastAttempt!.at).toBe(new Date(now).toISOString());
     expect(send).toHaveBeenCalledTimes(1);

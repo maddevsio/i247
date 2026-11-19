@@ -9,7 +9,7 @@ import { SensorAcquisitionFailure, sensorProcess } from './sensor-process.js';
 import { defaultSensorTimeoutMs, sensorConfigSchema, teamAdviceSettings, type SensorConfig } from '../config/sensor-config.js';
 import { evaluateTeamAdvice } from './team-advice.js';
 import type { boardSensor } from './board-summary.js';
-import type { threadObservationSensor } from './thread-observation/sensor.js';
+import { threadObservationSensor } from './thread-observation/sensor.js';
 import { roleCapacityRestrictions } from './capacity-brief.js';
 
 import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
@@ -17,7 +17,7 @@ import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 const commandOutput = z.record(z.string(), z.json());
 type AdviceSnapshots = Omit<Parameters<typeof evaluateTeamAdvice>[0], 'config' | 'settings'>;
 type AdviceResult = ReturnType<typeof evaluateTeamAdvice>;
-type Acquisition = { shared: true; inline?: true; bounded?: never }
+type Acquisition = { shared: true; inline?: true; bounded?: never; workerBoard?: Parameters<typeof threadObservationSensor>[2] }
   | { bounded: true; shared?: never; inline?: never }
   | { inline: true; shared?: never; bounded?: never };
 
@@ -71,6 +71,10 @@ function observationWorker(settings: SensorConfig, targeted: boolean, acquisitio
   return { useWorker, rawShared };
 }
 
+function rosterBoard(id: string, acquisition?: Acquisition) {
+  if (id === 'thread-observation' && acquisition?.shared) return acquisition.workerBoard;
+}
+
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */
 async function observeSense(config: FactoryConfig, project: string, sensor?: string, role?: string, acquisition?: Acquisition) {
   const configured = config.sensors ?? {};
@@ -84,10 +88,12 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
     const schema = settings.command ? commandOutput : builtin!.schema;
     const timeout = settings.timeoutMs ?? defaultSensorTimeoutMs;
     const { useWorker, rawShared } = observationWorker(settings, Boolean(sensor), acquisition);
+    const workerBoard = rosterBoard(id, acquisition);
     let data;
     try {
-      data = schema.parse(useWorker ? await sensorProcess(config, project, id, rawShared)
-        : settings.command ? commandData(settings.command, config.root, timeout) : await builtin!.read(config, project));
+      data = schema.parse(useWorker ? await sensorProcess(config, project, id, rawShared, workerBoard)
+        : settings.command ? commandData(settings.command, config.root, timeout)
+          : workerBoard !== undefined ? threadObservationSensor(config, project, workerBoard) : await builtin!.read(config, project));
     } catch (error) {
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, actNow: null, thresholds: [],
         ...observationFailure(error, timeout, Boolean(sensor)) };

@@ -66,8 +66,8 @@ it('prepares due acquisitions once and delivers explicitly selected stalled/quot
     expect(quota.message).not.toContain('работа заблокирована');
     expect(quota.digest!.sensors.map(sensor => sensor.id)).toContain('board');
     const owner = sent.find(message => message.role === 'owner')!;
-    expect(owner.threadId).toBe('owner'); expect(owner.activeWorkers).toBeNull();
-    expect(humanDigest(owner, 'ru', 'Europe/Moscow')).not.toMatch(/адресат:|Доказательство:|Требуется действие/);
+    expect(owner.threadId).toBe('owner'); expect(owner.activeWorkers).toBeUndefined();
+    expect(humanDigest(owner, 'ru', 'Europe/Moscow')).not.toMatch(/адресат:|Доказательство:|Требуется действие|Воркеры/);
     const count = sent.length; calls.length = 0;
     await pass(now + 1000); expect(calls).toEqual([]); expect(sent).toHaveLength(count);
     await pass(now + 900000); expect(sent).toHaveLength(count); expect(board).toHaveBeenCalledTimes(2);

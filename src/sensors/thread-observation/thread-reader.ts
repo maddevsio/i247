@@ -9,17 +9,20 @@ function acquisition(metadata: boolean, context: boolean) {
   return metadata ? 'thread-metadata-only' : 'thread-metadata-unavailable';
 }
 
+function showThread(command: string[], threadId: string, timeout = 30000) {
+  return execFileSync(command[0], [...command.slice(1), 'thread', 'show', threadId, '--messages', '0', '--json'], {
+    encoding: 'utf8', env: nodeEnvironment(), timeout, killSignal: 'SIGKILL', maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
 /** Only the verified metadata command is executable; absent capabilities stay unsupported. */
 export function readThreadMetadata(cli: string | string[], subject: ObservationInput['subject'],
-  now: () => string, freshMs: number, contextPath?: string) {
+  now: () => string, freshMs: number, contextPath?: string, timeout?: number) {
   const command = cliCommand(typeof cli === 'string' ? [cli] : cli);
   let runtime: ObservationInput['runtime'] = null;
   let reason = 'thread metadata observed; CLI context, queue and approvals unsupported';
   try {
-    const output = execFileSync(command[0], [...command.slice(1), 'thread', 'show', subject.threadId, '--messages', '0', '--json'], {
-      encoding: 'utf8', env: nodeEnvironment(), timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    const raw: unknown = JSON.parse(output);
+    const raw: unknown = JSON.parse(showThread(command, subject.threadId, timeout));
     const thread = typeof raw === 'object' && raw !== null && 'thread' in raw ? raw.thread : null;
     const parsed = observationInput.shape.runtime.safeParse({
       source: 'T3 CLI thread show', observedAt: now(), thread, recentRuns: [],
