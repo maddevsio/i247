@@ -69,6 +69,17 @@ it('keeps the configured CI route when there is no review purpose', async () => 
   expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Inspect current-head CI');
 });
 
+it('routes missing merge-result observation to CI without declaring it green', async () => {
+  const [{ projectBoard }, observations] = await Promise.all([import('../../src/board/board.js'), import('../../src/board/board-merge-observation.js')]);
+  boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
+  boardState.issues = [issue(1, owned(1, 1))];
+  boardState.pulls = [{ ...pull(1), base: { sha: 'b'.repeat(40), ref: 'main' } }];
+  vi.mocked(observations.boardMergeObservations).mockReturnValue([]);
+  const task = projectBoard(boardState.config, 'example').tasks[0];
+  expect(task.marks['TASK-CHECK']).not.toBe('passed');
+  expect(task.next.actor).toBe('CI operator');
+});
+
 it.each(['sequential', 'parallel', 'rollback'])('routes current CI ownership for approved %s candidates', async mode => {
   const [{ projectBoard }, ci] = await Promise.all([import('../../src/board/board.js'), import('../../src/ci/ci.js')]);
   boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
