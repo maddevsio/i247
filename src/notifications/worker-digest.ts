@@ -1,5 +1,6 @@
 import { eligibleWorkerRoles } from '../sensors/thread-observation/current-roster.js';
 import type { FactoryConfig } from '../config/config.js';
+import { rendererCopy } from '../locales/renderer-copy.js';
 import type { threadObservationSensor } from '../sensors/thread-observation/sensor.js';
 
 type Subject = ReturnType<typeof threadObservationSensor>['subjects'][number];
@@ -36,6 +37,5 @@ export function activeWorkerCount(config: FactoryConfig, raw: unknown, now: numb
 }
 
 export function workerDigest(active: number | null | undefined, language: string) {
-  return language.startsWith('ru') ? `Воркеры\nАктивные: ${active ?? 'нет полных данных'}`
-    : `Workers\nActive: ${active ?? 'incomplete data'}`;
+  return rendererCopy(language).digest.workers(active);
 }

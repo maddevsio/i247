@@ -9,6 +9,7 @@ import { admissionRefusal } from '../task/task-state.js';
 import type { SensorConfig } from '../config/sensor-config.js';
 import { createHash } from 'node:crypto';
 import type { ScheduleState } from '../schedules/schedule-store.js';
+import { teamStatusLine } from '../locales/renderer-copy.js';
 
 type Task = ReturnType<typeof projectTaskFacts>;
 type Board = ReturnType<typeof projectBoard>;
@@ -222,7 +223,7 @@ export function scheduledTeamAdvice(input: Input, team: ReturnType<typeof evalua
 export function teamAdviceBrief(team: ReturnType<typeof evaluateTeamAdvice> | undefined) {
   if (!team) return '';
   const clean = (value: string) => value.replace(/[\r\n\t]/g, ' ');
-  return [`Team: productive=${team.productive ?? 'unknown'} waiting=${team.waiting ?? 'unknown'} unknown=${team.unknown ?? 'unknown'} desired=${team.desiredProductive} hard-limit=${team.hardLimit ?? 'unknown'}`,
+  return [teamStatusLine(team),
     ...team.workers.map(worker => `${clean(worker.owner)} · ${clean(worker.role)} · #${worker.issue}: ${worker.state}`),
     ...team.advice.map(item => item.condition === 'uncertain-opportunity' ? clean(item.message) : `${clean(item.role)}: ${clean(item.message)}`)].join('\n') + '\n';
 }

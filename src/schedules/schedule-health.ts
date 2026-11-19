@@ -1,4 +1,5 @@
 import type { ScheduleInventory, ScheduleObservation } from './schedule-inventory.js';
+import { scheduleHealthLine } from '../locales/renderer-copy.js';
 
 type Row = ScheduleInventory['schedules'][number];
 type Health = 'active' | 'disabled' | 'stopped' | 'completed' | 'unknown' | 'missing' | 'stale' | 'unavailable'
@@ -100,7 +101,8 @@ export function renderScheduleHealth(health: RenderedHealth, automatic = false) 
     if (group) group.ids.push(row.id);
     else groups.set(key, { ids: [row.id], row });
   }
-  const lines = [...groups.values()].map(({ ids, row }) => `${ids.join(', ')} [${row.desired.backend}] ${row.status}: ${automatic ? row.reason.split('; ')[0] : row.reason}`);
+  const lines = [...groups.values()].map(({ ids, row }) =>
+    scheduleHealthLine(ids.join(', '), row.desired.backend, row.status, automatic ? row.reason.split('; ')[0] : row.reason));
   if (health.loop?.hint) lines.unshift(health.loop.hint);
   return lines.join('\n');
 }

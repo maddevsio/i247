@@ -66,6 +66,7 @@ it('distinguishes a thread wait, a completed run, and a failed run in the role d
   expect(english).toContain('CRD · waiting on thread · context 80% · queue 0');
   expect(english).toContain('IMP · completed · context 80% · queue 0');
   expect(english).toContain('REV · failed · context 80% · queue 0');
+  expect(compactDigest(report, false, 'de-DE')).toBe(english);
   const russian = compactDigest(report, false, 'ru');
   expect(russian).toContain('CRD · ждёт тред · контекст 80% · очередь 0');
   expect(russian).toContain('IMP · завершил работу · контекст 80% · очередь 0');
