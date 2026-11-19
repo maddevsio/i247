@@ -214,23 +214,32 @@ it('routes an approved parallel candidate to guarded delivery when the real CI o
   c.config.workflow!.parallelReview = true;
   c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
   const merge = 'c'.repeat(40), moved = 'd'.repeat(40);
+  let liveBase = moved;
   const run = { ...nativeCiEvidence().run, event: 'workflow_dispatch', status: 'in_progress', conclusion: null, display_title: mergeResultTitle('17', merge, candidateSha, previousSha) };
+  const jobs = nativeCiEvidence().jobs.map(job => ({ ...job, status: 'in_progress', conclusion: null, completed_at: null,
+    steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, candidateSha, previousSha, false)}`, status: 'completed', conclusion: 'success' }] }));
   f.ciSpy.mockRestore();
   vi.spyOn(ciApi, 'ciApi').mockImplementation(endpoint => {
     if (endpoint.endsWith(`/commits/${candidateSha}`)) return { commit: { committer: { date: run.created_at } } };
     if (endpoint.endsWith('/pulls/17')) return { state: 'open', mergeable: true, head: { sha: candidateSha }, base: { ref: 'main', sha: previousSha }, merge_commit_sha: merge };
-    if (endpoint.endsWith('/branches/main')) return { commit: { sha: moved } };
+    if (endpoint.endsWith('/branches/main')) return { commit: { sha: liveBase } };
     if (endpoint.endsWith(`/commits/${merge}`)) return { sha: merge, parents: [{ sha: previousSha }, { sha: candidateSha }] };
     if (endpoint.includes('/matching-refs/')) return [];
     if (endpoint.includes('/runs?')) return { total_count: 1, workflow_runs: [run] };
-    if (endpoint.includes('/jobs?')) return { total_count: 0, jobs: [] };
+    if (endpoint.includes('/jobs?')) return { total_count: jobs.length, jobs };
     throw new Error(endpoint);
   });
   const strict = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17' });
+  const retained = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17', allowPreviousBase: true });
+  expect(retained).toMatchObject({ status: 'pending', base_sha: previousSha, run: { id: 42 }, jobs: expect.arrayContaining(jobs) });
   expect(strict).toMatchObject({ status: 'stale', reason: 'merge_result_base_stale', base_sha: moved });
   expect(ci.ciNext(strict, 'feature', '17').command).toBeNull();
   expect(c.project().next).toBe('shipper: run guarded deliver (refreshes base CI)');
+  liveBase = previousSha;
+  expect(c.project().ci?.status).toBe('pending');
+  expect(c.project().next).toBe('Observe exact-candidate CI');
+  liveBase = moved;
   c.status.decisions[0].decision = null;
-  expect(c.project().next).toContain('Guarded deliver obtains current-base CI');
+  expect(c.project().next).toContain('Observe exact-candidate CI');
   expect(c.project().next).toContain('review');
 });

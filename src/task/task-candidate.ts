@@ -54,11 +54,18 @@ function observeCandidate(config: ReadinessConfig, status: Status) {
   const behind = candidate ? baseBehind(config, candidate) : null;
   const integration = candidate ? prIntegration(candidate, behind, status.owner, config.delivery.freshness) : null;
   const decisions = candidateDecisions(status, candidate);
+  ci = currentBaseObservation(config, status, candidate, current, ci, decisions);
   const projected = { ...status, decisions };
   return { status, candidate, ci, current, behind, integration, decisions, projected };
 }
 
 type CandidateEvidence = ReturnType<typeof observeCandidate>;
+
+function currentBaseObservation(config: ReadinessConfig, status: Status, candidate: ReturnType<typeof readCandidate>, current: boolean | undefined, ci: ReturnType<typeof ciSnapshot> | null, decisions: Status['decisions']) {
+  if (!candidate || !current || status.nativeState !== 'open' || status.publication.some(row => row.status === 'pending') || !config.workflow?.parallelReview || config.delivery.freshness !== 'merge-result' || ci?.status !== 'pending' || !decisions.some(row => row.purpose === 'review' && row.decision?.verdict === 'passed') || missingDecisions(config, decisions).length) return ci;
+  const strict = ciSnapshot(config, { sha: candidate.head.sha, pr: String(candidate.number) });
+  return strict.reason === 'merge_result_base_stale' ? strict : ci;
+}
 
 function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
   const { status, candidate, projected } = evidence;
