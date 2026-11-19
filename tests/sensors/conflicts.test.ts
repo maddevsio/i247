@@ -58,7 +58,7 @@ function conflictFixture() {
   config.scheduling!.schedules.quota.contents = { kind: 'sensors', sensors: ['conflicts'], condition: 'changed' };
   const path = join(directory.path, 'factory.json');
   const save = (settings: object) => writeFileSync(path, JSON.stringify({ ...config, sensors: { conflicts: settings } }));
-  return { config, path, save };
+  return { config, merge, path, save };
 }
 
 it('shows the seven-day top three from public SENSE in the role or project language', async () => {
@@ -131,6 +131,31 @@ it('keeps a threshold on the fourth ranked file active when only three files are
     expect(lines).toContain('conflicts · files.3.count=1 > 0.');
     expect(lines).toContain(`${heading}: ${topThree}; act-now=yes`);
   }
+});
+
+it('refreshes both changed digests when only an off-list threshold value changes', async () => {
+  const { merge, path, save } = conflictFixture();
+  mockSharedSensorWorker();
+  save({ historyDays: 7, topN: 3, thresholds: [{ path: 'files.3.count', above: 0 }] });
+  const send = vi.fn();
+  const pass = (at: number) => runSchedules(loadConfig(path), 'example', false, { driver: { send }, now: () => at });
+
+  const first = (await pass(now)).messages;
+  expect(first.map(({ role }) => role)).toEqual(['supervisor', 'coordinator']);
+  for (const { message } of first) {
+    expect(message).toContain('conflicts · files.3.count=1 > 0.');
+    expect(message).toContain(`${topThree}; act-now=yes`);
+    expect(message).not.toContain('d.ts');
+  }
+  expect((await pass(now + 10000)).messages).toEqual([]);
+
+  merge(0.125, ['d.ts']);
+  const changed = (await pass(now + 20000)).messages;
+  expect(changed).toEqual(first.map(message => ({
+    ...message, message: message.message.replace('files.3.count=1', 'files.3.count=2'),
+  })));
+  expect((await pass(now + 30000)).messages).toEqual([]);
+  expect(send).toHaveBeenCalledTimes(4);
 });
 
 it('renders an empty default window and keeps command overrides readable', async () => {
