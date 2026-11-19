@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { boardHumanBrief } from '../../src/sensors/board-summary.js';
+import { boardBrief, boardHumanBrief } from '../../src/sensors/board-summary.js';
 
 const now = Date.parse('2030-01-01T12:45:00Z');
 function row(issue: number, stage: string | undefined, startedAt: string | null, ready = false) {
@@ -17,11 +17,9 @@ it('counts each task once across overlapping labels and all started pipeline ste
     row(3, 'review', '2030-01-01T12:00:00Z'), row(4, 'delivery', '2030-01-01T11:45:00Z'),
     row(5, undefined, null, true), row(6, undefined, null), ci]);
   const before = structuredClone(input);
-  expect(boardHumanBrief(input, 'ru', now)).toBe('Задачи\nГотовы к работе: 1 · В работе: 4 · Бэклог: 1\n⚠ Дольше нормы: 1 из 4\n#2 · шаг: CI · в работе 3 ч 18 мин при норме 1 ч');
-  const en = boardHumanBrief(input, 'en', now);
-  expect(en).toContain('Over norm: 1 of 4');
-  expect(en).toContain('#2 · step: CI · working 3h 18m against 1h norm');
-  expect(en).not.toMatch(/#1|#3|#4|TASK NARRATIVE|TRIAGE NARRATIVE/);
+  expect(boardHumanBrief(input, 'ru-RU', now)).toBe('Задачи\nГотовы к работе: 1 · В работе: 4 · Бэклог: 1\n⚠ Дольше нормы: 1 из 4\n#2 · шаг: CI · в работе 3 ч 18 мин при норме 1 ч');
+  const english = 'Tasks\nReady: 1 · In progress: 4 · Backlog: 1\n⚠ Over norm: 1 of 4\n#2 · step: CI · working 3h 18m against 1h norm';
+  for (const language of ['en-US', 'de-DE', 'RU-RU']) expect(boardHumanBrief(input, language, now)).toBe(english);
   expect(input).toEqual(before);
 });
 
@@ -46,4 +44,10 @@ it('preserves a source-confirmed custom workflow step in over-norm rows', () => 
   const input = data([row(7, 'verification', '2030-01-01T10:00:00Z')]);
   expect(boardHumanBrief(input, 'ru', now)).toContain('#7 · шаг: verification · в работе 2 ч 45 мин');
   expect(boardHumanBrief(input, 'en', now)).toContain('#7 · step: verification · working 2h 45m');
+});
+
+it('preserves compact copy, raw counters and unlocalized workflow steps', () => {
+  const input = { ...data([]), tasks: 5, stages: { implementation: 3, verification: 2 }, ready: 1, waiting: 2, backlog: 3 };
+  expect(boardBrief(input, 'ru-RU')).toBe('Открытые задачи=5; разработка=3 verification=2\nГотовы=1; ожидают=2; бэклог=3; открытые PR=2');
+  expect(boardBrief(input, 'de-DE')).toBe('open tasks=5; implementation=3 verification=2\nready=1; waiting=2; backlog=3; open PRs=2');
 });
