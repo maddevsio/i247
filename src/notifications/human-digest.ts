@@ -27,6 +27,8 @@ export function humanDigest(message: DigestMessage, language: string, timezone?:
       ? [section(boardHumanBrief(sensor.data as Parameters<typeof boardHumanBrief>[0], language, Date.parse(report.observedAt)))]
       : sensor.id === 'host-load' && sensor.status === 'observed'
         ? [section(`${words.host}\n${hostLoadHumanBrief(sensor.data as Parameters<typeof hostLoadHumanBrief>[0], language)}`)]
+      : sensor.id === 'delivery-waste' ? [section(words.metrics.delivery(sensor.data))]
+      : sensor.id === 'message-load' ? [section(words.metrics.messages(sensor.data))]
     : [escapeHtml(renderSense({ ...report, sensors: [sensor] }, true).trim().replace(/ · act-now=(?:no|yes|unknown)$/, '').replaceAll(' · ', '; '))]).filter(Boolean);
   if (message.activeWorkers !== undefined) sections.push(section(workerDigest(message.activeWorkers, language)));
   return `<b>${escapeHtml(`${words.title} · ${report.project} · ${timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}`)}</b>\n\n${sections.join('\n\n')}`;

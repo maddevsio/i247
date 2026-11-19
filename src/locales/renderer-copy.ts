@@ -16,6 +16,7 @@ function copyFor(russian: boolean) {
       title: russian ? 'Сводка' : 'Digest', quotas: advice.headings.quotas, host: russian ? 'Хост' : 'Host',
       workers: (active: number | null | undefined) => russian ? `Воркеры\nАктивные: ${active ?? 'нет полных данных'}`
         : `Workers\nActive: ${active ?? 'incomplete data'}`,
+      metrics: digestMetricsCopy(russian, unknown),
     },
     conflicts: {
       window: (days: number) => russian ? `Конфликты за ${days} ${russianDay[russianPlural.select(days)]}`
@@ -31,6 +32,28 @@ function copyFor(russian: boolean) {
       load: (value: string, cpus: number) => russian ? `Нагрузка за 5 мин: ${value} на ${cpus} CPU` : `Load over 5m: ${value} on ${cpus} CPU`,
       diskFree: russian ? 'Диск: свободно' : 'Disk: free',
       diskSpace: (available: string, total: string) => `${available} ${of} ${total} ${russian ? 'ГБ' : 'GB'}`,
+    },
+  };
+}
+
+function digestMetricsCopy(russian: boolean, unknown: string) {
+  const numbers = new Intl.NumberFormat(russian ? 'ru' : 'en', { maximumFractionDigits: 2 });
+  const metric = (value: unknown) => typeof value === 'number' ? numbers.format(value) : unknown;
+  const copy = russian
+    ? { delivery: 'Поставки', attempts: 'Попытки CI на поставку', reruns: 'Повторы при смене базы', messages: 'Сообщения CRD',
+        inbound: 'Входящие', noIntent: 'Без распознанного типа', duplicates: 'Повторные fyi', perHour: 'Входящих за час' }
+    : { delivery: 'Deliveries', attempts: 'CI attempts per delivery', reruns: 'Base-change reruns', messages: 'CRD messages',
+        inbound: 'Inbound', noIntent: 'Unrecognized intent', duplicates: 'Duplicate fyi', perHour: 'Inbound in the last hour' };
+  return {
+    delivery(data: Record<string, unknown> | null) {
+      const { runsPerDelivery, baseMoveReruns } = data ?? {};
+      return `${copy.delivery}\n${copy.attempts}: ${metric(runsPerDelivery)} · ${copy.reruns}: ${metric(baseMoveReruns)}`;
+    },
+    messages(data: Record<string, unknown> | null) {
+      const { inbound, noIntent, duplicateFyi, perHour } = data ?? {};
+      const fields = [`${copy.inbound}: ${metric(inbound)}`, `${copy.noIntent}: ${metric(noIntent)}`, `${copy.duplicates}: ${metric(duplicateFyi)}`];
+      if (typeof perHour === 'number') fields.push(`${copy.perHour}: ${numbers.format(perHour)}`);
+      return `${copy.messages}\n${fields.join(' · ')}`;
     },
   };
 }
