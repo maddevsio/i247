@@ -10,6 +10,7 @@ import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';
 import { actors, candidateSha, previousSha, nativeCiEvidence, fixtureConfigFile } from '../fixtures/fixture.js';
 import * as ci from '../../src/ci/ci.js';
+import { boardMergeObservations } from '../../src/board/board-merge-observation.js';
 import * as ciApi from '../../src/ci/ci-api.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -250,6 +251,8 @@ it.each(currentBaseCases)('routes approved $mode candidate using strict $observa
   const strict = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17' });
   const next = ci.ciNext(strict, 'feature', '17');
   const projected = c.project();
+  const board = new Map(boardMergeObservations(c.config, [{ number: 17, head: { sha: candidateSha } }])).get(`${candidateSha}:17`)!;
+  expect(board).toMatchObject({ status: strict.status, base_sha: strict.base_sha, tested_sha: strict.tested_sha });
   expect(projected.ci?.status).toBe(strict.status);
   expect(projected.ci?.base_sha).toBe(strict.base_sha);
   if (observation === 'same-base') {
