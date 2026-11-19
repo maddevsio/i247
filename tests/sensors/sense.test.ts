@@ -196,8 +196,8 @@ it('includes delivery waste and message load from the tracked owner schedule in 
     expect(http).toHaveBeenCalledOnce();
     const { text, parse_mode } = JSON.parse(String(http.mock.calls[0][1]?.body));
     expect(parse_mode).toBe('HTML');
-    expect(text).toContain('delivery-waste: runs/delivery 1');
-    expect(text).toContain('message-load: inbound 7');
+    expect(text).toContain('<b>Поставки</b>\nПопытки CI на поставку: 1 · Повторы при смене базы: неизвестно');
+    expect(text).toContain('<b>Сообщения CRD</b>\nВходящие: 7 · Без распознанного типа: 0 · Повторные fyi: 0');
   } finally {
     acquire.mockRestore();
     http.mockRestore();
