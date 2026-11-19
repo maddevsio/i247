@@ -65,6 +65,13 @@ it('makes public CI guidance current while an explicit run remains inspectable',
     return JSON.parse(write.mock.calls.at(-1)![0]);
   };
   expect(() => invoke('--expected-merge', merge)).toThrow('Expected merge and base');
+  for (const options of [
+    ['--mode', 'merge-result', '--after-run', '42'],
+    ['--wait', '--after-run', '42'],
+    ['--wait', '--mode', 'merge-result', '--run', '42', '--after-run', '42'],
+    ['--wait', '--mode', 'merge-result', '--after-run', '0'],
+    ['--wait', '--mode', 'merge-result', '--after-run', '9007199254740992'],
+  ]) expect(() => invoke(...options)).toThrow('after-run requires a positive run ID');
   expect(() => invoke('--mode', 'merge-result', '--expected-merge', 'bad', '--expected-base', base)).toThrow('Expected merge and base');
   expect(invoke()).toMatchObject({ status: 'stale', next: { state: 'stale-merge-base', command: null } });
   expect(invoke('--run', '42')).toMatchObject({ status: 'success', tested_sha: merge });

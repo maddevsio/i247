@@ -24,7 +24,7 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
     const purpose = Object.entries(decisionsFor(contract)).find(([purpose, policy]) => policy.criterion === row.id || !policy.criterion && purpose === (row.source === 'review' ? 'review' : 'acceptance'));
     if (!purpose) return { actor: planningRoles(config), next: `Missing decision route for ${row.id}; configure githubReadiness.decisions for this criterion; ${row.next}`, actionable: false };
     const awaiting = awaitingDecision(task, row.id);
-    const diagnostic = retainedReviewDiagnostic(ci, retainedReview, pull);
+    const diagnostic = retainedReviewDiagnostic(ci, retainedReview);
     if (awaiting) return { actor: decisionAssignees(task, row.id).join(', '), next: diagnostic + awaiting, actionable: false };
     const [name, policy] = purpose;
     return { actor: policy.kind === 'human' ? 'human' : planningRoles(config), next: `${diagnostic}Obtain independent ${name} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})`, actionable };
@@ -32,10 +32,8 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   return { actor: deliveryRoles(config), next: pull.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver', actionable };
 }
 
-function retainedReviewDiagnostic(ci: BoardFacts['ci'], retainedReview: boolean, pull: NonNullable<ReturnType<typeof readPull>>) {
-  if (!retainedReview || ci?.status !== 'failure') return '';
-  const action = ciNext(ci, pull.head.ref ?? '', String(pull.number));
-  return `CI operator: ${action.inspect ?? 'inspect current CI failure'}; `;
+function retainedReviewDiagnostic(ci: BoardFacts['ci'], retainedReview: boolean) {
+  return retainedReview && ci?.status === 'failure' ? 'CI operator: inspect current CI failure; ' : '';
 }
 
 function refreshPrerequisites(rows: ReturnType<typeof actionableOutcomes>, contract: ReturnType<typeof readinessForIssue>, marks: Record<string, string>, ci: BoardFacts['ci']) {

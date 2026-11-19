@@ -96,7 +96,7 @@ it.each(['sequential', 'rollback'])('offers admitted review after retained green
   vi.mocked(ci.ciSnapshot).mockImplementation((_settings, request) => request.allowPreviousBase ? evidence : { ...evidence, status: 'failure' });
   const failed = projectBoard(boardState.config, 'example').tasks[0];
   expect(failed.stage).toBe('inspect');
-  expect(failed.next.action).toMatch(/log-failed.*Obtain independent review/);
+  expect(failed.next.action).toMatch(/inspect current CI failure.*Obtain independent review/);
   const incomplete = owned(1, 1);
   incomplete.progress!.outcomes![0].verdict = 'failed';
   boardState.issues = [issue(1, incomplete)];

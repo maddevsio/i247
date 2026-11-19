@@ -156,7 +156,7 @@ function retainedReviewEligible(config: ReadinessConfig, evidence: CandidateEvid
 }
 
 function reviewCiAction(ci: CandidateEvidence['ci'], owner: Status['owner']) {
-  return ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : ci?.status === 'failure' ? `${owner}: inspect CI and correct the candidate` : 'Observe exact-candidate CI';
+  return ci?.status === 'failure' ? `${owner}: inspect CI and correct the candidate` : 'Observe exact-candidate CI';
 }
 
 function projectCandidateCi(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
