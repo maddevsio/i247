@@ -39,14 +39,14 @@ it('ports the existing observation owners and exposes schemas', async () => {
 
 it('runs an argv command, signals numeric thresholds and filters enablement and audience', async () => {
   const config = configuration();
-  const settings = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({load:{turns:4},nil:null,text:"5",cwd:process.cwd()}))'], audience: ['supervisor'],
+  const settings = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({load:{turns:4,queued:["analysis","checks"]},nil:null,text:"5",cwd:process.cwd()}))'], audience: ['supervisor'],
     thresholds: [{ path: 'load.turns', above: 3 }, { path: 'load.turns', above: 4 }, { path: 'nil.x', above: 0 }, { path: 'missing', above: 0 }, { path: 'text', above: 0 }] });
   config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'capacity', 'board', 'conflicts', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
   config.sensors.turns = settings;
   const report = await sense(config, 'example', 'turns', 'supervisor');
   expect(report.sensors).toHaveLength(1);
   expect(report.sensors[0]).toMatchObject({ id: 'turns', actNow: true, data: { cwd: config.root }, thresholds: [{ path: 'load.turns', above: 3, value: 4 }] });
-  expect(renderSense(report)).toContain('act-now=yes');
+  expect(renderSense(report)).toBe('turns: load.turns=4 load.queued=2 · act-now=yes\n');
   expect((await sense(config, 'example', 'turns', 'reviewer')).sensors).toEqual([]);
   expect((await sense(config, 'example', 'capacity')).sensors).toEqual([]);
   expect((await sense(config, 'example', 'turns')).sensors).toHaveLength(1);
