@@ -103,7 +103,7 @@ it('reports adoption in text and refuses desired edits until legacy values are m
   const s = setup();
   let output = '';
   cli.runCli(['config', 'status', '--config', s.file], text => { output = text; });
-  expect(JSON.parse(output).consumers).toEqual(expect.any(Array));
+  expect(output).toContain('cli: unknown · next-invocation');
   const legacy = operationalScenario();
   const before = fs.readFileSync(legacy.file, 'utf8');
   expect(() => cli.runCli(['config', 'unset', '--config', legacy.file, ...s.flags], () => {})).toThrow('Legacy immediate operational overlay');

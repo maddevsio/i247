@@ -70,7 +70,7 @@ it('renders human readiness and restart diagnostics without disclosing executabl
   expect(text).toContain('unknown -> "serial"');
   expect(text).toContain('ready-for-next-invocation');
   runConfigCli(cliInput([...args, '--key', 'scheduling.command'], value => { text = value; }, true));
-  expect(text).toContain('restartRequired');
+  expect(text).toContain('Schedule loop restart required.');
   expect(text).not.toContain('fake-t3');
   expect(() => runConfigCli(cliInput(args.map(value => value === 'example' ? 'absent' : value), () => {}, true))).toThrow('Unknown project');
 });
@@ -115,6 +115,10 @@ it('exposes actual affected sessions through config apply and status while prese
   const after = store.read();
   expect(after).toMatchObject({ bindings: before!.bindings, stop: before!.stop, pending: before!.pending, recovery: before!.recovery });
   expect(result.adoption.consumers.find((row: { consumer: string }) => row.consumer === 'role-sessions').status).toBe('unknown');
+  runConfigCli(cliInput(['config', 'apply', '--key', 'topology', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual'],
+    value => { text = value; }, true));
+  expect(text).toContain('Config apply: topology · pending');
+  expect(text).toContain('(worker): reconcile-placement');
 });
 
 it('exposes the same schedule inventory and backend plans through config reads/apply without scheduler side effects', () => {

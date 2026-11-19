@@ -616,20 +616,6 @@
     "writes": 0
   },
   {
-    "verb": "owner-report",
-    "fixture": "tests/bootstrap/owner-report.test.ts",
-    "scenario": "saved owner report without observations",
-    "REST": 0,
-    "GraphQL": 0,
-    "coreCost": 0,
-    "coreUnknown": false,
-    "graphqlCost": 0,
-    "graphqlUnknown": false,
-    "estimatedGraphqlCost": 0,
-    "secondaryCost": 0,
-    "writes": 0
-  },
-  {
     "verb": "deliver",
     "fixture": "tests/delivery/github-delivery-snapshot.test.ts",
     "scenario": "delivery readiness snapshot with native CI",
