@@ -18,7 +18,7 @@ it('allows only configured Markdown documentation and ADRs over a green base', (
     expect(selectedPhase(plan, 'organisation')).toBe(true);
     expect(selectedPhase(plan, 'install')).toBe(true);
   }
-  for (const path of ['src/ci/a.ts', 'tests/ci/a.test.ts', 'package.json', '.github/workflows/check.yml', 'unknown.md', 'docs/tool.ts', 'i247.yaml', 'examples/factory.yaml']) {
+  for (const path of ['src/ci/a.ts', 'tests/ci/a.test.ts', 'package.json', '.github/workflows/check.yml', 'unknown.md', 'docs/tool.ts', 'i247.yaml', 'i247.bootstrap.yaml']) {
     expect(classifyChanges([path], true, rules).selective).toBe(false);
   }
   expect(classifyChanges([], true, rules).reason).toBe('no changed paths');

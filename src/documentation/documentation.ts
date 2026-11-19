@@ -1,7 +1,7 @@
 import { markdownLinks } from './markdown-links.js';
 import { docLinkError } from './links.js';
 import { refreshDefaults } from './defaults.js';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configExampleErrors, readExample } from './config-examples.js';
 import { documentedCommandErrors } from './commands.js';
@@ -9,10 +9,10 @@ import { documentedCommandErrors } from './commands.js';
 /** Run offline drift checks over the maintained guides and shipped config examples. */
 export function checkDocs(root: string, refresh: boolean): string[] {
   const files = ['README.md', 'AGENTS.md', ...readdirSync(join(root, 'docs')).filter(name => name.endsWith('.md')).map(name => `docs/${name}`)];
-  const baseline = readExample(join(root, 'examples/factory.yaml'));
+  const baseline = readExample(join(root, 'i247.bootstrap.yaml'));
   const targets = [...readFileSync(join(root, 'Makefile'), 'utf8').matchAll(/^([\w -]+):/gm)].flatMap(match => match[1].split(' '));
   const errors = files.flatMap(file => documentErrors(root, file, baseline, targets, refresh));
-  for (const file of readdirSync(join(root, 'examples')).filter(name => /\.ya?ml$/.test(name))) {
+  for (const file of (existsSync(join(root, 'examples')) ? readdirSync(join(root, 'examples')) : []).filter(name => /\.ya?ml$/.test(name))) {
     errors.push(...configExampleErrors(readFileSync(join(root, 'examples', file), 'utf8'), {}).map(error => `examples/${file}:1: ${error}`));
   }
   return errors;

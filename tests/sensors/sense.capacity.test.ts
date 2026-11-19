@@ -61,7 +61,7 @@ it('reports the same exhausted OpenCode 7d observation to both roles and the due
     expect(sent[0].digest!.sensors[0].data).toMatchObject(snapshot);
     expect(sent[0].message).toContain('opencode: ordinary quota limited');
     expect(sent[0].message).toContain('7d: remaining 0% · reset 20.11 00:00 GMT+0');
-    expect(selectCandidate(config, 'implementer', snapshot, throttleNow)?.candidate?.provider).toBe('codex');
+    expect(selectCandidate(config, 'implementer', snapshot, throttleNow)?.candidate?.provider).toBe('opencode');
     await runSchedules(config, config.id, false, { ...options, now: () => throttleNow + 10000 });
     expect(sent).toHaveLength(1);
 

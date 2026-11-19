@@ -1,0 +1,11 @@
+{
+  "verb": "hello",
+  "kind": "success",
+  "name": "guides a fresh target to init without external requests",
+  "args": ["--format", "json"],
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": { "next": "i247 init" }
+  }
+}

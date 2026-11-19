@@ -44,7 +44,7 @@ it.each(['id', 'config', 'directory'] as const)('refuses known foreign partial i
 });
 
 it('preserves current consumer snapshots and latest role/session facts while clearing restored consumption and liveness', () => {
-  const s = recovery(), application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('examples/factory.yaml').workflow }), current = structuredClone(s.imported);
+  const s = recovery(), application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('i247.bootstrap.yaml').workflow }), current = structuredClone(s.imported);
   application.latestConsumedRevision = application.current.revision;
   current.application = application;
   const checkpoint = { role: 'implementer', session: 'actual', recordedAt: '2026-11-16T10:00:00Z', source: 'Observed current checkpoint', text: 'STOP; loan pending' };
@@ -64,7 +64,7 @@ it('preserves current consumer snapshots and latest role/session facts while cle
 });
 
 it('refuses conflicting pending and application snapshots before replacing the corrupt core', () => {
-  const s = recovery(), current = structuredClone(s.imported), application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('examples/factory.yaml').workflow });
+  const s = recovery(), current = structuredClone(s.imported), application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('i247.bootstrap.yaml').workflow });
   current.pending = [{ id: 'loan', source: 'Current', obligation: 'return' }];
   s.imported.pending = [{ id: 'loan', source: 'Snapshot', obligation: 'a different action' }];
   s.write({ ...current, bindings: false });
@@ -142,7 +142,7 @@ it('refuses regeneration of a readable core and retains unrelated uninitialized 
 });
 
 it('resumes the same observed-source journal with retained consumer facts and respects a newer imported checkpoint', () => {
-  const s = recovery(), source = 'import:observed', application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('examples/factory.yaml').workflow });
+  const s = recovery(), source = 'import:observed', application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('i247.bootstrap.yaml').workflow });
   const key = JSON.stringify(['implementer', 'actual']);
   const checkpoint = { role: 'implementer', session: 'actual', source: 'Observed checkpoint', text: 'Pending action', recordedAt: '2026-11-16T09:00:00Z' };
   s.imported.handovers[key] = { ...checkpoint, recordedAt: '2026-11-16T10:00:00Z' };

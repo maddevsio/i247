@@ -51,12 +51,11 @@
   "files": [
     "bin/",
     "dist/",
-    "i247.yaml",
     "docs/",
     "README.md",
     "!dist/.build-stamp.json",
     "!dist/code-quality/",
     "!dist/npm-cache-scenarios.json",
-    "examples/factory.yaml"
+    "i247.bootstrap.yaml"
   ]
 }

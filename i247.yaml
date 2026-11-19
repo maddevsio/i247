@@ -3,6 +3,11 @@ policy:
   ciWaitInitialMs: 30000
   ciWaitMaxMs: 30000
 profiles:
+  gpt-6-1-terra-high-default:
+    provider: codex
+    model: gpt-6.1-terra
+    effort: high
+    options: { serviceTier: default }
   gpt-6-2-sol-low-priority:
     provider: codex
     model: gpt-6.2-sol
@@ -27,7 +32,7 @@ profiles:
 roles:
   supervisor:
     human: ask
-    alias: "super"
+    alias: "sup"
     language: ru
     agentLanguage: en
     profile: gpt-6-2-sol-low-priority
@@ -68,9 +73,8 @@ roles:
           why: Follow the assigned implementation and verification route.
         }
     language: en
-    profile: gpt-6-2-sol-medium-default
+    profile: gpt-6-1-terra-high-default
     candidates:
-      - gpt-6-2-sol-medium
       - deepseek-v4-1-flash
       - deepseek-v4-pro
     permissions:
@@ -209,9 +213,9 @@ sensors:
   thread-observation:
     timeoutMs: 30000
     enabled: true
-    audience: [ supervisor, coordinator ]
+    audience: [ supervisor, coordinator, owner ]
     threadObservation:
-      workerRoles: []
+      workerRoles: [ implementer ]
       freshnessMs: 900000
       contextSourcePath: /home/blitz/.t3/userdata/statev2.sqlite
   schedule-health:
@@ -336,6 +340,7 @@ scheduling:
           - board
           - delivery-waste
           - message-load
+          - thread-observation
         condition: changed
     act-now:
       backend: i247

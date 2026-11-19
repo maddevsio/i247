@@ -71,7 +71,7 @@ adding a network request. No installation assumes the default is `main`.
 
 Use `i247 config reference` for schema keys, types, defaults and operational flags,
 `i247 config show` for effective operational values, and the
-[commented example](../examples/factory.yaml) for installation structure. The [operating-policy ADR](adr/active/operating-policy-and-protocol.md)
+[commented example](../i247.bootstrap.yaml) for installation structure. The [operating-policy ADR](adr/active/operating-policy-and-protocol.md)
 records the invariant boundary and deferred migration areas under #174.
 
 # Task priorities
@@ -221,7 +221,7 @@ quick checks, full checks and selective CI. Diagnostics name file and line.
 
 YAML fences are config examples. For a fragment, annotate its insertion path
 in the fence info, for example `yaml config=delivery`. Fragments overlay
-`examples/factory.yaml` and pass through the production config schema; standalone
+`i247.bootstrap.yaml` and pass through the production config schema; standalone
 example files must satisfy the complete schema. These checks do not access the
 network or require the illustrative project's filesystem paths to exist.
 
@@ -259,20 +259,16 @@ including independent decision briefings.
 
 The live config at `i247.yaml` targets this repository. See
 [operational stores and config commands](operational-config.md). For your own target, copy
-`examples/factory.yaml`, set its project root, GitHub repository, body writer,
+`i247.bootstrap.yaml`, set its project root, GitHub repository, body writer,
 CI workflow/checks and agent profiles, then pass `--config path/to/config.yaml`
 and its project key as `PROJECT` to each command. Roots resolve relative to
-the config file; see the [two-target example](../examples/two-target.yaml).
+the config file.
 
 ## Shared and role-specific context
 
-The live default config is [i247.yaml](../i247.yaml). For another
-repository, copy it and set the project root, repository, body writer, CI workflow,
-roles and profiles. Roots are relative to the config file. Pass `--config path`
-and the same `PROJECT` to each project command. The
-[independent alpha configuration](../examples/two-target.yaml) shows another installation; each project has its own config and state directory.
-Both examples use `claude` / `claude-opus-5-5` for the coordinator profile.
-Both examples define a separate `supervisor` profile on the same provider/model.
+For another repository, run `i247 init` from its root or adapt the shipped
+[bootstrap template](../i247.bootstrap.yaml). Review its repository, CI, roles and
+profiles for that target. Each project has its own config and state directory.
 Bootstrap lists the role's commands and context; it does not claim an assignment.
 
 Project `context` accepts optional reserved keys and named documents:
@@ -325,7 +321,7 @@ records the single source and delivery requirement.
 Roles may declare `candidates` as ordered IDs from `profiles`. Each profile holds
 the exact provider, model, optional effort and provider options passed to the launch
 hint; omitted effort stays absent. Unknown profile IDs fail configuration validation.
-Using the profiles defined in [the example](../examples/factory.yaml):
+Using the profiles defined in [the example](../i247.bootstrap.yaml):
 
 ```yaml config=roles.implementer
 candidates:
@@ -355,7 +351,7 @@ OpenCode candidates currently apply only to implementer, pending reviewer qualit
 Use `i247 <verb> --help` / `--schema` for commands.
 `i247 config reference --format text|md` renders a compact configuration
 reference from the current schema; `i247 config show --project i247` shows
-effective operational values. See the [commented example](../examples/factory.yaml),
+effective operational values. See the [commented example](../i247.bootstrap.yaml),
 [config schema](../src/config/config.ts) and [workflow](../.github/workflows/check.yml).
 Generated reference documents are not committed or generated during delivery.
 

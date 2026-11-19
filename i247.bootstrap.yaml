@@ -1,8 +1,8 @@
 # Illustrative single-project installation, never the live i247 config.
 # Prefer i247 init --defaults from your target root; it detects facts and uses your README.
-# The example root points at this checkout so it validates here; init sets root to its own config directory.
+# Paths resolve relative to this template; init sets root to the target directory.
 # Add role context only when your project owns those files. Replace repository and identity.
-# Example: i247 config set --config examples/factory.yaml --project example --role coordinator
+# Example: i247 config set --config i247.bootstrap.yaml --project example --role coordinator
 #   --session <actual-thread-id> --key ci.runners --value 2
 # Configuration format version.
 version: 1
@@ -135,22 +135,6 @@ policy:
   taskBacklogLabel: backlog
   decisionNotesCharacters: 16000
   taskInputBytes: 60000
-# Read-only runtime smoke selectors for your own test issue and PR.
-harnessSmoke:
-  - project: example
-    config: examples/factory.yaml
-    issue: 1
-    pr: 2
-# Optional linked T3 environment.
-t3:
-  environmentId: example-environment
-# Optional external snapshot command; omit to use native provider observations.
-capacitySource:
-  command:
-    - example-capacity
-    - --json
-  cwd: ..
-  cacheFile: ../.state/example-capacity.json
 id: example
 ci:
   # Available CI runner count, a positive integer.
@@ -174,7 +158,7 @@ delivery:
     ciWaitTimeoutMs: 1800000
     commitAuthorName: Example factory
     commitAuthorEmail: factory@example.invalid
-root: ..
+root: .
 tasks:
   driver: native # Use labels for personal repos; see docs/onboarding.md.
   maxActive: 2
@@ -294,12 +278,7 @@ operatingRules:
     until: "#1"
     source: Product owner decision
 supervision: { featureFreeze: false }
-supervisor:
-  threadId: example-supervisor-thread
-deliveryAuthority:
-  kind: delegated-product-owner
-  threadId: example-supervisor-thread
-  scope: Approved tasks for example-repo
+supervisor: {}
 verification:
   quality:
     target: check
@@ -459,9 +438,4 @@ workflow:
       terminal: true
 context:
   entry: README.md
-operational:
-  # file keeps local values outside git; github-variables uses repository Actions variables.
-  driver: file
-  # Ignored local overlay, relative to this YAML file.
-  path: ../.state/example.local.yaml
 decisions: docs/adr
