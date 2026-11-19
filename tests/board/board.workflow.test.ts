@@ -91,6 +91,7 @@ it.each(['sequential', 'rollback'])('offers admitted review after retained green
   vi.mocked(ci.ciSnapshot).mockImplementation((_settings, request) => request.allowPreviousBase ? evidence : { ...evidence, status: 'stale', reason: 'merge_result_base_stale' });
   const row = projectBoard(boardState.config, 'example').tasks[0];
   expect(row.marks['TASK-CHECK']).not.toBe('passed');
+  expect(row.stage).toBe('inspect');
   expect(row.next.action).toBe('Obtain independent review (inspector)');
   const incomplete = owned(1, 1);
   incomplete.progress!.outcomes![0].verdict = 'failed';
@@ -109,13 +110,27 @@ it('routes an unmet declared prerequisite before a decision', async () => {
   expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Obtain independent audit (inspector)');
 });
 
+function approvedCandidate() {
+  const approved = owned(1, 2);
+  for (const row of [approved.decisionAssignments[0], approved.decisions[0]]) Object.assign(row, { role: 'inspector' });
+  boardState.issues = [issue(1, approved)];
+}
+
+it('routes missing delivery evidence even when its outcome has no stage', async () => {
+  const { projectBoard } = await import('../../src/board/board.js');
+  const config = boardState.config;
+  config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'SIGNED', meaning: 'Signed result', source: 'result', next: 'Publish signed result', requiredForDelivery: false });
+  config.workflow!.stages.ship.requires = ['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW', 'SIGNED'];
+  approvedCandidate();
+  boardState.pulls = [pull(1)];
+  expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Publish signed result');
+});
+
 it.each(['sequential', 'parallel', 'rollback'])('routes current CI ownership for approved %s candidates', async mode => {
   const [{ projectBoard }, ci] = await Promise.all([import('../../src/board/board.js'), import('../../src/ci/ci.js')]);
   boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
   if (mode !== 'sequential') boardState.config.workflow!.stages.inspect.requires = ['TASK-IMPL'];
-  const approved = owned(1, 2);
-  for (const row of [approved.decisionAssignments[0], approved.decisions[0]]) Object.assign(row, { role: 'inspector' });
-  boardState.issues = [issue(1, approved)];
+  approvedCandidate();
   boardState.pulls = [{ ...pull(1), base: { sha: 'b'.repeat(40), ref: 'main' } }];
   if (mode === 'rollback') boardState.config.workflow!.stages.inspect.requires = ['TASK-IMPL', 'TASK-CHECK'];
   const snapshot = { ...nativeCiEvidence(), identity: 'merge-result' as const, pr: '101', base_sha: 'b'.repeat(40), tested_sha: 'c'.repeat(40) };

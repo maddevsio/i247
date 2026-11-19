@@ -1,5 +1,5 @@
 import * as decisionOwnership from './task-decision-assignees.js';
-import { decisionStage, deliveryStageRoles, firstIncompleteWorkflowStage, observedWorkflowStage, workflowStages } from '../config/workflow.js';
+import { decisionStage, deliveryStages, deliveryStageRoles, firstIncompleteWorkflowStage, observedWorkflowStage, workflowStages } from '../config/workflow.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { integrationFields, prIntegration } from '../pr/pr-integration.js';
 import { z } from 'zod';
@@ -26,12 +26,13 @@ export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> |
 export function taskCandidate(config: ReadinessConfig, status: Status, factory: FactoryConfig) {
   const evidence = observeCandidate(config, status);
   const { candidate, ci, projected } = evidence;
+  const retainedReview = evidence.current && retainedReviewEligible(config, evidence);
   projectDeliveredCandidate(config, evidence, factory);
   if (status.nativeState === 'open' && !status.publication.some(p => p.status === 'pending')) {
-    if (status.progress) projectOpenCandidate(config, evidence, factory);
+    if (status.progress) projectOpenCandidate(config, evidence, factory, retainedReview);
     else if (status.requirementsCurrent) projectUnreportedCandidate(config, evidence);
   }
-  return { ...projected, stage: observedWorkflowStage(config.workflow, row => candidateCriterionPassed(config, evidence, row), status.nativeState === 'closed' && candidate?.merged === true, ci?.status === 'failure'), pull: candidate, ci, summary: taskSummary(projected, ci) };
+  return { ...projected, stage: (retainedReview ? decisionStage(config.workflow, 'review')?.id : undefined) ?? observedWorkflowStage(config.workflow, row => candidateCriterionPassed(config, evidence, row), status.nativeState === 'closed' && candidate?.merged === true, ci?.status === 'failure'), pull: candidate, ci, summary: taskSummary(projected, ci) };
 }
 
 function readCandidate(config: ReadinessConfig, status: Status) {
@@ -72,7 +73,7 @@ function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateE
   }
 }
 
-function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
+function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig, retainedReview: boolean) {
   const { candidate, current, projected, integration, behind, ci } = evidence;
 
   if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
@@ -90,7 +91,7 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
     projected.trigger = 'Current base integrated and exact-head evidence published';
   } else if (projectEligibleReview(config, evidence)) {
     return;
-  } else if (retainedReviewEligible(config, evidence)) {
+  } else if (retainedReview) {
     projectCandidateDecisions(config, evidence);
     projected.next = candidateDecisionNext(config, evidence.decisions.find(row => row.purpose === 'review')!, projected);
   } else if (projectWorkflowHint(config, evidence)) {
@@ -119,18 +120,28 @@ function projectEligibleReview(config: ReadinessConfig, evidence: CandidateEvide
   const stage = decisionStage(config.workflow, 'review');
   if (!stage || stage.requires.some(row => !candidateCriterionPassed(config, evidence, row)) || !missingDecisions(config, decisions).length) return false;
   if (ci?.status === 'success') return false;
+  projectReviewAndCi(config, evidence, review);
+  return true;
+}
+
+function projectReviewAndCi(config: ReadinessConfig, evidence: CandidateEvidence, review: Status['decisions'][number]) {
+  const { projected, ci, status } = evidence;
+  if (ci?.reason === 'merge_result_base_stale' && !review.decision) {
+    projectCandidateDecisions(config, evidence);
+    projected.next = candidateDecisionNext(config, review, projected);
+    return;
+  }
   const action = review.decision?.verdict === 'passed' || ci?.status === 'failure' ? '' : `; ${candidateDecisionNext(config, review, projected)}`;
   projected.phase = '⏳ pending — CI and independent review';
   projected.reason = 'Delivery requires current-head approval and current-base green CI.';
   projected.next = `${reviewCiAction(ci, status.owner)}${action}`;
   projected.trigger = 'Current-head review and current-base CI pass';
-  return true;
 }
 
 function retainedReviewEligible(config: ReadinessConfig, evidence: CandidateEvidence) {
   const { ci, candidate, decisions } = evidence;
   const stage = decisionStage(config.workflow, 'review');
-  if (!stage || !stage.requires.some(row => row.source === 'ci') || !candidate || !ci || ['success', 'failure', 'cancelled'].includes(ci.status)) return false;
+  if (!stage || !stage.requires.some(row => row.source === 'ci') || !candidate || !ci || ci.status === 'success') return false;
   if (!decisions.some(row => row.purpose === 'review' && !row.decision)) return false;
   if (stage.requires.some(row => row.source !== 'ci' && !candidateCriterionPassed(config, evidence, row))) return false;
   return ciSnapshot(config, { sha: candidate.head.sha, pr: String(candidate.number), allowPreviousBase: true }).status === 'success';
@@ -167,7 +178,7 @@ function deliveryOwner(config: ReadinessConfig, factory: FactoryConfig) {
 }
 
 function candidateCriterionPassed(config: ReadinessConfig, { status, decisions, ci }: CandidateEvidence, row: ReadinessConfig['outcomes'][number]) {
-  if (row.source === 'result') return status.criteria.find(criterion => criterion.id === row.id)!.verdict === 'passed';
+  if (row.source === 'result') return status.criteria.find(criterion => criterion.id === row.id)?.verdict === 'passed';
   if (row.source === 'ci') return ci?.status === 'success' || staleBaseHandled(config, ci, decisions);
   return decisions.some(decision => decision.scope === row.id && decision.decision?.verdict === 'passed');
 }
@@ -199,6 +210,14 @@ function projectWorkflowHint(config: ReadinessConfig, evidence: CandidateEvidenc
 function projectCandidateDecisions(config: ReadinessConfig, evidence: CandidateEvidence) {
   const { decisions, projected } = evidence;
   const missing = missingDecisions(config, decisions);
+  const unmet = config.workflow && !missing.length && deliveryStages(config.workflow).flatMap(stage => stage.requires).find(row => row.source !== 'ci' && !candidateCriterionPassed(config, evidence, row));
+  if (unmet) {
+    projected.phase = '⏳ pending — delivery prerequisite required';
+    projected.reason = `Missing evidence for ${unmet.id}.`;
+    projected.next = `${unmet.id}: ${unmet.next}`;
+    projected.trigger = 'Configured delivery prerequisites passed';
+    return;
+  }
   projected.phase = missing.length ? '⏳ pending — independent decisions required' : '✅ ready — candidate evidence complete';
   projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
   projected.next = missing.length ? missing.filter(d => (evidence.ci?.status === 'success' || beforeCi(config, d.scope))).map(d => candidateDecisionNext(config, d, projected)).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';

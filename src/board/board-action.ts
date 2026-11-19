@@ -1,5 +1,5 @@
 import { awaitingDecision, decisionAssignees } from '../task/task-decision-assignees.js';
-import { decisionStage, firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
+import { decisionStage, deliveryStages, firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { Task, BoardFacts } from './board-row.js';
 import type { prIntegration } from '../pr/pr-integration.js';
@@ -22,7 +22,7 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
     const candidate = candidateAction(row, marks[row.id], task, contract, readiness, implementer, passed('ci'));
     if (candidate) return candidate;
     const purpose = Object.entries(decisionsFor(contract)).find(([purpose, policy]) => policy.criterion === row.id || !policy.criterion && purpose === (row.source === 'review' ? 'review' : 'acceptance'));
-    if (!purpose) return { actor: planningRoles(config), next: `Missing decision route for ${row.id}; configure githubReadiness.decisions for this criterion`, actionable: false };
+    if (!purpose) return { actor: planningRoles(config), next: `Missing decision route for ${row.id}; configure githubReadiness.decisions for this criterion; ${row.next}`, actionable: false };
     const awaiting = awaitingDecision(task, row.id);
     if (awaiting) return { actor: decisionAssignees(task, row.id).join(', '), next: awaiting, actionable: false };
     const [name, policy] = purpose;
@@ -59,7 +59,7 @@ function actionableOutcomes(contract: ReturnType<typeof readinessForIssue>, mark
     const prerequisite = incomplete.stage.requires.find(row => marks[row.id] !== 'passed');
     if (prerequisite) return [prerequisite];
   }
-  return incomplete ? [incomplete.criterion] : [];
+  return incomplete ? [incomplete.criterion] : deliveryStages(contract.workflow).flatMap(stage => stage.requires);
 }
 
 function eligibleReviewOutcome(stages: ReturnType<typeof workflowStages>, marks: Record<string, string>, task: Task, pull: NonNullable<ReturnType<typeof readPull>>, retainedReview: boolean) {
@@ -70,7 +70,7 @@ function eligibleReviewOutcome(stages: ReturnType<typeof workflowStages>, marks:
   if (review && ['failed', 'blocked'].includes(marks[review.id])) return review;
   const required = stages[index].requires;
   if (required.some(row => marks[row.id] !== 'passed' && !(row.source === 'ci' && retainedReview))) return;
-  if (stages.flatMap(stage => stage.criteria).some(row => row.source === 'ci' && marks[row.id] === 'failed')) return;
+  if (!retainedReview && stages.flatMap(stage => stage.criteria).some(row => row.source === 'ci' && marks[row.id] === 'failed')) return;
   return review;
 }
 

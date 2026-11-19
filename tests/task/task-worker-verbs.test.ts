@@ -129,9 +129,23 @@ it.each(['sequential', 'rollback'])('routes to admitted review on retained green
   verbState.f.ciSpy.mockImplementation((_config, request) => request.allowPreviousBase ? green : { ...green, status: 'stale', reason: 'merge_result_base_stale' });
   const status = candidateStatus({ settings, project });
   expect(status.ci?.status).toBe('stale');
+  expect(status.stage).toBe('review');
   expect(status.phase).not.toContain('ready');
   expect(status.next).toContain('review');
   expect(() => assign()).not.toThrow();
+});
+
+it('blocks delivery on an extra declared result without a producing stage', () => {
+  const { settings, project } = workflowFixture();
+  settings.taskDefaults!.outcomes.push({ id: 'SIGNED', meaning: 'Signed result', source: 'result', next: 'Publish signed result', requiredForDelivery: false });
+  project.workflow!.stages.delivery.requires!.push('SIGNED');
+  delete settings.decisions!.acceptance;
+  settings.taskDefaults!.outcomes.find(row => row.id === 'ACCEPTANCE')!.requiredForDelivery = false;
+  run('task-impl', { pr: 17, summary: 'Local quick passed' });
+  assign(); review();
+  const status = candidateStatus({ settings, project });
+  expect(status.phase).toContain('delivery prerequisite required');
+  expect(status.next).toBe('SIGNED: Publish signed result');
 });
 
 it.each([false, true])('does not request review or redispatch for failed current CI in parallel mode %s', parallel => {

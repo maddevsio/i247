@@ -77,7 +77,7 @@ it('makes public CI guidance current while an explicit run remains inspectable',
   expect(invoke()).toMatchObject({ status: 'no-run', tested_sha: generated, next: { state: 'needs-ci', command: expect.stringContaining("--pr '17'") } });
 });
 
-it('follows the emitted dispatch wait command to the new merge instead of old green', async () => {
+it.each([false, true])('follows the emitted wait through base movement, replacing a failed run: %s', async retry => {
   vi.useFakeTimers();
   const f = fixture(), generated = 'e'.repeat(40);
   f.pull.merge_commit_sha = generated;
@@ -86,18 +86,23 @@ it('follows the emitted dispatch wait command to the new merge instead of old gr
   const jobs: CiJob[] = f.jobs.map(job => ({ ...job, run_id: 43, head_sha: moved, status: 'in_progress', conclusion: null,
     steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', generated, head, moved, false)}`, status: 'completed', conclusion: 'success' }] }));
   const prior = f.read.getMockImplementation()!;
+  const previous = { ...current, id: f.run.id, status: 'completed', conclusion: 'failure' };
+  let replacementVisible = !retry;
   f.read.mockImplementation(endpoint => endpoint.endsWith(`/commits/${generated}`) ? { sha: generated, parents: [{ sha: moved }, { sha: head }] }
-    : endpoint.includes('/runs?') ? { total_count: 2, workflow_runs: [current, f.run] }
+    : endpoint.includes('/runs?') ? { total_count: 2, workflow_runs: [...(replacementVisible ? [current] : []), retry ? previous : f.run] }
+      : retry && endpoint.includes(`/runs/${previous.id}/`) ? { total_count: jobs.length, jobs: jobs.map(job => ({ ...job, run_id: previous.id, status: 'completed', conclusion: 'failure' })) }
       : endpoint.endsWith('/runs/43') ? current : endpoint.includes('/runs/43/') ? { total_count: jobs.length, jobs } : prior(endpoint));
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
   vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
-  vi.spyOn(queue, 'dispatchCi').mockReturnValue({ ...f.observe(), status: 'no-run', tested_sha: generated, base_sha: moved });
+  vi.spyOn(queue, 'dispatchCi').mockReturnValue({ ...f.observe(), status: retry ? 'failure' : 'no-run', run: retry ? previous : null, tested_sha: generated, base_sha: moved });
   const output = vi.fn();
   dispatchCliCi(cliInput(['ci-dispatch', '--config', 'fixture', '--project', 'example', '--pr', '17', '--sha', head, '--ref', 'feature'], output));
   const command = output.mock.calls[0][0].split('next: ')[1].trim().split(' ').slice(1);
   expect(command).toEqual(expect.arrayContaining(['--expected-merge', generated, '--expected-base', moved]));
   f.branch.commit.sha = 'f'.repeat(40); f.pull.merge_commit_sha = 'f'.repeat(40);
   const waiting = showCliCi(cliInput([...command, '--config', 'fixture', '--format', 'json'], output));
+  if (retry) expect(command).toEqual(expect.arrayContaining(['--after-run', String(previous.id)]));
+  replacementVisible = true;
   current.status = 'completed'; current.conclusion = 'success';
   jobs[0].status = 'completed'; jobs[0].conclusion = 'success';
   await vi.advanceTimersByTimeAsync(10);

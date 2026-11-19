@@ -289,6 +289,6 @@ it('does not let an old pending run mask a failure observed on the current base'
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
   const projected = c.project();
   expect(projected.ci?.reason).toBe('merge_result_base_stale');
-  expect(projected.next).toContain('Guarded deliver obtains current-base CI');
+  expect(projected.next).not.toContain('Guarded deliver obtains current-base CI');
   expect(projected.next).toContain('review');
 });
