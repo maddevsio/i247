@@ -12,9 +12,16 @@ export const conflictsSensor = {
     const { historyDays = 1, topN } = config.sensors?.conflicts ?? {};
     const result = conflictHotspots(`${historyDays}d`, config.root);
     if (topN === undefined) return result;
-    return { ...result, topN, files: result.files.slice(0, topN) };
+    return { ...result, topN };
   },
 };
+
+export function presentConflicts(raw: unknown) {
+  const result = conflictsSensor.schema.safeParse(raw);
+  if (!result.success) return;
+  const { files, topN } = result.data;
+  return topN === undefined ? result.data : { ...result.data, files: files.slice(0, topN) };
+}
 
 const russianDay: Record<Intl.LDMLPluralRule, string> = {
   zero: 'дней', one: 'день', two: 'дня', few: 'дня', many: 'дней', other: 'дней',
@@ -22,9 +29,9 @@ const russianDay: Record<Intl.LDMLPluralRule, string> = {
 const russianPlural = new Intl.PluralRules('ru');
 
 export function conflictsBrief(raw: unknown, language: string) {
-  const result = conflictsSensor.schema.safeParse(raw);
-  if (!result.success) return;
-  const { since, files, topN } = result.data;
+  const presentation = presentConflicts(raw);
+  if (!presentation) return;
+  const { since, files, topN } = presentation;
   const days = Number(since.slice(0, -1));
   const russian = language.startsWith('ru');
   const window = russian ? `Конфликты за ${days} ${russianDay[russianPlural.select(days)]}`

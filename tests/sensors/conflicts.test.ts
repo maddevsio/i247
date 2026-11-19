@@ -72,8 +72,8 @@ it('shows the seven-day top three from public SENSE in the role or project langu
   expect(full.sensors[0].data).toEqual({ since: '7d', files: ranked });
 
   save({ historyDays: 7, topN: 3 });
-  const limited = await sense(loadConfig(path), 'example', 'conflicts');
-  expect(limited.sensors[0].data).toEqual({ since: '7d', topN: 3, files: ranked.slice(0, 3) });
+  const raw = await sense(loadConfig(path), 'example', 'conflicts');
+  expect(raw.sensors[0].data).toEqual({ since: '7d', topN: 3, files: ranked });
   for (const [role, heading] of [
     ['supervisor', 'Конфликты за 7 дней · топ-3'],
     ['coordinator', 'Conflicts over 7 days · top 3'],
@@ -98,6 +98,38 @@ it('shows the same seven-day top three in both scheduled digest languages', asyn
     ['supervisor', 'Конфликты за 7 дней; топ-3'],
   ]) {
     expect(scheduled.messages.find(message => message.role === role)?.message.split('\n')).toContain(`${heading}: ${topThree}; act-now=no`);
+  }
+});
+
+it('keeps a threshold on the fourth ranked file active when only three files are displayed', async () => {
+  const { config, path, save } = conflictFixture();
+  mockSharedSensorWorker();
+  config.scheduling!.schedules.quota.contents = { kind: 'sensors', sensors: ['conflicts'], condition: 'threshold' };
+  const thresholds = [{ path: 'files.3.count', above: 0 }];
+  const settings = { historyDays: 7, thresholds };
+  const cliArgs = ['sense', '--config', path, '--project', 'example', '--sensor', 'conflicts', '--quiet'];
+  const write = vi.fn();
+  save(settings);
+  await runCli([...cliArgs, '--format', 'json'], write);
+  expect(JSON.parse(write.mock.lastCall![0]).sensors[0]).toMatchObject({ actNow: true, thresholds: [{ ...thresholds[0], value: 1 }] });
+  expect((await runSchedules(loadConfig(path), 'example', true, { now: () => now })).messages).toHaveLength(2);
+
+  save({ ...settings, topN: 3 });
+  await runCli([...cliArgs, '--format', 'json'], write);
+  const capped = JSON.parse(write.mock.lastCall![0]).sensors[0];
+  expect(capped).toMatchObject({ actNow: true, thresholds: [{ ...thresholds[0], value: 1 }] });
+  expect(capped.data.files).toHaveLength(3);
+  await runCli(cliArgs, write);
+  expect(write.mock.lastCall![0]).toBe(`Conflicts over 7 days · top 3: ${topThree} · act-now=yes\n`);
+  const scheduled = await runSchedules(loadConfig(path), 'example', true, { now: () => now });
+  expect(scheduled.messages.map(({ role }) => role)).toEqual(['supervisor', 'coordinator']);
+  for (const [role, heading] of [
+    ['supervisor', 'Конфликты за 7 дней; топ-3'],
+    ['coordinator', 'Conflicts over 7 days; top 3'],
+  ]) {
+    const lines = scheduled.messages.find(message => message.role === role)?.message.split('\n');
+    expect(lines).toContain('conflicts · files.3.count=1 > 0.');
+    expect(lines).toContain(`${heading}: ${topThree}; act-now=yes`);
   }
 });
 
