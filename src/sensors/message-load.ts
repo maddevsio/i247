@@ -116,7 +116,7 @@ export function messageLoad(value: unknown, intents: MessageIntents) {
   };
 }
 
-/** Same bounded T3 read path as startup-friction; missing settings stay unknown. */
+/** Read a bounded T3 thread sample; missing settings stay unknown. */
 export function messageLoadIncoming(cli: string | string[] | undefined, thread: string | undefined, intents: MessageIntents) {
   const unknown = { source: thread ?? null, window: null, sampledMessages: null, inbound: null,
     byIntent: null, noIntent: null, duplicateFyi: null, duplicateFyis: null, perHour: null };

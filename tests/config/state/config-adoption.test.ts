@@ -4,6 +4,10 @@ import { acceptConfiguration, adoptionReport } from '../../../src/config/state/c
 import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stringify } from 'yaml';
+import { loadConfig, withConfigSnapshot } from '../../../src/config/config-file.js';
+import { schedulingSchema } from '../../../src/config/schedule-config.js';
+import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
 
 vi.mock('node:fs', { spy: true });
 
@@ -15,6 +19,61 @@ it('reports missing consumer facts honestly when a core disappears at the accept
   await removeCoreBeforeAdmission(s.store.directory);
   acceptConfiguration(s.config, 'cli');
   expect(adoptionReport(s.config)).toMatchObject({ stateStatus: 'missing', consumers: expect.arrayContaining([expect.objectContaining({ consumer: 'cli', accepted: null, status: 'unknown' })]) });
+});
+
+it('adopts removal of the old sensor and its overlay without changing retained settings or installation state', () => {
+  const { config, file, store, temp } = stateInstallation();
+  const overlay = join(temp.path, 'parameters.yaml');
+  config.operational = { driver: 'file', path: overlay };
+  config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'UTC',
+    tokenEnv: 'UNUSED_TOKEN', chatIdEnv: 'UNUSED_CHAT' } } };
+  config.sensors = {
+    'startup-friction': sensorConfigSchema.parse({ thresholds: [{ path: 'maxGroupMessages', above: 30 }] }),
+    'delivery-waste': sensorConfigSchema.parse({ audience: ['supervisor', 'coordinator', 'owner'], thresholds: [{ path: 'runsPerDelivery', above: 2 }] }),
+    'message-load': sensorConfigSchema.parse({ audience: ['supervisor', 'owner'], thresholds: [{ path: 'noIntent', above: 4 }] }),
+  };
+  const sensors = ['startup-friction', 'delivery-waste', 'message-load'];
+  const timing = { kind: 'interval', intervalSeconds: 900 };
+  config.scheduling = schedulingSchema.parse({ command: ['t3'], schedules: {
+    'act-now': { backend: 'i247', owner: 'coordinator', enabled: true, audience: ['supervisor', 'owner'],
+      timing, contents: { kind: 'sensors', sensors, condition: 'threshold' } },
+    'owner-digest': { backend: 'i247', owner: 'coordinator', enabled: true, audience: ['owner'],
+      timing, contents: { kind: 'sensors', sensors: ['capacity', 'host-load', 'board', 'delivery-waste', 'message-load'], condition: 'changed' } },
+  } });
+  writeFileSync(file, stringify(config));
+  writeFileSync(overlay, 'sensors.startup-friction.timeoutMs: 30000\nsensors.message-load.timeoutMs: 5000\n');
+  store.initialize();
+  registerBinding(config, 'coordinator', 'planning-thread', 'Observed coordinator placement');
+  store.update((state, save) => {
+    state!.pending.push({ id: 'ci-run-123', source: 'Observed active check', obligation: 'await exact-SHA CI' });
+    save(state!);
+  });
+
+  withConfigSnapshot(() => {
+    const active = loadConfig(file);
+    acceptConfiguration(active, 'cli');
+    const before = store.read()!;
+    expect(active.scheduling?.schedules['act-now'].enabled).toBe(true);
+    expect(active.sensors?.['startup-friction']?.timeoutMs).toBe(30000);
+    delete config.sensors!['startup-friction'];
+    const contents = config.scheduling!.schedules['act-now'].contents;
+    expect(contents.kind).toBe('sensors');
+    if (contents.kind !== 'sensors') throw new Error('Expected a sensor schedule');
+    contents.sensors = sensors.slice(1);
+    writeFileSync(overlay, 'sensors.message-load.timeoutMs: 5000\n');
+    writeFileSync(file, stringify(config));
+    expect(loadConfig(file)).toEqual(active);
+    expect(store.read()).toEqual(before);
+  });
+  const before = store.read()!;
+  const next = loadConfig(file);
+  expect(next).toEqual({ ...config, sensors: { ...config.sensors,
+    'message-load': { ...config.sensors['message-load'], timeoutMs: 5000 },
+  } });
+  acceptConfiguration(next, 'cli');
+  const adoption = adoptionReport(next);
+  expect(adoption.desired).not.toBe(before.configuration.desired);
+  expect(store.read()).toEqual({ ...before, configuration: { desired: adoption.desired, accepted: { cli: adoption.desired } } });
 });
 
 function sessions() {
