@@ -26,6 +26,8 @@ export const sensorConfigSchema = z.strictObject({
   }).optional().describe('Select this sensor explicitly for briefing.'),
   waitingMinutes: z.number().finite().nonnegative().default(20).meta({ operational: true }).describe('Flow waiting age in minutes; missing timestamps remain unknown.'),
   windowDays: z.number().finite().positive().optional().meta({ operational: true }).describe('Delivery-waste observation window in days (default 1).'),
+  topN: z.number().int().positive().optional().meta({ operational: true }).describe('Maximum ranked files from the conflicts sensor. If omitted, all ranked files are shown.'),
+  historyDays: z.number().int().positive().optional().meta({ operational: true }).describe('Conflicts sensor history window in whole days (default 1).'),
   command: z.array(z.string().min(1)).min(1).optional().describe('Command argv producing a JSON object; executed without a shell in the project root.'),
   teamAdvice: teamAdvice.optional().describe('Board augmentation over supplied observations; desired productive workers is distinct from tasks.maxActive. Routes grant no execution authority.'),
   threadObservation: z.strictObject({
