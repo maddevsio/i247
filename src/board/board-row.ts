@@ -70,7 +70,8 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const pull = listed;
   const integration = pull ? prIntegration(pull, null, task.owner, contract.delivery.freshness) : null;
   const readiness = rowReadiness(contract, task, observation, pull, issue, ciByHead);
-  return { task, candidates, pull, integration, readiness, contract };
+  const ci = pull ? rowCi(contract, pull, ciByHead) : undefined;
+  return { task, candidates, pull, integration, readiness, contract, ci };
 }
 
 function rowReadiness(contract: ReturnType<typeof readinessForIssue>, task: Task, observation: ReturnType<typeof taskObservation.taskFromIssue>, pull: ReturnType<typeof readPull> | null, issue: z.infer<typeof taskObservation.issueSchema>, ciByHead: BoardContext['ciByHead']) {

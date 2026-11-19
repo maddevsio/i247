@@ -69,6 +69,24 @@ it('keeps the configured CI route when there is no review purpose', async () => 
   expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Inspect current-head CI');
 });
 
+it.each(['sequential', 'parallel', 'rollback'])('routes current CI ownership for approved %s candidates', async mode => {
+  const [{ projectBoard }, ci] = await Promise.all([import('../../src/board/board.js'), import('../../src/ci/ci.js')]);
+  boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
+  if (mode !== 'sequential') boardState.config.workflow!.parallelReview = true;
+  const approved = owned(1, 2);
+  for (const row of [approved.decisionAssignments[0], approved.decisions[0]]) Object.assign(row, { role: 'inspector' });
+  boardState.issues = [issue(1, approved)];
+  boardState.pulls = [{ ...pull(1), base: { sha: 'b'.repeat(40), ref: 'main' } }];
+  if (mode === 'rollback') delete boardState.config.workflow!.parallelReview;
+  const snapshot = { ...nativeCiEvidence(), identity: 'merge-result' as const, pr: '101', base_sha: 'b'.repeat(40), tested_sha: 'c'.repeat(40) };
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'stale', reason: 'merge_result_base_stale' });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'lead', action: 'Run guarded deliver (refreshes base CI)' });
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'no-run', reason: 'no_matching_run', run: null });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('ci-dispatch') });
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'pending', reason: 'not_terminal' });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('do not dispatch a duplicate') });
+});
+
 it('keeps a null checkpoint record and its row out of active stages', async () => {
   const { projectBoard } = await import('../../src/board/board.js');
   const state = checkpointState(boardState.config, owned(8));

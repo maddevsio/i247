@@ -8,8 +8,9 @@ import type { prStatus } from '../pr/pr-status.js';
 import { submissionRoles, planningRoles, deliveryRoles } from './action-roles.js';
 import { decisionsFor } from '../publication/decisions.js';
 import { taskLabelEqual } from '../config/policy.js';
+import { ciNext } from '../ci/ci.js';
 
-function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, integration: ReturnType<typeof prIntegration>, marks: Record<string, string>, contract: ReturnType<typeof readinessForIssue>, config: FactoryConfig) {
+function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, integration: ReturnType<typeof prIntegration>, marks: Record<string, string>, contract: ReturnType<typeof readinessForIssue>, config: FactoryConfig, ci: BoardFacts['ci']) {
   const passed = (source: string) => contract.outcomes.filter(row => row.source === source && readiness!.rows.find(mark => mark.id === row.id)!.requiredForDelivery).every(row => marks[row.id] === 'passed');
 
   const actionable = true;
@@ -17,6 +18,7 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   const implementer = submissionRoles(config);
   for (const row of actionableOutcomes(contract, marks, task, pull)) {
     if (!readiness.rows.find(mark => mark.id === row.id)!.requiredForDelivery || marks[row.id] === 'passed') continue;
+    if (row.source === 'ci' && contract.delivery.freshness === 'merge-result' && ci) return mergeCiAction(ci, pull, readiness, config);
     const candidate = candidateAction(row, marks[row.id], task, contract, readiness, implementer, passed('ci'));
     if (candidate) return candidate;
     const purpose = Object.entries(decisionsFor(contract)).find(([purpose, policy]) => policy.criterion === row.id || !policy.criterion && purpose === (row.source === 'review' ? 'review' : 'acceptance'));
@@ -27,6 +29,13 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
     return { actor: policy.kind === 'human' ? 'human' : planningRoles(config), next: `Obtain independent ${name} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})`, actionable };
   }
   return { actor: deliveryRoles(config), next: pull.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver', actionable };
+}
+
+function mergeCiAction(ci: NonNullable<BoardFacts['ci']>, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, config: FactoryConfig) {
+  const next = ciNext(ci, pull.head.ref ?? '', String(pull.number));
+  const decisionsPassed = readiness.rows.filter(row => row.requiredForDelivery && row.source !== 'ci').every(row => row.verdict === 'passed');
+  if (next.state === 'stale-merge-base' && decisionsPassed) return { actor: deliveryRoles(config), next: 'Run guarded deliver (refreshes base CI)', actionable: true };
+  return { actor: 'CI operator', next: next.command ?? next.next, actionable: true };
 }
 
 function candidateAction(row: ReturnType<typeof readinessForIssue>['outcomes'][number], mark: string, task: Task, contract: ReturnType<typeof readinessForIssue>, readiness: NonNullable<ReturnType<typeof prStatus>>, implementer: string, ciPassed: boolean) {
@@ -60,7 +69,7 @@ function parallelReviewOutcome(contract: ReturnType<typeof readinessForIssue>, s
 }
 
 export function rowAction(facts: BoardFacts, marks: Record<string, string>, project: FactoryConfig, config: FactoryConfig) {
-  const { task, candidates, pull, readiness, integration, contract } = facts;
+  const { task, candidates, pull, readiness, integration, contract, ci } = facts;
   const fallback = { actor: task.owner, next: task.execution?.next ?? task.next, actionable: false };
   if (task.advisory.admission.reason === 'invalid_factory_task') return { ...fallback, actor: planningRoles(config),
     next: `${task.advisory.admission.next}; adopt with i247 task-edit --project <project> --role <configured-task-editor> --session <bound-session> --issue ${task.issue} --type <native-type> --priority <configured-priority> --state auto; reconcile task text to the template` };
@@ -69,6 +78,6 @@ export function rowAction(facts: BoardFacts, marks: Record<string, string>, proj
   if (candidates.length > 1) return { ...fallback, actor: planningRoles(config), next: 'Reconcile multiple candidate PRs' };
   if (!task.assignment?.active) return { ...fallback, actor: planningRoles(config), next: `Verify admission and assign ${submissionRoles(config)}`, actionable: task.labels.some(name => taskLabelEqual(name, project.policy.taskReadyLabel)) };
   if (!task.requirementsCurrent || task.publication.some(item => item.status === 'pending')) return { ...fallback, next: task.next, actionable: true };
-  if (readiness) return readinessAction(task, pull!, readiness, integration, marks, contract, config);
+  if (readiness) return readinessAction(task, pull!, readiness, integration, marks, contract, config, ci);
   return fallback;
 }
