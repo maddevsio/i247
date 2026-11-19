@@ -1,5 +1,5 @@
 import { awaitingDecision, decisionAssignees } from '../task/task-decision-assignees.js';
-import { deliveryStages, firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
+import { deliveryStages, firstIncompleteWorkflowStage, reviewEvidenceRequired, workflowStages } from '../config/workflow.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { Task, BoardFacts } from './board-row.js';
 import type { prIntegration } from '../pr/pr-integration.js';
@@ -39,6 +39,11 @@ function reviewCiDiagnostic(ci: BoardFacts['ci'], source: string) {
 function refreshPrerequisites(rows: ReturnType<typeof actionableOutcomes>, contract: ReturnType<typeof readinessForIssue>, marks: Record<string, string>, ci: BoardFacts['ci']) {
   if (ci?.reason !== 'merge_result_base_stale' || rows[0]?.source !== 'ci') return rows;
   const unmet = contract.outcomes.filter(row => row.requiredForDelivery && row.source !== 'ci' && marks[row.id] !== 'passed');
+  const review = unmet.find(row => row.source === 'review');
+  if (review) {
+    const prerequisite = reviewEvidenceRequired(contract.workflow, row => marks[row.id] === 'passed');
+    if (prerequisite) return [prerequisite];
+  }
   return unmet.length ? unmet : rows;
 }
 

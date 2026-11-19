@@ -201,6 +201,11 @@ it('leaves stale-base CI to guarded delivery instead of requesting a coordinator
   c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
   expect(c.project().next).toBe('shipper: run guarded deliver (refreshes base CI)');
+  const acceptance = c.status.decisions[1];
+  const recorded = acceptance.decision;
+  acceptance.decision = null;
+  expect(c.project().phase).not.toContain('ready');
+  acceptance.decision = recorded;
   c.status.publication = [{ status: 'pending' }] as typeof c.status.publication;
   expect(c.project().next).toBe(c.status.next);
   c.status.publication = [];

@@ -33,6 +33,11 @@ export function decisionStage(model: Workflow | undefined, purpose: string) {
   return model ? workflowStages(model).find(stage => 'decision' in stage.owner && stage.owner.decision === purpose) : undefined;
 }
 
+/** A base refresh cannot bypass evidence required to enter review. */
+export function reviewEvidenceRequired(model: Workflow | undefined, passed: (row: Workflow['stages'][string]['requires'][number]) => boolean) {
+  return decisionStage(model, 'review')?.requires.find(row => row.source !== 'ci' && !passed(row));
+}
+
 /** Follow configured forward edges once; return edges retain the existing evidence cycle. */
 export function workflowStages(model: Workflow) {
   const seen = new Set<string>();

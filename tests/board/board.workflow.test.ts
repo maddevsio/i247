@@ -112,7 +112,18 @@ it('routes an unmet declared prerequisite before a decision', async () => {
   boardState.issues = [issue(1, owned(1, 1))];
   boardState.pulls = [pull(1)];
   expect(projectBoard(config, 'example').tasks[0]).toMatchObject({ stage: 'build', next: { action: 'Obtain independent audit (inspector)' } });
+  await moveBase();
+  expect(projectBoard(config, 'example').tasks[0]).toMatchObject({ stage: 'build', next: { action: 'Obtain independent audit (inspector)' } });
+  config.workflow!.stages.inspect.requires = ['TASK-IMPL', 'TASK-CHECK'];
+  expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Obtain independent review (inspector)');
 });
+
+async function moveBase() {
+  const ci = await import('../../src/ci/ci.js');
+  boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
+  boardState.pulls = [{ ...pull(1), base: { sha: 'b'.repeat(40), ref: 'main' } }];
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
+}
 
 function approvedCandidate() {
   const approved = owned(1, 2);
@@ -128,10 +139,7 @@ it('routes missing delivery evidence even when its outcome has no stage', async 
   approvedCandidate();
   boardState.pulls = [pull(1)];
   expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Publish signed result');
-  const ci = await import('../../src/ci/ci.js');
-  config.githubReadiness!.delivery = { freshness: 'merge-result' };
-  boardState.pulls = [{ ...pull(1), base: { sha: 'b'.repeat(40), ref: 'main' } }];
-  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
+  await moveBase();
   expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Publish signed result');
 });
 

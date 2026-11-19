@@ -1,5 +1,5 @@
 import * as decisionOwnership from './task-decision-assignees.js';
-import { decisionStage, deliveryStages, deliveryStageRoles, firstIncompleteWorkflowStage, observedWorkflowStage, workflowStages } from '../config/workflow.js';
+import { decisionStage, deliveryStages, deliveryStageRoles, firstIncompleteWorkflowStage, observedWorkflowStage, reviewEvidenceRequired, workflowStages } from '../config/workflow.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { integrationFields, prIntegration } from '../pr/pr-integration.js';
 import { z } from 'zod';
@@ -100,7 +100,7 @@ function projectVerification(config: ReadinessConfig, evidence: CandidateEvidenc
     projectCandidateDecisions(config, evidence);
     const review = candidateDecisionNext(config, evidence.decisions.find(row => row.purpose === 'review')!, projected);
     projected.next = ci?.status === 'failure' ? `CI operator: inspect current CI failure; ${review}` : review;
-  } else if (ci?.reason === 'merge_result_base_stale' && !missingDecisions(config, evidence.decisions).length && projectDeliveryPrerequisite(config, evidence)) {
+  } else if (ci?.reason === 'merge_result_base_stale' && projectRefreshPrerequisite(config, evidence)) {
     return;
   } else if (projectWorkflowHint(config, evidence)) {
     return;
@@ -223,6 +223,16 @@ function projectCandidateDecisions(config: ReadinessConfig, evidence: CandidateE
   projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
   projected.next = missing.length ? missing.filter(d => (evidence.ci?.status === 'success' || beforeCi(config, d.scope))).map(d => candidateDecisionNext(config, d, projected)).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
   projected.trigger = missing.length ? 'Missing current-head decisions published and passed' : 'Guarded delivery for this exact head';
+}
+
+function projectRefreshPrerequisite(config: ReadinessConfig, evidence: CandidateEvidence) {
+  const missing = missingDecisions(config, evidence.decisions);
+  if (!missing.length) return projectDeliveryPrerequisite(config, evidence);
+  if (!missing.some(row => row.purpose === 'review')) return false;
+  const prerequisite = reviewEvidenceRequired(config.workflow, row => candidateCriterionPassed(config, evidence, row));
+  if (!prerequisite) return false;
+  evidence.projected.next = prerequisite.next;
+  return true;
 }
 
 function projectDeliveryPrerequisite(config: ReadinessConfig, evidence: CandidateEvidence) {

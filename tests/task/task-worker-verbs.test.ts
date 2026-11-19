@@ -70,7 +70,7 @@ it('enforces another configured decision outcome when declared as a review prere
   settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
   const green = { ...data.nativeCiEvidence(), identity: 'merge-result' as const, pr: '17' };
   verbState.f.ciSpy.mockImplementation((_config, request) => request.allowPreviousBase ? green : { ...green, status: 'stale', reason: 'merge_result_base_stale' });
-  expect(candidateStatus({ settings, project }).next).not.toContain('review (reviewer)');
+  expect(candidateStatus({ settings, project }).next).toBe(settings.taskDefaults!.outcomes.find(row => row.id === 'ACCEPTANCE')!.next);
 });
 
 it('routes an unmet CI prerequisite even without a CI stage criterion', () => {
