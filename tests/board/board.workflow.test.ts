@@ -35,6 +35,35 @@ it('displays alternative stages and actions through build, inspect and ship', as
   expect(pending.tasks[1].stage).toBe('build');
   expect(pending.tasks[1].next.action).toBe('Inspect current-head CI');
   expect(pending.tasks[1].readiness!.blockers.find(row => row.criterion.startsWith('TASK-'))!.criterion).toContain('TASK-CHECK');
+  boardState.config.workflow!.parallelReview = true;
+  const parallel = projectBoard(boardState.config, 'example');
+  expect(parallel.tasks[1].next.action).toBe('Obtain independent review (inspector)');
+  expect(parallel.tasks[0].next.action).toBe('Publish result');
+  const incomplete = owned(2, 1);
+  incomplete.progress!.outcomes![0].verdict = 'failed';
+  boardState.issues[1] = issue(2, incomplete);
+  expect(projectBoard(boardState.config, 'example').tasks[1].next.action).toBe('Publish result');
+  boardState.issues[1] = issue(2, owned(2, 1));
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
+  expect(projectBoard(boardState.config, 'example').tasks[1].next.action).toBe('Inspect current-head CI');
+  const changes = owned(2, 2);
+  changes.decisionAssignments[0].role = 'inspector';
+  changes.decisions[0].role = 'inspector';
+  changes.decisions[0].verdict = 'failed';
+  boardState.issues[1] = issue(2, changes);
+  expect(projectBoard(boardState.config, 'example').tasks[1].next).toEqual({ actor: 'implementer-2', action: 'Correct candidate and publish task-impl for the new head' });
+});
+
+it('keeps the configured CI route when there is no review purpose', async () => {
+  const [{ projectBoard }, ci] = await Promise.all([import('../../src/board/board.js'), import('../../src/ci/ci.js')]);
+  const config = boardState.config;
+  config.workflow!.parallelReview = true;
+  config.githubReadiness!.decisions!.audit = config.githubReadiness!.decisions!.review;
+  config.workflow!.stages.inspect.owner = { decision: 'audit' };
+  boardState.issues = [issue(1, owned(1, 1))];
+  boardState.pulls = [pull(1)];
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'pending' });
+  expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Inspect current-head CI');
 });
 
 it('keeps a null checkpoint record and its row out of active stages', async () => {

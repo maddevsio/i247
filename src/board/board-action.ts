@@ -15,12 +15,10 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   const actionable = true;
   if (integration) return { actor: integration.owner, next: `${integration.criterion}: ${integration.next}`, actionable };
   const implementer = submissionRoles(config);
-  for (const row of actionableOutcomes(contract, marks)) {
+  for (const row of actionableOutcomes(contract, marks, task, pull)) {
     if (!readiness.rows.find(mark => mark.id === row.id)!.requiredForDelivery || marks[row.id] === 'passed') continue;
-    if (row.source === 'result') return { actor: task.owner, next: contract.workflow ? row.next : passed('ci') ? 'Publish task-impl (CI green)' : 'Complete candidate and publish task-impl after CI', actionable };
-    if (row.source === 'ci') return contract.delivery.freshness === 'head-contains-base'
-      ? { actor: implementer, next: 'Inspect current-head CI', actionable }
-      : { actor: 'CI operator', next: readiness.next, actionable };
+    const candidate = candidateAction(row, marks[row.id], task, contract, readiness, implementer, passed('ci'));
+    if (candidate) return candidate;
     const purpose = Object.entries(decisionsFor(contract)).find(([purpose, policy]) => policy.criterion === row.id || !policy.criterion && purpose === (row.source === 'review' ? 'review' : 'acceptance'));
     if (!purpose) return { actor: planningRoles(config), next: `Missing decision route for ${row.id}; configure githubReadiness.decisions for this criterion`, actionable: false };
     const awaiting = awaitingDecision(task, row.id);
@@ -31,10 +29,33 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   return { actor: deliveryRoles(config), next: pull.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver', actionable };
 }
 
-function actionableOutcomes(contract: ReturnType<typeof readinessForIssue>, marks: Record<string, string>) {
+function candidateAction(row: ReturnType<typeof readinessForIssue>['outcomes'][number], mark: string, task: Task, contract: ReturnType<typeof readinessForIssue>, readiness: NonNullable<ReturnType<typeof prStatus>>, implementer: string, ciPassed: boolean) {
+  if (row.source === 'result') return { actor: task.owner, next: contract.workflow ? row.next : ciPassed ? 'Publish task-impl (CI green)' : 'Complete candidate and publish task-impl after CI', actionable: true };
+  if (row.source === 'ci') return contract.delivery.freshness === 'head-contains-base'
+    ? { actor: implementer, next: 'Inspect current-head CI', actionable: true }
+    : { actor: 'CI operator', next: readiness.next, actionable: true };
+  if (row.source === 'review' && contract.workflow?.parallelReview && ['failed', 'blocked'].includes(mark)) return { actor: task.owner, next: 'Correct candidate and publish task-impl for the new head', actionable: true };
+}
+
+function actionableOutcomes(contract: ReturnType<typeof readinessForIssue>, marks: Record<string, string>, task: Task, pull: NonNullable<ReturnType<typeof readPull>>) {
   if (!contract.workflow) return contract.outcomes;
-  const incomplete = firstIncompleteWorkflowStage(workflowStages(contract.workflow), row => marks[row.id] === 'passed');
+  const stages = workflowStages(contract.workflow);
+  const review = parallelReviewOutcome(contract, stages, marks, task, pull);
+  if (review) return [review];
+  const incomplete = firstIncompleteWorkflowStage(stages, row => marks[row.id] === 'passed');
   return incomplete ? [incomplete.criterion] : [];
+}
+
+function parallelReviewOutcome(contract: ReturnType<typeof readinessForIssue>, stages: ReturnType<typeof workflowStages>, marks: Record<string, string>, task: Task, pull: NonNullable<ReturnType<typeof readPull>>) {
+  if (!contract.workflow?.parallelReview || task.progress?.revision !== pull.head.sha) return;
+  const index = stages.findIndex(stage => 'decision' in stage.owner && stage.owner.decision === 'review');
+  if (index < 0) return;
+  const prior = stages.slice(0, index).flatMap(stage => stage.criteria);
+  if (prior.some(row => row.source !== 'ci' && marks[row.id] !== 'passed')) return;
+  const review = stages[index].criteria.find(row => row.source === 'review' && ['unknown', 'failed', 'blocked'].includes(marks[row.id]));
+  if (review && ['failed', 'blocked'].includes(marks[review.id])) return review;
+  if (prior.some(row => row.source === 'ci' && marks[row.id] === 'failed')) return;
+  return review;
 }
 
 export function rowAction(facts: BoardFacts, marks: Record<string, string>, project: FactoryConfig, config: FactoryConfig) {

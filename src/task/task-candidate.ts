@@ -117,12 +117,17 @@ function projectParallelReview(config: ReadinessConfig, evidence: CandidateEvide
   }
   if (!config.workflow.parallelReview) return false;
   if (ci?.status === 'success') return false;
+  if (staleBaseHandled(config, ci, decisions)) return false;
   const action = review.decision?.verdict === 'passed' ? '' : `; ${candidateDecisionNext(config, review, projected)}`;
   projected.phase = '⏳ pending — CI and independent review';
   projected.reason = 'Delivery requires current-head approval and current-base green CI.';
-  projected.next = `${ci?.status === 'failure' ? `${status.owner}: inspect CI and correct the candidate` : 'Observe exact-candidate CI'}${action}`;
+  projected.next = `${parallelCiAction(ci, status.owner)}${action}`;
   projected.trigger = 'Current-head review and current-base CI pass';
   return true;
+}
+
+function parallelCiAction(ci: CandidateEvidence['ci'], owner: Status['owner']) {
+  return ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : ci?.status === 'failure' ? `${owner}: inspect CI and correct the candidate` : 'Observe exact-candidate CI';
 }
 
 function projectCandidateCi(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {

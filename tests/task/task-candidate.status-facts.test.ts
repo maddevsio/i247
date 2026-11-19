@@ -9,6 +9,9 @@ import { projectTaskStatus } from '../../src/task/task-status.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';
 import { actors, candidateSha, previousSha, nativeCiEvidence, fixtureConfigFile } from '../fixtures/fixture.js';
+import * as ci from '../../src/ci/ci.js';
+import * as ciApi from '../../src/ci/ci-api.js';
+import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixtures.githubFixture>;
 const fixtureFile = fixtureConfigFile();
@@ -203,4 +206,31 @@ it('leaves stale-base CI to guarded delivery instead of requesting a coordinator
   c.status.publication = [];
   delete c.config.workflow;
   expect(c.project().next).toContain('Missing workflow delivery route');
+});
+
+it('routes an approved parallel candidate to guarded delivery when the real CI observation detects a moved base', () => {
+  const c = candidate();
+  deliveryRoute(c);
+  c.config.workflow!.parallelReview = true;
+  c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
+  const merge = 'c'.repeat(40), moved = 'd'.repeat(40);
+  const run = { ...nativeCiEvidence().run, event: 'workflow_dispatch', status: 'in_progress', conclusion: null, display_title: mergeResultTitle('17', merge, candidateSha, previousSha) };
+  f.ciSpy.mockRestore();
+  vi.spyOn(ciApi, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint.endsWith(`/commits/${candidateSha}`)) return { commit: { committer: { date: run.created_at } } };
+    if (endpoint.endsWith('/pulls/17')) return { state: 'open', mergeable: true, head: { sha: candidateSha }, base: { ref: 'main', sha: previousSha }, merge_commit_sha: merge };
+    if (endpoint.endsWith('/branches/main')) return { commit: { sha: moved } };
+    if (endpoint.endsWith(`/commits/${merge}`)) return { sha: merge, parents: [{ sha: previousSha }, { sha: candidateSha }] };
+    if (endpoint.includes('/matching-refs/')) return [];
+    if (endpoint.includes('/runs?')) return { total_count: 1, workflow_runs: [run] };
+    if (endpoint.includes('/jobs?')) return { total_count: 0, jobs: [] };
+    throw new Error(endpoint);
+  });
+  const strict = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17' });
+  expect(strict).toMatchObject({ status: 'stale', reason: 'merge_result_base_stale', base_sha: moved });
+  expect(ci.ciNext(strict, 'feature', '17').command).toBeNull();
+  expect(c.project().next).toBe('shipper: run guarded deliver (refreshes base CI)');
+  c.status.decisions[0].decision = null;
+  expect(c.project().next).toContain('Guarded deliver obtains current-base CI');
+  expect(c.project().next).toContain('review');
 });

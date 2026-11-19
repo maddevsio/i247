@@ -29,14 +29,16 @@ i247 deliver --project example --role coordinator --session coordinator-thread -
 ```
 
 `task-status` and `handover` share a result/CI/decision summary and derive the next
-action from the live candidate: resolve conflicts, obtain strategy-selected CI, record missing required decision purposes, then guarded delivery.
+action from the live candidate: resolve conflicts, obtain strategy-selected CI and record required decisions under the configured workflow, then guarded delivery.
 Historical worker instructions remain in JSON as `reported`; they do not override
 current evidence. A ready phase does not bypass the delivery gate.
 
 Publish `task-impl` for the current head after the local gate and push. At the
 configured CI stage, read `ci-status` and dispatch its suggested command once if
-needed, then yield while CI is pending. Independent review in i247 requires the
-current result and green CI. On failure read the brief, fix and repeat the
+needed. With `workflow.parallelReview: true`, independent review may proceed
+after the current result and local check while CI runs; otherwise review requires
+green CI first. Delivery requires both current-head approval and current-base green
+CI. On failure read the brief, fix and repeat the
 validation chain. When explicitly waiting, add `--wait` to
 `i247 ci-status --project example --sha <full-head-sha> --ref <branch> --pr N`.
 WAIT polls read-only for up to 30 minutes, shows
