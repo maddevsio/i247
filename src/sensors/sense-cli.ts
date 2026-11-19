@@ -4,6 +4,8 @@ import { sense, renderSense } from './sense.js';
 
 export async function showSense(context: CliContext) {
   const values = requireCliOptions(context, ['config', 'project'], ['config', 'project', 'sensor', 'role', 'format', 'quiet'], 'sense requires config and project');
-  const result = await sense(loadConfig(values.config), values.project, values.sensor as string | undefined, values.role);
-  context.output(result, () => renderSense(result));
+  const config = loadConfig(values.config);
+  const result = await sense(config, values.project, values.sensor as string | undefined, values.role);
+  const language = (values.role && config.roles[values.role]?.language) || config.language;
+  context.output(result, () => renderSense(result, false, true, language));
 }
