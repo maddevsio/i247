@@ -52,6 +52,9 @@ it('displays alternative stages and actions through build, inspect and ship', as
   changes.decisions[0].verdict = 'failed';
   boardState.issues[1] = issue(2, changes);
   expect(projectBoard(boardState.config, 'example').tasks[1].next).toEqual({ actor: 'implementer-2', action: 'Correct candidate and publish task-impl for the new head' });
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'pending' });
+  delete boardState.config.workflow!.parallelReview;
+  expect(projectBoard(boardState.config, 'example').tasks[1].next).toEqual({ actor: 'implementer-2', action: 'Correct candidate and publish task-impl for the new head' });
 });
 
 it('keeps the configured CI route when there is no review purpose', async () => {

@@ -48,25 +48,17 @@ function candidateDecisions(status: Status, candidate: ReturnType<typeof readCan
 
 function observeCandidate(config: ReadinessConfig, status: Status) {
   const candidate = readCandidate(config, status);
-  let ci = status.progress ? ciSnapshot(config, { allowPreviousBase: true, sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
+  let ci = status.progress ? ciSnapshot(config, { sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
   const current = candidate?.head.sha === status.progress?.revision;
   if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
   const behind = candidate ? baseBehind(config, candidate) : null;
   const integration = candidate ? prIntegration(candidate, behind, status.owner, config.delivery.freshness) : null;
   const decisions = candidateDecisions(status, candidate);
-  ci = currentBaseObservation(config, status, candidate, current, ci, decisions);
   const projected = { ...status, decisions };
   return { status, candidate, ci, current, behind, integration, decisions, projected };
 }
 
 type CandidateEvidence = ReturnType<typeof observeCandidate>;
-
-function currentBaseObservation(config: ReadinessConfig, status: Status, candidate: ReturnType<typeof readCandidate>, current: boolean | undefined, ci: ReturnType<typeof ciSnapshot> | null, decisions: Status['decisions']) {
-  if (!candidate || !current || status.nativeState !== 'open' || status.publication.some(row => row.status === 'pending') || config.delivery.freshness !== 'merge-result' || ci?.status !== 'pending' || !decisions.some(row => row.purpose === 'review' && row.decision?.verdict === 'passed') || missingDecisions(config, decisions).length) return ci;
-  const strict = ciSnapshot(config, { sha: candidate.head.sha, pr: String(candidate.number) });
-  if (!strict.base_sha || !ci.base_sha || strict.base_sha === ci.base_sha) return ci;
-  return strict;
-}
 
 function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
   const { status, candidate, projected } = evidence;

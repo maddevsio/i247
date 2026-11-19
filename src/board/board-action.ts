@@ -34,7 +34,7 @@ function candidateAction(row: ReturnType<typeof readinessForIssue>['outcomes'][n
   if (row.source === 'ci') return contract.delivery.freshness === 'head-contains-base'
     ? { actor: implementer, next: 'Inspect current-head CI', actionable: true }
     : { actor: 'CI operator', next: readiness.next, actionable: true };
-  if (row.source === 'review' && contract.workflow?.parallelReview && ['failed', 'blocked'].includes(mark)) return { actor: task.owner, next: 'Correct candidate and publish task-impl for the new head', actionable: true };
+  if (row.source === 'review' && ['failed', 'blocked'].includes(mark)) return { actor: task.owner, next: 'Correct candidate and publish task-impl for the new head', actionable: true };
 }
 
 function actionableOutcomes(contract: ReturnType<typeof readinessForIssue>, marks: Record<string, string>, task: Task, pull: NonNullable<ReturnType<typeof readPull>>) {
@@ -47,13 +47,14 @@ function actionableOutcomes(contract: ReturnType<typeof readinessForIssue>, mark
 }
 
 function parallelReviewOutcome(contract: ReturnType<typeof readinessForIssue>, stages: ReturnType<typeof workflowStages>, marks: Record<string, string>, task: Task, pull: NonNullable<ReturnType<typeof readPull>>) {
-  if (!contract.workflow?.parallelReview || task.progress?.revision !== pull.head.sha) return;
+  if (task.progress?.revision !== pull.head.sha) return;
   const index = stages.findIndex(stage => 'decision' in stage.owner && stage.owner.decision === 'review');
   if (index < 0) return;
   const prior = stages.slice(0, index).flatMap(stage => stage.criteria);
   if (prior.some(row => row.source !== 'ci' && marks[row.id] !== 'passed')) return;
   const review = stages[index].criteria.find(row => row.source === 'review' && ['unknown', 'failed', 'blocked'].includes(marks[row.id]));
   if (review && ['failed', 'blocked'].includes(marks[review.id])) return review;
+  if (!contract.workflow?.parallelReview) return;
   if (prior.some(row => row.source === 'ci' && marks[row.id] === 'failed')) return;
   return review;
 }
