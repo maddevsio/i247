@@ -1,5 +1,6 @@
 import { retainThreadObservations } from '../sensors/thread-observation/retention.js';
 import { coreStore } from '../config/state/core-store.js';
+import { rendererCopy } from '../locales/renderer-copy.js';
 import { TelegramDeliveryFailure } from '../notifications/telegram-driver.js';
 import { eligibleWorkerRoles } from '../sensors/thread-observation/current-roster.js';
 import { activeWorkerCount } from '../notifications/worker-digest.js';
@@ -84,7 +85,7 @@ function audienceDigest(config: FactoryConfig, role: string, report: Report, det
   const context = role === 'owner' ? undefined : { thresholds };
   const text = compactDigest(report, detailed, language, detailed || context ? timezone : undefined, context);
   const noBoard = detailed && report.sensors.some(sensor => sensor.id === 'capacity') && !report.sensors.some(sensor => sensor.id === 'board');
-  return noBoard ? `${text}\n\n${language.startsWith('ru') ? 'Задачи: новых данных нет.' : 'Board: No new data.'}` : text;
+  return noBoard ? `${text}\n\n${rendererCopy(language).noBoard}` : text;
 }
 
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,

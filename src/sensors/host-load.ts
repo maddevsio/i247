@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { hostCpu } from './host-cpu.js';
 import { hostDisk, hostDiskBrief, hostDiskSchema } from './host-disk.js';
 import type { FactoryConfig } from '../config/config.js';
+import { rendererCopy } from '../locales/renderer-copy.js';
 
 /** Kernel-maintained five-minute load, sampled once per observation. */
 export const hostLoadSensor = {
@@ -26,24 +27,21 @@ export function hostLoadBrief(data: HostLoad, thresholds: { path: string; above:
   return `host load ${value} (5m) / ${data.cpus} CPU${cpuBrief(data)}${thresholds.map(row => ` (${row.path} above ${row.above})`).join('')}${data.disk ? `; ${hostDiskBrief(data.disk)}` : ''}`;
 }
 
-function humanNumber(value: number | null | undefined, language: string, digits = 0) {
-  return value == null ? language.startsWith('ru') ? 'неизвестно' : 'unknown'
-    : new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
-}
+type HostCopy = ReturnType<typeof rendererCopy>['host'];
 
-function humanDisk(data: HostLoad['disk'], language: string) {
-  const ru = language.startsWith('ru');
-  const label = ru ? 'Диск: свободно' : 'Disk: free';
-  if (!data) return `${label} ${humanNumber(null, language)}`;
+function humanDisk(data: HostLoad['disk'], copy: HostCopy, number: (value: number | null) => string) {
+  if (!data) return `${copy.diskFree} ${copy.unknown}`;
   const available = data.availableBytes === null ? null : data.availableBytes / 1e9;
   const total = data.totalBytes === null ? null : data.totalBytes / 1e9;
-  const percent = data.availablePercent === null ? humanNumber(null, language) : `${humanNumber(data.availablePercent, language)}%`;
-  return `${label} ${humanNumber(available, language)} ${ru ? 'из' : 'of'} ${humanNumber(total, language)} ${ru ? 'ГБ' : 'GB'} (${percent})`;
+  const percent = data.availablePercent === null ? copy.unknown : `${number(data.availablePercent)}%`;
+  return `${copy.diskFree} ${copy.diskSpace(number(available), number(total))} (${percent})`;
 }
 
 /** Human layout uses the acquired CPU/load/disk facts, without debug intervals or paths. */
 export function hostLoadHumanBrief(data: HostLoad, language = 'en') {
-  const ru = language.startsWith('ru');
-  const cpu = data.cpuPercent == null ? humanNumber(null, language) : `${humanNumber(data.cpuPercent, language)}%`;
-  return `CPU: ${cpu} · ${ru ? 'Нагрузка за 5 мин' : 'Load over 5m'}: ${humanNumber(data.load5, language, 1)} ${ru ? 'на' : 'on'} ${data.cpus} CPU\n${humanDisk(data.disk, language)}`;
+  const copy = rendererCopy(language).host;
+  const number = (value: number | null, digits = 0) => value == null ? copy.unknown
+    : new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+  const cpu = data.cpuPercent == null ? copy.unknown : `${number(data.cpuPercent)}%`;
+  return `CPU: ${cpu} · ${copy.load(number(data.load5, 1), data.cpus)}\n${humanDisk(data.disk, copy, number)}`;
 }

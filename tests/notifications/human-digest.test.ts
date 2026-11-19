@@ -237,3 +237,11 @@ it.each([
 ] as const)('renders configured worker coverage in %s with count %s', (language, activeWorkers, section) => {
   expect(humanDigest({ ...digestFixture(), activeWorkers }, language, 'UTC')).toContain(section);
 });
+
+it('falls back to English headings while preserving the escaped project and supplied timezone', () => {
+  const message = { ...digestFixture(), activeWorkers: 0 };
+  const english = humanDigest(message, 'en-US', 'UTC');
+  expect(english).toContain('<b>Digest · i247&lt;&amp;&gt; · UTC</b>\n\n<b>Quotas</b>');
+  expect(english).toContain('<b>Workers</b>\nActive: 0');
+  expect(humanDigest(message, 'de-DE', 'UTC')).toBe(english);
+});

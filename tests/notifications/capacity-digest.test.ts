@@ -66,4 +66,7 @@ it('retains a configured timezone in the legacy compact capacity heading', () =>
   const compact = capacityLines(data, 'fixture', 'ru', 'America/New_York')[0];
   expect(compact.split('\n')[0]).toBe('Ресурсы · America/New_York');
   expect(compact).not.toMatch(/45%|RESET|Credits/);
+  const english = capacityLines(data, 'fixture', 'en', 'America/New_York', true);
+  expect(capacityLines(data, 'fixture', 'de-DE', 'America/New_York', true)).toEqual(english);
+  expect(capacityLines(data, 'fixture', 'RU-RU', 'America/New_York', true)).toEqual(english);
 });
