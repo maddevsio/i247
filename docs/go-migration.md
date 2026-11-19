@@ -80,7 +80,7 @@ Cycle edge cuts (each row covers all observed SCC-internal outgoing edges from t
 | local | 2 | platform | local | adr, conflict-hotspots |
 | task | 4 | ci, publication, runtime | task | task-new, task-edit, task-ready, task-triage, task-assign, task-release, task-start, task-status, task-update, task-impl, task-decision, task-reconcile, task-cleanup, review, decide, handover, finding |
 | pr | 4 | ci, publication | pr | pr-status, pr-status-update, pr-check |
-| board | 5 | task, pr, capacity | board | board, owner-report, briefing |
+| board | 5 | task, pr, capacity | board | board, briefing |
 | delivery | 5 | task, pr | delivery | deliver, task-deliver, deliver-queue |
 | notifications | 2 | platform | notifications | notify |
 | sensors | 6 | board, delivery | sensors | sense |
@@ -106,7 +106,7 @@ Ownership uses literal file paths and recursive directory prefixes (trailing sla
 | `internal/local/`, `tests/fixtures/conformance/scenarios/adr/`, `tests/fixtures/conformance/scenarios/conflict-hotspots/` | local |
 | `internal/task/`, `tests/fixtures/conformance/scenarios/task-new/`, `tests/fixtures/conformance/scenarios/task-edit/`, `tests/fixtures/conformance/scenarios/task-ready/`, `tests/fixtures/conformance/scenarios/task-triage/`, `tests/fixtures/conformance/scenarios/task-assign/`, `tests/fixtures/conformance/scenarios/task-release/`, `tests/fixtures/conformance/scenarios/task-start/`, `tests/fixtures/conformance/scenarios/task-status/`, `tests/fixtures/conformance/scenarios/task-update/`, `tests/fixtures/conformance/scenarios/task-impl/`, `tests/fixtures/conformance/scenarios/task-decision/`, `tests/fixtures/conformance/scenarios/task-reconcile/`, `tests/fixtures/conformance/scenarios/task-cleanup/`, `tests/fixtures/conformance/scenarios/review/`, `tests/fixtures/conformance/scenarios/decide/`, `tests/fixtures/conformance/scenarios/handover/`, `tests/fixtures/conformance/scenarios/finding/` | task |
 | `internal/pr/`, `tests/fixtures/conformance/scenarios/pr-status/`, `tests/fixtures/conformance/scenarios/pr-status-update/`, `tests/fixtures/conformance/scenarios/pr-check/` | pr |
-| `internal/board/`, `tests/fixtures/conformance/scenarios/board/`, `tests/fixtures/conformance/scenarios/owner-report/`, `tests/fixtures/conformance/scenarios/briefing/` | board |
+| `internal/board/`, `tests/fixtures/conformance/scenarios/board/`, `tests/fixtures/conformance/scenarios/briefing/` | board |
 | `internal/delivery/`, `tests/fixtures/conformance/scenarios/deliver/`, `tests/fixtures/conformance/scenarios/task-deliver/`, `tests/fixtures/conformance/scenarios/deliver-queue/` | delivery |
 | `internal/notifications/`, `tests/fixtures/conformance/scenarios/notify/` | notifications |
 | `internal/sensors/`, `tests/fixtures/conformance/scenarios/sense/` | sensors |
@@ -198,7 +198,6 @@ Before any switch, retain existing scenarios unchanged, add these named behavior
 | pr-status-update (pr) | refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path | Foreign owner/new schema refuse, concurrent body change and label/create recovery. |
 | pr-check (pr) | refusal: unknown payload field; retry: stale readiness publication then same-command retry; success: main path | Exact head/merge tuple, stale base and independent outcome missing; publication readback recovery. |
 | board (board) | refusal: unknown payload field; success: main path | Partial pagination, native CI attempt mismatch, readiness labels, unknown state and HTML/text. |
-| owner-report (board) | refusal: unknown payload field; success: main path | Empty/partial snapshots, unknown metrics, threshold boundaries and HTML/text. |
 | briefing (board) | refusal: unknown payload field; success: main path | Every role, issue ADR/context pointers, language/sender overrides, missing project. |
 | deliver (delivery) | refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path | Expected-head refusal, fresh base/merge CI, OAuth workflow scope, merge-then-close recovery and branch lease. |
 | task-deliver (delivery) | refusal: unknown payload field; retry: stale readiness publication then same-command retry; success: main path | Alias parity with deliver including fresh merge CI, close retry and cleanup partial failure. |

@@ -19,6 +19,7 @@ import { cleanState, resetState } from './state-maintenance.js';
 import { registerBinding, resolveBinding } from '../config/state/bindings.js';
 import { exportState, restoreState } from './state-recovery.js';
 import { bindingPlacementSchema } from '../config/state/state-schema.js';
+import { renderStateHealth, renderStateRestore, renderStateRelocation } from './state-text.js';
 
 type Values = CliContext['values'];
 
@@ -49,23 +50,49 @@ function bindingPlacement(input: unknown) {
   return result.data;
 }
 
-function stateOperation(config: FactoryConfig, command: string, values: Values) {
-  const operations: Record<string, () => unknown> = {
-    status: () => inspectState(config, command), check: () => inspectState(config, command),
-    initialize: () => initializeState(config, values),
-    clean: () => cleanState(config, values.apply === true, [...findingAreas(), ...threadObservationAreas()]),
-    reset: () => resetState(config, values.key ?? '', values.apply ? values.value ?? '' : undefined, [...findingAreas(), ...threadObservationAreas()]),
-    bind: () => registerBinding(config, values.key ?? '', values.value ?? '', values.text ?? '', bindingPlacement(values.placement)),
-    resume: () => resumeOwnerStop(config, values.value ?? '', values.text ?? ''),
-    reconcile: () => values.key ? resolveObligation(config, values.key, values.value ?? '', values.text ?? '') : reconcileExternal(config, values.value ?? '', values.text ?? ''),
-    guard: () => registerGuard(config, values.key ?? '', values.value ?? '', values.text ?? ''),
-    relocate: () => relocateState(values.config!, values.value ?? '', values.apply === true, values.text, [...findingAreas(), ...threadObservationAreas()]),
-    import: () => importStateRecords(config, values.value, values.apply === true),
-    restore: () => restoreState(config, values.value, values.apply === true, [...findingAreas(), ...threadObservationAreas()], values.text),
-    export: () => exportState(config, values.value),
+function stateOperation(config: FactoryConfig, command: string, values: Values, output: CliContext['output']) {
+  const areas = () => [...findingAreas(), ...threadObservationAreas()];
+  const value = values.value ?? '', key = values.key ?? '', source = values.text ?? '', apply = values.apply === true;
+  const emit = <T>(result: T, render: (result: T) => (string | undefined)[]) => output(result, () => render(result).filter(Boolean).join('\n') + '\n');
+  const inspect = () => emit(inspectState(config, command), result => renderStateHealth(command, result));
+  const operations: Record<string, () => void> = {
+    status: inspect, check: inspect,
+    initialize: () => emit(initializeState(config, values), row => [
+      `State initialize: ${row.initialized ? 'initialized' : 'already initialized'} · ${row.state.installation.directory}`,
+      ...row.loss ? [row.loss] : [],
+    ]),
+    clean: () => emit(cleanState(config, apply, areas()), row => [
+      `State clean: ${row.applied ? 'applied' : 'preview'} · ${row.selected.length} selected · ${row.removed.length} removed · ${row.preserved.length} preserved`,
+      ...(row.applied ? row.removed : row.selected), ...row.violations,
+    ]),
+    reset: () => emit(resetState(config, key, values.apply ? value : undefined, areas()), row => [
+      `State reset: ${row.applied ? 'applied' : 'preview'} · ${row.selection}`,
+      `Snapshot: ${row.snapshot}`, `Pending obligations: ${row.pending.length}`, row.losses, row.snapshotRetention,
+    ]),
+    bind: () => emit(registerBinding(config, key, value, source, bindingPlacement(values.placement)), row => [
+      `State bind: ${row.key} → ${row.registered.threadId}${row.pinned ? ' · configuration pin remains authoritative' : ''}`,
+    ]),
+    resume: () => emit(resumeOwnerStop(config, value, source), row => [
+      `State resume: OWNER resume recorded · ${row.obligations.length} pending obligations · processes and sessions unchanged`,
+    ]),
+    reconcile: () => key
+      ? emit(resolveObligation(config, key, value, source), row => [
+        `State reconcile: ${row.resolution.id} · ${row.resolution.disposition}${row.alreadyRecorded ? ' · already recorded' : ''}`,
+      ])
+      : emit(reconcileExternal(config, value, source), row => [`State reconcile: ${row.status.status}`, row.basis]),
+    guard: () => emit(registerGuard(config, key, value, source), row => [
+      `State guard: ${row.name} · PID ${row.registered.pid} recorded`, row.authority,
+    ]),
+    relocate: () => emit(relocateState(values.config!, value, apply, values.text, areas()), renderStateRelocation),
+    import: () => emit(importStateRecords(config, values.value, apply), row => [
+      `State import: ${'alreadyImported' in row ? 'already imported' : row.applied ? 'applied' : 'preview'} · ${row.source}`,
+      `Observed records: ${row.bindings.length} bindings · ${row.handovers.length} handovers · ${row.pending.length} pending obligations`,
+    ]),
+    restore: () => emit(restoreState(config, values.value, apply, areas(), values.text), renderStateRestore),
+    export: () => emit(exportState(config, values.value), row => [`State export: ${row.exported}`]),
   };
   if (!Object.hasOwn(operations, command)) throw new VerbRefusal('Unknown state command; use state --help');
-  return operations[command]();
+  operations[command]();
 }
 
 /** Explicit maintenance only; reads never manufacture a missing installation. */
@@ -81,6 +108,5 @@ export function runStateCli({ values, positionals, output }: CliContext) {
     authorize(config, actor, 'config.operational');
     requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config, config.id);
   }
-  const result = stateOperation(config, command, values);
-  output(result, () => JSON.stringify(result, null, 2) + '\n');
+  stateOperation(config, command, values, output);
 }

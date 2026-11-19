@@ -646,13 +646,11 @@
       ],
       "verbs": [
         "board",
-        "owner-report",
         "briefing"
       ],
       "ownedPaths": [
         "internal/board/",
         "tests/fixtures/conformance/scenarios/board/",
-        "tests/fixtures/conformance/scenarios/owner-report/",
         "tests/fixtures/conformance/scenarios/briefing/"
       ],
       "conformance": {
@@ -662,13 +660,6 @@
             "success: main path"
           ],
           "required": "Partial pagination, native CI attempt mismatch, readiness labels, unknown state and HTML/text."
-        },
-        "owner-report": {
-          "existing": [
-            "refusal: unknown payload field",
-            "success: main path"
-          ],
-          "required": "Empty/partial snapshots, unknown metrics, threshold boundaries and HTML/text."
         },
         "briefing": {
           "existing": [
@@ -685,7 +676,7 @@
         "priority": "high",
         "type": "Task",
         "parent": "#536",
-        "text": "## Problem / goal\n\nPort board, owner-report, briefing after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/board/, tests/fixtures/conformance/scenarios/board/, tests/fixtures/conformance/scenarios/owner-report/, tests/fixtures/conformance/scenarios/briefing/.\n- Implement packages board; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- board: retain refusal: unknown payload field; success: main path. Add: Partial pagination, native CI attempt mismatch, readiness labels, unknown state and HTML/text.\n- owner-report: retain refusal: unknown payload field; success: main path. Add: Empty/partial snapshots, unknown metrics, threshold boundaries and HTML/text.\n- briefing: retain refusal: unknown payload field; success: main path. Add: Every role, issue ADR/context pointers, language/sender overrides, missing project.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+        "text": "## Problem / goal\n\nPort board and briefing after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/board/, tests/fixtures/conformance/scenarios/board/, tests/fixtures/conformance/scenarios/briefing/.\n- Implement packages board; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- board: retain refusal: unknown payload field; success: main path. Add: Partial pagination, native CI attempt mismatch, readiness labels, unknown state and HTML/text.\n- briefing: retain refusal: unknown payload field; success: main path. Add: Every role, issue ADR/context pointers, language/sender overrides, missing project.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
       }
     },
     {

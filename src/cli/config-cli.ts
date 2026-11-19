@@ -20,6 +20,7 @@ import { authorize } from '../config/authorization.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { scheduleStatus } from '../schedules/schedule-observations.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
+import { renderConfigAdoption } from './config-adoption-text.js';
 
 export function runConfigCli(context: CliContext) {
   const { values, positionals, output, write } = context;
@@ -106,5 +107,5 @@ function configStatus(path: string, id: string | undefined, output: CliContext['
   const selected = readTrackedConfig(path);
   if (id) assertProject(selected, id);
   const report = { ...adoptionReport(selected), schedules: scheduleStatus(selected) };
-  output(report, () => JSON.stringify(report, null, 2) + '\n');
+  output(report, () => [...renderConfigAdoption(report), renderScheduleHealth(report.schedules)].filter(Boolean).join('\n') + '\n');
 }
