@@ -1,5 +1,5 @@
 import { awaitingDecision, decisionAssignees } from '../task/task-decision-assignees.js';
-import { decisionStage, deliveryStages, firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
+import { deliveryStages, firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { Task, BoardFacts } from './board-row.js';
 import type { prIntegration } from '../pr/pr-integration.js';
@@ -18,13 +18,13 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   const implementer = submissionRoles(config);
   for (const row of refreshPrerequisites(actionableOutcomes(contract, marks, task, pull, retainedReview), contract, marks, ci)) {
     if ((!contract.workflow && !readiness.rows.find(mark => mark.id === row.id)!.requiredForDelivery) || marks[row.id] === 'passed') continue;
-    if (row.source === 'ci' && contract.delivery.freshness === 'merge-result' && ci) return mergeCiAction(ci, pull, readiness, config, task, contract);
+    if (row.source === 'ci' && contract.delivery.freshness === 'merge-result' && ci) return mergeCiAction(ci, pull, readiness, config);
     const candidate = candidateAction(row, marks[row.id], task, contract, readiness, implementer, passed('ci'));
     if (candidate) return candidate;
     const purpose = Object.entries(decisionsFor(contract)).find(([purpose, policy]) => policy.criterion === row.id || !policy.criterion && purpose === (row.source === 'review' ? 'review' : 'acceptance'));
     if (!purpose) return { actor: planningRoles(config), next: `Missing decision route for ${row.id}; configure githubReadiness.decisions for this criterion; ${row.next}`, actionable: false };
     const awaiting = awaitingDecision(task, row.id);
-    const diagnostic = retainedReviewDiagnostic(ci, retainedReview);
+    const diagnostic = reviewCiDiagnostic(ci, row.source);
     if (awaiting) return { actor: decisionAssignees(task, row.id).join(', '), next: diagnostic + awaiting, actionable: false };
     const [name, policy] = purpose;
     return { actor: policy.kind === 'human' ? 'human' : planningRoles(config), next: `${diagnostic}Obtain independent ${name} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})`, actionable };
@@ -32,8 +32,8 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   return { actor: deliveryRoles(config), next: pull.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver', actionable };
 }
 
-function retainedReviewDiagnostic(ci: BoardFacts['ci'], retainedReview: boolean) {
-  return retainedReview && ci?.status === 'failure' ? 'CI operator: inspect current CI failure; ' : '';
+function reviewCiDiagnostic(ci: BoardFacts['ci'], source: string) {
+  return source === 'review' && ci?.status === 'failure' ? 'CI operator: inspect current CI failure; ' : '';
 }
 
 function refreshPrerequisites(rows: ReturnType<typeof actionableOutcomes>, contract: ReturnType<typeof readinessForIssue>, marks: Record<string, string>, ci: BoardFacts['ci']) {
@@ -42,12 +42,10 @@ function refreshPrerequisites(rows: ReturnType<typeof actionableOutcomes>, contr
   return unmet.length ? unmet : rows;
 }
 
-function mergeCiAction(ci: NonNullable<BoardFacts['ci']>, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, config: FactoryConfig, task: Task, contract: ReturnType<typeof readinessForIssue>) {
+function mergeCiAction(ci: NonNullable<BoardFacts['ci']>, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, config: FactoryConfig) {
   const next = ciNext(ci, pull.head.ref ?? '', String(pull.number));
   const decisionsPassed = readiness.rows.filter(row => row.requiredForDelivery && row.source !== 'ci').every(row => row.verdict === 'passed');
   if (next.state === 'stale-merge-base' && decisionsPassed) return { actor: deliveryRoles(config), next: 'Run guarded deliver (refreshes base CI)', actionable: true };
-  const review = decisionStage(contract.workflow, 'review');
-  if (ci.status === 'failure' && review && review.requires.every(required => readiness.rows.find(row => row.id === required.id)?.verdict === 'passed') && !decisionsPassed) return { actor: task.owner, next: 'Inspect CI and correct the candidate', actionable: true };
   if (ci.status === 'failure' || ci.status === 'cancelled') return { actor: 'CI operator', next: next.inspect ?? next.next, actionable: true };
   return { actor: 'CI operator', next: next.command ?? next.next, actionable: true };
 }
@@ -81,7 +79,6 @@ function eligibleReviewOutcome(stages: ReturnType<typeof workflowStages>, marks:
   if (review && ['failed', 'blocked'].includes(marks[review.id])) return review;
   const required = stages[index].requires;
   if (required.some(row => marks[row.id] !== 'passed' && !(row.source === 'ci' && retainedReview))) return;
-  if (!retainedReview && stages.flatMap(stage => stage.criteria).some(row => row.source === 'ci' && marks[row.id] === 'failed')) return;
   return review;
 }
 

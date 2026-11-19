@@ -45,7 +45,7 @@ it('displays alternative stages and actions through build, inspect and ship', as
   expect(projectBoard(boardState.config, 'example').tasks[1].next.action).toBe('Publish result');
   boardState.issues[1] = issue(2, owned(2, 1));
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
-  expect(projectBoard(boardState.config, 'example').tasks[1].next.action).toBe('Inspect current-head CI');
+  expect(projectBoard(boardState.config, 'example').tasks[1].next.action).toMatch(/inspect current CI failure.*Obtain independent review/);
   const changes = owned(2, 2);
   changes.decisionAssignments[0].role = 'inspector';
   changes.decisions[0].role = 'inspector';
@@ -111,7 +111,7 @@ it('routes an unmet declared prerequisite before a decision', async () => {
   config.workflow!.stages.inspect.requires = ['TASK-IMPL', 'EXTRA'];
   boardState.issues = [issue(1, owned(1, 1))];
   boardState.pulls = [pull(1)];
-  expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Obtain independent audit (inspector)');
+  expect(projectBoard(config, 'example').tasks[0]).toMatchObject({ stage: 'build', next: { action: 'Obtain independent audit (inspector)' } });
 });
 
 function approvedCandidate() {
@@ -158,7 +158,7 @@ it.each(['sequential', 'parallel', 'rollback'])('routes current CI ownership for
   if (mode === 'parallel') {
     boardState.issues = [issue(1, owned(1, 1))];
     vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'failure', reason: 'job_failed' });
-    expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'implementer-1', action: 'Inspect CI and correct the candidate' });
+    expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'lead', action: expect.stringMatching(/inspect current CI failure.*Obtain independent review/) });
   }
 });
 

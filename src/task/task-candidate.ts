@@ -32,7 +32,7 @@ export function taskCandidate(config: ReadinessConfig, status: Status, factory: 
     if (status.progress) projectOpenCandidate(config, evidence, factory, retainedReview);
     else if (status.requirementsCurrent) projectUnreportedCandidate(config, evidence);
   }
-  return { ...projected, stage: (retainedReview ? decisionStage(config.workflow, 'review')?.id : undefined) ?? observedWorkflowStage(config.workflow, row => candidateCriterionPassed(config, evidence, row), status.nativeState === 'closed' && candidate?.merged === true, ci?.status === 'failure'), pull: candidate, ci, summary: taskSummary(projected, ci) };
+  return { ...projected, stage: (retainedReview ? decisionStage(config.workflow, 'review')?.id : undefined) ?? observedWorkflowStage(config.workflow, row => candidateCriterionPassed(config, evidence, row), status.nativeState === 'closed' && candidate?.merged === true), pull: candidate, ci, summary: taskSummary(projected, ci) };
 }
 
 function readCandidate(config: ReadinessConfig, status: Status) {
@@ -139,7 +139,7 @@ function projectReviewAndCi(config: ReadinessConfig, evidence: CandidateEvidence
     projected.next = candidateDecisionNext(config, review, projected);
     return;
   }
-  const action = review.decision?.verdict === 'passed' || ci?.status === 'failure' ? '' : `; ${candidateDecisionNext(config, review, projected)}`;
+  const action = review.decision?.verdict === 'passed' ? '' : `; ${candidateDecisionNext(config, review, projected)}`;
   projected.phase = '⏳ pending — CI and independent review';
   projected.reason = 'Delivery requires current-head approval and current-base green CI.';
   projected.next = `${reviewCiAction(ci, status.owner)}${action}`;

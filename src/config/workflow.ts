@@ -57,15 +57,21 @@ export function firstIncompleteWorkflowStage(stages: ReturnType<typeof workflowS
 }
 
 /** Project observed evidence onto the configured stage, without granting readiness. */
-export function observedWorkflowStage(model: Workflow | undefined, passed: Parameters<typeof firstIncompleteWorkflowStage>[1], delivered = false, ciFailed = false) {
+export function observedWorkflowStage(model: Workflow | undefined, passed: Parameters<typeof firstIncompleteWorkflowStage>[1], delivered = false) {
   if (!model) return undefined;
   const stages = workflowStages(model);
   const terminals = stages.filter(stage => stage.terminal);
   const delivery = deliveryStages(model);
   const first = firstIncompleteWorkflowStage(stages, passed);
-  const eligible = !ciFailed && first?.criterion.source === 'ci' ? stages.find(stage => 'decision' in stage.owner && stage.requires.every(row => passed(row, stage)) && stage.criteria.some(row => !passed(row, stage))) : undefined;
-  return (delivered ? terminals.length === 1 ? terminals[0] : undefined : eligible ?? first?.stage
-    ?? (delivery.length === 1 ? delivery[0] : undefined))?.id;
+  const eligible = first?.criterion.source === 'ci' ? stages.find(stage => 'decision' in stage.owner && stage.requires.every(row => passed(row, stage)) && stage.criteria.some(row => !passed(row, stage))) : undefined;
+  return (delivered ? terminals.length === 1 ? terminals[0] : undefined : eligible ?? (first ? observedPredecessor(stages, first, passed) : delivery.length === 1 ? delivery[0] : undefined))?.id;
+}
+
+function observedPredecessor(stages: ReturnType<typeof workflowStages>, first: NonNullable<ReturnType<typeof firstIncompleteWorkflowStage>>, passed: Parameters<typeof firstIncompleteWorkflowStage>[1]) {
+  if (!('decision' in first.stage.owner)) return first.stage;
+  const prerequisite = first.stage.requires.find(row => !passed(row, first.stage));
+  if (!prerequisite) return first.stage;
+  return stages[stages.indexOf(first.stage) - 1];
 }
 
 /** Preserve all delivery candidates so validation never chooses the first ambiguous route. */

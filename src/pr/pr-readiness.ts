@@ -20,7 +20,7 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   return { version: 1, kind: 'pr-readiness', repository: config.repository, pr: facts.pull.number,
     body: bodyFacts(config, facts, rows), strategy: config.delivery.freshness, scope: config.scopeLabel, bodyHash: createHash('sha256').update(facts.pull.body ?? '').digest('hex'), url: facts.pull.html_url, head: facts.pull.head.sha, cycle: ownership.cycle,
     disposition: pullDisposition(facts.pull),
-    stage: observedWorkflowStage(config.workflow, row => rows.find(mark => mark.id === row.id)!.verdict === 'passed', facts.pull.merged, verifiedCi?.status === 'failure'),
+    stage: observedWorkflowStage(config.workflow, row => rows.find(mark => mark.id === row.id)!.verdict === 'passed', facts.pull.merged),
     owner: ownership.owner,
     wait: recommendation.wait,
     next: recommendation.next,

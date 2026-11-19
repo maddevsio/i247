@@ -25,7 +25,7 @@ it('summarizes only open tasks, all open PRs and configured state labels from th
   expect(boardState.calls).toHaveLength(3);
   expect(boardState.calls.every(call => call === 'graphql')).toBe(true);
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...fixtures.nativeCiEvidence(), status: 'failure' });
-  expect(boardSensor.read(boardState.config, 'example').stages.ci).toBe(2);
+  expect(boardSensor.read(boardState.config, 'example').stages).toMatchObject({ ci: 1, review: 1 });
   project.sensors = { board: sensorConfigSchema.parse({ thresholds: [{ path: 'tasks', above: 0 }] }) };
   expect(renderSense(await sense(boardState.config, 'example', 'board'))).toContain('act-now=yes');
 });

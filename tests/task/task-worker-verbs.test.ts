@@ -65,7 +65,7 @@ it('enforces another configured decision outcome when declared as a review prere
   run('task-impl', { pr: 17, summary: 'Local quick passed' });
   const config = readinessForIssue({ ...settings, workflow: readWorkflow(project, project) }, 8);
   expect(() => requireEarlierDecisions(config, verbState.f.state(), 'review', data.candidateSha)).toThrow('Earlier decision');
-  expect(candidateStatus({ settings, project }).next).not.toContain('review (reviewer)');
+  expect(candidateStatus({ settings, project })).toMatchObject({ stage: 'ci', next: expect.not.stringContaining('review (reviewer)') });
   project.workflow!.stages.review.requires = ['SCOPE', 'CI', 'ACCEPTANCE'];
   settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
   const green = { ...data.nativeCiEvidence(), identity: 'merge-result' as const, pr: '17' };
@@ -124,7 +124,8 @@ it.each(['sequential', 'rollback'])('routes to admitted review on retained green
   settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
   if (mode === 'rollback') project.workflow!.stages.review.requires = ['SCOPE'];
   run('task-impl', { pr: 17, summary: 'Local quick passed' });
-  delete project.workflow!.stages.review.requires;
+  if (mode === 'rollback') project.workflow!.stages.review.requires = ['SCOPE', 'CI'];
+  else delete project.workflow!.stages.review.requires;
   const green = { ...data.nativeCiEvidence(), identity: 'merge-result' as const, pr: '17' };
   verbState.f.ciSpy.mockImplementation((_config, request) => request.allowPreviousBase ? green : { ...green, status: 'stale', reason: 'merge_result_base_stale' });
   const status = candidateStatus({ settings, project });
@@ -155,7 +156,7 @@ it('blocks delivery on an extra declared result without a producing stage', () =
   expect(candidateStatus({ settings, project }).next).toBe(status.next);
 });
 
-it.each([false, true])('does not request review or redispatch for failed current CI in parallel mode %s', parallel => {
+it.each([false, true])('shows failure and only eligible review actions in parallel mode %s', parallel => {
   const { settings, project } = workflowFixture();
   setReviewRequirements(project, parallel);
   settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
@@ -163,7 +164,7 @@ it.each([false, true])('does not request review or redispatch for failed current
   verbState.f.ciSpy.mockReturnValue({ ...data.nativeCiEvidence(), status: 'failure' });
   const status = candidateStatus({ settings, project });
   expect(status.next).toContain(parallel ? 'inspect CI and correct' : 'inspect CI failure');
-  expect(status.next).not.toContain('review');
+  expect(status.next.includes('review')).toBe(parallel);
   expect(status.next).not.toContain('dispatch');
 });
 
