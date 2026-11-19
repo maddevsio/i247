@@ -208,38 +208,77 @@ it('leaves stale-base CI to guarded delivery instead of requesting a coordinator
   expect(c.project().next).toContain('Missing workflow delivery route');
 });
 
-it('routes an approved parallel candidate to guarded delivery when the real CI observation detects a moved base', () => {
+const currentBaseCases = ['sequential', 'parallel', 'rollback'].flatMap(mode =>
+  ['same-base', 'old-base', 'new-merge'].map(observation => ({ mode, observation })));
+
+it.each(currentBaseCases)('routes approved $mode candidate using strict $observation CI', ({ mode, observation }) => {
   const c = candidate();
   deliveryRoute(c);
-  c.config.workflow!.parallelReview = true;
+  if (mode !== 'sequential') c.config.workflow!.parallelReview = true;
   c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
-  const merge = 'c'.repeat(40), moved = 'd'.repeat(40);
-  let liveBase = moved;
+  const merge = 'c'.repeat(40), moved = 'd'.repeat(40), generated = 'e'.repeat(40);
+  const liveBase = observation === 'same-base' ? previousSha : moved;
+  const currentMerge = observation === 'new-merge' ? generated : merge;
   const run = { ...nativeCiEvidence().run, event: 'workflow_dispatch', status: 'in_progress', conclusion: null, display_title: mergeResultTitle('17', merge, candidateSha, previousSha) };
   const jobs = nativeCiEvidence().jobs.map(job => ({ ...job, status: 'in_progress', conclusion: null, completed_at: null,
     steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, candidateSha, previousSha, false)}`, status: 'completed', conclusion: 'success' }] }));
   f.ciSpy.mockRestore();
   vi.spyOn(ciApi, 'ciApi').mockImplementation(endpoint => {
     if (endpoint.endsWith(`/commits/${candidateSha}`)) return { commit: { committer: { date: run.created_at } } };
-    if (endpoint.endsWith('/pulls/17')) return { state: 'open', mergeable: true, head: { sha: candidateSha }, base: { ref: 'main', sha: previousSha }, merge_commit_sha: merge };
+    if (endpoint.endsWith('/pulls/17')) return { state: 'open', mergeable: true, head: { sha: candidateSha }, base: { ref: 'main', sha: previousSha }, merge_commit_sha: currentMerge };
     if (endpoint.endsWith('/branches/main')) return { commit: { sha: liveBase } };
     if (endpoint.endsWith(`/commits/${merge}`)) return { sha: merge, parents: [{ sha: previousSha }, { sha: candidateSha }] };
+    if (endpoint.endsWith(`/commits/${generated}`)) return { sha: generated, parents: [{ sha: moved }, { sha: candidateSha }] };
     if (endpoint.includes('/matching-refs/')) return [];
-    if (endpoint.includes('/runs?')) return { total_count: 1, workflow_runs: [run] };
+    if (endpoint.includes('/runs?')) return endpoint.includes('head_sha=') && observation === 'new-merge' ? { total_count: 0, workflow_runs: [] } : { total_count: 1, workflow_runs: [run] };
     if (endpoint.includes('/jobs?')) return { total_count: jobs.length, jobs };
+    if (endpoint.endsWith('/runs/42')) return run;
     throw new Error(endpoint);
   });
-  const strict = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17' });
   const retained = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17', allowPreviousBase: true });
   expect(retained).toMatchObject({ status: 'pending', base_sha: previousSha, run: { id: 42 }, jobs: expect.arrayContaining(jobs) });
-  expect(strict).toMatchObject({ status: 'stale', reason: 'merge_result_base_stale', base_sha: moved });
-  expect(ci.ciNext(strict, 'feature', '17').command).toBeNull();
-  expect(c.project().next).toBe('shipper: run guarded deliver (refreshes base CI)');
-  liveBase = previousSha;
-  expect(c.project().ci?.status).toBe('pending');
-  expect(c.project().next).toBe('Observe exact-candidate CI');
-  liveBase = moved;
+  const approval = structuredClone(c.status.decisions);
+  if (mode === 'rollback') delete c.config.workflow!.parallelReview;
+  expect(c.status.decisions).toEqual(approval);
+  const strict = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17' });
+  const next = ci.ciNext(strict, 'feature', '17');
+  const projected = c.project();
+  expect(projected.ci?.status).toBe(strict.status);
+  expect(projected.ci?.base_sha).toBe(strict.base_sha);
+  if (observation === 'same-base') {
+    expect(next).toMatchObject({ state: 'wait', command: null });
+    expect(projected.next).toBe('Observe existing exact-candidate CI; do not dispatch a duplicate; retain task-impl, review and acceptance');
+  } else if (observation === 'old-base') {
+    expect(next).toMatchObject({ state: 'stale-merge-base', command: null });
+    expect(projected.next).toBe('shipper: run guarded deliver (refreshes base CI)');
+  } else {
+    expect(next.state).toBe('needs-ci');
+    expect(next.command).toContain('ci-dispatch');
+    expect(projected.next).toContain('CI operator:');
+  }
+  if (mode === 'parallel' && observation === 'old-base') {
+    c.status.decisions[0].decision = null;
+    expect(c.project().next).toContain('review');
+    expect(c.project().ci?.status).toBe('pending');
+  }
+});
+
+it('does not let an old pending run mask a failure observed on the current base', () => {
+  const c = candidate();
+  deliveryRoute(c);
+  c.config.workflow!.parallelReview = true;
+  c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
+  f.ciSpy.mockImplementation((_config, request) => request.allowPreviousBase
+    ? { ...nativeCiEvidence(), status: 'pending', base_sha: previousSha }
+    : { ...nativeCiEvidence(), status: 'failure', base_sha: 'd'.repeat(40) });
+  expect(c.project().ci?.status).toBe('failure');
+  expect(c.project().next).toContain('CI operator:');
   c.status.decisions[0].decision = null;
-  expect(c.project().next).toContain('Observe exact-candidate CI');
-  expect(c.project().next).toContain('review');
+  f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
+  expect(c.project().next).toContain('inspect CI and correct the candidate');
+  f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
+  const projected = c.project();
+  expect(projected.ci?.reason).toBe('merge_result_base_stale');
+  expect(projected.next).toContain('Guarded deliver obtains current-base CI');
+  expect(projected.next).toContain('review');
 });

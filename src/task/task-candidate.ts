@@ -62,9 +62,10 @@ function observeCandidate(config: ReadinessConfig, status: Status) {
 type CandidateEvidence = ReturnType<typeof observeCandidate>;
 
 function currentBaseObservation(config: ReadinessConfig, status: Status, candidate: ReturnType<typeof readCandidate>, current: boolean | undefined, ci: ReturnType<typeof ciSnapshot> | null, decisions: Status['decisions']) {
-  if (!candidate || !current || status.nativeState !== 'open' || status.publication.some(row => row.status === 'pending') || !config.workflow?.parallelReview || config.delivery.freshness !== 'merge-result' || ci?.status !== 'pending' || !decisions.some(row => row.purpose === 'review' && row.decision?.verdict === 'passed') || missingDecisions(config, decisions).length) return ci;
+  if (!candidate || !current || status.nativeState !== 'open' || status.publication.some(row => row.status === 'pending') || config.delivery.freshness !== 'merge-result' || ci?.status !== 'pending' || !decisions.some(row => row.purpose === 'review' && row.decision?.verdict === 'passed') || missingDecisions(config, decisions).length) return ci;
   const strict = ciSnapshot(config, { sha: candidate.head.sha, pr: String(candidate.number) });
-  return strict.reason === 'merge_result_base_stale' ? strict : ci;
+  if (!strict.base_sha || !ci.base_sha || strict.base_sha === ci.base_sha) return ci;
+  return strict;
 }
 
 function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
@@ -122,9 +123,8 @@ function projectParallelReview(config: ReadinessConfig, evidence: CandidateEvide
     projected.trigger = 'Corrected candidate and new independent review';
     return true;
   }
-  if (!config.workflow.parallelReview) return false;
+  if (!config.workflow.parallelReview || !missingDecisions(config, decisions).length) return false;
   if (ci?.status === 'success') return false;
-  if (staleBaseHandled(config, ci, decisions)) return false;
   const action = review.decision?.verdict === 'passed' ? '' : `; ${candidateDecisionNext(config, review, projected)}`;
   projected.phase = '⏳ pending — CI and independent review';
   projected.reason = 'Delivery requires current-head approval and current-base green CI.';
@@ -143,8 +143,10 @@ function projectCandidateCi(config: ReadinessConfig, evidence: CandidateEvidence
   if (staleBaseHandled(config, ci, evidence.decisions)) {
     const route = deliveryOwner(config, factory);
     projected.next = typeof route === 'string' ? `${route}: run guarded deliver (refreshes base CI)` : route.diagnostic;
+  } else if (ci?.status === 'pending' && config.delivery.freshness === 'merge-result') {
+    projected.next = 'Observe existing exact-candidate CI; do not dispatch a duplicate; retain task-impl, review and acceptance';
   } else {
-    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: obtain green merge-result CI for this head; retain task-impl, review and acceptance';
+    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: follow ci-status to dispatch current merge-result CI if suggested; retain task-impl, review and acceptance';
   }
 }
 
