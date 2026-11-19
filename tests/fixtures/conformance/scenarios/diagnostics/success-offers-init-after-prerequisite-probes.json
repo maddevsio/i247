@@ -1,5 +1,5 @@
 {
-  "verb": "start",
+  "verb": "diagnostics",
   "kind": "success",
   "name": "offers init after prerequisite probes",
   "args": [

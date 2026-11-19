@@ -62,14 +62,14 @@ it('renders text and JSON, discovers root config and ignores the installed runti
   const output: string[] = [];
   try {
     process.chdir(fixture.root);
-    runStart(cliInput(['start'], text => output.push(text), true));
+    runStart(cliInput(['diagnostics'], text => output.push(text), true));
     expect(output.join('')).toContain('step: standalone-launch');
     output.length = 0;
-    runStart(cliInput(['start', '--config', '/absent', '--format', 'json'], text => output.push(text), true));
+    runStart(cliInput(['diagnostics', '--config', '/absent', '--format', 'json'], text => output.push(text), true));
     expect(JSON.parse(output.join('')).step).toBe('config');
-    expect(cliInput(['start', '--default-config', '/runtime/i247.yaml'], () => {}).values.config).toBe(fixture.path);
+    expect(cliInput(['diagnostics', '--default-config', '/runtime/i247.yaml'], () => {}).values.config).toBe(fixture.path);
     files.unlinkSync(fixture.path);
-    const missing = cliInput(['start', '--default-config', '/runtime/i247.yaml'], text => output.push(text));
+    const missing = cliInput(['diagnostics', '--default-config', '/runtime/i247.yaml'], text => output.push(text));
     expect(missing.values.config).toBeUndefined();
     runStart(missing);
     expect(output.join('')).toContain('step: config');
@@ -84,11 +84,11 @@ it('exposes the canonical entrypoint host request and exact profile in text and 
     } } };
     files.writeFileSync(fixture.path, YAML.stringify(config));
     const output: string[] = [];
-    runStart(cliInput(['start', '--config', fixture.path], text => output.push(text), true));
+    runStart(cliInput(['diagnostics', '--config', fixture.path], text => output.push(text), true));
     expect(output.join('')).toContain('host-action:');
     expect(output.join('')).toContain('"model":"configured"');
     output.length = 0;
-    runStart(cliInput(['start', '--config', fixture.path, '--format', 'json'], text => output.push(text), true));
+    runStart(cliInput(['diagnostics', '--config', fixture.path, '--format', 'json'], text => output.push(text), true));
     expect(JSON.parse(output.join(''))).toMatchObject({ step: 'standalone-launch', hostAction: {
       tool: 't3_thread_launch', role: 'dispatcher', profile: config.profiles.worker,
     } });

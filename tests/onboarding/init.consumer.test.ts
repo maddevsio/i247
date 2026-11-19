@@ -31,8 +31,8 @@ it('initializes an unrelated checkout with its own README and gets a local first
     }
     let action = '';
     await runCli(['briefing', '--default-config', '/unused/launcher-fallback.yaml', '--role', 'supervisor', '--section', 'nextCommand'], text => { action += text; });
-    expect(JSON.parse(action)).toBe("'i247' --project 'notetaker' start");
-    expect(cliInput(['--project', 'notetaker', 'start'], () => {}, true).command).toBe('start');
+    expect(JSON.parse(action)).toBe("'i247' --project 'notetaker' diagnostics");
+    expect(cliInput(['--project', 'notetaker', 'diagnostics'], () => {}, true).command).toBe('diagnostics');
     console.info('consumer proof: own README preserved; init writes one root config; offline check valid; three role briefings return first action');
   } finally { process.chdir(cwd); directory.remove(); }
 });

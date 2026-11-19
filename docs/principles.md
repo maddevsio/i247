@@ -22,7 +22,7 @@ the supervisor never fabricates their evidence. GitHub issues and explicit manua
 reconciliation define approved work.
 
 Configured profiles, roles and permissions are in the commented
-[configuration example](../examples/factory.yaml).
+[configuration example](../i247.bootstrap.yaml).
 The [coordinator profile](adr/active/coordinator-profile.md) and
 [supervisor decision](adr/active/supervisor-role.md) record accepted intent. Follow the
 [coordinator entry](coordinator-entry.md) or [worker protocol](worker-protocol.md)
@@ -69,7 +69,7 @@ explicitly requests readiness recomputation.
 Ship a working example and the means to adapt it. Projects must be able to
 recombine and redefine topology, roles, transitions between roles, per-role
 context and sensors. Treat this as the direction for configuration, not a claim
-that every mechanism already exists; the [example](../examples/factory.yaml)
+that every mechanism already exists; the [example](../i247.bootstrap.yaml)
 and schema describe today's supported fields.
 
 Example: `i247 config reference` shows the current configuration surface when
@@ -109,7 +109,7 @@ Do not copy rule text into documents, schedules or prompt templates.
 Both role fields are optional language tags. The briefing reports all three
 resolved languages without translating the rule catalog. In i247 the supervisor
 replies to the owner in Russian, agents communicate in English, and artifacts
-remain in English. See the [configuration](../i247.yaml).
+remain in English. See the [tracked configuration](https://github.com/maddevsio/i247/blob/main/i247.yaml).
 
 Role `alias` is a short word, defaulting to the role ID. Assignment names use
 `<role alias>-<issue>[-cN][-k]` everywhere: ownership, thread titles, handover and

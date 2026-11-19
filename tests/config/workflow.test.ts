@@ -11,7 +11,7 @@ function current() {
   return parseConfig(parse(readFileSync('i247.yaml', 'utf8')), process.cwd());
 }
 
-it.each(['i247.yaml', 'examples/factory.yaml'])('validates the current process in %s and resolves existing policy', file => {
+it.each(['i247.yaml', 'i247.bootstrap.yaml'])('validates the current process in %s and resolves existing policy', file => {
   const config = parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
   const project = [config][0];
   const model = readWorkflow(config, project)!;

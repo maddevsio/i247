@@ -74,7 +74,7 @@ function documents(directory: string): string[] {
 }
 
 it('keeps canonical rule text out of other documents, scripts and prompt templates', () => {
-  const files = ['README.md', 'AGENTS.md', ...['docs', 'examples', 'scripts', '.github', 'src'].flatMap(documents)
+  const files = ['README.md', 'AGENTS.md', 'i247.bootstrap.yaml', ...['docs', 'scripts', '.github', 'src'].flatMap(documents)
     .filter(path => path !== 'src/bootstrap/communication-rules.json')];
   for (const path of files) {
     const content = readFileSync(path, 'utf8').replace(/\s+/g, ' ');

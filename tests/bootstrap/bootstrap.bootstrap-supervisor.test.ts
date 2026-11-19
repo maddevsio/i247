@@ -11,7 +11,7 @@ import { configuration } from '../fixtures/config-fixture.js';
 
 it('routes coordinator blocking questions to the configured supervisor in JSON and text', () => {
   const config = configuration();
-  config.workflow = readTrackedConfig('examples/factory.yaml').workflow;
+  config.workflow = readTrackedConfig('i247.bootstrap.yaml').workflow;
   config.supervisor = { threadId: ' supervisor-role-thread ' };
   config.deliveryAuthority!.threadId = 'different-product-owner';
   renameRoles(config, { coordinator: 'dispatcher' });
@@ -97,6 +97,14 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
   expect(JSON.parse(startupContext(config, 'supervisor', 'example')).supervision).toMatchObject({
     maxActiveImplementers: 4, featureFreeze: expect.stringContaining('unknown'),
   });
+});
+
+it('reports an unknown implementer limit when the project has no configured ceiling', () => {
+  const config = configuration();
+  delete config.tasks.maxActive;
+  const context = JSON.parse(startupContext(config, 'supervisor', 'example'));
+  expect(context.supervision.maxActiveImplementers).toContain('unknown');
+  expect(renderBriefing(JSON.stringify(context))).toContain('unknown — ask owner');
 });
 
 it('renders owner policy values from config independently for each project', () => {

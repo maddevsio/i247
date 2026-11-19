@@ -8,7 +8,7 @@ Read [README](README.md), [principles](docs/principles.md) and
 [architecture](docs/architecture.md). Role routes are in the
 [coordinator guide](docs/coordinator-entry.md) and [worker protocol](docs/worker-protocol.md).
 Use `i247 <verb> --help` / `--schema` and `i247 config reference` for syntax.
-Owning sources: [example](examples/factory.yaml), [schema](src/config/config.ts),
+Owning sources: [example](i247.bootstrap.yaml), [schema](src/config/config.ts),
 [CI workflow](.github/workflows/check.yml), [quality rules](docs/code-quality.md).
 
 Work on feature branches and open PRs; never push ordinary changes to main.

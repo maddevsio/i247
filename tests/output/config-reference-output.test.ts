@@ -27,7 +27,7 @@ it('renders compact text and Markdown without configuration, store reads, or raw
   expect(text).toContain('ci.runners\tinteger\t1\tyes\tAvailable CI runner count.');
   expect(md).toContain('| Key | Type | Default | Operational | Description |');
   expect(md).toContain('string \\| object');
-  expect(md).toContain('[Example: examples/factory.yaml](https://github.com/maddevsio/i247/blob/main/examples/factory.yaml)');
+  expect(md).toContain('[Example: i247.bootstrap.yaml](https://github.com/maddevsio/i247/blob/main/i247.bootstrap.yaml)');
   for (const output of [text, md]) expect(output).not.toMatch(/\$schema|additionalProperties|"properties"/);
   expect(load).not.toHaveBeenCalled();
   expect(read).not.toHaveBeenCalled();

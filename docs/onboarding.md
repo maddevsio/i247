@@ -96,7 +96,7 @@ and existing project context deliberately when your process needs them.
 Use `/srv/projects/notetaker/i247.yaml` as CONFIG throughout the examples below.
 Root is relative to that file. Select provider models available in your account;
 init does not establish T3 identities or delivery authority. The commented
-[example](../examples/factory.yaml) and [schema](../src/config/config.ts) explain
+[example](../i247.bootstrap.yaml) and [schema](../src/config/config.ts) explain
 optional fields. For runtime smoke selectors, choose real existing readable issue
 and PR records; finish repository prerequisites before installing the runtime.
 
@@ -138,7 +138,7 @@ acceptor independent from the author and coordinator. Store approved operating
 instructions in `operatingRules`, with source and expiry, rather than private chat
 memory. Factory and project `policy` overrides follow the
 [configuration precedence](configuration.md).
-For multiple targets use [two-target.yaml](../examples/two-target.yaml).
+For multiple targets, initialize a separate configuration in each target root.
 
 ## 4. Install the CLI
 
@@ -183,7 +183,7 @@ or launch agents. T3 owns conversations, execution and schedules.
 Open the coordinator dialog in that project. Record its actual T3 thread ID as
 the coordinator session, never `operator` or a guessed alias. The owner must
 explicitly authorize task scope and delivery authority. Optional
-`deliveryAuthority` config is described in [factory.yaml](../examples/factory.yaml);
+`deliveryAuthority` config is described in [factory.yaml](../i247.bootstrap.yaml);
 do not copy another project's supervisor thread or authority.
 
 ## Adopt existing issues after bootstrap

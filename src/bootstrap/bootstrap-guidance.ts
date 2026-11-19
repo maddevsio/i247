@@ -96,7 +96,7 @@ export function workflowGuidance(context: StartupInputs) {
 }
 
 function startupNextCommand({ config, roleId, role, trusted }: StartupInputs) {
-  if (roleId === config.topology.entrypoint) return `${trusted} start`;
+  if (roleId === config.topology.entrypoint) return `${trusted} diagnostics`;
   if (role.permissions.includes('supervision.read') || role.permissions.includes('task.assign')) {
     return `${trusted} handover read --role ${roleId} --session <actual-T3-thread-id>`;
   }
@@ -131,7 +131,7 @@ function configuredScheduleControl({ project, roleId }: StartupInputs, control: 
 function executionInstructions({ config, roleId, selector }: StartupInputs) {
   const placement = config.topology.actors[roleId];
   const entry = roleId === config.topology.entrypoint
-    ? `You are the preferred cold-start entrypoint. Run i247 start ${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';
+    ? `You are the preferred cold-start entrypoint. Run i247 diagnostics ${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';
   return { entry,
     threadTitles: `${entry}This role has ${placement.placement} placement${placement.parent ? ` owned by configured parent role ${placement.parent}` : ''}. Read i247 task-status --issue N --next-alias <role>; launch delegate_task with title/clientRequestId=alias (reuse it unchanged on retry); task-assign with the actual returned child session. Standalone sessions use t3_thread_launch; delegate specialists from their configured parent only when work is assigned. Keep actual task/thread/parent receipts; a worker role ID is not a global session binding. If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement and coordinating responsibility grant no permissions, task ownership or independent decision authority.`,
   };

@@ -98,7 +98,7 @@ it('handles missing stores, no store and unsafe paths', () => {
 
 it('validates the illustrative example and discovers configured throttle keys', async () => {
   const { readTrackedConfig } = await import('../../src/config/tracked-config.js');
-  const config = readTrackedConfig('examples/factory.yaml');
+  const config = readTrackedConfig('i247.bootstrap.yaml');
   const values = policy.operationalValues(config, 'example');
   expect(values['capacity.throttle.providers.codex.spendCredits']).toBe(false);
   expect(Object.keys(values)).toContain('capacity.throttle.github.core.thresholds');

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadConfig } from '../config/config-file.js';
+import { inspectConfig } from './config-inspection.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { cliCommand } from '../runtime/cli-command.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
@@ -20,11 +20,11 @@ export function inspectStartup(path?: string, selected?: string): StartupStep {
   const prerequisite = startupPrerequisite();
   if (prerequisite) return prerequisite;
   if (!path || !existsSync(path)) return step('config', 'No target i247.yaml exists. init detects repository facts and asks before writing.', `i247 init${selected ? ` --project ${quote(selected)}` : ''}`);
-  let config;
-  try { config = loadConfig(path); }
-  catch (error) { return step('config-check', `Configuration is invalid: ${String(error)}`, `i247 config check --config ${quote(path)}`); }
+  const inspection = inspectConfig(path);
+  if (!inspection.config) return step('config-check', inspection.problem!, inspection.next!);
+  const config = inspection.config;
   const id = selected ?? config.id;
-  if (id !== config.id) return step('project', `Select one configured project: ${config.id}`, `i247 start --config ${quote(path)} --project ${quote(config.id)}`);
+  if (id !== config.id) return step('project', `Select one configured project: ${config.id}`, `i247 diagnostics --config ${quote(path)} --project ${quote(config.id)}`);
   const project = config;
   const selector = `--config ${quote(path)} --project ${quote(id)}`;
   if (!project.githubReadiness) return step('readiness', 'No repository CI/publication contract is configured; reconcile githubReadiness in i247.yaml.', `i247 config reference`);

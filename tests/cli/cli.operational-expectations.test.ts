@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { operationalRows } from '../fixtures/conformance/operational.js';
 
 const reference = [
-  'Example: examples/factory.yaml',
+  'Example: i247.bootstrap.yaml',
   'Key\tType\tDefault\tOperational\tDescription',
   'ci.runners\tinteger\t1\tyes\tRunner count',
   'context\tobject\t{}\tno\tContext',

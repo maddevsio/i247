@@ -28,7 +28,7 @@ function repositoryFacts(root: string) {
 export function renderInitialConfig(root: string, projectId?: string) {
   const facts = repositoryFacts(root);
   const id = projectId ?? facts.nameWithOwner.split('/')[1].toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^[^a-z]+/, 'project-');
-  const doc = parseDocument(readFileSync(new URL('../../examples/factory.yaml', import.meta.url), 'utf8'));
+  const doc = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
   for (const key of ['harnessSmoke', 't3', 'capacitySource']) doc.delete(key);
   const standard = doc.toJS();
   const planning = standard.workflow?.entry?.roles;
@@ -65,5 +65,5 @@ export async function runInit({ values, output }: CliContext) {
     finally { reader.close(); }
   }
   writeFileSync(path, generated.text, { flag: 'wx' });
-  output({ path, project: generated.id }, () => `Created ${path}\nnext: i247 start --project ${generated.id}\n`);
+  output({ path, project: generated.id }, () => `Created ${path}\nnext: i247 hello --project ${generated.id}\n`);
 }

@@ -13,7 +13,7 @@ function fixture(source: string) {
   writeFileSync(join(root, 'docs/ignored.txt'), 'ignored');
   writeFileSync(join(root, 'examples/ignored.txt'), 'ignored');
   writeFileSync(join(root, 'Makefile'), 'check docs-refresh:\n');
-  copyFileSync('examples/factory.yaml', join(root, 'examples/factory.yaml'));
+  copyFileSync('i247.bootstrap.yaml', join(root, 'i247.bootstrap.yaml'));
   return root;
 }
 
@@ -48,6 +48,6 @@ it('locates malformed baseline YAML before checking fragments and invalid standa
   const root = fixture('');
   writeFileSync(join(root, 'examples/bad.yml'), 'unknown: true');
   expect(checkDocs(root, false).some(error => error.startsWith('examples/bad.yml:1:'))).toBe(true);
-  writeFileSync(join(root, 'examples/factory.yaml'), '[invalid');
-  expect(() => checkDocs(root, false)).toThrow('examples/factory.yaml:1: Invalid config example');
+  writeFileSync(join(root, 'i247.bootstrap.yaml'), '[invalid');
+  expect(() => checkDocs(root, false)).toThrow('i247.bootstrap.yaml:1: Invalid config example');
 });
