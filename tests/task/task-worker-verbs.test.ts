@@ -1,18 +1,61 @@
 import { run, verbState, data, configured, assign, review, decide } from '../fixtures/task-verb-fixture.js';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
 import { prStatus, readinessMarkdown } from '../../src/pr/pr-status.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { readWorkflow } from '../../src/config/workflow.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
+import { taskCandidate } from '../../src/task/task-candidate.js';
+import * as carryover from '../../src/config/decision-carryover.js';
+import { requireEarlierDecisions } from '../../src/publication/decisions.js';
 
-it('publishes during pending CI and requires current green CI for independent review', () => {
-  const settings = configured(false);
-  const project = verbState.f.config;
+function workflowFixture() {
+  const settings = configured(false), project = verbState.f.config;
   project.workflow = readTrackedConfig('i247.yaml').workflow;
   project.workflow!.stages.implementation.criteria = ['SCOPE'];
   project.workflow!.stages.ci.criteria = ['CI'];
   settings.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
+  return { settings, project };
+}
+
+function candidateStatus({ settings, project }: ReturnType<typeof workflowFixture>) {
+  const config = readinessForIssue({ ...settings, workflow: readWorkflow(project, project) }, 8);
+  return taskCandidate(config, projectTaskStatus(config, 8), project);
+}
+
+it('requires a published current-cycle result before parallel review', () => {
+  const { settings, project } = workflowFixture();
+  run('task-impl', { pr: 17, summary: 'Locally checked' });
+  const config = readinessForIssue({ ...settings, workflow: readWorkflow(project, project) }, 8);
+  const state = verbState.f.state();
+  const check = () => requireEarlierDecisions(config, state, 'review', data.candidateSha);
+  expect(check).not.toThrow();
+  const receipt = state.requests.find(row => row.id === state.progress!.operationId)!;
+  receipt.publication!.status = 'pending';
+  expect(check).toThrow('Current task-impl required');
+  receipt.publication!.status = 'published';
+  receipt.publication!.error = 'publication failed';
+  expect(check).toThrow('Current task-impl required');
+  receipt.publication!.error = null;
+  receipt.publication!.sha = data.previousSha;
+  expect(check).toThrow('Current task-impl required');
+  receipt.publication!.sha = data.candidateSha;
+  receipt.publication!.workCycle++;
+  expect(check).toThrow('Current task-impl required');
+  receipt.publication!.workCycle--;
+  state.progress!.sha = data.previousSha;
+  expect(check).toThrow('Current task-impl required');
+  state.progress!.sha = data.candidateSha;
+  state.progress!.requirementsHash = 'b'.repeat(64);
+  expect(check).toThrow('Current task-impl required');
+  state.progress = null;
+  expect(check).toThrow('Current task-impl required');
+});
+
+it('publishes during pending CI and requires current green CI for independent review', () => {
+  const { settings, project } = workflowFixture();
+  delete project.workflow!.parallelReview;
   const check = verbState.f.checks[0];
   check.status = 'in_progress';
   run('task-impl', { pr: 17, summary: 'Local gate passed' });
@@ -31,6 +74,88 @@ it('publishes during pending CI and requires current green CI for independent re
   verbState.f.pull.head.sha = data.previousSha;
   expect(() => review()).toThrow('head changed since the original request');
   expect(readinessMarkdown(prStatus(readiness, observePr(readiness, 17)))).toContain('- [ ] Independent review passed');
+});
+
+it('switches review admission by config while preserving in-flight decisions and exact-head evidence', () => {
+  const { settings, project } = workflowFixture();
+  delete project.workflow!.parallelReview;
+  verbState.f.checks[0].status = 'in_progress';
+  run('task-impl', { pr: 17, summary: 'Local quick passed' });
+  expect(() => assign()).toThrow('green CI');
+  project.workflow!.parallelReview = true;
+  assign();
+  const candidate = () => candidateStatus({ settings, project });
+  expect(candidate().next).toContain('review');
+  review('changes');
+  const old = structuredClone(verbState.f.state().decisions);
+  const oldResult = structuredClone(verbState.f.state().requests.find(row => row.id === verbState.f.state().progress?.operationId));
+  expect(candidate().next).toContain('correct the candidate');
+  project.workflow!.parallelReview = false;
+  expect(verbState.f.state().decisions).toEqual(old);
+  expect(candidate().next).toContain('correct the candidate');
+  expect(() => review()).toThrow('green CI');
+  verbState.f.pull.head.sha = data.previousSha;
+  expect(candidate().next).toContain('publish task-impl');
+  expect(verbState.f.state().decisions).toEqual(old);
+  project.workflow!.parallelReview = true;
+  run('task-impl', { pr: 17, summary: 'Corrected and locally checked' });
+  expect(verbState.f.state().decisions).toEqual(old);
+  expect(candidate().decisions.find(row => row.purpose === 'review')?.decision).toBeNull();
+  expect(verbState.f.state().requests).toContainEqual(oldResult);
+  review();
+  expect(verbState.f.state().decisions.at(-1)).toMatchObject({ sha: data.previousSha, verdict: 'passed' });
+  expect(verbState.f.state().decisions.slice(0, old.length)).toEqual(old);
+});
+
+it('retains a pending-CI approval on switchback without granting delivery', () => {
+  const { settings, project } = workflowFixture();
+  verbState.f.checks[0].status = 'in_progress';
+  run('task-impl', { pr: 17, summary: 'Local quick passed' });
+  assign(); review();
+  const recorded = structuredClone(verbState.f.state().decisions);
+  const status = () => candidateStatus({ settings, project });
+  expect(status().next).toBe('Observe exact-candidate CI');
+  verbState.f.checks[0].status = 'completed';
+  verbState.f.checks[0].conclusion = 'failure';
+  expect(status().phase).not.toContain('ready');
+  expect(status().next).toContain('inspect CI and correct the candidate');
+  verbState.f.checks[0].status = 'in_progress';
+  project.workflow!.parallelReview = false;
+  expect(verbState.f.state().decisions).toEqual(recorded);
+  const candidate = status();
+  expect(candidate.phase).not.toContain('ready');
+  expect(candidate.ci?.status).toBe('pending');
+  expect(candidate.decisions.find(row => row.purpose === 'review')?.decision?.verdict).toBe('passed');
+  settings.decisions!.review.carryOverOnBaseMerge = false;
+  const proof = vi.spyOn(carryover, 'decisionCarryover').mockReturnValue({ carry: true, reason: 'proven' });
+  verbState.f.pull.head.sha = data.previousSha;
+  run('task-impl', { pr: 17, summary: 'New head locally checked' });
+  expect(status().decisions.find(row => row.purpose === 'review')?.decision).toBeNull();
+  expect(verbState.f.state().decisions).toEqual(recorded);
+  proof.mockRestore();
+});
+
+it.each([false, true])('blocks delivery on missing approval, changes and non-green CI in parallel mode %s', parallel => {
+  const { settings, project } = workflowFixture();
+  project.workflow!.parallelReview = parallel;
+  project.roles.coordinator.permissions = [...new Set([...project.roles.coordinator.permissions, 'delivery.execute' as const])];
+  delete settings.decisions!.acceptance;
+  settings.taskDefaults!.outcomes.find(row => row.id === 'ACCEPTANCE')!.requiredForDelivery = false;
+  verbState.f.pull.draft = false;
+  run('task-impl', { pr: 17, summary: 'Locally checked' });
+  const deliver = () => run('deliver', { pr: 17 }, data.actors.coordinator);
+  expect(deliver).toThrow('Delivery blocked');
+  assign(); review('changes');
+  expect(deliver).toThrow('Delivery blocked');
+  review();
+  verbState.f.checks[0].status = 'in_progress';
+  expect(deliver).toThrow('Delivery blocked');
+  verbState.f.checks[0].status = 'completed';
+  verbState.f.checks[0].conclusion = 'failure';
+  expect(deliver).toThrow('Delivery blocked');
+  expect(verbState.f.pull.merged).toBe(false);
+  verbState.f.checks[0].conclusion = 'success';
+  expect(deliver()).toMatchObject({ merged: true, closed: true });
 });
 
 it('records bounded per-AC implementation evidence and keeps gate outcomes separate', () => {

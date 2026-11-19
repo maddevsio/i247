@@ -19,6 +19,7 @@ export function workflowSequence({ config, project }: StartupInputs): string {
 export function resultPublication({ config, project }: StartupInputs): string {
   const model = readWorkflow(config, project);
   if (model) {
+    if (model.parallelReview) return 'After the local gate and push, publish task-impl for the current PR head. Check exact-SHA CI and dispatch once if suggested. Independent review may proceed while CI runs; delivery requires both current-head approval and green current-base CI.';
     const stages = workflowStages(model);
     const decision = stages.findIndex(stage => 'decision' in stage.owner);
     const ci = stages.findIndex(stage => stage.criteria.some(row => row.source === 'ci'));

@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+const fs = require('node:fs');
+const p = process.argv.find(arg => arg.startsWith('repos/')), sha = 'a'.repeat(40), base = 'b'.repeat(40), merge = 'c'.repeat(40), now = '2026-11-13T06:43:34.785Z';
+const mode = fs.readFileSync(process.env.I247_SWITCH_DIRECTORY + '/ci-mode', 'utf8');
+const title = `PR #17 · merge ${merge} · head ${sha} · base ${base} · Checks`;
+const run = {id:42,head_sha:sha,head_branch:'feature',path:'.github/workflows/check.yml',event:'workflow_dispatch',run_attempt:1,status:mode === 'pending' ? 'in_progress' : 'completed',conclusion:mode === 'pending' ? null : mode === 'failed' ? 'failure' : 'success',display_title:title,created_at:now,updated_at:now,html_url:'https://github.com/run/42'};
+const job = {id:7,run_id:42,run_attempt:1,head_sha:sha,name:'check',status:'completed',conclusion:mode === 'failed' ? 'failure' : 'success',started_at:now,completed_at:now,html_url:'https://github.com/job/7',runner_name:'fixture',labels:[],steps:[{name:`Verify candidate identity · ${title}`,status:'completed',conclusion:'success'}]};
+let value;
+if (process.argv.includes('graphql')) value = {data:{repository:{defaultBranchRef:{name:'main',target:{oid:base},compare:{behindBy:0}},pullRequest:null}}};
+else if (p.includes('/pulls/17')) value = {head:{sha},base:{ref:'main',sha:base},merge_commit_sha:merge,state:'open',mergeable:true};
+else if (p.includes('/branches/main')) value = {commit:{sha:base}};
+else if (p.includes('/commits/')) value = {sha:merge,parents:[{sha:mode === 'stale' ? 'd'.repeat(40) : base},{sha}]};
+else if (p.includes('/git/matching-refs/')) value = [];
+else if (p.includes('/actions/workflows/')) value = {total_count:1,workflow_runs:[run]};
+else if (p.includes('/attempts/')) value = {total_count:mode === 'pending' ? 0 : 1,jobs:mode === 'pending' ? [] : [job]};
+else if (p.endsWith('/actions/runs/42')) value = run;
+else if (p.includes('/compare/')) value = {behind_by:0};
+else {process.stderr.write('Unexpected fake gh endpoint: '+p+'\n');process.exit(1)}
+process.stdout.write(JSON.stringify(value));

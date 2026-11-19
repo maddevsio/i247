@@ -9,6 +9,7 @@ import { installCli } from '../../src/runtime/install-cli.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { packageLauncherScenario } from '../fixtures/launcher/source-checkout.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 
 function consumer(root: string, id: string) {
   const config = configuration();
@@ -68,9 +69,31 @@ it.each(['runtime', 'user'])('selects the external project through the %s launch
     expect(explicit.stdout).toContain(join(root, 'i247.yaml'));
     const action = await selectedAction(external.path, join(root, 'i247.yaml'));
     expect(action).toBe(`'i247' --project 'consumer' --config '${join(root, 'i247.yaml')}' task-status --issue 8`);
+    switchReviewGuidance(root, run);
     expect(existsSync(calls)).toBe(false);
   } finally { external.remove(); release.remove(); }
 }, 60000);
+
+function switchReviewGuidance(root: string, run: (args: string[], cwd: string) => ReturnType<typeof spawnSync>) {
+  const config = readTrackedConfig('i247.yaml');
+  config.root = root;
+  config.context = { entry: 'README.md' };
+  for (const role of Object.values(config.roles)) delete role.context;
+  const guidance = () => {
+    const result = run(['briefing', '--role', 'implementer', '--issue', '8', '--section', 'validation'], root);
+    expect(result.status, String(result.stderr)).toBe(0);
+    return String(result.stdout);
+  };
+  delete config.workflow!.parallelReview;
+  writeFileSync(join(root, 'i247.yaml'), stringify(config));
+  expect(guidance()).toContain('Independent review requires the current result and green CI');
+  config.workflow!.parallelReview = true;
+  writeFileSync(join(root, 'i247.yaml'), stringify(config));
+  expect(guidance()).toContain('Independent review may proceed while CI runs');
+  config.workflow!.parallelReview = false;
+  writeFileSync(join(root, 'i247.yaml'), stringify(config));
+  expect(guidance()).toContain('Independent review requires the current result and green CI');
+}
 
 async function selectedAction(cwd: string, config: string) {
   const previous = process.cwd();

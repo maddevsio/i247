@@ -10,6 +10,7 @@ export function readWorkflow(_config: FactoryConfig, project: Project) {
   const outcomes = project.githubReadiness?.taskDefaults?.outcomes ?? [];
   return {
     initial: project.workflow.initial,
+    ...(project.workflow.parallelReview ? { parallelReview: true } : {}),
     stages: Object.fromEntries(Object.entries(project.workflow.stages).map(([id, stage]) => {
       const decision = 'decision' in stage.owner ? project.githubReadiness!.decisions![stage.owner.decision] : undefined;
       const roles = 'roles' in stage.owner ? stage.owner.roles : decision!.roles;

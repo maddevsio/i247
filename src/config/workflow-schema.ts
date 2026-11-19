@@ -12,6 +12,7 @@ export const workflowSchema = z.strictObject({
     startsWith: z.record(id, id).optional().describe('Optional task-type to starting stage guidance; omitted types use initial.'),
   }).optional().describe('Factory entry point before task assignment; descriptive, not an additional admission gate.'),
   initial: id.describe('Stage at which an assigned task starts.'),
+  parallelReview: z.boolean().optional().describe('Allow independent review of the published current result while CI runs; delivery still requires both.'),
   stages: z.record(id, z.strictObject({
     owner: z.union([
       z.strictObject({ roles: z.array(id).min(1).refine(roles => new Set(roles).size === roles.length, 'Stage owner roles must be unique').describe('Configured role IDs owning the stage.') }),

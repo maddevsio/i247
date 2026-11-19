@@ -1,5 +1,14 @@
 # Worker protocol
 
+When `workflow.parallelReview` is enabled, publish the current-head `task-impl`
+after the local check and let independent review proceed while exact-candidate CI
+runs. A changes verdict returns work to the same implementer without waiting for
+the old run. The corrected head needs its own result, independent review and CI.
+Omitting the setting keeps CI before review. Switching it off preserves existing
+evidence; delivery still requires current-head approval and green current-base CI.
+This project's tracked review policy disables base-merge carry-over, so even a
+clean base merge needs a fresh review of the new head in either mode.
+
 The supervisor and configured coordinator create tasks only through `i247 task-new`, which enforces
 the [task template](../.github/ISSUE_TEMPLATE/task.md). See [creation inputs](interfaces.md#creating-tasks).
 Write issues, PRs, review comments, commits and docs in the project's configured

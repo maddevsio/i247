@@ -88,6 +88,8 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
     projected.reason = 'Current base integration must be verified before delivery.';
     projected.next = `${submissionRoles(factory).replace(/^./, character => character.toUpperCase())}: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-impl`;
     projected.trigger = 'Current base integrated and exact-head evidence published';
+  } else if (projectParallelReview(config, evidence)) {
+    return;
   } else if (projectWorkflowHint(config, evidence)) {
     return;
   } else if (!config.workflow && decisionBeforeCi(config, evidence)) {
@@ -97,6 +99,30 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
   } else {
     projectCandidateDecisions(config, evidence);
   }
+}
+
+function projectParallelReview(config: ReadinessConfig, evidence: CandidateEvidence) {
+  if (!config.workflow) return false;
+  const { projected, decisions, ci, status } = evidence;
+  const review = decisions.find(d => d.purpose === 'review');
+  if (!review) return false;
+  const result = workflowStages(config.workflow).flatMap(stage => stage.criteria).filter(row => row.source === 'result');
+  if (result.some(row => !candidateCriterionPassed(config, evidence, row))) return false;
+  if (review.decision?.verdict === 'failed') {
+    projected.phase = '⏳ pending — review requested changes';
+    projected.reason = 'The current-head review requested changes.';
+    projected.next = `${status.owner}: correct the candidate and publish task-impl for the new head`;
+    projected.trigger = 'Corrected candidate and new independent review';
+    return true;
+  }
+  if (!config.workflow.parallelReview) return false;
+  if (ci?.status === 'success') return false;
+  const action = review.decision?.verdict === 'passed' ? '' : `; ${candidateDecisionNext(config, review, projected)}`;
+  projected.phase = '⏳ pending — CI and independent review';
+  projected.reason = 'Delivery requires current-head approval and current-base green CI.';
+  projected.next = `${ci?.status === 'failure' ? `${status.owner}: inspect CI and correct the candidate` : 'Observe exact-candidate CI'}${action}`;
+  projected.trigger = 'Current-head review and current-base CI pass';
+  return true;
 }
 
 function projectCandidateCi(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {

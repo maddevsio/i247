@@ -17,9 +17,12 @@ export function requireWorkflowEntry(config: ReadinessConfig, state: BodyState, 
   const stages = workflowStages(config.workflow!);
   const index = stages.findIndex(stage => 'decision' in stage.owner && stage.owner.decision === purpose);
   if (index < 0) throw new VerbRefusal(`Decision ${purpose} has no configured workflow stage`);
+  const parallel = purpose === 'review' && config.workflow!.parallelReview === true;
+  if (parallel && !publishedCurrentResult(state, sha)) throw new VerbRefusal(`Current task-impl required for ${sha}`);
   const incomplete = firstIncompleteWorkflowStage(stages.slice(0, index), (row, stage) => {
     if (row.source === 'result') return workflowResult(config, state, row.id, sha, base)?.verdict === 'passed';
     if (row.source !== 'ci') return decisionPassed(('decision' in stage.owner ? stage.owner.decision : purpose), row.id);
+    if (parallel) return true;
     const pr = state.requests.find(r => r.id === state.progress?.operationId)?.publication?.pr;
     return Boolean(pr && ciSnapshot(config, { sha, pr: String(pr), allowPreviousBase: true }).status === 'success');
   });
@@ -28,6 +31,13 @@ export function requireWorkflowEntry(config: ReadinessConfig, state: BodyState, 
   if (criterion.source === 'ci') throw new VerbRefusal(`Workflow entry requires green CI for ${sha}`);
   if (criterion.source === 'result') throw new VerbRefusal(`Workflow entry requires ${criterion.id} passed for ${sha}`);
   throw new VerbRefusal(`Earlier decision ${'decision' in stage.owner ? stage.owner.decision : purpose} must be published and passed for ${sha}`);
+}
+
+function publishedCurrentResult(state: BodyState, sha: string) {
+  const progress = state.progress;
+  if (!progress || progress.sha !== sha || progress.requirementsHash !== state.requirements.hash) return false;
+  return state.requests.some(row => row.id === progress.operationId && row.publication?.status === 'published'
+    && row.publication.error === null && row.publication.sha === sha && row.publication.workCycle === state.assignment?.workCycle);
 }
 
 /** Assignment retries obey the same configured initial ownership as new writes. */

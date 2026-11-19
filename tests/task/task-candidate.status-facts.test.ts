@@ -132,6 +132,9 @@ it('keeps missing and unsuccessful CI explicit and preserves publication and clo
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), status: 'pending' });
   expect(c.project().next).toContain('Obtain green CI');
   expect(c.project().summary).toContain('(exact-head CI required)');
+  deliveryRoute(c);
+  c.status.decisions = [];
+  expect(c.project().next).toContain('Obtain green CI');
   c.status.nativeState = 'closed';
   expect(c.project().phase).toBe(c.status.phase);
   c.status.nativeState = 'open';
