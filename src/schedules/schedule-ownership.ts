@@ -157,8 +157,7 @@ function owns(path: string, owner: Owner) {
   return ownerSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).token === owner.token;
 }
 
-function retireLoopReceipts(state: CoreState, owner: Owner) {
-  if (!owner.loop) return false;
+function retireOwnedReceipts(state: CoreState, owner: Owner) {
   const observedAt = new Date().toISOString();
   const running = [owner.installation, owner.backend, String(owner.pid), owner.instance, true, runnerPassSource];
   let changed = false;
@@ -166,7 +165,7 @@ function retireLoopReceipts(state: CoreState, owner: Owner) {
     const observed = [receipt.installationId, receipt.backend, receipt.schedulerId, receipt.processInstance, receipt.enabled, receipt.source];
     if (!isDeepStrictEqual(observed, running)) continue;
     Object.assign(receipt, { enabled: false, nextRunAt: null, availability: 'observed', observedAt,
-      source: 'Actual foreground i247 schedule loop shutdown' });
+      source: owner.loop ? 'Actual foreground i247 schedule loop shutdown' : 'Actual foreground i247 schedule pass release' });
     changed = true;
   }
   return changed;
@@ -181,7 +180,7 @@ function ownerLease(config: FactoryConfig, directory: string, path: string, owne
     if (!owns(path, owner)) return;
     if (registered) coreStore(config).update((state, save) => {
       if (!state) return refuse('registered guard inventory disappeared; retain owner receipt');
-      let changed = retireLoopReceipts(state, owner);
+      let changed = retireOwnedReceipts(state, owner);
       for (const [key, guard] of Object.entries(registered!)) {
         if (isDeepStrictEqual(state.guards[key], guard)) { delete state.guards[key]; changed = true; }
       }

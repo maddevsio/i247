@@ -1,3 +1,4 @@
+import { threadDigest } from './thread-digest.js';
 import type { DigestMessage } from '../schedules/schedule-driver.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { supervisionLead, type SupervisionContext } from './supervision-digest.js';
@@ -19,6 +20,10 @@ export function compactDigest(report: Report, detailedCapacity = false, language
     }
     if (sensor.id === 'host-load' && sensor.status === 'observed') {
       return sensor.actNow === true ? renderSense({ ...observations, sensors: [sensor] }).trim().replaceAll(' · ', '; ') : '';
+    }
+    if (sensor.id === 'thread-observation' && sensor.status === 'observed') {
+      const brief = threadDigest(sensor.data, language);
+      if (brief !== undefined) return brief;
     }
     return renderSense({ ...observations, sensors: [sensor] }, true).trim().replaceAll(' · ', '; ');
   }).filter(Boolean).join('\n\n');

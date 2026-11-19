@@ -63,7 +63,7 @@ function ownerMessage() {
   return message;
 }
 
-it('renders acquired quota and host facts under bold human headings while missing unique board/worker coverage stays unknown', () => {
+it('renders acquired quota and host facts under bold human headings while missing board coverage stays unknown and workers are disabled', () => {
   const text = humanDigest(ownerMessage(), 'ru', 'Europe/Moscow');
   for (const part of [
     '<b>Сводка · i247 · Europe/Moscow</b>\n\n<b>Квоты</b>',
@@ -73,9 +73,8 @@ it('renders acquired quota and host facts under bold human headings while missin
     'окно: осталось 74%',
     '\n\n<b>Хост</b>\nCPU: неизвестно · Нагрузка за 5 мин: 6,0 на 8 CPU',
     '\n\n<b>Задачи</b>\nГотовы к работе: неизвестно',
-    '\n\n<b>Воркеры</b>\nАктивные: нет полных данных',
   ]) expect(text).toContain(part);
-  expect(text).not.toMatch(/receipt|Триаж|Open PRs/);
+  expect(text).not.toMatch(/receipt|Триаж|Open PRs|Воркеры/);
 });
 
 it('sends one escaped Russian Telegram HTML body while retaining the compact T3 and explicit compact-channel contracts', async () => {
@@ -200,7 +199,7 @@ it('delivers quota host and task sections in one human message while preserving 
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF' }, http, 'ru').send(message);
     expect(http).toHaveBeenCalledTimes(1);
     const text = JSON.parse(http.mock.calls[0][1]!.body as string).text;
-    for (const heading of ['Квоты', 'Хост', 'Задачи', 'Воркеры']) expect(text).toContain(`<b>${heading}</b>`);
+    for (const heading of ['Квоты', 'Хост', 'Задачи']) expect(text).toContain(`<b>${heading}</b>`);
     expect(text).toContain('Нагрузка за 5 мин: 2,0 на 4 CPU');
     expect(text).toContain('Норма: нет полных данных');
     message.digest!.sensors[1].actNow = true;
@@ -224,8 +223,17 @@ it('omits internal team/triage narratives and never treats its empty worker list
     workers: [{ issue: 7, role: 'implementer', owner: 'worker<&>', threadId: 'thread-7', state: 'unknown' }],
     opportunity: { condition: 'uncertain-opportunity', issues: [7], signature: 'a'.repeat(64) },
     advice: [{ condition: 'uncertain-opportunity', kind: 'check-applicability', role: 'planner', issues: [7], message: 'NARRATIVE MUST NOT APPEAR' }] };
+  message.activeWorkers = null;
   const text = humanDigest(message, 'en', 'UTC');
   expect(text).not.toMatch(/Team:|worker&lt;|planner|NARRATIVE/);
   expect(text).toContain('<b>Workers</b>\nActive: incomplete data');
   expect(text).not.toContain('Active: 0');
+});
+
+it.each([
+  ['en', 0, '<b>Workers</b>\nActive: 0'],
+  ['ru', 0, '<b>Воркеры</b>\nАктивные: 0'],
+  ['ru', null, '<b>Воркеры</b>\nАктивные: нет полных данных'],
+] as const)('renders configured worker coverage in %s with count %s', (language, activeWorkers, section) => {
+  expect(humanDigest({ ...digestFixture(), activeWorkers }, language, 'UTC')).toContain(section);
 });

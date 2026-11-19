@@ -1,14 +1,8 @@
+import { eligibleWorkerRoles } from '../sensors/thread-observation/current-roster.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { threadObservationSensor } from '../sensors/thread-observation/sensor.js';
 
 type Subject = ReturnType<typeof threadObservationSensor>['subjects'][number];
-
-function eligibleRoles(config: FactoryConfig) {
-  return (config.sensors?.['thread-observation']?.threadObservation?.workerRoles ?? []).filter(role => {
-    const settings = config.roles[role];
-    return config.topology.actors[role]?.placement === 'delegate' && !settings.permissions.some(permission => ['supervision.read', 'task.assign'].includes(permission));
-  });
-}
 
 function latestWorkers(subjects: Subject[], roles: string[]) {
   const workers = new Map<string, Subject>();
@@ -24,11 +18,13 @@ function latestWorkers(subjects: Subject[], roles: string[]) {
 
 /** Count only the supplied acquisition; missing configured coverage remains unknown, never a fabricated zero. */
 export function activeWorkerCount(config: FactoryConfig, raw: unknown, now: number): number | null {
-  const roles = eligibleRoles(config);
+  const roles = eligibleWorkerRoles(config);
   const data = raw as ReturnType<typeof threadObservationSensor> | undefined;
   if (!roles.length || !Array.isArray(data?.subjects)) return null;
+  const complete = 'rosterComplete' in data ? data.rosterComplete : undefined;
+  if (complete === false) return null;
   const workers = latestWorkers(data.subjects, roles);
-  if (!workers?.length || roles.some(role => !workers.some(worker => worker.subjectRole === role))) return null;
+  if (!workers || complete === undefined && (!workers.length || roles.some(role => !workers.some(worker => worker.subjectRole === role)))) return null;
   const freshMs = config.sensors!['thread-observation'].threadObservation!.freshnessMs ?? config.policy.capacityFreshMs;
   const known = workers.every(worker => {
     const runtime = worker.observation?.queue.runtime;

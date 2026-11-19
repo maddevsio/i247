@@ -3,7 +3,7 @@ import { resolveBinding, requireSessionPlacement, sessionBindingKey } from '../.
 import { coreStore } from '../../config/state/core-store.js';
 
 /** Select configured semantic subjects; placement never creates identity or authority. */
-export function observationSubjects(config: FactoryConfig) {
+export function observationSubjects(config: FactoryConfig, standaloneOnly = false) {
   const workers = config.sensors?.['thread-observation']?.threadObservation?.workerRoles ?? [];
   const audience = observationAudience(config, config.sensors?.['thread-observation']?.audience ?? []);
   const roles = [...new Set([...audience, ...workers.filter(role => Object.hasOwn(config.topology.actors, role)
@@ -11,6 +11,7 @@ export function observationSubjects(config: FactoryConfig) {
   return roles.flatMap(role => {
     const placement = config.topology.actors[role];
     if (placement.placement === 'standalone') return [{ role, key: role, placement, recipientRole: null, recipientThreadId: null, binding: resolveBinding(config, role) }];
+    if (standaloneOnly) return [];
     let bindings;
     try { bindings = coreStore(config).read()?.bindings ?? {}; }
     catch { return []; }
