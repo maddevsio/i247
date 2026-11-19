@@ -18,11 +18,6 @@ export const supervisorGuidance = {
     effect: 'A sent instruction is not consumed until its owner acts on it, and not effective until the intended external outcome is observed. Check the next evidence and record any gap that stays merely sent.',
   },
   preflight: `After changes to briefing, AGENTS.md, role context or workflow config, and during cold-start benches, have the coordinator launch one fresh agent per configured role with i247 briefing --role X --project P --issue N --dry-run. Do not let it act. Run i247 briefing --role X --project P --issue N --check-plan checklist.md and file checklists, reports and findings on the task issue. See ${productDocumentationUrl('docs/preflight.md')}.`,
-  coldStart: {
-    cadence: 'The supervisor performs a deliberate fresh restart of the coordinator at least daily and after changes to briefing, AGENTS.md, worker protocol or config presentation: replace it with a fresh coordinator or start a second one on a small task.',
-    review: 'After each restart, review i247 sense --sensor startup-friction --role supervisor with the same project/config selectors. Review per-agent questions and grouped texts; turn observed friction into context, command or config fixes through the coordinator.',
-    evidence: 'Record the cold-start run, source limitations and resulting fixes on its task issue. Release before replacement; never revive stopped workers or fabricate missing observations.',
-  },
   loadCheck: {
     cadence: 'Configured i247 sensor schedules deliver periodic load digests; configured T3 schedules own model wake-ups. Use observed schedule status and act on digests rather than polling load on ticks.',
     coordinator: 'Check coordinator turn rate since the previous load check.',
@@ -71,10 +66,6 @@ export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string)
     startup: {
       ...supervisorGuidance.startup,
       start: configuredRole(supervisorGuidance.startup.start, roleId),
-    },
-    coldStart: {
-      ...supervisorGuidance.coldStart,
-      review: configuredRole(supervisorGuidance.coldStart.review, roleId),
     },
     findings: {
       ...supervisorGuidance.findings,
