@@ -6,7 +6,7 @@ import { startupContext } from '../../src/bootstrap/bootstrap.js';
 import * as briefingOutput from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
-it.each(['i247.yaml', 'examples/factory.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('renders canonical cold-start entry and human modes from %s without operational reads', file => {
+it.each(['i247.yaml', 'i247.bootstrap.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('renders canonical cold-start entry and human modes from %s without operational reads', file => {
   const config = fixture(file);
   const [projectId, project] = [[config.id, config] as const][0];
   for (const [roleId, role] of Object.entries(config.roles)) {

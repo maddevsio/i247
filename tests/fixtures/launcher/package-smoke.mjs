@@ -16,6 +16,8 @@ try {
   const source = execute(resolve('bin/i247'), ['--version']).trim();
   const packed = JSON.parse(execute('npm', ['pack', '--json', '--pack-destination', temp]));
   const archive = join(temp, packed[0].filename);
+  const entries = execute('tar', ['-tzf', archive], temp).split('\n');
+  if (entries.includes('package/i247.yaml') || !entries.includes('package/i247.bootstrap.yaml')) throw new Error('Package config assets incorrect');
   const prefix = join(temp, 'prefix');
   mkdirSync(prefix);
   execute('npm', ['install', '--offline', '--ignore-scripts', '--omit=dev', '--prefix', prefix, archive], temp);
@@ -23,10 +25,29 @@ try {
   if (!execute(binary, ['--help'], temp).includes('i247')) throw new Error('Package help missing');
   if (execute(binary, ['--version'], temp).trim() !== source) throw new Error('Package source SHA differs from build checkout');
   if (!execute(binary, ['config', 'reference', '--format', 'text'], temp)) throw new Error('Package read returned no output');
+  const target = join(temp, 'target');
+  const fakeBin = join(temp, 'fake-bin');
+  mkdirSync(target);
+  mkdirSync(fakeBin);
+  writeFileSync(join(target, 'README.md'), '# Target\n');
+  writeFileSync(join(fakeBin, 'gh'), `#!/bin/sh
+case "$1 $2" in
+  "repo view") echo '{"nameWithOwner":"outside/target","defaultBranchRef":{"name":"main"},"primaryLanguage":null}' ;;
+  "api user") echo publisher ;;
+  *) echo '{"workflows":[]}' ;;
+esac
+`, { mode: 0o755 });
+  process.env.PATH = `${fakeBin}:${process.env.PATH}`;
+  execute(binary, ['init', '--defaults'], target);
+  const nested = join(target, 'nested'); mkdirSync(nested);
+  if (!execute(binary, ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Installed target config discovery failed');
   const runtime = join(temp, 'runtime');
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
-  execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', resolve('examples/factory.yaml')], temp);
+  execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', resolve('i247.bootstrap.yaml')], temp);
   if (execute(join(runtime, 'bin/i247'), ['--version'], temp).trim() !== source) throw new Error('Activated launcher did not report the package SHA');
+  if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime target config discovery failed');
+  execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', join(target, 'i247.yaml')], target);
+  if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime repair did not preserve target config');
   if (process.env.GITHUB_ENV) {
     const adapter = join(temp, 'i247-conformance');
     writeFileSync(adapter, `#!/bin/sh\nset -eu\nroot=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)\nexec "$I247_CONFORMANCE_NODE" "$root/prefix/node_modules/i247/bin/i247.mjs" "$@"\n`, { mode: 0o755 });

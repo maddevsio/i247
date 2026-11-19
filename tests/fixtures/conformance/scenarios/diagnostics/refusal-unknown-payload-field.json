@@ -1,5 +1,5 @@
 {
-  "verb": "start",
+  "verb": "diagnostics",
   "kind": "refusal",
   "name": "unknown payload field",
   "args": [

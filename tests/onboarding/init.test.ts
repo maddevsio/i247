@@ -90,7 +90,7 @@ it('requires confirmation, writes exclusively with defaults, and refuses alterna
     expect(existsSync('i247.yaml')).toBe(false);
     await runInit(cliInput(['init', '--defaults', '--project', 'custom'], text => output.push(text), true));
     expect(readFileSync('i247.yaml', 'utf8')).toContain('id: custom');
-    expect(output.join('')).toContain('i247 start --project custom');
+    expect(output.join('')).toContain('i247 hello --project custom');
     await expect(runInit(cliInput(['init', '--defaults'], () => {}))).rejects.toThrow('overwrite');
   } finally { process.chdir(cwd); directory.remove(); }
 });
@@ -119,7 +119,7 @@ it('refuses to generate a schedule when the template has no planning actor', () 
   const directory = fixture(), read = fs.readFileSync;
   vi.spyOn(fs, 'readFileSync').mockImplementation((path, options) => {
     const content = read(path, options);
-    if (!(path instanceof URL) || !path.pathname.endsWith('/examples/factory.yaml')) return content;
+    if (!(path instanceof URL) || !path.pathname.endsWith('/i247.bootstrap.yaml')) return content;
     return String(content).replace(/roles: \[ coordinator \]/, 'roles: []');
   });
   try {

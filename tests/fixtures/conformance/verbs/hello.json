@@ -1,0 +1,15 @@
+{
+  "group": "observations",
+  "publication": false,
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "steps": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+      "next": { "type": "string" },
+      "checked": { "type": "string" }
+    },
+    "required": ["steps", "next"],
+    "additionalProperties": false
+  }
+}

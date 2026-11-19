@@ -1,7 +1,7 @@
 # Изделие 247
 
-If you are an agent asked to start i247: run `i247 start` and follow its
-`next:` until it says done. See [the short startup route](docs/start.md).
+If you are an agent asked to start i247: run `i247 hello` and follow its
+`next:` to set up the target. Run `i247 diagnostics` to inspect readiness. See [the short startup route](docs/start.md).
 
 **Изделие 247** (*Izdeliye 247*, “Product No. 247”) is an agent factory that works 24/7.
 It turns approved GitHub issues into pull requests with tests, independent review
@@ -53,7 +53,7 @@ i247 briefing --role supervisor
 
 `init` detects the repository, publishing login and workflow job names. Review the
 root `i247.yaml`, provider profiles and CI identity contract before starting the
-factory with `i247 start`. The target's own README is its initial context; no i247
+factory with `i247 hello`. The target's own README is its initial context; no i247
 internal docs need to be copied into it. Configuration paths resolve relative to
 the config file, discovered upwards from the project root or a subdirectory.
 Without a root `i247.yaml`, project commands refuse and point to `i247 init`. Use `--config /path/to/i247.yaml`
@@ -68,8 +68,7 @@ and explicit live observations. Use `i247 help` for commands.
 
 Follow [from project X to a running factory](docs/onboarding.md) to review the
 configuration, install a verified runtime and launch the first coordinator.
-The [commented example](examples/factory.yaml) explains optional fields; the
-[independent installation example](examples/two-target.yaml) shows a separate config.
+The [bootstrap template](i247.bootstrap.yaml) explains optional fields.
 
 Browse [this factory's issues](https://github.com/maddevsio/i247/issues), or run
 `i247 board --project i247` for a read-only overview.

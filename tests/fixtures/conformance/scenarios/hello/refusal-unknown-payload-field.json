@@ -1,0 +1,9 @@
+{
+  "verb": "hello",
+  "kind": "refusal",
+  "name": "rejects an unknown input field",
+  "args": ["--input", "-", "--format", "json"],
+  "input": { "unexpected": "rejected" },
+  "transport": [],
+  "expected": { "exit": 2, "stderr": "refused:" }
+}

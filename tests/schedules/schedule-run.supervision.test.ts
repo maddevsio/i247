@@ -60,7 +60,7 @@ it('prepares due acquisitions once and delivers explicitly selected stalled/quot
   try {
     const pass = (time: number) => runSchedules(config, 'example', false, { now: () => time, driver: { send(message) { expect(calls).toContain('board'); sent.push(message); } } });
     await pass(now);
-    expect(new Set(calls).size).toBe(8); expect(calls).toHaveLength(8);
+    expect(new Set(calls).size).toBe(7); expect(calls).toHaveLength(7);
     const quota = sent.find(message => message.role === 'supervisor' && message.message.includes(' · quotas\n'))!;
     expect(quota.message).not.toMatch(/адресат:|перепроверить/);
     expect(quota.message).toContain('load5=16 > 15');
@@ -68,8 +68,9 @@ it('prepares due acquisitions once and delivers explicitly selected stalled/quot
     expect(quota.message).not.toContain('работа заблокирована');
     expect(quota.digest!.sensors.map(sensor => sensor.id)).toContain('board');
     const owner = sent.find(message => message.role === 'owner')!;
-    expect(owner.threadId).toBe('owner'); expect(owner.activeWorkers).toBeUndefined();
-    expect(humanDigest(owner, 'ru', 'Europe/Moscow')).not.toMatch(/адресат:|Доказательство:|Требуется действие|Воркеры/);
+    expect(owner.threadId).toBe('owner'); expect(owner.activeWorkers).toBeNull();
+    expect(humanDigest(owner, 'ru', 'Europe/Moscow')).toContain('Воркеры');
+    expect(humanDigest(owner, 'ru', 'Europe/Moscow')).not.toMatch(/адресат:|Доказательство:|Требуется действие/);
     const count = sent.length; calls.length = 0;
     await pass(now + 1000); expect(calls).toEqual([]); expect(sent).toHaveLength(count);
     await pass(now + 900000); expect(sent).toHaveLength(count); expect(board).toHaveBeenCalledTimes(2);

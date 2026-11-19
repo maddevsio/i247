@@ -55,7 +55,7 @@ it('routes failed CI, draft delivery and absent owner facts conservatively', () 
   boardState.pulls = [pull(1), pull(2), pull(3, true), pull(4)];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'failure' });
   expect(projectBoard(boardState.config, 'example').tasks[0].next.action).toContain('after CI');
-  const declared = readTrackedConfig('examples/factory.yaml');
+  const declared = readTrackedConfig('i247.bootstrap.yaml');
   boardState.config.workflow = declared.workflow;
   boardState.config.githubReadiness!.decisions = declared.githubReadiness!.decisions;
   let board = projectBoard(boardState.config, 'example');
@@ -144,7 +144,7 @@ it('shows merge-result strategy and directs only missing freshness CI to its ope
 });
 
 it('keeps retained head green available for decisions and leaves fresh CI to guarded delivery', () => {
-  const declared = readTrackedConfig('examples/factory.yaml');
+  const declared = readTrackedConfig('i247.bootstrap.yaml');
   boardState.config.workflow = declared.workflow;
   boardState.config.githubReadiness!.decisions = declared.githubReadiness!.decisions;
   boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };

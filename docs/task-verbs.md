@@ -379,7 +379,7 @@ Task order follows the project's `priorities`.
 
 The [generated built-in priorities](onboarding.md#3-write-and-validate-project-configuration)
 record ranks and privilege switches. Installation choices are shown in
-`examples/factory.yaml`. Use critical for a broken critical path of the product
+`i247.bootstrap.yaml`. Use critical for a broken critical path of the product
 or factory cycle, not urgent features. Customize rank and switches in project
 configuration; plain `critical` alone grants no special behavior.
 

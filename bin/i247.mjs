@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { run, currentBuild, savedStamp, lockHash } from './launcher-state.mjs';
 import { build } from './build.mjs';
 
-export function prepare(root, config = join(root, 'i247.yaml')) {
+export function prepare(root, config = existsSync(join(root, 'i247.yaml')) ? join(root, 'i247.yaml') : '<target-config>') {
   if (existsSync(join(root, '.verified-runtime.json'))) {
     if (!existsSync(join(root, 'dist/main.js')) || !existsSync(join(root, 'node_modules/.package-lock.json'))) {
       throw new Error(`Incomplete verified runtime at ${root}; repair from a clean factory checkout: bin/i247 harness-install --config ${config} --runtime ${dirname(root)} --ref origin/main`);

@@ -1,0 +1,21 @@
+import { loadConfig } from '../config/config-file.js';
+import { readTrackedConfig } from '../config/tracked-config.js';
+import { quote } from './process.js';
+import { dirname, resolve } from 'node:path';
+
+/** Separate tracked validation from legacy operational-overlay failures. */
+export function inspectConfig(path: string) {
+  let tracked;
+  try { tracked = readTrackedConfig(path); }
+  catch (error) {
+    return { problem: `Tracked configuration is invalid: ${String(error)}`, next: `i247 config check --config ${quote(path)}` };
+  }
+  try { return { config: loadConfig(path) }; }
+  catch (error) {
+    const store = tracked.operational;
+    const repair = store?.driver === 'file'
+      ? `Inspect ${resolve(dirname(path), store.path)}; repair the YAML mapping and its access.`
+      : 'Inspect the effective configuration and any operational store permissions.';
+    return { problem: `Effective configuration is invalid or unavailable: ${String(error)}. ${repair} Then rerun diagnostics.`, next: `i247 diagnostics --config ${quote(path)}` };
+  }
+}

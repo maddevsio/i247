@@ -1,11 +1,11 @@
 # Start i247
 
-If you are an agent asked to start i247: run `i247 start` and follow its
-`next:` until it says done.
+If you are an agent asked to start i247: run `i247 hello` and follow its
+`next:` to set up the target.
 
 Run from the target repository root using the installed `i247` command.
-`start` checks state and reports one next action; it never launches agents,
-creates GitHub objects, merges PRs or starts a scheduler.
+`hello` guides setup without writing or launching agents. Run `i247 diagnostics`
+to inspect readiness and find the first blocker; it is also read-only.
 
 If no root config exists, follow `i247 init`. It detects the GitHub repository,
 default branch, source language, publishing login and CI jobs, and renders the
@@ -17,6 +17,11 @@ Review artifact language (default `en`), provider profiles and detected CI jobs.
 Run `i247 config check` for offline validation; add `--project ID` for the native
 Priority catalog check. Use a separate `--config PATH` for each project;
 `--project ID` temporarily asserts that configuration's identity.
+For optional thread context observation, identify the local T3 telemetry database and
+verify it is readable and compatible before setting
+`sensors.thread-observation.threadObservation.contextSourcePath` for that installation.
+Do not copy another host’s path; an absent or incompatible source remains unknown.
+
 Personal repositories need the labels driver (#587); only native fields are
 supported by the current runtime. Unknown capabilities remain blockers.
 
