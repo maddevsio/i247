@@ -259,11 +259,8 @@ uses the next-interval retry policy described above.
 
 The tracked `i247.yaml` owns the quota digest (900 seconds, changed
 observations) and supervisor act-now alerts (900 seconds, threshold crossings).
-It also configures the coordinator turn-rate and startup-friction command adapters.
-Both use `t3` from PATH. Startup friction alerts above thirty matching incoming
-messages in one keyword group in the latest 100 messages; this is a sample count,
-not a per-agent startup measurement. Tune this explicit initial threshold from
-observed friction rather than treating every routine CI mention as an incident.
+The coordinator turn-rate and message-load sensors use `t3` from PATH.
+The enabled act-now schedule selects delivery-waste and message-load.
 
 From the deployed checkout, verify before enabling delivery:
 
@@ -285,12 +282,26 @@ crossed; silence below threshold is expected. It does not prove live delivery.
 
 
 The tracked owner Telegram channel uses only `tokenFile` and `chatIdFile`
-references. The `owner-digest` schedule combines `capacity`, `host-load` and `board` into one
-owner message. The `quotas` schedule retains capacity and host-load for T3
-supervisor/coordinator audiences; startup-friction threshold alerts remain enabled.
+references. The `owner-digest` schedule combines `capacity`, `host-load`, `board`,
+`delivery-waste` and `message-load` into one owner message. The `quotas` schedule retains capacity and host-load for T3
+supervisor/coordinator audiences.
 Installed acceptance requires the supervisor's actual runtime and natural-digest
 readback after delivery. Fixture tests and dry runs never read either operational
 credential file and do not establish live delivery.
+
+## Upgrade from a configuration with startup-friction
+
+Remove any operational overrides under `sensors.startup-friction` first.
+Then remove the `sensors.startup-friction` entry and its references from sensor
+schedules such as `scheduling.schedules.act-now.contents.sensors`.
+Keep the other sensor entries, schedule settings and
+installation state. If a custom schedule selected only the retired sensor,
+remove that declaration because a sensor schedule needs at least one sensor.
+
+Validate the edited configuration with `i247 config check`. Follow the existing
+[configuration adoption procedure](operational-config.md) and verify the installed
+CLI and effective configuration after adoption. Let active CI runs finish with
+their captured configuration.
 
 ## Sensor observations and configuration
 

@@ -2,7 +2,6 @@ import { threadObservationSensor } from './thread-observation/sensor.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { assertProject } from '../config/project-identity.js';
 import { z } from 'zod';
-import { startupIncoming, startupFriction } from './startup-friction.js';
 import { coordinatorTurnRate } from './coordinator-turn-rate.js';
 import type { FactoryConfig } from '../config/config.js';
 import { leadTime } from './lead-time.js';
@@ -21,11 +20,6 @@ function planningThread(config: FactoryConfig) {
 /** Telemetry adapters share the registry contract, retaining their owning readers. */
 export const telemetrySensors = {
   'thread-observation': { defaultEnabled: false, schema: telemetry, read: threadObservationSensor },
-  'startup-friction': { schema: telemetry, read: (config: FactoryConfig, project: string) => {
-  assertProject(config, project);
-    const scheduling = config.scheduling;
-    return scheduling ? startupIncoming(scheduling.command, planningThread(config)) : startupFriction();
-  } },
   'delivery-waste': { schema: telemetry, read: delivery.deliveryWaste },
   'lead-time': { schema: telemetry, read: leadTime },
   'ci-times': { schema: telemetry, read: ciTimes },

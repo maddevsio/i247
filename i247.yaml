@@ -234,15 +234,10 @@ sensors:
       - { path: greenWaiting, above: 0 }
       - { path: decidedWaiting, above: 0 }
       - { path: readyWaiting, above: 0 }
-  startup-friction:
-    timeoutMs: 30000
-    audience: [ supervisor, owner ]
-    # Incoming keyword matches in the latest 100 messages, not unique agents.
-    thresholds: [ { path: maxGroupMessages, above: 30 } ]
   delivery-waste:
     timeoutMs: 30000
     at: [ board ]
-    audience: [ supervisor, coordinator ]
+    audience: [ supervisor, coordinator, owner ]
     thresholds: [ { path: runsPerDelivery, above: 2 } ]
   coordinator-turn-rate:
     timeoutMs: 30000
@@ -250,7 +245,7 @@ sensors:
   message-load:
     timeoutMs: 30000
     at: [ board ]
-    audience: [ supervisor ]
+    audience: [ supervisor, owner ]
     # Header compliance and inbound volume in the sampled coordinator thread.
     thresholds:
       - { path: noIntent, above: 10 }
@@ -339,11 +334,13 @@ scheduling:
           - capacity
           - host-load
           - board
+          - delivery-waste
+          - message-load
         condition: changed
     act-now:
       backend: i247
       owner: coordinator
-      enabled: false
+      enabled: true
       timing:
         kind: interval
         intervalSeconds: 900
@@ -353,7 +350,6 @@ scheduling:
       contents:
         kind: sensors
         sensors:
-          - startup-friction
           - delivery-waste
           - message-load
         condition: threshold

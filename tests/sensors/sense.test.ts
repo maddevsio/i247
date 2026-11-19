@@ -12,6 +12,7 @@ import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { runSchedules } from '../../src/schedules/schedule-run.js';
 
 it('ports the existing observation owners and exposes schemas', async () => {
   const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/throttle-runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
@@ -26,7 +27,7 @@ it('ports the existing observation owners and exposes schemas', async () => {
     config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
     vi.spyOn(processes, 'sensorProcess').mockImplementation(async (config, project, id) => (await sense(config, project, id)).sensors[0].data);
     const report = await sense(config, 'example');
-    expect(report.sensors.filter(row => !['startup-friction', 'local-findings'].includes(row.id)).map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1, openPrs: 1, stages: { implementation: 1, ci: 0, review: 0, delivery: 0 }, ready: 1, waiting: 0, backlog: 0, snapshot: boardSnapshot }, { since: '1d', files: [] }]);
+    expect(report.sensors.filter(row => row.id !== 'local-findings').map(row => row.data)).toEqual([{ products: [] }, { tasks: 2, actionable: 1, openPrs: 1, stages: { implementation: 1, ci: 0, review: 0, delivery: 0 }, ready: 1, waiting: 0, backlog: 0, snapshot: boardSnapshot }, { since: '1d', files: [] }]);
     expect((report.sensors.find(row => row.id === 'board')!.data as { snapshot: unknown }).snapshot).toBe(boardSnapshot);
     expect(report.sensors.find(row => row.id === 'local-findings')).toMatchObject({ status: 'observed', data: { status: 'unknown', counts: null, top: [] } });
     expect(report.sensors.every(row => row.schema.type === 'object' && !row.actNow)).toBe(true);
@@ -38,14 +39,14 @@ it('ports the existing observation owners and exposes schemas', async () => {
 
 it('runs an argv command, signals numeric thresholds and filters enablement and audience', async () => {
   const config = configuration();
-  const settings = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({load:{turns:4},nil:null,text:"5",cwd:process.cwd()}))'], audience: ['supervisor'],
+  const settings = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({load:{turns:4,queued:["analysis","checks"]},nil:null,text:"5",cwd:process.cwd()}))'], audience: ['supervisor'],
     thresholds: [{ path: 'load.turns', above: 3 }, { path: 'load.turns', above: 4 }, { path: 'nil.x', above: 0 }, { path: 'missing', above: 0 }, { path: 'text', above: 0 }] });
-  config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'capacity', 'board', 'conflicts', 'startup-friction', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
+  config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'capacity', 'board', 'conflicts', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
   config.sensors.turns = settings;
   const report = await sense(config, 'example', 'turns', 'supervisor');
   expect(report.sensors).toHaveLength(1);
   expect(report.sensors[0]).toMatchObject({ id: 'turns', actNow: true, data: { cwd: config.root }, thresholds: [{ path: 'load.turns', above: 3, value: 4 }] });
-  expect(renderSense(report)).toContain('act-now=yes');
+  expect(renderSense(report)).toBe('turns: load.turns=4 load.queued=2 · act-now=yes\n');
   expect((await sense(config, 'example', 'turns', 'reviewer')).sensors).toEqual([]);
   expect((await sense(config, 'example', 'capacity')).sensors).toEqual([]);
   expect((await sense(config, 'example', 'turns')).sensors).toHaveLength(1);
@@ -54,7 +55,7 @@ it('runs an argv command, signals numeric thresholds and filters enablement and 
 it('refuses unknown selectors, absent command, malformed output and failed processes', async () => {
   const config = configuration();
   await expect(sense(config, 'missing')).rejects.toThrow('Unknown project');
-  await expect(sense(config, 'example', 'missing')).rejects.toThrow('Unknown sensor');
+  await expect(sense(config, 'example', 'startup-friction')).rejects.toThrow('Unknown sensor: startup-friction');
   config.sensors = { custom: sensorConfigSchema.parse({}) };
   await expect(sense(config, 'example', 'custom')).rejects.toThrow('requires a command');
   for (const script of ['console.log("bad")', 'console.log("[]")']) {
@@ -96,7 +97,7 @@ it('shows only crossed thresholds for explicitly configured sensors', async () =
 
 it('collects independent sensors concurrently and preserves unknown results on deadlines or failures', async () => {
   const config = configuration();
-  config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'startup-friction', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load', 'local-findings'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
+  config.sensors = Object.fromEntries(['delivery-waste', 'flow', 'host-load', 'lead-time', 'ci-times', 'coordinator-turn-rate', 'message-load', 'local-findings'].map(id => [id, sensorConfigSchema.parse({ enabled: false })]));
   const read = vi.spyOn(processes, 'sensorProcess');
   let complete!: (value: unknown) => void;
   read.mockImplementation((_config, _project, id) => {
@@ -169,4 +170,37 @@ it('renders the direct automatic host signal only when its configured load thres
     expect(below.sensors[0]).toMatchObject({ actNow: false, thresholds: [] });
     expect(renderSense(below, true)).toBe('');
   } finally { read.mockRestore(); }
+});
+
+it('includes delivery waste and message load from the tracked owner schedule in the Telegram payload', async () => {
+  const { config } = scheduleInstallation();
+  const tracked = readTrackedConfig('i247.yaml');
+  config.sensors = tracked.sensors;
+  config.scheduling = { ...tracked.scheduling!, schedules: { 'owner-digest': tracked.scheduling!.schedules['owner-digest'] } };
+  config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'UTC',
+    tokenEnv: 'I247_TEST_DIGEST_TOKEN', chatIdEnv: 'I247_TEST_DIGEST_CHAT' } } };
+  const readings: Record<string, unknown> = {
+    'delivery-waste': { runsPerDelivery: 1 },
+    'message-load': { inbound: 7, byIntent: { act: 2 }, noIntent: 0, duplicateFyi: 0, perHour: null },
+  };
+  const acquire = vi.spyOn(processes, 'sensorProcess').mockImplementation(async (_config, _project, id) => {
+    if (Object.hasOwn(readings, id)) return readings[id];
+    throw new processes.SensorAcquisitionFailure({ status: 'unavailable', reason: 'Controlled source unavailable' });
+  });
+  const http = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ ok: true }));
+  vi.stubEnv('I247_TEST_DIGEST_TOKEN', 'fixture-token');
+  vi.stubEnv('I247_TEST_DIGEST_CHAT', 'fixture-chat');
+  try {
+    const report = await runSchedules(config, config.id, false, { now: () => Date.parse('2026-11-19T06:10:00Z') });
+    expect(report.messages.map(({ role, status }) => [role, status])).toEqual([['owner', 'sent']]);
+    expect(http).toHaveBeenCalledOnce();
+    const { text, parse_mode } = JSON.parse(String(http.mock.calls[0][1]?.body));
+    expect(parse_mode).toBe('HTML');
+    expect(text).toContain('delivery-waste: runs/delivery 1');
+    expect(text).toContain('message-load: inbound 7');
+  } finally {
+    acquire.mockRestore();
+    http.mockRestore();
+    vi.unstubAllEnvs();
+  }
 });

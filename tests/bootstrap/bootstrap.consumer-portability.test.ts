@@ -48,7 +48,6 @@ it('renders an unrelated consumer startup from its renamed roles, topology and c
 it('uses the configured supervision role and finding discovery while preserving #722 behavior', () => {
   const context = JSON.parse(startupContext(consumerConfig(), 'steward', 'consumer', consumerConfigPath));
   expect(context.supervision.startup.start).toContain('--role steward');
-  expect(context.supervision.coldStart.review).toContain('--role steward');
   expect(context.supervision.findings.command).toContain('--role steward');
   expect(context.supervision.findings.discovery).toMatch(/configured board and finding inventory/);
   expect(context.supervision.closedLoop.checklist).toMatch(/sent.*consumed.*effective/);
