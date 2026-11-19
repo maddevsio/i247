@@ -55,10 +55,12 @@ it('prepares due acquisitions once and delivers explicitly selected stalled/quot
   vi.spyOn(builtinSensors['thread-observation'], 'read').mockImplementation(() => { calls.push('threads'); return { subjects: [], audience: ['supervisor', 'coordinator'], status: 'unknown' } as never; });
   vi.spyOn(builtinSensors['schedule-health'], 'read').mockImplementation(() => { calls.push('health'); return { schedules: [], actNow: false, unknown: 0, actionable: 0, healthy: true, available: true, project: 'example', installationId: 'controlled', audience: ['supervisor'], desiredRevision: 'controlled', hint: 'Controlled empty health', loop: { state: 'inactive' } }; });
   vi.spyOn(builtinSensors.flow, 'read').mockImplementation(() => { calls.push('flow'); return { waitingMinutes: 20, greenWaiting: 0, greenPrs: [], deliveringPrs: [], decidedWaiting: 0, decidedPrs: [], readyWaiting: 0, freeSlots: null, idleRunners: 2, runners: 2 }; });
+  vi.spyOn(builtinSensors['delivery-waste'], 'read').mockImplementation(() => { calls.push('delivery-waste'); return { runsPerDelivery: 1 } as never; });
+  vi.spyOn(builtinSensors['message-load'], 'read').mockImplementation(() => { calls.push('message-load'); return { inbound: 0 } as never; });
   try {
     const pass = (time: number) => runSchedules(config, 'example', false, { now: () => time, driver: { send(message) { expect(calls).toContain('board'); sent.push(message); } } });
     await pass(now);
-    expect(new Set(calls).size).toBe(6); expect(calls).toHaveLength(6);
+    expect(new Set(calls).size).toBe(8); expect(calls).toHaveLength(8);
     const quota = sent.find(message => message.role === 'supervisor' && message.message.includes(' · quotas\n'))!;
     expect(quota.message).not.toMatch(/адресат:|перепроверить/);
     expect(quota.message).toContain('load5=16 > 15');
