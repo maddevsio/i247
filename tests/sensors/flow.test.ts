@@ -31,7 +31,7 @@ function setup() {
 }
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-it('counts recently readied unassigned sub-issues and tasks with removed dependencies', async () => {
+it('names recently readied unassigned sub-issues and excludes ineligible rows', async () => {
   const config = setup();
   config.policy.taskReadyLabel = 'Ready';
   const parent = issue(536), child = issue(633), unblocked = issue(634);
@@ -40,15 +40,17 @@ it('counts recently readied unassigned sub-issues and tasks with removed depende
   child.updated_at = unblocked.updated_at = new Date().toISOString();
   parent.labels = [{ name: 'epic' }];
   const backlog = issue(635), waiting = issue(642);
+  const blocked = issue(643), dependency = issue(644);
   backlog.labels = [{ name: 'backlog' }]; waiting.labels = [{ name: 'waiting' }];
-  boardState.issues = [parent, child, unblocked, backlog, waiting, issue(636, owned(636)), issue(637, null, undefined, 'closed')];
+  blocked.native.blockedBy.nodes = [dependency.native];
+  boardState.issues = [parent, child, unblocked, backlog, waiting, blocked, issue(636, owned(636)), issue(637, null, undefined, 'closed')];
   const board = boards.projectBoard(config, 'example');
   expect(board.tasks.find(task => task.issue === 634)!.dependencies).toEqual({ complete: true, items: [] });
-  expect(flowFacts(config, board)).toMatchObject({ readyWaiting: 2, freeSlots: 3 });
-  expect(renderSense(await sense(config, 'example', 'flow'))).toContain('2 ready unassigned · 3 implementer slots free · act-now=yes');
+  expect(flowFacts(config, board)).toMatchObject({ readyWaiting: 2, readyIssues: [633, 634], freeSlots: 3 });
+  expect(renderSense(await sense(config, 'example', 'flow'))).toContain('2 ready unassigned (#633 #634) · 3 implementer slots free · Check write conflicts before assignment. · act-now=yes');
 });
 
-it('delivers a threshold digest from a green undecided board and stays quiet without waiting work', async () => {
+it('delivers ready issue IDs to the coordinator on the existing threshold schedule', async () => {
   mockSharedSensorWorker();
   const config = setup(), directory = temporaryDirectory('flow-');
   config.root = directory.path;
@@ -59,16 +61,21 @@ it('delivers a threshold digest from a green undecided board and stays quiet wit
   boardState.issues = [issue(1, owned(1, 1)), issue(2)]; boardState.pulls = [pull(1)];
   const send = vi.fn();
   try {
-    const line = renderSense(await sense(config, 'example', 'flow'));
-    expect(line).toContain('1 PRs green >20m without decision assignee (#101)');
-    expect(line).toContain('4/4 runner slots idle (board)');
-    expect(line).toContain('1 ready unassigned · 3 implementer slots free · act-now=yes');
     const messages = await schedules.runSchedules(config, 'example', false, { driver: { send }, now: () => 0 });
     expect(messages.messages).toHaveLength(1);
+    expect(messages.messages[0].message).toContain('1 PRs green >20m without decision assignee (#101)');
+    expect(messages.messages[0].message).toContain('4/4 runner slots idle (board)');
     expect(send).toHaveBeenCalledOnce();
-    boardState.issues = []; boardState.pulls = [];
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ role: 'coordinator', threadId: 'thread-c',
+      message: expect.stringContaining('1 ready unassigned (#2); 3 implementer slots free; Check write conflicts before assignment.') }));
     expect((await schedules.runSchedules(config, 'example', false, { driver: { send }, now: () => 10000 })).messages).toEqual([]);
+    boardState.issues = []; boardState.pulls = [];
+    expect((await schedules.runSchedules(config, 'example', false, { driver: { send }, now: () => 20000 })).messages).toEqual([]);
     expect(send).toHaveBeenCalledOnce();
+    boardState.issues = [issue(1, owned(1, 1))]; boardState.pulls = [pull(1)];
+    const greenOnly = await schedules.runSchedules(config, 'example', false, { driver: { send }, now: () => 30000 });
+    expect(greenOnly.messages).toHaveLength(1);
+    expect(greenOnly.messages[0].message).not.toContain('Check write conflicts');
   } finally { directory.remove(); }
 });
 
@@ -85,9 +92,14 @@ it('counts decided waits and deduplicates running jobs, respecting decision owne
   board.tasks.forEach(task => { if (task.ci) task.ci.jobs = [job]; });
   expect(flowFacts(config, board)).toMatchObject({ decidedPrs: [101], greenWaiting: 0, idleRunners: 3, readyWaiting: 1 });
   config.tasks.maxActive = 1;
-  expect(flowFacts(config, board)).toMatchObject({ freeSlots: 0, readyWaiting: 0 });
+  const full = flowFacts(config, board);
+  expect(full).toMatchObject({ freeSlots: 0, readyWaiting: 0, readyIssues: [] });
+  expect(flowBrief(full)).not.toContain('Check write conflicts');
   delete config.tasks.maxActive;
-  expect(flowBrief(flowFacts(config, board))).toContain('unknown implementer slots');
+  const unknown = flowFacts(config, board);
+  expect(unknown).toMatchObject({ freeSlots: null, readyWaiting: 0, readyIssues: [] });
+  expect(flowBrief(unknown)).toContain('unknown implementer slots');
+  expect(flowBrief(unknown)).not.toContain('Check write conflicts');
 });
 
 it('keeps recent, unknown, non-green and unconfigured decision observations quiet', () => {
