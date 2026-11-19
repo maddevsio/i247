@@ -132,6 +132,10 @@ it.each(['sequential', 'rollback'])('routes to admitted review on retained green
   expect(status.stage).toBe('review');
   expect(status.phase).not.toContain('ready');
   expect(status.next).toContain('review');
+  verbState.f.ciSpy.mockImplementation((_config, request) => request.allowPreviousBase ? green : { ...green, status: 'failure' });
+  const failed = candidateStatus({ settings, project });
+  expect(failed.stage).toBe('review');
+  expect(failed.next).toMatch(/inspect current CI failure.*review/);
   expect(() => assign()).not.toThrow();
 });
 
@@ -146,6 +150,9 @@ it('blocks delivery on an extra declared result without a producing stage', () =
   const status = candidateStatus({ settings, project });
   expect(status.phase).toContain('delivery prerequisite required');
   expect(status.next).toBe('SIGNED: Publish signed result');
+  settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
+  verbState.f.ciSpy.mockReturnValue({ ...data.nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
+  expect(candidateStatus({ settings, project }).next).toBe(status.next);
 });
 
 it.each([false, true])('does not request review or redispatch for failed current CI in parallel mode %s', parallel => {

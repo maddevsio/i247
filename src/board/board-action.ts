@@ -16,7 +16,7 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   const actionable = true;
   if (integration) return { actor: integration.owner, next: `${integration.criterion}: ${integration.next}`, actionable };
   const implementer = submissionRoles(config);
-  for (const row of actionableOutcomes(contract, marks, task, pull, retainedReview)) {
+  for (const row of refreshPrerequisites(actionableOutcomes(contract, marks, task, pull, retainedReview), contract, marks, ci)) {
     if ((!contract.workflow && !readiness.rows.find(mark => mark.id === row.id)!.requiredForDelivery) || marks[row.id] === 'passed') continue;
     if (row.source === 'ci' && contract.delivery.freshness === 'merge-result' && ci) return mergeCiAction(ci, pull, readiness, config, task, contract);
     const candidate = candidateAction(row, marks[row.id], task, contract, readiness, implementer, passed('ci'));
@@ -24,11 +24,24 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
     const purpose = Object.entries(decisionsFor(contract)).find(([purpose, policy]) => policy.criterion === row.id || !policy.criterion && purpose === (row.source === 'review' ? 'review' : 'acceptance'));
     if (!purpose) return { actor: planningRoles(config), next: `Missing decision route for ${row.id}; configure githubReadiness.decisions for this criterion; ${row.next}`, actionable: false };
     const awaiting = awaitingDecision(task, row.id);
-    if (awaiting) return { actor: decisionAssignees(task, row.id).join(', '), next: awaiting, actionable: false };
+    const diagnostic = retainedReviewDiagnostic(ci, retainedReview, pull);
+    if (awaiting) return { actor: decisionAssignees(task, row.id).join(', '), next: diagnostic + awaiting, actionable: false };
     const [name, policy] = purpose;
-    return { actor: policy.kind === 'human' ? 'human' : planningRoles(config), next: `Obtain independent ${name} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})`, actionable };
+    return { actor: policy.kind === 'human' ? 'human' : planningRoles(config), next: `${diagnostic}Obtain independent ${name} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})`, actionable };
   }
   return { actor: deliveryRoles(config), next: pull.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver', actionable };
+}
+
+function retainedReviewDiagnostic(ci: BoardFacts['ci'], retainedReview: boolean, pull: NonNullable<ReturnType<typeof readPull>>) {
+  if (!retainedReview || ci?.status !== 'failure') return '';
+  const action = ciNext(ci, pull.head.ref ?? '', String(pull.number));
+  return `CI operator: ${action.inspect ?? 'inspect current CI failure'}; `;
+}
+
+function refreshPrerequisites(rows: ReturnType<typeof actionableOutcomes>, contract: ReturnType<typeof readinessForIssue>, marks: Record<string, string>, ci: BoardFacts['ci']) {
+  if (ci?.reason !== 'merge_result_base_stale' || rows[0]?.source !== 'ci') return rows;
+  const unmet = contract.outcomes.filter(row => row.requiredForDelivery && row.source !== 'ci' && marks[row.id] !== 'passed');
+  return unmet.length ? unmet : rows;
 }
 
 function mergeCiAction(ci: NonNullable<BoardFacts['ci']>, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, config: FactoryConfig, task: Task, contract: ReturnType<typeof readinessForIssue>) {

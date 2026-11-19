@@ -93,6 +93,10 @@ it.each(['sequential', 'rollback'])('offers admitted review after retained green
   expect(row.marks['TASK-CHECK']).not.toBe('passed');
   expect(row.stage).toBe('inspect');
   expect(row.next.action).toBe('Obtain independent review (inspector)');
+  vi.mocked(ci.ciSnapshot).mockImplementation((_settings, request) => request.allowPreviousBase ? evidence : { ...evidence, status: 'failure' });
+  const failed = projectBoard(boardState.config, 'example').tasks[0];
+  expect(failed.stage).toBe('inspect');
+  expect(failed.next.action).toMatch(/log-failed.*Obtain independent review/);
   const incomplete = owned(1, 1);
   incomplete.progress!.outcomes![0].verdict = 'failed';
   boardState.issues = [issue(1, incomplete)];
@@ -123,6 +127,11 @@ it('routes missing delivery evidence even when its outcome has no stage', async 
   config.workflow!.stages.ship.requires = ['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW', 'SIGNED'];
   approvedCandidate();
   boardState.pulls = [pull(1)];
+  expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Publish signed result');
+  const ci = await import('../../src/ci/ci.js');
+  config.githubReadiness!.delivery = { freshness: 'merge-result' };
+  boardState.pulls = [{ ...pull(1), base: { sha: 'b'.repeat(40), ref: 'main' } }];
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'stale', reason: 'merge_result_base_stale' });
   expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Publish signed result');
 });
 

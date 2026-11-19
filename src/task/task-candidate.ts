@@ -74,7 +74,7 @@ function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateE
 }
 
 function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig, retainedReview: boolean) {
-  const { candidate, current, projected, integration, behind, ci } = evidence;
+  const { candidate, current, projected, integration, behind } = evidence;
 
   if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
     projected.phase = '⏳ pending — current candidate result required';
@@ -89,11 +89,19 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
     projected.reason = 'Current base integration must be verified before delivery.';
     projected.next = `${submissionRoles(factory).replace(/^./, character => character.toUpperCase())}: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-impl`;
     projected.trigger = 'Current base integrated and exact-head evidence published';
-  } else if (projectEligibleReview(config, evidence)) {
+  } else projectVerification(config, evidence, factory, retainedReview);
+}
+
+function projectVerification(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig, retainedReview: boolean) {
+  const { projected, ci } = evidence;
+  if (projectEligibleReview(config, evidence)) {
     return;
   } else if (retainedReview) {
     projectCandidateDecisions(config, evidence);
-    projected.next = candidateDecisionNext(config, evidence.decisions.find(row => row.purpose === 'review')!, projected);
+    const review = candidateDecisionNext(config, evidence.decisions.find(row => row.purpose === 'review')!, projected);
+    projected.next = ci?.status === 'failure' ? `CI operator: inspect current CI failure; ${review}` : review;
+  } else if (ci?.reason === 'merge_result_base_stale' && !missingDecisions(config, evidence.decisions).length && projectDeliveryPrerequisite(config, evidence)) {
+    return;
   } else if (projectWorkflowHint(config, evidence)) {
     return;
   } else if (!config.workflow && decisionBeforeCi(config, evidence)) {
@@ -210,18 +218,24 @@ function projectWorkflowHint(config: ReadinessConfig, evidence: CandidateEvidenc
 function projectCandidateDecisions(config: ReadinessConfig, evidence: CandidateEvidence) {
   const { decisions, projected } = evidence;
   const missing = missingDecisions(config, decisions);
-  const unmet = config.workflow && !missing.length && deliveryStages(config.workflow).flatMap(stage => stage.requires).find(row => row.source !== 'ci' && !candidateCriterionPassed(config, evidence, row));
-  if (unmet) {
-    projected.phase = '⏳ pending — delivery prerequisite required';
-    projected.reason = `Missing evidence for ${unmet.id}.`;
-    projected.next = `${unmet.id}: ${unmet.next}`;
-    projected.trigger = 'Configured delivery prerequisites passed';
-    return;
-  }
+  if (!missing.length && projectDeliveryPrerequisite(config, evidence)) return;
   projected.phase = missing.length ? '⏳ pending — independent decisions required' : '✅ ready — candidate evidence complete';
   projected.reason = missing.length ? 'Required current-head decisions are missing or not passed.' : 'Current result, exact-head CI and required independent decisions passed.';
   projected.next = missing.length ? missing.filter(d => (evidence.ci?.status === 'success' || beforeCi(config, d.scope))).map(d => candidateDecisionNext(config, d, projected)).join('; ') : 'Verify current main is integrated, then deliver this exact candidate through the guarded delivery command';
   projected.trigger = missing.length ? 'Missing current-head decisions published and passed' : 'Guarded delivery for this exact head';
+}
+
+function projectDeliveryPrerequisite(config: ReadinessConfig, evidence: CandidateEvidence) {
+  if (!config.workflow) return false;
+  const unmet = deliveryStages(config.workflow).flatMap(stage => stage.requires)
+    .find(row => row.source !== 'ci' && !candidateCriterionPassed(config, evidence, row));
+  if (!unmet) return false;
+  const { projected } = evidence;
+  projected.phase = '⏳ pending — delivery prerequisite required';
+  projected.reason = `Missing evidence for ${unmet.id}.`;
+  projected.next = `${unmet.id}: ${unmet.next}`;
+  projected.trigger = 'Configured delivery prerequisites passed';
+  return true;
 }
 
 /** Required decisions for delivery that are not yet passed on the current head. */
