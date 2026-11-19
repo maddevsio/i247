@@ -136,7 +136,8 @@ it('routes the same read-only schedule health through sense and the natural dige
     expect(report.sensors[0]).toMatchObject({ status: 'observed', actNow: true, data: { healthy: false, unknown: 1, schedules: [{ status: 'missing' }] } });
     expect(report.sensors[0].data).toEqual(scheduleStatus(s.config, now));
     expect(renderSense(report)).toContain('wake [t3] missing: No actual scheduler receipt');
-    expect(compactDigest(report)).toBe(renderSense(report));
+    expect(compactDigest(report)).toContain('wake [t3] missing: No actual scheduler receipt');
+    expect(compactDigest(report)).not.toContain('bind explicitly');
     expect((await sense(s.config, s.config.id, 'schedule-health', 'implementer')).sensors).toEqual([]);
     expect(s.store.read()).toEqual(before);
     for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-actual`, 'Actual host thread readback');
@@ -162,7 +163,7 @@ it('renders the direct automatic host signal only when its configured load thres
   try {
     const crossed = await sense(config, 'example', 'host-load');
     expect(crossed.sensors[0]).toMatchObject({ actNow: true, thresholds: [{ path: 'load5', above: 15, value: 16 }] });
-    expect(renderSense(crossed, true)).toBe('Host: configured threshold crossed; inspect status before intervention.\n');
+    expect(renderSense(crossed, true)).toBe('Host: configured threshold crossed.\n');
     read.mockReturnValue({ load5: 5.5, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
     const below = await sense(config, 'example', 'host-load');
     expect(below.sensors[0]).toMatchObject({ actNow: false, thresholds: [] });

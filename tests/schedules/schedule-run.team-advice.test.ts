@@ -85,7 +85,7 @@ it('reuses one real bulk board/capacity acquisition across audiences and declara
     expect(enabled.messages).toHaveLength(4);
     expect(enabled.messages.every(message => message.message.includes('Team: productive=0 waiting=0 unknown=0'))).toBe(true);
     expect(enabled.messages.every(message => message.message.split('Team:').length === 2)).toBe(true);
-    expect(enabled.messages.filter(message => message.message.includes('Check dependencies, capacity and resource ownership for #1, #2'))).toHaveLength(2);
+    expect(enabled.messages.filter(message => message.message.includes('#1:') && message.message.includes('#2:') && message.message.includes('Decide using the available evidence.'))).toHaveLength(2);
     expect(enabled.messages.every(message => !message.message.includes('Assign #'))).toBe(true);
     expect(send).not.toHaveBeenCalled();
   } finally { s.close(); }

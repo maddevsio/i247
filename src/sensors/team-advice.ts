@@ -80,39 +80,66 @@ function capacityKnown(input: Input, assigned: number) {
     && input.settings.workerRoles.some(role => Boolean(selectCandidate(input.config, role, snapshot, input.now, throttle.reasons)?.candidate));
 }
 
-function candidateState(row: Board['tasks'][number], input: Input, capacity: boolean) {
-  if (row.dependencies.items.some(dependency => !dependency.satisfied)) return 'blocked';
-  const facts = input.facts?.find(task => task.issue === row.issue);
-  if (facts?.advisory.conflicts.state === 'yes') return 'blocked';
-  return row.dependencies.complete && row.dependencies.items.every(dependency => dependency.satisfied)
-    && capacity && input.core && facts?.advisory.conflicts.state === 'no'
-    && facts.advisory.admission.state === 'yes' ? 'confirmed' : 'uncertain';
+function capacityGap(input: Input, assigned: number) {
+  const policy = input.capacity?.throttling?.[input.config.id];
+  if (policy?.mode === 'stop') return 'configured capacity stop is active';
+  if (policy?.maxImplementers != null && assigned >= policy.maxImplementers) return 'configured implementer cap is reached';
+  return 'fresh eligible worker capacity is unconfirmed';
 }
 
-function advice(condition: Condition, issues: number[], settings: Settings): Advice[] {
+function candidateEvidence(row: Board['tasks'][number], input: Input, capacity: boolean, assigned: number, targetKnown: boolean) {
+  const facts = input.facts?.find(task => task.issue === row.issue);
+  if (row.dependencies.items.some(dependency => !dependency.satisfied) || facts?.advisory.conflicts.state === 'yes') {
+    return { state: 'blocked', gaps: [] };
+  }
+  const gaps = [
+    !targetKnown && 'productive worker count is incomplete',
+    !row.dependencies.complete && 'dependency status is incomplete',
+    !capacity && capacityGap(input, assigned),
+    !input.core && 'factory lifecycle and hold state are unknown',
+    facts?.advisory.conflicts.state !== 'no' && 'resource conflicts are unverified',
+    facts?.advisory.admission.state !== 'yes' && 'admission is unconfirmed',
+  ].filter(Boolean);
+  return { state: gaps.length ? 'uncertain' : 'confirmed', gaps };
+}
+
+function uncertainMessage(issues: number[], input: Input, assigned: number, targetKnown: boolean) {
+  const capacity = capacityKnown(input, assigned);
+  const details = input.board!.tasks.filter(row => issues.includes(row.issue)).map(row =>
+    `#${row.issue}: ${candidateEvidence(row, input, capacity, assigned, targetKnown).gaps.join(', ')}.`);
+  return `${details.join(' ')} Decide using the available evidence.`;
+}
+
+function advice(condition: Condition, issues: number[], input: Input, assigned: number, targetKnown: boolean): Advice[] {
+  const settings = input.settings;
   const named = issues.map(issue => `#${issue}`).join(', ');
   const message = condition === 'confirmed-opportunity' ? `Assign ${named} or record a concrete deferral.`
-    : condition === 'uncertain-opportunity' ? `Check dependencies, capacity and resource ownership for ${named} before assignment.`
+    : condition === 'uncertain-opportunity' ? uncertainMessage(issues, input, assigned, targetKnown)
       : `Consider independent deliverables or an earlier stable contract handoff toward ${settings.desiredProductive} productive workers; avoid artificial fragmentation.`;
   return settings.routes.filter(route => route.enabled && route.condition === condition).flatMap(route =>
     [...new Set(route.recipients)].map(role => ({ condition, kind: route.advice, role, issues, message })));
 }
 
-function opportunityAdvice(input: Input, assigned: number, team: ReturnType<typeof workers>) {
+function assignedWorkers(input: Input) {
+  return input.board!.tasks.filter(row => row.assignment?.active && input.settings.workerRoles.includes(row.assignment.role)).length;
+}
+
+function opportunityAdvice(input: Input, assigned: number, team: ReturnType<typeof workers>, targetKnown: boolean) {
   const capacity = capacityKnown(input, assigned);
   const candidates = input.board!.tasks.filter(row => !row.assignment?.active && !admissionRefusal(row.labels, input.config.policy))
-    .map(row => ({ issue: row.issue, state: candidateState(row, input, capacity) }));
+    .map(row => ({ issue: row.issue, state: candidateEvidence(row, input, capacity, assigned, targetKnown).state }));
   const confirmed = candidates.filter(candidate => candidate.state === 'confirmed').slice(0, 1).map(candidate => candidate.issue);
   const uncertain = candidates.filter(candidate => candidate.state === 'uncertain').slice(0, 3).map(candidate => candidate.issue);
   const condition: Condition = confirmed.length ? 'confirmed-opportunity' : uncertain.length ? 'uncertain-opportunity' : 'planning-need';
   const issues = confirmed.length ? confirmed : uncertain;
+  if (!issues.length && !targetKnown) return {};
   const rows = input.board!.tasks.map(row => {
     const facts = input.facts?.find(task => task.issue === row.issue);
     return [row.issue, row.priority, row.labels, row.dependencies, row.assignment?.id,
       facts?.advisory.conflicts, currentExecution(facts ?? row.facts)?.resources];
   });
   const signature = createHash('sha256').update(JSON.stringify([condition, issues, capacity, rows, team, input.settings])).digest('hex');
-  return { opportunity: { condition, issues, signature }, advice: advice(condition, issues, input.settings) };
+  return { opportunity: { condition, issues, signature }, advice: advice(condition, issues, input, assigned, targetKnown) };
 }
 
 /** Pure augmentation: no acquisition, persistence, routing lookup, clock read or execution authority. */
@@ -126,9 +153,9 @@ export function evaluateTeamAdvice(input: Input) {
     opportunity: null as null | { condition: Condition; issues: number[]; signature: string }, advice: [] as ReturnType<typeof advice> };
   if (!input.board || stopped(input.core) || productive >= input.settings.desiredProductive) return result;
   // The existing hard admission ceiling counts assignments, independently of productive work.
-  const assigned = input.board.tasks.filter(row => row.assignment?.active && input.settings.workerRoles.includes(row.assignment.role)).length;
+  const assigned = assignedWorkers(input);
   if (result.hardLimit !== null && assigned >= result.hardLimit) return result;
-  Object.assign(result, opportunityAdvice(input, assigned, team));
+  Object.assign(result, opportunityAdvice(input, assigned, team, productive + result.unknown! < result.desiredProductive));
   return result;
 }
 
@@ -183,7 +210,7 @@ export function scheduledTeamAdvice(input: Input, team: ReturnType<typeof evalua
   const remaining = opportunity.issues.filter(issue => !deferred || !response.issues.includes(issue));
   const blocked = opportunity.issues.length > 0 && remaining.length === 0;
   const emitted = adviceMode(opportunity.condition, old, same, blocked, Boolean(previous?.failed), Boolean(previous && previous.at < input.now));
-  const current = emitted === 'initial' ? advice(opportunity.condition, remaining, input.settings)
+  const current = emitted === 'initial' ? advice(opportunity.condition, remaining, input, assignedWorkers(input), team.productive! + team.unknown! < team.desiredProductive)
     : emitted === 'escalation' ? escalation(input.settings, remaining, role) : [];
   const routed = current.filter(item => item.role === role);
   const memory: AdviceMemory = { conditions: opportunity.signature, response: response.signature, responseConditions: response.conditions, deferred,
@@ -197,5 +224,5 @@ export function teamAdviceBrief(team: ReturnType<typeof evaluateTeamAdvice> | un
   const clean = (value: string) => value.replace(/[\r\n\t]/g, ' ');
   return [`Team: productive=${team.productive ?? 'unknown'} waiting=${team.waiting ?? 'unknown'} unknown=${team.unknown ?? 'unknown'} desired=${team.desiredProductive} hard-limit=${team.hardLimit ?? 'unknown'}`,
     ...team.workers.map(worker => `${clean(worker.owner)} · ${clean(worker.role)} · #${worker.issue}: ${worker.state}`),
-    ...team.advice.map(item => `${clean(item.role)}: ${clean(item.message)}`)].join('\n') + '\n';
+    ...team.advice.map(item => item.condition === 'uncertain-opportunity' ? clean(item.message) : `${clean(item.role)}: ${clean(item.message)}`)].join('\n') + '\n';
 }

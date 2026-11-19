@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
-import { mockSharedSensorWorker } from '../fixtures/schedule-fixture.js';
+import { mockSharedSensorWorker, scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
@@ -42,4 +42,32 @@ pendingRequestCount:0,blockedOnThreadWait:false,pendingBackgroundTasks:[]},messa
   setup.store.update((state, save) => { state!.stop = { active: true, source: 'controlled OWNER stop' }; save(state!); });
   expect(await runSchedules(setup.config, setup.config.id, false, { driver: { send } })).toMatchObject({ messages: [] });
   expect(readFileSync(path, 'utf8')).toBe(original);
+});
+
+it.each([true, false])('reports a verified context crossing with queue threshold configured=%s', async configured => {
+  const { config, directory } = scheduleFixture('changed');
+  const schedule = config.scheduling!.schedules.quota;
+  if (schedule.backend !== 'i247') throw new Error('Expected an i247 schedule');
+  schedule.contents.sensors = ['thread-observation'];
+  const data = { status: 'partial', observation: { context: { fillRatio: 0.9 }, queue: { visibleQueuedCount: null, complete: false } } };
+  const fill = { path: 'observation.context.fillRatio', above: 0.8 };
+  const queue = { path: 'observation.queue.visibleQueuedCount', above: 2 };
+  const settings = sensorConfigSchema.parse({
+    command: [process.execPath, '-p', 'process.argv[1]', JSON.stringify(data)],
+    audience: ['supervisor', 'coordinator'],
+    thresholds: configured ? [fill, queue] : [fill],
+  });
+  config.sensors = { 'thread-observation': settings };
+  const send = vi.fn();
+  const pass = (now: number) => runSchedules(config, config.id, false, { driver: { send }, now: () => now });
+  try {
+    await pass(0);
+    expect(send.mock.calls.map(([message]) => message.role)).toEqual(['supervisor', 'coordinator']);
+    const expected = ['не измерено. Решай сам по доступным данным.', 'unmeasured. Decide using the available evidence.'];
+    for (const [index, [message]] of send.mock.calls.entries()) {
+      expect(message.message).toContain('observation.context.fillRatio=0.9 > 0.8.');
+      if (configured) expect(message.message).toContain(`${queue.path}: ${expected[index]}`);
+      else expect(message.message).not.toContain(expected[index]);
+    }
+  } finally { directory.remove(); }
 });
