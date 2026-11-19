@@ -18,7 +18,7 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   const implementer = submissionRoles(config);
   for (const row of actionableOutcomes(contract, marks, task, pull)) {
     if (!readiness.rows.find(mark => mark.id === row.id)!.requiredForDelivery || marks[row.id] === 'passed') continue;
-    if (row.source === 'ci' && contract.delivery.freshness === 'merge-result' && ci) return mergeCiAction(ci, pull, readiness, config);
+    if (row.source === 'ci' && contract.delivery.freshness === 'merge-result' && ci) return mergeCiAction(ci, pull, readiness, config, task, contract);
     const candidate = candidateAction(row, marks[row.id], task, contract, readiness, implementer, passed('ci'));
     if (candidate) return candidate;
     const purpose = Object.entries(decisionsFor(contract)).find(([purpose, policy]) => policy.criterion === row.id || !policy.criterion && purpose === (row.source === 'review' ? 'review' : 'acceptance'));
@@ -31,10 +31,12 @@ function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPul
   return { actor: deliveryRoles(config), next: pull.draft ? 'Resolve draft PR before guarded deliver' : 'Run guarded deliver', actionable };
 }
 
-function mergeCiAction(ci: NonNullable<BoardFacts['ci']>, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, config: FactoryConfig) {
+function mergeCiAction(ci: NonNullable<BoardFacts['ci']>, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, config: FactoryConfig, task: Task, contract: ReturnType<typeof readinessForIssue>) {
   const next = ciNext(ci, pull.head.ref ?? '', String(pull.number));
   const decisionsPassed = readiness.rows.filter(row => row.requiredForDelivery && row.source !== 'ci').every(row => row.verdict === 'passed');
   if (next.state === 'stale-merge-base' && decisionsPassed) return { actor: deliveryRoles(config), next: 'Run guarded deliver (refreshes base CI)', actionable: true };
+  if (ci.status === 'failure' && contract.workflow?.parallelReview && !decisionsPassed) return { actor: task.owner, next: 'Inspect CI and correct the candidate', actionable: true };
+  if (ci.status === 'failure' || ci.status === 'cancelled') return { actor: 'CI operator', next: next.inspect ?? next.next, actionable: true };
   return { actor: 'CI operator', next: next.command ?? next.next, actionable: true };
 }
 

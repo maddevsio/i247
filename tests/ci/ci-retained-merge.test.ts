@@ -5,6 +5,11 @@ import { ciSnapshot, ciNext } from '../../src/ci/ci.js';
 import { waitForCi } from '../../src/ci/ci-wait.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
+import { showCliCi } from '../../src/cli/cli-ci.js';
+import { cliInput } from '../../src/cli/cli-input.js';
+import * as configFile from '../../src/config/config-file.js';
+import * as occupancy from '../../src/ci/ci-occupancy.js';
+import { readFileSync } from 'node:fs';
 
 const merge = 'c'.repeat(40), moved = 'd'.repeat(40);
 function fixture() {
@@ -39,6 +44,26 @@ it('retains a full-tuple green for the unchanged head while delivery still requi
   expect(ciNext(strict, 'feature', '17')).toMatchObject({ command: null, next: expect.stringContaining('deliver refreshes base CI') });
   f.run.display_title = mergeResultTitle('17', merge, head, base, false);
   expect(f.observe().status).toBe('success');
+});
+
+it('makes public CI guidance current while an explicit run remains inspectable', () => {
+  const f = fixture();
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
+  vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
+  const write = vi.fn();
+  const invoke = (...args: string[]) => {
+    showCliCi(cliInput(['ci-status', '--config', 'fixture', '--project', 'example', '--format', 'json', '--sha', head, '--pr', '17', '--ref', 'feature', ...args], write));
+    return JSON.parse(write.mock.calls.at(-1)![0]);
+  };
+  expect(invoke()).toMatchObject({ status: 'stale', next: { state: 'stale-merge-base', command: null } });
+  expect(invoke('--run', '42')).toMatchObject({ status: 'success', tested_sha: merge });
+  const generated = 'e'.repeat(40);
+  f.branch.commit.sha = base; f.pull.merge_commit_sha = generated;
+  const prior = f.read.getMockImplementation()!;
+  f.read.mockImplementation(endpoint => endpoint.endsWith(`/commits/${generated}`) ? { sha: generated, parents: [{ sha: base }, { sha: head }] }
+    : endpoint.includes('/runs?') ? { total_count: 0, workflow_runs: [] }
+      : endpoint.includes('/contents/') ? { content: readFileSync('.github/workflows/check.yml').toString('base64') } : prior(endpoint));
+  expect(invoke()).toMatchObject({ status: 'no-run', tested_sha: generated, next: { state: 'needs-ci', command: expect.stringContaining("--pr '17'") } });
 });
 
 it.each(['success', 'failure', 'cancelled'])('follows the selected run through base movement to %s', async conclusion => {

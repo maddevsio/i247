@@ -32,7 +32,7 @@ export function showCliCi(context: CliContext) {
   const { values, positionals, output } = context;
   if (!values.config || !values.project || positionals.length !== 1) throw new VerbRefusal('ci-status requires config and project; no extra arguments');
   const config = loadConfig(values.config);
-  const request = { allowPreviousBase: true, sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project };
+  const request = { allowPreviousBase: Boolean(values.wait || values.run), sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project };
   const finish = (snapshot: ReturnType<typeof ci.ciSnapshot>) => {
     const next = ci.ciNext(snapshot, values.ref ?? '', snapshot.pr);
     const contract = snapshot.status === 'no-run' ? dispatchContractGuidance(snapshot, values.ref ?? '') : null;

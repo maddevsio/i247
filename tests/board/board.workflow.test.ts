@@ -85,6 +85,17 @@ it.each(['sequential', 'parallel', 'rollback'])('routes current CI ownership for
   expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('ci-dispatch') });
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'pending', reason: 'not_terminal' });
   expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('do not dispatch a duplicate') });
+  for (const status of ['failure', 'cancelled'] as const) {
+    vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status, reason: 'job_failed' });
+    expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('--log-failed') });
+  }
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'failure', reason: 'pr_conflicts' });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('Resolve the base integration') });
+  if (mode === 'parallel') {
+    boardState.issues = [issue(1, owned(1, 1))];
+    vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'failure', reason: 'job_failed' });
+    expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'implementer-1', action: 'Inspect CI and correct the candidate' });
+  }
 });
 
 it('keeps a null checkpoint record and its row out of active stages', async () => {
