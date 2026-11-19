@@ -23,7 +23,7 @@ function queueLabel(queue: Queue | undefined, threshold: number | null | undefin
   if (count == null) return ru ? 'очередь не измерена' : 'queue unavailable';
   const bound = queue!.complete ? '' : ru ? 'не менее ' : 'at least ';
   const hint = threshold != null && count > threshold
-    ? ru ? ' · проверить, меняет ли очередь текущую работу' : ' · check whether queued messages change the current work'
+    ? ru ? ` · превышен порог ${threshold}` : ` · threshold ${threshold} crossed`
     : '';
   return `${ru ? 'очередь' : 'queue'} ${bound}${count}${hint}`;
 }

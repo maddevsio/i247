@@ -85,7 +85,7 @@ it('sends one escaped Russian Telegram HTML body while retaining the compact T3 
   vi.stubEnv('BOT_REF', 'fixture'); vi.stubEnv('CHAT_REF', 'fixture');
   try {
     t3CliDriver(['/fixture/t3']).send(message);
-    expect(execute.mock.calls[0][1]).toEqual(['thread', 'send', 'owner', '[scheduler] i247<&> · quotas\nCapacity\ncodex: available\nGitHub: limit requests until the budget recovers.\n']);
+    expect(execute.mock.calls[0][1]).toEqual(['thread', 'send', 'owner', '[scheduler] i247<&> · quotas\nCapacity\ncodex: available\nGitHub: budget low.\n']);
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', timezone: 'Europe/Moscow' }, http, 'ru').send(message);
     const body = JSON.parse(http.mock.calls[0][1]!.body as string);
     expect(body).toMatchObject({ chat_id: 'fixture', parse_mode: 'HTML' });

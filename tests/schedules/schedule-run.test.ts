@@ -15,8 +15,8 @@ it('sends only rising thresholds, respects intervals, and persists across passes
     expect((await pass(9999)).messages).toEqual([]);
     expect((await pass(10000)).messages).toHaveLength(2);
     expect(driver.send.mock.calls.map(([message]) => message.threadId)).toEqual(['thread-s', 'thread-c']);
-    expect(driver.send.mock.calls[0][0].message).toContain('перед решением перепроверить наблюдения');
-    expect(driver.send.mock.calls[1][0].message).toContain('[quota timer] example · quota\nload: value=5; act-now=yes');
+    expect(driver.send.mock.calls[0][0].message).toContain('load · value=5 > 3.');
+    expect(driver.send.mock.calls[1][0].message).toContain('[quota timer] example · quota\nload · value=5 > 3.');
     expect((await pass(20000)).messages).toEqual([]);
     set(1); await pass(30000);
     set(7); expect((await pass(40000)).messages).toHaveLength(2);
