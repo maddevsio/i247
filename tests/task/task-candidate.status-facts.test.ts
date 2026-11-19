@@ -11,9 +11,7 @@ import * as githubFixtures from '../fixtures/github-fixture.js';
 import { actors, candidateSha, previousSha, nativeCiEvidence, fixtureConfigFile } from '../fixtures/fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { boardMergeObservations } from '../../src/board/board-merge-observation.js';
-import { rowAction } from '../../src/board/board-action.js';
-import { readTrackedConfig } from '../../src/config/tracked-config.js';
-import { readWorkflow } from '../../src/config/workflow.js';
+import { matrixBoardAction } from '../fixtures/ci/candidate-board-action.js';
 import * as ciApi from '../../src/ci/ci-api.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -79,9 +77,14 @@ function candidate() {
 function deliveryRoute(c: ReturnType<typeof candidate>, roles = ['shipper']) {
   f.config.roles.shipper = { ...f.config.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
   c.config.workflow = { initial: 'ship', stages: {
-    ship: { owner: { roles }, roles, entry: ['Approved candidate'], output: 'Verified delivery', criteria: [], terminal: false, transitions: [{ to: 'done', when: 'Delivered' }] },
-    done: { owner: { roles }, roles, entry: ['Delivered'], output: 'Delivery recorded', criteria: [], terminal: true, transitions: [] },
+    ship: { owner: { roles }, roles, entry: ['Approved candidate'], output: 'Verified delivery', criteria: [], requires: [], declaredRequires: undefined, terminal: false, transitions: [{ to: 'done', when: 'Delivered' }] },
+    done: { owner: { roles }, roles, entry: ['Delivered'], output: 'Delivery recorded', criteria: [], requires: [], declaredRequires: undefined, terminal: true, transitions: [] },
   } };
+}
+function reviewRoute(c: ReturnType<typeof candidate>, parallel: boolean) {
+  const workflow = c.config.workflow!;
+  workflow.stages.review = { owner: { decision: 'review' }, roles: ['reviewer'], entry: ['Result'], output: 'Review', criteria: [c.config.outcomes.find(row => row.id === 'review')!], requires: parallel ? [] : c.config.outcomes.filter(row => row.source === 'ci'), declaredRequires: undefined, terminal: false, transitions: [{ to: 'ship', when: 'Approved' }] };
+  workflow.initial = 'review';
 }
 it('routes closed merged candidate reporting and exact-head record retry to the explicit delivery role', () => {
   const c = candidate();
@@ -213,19 +216,10 @@ function matrixIdentity(observation: string, merge: string, moved: string, gener
     green: observation.endsWith('green'),
   };
 }
-function matrixBoardAction(c: ReturnType<typeof candidate>, evidence: ReturnType<typeof ci.ciSnapshot>) {
-  const factory = readTrackedConfig('i247.yaml');
-  const contract = readinessForIssue({ ...factory.githubReadiness!, workflow: readWorkflow(factory, factory), delivery: c.config.delivery }, 8);
-  const rows = contract.outcomes.map(row => ({ ...row, verdict: row.source === 'ci' && evidence.status !== 'success' ? 'unknown' : 'passed' }));
-  const marks = Object.fromEntries(rows.map(row => [row.id, row.verdict]));
-  const task = { ...c.status, advisory: { admission: {} }, dependencies: { complete: true, items: [] }, assignment: { active: true }, requirementsCurrent: true };
-  const facts = { task, candidates: [f.pull], pull: f.pull, readiness: { rows }, integration: null, contract, ci: evidence } as unknown as Parameters<typeof rowAction>[0];
-  return rowAction(facts, marks, factory, factory);
-}
 it.each(currentBaseCases)('routes approved $mode candidate using strict $observation CI', ({ mode, observation }) => {
   const c = candidate();
   deliveryRoute(c);
-  if (mode !== 'sequential') c.config.workflow!.parallelReview = true;
+  reviewRoute(c, mode !== 'sequential');
   c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
   const merge = 'c'.repeat(40), moved = 'd'.repeat(40), generated = 'e'.repeat(40);
   const { liveBase, currentMerge, green } = matrixIdentity(observation, merge, moved, generated);
@@ -246,12 +240,12 @@ it.each(currentBaseCases)('routes approved $mode candidate using strict $observa
     throw new Error(endpoint);
   });
   const retained = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17', allowPreviousBase: true }); expect(retained).toMatchObject({ status: green ? 'success' : 'pending', base_sha: previousSha, run: { id: 42 }, jobs: expect.arrayContaining(jobs) });
-  const approval = structuredClone(c.status.decisions); if (mode === 'rollback') delete c.config.workflow!.parallelReview;
+  const approval = structuredClone(c.status.decisions); if (mode === 'rollback') reviewRoute(c, false);
   expect(c.status.decisions).toEqual(approval);
   const strict = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17' });
   const next = ci.ciNext({ ...strict, project: 'i247' }, f.pull.head.ref, '17');
   const projected = c.project(); const board = new Map(boardMergeObservations(c.config, [{ number: 17, head: { sha: candidateSha } }], 'i247')).get(`${candidateSha}:17`)!;
-  const action = matrixBoardAction(c, board);
+  const action = matrixBoardAction(c, board, f.pull);
   expect(board).toMatchObject({ status: strict.status, base_sha: strict.base_sha, tested_sha: strict.tested_sha });
   expect(projected.ci?.status).toBe(strict.status); expect(projected.ci?.base_sha).toBe(strict.base_sha);
   if (observation === 'same-base') {
@@ -271,7 +265,7 @@ it.each(currentBaseCases)('routes approved $mode candidate using strict $observa
     expect(action).toMatchObject({ actor: 'CI operator', next: next.command });
     expect(projected.next).toContain('CI operator:');
     const ref = f.pull.head.ref; Object.assign(f.pull.head, { ref: undefined });
-    expect(matrixBoardAction(c, board).next).toContain('Unresolved CI observation'); Object.assign(f.pull.head, { ref });
+    expect(matrixBoardAction(c, board, f.pull).next).toContain('Unresolved CI observation'); Object.assign(f.pull.head, { ref });
   }
   if (mode === 'parallel' && observation === 'old-base') {
     c.status.decisions[0].decision = null;
@@ -282,7 +276,7 @@ it.each(currentBaseCases)('routes approved $mode candidate using strict $observa
 it('does not let an old pending run mask a failure observed on the current base', () => {
   const c = candidate();
   deliveryRoute(c);
-  c.config.workflow!.parallelReview = true;
+  reviewRoute(c, true);
   c.config.delivery = { ...c.config.delivery, freshness: 'merge-result' };
   f.ciSpy.mockImplementation((_config, request) => request.allowPreviousBase
     ? { ...nativeCiEvidence(), status: 'pending', base_sha: previousSha }

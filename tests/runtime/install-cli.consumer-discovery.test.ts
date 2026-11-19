@@ -84,13 +84,13 @@ function switchReviewGuidance(root: string, run: (args: string[], cwd: string) =
     expect(result.status, String(result.stderr)).toBe(0);
     return String(result.stdout);
   };
-  delete config.workflow!.parallelReview;
+  delete config.workflow!.stages.review.requires;
   writeFileSync(join(root, 'i247.yaml'), stringify(config));
   expect(guidance()).toContain('Independent review requires the current result and green CI');
-  config.workflow!.parallelReview = true;
+  config.workflow!.stages.review.requires = ['TASK-IMPL'];
   writeFileSync(join(root, 'i247.yaml'), stringify(config));
   expect(guidance()).toContain('Independent review may proceed while CI runs');
-  config.workflow!.parallelReview = false;
+  config.workflow!.stages.review.requires = ['TASK-IMPL', 'TASK-CHECK'];
   writeFileSync(join(root, 'i247.yaml'), stringify(config));
   expect(guidance()).toContain('Independent review requires the current result and green CI');
 }

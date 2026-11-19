@@ -35,7 +35,7 @@ it('displays alternative stages and actions through build, inspect and ship', as
   expect(pending.tasks[1].stage).toBe('build');
   expect(pending.tasks[1].next.action).toBe('Inspect current-head CI');
   expect(pending.tasks[1].readiness!.blockers.find(row => row.criterion.startsWith('TASK-'))!.criterion).toContain('TASK-CHECK');
-  boardState.config.workflow!.parallelReview = true;
+  boardState.config.workflow!.stages.inspect.requires = ['TASK-IMPL'];
   const parallel = projectBoard(boardState.config, 'example');
   expect(parallel.tasks[1].next.action).toBe('Obtain independent review (inspector)');
   expect(parallel.tasks[0].next.action).toBe('Publish result');
@@ -53,20 +53,22 @@ it('displays alternative stages and actions through build, inspect and ship', as
   boardState.issues[1] = issue(2, changes);
   expect(projectBoard(boardState.config, 'example').tasks[1].next).toEqual({ actor: 'implementer-2', action: 'Correct candidate and publish task-impl for the new head' });
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'pending' });
-  delete boardState.config.workflow!.parallelReview;
+  boardState.config.workflow!.stages.inspect.requires = ['TASK-IMPL', 'TASK-CHECK'];
   expect(projectBoard(boardState.config, 'example').tasks[1].next).toEqual({ actor: 'implementer-2', action: 'Correct candidate and publish task-impl for the new head' });
 });
 
 it('keeps the configured CI route when there is no review purpose', async () => {
   const [{ projectBoard }, ci] = await Promise.all([import('../../src/board/board.js'), import('../../src/ci/ci.js')]);
   const config = boardState.config;
-  config.workflow!.parallelReview = true;
+  config.workflow!.stages.inspect.requires = ['TASK-IMPL'];
   config.githubReadiness!.decisions!.audit = config.githubReadiness!.decisions!.review;
   config.workflow!.stages.inspect.owner = { decision: 'audit' };
   boardState.issues = [issue(1, owned(1, 1))];
   boardState.pulls = [pull(1)];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'pending' });
   expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Inspect current-head CI');
+  vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
+  expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Obtain independent review (inspector)');
 });
 
 it('routes missing merge-result observation to CI without declaring it green', async () => {
@@ -75,20 +77,47 @@ it('routes missing merge-result observation to CI without declaring it green', a
   boardState.issues = [issue(1, owned(1, 1))];
   boardState.pulls = [{ ...pull(1), base: { sha: 'b'.repeat(40), ref: 'main' } }];
   vi.mocked(observations.boardMergeObservations).mockReturnValue([]);
-  const task = projectBoard(boardState.config, 'example').tasks[0];
-  expect(task.marks['TASK-CHECK']).not.toBe('passed');
-  expect(task.next.actor).toBe('CI operator');
+  expect(projectBoard(boardState.config, 'example').tasks[0]).toMatchObject({ marks: { 'TASK-CHECK': 'unknown' }, next: { actor: 'CI operator' } });
+});
+
+it.each(['sequential', 'rollback'])('offers admitted review after retained green in %s mode', async mode => {
+  const [{ projectBoard }, ci] = await Promise.all([import('../../src/board/board.js'), import('../../src/ci/ci.js')]);
+  boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
+  if (mode === 'rollback') boardState.config.workflow!.stages.inspect.requires = ['TASK-IMPL'];
+  boardState.issues = [issue(1, owned(1, 1))];
+  boardState.pulls = [{ ...pull(1), base: { sha: 'b'.repeat(40), ref: 'main' } }];
+  if (mode === 'rollback') boardState.config.workflow!.stages.inspect.requires = ['TASK-IMPL', 'TASK-CHECK'];
+  const evidence = { ...nativeCiEvidence(), identity: 'merge-result' as const, pr: '101', base_sha: 'b'.repeat(40) };
+  vi.mocked(ci.ciSnapshot).mockImplementation((_settings, request) => request.allowPreviousBase ? evidence : { ...evidence, status: 'stale', reason: 'merge_result_base_stale' });
+  const row = projectBoard(boardState.config, 'example').tasks[0];
+  expect(row.marks['TASK-CHECK']).not.toBe('passed');
+  expect(row.next.action).toBe('Obtain independent review (inspector)');
+  const incomplete = owned(1, 1);
+  incomplete.progress!.outcomes![0].verdict = 'failed';
+  boardState.issues = [issue(1, incomplete)];
+  expect(projectBoard(boardState.config, 'example').tasks[0].next.action).toBe('Publish result');
+});
+
+it('routes an unmet declared prerequisite before a decision', async () => {
+  const { projectBoard } = await import('../../src/board/board.js');
+  const config = boardState.config;
+  config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'EXTRA', meaning: 'Extra decision', source: 'decision', next: 'Obtain extra decision', requiredForDelivery: false });
+  config.githubReadiness!.decisions!.audit = { ...config.githubReadiness!.decisions!.review, criterion: 'EXTRA' };
+  config.workflow!.stages.inspect.requires = ['TASK-IMPL', 'EXTRA'];
+  boardState.issues = [issue(1, owned(1, 1))];
+  boardState.pulls = [pull(1)];
+  expect(projectBoard(config, 'example').tasks[0].next.action).toBe('Obtain independent audit (inspector)');
 });
 
 it.each(['sequential', 'parallel', 'rollback'])('routes current CI ownership for approved %s candidates', async mode => {
   const [{ projectBoard }, ci] = await Promise.all([import('../../src/board/board.js'), import('../../src/ci/ci.js')]);
   boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
-  if (mode !== 'sequential') boardState.config.workflow!.parallelReview = true;
+  if (mode !== 'sequential') boardState.config.workflow!.stages.inspect.requires = ['TASK-IMPL'];
   const approved = owned(1, 2);
   for (const row of [approved.decisionAssignments[0], approved.decisions[0]]) Object.assign(row, { role: 'inspector' });
   boardState.issues = [issue(1, approved)];
   boardState.pulls = [{ ...pull(1), base: { sha: 'b'.repeat(40), ref: 'main' } }];
-  if (mode === 'rollback') delete boardState.config.workflow!.parallelReview;
+  if (mode === 'rollback') boardState.config.workflow!.stages.inspect.requires = ['TASK-IMPL', 'TASK-CHECK'];
   const snapshot = { ...nativeCiEvidence(), identity: 'merge-result' as const, pr: '101', base_sha: 'b'.repeat(40), tested_sha: 'c'.repeat(40) };
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'stale', reason: 'merge_result_base_stale' });
   expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'lead', action: 'Run guarded deliver (refreshes base CI)' });

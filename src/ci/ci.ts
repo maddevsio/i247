@@ -107,7 +107,8 @@ function staleRevisionReason(root: string, input: ReturnType<typeof requestSchem
 
 function headMergeSnapshot(config: CiConfig, request: CiRequest, context: Omit<RunObservation, 'testedSha'>): ReturnType<typeof ciResult> {
   const retained = retainedMergeCi(context, request.merge);
-  if (retained?.status === 'success' || retained?.status === 'no-run' || context.input.run && request.merge && retained) return retained;
+  if (request.merge) return retained && retained.status !== 'no-run' ? retained : ciResult({ ...context.evidence, tested_sha: request.merge.merge, base_sha: request.merge.base }, 'no-run', 'no_matching_run');
+  if (retained?.status === 'success' || retained?.status === 'no-run') return retained;
   const current = ciSnapshot(config, { ...request, allowPreviousBase: false }, context.completedJobs);
   if (current.status === 'success' || current.status === 'pending') return current;
   return retained ?? current;

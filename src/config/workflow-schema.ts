@@ -12,7 +12,6 @@ export const workflowSchema = z.strictObject({
     startsWith: z.record(id, id).optional().describe('Optional task-type to starting stage guidance; omitted types use initial.'),
   }).optional().describe('Factory entry point before task assignment; descriptive, not an additional admission gate.'),
   initial: id.describe('Stage at which an assigned task starts.'),
-  parallelReview: z.boolean().optional().describe('Allow independent review of the published current result while CI runs; delivery still requires both.'),
   stages: z.record(id, z.strictObject({
     owner: z.union([
       z.strictObject({ roles: z.array(id).min(1).refine(roles => new Set(roles).size === roles.length, 'Stage owner roles must be unique').describe('Configured role IDs owning the stage.') }),
@@ -21,6 +20,7 @@ export const workflowSchema = z.strictObject({
     entry: z.array(text).min(1).describe('All entry conditions, as human-readable guidance.'),
     output: text.describe('Expected stage result, including non-criterion outputs such as delivery.'),
     criteria: z.array(criterion).default([]).describe('Existing taskDefaults.outcomes IDs; decision owners inherit their criterion.'),
+    requires: z.array(criterion).refine(rows => new Set(rows).size === rows.length, 'Stage prerequisites must be unique').optional().describe('Outcome IDs required before entering this stage; omitted uses preceding stages.'),
     terminal: z.boolean().default(false).describe('Whether this stage ends the process.'),
     transitions: z.array(z.strictObject({ to: id.describe('Destination stage ID.'), when: text.describe('Condition permitting this transition.') })).default([]).describe('Allowed forward and return paths.'),
   })).refine(stages => Object.keys(stages).length > 0, 'At least one workflow stage is required'),

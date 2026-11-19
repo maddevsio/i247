@@ -418,7 +418,6 @@ workflow:
     roles: [ coordinator ]
     method: Approved scope is assigned by the configured planning actor.
   initial: implementation
-  parallelReview: true
   stages:
     implementation:
       owner: { roles: [ implementer ] }
@@ -437,6 +436,7 @@ workflow:
         - { to: implementation, when: CI fails and code needs correction }
     review:
       owner: { decision: review }
+      requires: [ TASK-IMPL ]
       entry: [ Independent reviewer assigned and configured review prerequisites pass ]
       output: Independent exact-revision code review decision
       transitions:
@@ -444,6 +444,7 @@ workflow:
         - { to: implementation, when: Review requests changes }
     delivery:
       owner: { roles: [ coordinator ] }
+      requires: [ TASK-IMPL, TASK-CHECK, TASK-REVIEW ]
       entry: [ All required outcomes pass and current-base delivery gate passes ]
       output: Verified merge and issue closure
       transitions:

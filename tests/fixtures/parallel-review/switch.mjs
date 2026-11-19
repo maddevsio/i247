@@ -25,11 +25,12 @@ initial.githubReadiness.taskDefaults.outcomes = [
 initial.githubReadiness.decisions.review.criterion = 'REVIEW';
 initial.workflow.stages.implementation.criteria = ['SCOPE'];
 initial.workflow.stages.ci.criteria = ['CI'];
+initial.workflow.stages.delivery.requires = ['SCOPE', 'CI', 'REVIEW'];
 initial.delivery.freshness = 'head-contains-base';
 initial.root = root;
 const sha = 'a'.repeat(40), issue = 8;
 function configured(value) {
-  if (value === undefined) delete initial.workflow.parallelReview; else initial.workflow.parallelReview = value;
+  if (value === undefined) delete initial.workflow.stages.review.requires; else initial.workflow.stages.review.requires = value ? ['SCOPE'] : ['SCOPE', 'CI'];
   writeFileSync(configPath,JSON.stringify(initial));
   const config = readTrackedConfig(configPath);
   return readinessForIssue({...config.githubReadiness,delivery:config.delivery,workflow:readWorkflow(config,config)},issue);

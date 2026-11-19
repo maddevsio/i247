@@ -8,19 +8,30 @@ type Project = FactoryConfig;
 export function readWorkflow(_config: FactoryConfig, project: Project) {
   if (!project.workflow) return undefined;
   const outcomes = project.githubReadiness?.taskDefaults?.outcomes ?? [];
-  return {
+  const model = {
     initial: project.workflow.initial,
-    ...(project.workflow.parallelReview ? { parallelReview: true } : {}),
     stages: Object.fromEntries(Object.entries(project.workflow.stages).map(([id, stage]) => {
       const decision = 'decision' in stage.owner ? project.githubReadiness!.decisions![stage.owner.decision] : undefined;
       const roles = 'roles' in stage.owner ? stage.owner.roles : decision!.roles;
       const criteria = [...new Set([...stage.criteria, ...(decision ? [decision.criterion] : [])])];
-      return [id, { ...stage, roles: [...roles], criteria: criteria.map(key => ({ ...outcomes.find(row => row.id === key)! })) }];
+      return [id, { ...stage, declaredRequires: stage.requires, roles: [...roles], criteria: criteria.map(key => ({ ...outcomes.find(row => row.id === key)! })), requires: [] as typeof outcomes }];
     })),
   };
+  const preceding: string[] = [];
+  for (const stage of workflowStages(model)) {
+    const declared = project.workflow.stages[stage.id].requires;
+    model.stages[stage.id].requires = (declared ?? preceding).map(key => ({ ...outcomes.find(row => row.id === key)! }));
+    preceding.push(...stage.criteria.map(row => row.id));
+  }
+  return model;
 }
 
 export type Workflow = NonNullable<ReturnType<typeof readWorkflow>>;
+
+/** Resolve an existing decision stage's configured prerequisites. */
+export function decisionStage(model: Workflow | undefined, purpose: string) {
+  return model ? workflowStages(model).find(stage => 'decision' in stage.owner && stage.owner.decision === purpose) : undefined;
+}
 
 /** Follow configured forward edges once; return edges retain the existing evidence cycle. */
 export function workflowStages(model: Workflow) {
@@ -46,12 +57,14 @@ export function firstIncompleteWorkflowStage(stages: ReturnType<typeof workflowS
 }
 
 /** Project observed evidence onto the configured stage, without granting readiness. */
-export function observedWorkflowStage(model: Workflow | undefined, passed: Parameters<typeof firstIncompleteWorkflowStage>[1], delivered = false) {
+export function observedWorkflowStage(model: Workflow | undefined, passed: Parameters<typeof firstIncompleteWorkflowStage>[1], delivered = false, ciFailed = false) {
   if (!model) return undefined;
   const stages = workflowStages(model);
   const terminals = stages.filter(stage => stage.terminal);
   const delivery = deliveryStages(model);
-  return (delivered ? terminals.length === 1 ? terminals[0] : undefined : firstIncompleteWorkflowStage(stages, passed)?.stage
+  const first = firstIncompleteWorkflowStage(stages, passed);
+  const eligible = !ciFailed && first?.criterion.source === 'ci' ? stages.find(stage => 'decision' in stage.owner && stage.requires.every(row => passed(row, stage)) && stage.criteria.some(row => !passed(row, stage))) : undefined;
+  return (delivered ? terminals.length === 1 ? terminals[0] : undefined : eligible ?? first?.stage
     ?? (delivery.length === 1 ? delivery[0] : undefined))?.id;
 }
 

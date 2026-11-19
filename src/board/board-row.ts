@@ -15,6 +15,8 @@ import * as taskObservation from '../task/task-observation.js';
 import { projectTaskFacts } from '../task/task-status.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { planningRoles, deliveryRoles } from './action-roles.js';
+import { ciSnapshot } from '../ci/ci.js';
+import { decisionStage } from '../config/workflow.js';
 
 export type Task = ReturnType<typeof projectTaskFacts>;
 type BoardContext = {
@@ -71,7 +73,16 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const integration = pull ? prIntegration(pull, null, task.owner, contract.delivery.freshness) : null;
   const readiness = rowReadiness(contract, task, observation, pull, issue, ciByHead);
   const ci = pull ? rowCi(contract, pull, ciByHead) : undefined;
-  return { task, candidates, pull, integration, readiness, contract, ci };
+  const retainedReview = reviewFromRetainedCi(contract, task, pull, readiness, ci);
+  return { task, candidates, pull, integration, readiness, contract, ci, retainedReview };
+}
+
+function reviewFromRetainedCi(contract: ReturnType<typeof readinessForIssue>, task: Task, pull: ReturnType<typeof readPull> | null, readiness: ReturnType<typeof rowReadiness>, ci: ReturnType<typeof observeCi> | undefined) {
+  const stage = decisionStage(contract.workflow, 'review');
+  if (!stage || !stage.requires.some(row => row.source === 'ci') || !pull || !readiness || !ci || ['success', 'failure', 'cancelled'].includes(ci.status)) return false;
+  if (task.progress?.revision !== pull.head.sha || !task.decisions.some(row => row.purpose === 'review' && !row.decision)) return false;
+  if (stage.requires.some(required => required.source !== 'ci' && readiness.rows.find(row => row.id === required.id)?.verdict !== 'passed')) return false;
+  return ciSnapshot(contract, { sha: pull.head.sha, pr: String(pull.number), allowPreviousBase: true }).status === 'success';
 }
 
 function rowReadiness(contract: ReturnType<typeof readinessForIssue>, task: Task, observation: ReturnType<typeof taskObservation.taskFromIssue>, pull: ReturnType<typeof readPull> | null, issue: z.infer<typeof taskObservation.issueSchema>, ciByHead: BoardContext['ciByHead']) {

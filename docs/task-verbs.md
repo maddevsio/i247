@@ -35,16 +35,19 @@ current evidence. A ready phase does not bypass the delivery gate.
 
 Publish `task-impl` for the current head after the local gate and push. At the
 configured CI stage, read `ci-status` and dispatch its suggested command once if
-needed. With `workflow.parallelReview: true`, independent review may proceed
-after the current result and local check while CI runs; otherwise review requires
-green CI first. Delivery requires both current-head approval and current-base green
+needed. A review stage with `requires: [TASK-IMPL]` permits independent review
+after the current result and local check while CI runs. Add `TASK-CHECK` to that
+list to require green CI before review; omitted prerequisites use preceding stages.
+Delivery requires both current-head approval and current-base green
 CI. On failure read the brief, fix and repeat the
 validation chain. When explicitly waiting, add `--wait` to
 `i247 ci-status --project example --sha <full-head-sha> --ref <branch> --pr N`.
 WAIT polls read-only for up to 30 minutes, shows
 queued duration on stderr, and prints the normal result (including JSON when
 requested); it exits 0 for success and 2 for failure, cancellation, timeout or
-unavailable/stale evidence. It never dispatches CI.
+unavailable/stale evidence. It never dispatches CI. Follow the command printed
+by `ci-dispatch`: for merge-result CI it includes the expected merge and base so
+the wait stays bound to that dispatch even if the base moves.
 
 The supervisor and configured coordinator can file approved tasks with `task-new`;
 use trusted ROLE/SESSION selectors and the configured task template.

@@ -1,10 +1,10 @@
 # Worker protocol
 
-When `workflow.parallelReview` is enabled, publish the current-head `task-impl`
+When the review stage requires only the published implementation, publish the current-head `task-impl`
 after the local check and let independent review proceed while exact-candidate CI
 runs. A changes verdict returns work to the same implementer without waiting for
 the old run. The corrected head needs its own result, independent review and CI.
-Omitting the setting keeps CI before review. Switching it off preserves existing
+Omitting stage prerequisites keeps preceding CI before review. Adding the CI outcome to review prerequisites preserves existing
 evidence; delivery still requires current-head approval and green current-base CI.
 This project's tracked review policy disables base-merge carry-over, so even a
 clean base merge needs a fresh review of the new head in either mode.

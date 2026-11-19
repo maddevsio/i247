@@ -15,6 +15,8 @@ function workflowFixture() {
   project.workflow = readTrackedConfig('i247.yaml').workflow;
   project.workflow!.stages.implementation.criteria = ['SCOPE'];
   project.workflow!.stages.ci.criteria = ['CI'];
+  project.workflow!.stages.review.requires = ['SCOPE'];
+  project.workflow!.stages.delivery.requires = ['SCOPE', 'CI', 'REVIEW'];
   settings.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'Run CI', requiredForDelivery: true });
   return { settings, project };
 }
@@ -22,6 +24,10 @@ function workflowFixture() {
 function candidateStatus({ settings, project }: ReturnType<typeof workflowFixture>) {
   const config = readinessForIssue({ ...settings, workflow: readWorkflow(project, project) }, 8);
   return taskCandidate(config, projectTaskStatus(config, 8), project);
+}
+
+function setReviewRequirements(project: ReturnType<typeof workflowFixture>['project'], parallel: boolean) {
+  project.workflow!.stages.review.requires = parallel ? ['SCOPE'] : ['SCOPE', 'CI'];
 }
 
 it('requires a published current-cycle result before parallel review', () => {
@@ -53,9 +59,46 @@ it('requires a published current-cycle result before parallel review', () => {
   expect(check).toThrow('Current task-impl required');
 });
 
+it('enforces another configured decision outcome when declared as a review prerequisite', () => {
+  const { settings, project } = workflowFixture();
+  project.workflow!.stages.review.requires = ['SCOPE', 'ACCEPTANCE'];
+  run('task-impl', { pr: 17, summary: 'Local quick passed' });
+  const config = readinessForIssue({ ...settings, workflow: readWorkflow(project, project) }, 8);
+  expect(() => requireEarlierDecisions(config, verbState.f.state(), 'review', data.candidateSha)).toThrow('Earlier decision');
+  expect(candidateStatus({ settings, project }).next).not.toContain('review (reviewer)');
+  project.workflow!.stages.review.requires = ['SCOPE', 'CI', 'ACCEPTANCE'];
+  settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
+  const green = { ...data.nativeCiEvidence(), identity: 'merge-result' as const, pr: '17' };
+  verbState.f.ciSpy.mockImplementation((_config, request) => request.allowPreviousBase ? green : { ...green, status: 'stale', reason: 'merge_result_base_stale' });
+  expect(candidateStatus({ settings, project }).next).not.toContain('review (reviewer)');
+});
+
+it('routes an unmet CI prerequisite even without a CI stage criterion', () => {
+  const { settings, project } = workflowFixture();
+  project.workflow!.stages.ci.criteria = [];
+  project.workflow!.stages.review.requires = ['SCOPE', 'CI'];
+  verbState.f.checks[0].status = 'in_progress';
+  run('task-impl', { pr: 17, summary: 'Local quick passed' });
+  expect(candidateStatus({ settings, project }).next).toBe('Run CI');
+});
+
+it.each([false, true])('requires an unlisted decision outcome, staged %s', staged => {
+  const { settings, project } = workflowFixture();
+  settings.taskDefaults!.outcomes.push({ id: 'EXTRA', meaning: 'Extra decision', source: 'decision', next: 'Obtain extra decision', requiredForDelivery: false });
+  project.workflow!.stages.review.requires = ['SCOPE', 'EXTRA'];
+  if (staged) {
+    project.workflow!.stages.extra = { ...project.workflow!.stages.review, owner: { decision: 'acceptance' }, criteria: ['EXTRA'], requires: ['SCOPE'] };
+    project.workflow!.stages.ci.transitions[0].to = 'extra';
+    project.workflow!.stages.extra.transitions = [{ to: 'review', when: 'Extra decision passes' }];
+  }
+  run('task-impl', { pr: 17, summary: 'Local quick passed' });
+  const config = readinessForIssue({ ...settings, workflow: readWorkflow(project, project) }, 8);
+  expect(() => requireEarlierDecisions(config, verbState.f.state(), 'review', data.candidateSha)).toThrow('Earlier decision');
+});
+
 it('publishes during pending CI and requires current green CI for independent review', () => {
   const { settings, project } = workflowFixture();
-  delete project.workflow!.parallelReview;
+  delete project.workflow!.stages.review.requires;
   const check = verbState.f.checks[0];
   check.status = 'in_progress';
   run('task-impl', { pr: 17, summary: 'Local gate passed' });
@@ -76,13 +119,40 @@ it('publishes during pending CI and requires current green CI for independent re
   expect(readinessMarkdown(prStatus(readiness, observePr(readiness, 17)))).toContain('- [ ] Independent review passed');
 });
 
+it.each(['sequential', 'rollback'])('routes to admitted review on retained green after base movement in %s mode', mode => {
+  const { settings, project } = workflowFixture();
+  settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
+  if (mode === 'rollback') project.workflow!.stages.review.requires = ['SCOPE'];
+  run('task-impl', { pr: 17, summary: 'Local quick passed' });
+  delete project.workflow!.stages.review.requires;
+  const green = { ...data.nativeCiEvidence(), identity: 'merge-result' as const, pr: '17' };
+  verbState.f.ciSpy.mockImplementation((_config, request) => request.allowPreviousBase ? green : { ...green, status: 'stale', reason: 'merge_result_base_stale' });
+  const status = candidateStatus({ settings, project });
+  expect(status.ci?.status).toBe('stale');
+  expect(status.phase).not.toContain('ready');
+  expect(status.next).toContain('review');
+  expect(() => assign()).not.toThrow();
+});
+
+it.each([false, true])('does not request review or redispatch for failed current CI in parallel mode %s', parallel => {
+  const { settings, project } = workflowFixture();
+  setReviewRequirements(project, parallel);
+  settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
+  run('task-impl', { pr: 17, summary: 'Local quick passed' });
+  verbState.f.ciSpy.mockReturnValue({ ...data.nativeCiEvidence(), status: 'failure' });
+  const status = candidateStatus({ settings, project });
+  expect(status.next).toContain(parallel ? 'inspect CI and correct' : 'inspect CI failure');
+  expect(status.next).not.toContain('review');
+  expect(status.next).not.toContain('dispatch');
+});
+
 it('switches review admission by config while preserving in-flight decisions and exact-head evidence', () => {
   const { settings, project } = workflowFixture();
-  delete project.workflow!.parallelReview;
+  delete project.workflow!.stages.review.requires;
   verbState.f.checks[0].status = 'in_progress';
   run('task-impl', { pr: 17, summary: 'Local quick passed' });
   expect(() => assign()).toThrow('green CI');
-  project.workflow!.parallelReview = true;
+  project.workflow!.stages.review.requires = ['SCOPE'];
   assign();
   const candidate = () => candidateStatus({ settings, project });
   expect(candidate().next).toContain('review');
@@ -90,14 +160,14 @@ it('switches review admission by config while preserving in-flight decisions and
   const old = structuredClone(verbState.f.state().decisions);
   const oldResult = structuredClone(verbState.f.state().requests.find(row => row.id === verbState.f.state().progress?.operationId));
   expect(candidate().next).toContain('correct the candidate');
-  project.workflow!.parallelReview = false;
+  project.workflow!.stages.review.requires = ['SCOPE', 'CI'];
   expect(verbState.f.state().decisions).toEqual(old);
   expect(candidate().next).toContain('correct the candidate');
   expect(() => review()).toThrow('green CI');
   verbState.f.pull.head.sha = data.previousSha;
   expect(candidate().next).toContain('publish task-impl');
   expect(verbState.f.state().decisions).toEqual(old);
-  project.workflow!.parallelReview = true;
+  project.workflow!.stages.review.requires = ['SCOPE'];
   run('task-impl', { pr: 17, summary: 'Corrected and locally checked' });
   expect(verbState.f.state().decisions).toEqual(old);
   expect(candidate().decisions.find(row => row.purpose === 'review')?.decision).toBeNull();
@@ -120,7 +190,7 @@ it('retains a pending-CI approval on switchback without granting delivery', () =
   expect(status().phase).not.toContain('ready');
   expect(status().next).toContain('inspect CI and correct the candidate');
   verbState.f.checks[0].status = 'in_progress';
-  project.workflow!.parallelReview = false;
+  project.workflow!.stages.review.requires = ['SCOPE', 'CI'];
   expect(verbState.f.state().decisions).toEqual(recorded);
   const candidate = status();
   expect(candidate.phase).not.toContain('ready');
@@ -137,7 +207,7 @@ it('retains a pending-CI approval on switchback without granting delivery', () =
 
 it.each([false, true])('blocks delivery on missing approval, changes and non-green CI in parallel mode %s', parallel => {
   const { settings, project } = workflowFixture();
-  project.workflow!.parallelReview = parallel;
+  setReviewRequirements(project, parallel);
   project.roles.coordinator.permissions = [...new Set([...project.roles.coordinator.permissions, 'delivery.execute' as const])];
   delete settings.decisions!.acceptance;
   settings.taskDefaults!.outcomes.find(row => row.id === 'ACCEPTANCE')!.requiredForDelivery = false;
