@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { cliInput } from '../../src/cli/cli-input.js';
+import { runCli } from '../../src/cli/cli.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { showSense } from '../../src/sensors/sense-cli.js';
@@ -13,6 +14,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 const day = 86400000;
 const now = Date.UTC(2026, 0, 15);
+const topThree = 'a.ts — 4, b.ts — 2, c.ts — 2';
 
 function history(root: string) {
   const git = (args: string[], time = now) => execFileSync('git', args, {
@@ -40,12 +42,11 @@ function history(root: string) {
   };
 }
 
-it('uses the same seven-day top three in SENSE and scheduled digests', async () => {
+function conflictFixture() {
   const { config, directory } = scheduleFixture('changed');
   onTestFinished(directory.remove);
   const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
   onTestFinished(() => clock.mockRestore());
-  mockSharedSensorWorker();
   const merge = history(directory.path);
   merge(8, ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'old.ts']);
   merge(6, ['a.ts', 'c.ts', 'b.ts', 'd.ts']);
@@ -57,6 +58,11 @@ it('uses the same seven-day top three in SENSE and scheduled digests', async () 
   config.scheduling!.schedules.quota.contents = { kind: 'sensors', sensors: ['conflicts'], condition: 'changed' };
   const path = join(directory.path, 'factory.json');
   const save = (settings: object) => writeFileSync(path, JSON.stringify({ ...config, sensors: { conflicts: settings } }));
+  return { config, path, save };
+}
+
+it('shows the seven-day top three from public SENSE in the role or project language', async () => {
+  const { config, path, save } = conflictFixture();
   save({});
   const baseline = await sense(loadConfig(path), 'example', 'conflicts');
   expect(baseline.sensors[0].data).toEqual({ since: '1d', files: [{ file: 'a.ts', count: 2 }] });
@@ -68,16 +74,30 @@ it('uses the same seven-day top three in SENSE and scheduled digests', async () 
   save({ historyDays: 7, topN: 3 });
   const limited = await sense(loadConfig(path), 'example', 'conflicts');
   expect(limited.sensors[0].data).toEqual({ since: '7d', topN: 3, files: ranked.slice(0, 3) });
-  const output = 'a.ts — 4, b.ts — 2, c.ts — 2';
-  const scheduled = await runSchedules(loadConfig(path), 'example', true, { now: () => now });
-  for (const [role, heading, digestHeading] of [
-    ['coordinator', 'Conflicts over 7 days · top 3', 'Conflicts over 7 days; top 3'],
-    ['supervisor', 'Конфликты за 7 дней · топ-3', 'Конфликты за 7 дней; топ-3'],
+  for (const [role, heading] of [
+    ['supervisor', 'Конфликты за 7 дней · топ-3'],
+    ['coordinator', 'Conflicts over 7 days · top 3'],
+    ['', 'Конфликты за 7 дней · топ-3'],
   ]) {
+    config.language = role ? 'en' : 'ru';
+    save({ historyDays: 7, topN: 3 });
+    const selector = role ? ['--role', role] : [];
     const write = vi.fn();
-    await showSense(cliInput(['sense', '--config', path, '--project', 'example', '--sensor', 'conflicts', '--role', role], write));
-    expect.soft(write.mock.lastCall?.[0]).toBe(`${heading}: ${output} · act-now=no\n`);
-    expect.soft(scheduled.messages.find(message => message.role === role)?.message.split('\n')).toContain(`${digestHeading}: ${output}; act-now=no`);
+    await runCli(['sense', '--config', path, '--project', 'example', '--sensor', 'conflicts', '--quiet', ...selector], write);
+    expect(write.mock.lastCall?.[0]).toBe(`${heading}: ${topThree} · act-now=no\n`);
+  }
+});
+
+it('shows the same seven-day top three in both scheduled digest languages', async () => {
+  const { path, save } = conflictFixture();
+  mockSharedSensorWorker();
+  save({ historyDays: 7, topN: 3 });
+  const scheduled = await runSchedules(loadConfig(path), 'example', true, { now: () => now });
+  for (const [role, heading] of [
+    ['coordinator', 'Conflicts over 7 days; top 3'],
+    ['supervisor', 'Конфликты за 7 дней; топ-3'],
+  ]) {
+    expect(scheduled.messages.find(message => message.role === role)?.message.split('\n')).toContain(`${heading}: ${topThree}; act-now=no`);
   }
 });
 
