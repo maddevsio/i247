@@ -70,8 +70,9 @@ it('uses the same acquired board with zero incremental GitHub requests and no hi
   const input = setup([1, 2, 3, 4]);
   const before = [...boardState.calls];
   const result = evaluateTeamAdvice(input);
-  expect(result.advice).toEqual([{ condition: 'uncertain-opportunity', kind: 'check-applicability', role: 'dispatcher',
-    issues: [1, 2, 3], message: 'Check dependencies, capacity and resource ownership for #1, #2, #3 before assignment.' }]);
+  expect(result.advice).toMatchObject([{ condition: 'uncertain-opportunity', kind: 'check-applicability', role: 'dispatcher', issues: [1, 2, 3] }]);
+  expect(result.advice[0].message).toContain('#1: fresh eligible worker capacity is unconfirmed, resource conflicts are unverified, admission is unconfirmed.');
+  expect(result.advice[0].message).toMatch(/Decide using the available evidence\.$/);
   expect(evaluateTeamAdvice({ ...input, board: null })).toMatchObject({ productive: null, waiting: null, unknown: null, advice: [] });
   expect(evaluateTeamAdvice({ ...input, capacity: undefined, facts: null, runtime: null }).advice).toEqual(result.advice);
   const partial = { ...input, facts: null };
@@ -145,6 +146,13 @@ it('routes blocked-queue planning to configured roles and disables routes explic
   expect(evaluateTeamAdvice(input).advice).toEqual([]);
 });
 
+it('does not prescribe planning when unclassified workers could already meet the target', () => {
+  const input = setup([]);
+  input.settings.desiredProductive = 1;
+  worker(input, 10);
+  expect(evaluateTeamAdvice(input)).toMatchObject({ productive: 0, unknown: 1, opportunity: null, advice: [] });
+});
+
 it('does not upgrade actual unassigned resource-unknown projections to action advice', () => {
   const input = setup();
   const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, 1), taskFromIssue({ ...issue(1), state: 'open' }),
@@ -164,8 +172,10 @@ it('requires every positive observation before offering one named action or conc
   facts.advisory.conflicts = { state: 'no', reason: 'resources_disjoint', references: [], next: 'Clear', matches: [] };
   input.facts = [facts];
   input.capacity!.throttling = { [input.config.id]: { mode: 'normal', maxImplementers: null, reasons: [], unknown: [] } };
-  expect(evaluateTeamAdvice(input).advice).toEqual([{ condition: 'confirmed-opportunity', kind: 'action-or-reason',
+  const confirmed = evaluateTeamAdvice(input);
+  expect(confirmed.advice).toEqual([{ condition: 'confirmed-opportunity', kind: 'action-or-reason',
     role: 'dispatcher', issues: [1], message: 'Assign #1 or record a concrete deferral.' }]);
+  expect(renderBoard({ ...input.board!, teamAdvice: confirmed })).toContain('dispatcher: Assign #1 or record a concrete deferral.');
   input.core = undefined;
   expect(evaluateTeamAdvice(input).advice[0].kind).toBe('check-applicability');
   input.core = { lifecycle: 'initialized', recovery: { hold: false }, stop: null } as CoreState;
@@ -252,8 +262,8 @@ it('adds observed team states and routed advice to board output while preserving
   const rendered = renderBoard({ ...input.board!, teamAdvice: evaluation });
   expect(rendered).toContain('Team: productive=1 waiting=0 unknown=0 desired=2 hard-limit=unknown');
   expect(rendered).toContain('implementer-10 · builder · #10: productive');
-  expect(rendered).toContain('dispatcher: Check dependencies, capacity and resource ownership for #1 before assignment.');
-  expect(rendered.split('\n').filter(line => !line.startsWith('Team:') && !line.startsWith('implementer-10 ·') && !line.startsWith('dispatcher:')).join('\n')).toBe(original);
+  expect(rendered).toContain('#1: fresh eligible worker capacity is unconfirmed');
+  expect(rendered.split('\n').filter(line => !line.startsWith('Team:') && !line.startsWith('implementer-10 ·') && !line.startsWith('#1:')).join('\n')).toBe(original);
   expect(renderBoard({ ...input.board!, teamAdvice: evaluateTeamAdvice({ ...input, board: null }) })).toContain('Team: productive=unknown waiting=unknown unknown=unknown');
 });
 
