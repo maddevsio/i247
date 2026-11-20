@@ -13,9 +13,19 @@ export function constrainCommand(command: string, schema: z.ZodObject) {
   if (command === 'adr') return adrCommandSchema(schema);
   // Finding text admission belongs to the owner so status updates can omit it.
   if (command === 'finding') return schema;
-  const names = ['review', 'decide'].includes(command) ? ['notes', 'text']
-    : ['task-new', 'task-update', 'task-decision'].includes(command) ? ['input-file', 'text']
-      : command === 'task-edit' ? ['input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'] : [];
+  const names = requiredAlternatives(command);
   if (!names.length) return schema;
   return z.union(names.map(name => schema.extend({ [name]: (schema.shape[name] as z.ZodType).nonoptional() })));
+}
+
+function requiredAlternatives(command: string): string[] {
+  switch (command) {
+    case 'review':
+    case 'decide': return ['notes', 'text'];
+    case 'task-new':
+    case 'task-update':
+    case 'task-decision': return ['input-file', 'text'];
+    case 'task-edit': return ['input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks'];
+    default: return [];
+  }
 }
