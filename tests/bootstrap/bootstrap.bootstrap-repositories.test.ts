@@ -1,8 +1,8 @@
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { runCli } from '../../src/cli/cli.js';
 import { shellCommands } from '../../src/documentation/shell.js';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 import * as bootstrapOwner from '../../src/bootstrap/bootstrap.js';
 import * as configOwner from '../../src/config/config-file.js';
@@ -26,16 +26,21 @@ it('routes generated status and delivery handoffs to each selected repository', 
 }, 60000);
 
 
+function installationRoots(alphaName: string, betaName: string, organizations = { alpha: 'example', beta: 'example' }) {
+  const base = resolve(dirname(targetConfigs.alpha), '..');
+  const roots = { alpha: join(base, alphaName), beta: join(base, betaName) };
+  for (const id of ['alpha', 'beta'] as const) {
+    mkdirSync(roots[id]);
+    const config = readFileSync(targetConfigs[id], 'utf8').replaceAll(`example/${id}`, `${organizations[id]}/${id}`);
+    writeFileSync(join(roots[id], 'i247.yaml'), config);
+  }
+  return { ...roots, selected: join(roots.alpha, 'i247.yaml') };
+}
+
 it('replays an explicit Alpha briefing generated in Alpha without using Beta discovery', () => {
   const original = process.cwd();
   const binary = resolve('bin/i247');
-  const base = resolve(dirname(targetConfigs.alpha), '..');
-  const alpha = join(base, 'alpha');
-  const beta = join(base, 'beta');
-  const selected = join(alpha, 'i247.yaml');
-  mkdirSync(alpha); mkdirSync(beta);
-  copyFileSync(targetConfigs.alpha, selected);
-  copyFileSync(targetConfigs.beta, join(beta, 'i247.yaml'));
+  const { alpha, beta, selected } = installationRoots('alpha', 'beta');
   const request = join(alpha, 'request.json');
   writeFileSync(request, JSON.stringify({ config: 'i247.yaml', issue: '8', section: 'nextCommand' }));
   const transport = handoffTransport();
@@ -55,4 +60,54 @@ it('replays an explicit Alpha briefing generated in Alpha without using Beta dis
       expect(transport.calls()).not.toContain('repos/example/beta/');
     }
   } finally { process.chdir(original); transport.remove(); }
+}, 60000);
+
+it('replays command-help and onboarding commands against the selected Alpha config from Beta', () => {
+  const binary = resolve('bin/i247');
+  const { alpha, beta, selected } = installationRoots("Alpha's installation", 'Beta installation', { alpha: 'alpha-org', beta: 'beta-org' });
+  writeFileSync(join(alpha, 'help.json'), JSON.stringify({ command: 'config', config: 'i247.yaml' }));
+  writeFileSync(join(alpha, 'hello.json'), JSON.stringify({ config: 'i247.yaml' }));
+  writeFileSync(join(beta, 'request.json'), JSON.stringify({ command: 'show' }));
+
+  const transport = handoffTransport();
+  const run = (cwd: string, args: string[]) => execFileSync(binary, args, { cwd, env: transport.env, encoding: 'utf8', timeout: 15000 });
+  const replay = (line: string) => shellCommands(line)[0].slice(1);
+  try {
+    const role = ['--role', 'coordinator', '--format', 'json'];
+    const explicit = ['--config', 'i247.yaml'];
+    for (const selectors of [['config', ...explicit], ['--input', 'help.json']]) {
+      const help = JSON.parse(run(alpha, ['command-help', ...role, ...selectors]));
+      expect(JSON.parse(run(beta, [...replay(help.command), '--format', 'json'])).project).toBe('alpha');
+    }
+    const plan = JSON.parse(run(alpha, ['briefing', '--role', 'reviewer', ...explicit, '--dry-run', '--format', 'json']));
+    const review = plan.expected.help.find((help: { command: string }) => help.command.startsWith('i247 review '));
+    expect(replay(review.command).slice(0, 3)).toEqual(['review', '--config', selected]);
+    expect(shellCommands(plan.briefing.nextCommand)[0].slice(0, 3)).toEqual(['i247', '--config', selected]);
+    expect(JSON.parse(run(beta, ['config', 'show', '--format', 'json'])).project).toBe('beta');
+
+    const hello = JSON.parse(run(alpha, ['hello', '--input', 'hello.json', '--format', 'json']));
+    transport.reset();
+    const diagnostics = JSON.parse(run(beta, [...replay(hello.next), '--format', 'json']));
+    expect(diagnostics.step).toBe('task-fields');
+    expect(transport.calls()).toContain('"owner":"alpha-org"');
+    expect(transport.calls()).not.toContain('beta-org');
+    const relativeDiagnostics = JSON.parse(run(alpha, ['diagnostics', ...explicit, '--format', 'json']));
+    expect(relativeDiagnostics.next).toBe(diagnostics.next);
+    expect(run(beta, replay(relativeDiagnostics.next))).toContain(`Config valid: ${selected}`);
+
+    const valid = readFileSync(selected, 'utf8');
+    writeFileSync(selected, valid + '\noperational: {driver: file, path: bad-overlay.yaml}\n');
+    writeFileSync(join(alpha, 'bad-overlay.yaml'), '[bad overlay]');
+    const overlay = JSON.parse(run(alpha, ['hello', ...explicit, '--format', 'json']));
+    expect(overlay.checked).toContain('Effective configuration is invalid');
+    expect(JSON.parse(run(beta, [...replay(overlay.next), '--format', 'json'])).checked).toContain('bad-overlay.yaml');
+
+    writeFileSync(selected, 'invalid: config');
+    const invalid = JSON.parse(run(alpha, ['hello', ...explicit, '--format', 'json']));
+    const checked = spawnSync(binary, [...replay(invalid.next), '--format', 'json'], {
+      cwd: beta, env: transport.env, encoding: 'utf8', timeout: 15000,
+    });
+    expect(checked.status).toBe(2);
+    expect(JSON.parse(checked.stdout).valid).toBe(false);
+  } finally { transport.remove(); }
 }, 60000);

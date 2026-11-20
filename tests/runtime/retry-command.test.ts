@@ -12,14 +12,14 @@ it('replays the invoked absolute launcher from another cwd with literal argument
   const installation = `${temp.path}/trusted install's`;
   mkdirSync(installation);
   const launcher = `${installation}/i247`;
-  writeFileSync(launcher, '#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify(process.argv.slice(2)));', { mode: 0o755 });
-  const args = ['task-impl', '--session', "owner's", '--summary', '$HOME `literal` $(false)'];
+  writeFileSync(launcher, '#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }));', { mode: 0o755 });
+  const args = ['task-impl', '--config', 'i247.yaml', '--session', "owner's", '--summary', '$HOME `literal` $(false)'];
   const argv = process.argv;
   process.argv = ['node', '/trusted/src/main.ts', '--config', '/trusted/config.yaml', ...args];
   vi.stubEnv('I247_INVOKED_LAUNCHER', launcher);
   try {
     const { command, stdout } = replayFrom(temp.path);
-    expect(JSON.parse(stdout)).toEqual(args);
+    expect(JSON.parse(stdout)).toEqual({ cwd: process.cwd(), args });
     expect(command).toContain("trusted install");
   } finally { process.argv = argv; temp.remove(); }
 });

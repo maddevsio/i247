@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { evaluateAdvisory } from '../../src/bootstrap/advisory.js';
 import { taskBrief } from '../../src/task/task-brief.js';
@@ -25,7 +26,7 @@ describe('task brief', () => {
     expect(output).toMatchObject({ issue: 45, version: 3, cycle: 2, phase: 'blocked',
       owner: 'worker', wait: 'Dependency owner', next: 'Inspect dependency', ownerNext: 'Await reply', nextCommand: null,
       progress: 'Implemented formatter', decisions: [{ verdict: 'unknown' }],
-      links: ['https://example.test/issues/45', 'https://example.test/pull/1'], fullCommand: "i247 task-status --issue 45 --format json --config 'examples/two targets.yaml'" });
+      links: ['https://example.test/issues/45', 'https://example.test/pull/1'], fullCommand: `i247 task-status --issue 45 --format json --config '${resolve(context.config)}'` });
     expect(output).not.toHaveProperty('executionHistory');
   });
   it('keeps missing facts unknown and preserves native closed state', () => {
@@ -66,9 +67,9 @@ describe('task brief', () => {
     input.advisory = evaluateAdvisory({ reference: input.url, assignmentId: 'current', owner: 'worker', execution: null, progressLimitMs: null, dependencies: null, active: null }, 0);
     expect(brief(input).advisory).toMatchObject({ conflicts: { state: 'unknown' }, admission: { state: 'unknown' } });
   });
-  it('quotes apostrophes in the selected context', () => {
+  it('resolves and quotes apostrophes in the selected context', () => {
     const output = taskBrief(status(), { project: 'fixture', config: "owner's.yaml" });
-    expect(output.fullCommand).toContain("--config 'owner'\\''s.yaml'");
+    expect(output.fullCommand).toContain(`--config '${resolve("owner")}'\\''s.yaml'`);
   });
   it('keeps full essential facts for the renderer to shorten', () => {
     const input = status();

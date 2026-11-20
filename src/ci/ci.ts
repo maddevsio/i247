@@ -5,6 +5,7 @@ import { discoverRun } from './ci-run-selection.js';
 import { observeMergeResult } from './ci-merge-result.js';
 import { recoveryNext } from './ci-recovery-guidance.js';
 import { cancelledRecovery, headFreshness } from './ci-recovery.js';
+import { configCommandFlag } from '../config/config-source.js';
 import { rethrowGithubRateLimit } from '../github/github-process.js';
 
 /** One explicit authenticated observation; no watcher, cache, polling or production writes. */
@@ -37,7 +38,7 @@ const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /** Guidance only: callers/operators explicitly execute a command after checking this observation. */
 export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr = '', configPath?: string | null) {
-  const selector = configPath ? ` --config ${quote(configPath)}` : '';
+  const selector = configCommandFlag(configPath);
   const base = { reason: evidence.reason, sha: evidence.candidate_sha, ref, run: evidence.run?.html_url ?? null,
     ref_url: ref ? `https://github.com/${evidence.repository}/tree/${encodeURIComponent(ref)}` : null };
   if (evidence.status === 'success') return { ...base, state: 'verified-green', command: null, inspect: null, next: 'Reuse existing current-SHA green; no CI request needed' };

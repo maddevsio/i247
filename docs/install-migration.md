@@ -4,8 +4,8 @@
 PATH directory. Keep that checkout on clean main for live writes. `BINDIR` selects
 an explicit installation directory; it must already be on PATH for bare `i247`.
 Configuration discovery walks from cwd upwards to the nearest `i247.yaml`.
-`--config` overrides discovery; the installation config remains a fallback for
-existing callers outside a target checkout. Project roots and operational file
+`--config` overrides discovery. Outside a target checkout, supply the target's
+config explicitly. Project roots and operational file
 paths resolve against the selected configuration's directory.
 
 The committed root config contains no live thread IDs. The supervisor performs

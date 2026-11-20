@@ -1,10 +1,11 @@
+import { configCommandFlag } from '../config/config-source.js';
 import { existsSync } from 'node:fs';
 import { discoverConfig } from '../config/config-discovery.js';
 import { inspectConfig } from './config-inspection.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { cliCommand } from '../runtime/cli-command.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
-import { probe, quote } from './process.js';
+import { probe } from './process.js';
 import { startupFactory } from './startup-factory.js';
 import type { FactoryConfig } from '../config/config.js';
 
@@ -24,7 +25,7 @@ export function inspectStartup(path?: string): StartupStep {
   if (!inspection.config) return step('config-check', inspection.problem!, inspection.next!);
   const config = inspection.config;
   const project = config;
-  const selector = `--config ${quote(path)}`;
+  const selector = configCommandFlag(path).trimStart();
   if (!project.githubReadiness) return step('readiness', 'No repository CI/publication contract is configured; reconcile githubReadiness in i247.yaml.', `i247 config reference`);
   try {
     const driver = taskFieldsDriver(project.tasks.driver);

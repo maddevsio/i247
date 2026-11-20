@@ -37,7 +37,7 @@ superseded_by: null
 - Universal compatibility — the `maddevsio/project-24-7` legacy alias and canonical product-documentation URLs.
 - Selected-project facts — project id, repository, role ids, context paths and finding inventory.
 - Selection source — the effective project configuration or the observed runtime.
-- Commands — rendered guidance uses the configured role id and the selected `--project`/`--config` selectors.
+- Commands — rendered guidance uses the configured role ID and the selected configuration path for portable `--config` invocations.
 - Commands — no default installation role name appears as an execution selector.
 - Incidents — a safety occurrence points to the selected repository's finding inventory.
 - Incidents — the existing `finding` label and `i247 finding` verb are the destination, never a fixed issue number.

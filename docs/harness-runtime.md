@@ -98,6 +98,16 @@ This is an operator migration step after merge, not a development verification
 command. Regression tests exercise flat-current/grouped-release and the reverse
 with isolated filesystem fixtures and controlled process boundaries.
 
+## Upgrading across removal of `--project` (#819)
+
+The old verified updater puts `--project` in the candidate's smoke commands.
+The new candidate refuses that option. For this one-time upgrade after merge,
+update the clean primary checkout to the merged `origin/main` and run its
+`bin/i247 harness-update` using the same paths and arguments as the cutover
+command above. The updated CLI derives the candidate's identity from the explicit
+config and supplies the retired selector only to the retained release when its
+catalog advertises it. Resume verified-runtime updates after activation.
+
 ## Live coordinator entry point
 
 Live coordinators must use a verified runtime, never a development checkout.

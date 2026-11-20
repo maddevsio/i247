@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { expect, it } from 'vitest';
 import { authorize } from '../../src/config/authorization.js';
@@ -98,7 +99,7 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
   expect(()=>commandHelp(config,'reviewer','task-update','example','i247.yaml')).toThrow('unavailable');
   expect(commandHelp(config,'reviewer','pr-status','example','i247.yaml').schema).toHaveProperty('input');
   const inventoryHelp = commandHelp(config, 'reviewer', 'github-inventory', 'example', 'i247.yaml');
-  expect(inventoryHelp.command).toBe("i247 github-inventory --config 'i247.yaml' --input request.json");
+  expect(inventoryHelp.command).toBe(`i247 github-inventory --config '${resolve('i247.yaml')}' --input request.json`);
   config.context.product='я'.repeat(10000);
   expect(JSON.parse(startupContext(config,'reviewer','example')).project.context.product).toBe(config.context.product);
   expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');

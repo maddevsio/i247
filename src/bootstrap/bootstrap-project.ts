@@ -1,5 +1,5 @@
 import { resolveHumanContact } from '../config/human-contact.js';
-import { resolve } from 'node:path';
+import { configCommandFlag } from '../config/config-source.js';
 import { quote } from '../onboarding/process.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as decisionPolicy from '../publication/decisions.js';
@@ -17,7 +17,7 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
   const project = config;
 
   const launcher = 'i247';
-  const selector = configPath ? ` --config ${quote(resolve(configPath))}` : '';
+  const selector = configCommandFlag(configPath);
   const trusted = quote(launcher) + selector;
 
   const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-impl|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, (_match, verb: string) => `${quote(launcher)} ${verb}${selector}`);
