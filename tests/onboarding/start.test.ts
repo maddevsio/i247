@@ -6,10 +6,10 @@ import * as YAML from 'yaml';
 import { inspectStartup, runStart } from '../../src/onboarding/start.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { nativeCatalog, nativeOption } from '../../src/native/native-catalog.js';
-import { startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { startupProbe, startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
 afterEach(() => vi.resetAllMocks());
 function ready() {
-  vi.mocked(probe).mockImplementation((cmd, args) => cmd === 'node' ? 'v22.13.0' : args.includes('defaultBranchRef') ? JSON.stringify({ defaultBranchRef: { name: 'trunk' } }) : 'available');
+  vi.mocked(probe).mockImplementation(startupProbe('trunk'));
   vi.mocked(nativeCatalog).mockReturnValue({ field: { id: 'priority', options: [] }, types: [] });
 }
 

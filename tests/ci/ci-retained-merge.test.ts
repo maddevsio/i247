@@ -81,9 +81,12 @@ it('makes public CI guidance current while an explicit run remains inspectable',
   const generated = 'e'.repeat(40);
   f.branch.commit.sha = base; f.pull.merge_commit_sha = generated;
   const prior = f.read.getMockImplementation()!;
-  f.read.mockImplementation(endpoint => endpoint.endsWith(`/commits/${generated}`) ? { sha: generated, parents: [{ sha: base }, { sha: head }] }
-    : endpoint.includes('/runs?') ? { total_count: 0, workflow_runs: [] }
-      : endpoint.includes('/contents/') ? { content: readFileSync('.github/workflows/check.yml').toString('base64') } : prior(endpoint));
+  f.read.mockImplementation(endpoint => {
+    if (endpoint.endsWith(`/commits/${generated}`)) return { sha: generated, parents: [{ sha: base }, { sha: head }] };
+    if (endpoint.includes('/runs?')) return { total_count: 0, workflow_runs: [] };
+    if (endpoint.includes('/contents/')) return { content: readFileSync('.github/workflows/check.yml').toString('base64') };
+    return prior(endpoint);
+  });
   expect(invoke()).toMatchObject({ status: 'no-run', tested_sha: generated, next: { state: 'needs-ci', command: expect.stringContaining("--pr '17'") } });
 });
 
@@ -98,10 +101,14 @@ it.each([false, true])('follows the emitted wait through base movement, replacin
   const prior = f.read.getMockImplementation()!;
   const previous = { ...current, id: f.run.id, status: 'completed', conclusion: 'failure' };
   let replacementVisible = !retry;
-  f.read.mockImplementation(endpoint => endpoint.endsWith(`/commits/${generated}`) ? { sha: generated, parents: [{ sha: moved }, { sha: head }] }
-    : endpoint.includes('/runs?') ? { total_count: 2, workflow_runs: [...(replacementVisible ? [current] : []), retry ? previous : f.run] }
-      : retry && endpoint.includes(`/runs/${previous.id}/`) ? { total_count: jobs.length, jobs: jobs.map(job => ({ ...job, run_id: previous.id, status: 'completed', conclusion: 'failure' })) }
-      : endpoint.endsWith('/runs/43') ? current : endpoint.includes('/runs/43/') ? { total_count: jobs.length, jobs } : prior(endpoint));
+  f.read.mockImplementation(endpoint => {
+    if (endpoint.endsWith(`/commits/${generated}`)) return { sha: generated, parents: [{ sha: moved }, { sha: head }] };
+    if (endpoint.includes('/runs?')) return { total_count: 2, workflow_runs: [...(replacementVisible ? [current] : []), retry ? previous : f.run] };
+    if (retry && endpoint.includes(`/runs/${previous.id}/`)) return { total_count: jobs.length, jobs: jobs.map(job => ({ ...job, run_id: previous.id, status: 'completed', conclusion: 'failure' })) };
+    if (endpoint.endsWith('/runs/43')) return current;
+    if (endpoint.includes('/runs/43/')) return { total_count: jobs.length, jobs };
+    return prior(endpoint);
+  });
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
   vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
   vi.spyOn(queue, 'dispatchCi').mockReturnValue({ ...f.observe(), status: retry ? 'failure' : 'no-run', run: retry ? previous : null, tested_sha: generated, base_sha: moved });

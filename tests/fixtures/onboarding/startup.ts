@@ -28,3 +28,11 @@ export function withStartupFixture(action: (fixture: ReturnType<typeof startupFi
   try { action(fixture); }
   finally { fixture.remove(); }
 }
+
+export function startupProbe(defaultBranch: string) {
+  return (command: string, args: string[]): string => {
+    if (command === 'node') return 'v22.13.0';
+    if (args.includes('defaultBranchRef')) return JSON.stringify({ defaultBranchRef: { name: defaultBranch } });
+    return 'available';
+  };
+}

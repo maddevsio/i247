@@ -14,9 +14,11 @@ it('initializes an unrelated checkout with its own README and gets a local first
   const directory = temporaryDirectory('consumer-init-');
   const cwd = process.cwd();
   checkBootstrap(readTrackedConfig('i247.bootstrap.yaml'));
-  vi.mocked(probe).mockImplementation((_command, args) => args[0] === 'repo'
-    ? JSON.stringify({ nameWithOwner: 'outside/notetaker', defaultBranchRef: { name: 'trunk' }, primaryLanguage: null })
-    : args.includes('user') ? 'publisher' : JSON.stringify({ workflows: [] }));
+  vi.mocked(probe).mockImplementation((_command, args) => {
+    if (args[0] === 'repo') return JSON.stringify({ nameWithOwner: 'outside/notetaker', defaultBranchRef: { name: 'trunk' }, primaryLanguage: null });
+    if (args.includes('user')) return 'publisher';
+    return JSON.stringify({ workflows: [] });
+  });
   try {
     writeFileSync(join(directory.path, 'README.md'), '# My unrelated product\n');
     process.chdir(directory.path);

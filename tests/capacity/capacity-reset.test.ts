@@ -81,9 +81,11 @@ check.it('enforces trusted identity and configured policy before starting a prov
 check.it('refuses failed reads and leaves failed writes pending for explicit retry', async () => {
   boundary.nativeState.reply = value => value.method === 'account/rateLimits/read' ? boundary.message({ id: 2, error: { code: 429 } }) : boundary.codexReply(value);
   await check.expect(consume()).rejects.toThrow('execution failed');
-  boundary.nativeState.reply = value => value.method === 'account/rateLimitResetCredit/consume'
-    ? boundary.message({ id: 4, error: { code: 429, message: 'PRIVATE' } })
-    : value.method === 'account/rateLimits/read' ? boundary.message({ id: 2, result: raw }) : boundary.codexReply(value);
+  boundary.nativeState.reply = value => {
+    if (value.method === 'account/rateLimitResetCredit/consume') return boundary.message({ id: 4, error: { code: 429, message: 'PRIVATE' } });
+    if (value.method === 'account/rateLimits/read') return boundary.message({ id: 2, result: raw });
+    return boundary.codexReply(value);
+  };
   await check.expect(consume()).rejects.toThrow('execution failed');
   await check.expect(consume()).rejects.toThrow('retry explicitly');
 });

@@ -13,7 +13,11 @@ beforeEach(() => {
       : name.includes('health-duplicates') ? { statistics: { total: { clones: 0, duplicatedLines: 0 } } }
         : { summary: { totalFiles: 0, files: [] } });
   });
-  vi.mocked(execFileSync).mockImplementation((_command, args) => args![0] === 'merge-base' ? 'abc\n' : args![0] === 'ls-tree' ? 'entry' : JSON.stringify(floor));
+  vi.mocked(execFileSync).mockImplementation((_command, args) => {
+    if (args![0] === 'merge-base') return 'abc\n';
+    if (args![0] === 'ls-tree') return 'entry';
+    return JSON.stringify(floor);
+  });
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });

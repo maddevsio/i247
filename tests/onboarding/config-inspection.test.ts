@@ -7,7 +7,7 @@ import { runCli } from '../../src/cli/cli.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import * as configFile from '../../src/config/config-file.js';
 import { probe } from '../../src/onboarding/process.js';
-import { startupFixture } from '../fixtures/onboarding/startup.js';
+import { startupProbe, startupFixture } from '../fixtures/onboarding/startup.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it('distinguishes effective overlay failure from valid tracked config through both CLI commands', async () => {
@@ -16,7 +16,7 @@ it('distinguishes effective overlay failure from valid tracked config through bo
   const config = parse(readFileSync(fixture.path, 'utf8'));
   config.operational = { driver: 'file', path: relative(fixture.root, overlay) };
   writeFileSync(fixture.path, stringify(config)); writeFileSync(overlay, '[]');
-  vi.mocked(probe).mockImplementation((command, args) => command === 'node' ? 'v22.13.0' : args.includes('defaultBranchRef') ? JSON.stringify({ defaultBranchRef: { name: 'main' } }) : 'available');
+  vi.mocked(probe).mockImplementation(startupProbe('main'));
   try {
     let check = '';
     await runCli(['config', 'check', '--config', fixture.path], text => { check += text; });

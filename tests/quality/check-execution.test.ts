@@ -29,9 +29,11 @@ it('persists before execution and after each exit, marking unexecuted work skipp
 it('collects only actual machine metrics and tolerates partial/no reports', () => {
   const result = checkFixture();
   const coverage = { pct: 100 };
-  collectMetrics(result, '/reports', path => path.endsWith('tests.json') ? { numTotalTests: 12, numPassedTests: 11, numFailedTests: 1 }
-    : path.includes('coverage') ? { total: { statements: coverage, branches: coverage, functions: coverage, lines: coverage } }
-      : { duplicates: [], findings: [{}, {}, {}] });
+  collectMetrics(result, '/reports', path => {
+    if (path.endsWith('tests.json')) return { numTotalTests: 12, numPassedTests: 11, numFailedTests: 1 };
+    if (path.includes('coverage')) return { total: { statements: coverage, branches: coverage, functions: coverage, lines: coverage } };
+    return { duplicates: [], findings: [{}, {}, {}] };
+  });
   expect(result.stages[4].metrics).toEqual({ tests: 12, passed: 11, failed: 1, statements: 100, branches: 100, functions: 100, lines: 100 });
   expect(result.stages[5].metrics).toEqual({ findings: 0 });
   expect(result.stages[6].metrics).toEqual({ findings: 3 });

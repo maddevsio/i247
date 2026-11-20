@@ -64,7 +64,12 @@ function withObservedGraph(response: string | undefined, action: (fixture: Retur
   });
 }
 function ready() {
-  vi.mocked(probe).mockImplementation((cmd, args) => cmd === 'node' ? 'v24.0.0' : args.includes('defaultBranchRef') ? JSON.stringify({ defaultBranchRef: { name: 'main' } }) : args[0] === '--host' ? JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1, archived: false } }) : 'available');
+  vi.mocked(probe).mockImplementation((cmd, args) => {
+    if (cmd === 'node') return 'v24.0.0';
+    if (args.includes('defaultBranchRef')) return JSON.stringify({ defaultBranchRef: { name: 'main' } });
+    if (args[0] === '--host') return JSON.stringify({ thread: { threadId: 'actual-thread', runCount: 1, archived: false } });
+    return 'available';
+  });
 }
 
 it('requires observed default-branch bootstrap files and an OWNER merge', () => {

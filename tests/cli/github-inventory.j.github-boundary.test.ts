@@ -38,7 +38,9 @@ function inspectCall(node: ts.CallExpression, imports: Map<string, { module: str
 function sources(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const path = join(directory, entry.name);
-    return entry.isDirectory() ? sources(path) : path.endsWith('.ts') ? [path] : [];
+    if (entry.isDirectory()) return sources(path);
+    if (path.endsWith('.ts')) return [path];
+    return [];
   });
 }
 it('routes every production GitHub process/HTTP call through the shared boundary', () => {

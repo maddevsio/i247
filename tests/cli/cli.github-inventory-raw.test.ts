@@ -20,6 +20,10 @@ it('binds raw update/decision and generic tool publishers through their CLI entr
     assertBudget('generic task checkpoint', () => runCli(['github-call', 'github.update', ...args], () => {}));
     assign();
     inputFiles.writeFileSync(temp.path + '/input.json', JSON.stringify(decision()));
-    assertBudget('raw scoped decision', () => runCli(['github-call', 'github.decision', ...args.map(value => value === 'builder' ? 'acceptor' : value === 'implementer' ? 'acceptor' : value)], () => {}));
+    assertBudget('raw scoped decision', () => runCli(['github-call', 'github.decision', ...args.map(value => {
+      if (value === 'builder') return 'acceptor';
+      if (value === 'implementer') return 'acceptor';
+      return value;
+    })], () => {}));
   } finally { temp.remove(); }
 });
