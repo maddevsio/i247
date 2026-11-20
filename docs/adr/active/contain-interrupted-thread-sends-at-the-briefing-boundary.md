@@ -19,7 +19,7 @@ superseded_by: null
 - Queued coordinator sends return synthetic owner STOP diagnostics outside factory CLI execution.
 - Evidence — two byte-identical retries succeed; the host activity view does not expose the cancellation actor.
 - Cause — inconclusive beyond the T3/Claude tool boundary; incoming messages overlap but do not prove causation.
-- Timeline — see the [report](../../incidents/355-thread-send-cancellation.md) for timestamps, tool IDs and reproduction.
+- Timeline — the [coordinator guide](../../coordinator-entry.md#tool-cancellation) links to the incident evidence.
 
 ## Decision
 
