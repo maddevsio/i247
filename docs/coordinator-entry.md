@@ -70,8 +70,9 @@ message, destination, mode and clientRequestId. Never reuse a key for edited tex
 Successful transport delivery does not prove the recipient acted on the message.
 
 The [decision](adr/active/contain-interrupted-thread-sends-at-the-briefing-boundary.md)
-records the boundary and limitations. The [T3 report draft](incidents/355-thread-send-cancellation.md)
-contains the timeline, reproduction recipe and outstanding transport questions.
+records the boundary and limitations. The
+[historical incident report](https://github.com/maddevsio/i247/blob/e7f77fd44c1d577319284d8563e2e5b580b1e32c/docs/incidents/355-thread-send-cancellation.md)
+contains the timeline, tool IDs and reproduction recipe.
 This hook is agent-executed guidance, not a host-level exception interceptor:
 T3 owns the tool transport. Explicit owner stop/pause remains binding and takes
 precedence over recovery. No exactly-once external execution is claimed.
