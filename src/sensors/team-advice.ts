@@ -113,12 +113,17 @@ function uncertainMessage(issues: number[], input: Input, assigned: number, targ
 
 function advice(condition: Condition, issues: number[], input: Input, assigned: number, targetKnown: boolean): Advice[] {
   const settings = input.settings;
-  const named = issues.map(issue => `#${issue}`).join(', ');
-  const message = condition === 'confirmed-opportunity' ? `Assign ${named} or record a concrete deferral.`
-    : condition === 'uncertain-opportunity' ? uncertainMessage(issues, input, assigned, targetKnown)
-      : `Consider independent deliverables or an earlier stable contract handoff toward ${settings.desiredProductive} productive workers; avoid artificial fragmentation.`;
+  const message = adviceMessage(condition, issues, input, assigned, targetKnown);
   return settings.routes.filter(route => route.enabled && route.condition === condition).flatMap(route =>
     [...new Set(route.recipients)].map(role => ({ condition, kind: route.advice, role, issues, message })));
+}
+
+function adviceMessage(condition: Condition, issues: number[], input: Input, assigned: number, targetKnown: boolean): string {
+  switch (condition) {
+    case 'confirmed-opportunity': return `Assign ${issues.map(issue => `#${issue}`).join(', ')} or record a concrete deferral.`;
+    case 'uncertain-opportunity': return uncertainMessage(issues, input, assigned, targetKnown);
+    case 'planning-need': return `Consider independent deliverables or an earlier stable contract handoff toward ${input.settings.desiredProductive} productive workers; avoid artificial fragmentation.`;
+  }
 }
 
 function assignedWorkers(input: Input) {
@@ -131,7 +136,8 @@ function opportunityAdvice(input: Input, assigned: number, team: ReturnType<type
     .map(row => ({ issue: row.issue, state: candidateEvidence(row, input, capacity, assigned, targetKnown).state }));
   const confirmed = candidates.filter(candidate => candidate.state === 'confirmed').slice(0, 1).map(candidate => candidate.issue);
   const uncertain = candidates.filter(candidate => candidate.state === 'uncertain').slice(0, 3).map(candidate => candidate.issue);
-  const condition: Condition = confirmed.length ? 'confirmed-opportunity' : uncertain.length ? 'uncertain-opportunity' : 'planning-need';
+  const unconfirmedCondition = uncertain.length ? 'uncertain-opportunity' : 'planning-need';
+  const condition: Condition = confirmed.length ? 'confirmed-opportunity' : unconfirmedCondition;
   const issues = confirmed.length ? confirmed : uncertain;
   if (!issues.length && !targetKnown) return {};
   const rows = input.board!.tasks.map(row => {
@@ -211,8 +217,10 @@ export function scheduledTeamAdvice(input: Input, team: ReturnType<typeof evalua
   const remaining = opportunity.issues.filter(issue => !deferred || !response.issues.includes(issue));
   const blocked = opportunity.issues.length > 0 && remaining.length === 0;
   const emitted = adviceMode(opportunity.condition, old, same, blocked, Boolean(previous?.failed), Boolean(previous && previous.at < input.now));
-  const current = emitted === 'initial' ? advice(opportunity.condition, remaining, input, assignedWorkers(input), team.productive! + team.unknown! < team.desiredProductive)
-    : emitted === 'escalation' ? escalation(input.settings, remaining, role) : [];
+  let current: Advice[] = [];
+  if (emitted === 'initial') {
+    current = advice(opportunity.condition, remaining, input, assignedWorkers(input), team.productive! + team.unknown! < team.desiredProductive);
+  } else if (emitted === 'escalation') current = escalation(input.settings, remaining, role);
   const routed = current.filter(item => item.role === role);
   const memory: AdviceMemory = { conditions: opportunity.signature, response: response.signature, responseConditions: response.conditions, deferred,
     escalated: Boolean(same && old?.escalated || emitted === 'escalation'), emitted };
