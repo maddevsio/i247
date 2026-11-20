@@ -27,20 +27,21 @@ export default tseslint.config(
   },
   {
     files: ['{src,tests}/**/*.ts'],
+    plugins: { zod },
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      'zod/no-any-schema': 'error',
+      'zod/no-coerce-boolean': 'error',
+      'zod/no-conflicting-checks': 'error',
     },
   },
   {
     files: ['src/**/*.ts'],
-    plugins: { unicorn, zod },
+    plugins: { unicorn },
     rules: {
       ...typedRules,
-      'zod/no-any-schema': 'error',
-      'zod/no-coerce-boolean': 'error',
-      'zod/no-conflicting-checks': 'error',
       'unicorn/prefer-early-return': 'error',
       'unicorn/prefer-switch': 'error',
       'unicorn/no-declarations-before-early-exit': 'error',
