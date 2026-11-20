@@ -247,11 +247,11 @@ it('switches delivery strategy and cap through desired configuration without a P
   expect(configFile.loadConfig(s.file).delivery).toMatchObject({ strategy: 'serial', batch: { max: 1 } });
   let output = '';
   await runCli(['config', 'show', '--config', s.file, '--format', 'json'], text => { output = text; });
-  expect(JSON.parse(output).delivery).toEqual({ strategy: 'serial', batchMax: 1, configuredBatchMax: 1 });
+  expect(JSON.parse(output) as unknown).toHaveProperty('delivery', { strategy: 'serial', batchMax: 1, configuredBatchMax: 1 });
   await set('delivery.strategy', 'batch'); await set('delivery.batch.max', '3');
   expect(configFile.loadConfig(s.file).delivery).toMatchObject({ strategy: 'batch', batch: { max: 3 } });
   await runCli(['config', 'show', '--config', s.file, '--format', 'json'], text => { output = text; });
-  expect(JSON.parse(output).delivery).toEqual({ strategy: 'batch', batchMax: 3, configuredBatchMax: 3 });
+  expect(JSON.parse(output) as unknown).toHaveProperty('delivery', { strategy: 'batch', batchMax: 3, configuredBatchMax: 3 });
 });
 
 it('uses the operational capability with renamed roles and refuses revoked authority before a write', async () => {

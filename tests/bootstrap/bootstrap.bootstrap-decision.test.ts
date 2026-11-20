@@ -68,7 +68,7 @@ it('exposes CLI help/schema and rejects retired runtime or malformed startup', a
   const output:string[]=[];  const write=(value:string)=>output.push(value);
   await runCli(['--format', 'json', 'help'],write);  const help=output.pop();  expect(JSON.parse(help!).commands.some((entry: { name: string }) => entry.name === 'task-decision')).toBe(true);
   const args=['--config', fixtureFile.path,'--role','reviewer',];
-  await runCli(['--format', 'json', ...args,'briefing'],write);  expect(JSON.parse(output.pop()!).role).toBe('reviewer');
+  await runCli(['--format', 'json', ...args,'briefing'],write);  expect(JSON.parse(output.pop()!) as unknown).toHaveProperty('role', 'reviewer');
   await runCli(['--format', 'json', ...args,'command-help','task-decision'],write);  expect(JSON.parse(output.pop()!).schema).toBeDefined();
   expect(()=>runCli(['--format', 'json', '--config', fixtureFile.path,'--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow("Unknown option '--project'");
   expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('Unknown project');

@@ -18,7 +18,7 @@ it('bounds the real process boundary, supplies config over stdin and parses obse
     return { stdin: { end } } as never;
   });
   expect(await sensorProcess(configuration(), 'example', 'board')).toEqual({ tasks: 3 });
-  expect(JSON.parse(end.mock.calls[0][0]).sensor).toBe('board');
+  expect(JSON.parse(end.mock.calls[0][0]) as unknown).toHaveProperty('sensor', 'board');
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining('sensor board: github calls: 2'));
   stderr.mockRestore();
 });

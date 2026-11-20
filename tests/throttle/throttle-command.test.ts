@@ -86,6 +86,6 @@ it('keeps default planner briefing local and observes an explicitly selected boa
   await runCli(args, text => output.push(text));
   expect(scenario.collect).not.toHaveBeenCalled();
   await runCli([...args, '--section', 'board', '--format', 'json'], text => output.push(text));
-  expect(JSON.parse(output.at(-1)!).throttling.mode).toBe('stop');
+  expect(JSON.parse(output.at(-1)!) as unknown).toHaveProperty(['throttling', 'mode'], 'stop');
   expect(scenario.collect).toHaveBeenCalledOnce();
 });

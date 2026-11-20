@@ -77,13 +77,13 @@ it('replays command-help and onboarding commands against the selected Alpha conf
     const explicit = ['--config', 'i247.yaml'];
     for (const selectors of [['config', ...explicit], ['--input', 'help.json']]) {
       const help = JSON.parse(run(alpha, ['command-help', ...role, ...selectors]));
-      expect(JSON.parse(run(beta, [...replay(help.command), '--format', 'json'])).project).toBe('alpha');
+      expect(JSON.parse(run(beta, [...replay(help.command), '--format', 'json'])) as unknown).toHaveProperty('project', 'alpha');
     }
     const plan = JSON.parse(run(alpha, ['briefing', '--role', 'reviewer', ...explicit, '--dry-run', '--format', 'json']));
     const review = plan.expected.help.find((help: { command: string }) => help.command.startsWith('i247 review '));
     expect(replay(review.command).slice(0, 3)).toEqual(['review', '--config', selected]);
     expect(shellCommands(plan.briefing.nextCommand)[0].slice(0, 3)).toEqual(['i247', '--config', selected]);
-    expect(JSON.parse(run(beta, ['config', 'show', '--format', 'json'])).project).toBe('beta');
+    expect(JSON.parse(run(beta, ['config', 'show', '--format', 'json'])) as unknown).toHaveProperty('project', 'beta');
 
     const hello = JSON.parse(run(alpha, ['hello', '--input', 'hello.json', '--format', 'json']));
     transport.reset();
@@ -108,6 +108,6 @@ it('replays command-help and onboarding commands against the selected Alpha conf
       cwd: beta, env: transport.env, encoding: 'utf8', timeout: 15000,
     });
     expect(checked.status).toBe(2);
-    expect(JSON.parse(checked.stdout).valid).toBe(false);
+    expect(JSON.parse(checked.stdout) as unknown).toHaveProperty('valid', false);
   } finally { transport.remove(); }
 }, 60000);

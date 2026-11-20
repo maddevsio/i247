@@ -36,7 +36,7 @@ it('renders an unrelated consumer startup from its renamed roles, topology and c
   const config = consumerConfig();
   for (const role of roles) {
     const source = startupContext(config, role, 'consumer', consumerConfigPath);
-    expect(JSON.parse(source).role).toBe(role);
+    expect(JSON.parse(source) as unknown).toHaveProperty('role', role);
     expectSelectedProjectFacts(source);
   }
   const text = renderBriefingDetails(startupContext(config, 'steward', 'consumer', consumerConfigPath));
@@ -79,7 +79,7 @@ it('keeps static issue sections and default supervisor/coordinator startup local
       await runCli(['briefing', '--config', fixture.path, '--role', role, '--issue', '773',
         ...(section ? ['--section', section, '--format', 'json'] : [])], text => { stdout += text; });
       expect(githubExec).not.toHaveBeenCalled();
-      if (section === 'operatingRules') expect(JSON.parse(stdout)[0].state).toBe('unknown');
+      if (section === 'operatingRules') expect(JSON.parse(stdout) as unknown).toHaveProperty(['0', 'state'], 'unknown');
       if (!section) {
         expect(stdout.indexOf('next:')).toBeLessThan(stdout.indexOf('scheduling:'));
         expect(stdout).toContain(`briefing: ${role}`);

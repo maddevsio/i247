@@ -47,8 +47,7 @@ it('shows configured artifact language to every role in JSON and text, and route
   const coordinatorSource = startupContext(defaults, 'coordinator', 'alpha');
   expect(JSON.parse(coordinatorSource).profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
   expect(JSON.parse(renderBriefingSection(coordinatorSource, 'profile'))).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
-  expect(JSON.parse(startupContext(defaults, 'implementer', 'alpha')).artifactGuidance)
-    .toBe('Write issues, PRs, review comments, commits and docs in en.');
+  expect(JSON.parse(startupContext(defaults, 'implementer', 'alpha')) as unknown).toHaveProperty('artifactGuidance', 'Write issues, PRs, review comments, commits and docs in en.');
 });
 
 it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
@@ -79,12 +78,12 @@ it('publishes supported role commands and scoped authority without ghost endpoin
   expect(coordinator.deliveryAuthority.scope).toContain('GitHub');
   expect(coordinator.coordinationPolicy.events.join(' ')).not.toContain('production.overview');
   expect(coordinator.profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
-  expect(JSON.parse(startupContext(config, 'implementer', 'example')).profile.provider).toBe('codex');
+  expect(JSON.parse(startupContext(config, 'implementer', 'example')) as unknown).toHaveProperty(['profile', 'provider'], 'codex');
   delete config.deliveryAuthority;
   delete config.githubReadiness;
   expect(JSON.parse(startupContext(config, 'reviewer', 'example'))).toMatchObject({deliveryAuthority:{kind:'user'},prReadiness:null,coordinationPolicy:null});
   config.capacitySource={command:['capacity'],cwd:'/tmp',cacheFile:'/tmp/capacity'};
-  expect(JSON.parse(startupContext(config,'coordinator','example')).capacity.source).toBe('command');
+  expect(JSON.parse(startupContext(config,'coordinator','example')) as unknown).toHaveProperty(['capacity', 'source'], 'command');
 });
 
 it('shares execution schemas, rejects forbidden/inherited identities and keeps complete context in JSON', () => {
@@ -101,7 +100,7 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
   const inventoryHelp = commandHelp(config, 'reviewer', 'github-inventory', 'example', 'i247.yaml');
   expect(inventoryHelp.command).toBe(`i247 github-inventory --config '${resolve('i247.yaml')}' --input request.json`);
   config.context.product='я'.repeat(10000);
-  expect(JSON.parse(startupContext(config,'reviewer','example')).project.context.product).toBe(config.context.product);
+  expect(JSON.parse(startupContext(config,'reviewer','example')) as unknown).toHaveProperty(['project', 'context', 'product'], config.context.product);
   expect(()=>authorize(config,{role:'constructor',sessionId:'x'},'github.update')).toThrow('Forbidden');
   expect(()=>authorize(config,{role:'coordinator',sessionId:' '},'github.update')).toThrow('Forbidden');
   expect(()=>authorize(config,actors.reviewer,'github.update')).toThrow('Forbidden');
@@ -145,7 +144,7 @@ it('shows graph-owned delegate profiles to the coordinating parent in text and J
     expect(launch).toContainEqual({ role, profile, provider: 'codex', model: 'gpt-6.1-sol', effort, placement: 'delegate', parent: 'coordinator', hostTool: 'delegate_task' });
     expect(rendered).toContain(`launch: role: ${role} · profile: ${profile} · provider: codex · model: gpt-6.1-sol · effort: ${effort}`);
   }
-  expect(JSON.parse(startupContext(config, 'implementer', 'example')).launch).toEqual([]);
+  expect(JSON.parse(startupContext(config, 'implementer', 'example')) as unknown).toHaveProperty('launch', []);
 });
 
 it('preserves literal Make commands in nested profile and launch options', () => {

@@ -74,5 +74,5 @@ it.each([
   const normalRules = normal.match(/^rule: .+$/gm);
   expect(normalRules).toContain(`rule: ${required}`);
   expect(dryRun.match(/^rule: .+$/gm)).toEqual(normalRules);
-  expect(JSON.parse(json).rules).toEqual(normalRules!.map(rule => rule.slice('rule: '.length)));
+  expect(JSON.parse(json) as unknown).toHaveProperty('rules', normalRules!.map(rule => rule.slice('rule: '.length)));
 });

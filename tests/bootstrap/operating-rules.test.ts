@@ -40,7 +40,7 @@ it('omits expired role rules from JSON, full and compact briefings', async () =>
   vi.mocked(observation.github).mockReturnValue({ state: 'closed' });
   for (const role of ['coordinator', 'reviewer']) {
     const source = startupContext(config, role, 'example');
-    expect(JSON.parse(source).operatingRules).toEqual([]);
+    expect(JSON.parse(source) as unknown).toHaveProperty('operatingRules', []);
     expect(renderBriefing(source)).not.toContain('temporary');
     expect(compactBriefing(source)).not.toContain('temporary');
   }

@@ -58,7 +58,7 @@ it('retains published decisions and CI after merge refusal and retries without m
   expect(verbState.f.state().delivery).toBeUndefined();
   const output = vi.fn();
   await runCli(['task-status', '--config', fixtureFile.path, '--issue', '8', '--format', 'json'], output);
-  expect(JSON.parse(output.mock.calls[0][0]).ci.status).toBe('success');
+  expect(JSON.parse(output.mock.calls[0][0]) as unknown).toHaveProperty(['ci', 'status'], 'success');
   restore();
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
 });

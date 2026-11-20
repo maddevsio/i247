@@ -46,7 +46,7 @@ it('expands both ~/ references through homedir and the configured channel driver
   try {
     await notificationDriver(config, ['message']).send(message);
     expect(home).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(http.mock.calls[0][1]!.body as string).chat_id).toBe(chat);
+    expect(JSON.parse(http.mock.calls[0][1]!.body as string) as unknown).toHaveProperty('chat_id', chat);
   } finally { vi.unstubAllGlobals(); home.mockRestore(); directory.remove(); }
 });
 

@@ -24,10 +24,10 @@ it('guides setup for missing, invalid and valid configurations without writes', 
     } finally { process.chdir(cwd); }
     let selected = '';
     await runCli(['hello', '--config', join(fixture.root, 'absent'), '--format', 'json'], text => { selected += text; });
-    expect(JSON.parse(selected).next).toBe("i247 init");
+    expect(JSON.parse(selected) as unknown).toHaveProperty('next', "i247 init");
     selected = '';
     await runCli(['hello', '--config', fixture.path, '--format', 'json'], text => { selected += text; });
-    expect(JSON.parse(selected).next).toBe(`i247 diagnostics --config '${fixture.path}'`);
+    expect(JSON.parse(selected) as unknown).toHaveProperty('next', `i247 diagnostics --config '${fixture.path}'`);
     let textOutput = '';
     await runCli(['hello', '--config', fixture.path], text => { textOutput += text; });
     expect(textOutput).toContain('next: i247 diagnostics');
@@ -52,6 +52,6 @@ it('offers init when the current directory and its parents have no config', asyn
     process.chdir(directory.path);
     let output = '';
     await runCli(['hello', '--format', 'json'], text => { output += text; });
-    expect(JSON.parse(output).next).toBe('i247 init');
+    expect(JSON.parse(output) as unknown).toHaveProperty('next', 'i247 init');
   } finally { process.chdir(cwd); directory.remove(); }
 });

@@ -131,7 +131,7 @@ esac
       env: { ...process.env, PATH: `${dirname(gh)}:${dirname(process.execPath)}` } });
     const initialized = run('init', '--defaults', '--format', 'json');
     expect(initialized.status, initialized.stderr).toBe(0);
-    expect(JSON.parse(initialized.stdout).project).toBe('fresh-project');
+    expect(JSON.parse(initialized.stdout) as unknown).toHaveProperty('project', 'fresh-project');
     const checked = run('config', 'check', '--format', 'json');
     expect(checked.status, checked.stderr).toBe(0);
     expect(JSON.parse(checked.stdout)).toMatchObject({ valid: true });

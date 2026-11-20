@@ -25,7 +25,7 @@ it('recovers an issue created before an uncertain POST response by the existing 
   const finished = readBodyState(JSON.parse(String((patch[2] as { input: string }).input)).body, created!.html_url)!;
   expect(finished.issue).toBe(created!.html_url);
   expect(finished.requests[0]).toMatchObject({ digest, command: { issue: 90, exit: 0, finishedAt: expect.any(String) } });
-  expect(JSON.parse(s.output[0]).issue).toBe(90);
+  expect(JSON.parse(s.output[0]) as unknown).toHaveProperty('issue', 90);
 });
 
 
@@ -46,7 +46,7 @@ it('returns the same issue when completion PATCH persisted but its response was 
   expect(() => s.run()).toThrow('Completion response lost');
   expect(readBodyState(String(created!.body), String(created!.html_url))!.requests[0].command).toMatchObject({ issue: 90, finishedAt: expect.any(String), exit: 0 });
   await s.run();
-  expect(JSON.parse(s.output[0]).issue).toBe(90);
+  expect(JSON.parse(s.output[0]) as unknown).toHaveProperty('issue', 90);
   expect(s.gh.mock.calls.filter(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))).toHaveLength(1);
   expect(s.gh.mock.calls.filter(call => call[1]!.includes('PATCH'))).toHaveLength(1);
 });
@@ -91,7 +91,7 @@ it('validates configured priorities before observation and creates one selected 
   expect(s.output[0]).toContain('Urgent');
   await s.run(['--priority', 'medium']);
   const post = s.gh.mock.calls.find(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))!;
-  expect(JSON.parse(String((post[2] as { input: string }).input)).labels).toEqual(['waiting']);
+  expect(JSON.parse(String((post[2] as { input: string }).input)) as unknown).toHaveProperty('labels', ['waiting']);
 });
 
 
@@ -111,7 +111,7 @@ it('creates backlog without a priority label and accepts explicit ready priority
   const s = scenario();
   s.own({ state: 'backlog', priority: undefined });
   const post = s.gh.mock.calls.find(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))!;
-  expect(JSON.parse(String((post[2] as { input: string }).input)).labels).toEqual(['backlog']);
+  expect(JSON.parse(String((post[2] as { input: string }).input)) as unknown).toHaveProperty('labels', ['backlog']);
   s.own({ state: 'ready', priority: 'medium', 'dry-run': true });
-  expect(JSON.parse(s.output[1]).label).toBe('ready');
+  expect(JSON.parse(s.output[1]) as unknown).toHaveProperty('label', 'ready');
 });

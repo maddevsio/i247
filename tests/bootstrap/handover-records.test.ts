@@ -42,7 +42,7 @@ it('routes read and record for every configured role with trusted startup identi
   try {
     writeFileSync(path, stringify(config));
     await runCli(['handover', 'record', ...args, '--text', 'Key facts; decisions; observations; questions; triggers', '--format', 'json'], write);
-    expect(JSON.parse(write.mock.calls[0][0]).record.session).toBe('worker');
+    expect(JSON.parse(write.mock.calls[0][0]) as unknown).toHaveProperty(['record', 'session'], 'worker');
     await runCli(['handover', 'read', ...args], write);
     expect(write.mock.calls[1][0]).toContain('Key facts; decisions');
     await runCli(['handover', ...args, '--format', 'json'], write);

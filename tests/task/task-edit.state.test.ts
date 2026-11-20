@@ -27,15 +27,15 @@ it.each(['backlog', 'ready', 'waiting', 'untriaged'])('refuses omitted state fro
 it('explains explicit state results in text and JSON, including dry runs and blocked dependencies', async () => {
   const s = editing();
   await s.run(['--state', 'backlog', '--format', 'json']);
-  expect(JSON.parse(s.output[0]).state).toEqual({ from: 'ready', to: 'backlog', reason: 'explicit --state backlog' });
+  expect(JSON.parse(s.output[0]) as unknown).toHaveProperty('state', { from: 'ready', to: 'backlog', reason: 'explicit --state backlog' });
   await s.run(['--state', 'backlog', '--dry-run']);
   expect(s.output[1]).toContain('state: backlog -> backlog: explicit --state backlog');
   const supervisor = s.args.map(arg => arg === 'coordinator' ? 'supervisor' : arg);
   await s.run(['--format', 'json'], supervisor);
-  expect(JSON.parse(s.output[2]).state).toEqual({ from: 'backlog', to: 'ready', reason: 'all dependencies closed' });
+  expect(JSON.parse(s.output[2]) as unknown).toHaveProperty('state', { from: 'backlog', to: 'ready', reason: 'all dependencies closed' });
   s.f.native.issues.get(8)!.blockedBy.nodes = [s.f.native.issues.get(11)!];
   await s.run(['--dry-run', '--format', 'json']);
-  expect(JSON.parse(s.output[3]).state).toEqual({ from: 'ready', to: 'waiting', reason: 'open dependencies' });
+  expect(JSON.parse(s.output[3]) as unknown).toHaveProperty('state', { from: 'ready', to: 'waiting', reason: 'open dependencies' });
   await s.run();
   expect(s.output[4]).toContain('state: ready -> waiting: open dependencies');
 });

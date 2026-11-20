@@ -63,7 +63,7 @@ it('retains checkout ownership across repository rename and old origin URLs', ()
   remote = 'git@github.com:maddevsio/project-24-7.git';
   checkout.bindTaskCheckout('maddevsio/project-24-7', 8, 'owned-work', actors.implementer);
   bind();
-  expect(JSON.parse(fs.readFileSync(file(), 'utf8')).identity.repository).toBe('maddevsio/project-24-7');
+  expect(JSON.parse(fs.readFileSync(file(), 'utf8')) as unknown).toHaveProperty(['identity', 'repository'], 'maddevsio/project-24-7');
 });
 it('binds ownership durably, deletes only delivered work and supports CLI JSON and completed retries', async () => {
   bind();

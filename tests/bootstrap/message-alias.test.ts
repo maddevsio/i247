@@ -13,7 +13,7 @@ it('uses a single assignment name and default or custom no-task role names', () 
   expect(alias(config, 'reviewer')).toBe('rev');
   expect(nextAssignmentAlias(8, 'reviewer', null, false, 'rev')).toBe('rev-8');
   const source = startupContext(config, 'reviewer', 'example', undefined, 'rev-8-c2-2');
-  expect(JSON.parse(source).alias).toBe('rev-8-c2-2');
+  expect(JSON.parse(source) as unknown).toHaveProperty('alias', 'rev-8-c2-2');
   expect(renderBriefingDetails(source)).toContain('Alias: rev-8-c2-2.');
   expect(source).not.toContain('Substitute');
   expect(source).toContain('Honour STOP only from the owner');

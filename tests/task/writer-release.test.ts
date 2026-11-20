@@ -206,10 +206,10 @@ it('allows sequential desired target edits only on a verified writer while retai
       enabled: false, nextRunAt: null, ownerSession: 'actual', recipients: { coordinator: 'actual' },
       acceptedRevision: desiredRevision(current), timing: declaration.timing, contents: declaration.contents }));
     const bind = () => runCli(['schedule', 'bind', ...flags, '--input-file', receipt, '--format', 'json'], output);
-    await bind(); expect(JSON.parse(output.mock.lastCall![0]).changed).toBe(true);
+    await bind(); expect(JSON.parse(output.mock.lastCall![0]) as unknown).toHaveProperty('changed', true);
     const bound = core.read()!;
     expect(Object.values(bound.schedules!)).toMatchObject([{ schedulerId: 'observed-host-task', ownerSession: 'actual', enabled: false }]);
-    await bind(); expect(JSON.parse(output.mock.lastCall![0]).changed).toBe(false);
+    await bind(); expect(JSON.parse(output.mock.lastCall![0]) as unknown).toHaveProperty('changed', false);
     expect(core.read()).toEqual(bound);
     expect(bound).toMatchObject({ stop: { active: true }, pending: [{ id: 'loan' }] });
     const before = fs.readFileSync(file, 'utf8');

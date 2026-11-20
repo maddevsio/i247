@@ -196,6 +196,6 @@ it('runs the documented manual transport, including a symlinked release entry, w
   const stopped = JSON.parse(readFileSync(stoppedFile, 'utf8')); await bindRetired(s, stopped);
   const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   await invokeArtifact([entry, 'retire', s.file, actorFile, stoppedFile]);
-  expect(JSON.parse(String(stdout.mock.calls[0][0])).retired).toEqual(['schedule-loop', `process:${s.capture.pid}`]);
+  expect(JSON.parse(String(stdout.mock.calls[0][0])) as unknown).toHaveProperty('retired', ['schedule-loop', `process:${s.capture.pid}`]);
   expect(Object.keys(s.store.read()!.guards)).toEqual(['foreign']);
 });

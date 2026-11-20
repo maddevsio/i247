@@ -36,7 +36,7 @@ it('upgrades old-rule hashes on read and persists equivalent evidence on the nex
   expect(state.decisions[1].requirementsHash).toBe(old.decisions[1].requirementsHash);
   fixture.update(checkpointRequest(state, 'persist-upgrade'));
   const raw = fixture.updateState.f.issues.get(8)!.body;
-  expect(JSON.parse(raw.match(/```json\n([\s\S]*?)\n```/)![1]).requirements).toEqual(requirements(body));
+  expect(JSON.parse(raw.match(/```json\n([\s\S]*?)\n```/)![1]) as unknown).toHaveProperty('requirements', requirements(body));
   expect(fixture.updateState.f.state().decisions).toEqual(state.decisions);
   expect(fixture.updateState.f.state().requirementsHistory).toEqual([]);
 });

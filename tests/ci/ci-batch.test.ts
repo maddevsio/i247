@@ -69,7 +69,7 @@ it('drains the batch SHA retries when queued CI fails between observations', asy
     expect(await waiting).toMatchObject({ status: 'failure' });
     expect(batch.merge).not.toBe(batch.members[0].head);
     const path = `${context.project.root}/${context.project.delivery.queue.stateDirectory}/${batch.merge}-99.ci-retry`;
-    expect(JSON.parse(fs.readFileSync(path, 'utf8')).phase).toBe('retry-uncertain');
+    expect(JSON.parse(fs.readFileSync(path, 'utf8')) as unknown).toHaveProperty('phase', 'retry-uncertain');
     expect((await batchOwner.batchCi(context, batch)).status).toBe('failure');
     expect(transport.retries).toEqual([99]);
   });

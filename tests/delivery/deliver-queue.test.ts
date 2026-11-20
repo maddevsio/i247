@@ -86,7 +86,7 @@ it('reports a live blocking issue before merge preparation or CI', async () => {
   try {
     await runCli(['deliver-queue', '--config', 'fixture.yaml', '--role', 'coordinator', '--session', 'bound', '--format', 'json'], text => output.push(text));
     expect(process.exitCode).toBe(2);
-    expect(JSON.parse(output[0]).entries[0].next).toBe('Delivery blocked by priority: #2');
+    expect(JSON.parse(output[0]) as unknown).toHaveProperty(['entries', '0', 'next'], 'Delivery blocked by priority: #2');
   } finally { process.exitCode = 0; loader.mockRestore(); }
 });
 

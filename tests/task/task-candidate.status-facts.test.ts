@@ -48,7 +48,7 @@ it('observes the live candidate for JSON and text and renders all CI outcomes wi
   await runCli(args, value => output.push(value));
   expect(f.ciSpy).toHaveBeenCalledWith(expect.anything(), { sha: candidateSha, pr: '17' });
   expect(output[1]).toContain('CI ✅');
-  expect(JSON.parse(output[0]).ci.status).toBe('success');
+  expect(JSON.parse(output[0]) as unknown).toHaveProperty(['ci', 'status'], 'success');
 });
 it.each(['review', 'decide'])('refuses %s before a result or for a stale result without recording a decision or publishing', command => {
   verb('task-assign', { targetRole: 'reviewer', targetSession: actors.reviewer.sessionId }, actors.coordinator);

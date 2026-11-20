@@ -18,6 +18,6 @@ it('loads missing tracked bindings from the file driver and reports sources with
   await runCli(['config', 'show', '--config', s.file, '--format', 'json'], text => output.push(text));
   const rows = JSON.parse(output[0]).values;
   expect(rows.some((row: { key: string }) => row.key === 'supervisor.threadId')).toBe(false);
-  expect(JSON.parse(output[0]).legacyOverlay.status).toBe('migration-required');
+  expect(JSON.parse(output[0]) as unknown).toHaveProperty(['legacyOverlay', 'status'], 'migration-required');
   expect(rows.some((row: { key: string }) => row.key === 'deliveryAuthority.threadId' || row.key === 'tasks.maxActive')).toBe(false);
 });

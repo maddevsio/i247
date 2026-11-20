@@ -16,7 +16,7 @@ it('creates native tasks with a safe pending label, completes native readback th
     expect(s.issue.body).toContain('## Problem / goal');
     expect(s.calls.filter(call => call.includes('--method POST repos/'))).toHaveLength(1);
     const creation = s.execute.mock.calls.find(call => call[1]?.includes('POST') && !call[1]?.includes('graphql'))!;
-    expect(JSON.parse(String((creation[2] as { input: string }).input)).labels).toEqual(['waiting']);
+    expect(JSON.parse(String((creation[2] as { input: string }).input)) as unknown).toHaveProperty('labels', ['waiting']);
     const state = readBodyState(s.issue.body, s.issue.html_url)!;
     expect(state.requests[0].command?.finishedAt).not.toBeNull();
     runTaskNew(s.values, ['task-new'], write);
@@ -31,7 +31,7 @@ it('edits type and requirements using native metadata, and dry-runs remain read-
     runTaskEdit({ ...values, 'dry-run': true }, ['task-edit'], write);
     expect(s.issue.body).toBe(before);
     expect(s.native.issueType?.name).toBe('Task');
-    expect(JSON.parse(s.output.at(-1)!).changes).toEqual([{ kind: 'type', issue: 'issue-90', from: 'task', to: 'bug' }]);
+    expect(JSON.parse(s.output.at(-1)!) as unknown).toHaveProperty('changes', [{ kind: 'type', issue: 'issue-90', from: 'task', to: 'bug' }]);
     runTaskEdit(values, ['task-edit'], write);
     expect(s.native.issueType?.name).toBe('Bug');
     expect(s.issue.labels).toEqual([{ name: 'ready' }]);

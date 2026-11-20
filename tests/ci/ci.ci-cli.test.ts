@@ -68,7 +68,7 @@ it('routes standalone CLI CI through the selected target and rejects missing sel
   expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain(`repos/example/alpha/actions/workflows/alpha.yml/runs?head_sha=${head}&per_page=100`);
   vi.mocked(childProcess.spawnSync).mockClear();
   await cli.runCli(['--format', 'json', '--config', targets.path, 'ci-status', '--sha', head], write);
-  expect(JSON.parse(write.mock.calls.at(-1)![0]).repository).toBe('example/alpha');
+  expect(JSON.parse(write.mock.calls.at(-1)![0]) as unknown).toHaveProperty('repository', 'example/alpha');
   vi.mocked(childProcess.spawnSync).mockClear();
   expect(() => cli.runCli(['--format', 'json', '--config', targets.path, '--project', 'missing', 'ci-status', '--sha', head], write)).toThrow("Unknown option '--project'");
   expect(childProcess.spawnSync).not.toHaveBeenCalled();

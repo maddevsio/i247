@@ -57,7 +57,7 @@ it.each([false, true])('briefs shared then addressed context in list order (cust
     }
   }
   config.roles[worker].context = [];
-  expect(JSON.parse(startupContext(parseConfig(config), worker, 'example')).roleContext).toEqual([]);
+  expect(JSON.parse(startupContext(parseConfig(config), worker, 'example')) as unknown).toHaveProperty('roleContext', []);
 });
 
 it.each([

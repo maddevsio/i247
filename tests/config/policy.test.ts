@@ -16,10 +16,10 @@ it('resolves defaults, factory policy and partial project overrides without cros
   expect(parsed.policy).toEqual({ ...defaultPolicy, ciWaitInitialMs: 7, decisionNotesCharacters: 18000, ciWaitMaxMs: 17 });
   expect(independent.policy).toEqual(defaultPolicy);
   const source = startupContext(parsed, 'implementer', 'example');
-  expect(JSON.parse(source).policy).toEqual({ ciWaitInitialMs: 7, ciWaitMaxMs: 17, decisionNotesCharacters: 18000 });
+  expect(JSON.parse(source) as unknown).toHaveProperty('policy', { ciWaitInitialMs: 7, ciWaitMaxMs: 17, decisionNotesCharacters: 18000 });
   expect(renderBriefing(source)).toContain('policy.ciWaitMaxMs: 17');
   expect(renderBriefing(startupContext(parsed, 'reviewer', 'example'))).toContain('policy.decisionNotesCharacters: 18000');
-  expect(JSON.parse(startupContext(configuration(), 'implementer', 'example')).policy).toEqual({});
+  expect(JSON.parse(startupContext(configuration(), 'implementer', 'example')) as unknown).toHaveProperty('policy', {});
 });
 
 it('rejects unknown keys, invalid values and conflicting resolved policies at both levels', () => {

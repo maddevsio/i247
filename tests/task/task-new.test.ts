@@ -37,7 +37,7 @@ it('dry run never writes; dependencies alone determine waiting, no dependencies 
     s.own({ 'dry-run': true, depends: '#2' });
     expect(JSON.parse(s.output[0])).toMatchObject({ dryRun: true, label: 'waiting', repository: 'maddevsio/i247', next: 'Inspect the body below; run without --dry-run to create the issue.' });
     s.own({ 'dry-run': true, blocks: '#2' });
-    expect(JSON.parse(s.output[1]).label).toBe('ready');
+    expect(JSON.parse(s.output[1]) as unknown).toHaveProperty('label', 'ready');
     s.own({ 'dry-run': true });
     expect(JSON.parse(s.output[2])).toMatchObject({ dryRun: true, label: 'ready', repository: 'maddevsio/i247', next: 'Inspect the body below; run without --dry-run to create the issue.' });
     expect(s.gh.mock.calls.every(call => call[1]!.includes('graphql'))).toBe(true);
@@ -181,7 +181,7 @@ it.each([true, false])('uses explicit renamed creation authority (granted: %s)',
   const create = () => s.own({ role: 'steward', 'dry-run': true });
   if (granted) {
     create();
-    expect(JSON.parse(s.output[0]).dryRun).toBe(true);
+    expect(JSON.parse(s.output[0]) as unknown).toHaveProperty('dryRun', true);
   } else {
     expect(create).toThrow('Forbidden: task.create');
     expect(s.gh.mock.calls).toHaveLength(0);

@@ -55,7 +55,7 @@ it('moves queued-batch retry ownership while preserving an existing uncertain re
   const target = join(directory, `${next}-17.ci-retry`);
   fs.writeFileSync(target, JSON.stringify({ run: 17, phase: 'retry-uncertain' }));
   record(); carry();
-  expect(JSON.parse(fs.readFileSync(target, 'utf8')).phase).toBe('retry-uncertain');
+  expect(JSON.parse(fs.readFileSync(target, 'utf8')) as unknown).toHaveProperty('phase', 'retry-uncertain');
 });
 
 it.each(['record', 'carry'])('refuses disk failure before losing retry evidence: %s', action => {

@@ -27,7 +27,7 @@ it('renders briefing with large context pointers without inheriting the JSON boo
     expect(output[0]).toContain('tools: runtime, commands');
     expect(output[0].split('\n').some(line => line.startsWith('next:'))).toBe(true);
     await runCli(['--config', path, '--role', 'implementer', '--format', 'json', 'briefing'], value => output.push(value));
-    expect(JSON.parse(output[1]).project.context.product).toBe(config.context.product);
+    expect(JSON.parse(output[1]) as unknown).toHaveProperty(['project', 'context', 'product'], config.context.product);
   } finally { temp.remove(); }
 });
 

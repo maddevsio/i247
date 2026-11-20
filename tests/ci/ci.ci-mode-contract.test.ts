@@ -36,7 +36,7 @@ it.each(ciModeSchema.options)('observes advertised %s identity through flags and
 it('generates help and schema vocabulary from the runtime definition', async () => {
   const output = vi.fn();
   await runCli(['ci-status', '--schema'], output);
-  expect(JSON.parse(output.mock.calls[0][0]).input.properties.mode.enum).toEqual(ciModeSchema.options);
+  expect(JSON.parse(output.mock.calls[0][0]) as unknown).toHaveProperty(['input', 'properties', 'mode', 'enum'], ciModeSchema.options);
   await runCli(['ci-status', '--help'], output);
   expect(output.mock.calls.at(-1)![0]).toContain('--mode ' + ciModeSchema.options.join('|'));
   await runCli(['ci-dispatch', '--schema'], output);

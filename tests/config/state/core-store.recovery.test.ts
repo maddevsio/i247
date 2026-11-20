@@ -47,7 +47,7 @@ it.each(['id', 'config', 'directory'] as const)('refuses known foreign partial i
   const s = recovery(), identity = { ...s.imported.installation, [field]: field === 'id' ? randomUUID() : '/foreign' };
   s.write({ ...s.imported, installation: identity, bindings: false });
   expect(() => s.store.restore(s.imported)).toThrow('Foreign');
-  expect(JSON.parse(readFileSync(s.path, 'utf8')).installation).toEqual(identity);
+  expect(JSON.parse(readFileSync(s.path, 'utf8')) as unknown).toHaveProperty('installation', identity);
 });
 
 it('preserves current consumer snapshots and latest role/session facts while clearing restored consumption and liveness', () => {

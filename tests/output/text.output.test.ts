@@ -176,7 +176,7 @@ it('forwards the configured T3 environment to text links while machine output ke
     await cli.runCli(base, value => output.push(value));
     await cli.runCli([...base, '--format', 'json'], value => output.push(value));
     expect(output[0]).toContain('thread: t3-thread://v2/configured-env/builder');
-    expect(JSON.parse(output[1]).assignment.sessionId).toBe('builder');
+    expect(JSON.parse(output[1]) as unknown).toHaveProperty(['assignment', 'sessionId'], 'builder');
   } finally { temp.remove(); }
 });
 

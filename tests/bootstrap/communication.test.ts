@@ -34,7 +34,7 @@ it('resolves project defaults, role replies and agent-channel overrides independ
   config.roles.reviewer.language = 'ru';
   for (const [role, replies, agents] of [['implementer', 'de', 'pt-BR'], ['reviewer', 'ru', 'ru'], ['acceptor', 'fr', 'fr']]) {
     const source = bootstrap.startupContext(validatedConfig(config), role, 'example');
-    expect(JSON.parse(source).communicationLanguages).toEqual({ replies, agents, artifacts: 'fr' });
+    expect(JSON.parse(source) as unknown).toHaveProperty('communicationLanguages', { replies, agents, artifacts: 'fr' });
     expect(rendered(source)).toContain(`Communication languages: replies ${replies}; agents ${agents}; artifacts fr.`);
   }
   const factory = configFiles.readTrackedConfig('tests/fixtures/factory.yaml');
@@ -45,7 +45,7 @@ it('resolves project defaults, role replies and agent-channel overrides independ
   for (const role of Object.keys(factory.roles)) {
     const source = bootstrap.startupContext(factory, role, 'i247');
     if (role === 'coordinator') expect(rendered(source)).toContain(`threadId: ${supervisor}`);
-    expect(JSON.parse(source).communicationLanguages).toEqual({
+    expect(JSON.parse(source) as unknown).toHaveProperty('communicationLanguages', {
       replies: role === 'supervisor' ? 'ru' : 'en', agents: 'en', artifacts: 'en',
     });
   }

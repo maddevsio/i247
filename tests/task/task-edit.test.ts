@@ -216,7 +216,7 @@ it('requires explicit state and backlog capability for a renamed editor before a
   expect(() => s.run(['--state', 'auto'], args)).toThrow('Forbidden: task.backlog');
   expect(s.f.calls.some(call => call.patch)).toBe(false);
   await s.run(['--state', 'backlog', '--dry-run', '--format', 'json'], args);
-  expect(JSON.parse(s.output.at(-1)!).state).toEqual({ from: 'backlog', to: 'backlog', reason: 'explicit --state backlog' });
+  expect(JSON.parse(s.output.at(-1)!) as unknown).toHaveProperty('state', { from: 'backlog', to: 'backlog', reason: 'explicit --state backlog' });
   s.f.config.roles.steward.permissions.push('task.backlog');
   persist();
   await s.run(['--state', 'auto'], args);

@@ -69,7 +69,7 @@ it('recovers cancellation-pending interruption, then bounds uncertain workflow d
   });
   await expect(run()).rejects.toThrow('interrupted');
   expect(intents()).toHaveLength(1);
-  expect(JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8')).phase).toBe('cancellation-pending');
+  expect(JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8')) as unknown).toHaveProperty('phase', 'cancellation-pending');
   expect(requests()).toHaveLength(0);
   const resumed = run(); await vi.advanceTimersByTimeAsync(250);
   const timedOut = await resumed;
@@ -194,9 +194,9 @@ it('retries pre-dispatch cancellation failure without losing the critical dispat
   });
   expect(f.dispatch).toThrow('cancel HTTP 503');
   expect(requests()).toHaveLength(0);
-  expect(JSON.parse(fs.readFileSync(f.intent(), 'utf8')).phase).toBe('cancellation-pending');
+  expect(JSON.parse(fs.readFileSync(f.intent(), 'utf8')) as unknown).toHaveProperty('phase', 'cancellation-pending');
   f.dispatch();
-  expect(JSON.parse(fs.readFileSync(f.intent(), 'utf8')).phase).toBe('workflow-request-uncertain');
+  expect(JSON.parse(fs.readFileSync(f.intent(), 'utf8')) as unknown).toHaveProperty('phase', 'workflow-request-uncertain');
   f.dispatch();
   expect(requests()).toHaveLength(1);
   expect(policy.cancelPriorityRuns).toHaveBeenCalledTimes(2);
@@ -234,7 +234,7 @@ it('retains the same uncertain dispatch intent across a repository rename', () =
   expect(requests()).toHaveLength(1);
   expect(intents()).toHaveLength(1);
   expect(fs.readFileSync(path, 'utf8')).toBe(before);
-  expect(JSON.parse(before).repository).toBe('maddevsio/project-24-7');
+  expect(JSON.parse(before) as unknown).toHaveProperty('repository', 'maddevsio/project-24-7');
 });
 
 it('persists merge/base binding across restarts and dispatches only CI after base movement', () => {
@@ -281,7 +281,7 @@ it.each(['ordinary', 'candidate'] as const)('ci-dispatch requests %s CI and note
   await waiting;
   expect(requests().filter(call => call[1]![0] === 'workflow')).toHaveLength(1);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('count/list mismatch for queued (reported 1, received 0)'));
-  expect(JSON.parse(output[0]).status).toBe(lane === 'candidate' ? 'success' : 'no-run');
+  expect(JSON.parse(output[0]) as unknown).toHaveProperty('status', lane === 'candidate' ? 'success' : 'no-run');
   expect(requests().find(call => call[1]![0] === 'workflow')![1]!.includes('runner_lane=candidate')).toBe(lane === 'candidate');
 });
 
