@@ -43,7 +43,7 @@ function requireEditValues(values: EditValues, positionals: string[]) {
 function editInputs(values: EditValues, positionals: string[]) {
   requireEditValues(values, positionals);
   const requestedState = parseTaskState(values.state);
-  const number = z.coerce.number().int().positive().safe().parse(values.issue);
+  const number = issueSelectorSchema.parse(values.issue);
   const config = loadFactoryConfig(String(values.config));
   const actor = { role: String(values.role), sessionId: String(values.session) };
   authorize(config, actor, 'github.update');
@@ -170,3 +170,5 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   const next = state?.assignment ? `Owner must run i247 task-reconcile${configCommandFlag(String(values.config))} --role <owner-role> --session <assigned-thread> --issue ${number}` : `Coordinator may assign task #${number}`;
   write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, state: result, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\nstate: ${result.from} -> ${result.to}: ${result.reason}\n${body}\nnext: ${next}\n`);
 }
+
+const issueSelectorSchema = z.coerce.number().int().positive().safe();

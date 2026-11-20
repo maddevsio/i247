@@ -1,10 +1,11 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import * as decisionNotes from '../config/decision-notes.js';
 import { checkpointFactsSchema, progressSchema, triageAction } from '../publication/github-body.js';
 
 export const text = z.string().trim().min(1).max(4096);
 
-export const sha = z.string().regex(/^[a-f0-9]{40}$/);
+export const sha = commitShaSchema;
 
 const base = { projectId: text, issue: z.number().int().positive(), expectedVersion: z.number().int().nonnegative(), requestId: text };
 

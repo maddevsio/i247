@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { workflowResult } from '../publication/workflow-admission.js';
 import { stalledSignal } from './task-stalled.js';
 import * as commandStorage from '../cli/command-storage.js';
@@ -62,7 +63,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
   const native = taskFieldsDriver(config).readIssue(config.repository, number);
   return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
-    number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType) };
+    number => statusPullSchema.parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType) };
 }
 
 /** Shared projection for single-task and project-wide observations. */
@@ -186,3 +187,5 @@ function canonicalTaskState(metadata: TaskMetadata) {
     delivery: metadata?.delivery, executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? []
   };
 }
+
+const statusPullSchema = z.object({ head: z.object({ sha: commitShaSchema }), base: z.object({ sha: commitShaSchema }).optional() });

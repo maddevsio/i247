@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import * as decisionOwnership from './task-decision-assignees.js';
 import { decisionStage, deliveryStages, deliveryStageRoles, firstIncompleteWorkflowStage, observedWorkflowStage, reviewEvidenceRequired, workflowStages } from '../config/workflow.js';
 import { repositoryAlias } from '../github/repository-alias.js';
@@ -38,7 +39,7 @@ export function taskCandidate(config: ReadinessConfig, status: Status, factory: 
 function readCandidate(config: ReadinessConfig, status: Status) {
   const reference = status.progress?.refs.find(ref => new RegExp(`^https://github\\.com/${repositoryAlias(config.repository)}/pull/[1-9][0-9]*$`).test(repositoryAlias(ref)));
   const pr = status.candidatePr ?? (reference ? Number(reference.split('/').at(-1)) : null);
-  const candidate = pr ? z.object({ ...integrationFields, number: z.number().int().positive(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string().optional() }).optional() }).parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
+  const candidate = pr ? candidatePullSchema.parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
   return candidate;
 }
 
@@ -277,3 +278,5 @@ function projectUnreportedCandidate(config: ReadinessConfig, evidence: Candidate
   evidence.projected.phase = '⏳ pending — configured outcome required';
   evidence.projected.next = policy ? decisionOwnership.awaitingDecision(evidence.projected, row.id) ?? `Obtain independent ${purpose} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})` : row.next;
 }
+
+const candidatePullSchema = z.object({ ...integrationFields, number: z.number().int().positive(), head: z.object({ sha: commitShaSchema }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: commitShaSchema, ref: z.string().optional() }).optional() });
