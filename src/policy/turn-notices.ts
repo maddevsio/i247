@@ -25,13 +25,15 @@ export function policyNotices({ values, command }: CliContext) {
 }
 
 function deliveryContextNotice(config: FactoryConfig, values: CliContext['values'], command: string) {
-  if (['board', 'task-assign', 'deliver-queue'].includes(command)) {
-    const workflow = readWorkflow(config, config);
-    const deliveryRoles = workflow ? deliveryStageRoles(workflow) : [];
-    const role = values.role ?? (deliveryRoles.length === 1 ? deliveryRoles[0] : undefined);
-    const context = role ? configurationContext(config, values.project!, values.config!, role) : undefined;
-    if (context) process.stderr.write(context.text);
+  if (!['board', 'task-assign', 'deliver-queue'].includes(command)) {
+    return;
   }
+
+  const workflow = readWorkflow(config, config);
+  const deliveryRoles = workflow ? deliveryStageRoles(workflow) : [];
+  const role = values.role ?? (deliveryRoles.length === 1 ? deliveryRoles[0] : undefined);
+  const context = role ? configurationContext(config, values.project!, values.config!, role) : undefined;
+  if (context) process.stderr.write(context.text);
 }
 
 function noticeRoles(config: FactoryConfig, role?: string) {

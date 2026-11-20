@@ -46,8 +46,8 @@ function transition(record: LocalFinding, status: LocalFinding['status'], eviden
 }
 
 function changeFinding(record: LocalFinding, values: Values, evidence: string, source: string, at: string) {
-  const operation = values.operation;
   if (Date.parse(record.updatedAt) > Date.parse(at)) throw new VerbRefusal('Finding has newer evidence than the current clock');
+  const operation = values.operation;
   if (operation === 'status') transition(record, required(values, 'status') as LocalFinding['status'], evidence, at);
   if (operation === 'occurrence') { record.status = 'open'; record.verification = null; }
   if (operation === 'update') {

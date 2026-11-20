@@ -47,22 +47,21 @@ export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
 function createAbsentPlan(candidate: Candidate, git: (args: string[], input?: string) => string, live: string, directory: string, path: string,
   binding: { version: 1; repository: string; pr: number; head: string; base: string; ref: string }) {
   const { head, base, ref, owner, pr } = candidate;
-  if (!existsSync(path)) {
-    if (live !== head) throw new VerbRefusal(`${owner}: PR head changed before merge preparation; rerun deliver-queue against the current candidate`);
-    let tree: string;
-    try { tree = sha.parse(git(['merge-tree', '--write-tree', '--no-messages', head, base]).trim()); }
-    catch (error) {
-      if ((error as { status?: number }).status === 1) throw new VerbRefusal(`${owner}: merge conflict; git fetch origin; git switch ${ref}; git merge ${base}; resolve and publish task-impl before retrying deliver-queue`);
-      throw error;
-    }
-    const merge = sha.parse(git(['commit-tree', tree, '-p', head, '-p', base], `Factory clean base merge for PR #${pr}\n`).trim());
-    mkdirSync(directory, { recursive: true });
-    const temporary = mkdtempSync(join(directory, 'prepare-'));
-    try {
-      const staged = join(temporary, 'plan.json');
-      writeFileSync(staged, JSON.stringify({ ...binding, merge }), { mode: 0o600, flush: true });
-      try { linkSync(staged, path); }
-      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
-    } finally { rmSync(temporary, { recursive: true, force: true }); }
+  if (existsSync(path)) return;
+  if (live !== head) throw new VerbRefusal(`${owner}: PR head changed before merge preparation; rerun deliver-queue against the current candidate`);
+  let tree: string;
+  try { tree = sha.parse(git(['merge-tree', '--write-tree', '--no-messages', head, base]).trim()); }
+  catch (error) {
+    if ((error as { status?: number }).status === 1) throw new VerbRefusal(`${owner}: merge conflict; git fetch origin; git switch ${ref}; git merge ${base}; resolve and publish task-impl before retrying deliver-queue`);
+    throw error;
   }
+  const merge = sha.parse(git(['commit-tree', tree, '-p', head, '-p', base], `Factory clean base merge for PR #${pr}\n`).trim());
+  mkdirSync(directory, { recursive: true });
+  const temporary = mkdtempSync(join(directory, 'prepare-'));
+  try {
+    const staged = join(temporary, 'plan.json');
+    writeFileSync(staged, JSON.stringify({ ...binding, merge }), { mode: 0o600, flush: true });
+    try { linkSync(staged, path); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
+  } finally { rmSync(temporary, { recursive: true, force: true }); }
 }

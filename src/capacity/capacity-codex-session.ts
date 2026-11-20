@@ -75,34 +75,45 @@ function consumeChunk(session: Session, chunk: string, send: Send, finish: Finis
 }
 
 function advanceResponse(session: Session, message: z.infer<typeof messageSchema>, send: Send, finish: Finish): boolean {
-  if (session.stage === 0) {
-    z.object({}).parse(message.result);
-    session.stage = 1;
-    send({ method: 'initialized', params: {} });
-    send({ method: 'account/read', id: 1, params: { refreshToken: false } });
-  } else if (session.stage === 1) {
-    const account = z.object({ account: z.object({ type: z.string() }).nullable() }).parse(message.result).account;
-    if (account === null) throw new QuotaFailure('not_logged_in');
-    if (account.type === 'apiKey') throw new QuotaFailure('api_key_auth_no_subscription_quota');
-    session.identity = JSON.stringify(message.result);
-    try { providerBackoff('codex', session.identity); }
-    catch (error) { session.confirmed = true; throw error; }
-    session.stage = 2;
-    send({ method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: false } });
-  } else if (session.stage === 2) {
-    session.limits = message.result;
-    session.stage = 3;
-    send({ method: 'account/read', id: 3, params: { refreshToken: false } });
-  } else if (session.stage === 3) {
-    if (JSON.stringify(message.result) !== session.identity) throw new QuotaFailure('credential_changed');
-    session.confirmed = true;
-    if (session.beforeConsume && !session.failure) {
-      const idempotencyKey = session.beforeConsume({ identity: session.identity, limits: session.limits });
-      session.stage = 4;
-      send({ method: 'account/rateLimitResetCredit/consume', id: 4, params: { idempotencyKey } });
-    } else { finish(session.failure, session.limits); return true; }
-  } else {
-    finish(null, message.result); return true;
+  switch (session.stage) {
+    case 0: {
+      z.object({}).parse(message.result);
+      session.stage = 1;
+      send({ method: 'initialized', params: {} });
+      send({ method: 'account/read', id: 1, params: { refreshToken: false } });
+      break;
+    }
+    case 1: {
+      const account = z.object({ account: z.object({ type: z.string() }).nullable() }).parse(message.result).account;
+      if (account === null) throw new QuotaFailure('not_logged_in');
+      if (account.type === 'apiKey') throw new QuotaFailure('api_key_auth_no_subscription_quota');
+      session.identity = JSON.stringify(message.result);
+      try { providerBackoff('codex', session.identity); }
+      catch (error) { session.confirmed = true; throw error; }
+      session.stage = 2;
+      send({ method: 'account/rateLimits/read', id: 2, params: { excludeResetCreditDetails: false } });
+      break;
+    }
+    case 2: {
+      session.limits = message.result;
+      session.stage = 3;
+      send({ method: 'account/read', id: 3, params: { refreshToken: false } });
+      break;
+    }
+    case 3: {
+      if (JSON.stringify(message.result) !== session.identity) throw new QuotaFailure('credential_changed');
+      session.confirmed = true;
+      if (session.beforeConsume && !session.failure) {
+        const idempotencyKey = session.beforeConsume({ identity: session.identity, limits: session.limits });
+        session.stage = 4;
+        send({ method: 'account/rateLimitResetCredit/consume', id: 4, params: { idempotencyKey } });
+      } else { finish(session.failure, session.limits); return true; }
+      break;
+    }
+    default: {
+      finish(null, message.result);
+      return true;
+    }
   }
   return false;
 }

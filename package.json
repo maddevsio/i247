@@ -42,6 +42,7 @@
     "@types/node": "22.20.5",
     "@vitest/coverage-v8": "5.1.0",
     "eslint": "10.14.0",
+    "eslint-plugin-unicorn": "80.0.0",
     "jscpd": "5.4.3",
     "tsx": "4.23.15",
     "typescript": "6.0.3",

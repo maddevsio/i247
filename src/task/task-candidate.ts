@@ -63,14 +63,13 @@ type CandidateEvidence = ReturnType<typeof observeCandidate>;
 
 function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
   const { status, candidate, projected } = evidence;
-  if (status.nativeState === 'closed' && candidate?.merged) {
-    const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
-    projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
-    projected.reason = 'GitHub reports the candidate merged and the issue closed.';
-    const route = deliveryOwner(config, factory);
-    projected.next = typeof route !== 'string' ? route.diagnostic : recorded ? `Report verified delivery to the ${route}` : `Retry: i247 deliver --config <config> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
-    projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
-  }
+  if (status.nativeState !== 'closed' || !candidate?.merged) return;
+  const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
+  projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
+  projected.reason = 'GitHub reports the candidate merged and the issue closed.';
+  const route = deliveryOwner(config, factory);
+  projected.next = typeof route !== 'string' ? route.diagnostic : recorded ? `Report verified delivery to the ${route}` : `Retry: i247 deliver --config <config> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
+  projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
 }
 
 function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig, retainedReview: boolean) {

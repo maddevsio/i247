@@ -40,10 +40,10 @@ export function adoptionReport(config: FactoryConfig) {
 /** Binding facts describe placement only; CLI/loop revision acceptance never proves session adoption. */
 function sessionTransition(config: FactoryConfig, key: string, record: CoreState['bindings'][string], revision: string, stateStatus: string) {
   const base = sessionFacts(config, key, record, revision);
-  const role = base.role;
   if (stateStatus !== 'available' || record.status !== 'registered' || !record.placement) return {
     ...base, action: 'observe-session', reason: 'Current placement or installation observation is incomplete; preserve the session and verify its host receipt at a safe boundary',
   };
+  const role = base.role;
   if (!Object.hasOwn(config.roles, role!)) return { ...base, action: 'reconcile-placement', reason: 'Recorded role is absent from desired configuration; explicitly hand off active work before replacing or retiring its session' };
   try {
     requireSessionPlacement(config, { role: role!, sessionId: record.threadId }, record.placement.kind === 'delegate' ? record.placement.task : undefined);

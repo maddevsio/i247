@@ -65,8 +65,9 @@ function enabledHealth(inventory: ScheduleInventory, row: Row, observed: Schedul
 }
 
 function matchesDeclaration(row: Row, observed: ScheduleObservation) {
-  const desired = row.desired.timing, actual = observed.timing;
+  const actual = observed.timing;
   if (!actual) return false;
+  const desired = row.desired.timing;
   if (actual.kind === 'interval') {
     if (desired.kind !== 'interval' || actual.intervalSeconds !== desired.intervalSeconds) return false;
   } else if (desired.kind !== 'once' || Date.parse(actual.at) !== Date.parse(desired.at)) return false;

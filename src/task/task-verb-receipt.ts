@@ -39,8 +39,10 @@ export type ReceiptContext = ReturnType<typeof verbReceipt>;
 
 function refuseSupersededRequest(context: CandidateContext, retained: ReturnType<typeof retainedRequest>) {
   const { state, settings, input } = context;
-  if (retained && (retained.publication?.status === 'superseded' || state!.requests.some(r => r.id === `comment-${retained.id}` && r.publication?.status === 'superseded'))) {
-    retirePublications(settings, input.issue);
-    throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${input.issue}`);
+  if (!(retained && (retained.publication?.status === 'superseded' || state!.requests.some(r => r.id === `comment-${retained.id}` && r.publication?.status === 'superseded')))) {
+    return;
   }
+
+  retirePublications(settings, input.issue);
+  throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${input.issue}`);
 }

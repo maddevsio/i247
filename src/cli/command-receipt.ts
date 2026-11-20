@@ -26,9 +26,8 @@ export function refuseUnfinishedCommand(state: BodyState | null, actor: Actor) {
     const command = storedCommand(state!, r);
     return command.role !== actor.role || command.sessionId !== actor.sessionId;
   });
-  if (unfinished) {
-    const command = storedCommand(state!, unfinished);
-    const stale = Date.now() - Date.parse(command.startedAt) >= 30 * 60 * 1000;
-    throw new AdmissionBusy(`wait for ${command.alias} ${command.verb} ${unfinished.id} to finish since ${command.startedAt.slice(11, 16)}${stale ? `; stale: ${command.recovery}` : ''}`);
-  }
+  if (!unfinished) return;
+  const command = storedCommand(state!, unfinished);
+  const stale = Date.now() - Date.parse(command.startedAt) >= 30 * 60 * 1000;
+  throw new AdmissionBusy(`wait for ${command.alias} ${command.verb} ${unfinished.id} to finish since ${command.startedAt.slice(11, 16)}${stale ? `; stale: ${command.recovery}` : ''}`);
 }

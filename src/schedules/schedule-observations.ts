@@ -29,10 +29,9 @@ export function bindScheduleObservation(config: FactoryConfig, actor: Actor, inp
 function verifyProcess(receipt: ScheduleObservation) {
   const pid = Number(receipt.schedulerId);
   if (!Number.isSafeInteger(pid) || pid <= 0) throw new VerbRefusal('i247 scheduler identity must be an actual positive process PID');
-  if (receipt.availability === 'observed' && receipt.enabled) {
-    const actual = processInstance(pid);
-    if (actual.state !== 'running' || actual.identity !== receipt.processInstance) throw new VerbRefusal('Scheduler process is absent, foreign or unavailable; preserve its binding and register an unavailable/disabled observation with actual process instance');
-  }
+  if (receipt.availability !== 'observed' || !receipt.enabled) return;
+  const actual = processInstance(pid);
+  if (actual.state !== 'running' || actual.identity !== receipt.processInstance) throw new VerbRefusal('Scheduler process is absent, foreign or unavailable; preserve its binding and register an unavailable/disabled observation with actual process instance');
 }
 
 function saveObservation(config: FactoryConfig, receipt: ScheduleObservation) {

@@ -25,8 +25,8 @@ export function cliInput(args: string[], write: (text: string) => void, validate
   if (!values.help && !values.schema && (command === 'task-update' || command === 'task-decision')) {
     positionals.splice(0, 1, 'github-call', command === 'task-update' ? 'github.update' : 'github.decision');
   }
-  const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   if (values.wait && command !== 'ci-status') throw new VerbRefusal('--wait requires ci-status');
+  const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   return { values, explicitConfig, positionals, command: positionals[0], name: positionals[1], write, output };
 }
 export type CliContext = ReturnType<typeof cliInput>;

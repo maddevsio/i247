@@ -147,6 +147,7 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
 }
 
 function phaseCommands(phase: string, script: string, directory: string, expected: string[]) {
+  // eslint-disable-next-line unicorn/no-declarations-before-early-exit -- Validate the gate script before dispatching any phase.
   const gates = gateCommands(script);
   if (!['gates', 'launcher', ...expected.filter(name => !['identity', 'plan'].includes(name))].includes(phase)) throw new Error('Unknown CI phase');
   if (phase === 'launcher') return [{ name: phase, command: process.execPath, args: ['tests/fixtures/launcher/package-smoke.mjs'] }];

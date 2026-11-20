@@ -36,10 +36,12 @@ function threadWorker(args: string[], input: string, timeout: number, reply: Wor
     stream.setEncoding('utf8').on('data', (chunk: string) => {
       if (failure) return;
       value += chunk;
-      if (Buffer.byteLength(value) > outputLimit) {
-        value = '';
-        stop(Object.assign(new Error('Sensor worker output limit exceeded'), { code: 'ENOBUFS' }));
+      if (Buffer.byteLength(value) <= outputLimit) {
+        return;
       }
+
+      value = '';
+      stop(Object.assign(new Error('Sensor worker output limit exceeded'), { code: 'ENOBUFS' }));
     });
     return () => value;
   });

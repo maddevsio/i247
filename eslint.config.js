@@ -1,4 +1,5 @@
 import eslint from '@eslint/js';
+import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
@@ -11,6 +12,15 @@ export default tseslint.config(
       'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
       'max-depth': ['error', 4],
       'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  {
+    files: ['src/**/*.ts'],
+    plugins: { unicorn },
+    rules: {
+      'unicorn/prefer-early-return': 'error',
+      'unicorn/prefer-switch': 'error',
+      'unicorn/no-declarations-before-early-exit': 'error',
     },
   },
 );

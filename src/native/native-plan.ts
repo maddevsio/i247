@@ -44,22 +44,25 @@ function scalarDelta(operations: NativeOperation[], issue: NativeIssue, intent: 
     const target = intent.priority === null ? null : nativeOption(catalog, intent.priority);
     if (current !== target) operations.push({ kind: 'priority', issue: issue.id, field: catalog.field.id, from: current, to: target });
   }
-  if (intent.type !== undefined) {
-    const target = intent.type === null ? null : nativeType(catalog, intent.type);
-    if (issue.issueType?.id !== target && (issue.issueType !== null || target !== null)) operations.push({ kind: 'type', issue: issue.id, from: issue.issueType?.id ?? null, to: target });
-  }
+  if (intent.type === undefined) return;
+  const target = intent.type === null ? null : nativeType(catalog, intent.type);
+  if (issue.issueType?.id !== target && (issue.issueType !== null || target !== null)) operations.push({ kind: 'type', issue: issue.id, from: issue.issueType?.id ?? null, to: target });
 }
 
 function parentDelta(operations: NativeOperation[], issue: NativeIssue, intent: NativeIntent) {
-  if (intent.parent !== undefined) {
-    if (intent.parent?.id === issue.id) throw new VerbRefusal('An issue cannot parent itself');
-    const current = issue.parent?.id ?? null;
-    const target = intent.parent?.id ?? null;
-    if (current !== target) {
-      if (current) operations.push({ kind: 'parent', issue: issue.id, from: current, to: null });
-      if (target) operations.push({ kind: 'parent', issue: issue.id, from: null, to: target });
-    }
+  if (intent.parent === undefined) {
+    return;
   }
+
+  if (intent.parent?.id === issue.id) throw new VerbRefusal('An issue cannot parent itself');
+  const current = issue.parent?.id ?? null;
+  const target = intent.parent?.id ?? null;
+  if (current === target) {
+    return;
+  }
+
+  if (current) operations.push({ kind: 'parent', issue: issue.id, from: current, to: null });
+  if (target) operations.push({ kind: 'parent', issue: issue.id, from: null, to: target });
 }
 
 /** Remove obsolete edges before additions; hierarchy precedes dependencies, then scalar fields. */

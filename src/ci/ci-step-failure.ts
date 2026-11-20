@@ -50,8 +50,10 @@ export function reportCiFailure(snapshot: ReturnType<typeof ciSnapshot>, progres
     progress(`CI failing step: ${failed.step.name}\n`);
     reported.add(failed.step.name);
   }
-  if (failed.job.status === 'completed' && !reported.has(String(failed.job.id))) {
-    progress(`${failedStepTail(snapshot) ?? 'Failing step log unavailable'}\n`);
-    reported.add(String(failed.job.id));
+  if (failed.job.status !== 'completed' || reported.has(String(failed.job.id))) {
+    return;
   }
+
+  progress(`${failedStepTail(snapshot) ?? 'Failing step log unavailable'}\n`);
+  reported.add(String(failed.job.id));
 }

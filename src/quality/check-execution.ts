@@ -35,14 +35,21 @@ export function collectMetrics(result: CheckResult, directory: string, read = (p
   for (const stage of result.stages) {
     try {
       if (stage.duration_ms === null) continue;
-      if (stage.name === 'tests') {
-        stage.metrics = { statements: 'unavailable', branches: 'unavailable', functions: 'unavailable', lines: 'unavailable' };
-        const tests = read(`${directory}/tests.json`);
-        stage.metrics = { ...stage.metrics, tests: metric(tests.numTotalTests), passed: metric(tests.numPassedTests), failed: metric(tests.numFailedTests) };
-      } else if (stage.name === 'duplicates') {
-        stage.metrics = { findings: metric(read('dist/code-quality/duplicates/jscpd-report.json').duplicates.length) };
-      } else if (stage.name === 'deadcode') {
-        stage.metrics = { findings: metric(read('dist/code-quality/deadcode/basta-report.json').findings.length) };
+      switch (stage.name) {
+        case 'tests': {
+          stage.metrics = { statements: 'unavailable', branches: 'unavailable', functions: 'unavailable', lines: 'unavailable' };
+          const tests = read(`${directory}/tests.json`);
+          stage.metrics = { ...stage.metrics, tests: metric(tests.numTotalTests), passed: metric(tests.numPassedTests), failed: metric(tests.numFailedTests) };
+          break;
+        }
+        case 'duplicates': {
+          stage.metrics = { findings: metric(read('dist/code-quality/duplicates/jscpd-report.json').duplicates.length) };
+          break;
+        }
+        case 'deadcode': {
+          stage.metrics = { findings: metric(read('dist/code-quality/deadcode/basta-report.json').findings.length) };
+          break;
+        }
       }
     } catch { /* Absent/malformed reports remain explicitly unavailable in the renderer. */ }
     if (stage.name === 'tests') collectCoverage(stage, read);

@@ -15,11 +15,13 @@ import type { ReceiptContext } from './task-verb-receipt.js';
 
 function retryComment(context: ReceiptContext, observations: PublicationObservations) {
   const { retained, decision, state, requestId, config, actor, input } = context;
-  if (retained && decision && state?.requests.some(r => r.id === `comment-${requestId}` && r.publication?.status === 'pending')) {
-    recordGithubDecision(config, actor, { projectId: input.projectId, issue: input.issue, requestId: `comment-${requestId}`, action: 'retry' });
-    delete observations.issue;
-    delete observations.candidate;
+  if (!(retained && decision && state?.requests.some(r => r.id === `comment-${requestId}` && r.publication?.status === 'pending'))) {
+    return;
   }
+
+  recordGithubDecision(config, actor, { projectId: input.projectId, issue: input.issue, requestId: `comment-${requestId}`, action: 'retry' });
+  delete observations.issue;
+  delete observations.candidate;
 }
 
 function linkDecision(context: ReceiptContext, input: Extract<OwnedVerbInput, { command: 'review' | 'decide' }>, observations: PublicationObservations) {
@@ -63,11 +65,10 @@ function publishedDecisionNext(context: ReceiptContext, observations: Publicatio
 
 function finishRefusedVerb(context: ReceiptContext, error: unknown) {
   const { endpoint, issue, requestId, settings } = context;
-  if (error instanceof VerbRefusal && !/^(Publication pending:|Canonical write failed or uncertain:)/.test(error.message)) {
-    const latest = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url);
-    for (const receipt of latest?.requests ?? []) {
-      if ((receipt.id === requestId || receipt.id === `comment-${requestId}`) && receipt.command?.finishedAt === null) finishGithubCommand(settings, receipt.id, 2);
-    }
+  if (!(error instanceof VerbRefusal) || /^(Publication pending:|Canonical write failed or uncertain:)/.test(error.message)) return;
+  const latest = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url);
+  for (const receipt of latest?.requests ?? []) {
+    if ((receipt.id === requestId || receipt.id === `comment-${requestId}`) && receipt.command?.finishedAt === null) finishGithubCommand(settings, receipt.id, 2);
   }
 }
 
@@ -75,7 +76,11 @@ export function prepareVerbPublication(context: ReceiptContext, observations: Pu
   const { candidateFacts, issue, decision, settings, input } = context;
   if (input.command === 'task-triage') observations.issue = issue;
   if (candidateFacts) Object.assign(observations, { candidate: candidateFacts, issue });
-  if (decision) { verifyBodyWriter(settings); observations.writerVerified = true; }
+  if (!decision) {
+    return;
+  }
+
+  verifyBodyWriter(settings); observations.writerVerified = true;
 }
 
 export function publishVerb(context: ReceiptContext, operation: unknown, observations: PublicationObservations) {

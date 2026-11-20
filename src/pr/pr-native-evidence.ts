@@ -8,11 +8,11 @@ export function nativeResult(source: string, config: ReadinessConfig, facts: PrO
 }
 
 function nativeCi(config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null) {
-  const head = facts.pull.head.sha;
 
   if (verifiedCi) return verifiedNativeCi(config, facts, verifiedCi);
 
   if (config.delivery.freshness !== 'head-contains-base') return { verdict: 'unknown' as const, status: '❔ unknown — merge-result CI required', owner: 'GitHub Actions', refs: [] as string[] };
+  const head = facts.pull.head.sha;
   const checks = config.requiredChecks.map(name => facts.checks.filter(c => c.name === name && c.head_sha === head && c.app.slug === 'github-actions').sort((a, b) => b.id - a.id)[0]);
 
   if (checks.some(c => c === undefined)) return { verdict: 'unknown' as const, status: '❔ unknown — required CI missing', owner: 'GitHub Actions', refs: [] as string[] };

@@ -46,10 +46,12 @@ function readinessBlockers(config: ReadinessConfig, facts: PrObservation, rows: 
 }
 
 function appendCiBlockers(config: ReadinessConfig, facts: PrObservation, verifiedCi: ReturnType<typeof ciSnapshot> | null | undefined, blockers: ReturnType<typeof scopedBlockers>) {
-  if (verifiedCi) {
-    const ci = ciNext(verifiedCi, facts.pull.head.ref ?? '', String(facts.pull.number), config.invocationConfigPath);
-    if (ci.state !== 'verified-green') blockers.unshift({ criterion: `Current-SHA native CI: ${ci.state}`, owner: 'GitHub Actions / authorized CI operator', next: ci.command ?? ci.next });
+  if (!verifiedCi) {
+    return;
   }
+
+  const ci = ciNext(verifiedCi, facts.pull.head.ref ?? '', String(facts.pull.number), config.invocationConfigPath);
+  if (ci.state !== 'verified-green') blockers.unshift({ criterion: `Current-SHA native CI: ${ci.state}`, owner: 'GitHub Actions / authorized CI operator', next: ci.command ?? ci.next });
 
 }
 

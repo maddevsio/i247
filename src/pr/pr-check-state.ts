@@ -20,9 +20,9 @@ export function prCheck(config: ReadinessConfig, number: number, expectedHead?: 
 function checkCandidate(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, observations?: PublicationObservations, actor?: Actor): PublishedCheck | RefusedCheck {
   const observed = observeCheckedPr(config, number, observations, actor);
 
-  const blockers: { criterion: string; owner: string; next: string }[] = [];
   if (expectedHead !== undefined && observed.pull.head.sha !== expectedHead) return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
     blockers: [{ criterion: 'Expected candidate SHA is stale', owner: config.bodyWriter, next: 'Reconcile the authorized exact candidate; do not deliver this revision' }] };
+  const blockers: { criterion: string; owner: string; next: string }[] = [];
   const beforeBody = observed.pull.body ?? '';
   try { replaceReadiness(beforeBody, beforeBody); }
   catch (error) { return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
