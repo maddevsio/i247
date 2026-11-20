@@ -1,6 +1,6 @@
 import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
-import sharedWorkerTests from './vitest.shared-worker-files.json' with { type: 'json' };
+import nonIsolatedTests from './vitest.non-isolated-files.json' with { type: 'json' };
 
 const conformanceTests = ['tests/cli/cli.conformance.test.ts', 'tests/cli/cli.conformance-*.test.ts'];
 
@@ -22,13 +22,13 @@ export default defineConfig(() => {
           test: {
             name: 'isolated',
             include: ['tests/**/*.test.ts', 'lint-plugins/**/*.test.ts'],
-            exclude: [...conformanceTests, ...sharedWorkerTests],
+            exclude: [...conformanceTests, ...nonIsolatedTests],
             isolate: true,
           },
         },
         {
           extends: true,
-          test: { name: 'non-isolated', include: sharedWorkerTests, isolate: false },
+          test: { name: 'non-isolated', include: nonIsolatedTests, isolate: false },
         },
       ],
       coverage: {
