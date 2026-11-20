@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { taskNativeIntent, taskNativeKey, publishTaskNative, prepareTaskNative, taskAdmissionLabels } from '../../src/task/task-native.js';
@@ -98,7 +99,7 @@ it('preserves a concurrent native dependency and refuses to complete an older re
     const transport = process.execute.getMockImplementation()!;
     let reads = 0;
     process.execute.mockImplementation((command, args, options) => {
-      const query = command === 'gh' ? JSON.parse(String((options as { input: string }).input)).query : '';
+      const query = command === 'gh' ? readGithubInput(options, githubGraphqlInputSchema).query : '';
       if (query.includes('issue(number:1)') && ++reads === 2) issue.blockedBy.nodes = [nativeFixture(2)];
       return transport(command, args, options);
     });

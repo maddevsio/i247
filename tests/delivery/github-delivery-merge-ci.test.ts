@@ -10,6 +10,7 @@ import { prepareConcurrent, retainedMerge } from '../fixtures/delivery-merge-fix
 import { assertBudget } from '../fixtures/github-budget.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 it.each([false, true])('verifies the recorded lowercase event in four requests/two rounds (base run=%s)', onBase => {
@@ -142,7 +143,7 @@ it.each([false, true])('rechecks live base, retained ref, parents and exact jobs
   expect(f.rounds()).toBe(2);
   expect(f.f.ciSpy).not.toHaveBeenCalled();
   const call = vi.mocked(child.execFileSync).mock.calls.find(call => call[1]?.[1] === 'graphql')!;
-  const query = JSON.parse((call[2] as { input: string }).input).query;
+  const query = readGithubInput(call[2], githubGraphqlInputSchema).query;
   lintOwnedQuery(query);
   expect(graphqlBudget(query)).toEqual({ cost: 12, nodes: 2206 });
 });

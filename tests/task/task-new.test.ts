@@ -7,6 +7,7 @@ import * as mutations from '../../src/task/github-update.js';
 import * as markdown from '../../src/cli/markdown-source.js';
 import { actors } from '../fixtures/fixture.js';
 import { bodyTime, githubFixture } from '../fixtures/github-fixture.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 
 it('renders the exact template, resolves all links once, creates a ready issue and emits JSON', () => {
@@ -41,7 +42,7 @@ it('dry run never writes; dependencies alone determine waiting, no dependencies 
     s.own({ 'dry-run': true });
     expect(JSON.parse(s.output[2])).toMatchObject({ dryRun: true, label: 'ready', repository: 'maddevsio/i247', next: 'Inspect the body below; run without --dry-run to create the issue.' });
     expect(s.gh.mock.calls.every(call => call[1]!.includes('graphql'))).toBe(true);
-    expect(s.gh.mock.calls.every(call => !JSON.parse(String((call[2] as { input: string }).input)).query.startsWith('mutation'))).toBe(true);
+    expect(s.gh.mock.calls.every(call => !readGithubInput(call[2], githubGraphqlInputSchema).query.startsWith('mutation'))).toBe(true);
 });
 
 

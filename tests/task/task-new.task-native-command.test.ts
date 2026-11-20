@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { writeFileSync } from 'node:fs';
 import { runTaskNew } from '../../src/task/task-new.js';
@@ -46,7 +47,7 @@ it('retains an uncertain native creation and resumes the same intent without ano
   let failed = false;
   s.execute.mockImplementation((command, args, options) => {
     const result = execute(command, args, options);
-    const query = args!.includes('graphql') ? JSON.parse(String((options as { input: string }).input)).query : '';
+    const query = args!.includes('graphql') ? readGithubInput(options, githubGraphqlInputSchema).query : '';
     if (!failed && query.includes('mutation') && query.includes('setIssueFieldValue')) { failed = true; throw new Error('Uncertain native response'); }
     return result;
   });
@@ -57,7 +58,7 @@ it('retains an uncertain native creation and resumes the same intent without ano
   runTaskNew(s.values, ['task-new'], write);
   expect(s.issue.labels).toEqual([{ name: 'ready' }]);
   expect(s.calls.filter(call => call.includes('--method POST repos/'))).toHaveLength(1);
-  const scalarMutations = s.execute.mock.calls.filter(call => call[1]!.includes('graphql') && JSON.parse(String((call[2] as { input: string }).input)).query.includes('setIssueFieldValue'));
+  const scalarMutations = s.execute.mock.calls.filter(call => call[1]!.includes('graphql') && readGithubInput(call[2], githubGraphqlInputSchema).query.includes('setIssueFieldValue'));
   expect(scalarMutations).toHaveLength(1);
 }));
 
@@ -72,7 +73,7 @@ it('preserves a concurrent body edit during native creation and keeps its receip
   const transport = s.execute.getMockImplementation()!;
   s.execute.mockImplementation((command, args, options) => {
     const response = transport(command, args, options);
-    if (args?.includes('graphql') && JSON.parse(String(options?.input)).query.includes('setIssueFieldValue')) s.issue.body += '\nExternal change.';
+    if (args?.includes('graphql') && readGithubInput(options, githubGraphqlInputSchema).query.includes('setIssueFieldValue')) s.issue.body += '\nExternal change.';
     return response;
   });
   expect(() => runTaskNew(s.values, ['task-new'], () => undefined)).toThrow('changed during native publication');
@@ -86,7 +87,7 @@ it.each(['body', 'labels'])('refuses completion after concurrent %s changes duri
   const original = s.execute.getMockImplementation()!;
   s.execute.mockImplementation((command, args, options) => {
     const response = original(command, args, options);
-    if (args?.includes('graphql') && JSON.parse(String(options?.input)).query.includes('updateIssue')) {
+    if (args?.includes('graphql') && readGithubInput(options, githubGraphqlInputSchema).query.includes('updateIssue')) {
       if (field === 'body') s.issue.body += '\nConcurrent requirements.';
       else s.issue.labels.push({ name: 'external' });
     }

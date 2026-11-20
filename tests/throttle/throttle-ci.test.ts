@@ -9,6 +9,7 @@ import { dispatchCi } from '../../src/ci/queue-ci.js';
 import { withThrottle } from '../../src/throttle/throttle-runtime.js';
 import { candidateSha, configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 import { throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 let config: ReturnType<typeof configuration>;
 let initial: ReturnType<typeof ci.ciSnapshot>;
@@ -82,7 +83,7 @@ it('ordinary dispatch proceeds with priority notices and retains its throttle re
     pulls.map(value => schema.parse(value)));
   const execute = vi.spyOn(processOwner, 'githubExec').mockImplementation((_command, args, options) => {
     if (!args.includes('graphql')) return '' as never;
-    const request = JSON.parse(String(options.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) }) as never;
+    const request = readGithubInput(options, githubGraphqlInputSchema); return JSON.stringify({ data: native.respond(request.query, request.variables) }) as never;
   });
   const workflows = () => execute.mock.calls.filter(call => call[1][0] === 'workflow');
   const dispatch = (pr: number, sha: string, ref: string) => withThrottle(config, 'example', () => dispatchCi(config, 'example', pr, sha, ref, initial));

@@ -3,6 +3,7 @@ import { scopedConfigFile } from '../fixtures/fixture.js';
 import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 const fixtureFile = scopedConfigFile();
 
@@ -12,7 +13,7 @@ beforeEach(() => {
   const native = nativeGithubFixture('maddevsio/i247'); native.add(8);
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (args?.includes('graphql')) {
-      const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) });
+      const request = readGithubInput(options, githubGraphqlInputSchema); return JSON.stringify({ data: native.respond(request.query, request.variables) });
     }
     expect(args).not.toContain('PATCH');
     const endpoint = String(args![1]);

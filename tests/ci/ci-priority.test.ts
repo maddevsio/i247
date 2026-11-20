@@ -9,6 +9,7 @@ import { dispatchCi } from '../../src/ci/queue-ci.js';
 import { queuedPriorityRuns, admitCiDispatch } from '../../src/ci/ci-priority.js';
 import * as ci from '../../src/ci/ci.js';
 import { configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let config: ReturnType<typeof configuration>;
 let total: number;
@@ -27,7 +28,7 @@ beforeEach(() => {
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(nativeCiEvidence());
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     const endpoint = String(args![1]); requests.push(endpoint);
-    if (endpoint === 'graphql') { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
+    if (endpoint === 'graphql') { const request = readGithubInput(options, githubGraphqlInputSchema); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
     if (endpoint.includes('/issues?')) return JSON.stringify([...(peers ? [{ number: 5, labels: [{ name: 'priority:critical' }] }, { number: 6, labels: [{ name: 'priority:custom' }] }] : []),{ number: 1, labels: [{ name: 'priority:critical' }] }, { number: 2, labels: [{ name: 'priority:high' }] }, { number: 3, labels: [] }, { number: 4, labels: [] }, { number: 99, labels: [], pull_request: {} }]);
     if (endpoint.includes('/pulls?')) return JSON.stringify([...(peers ? [{ number: 21, body: 'Closes #5', head: { ref: 'peer', sha: candidateSha } }, { number: 22, body: 'Closes #6', head: { ref: 'custom', sha: candidateSha } }] : []),{ number: 17, body: `Closes ${closingRoot}1`, head: { ref: 'critical', sha: candidateSha } }, { number: 18, body: `Fixes ${closingRoot}2`, head: { ref: 'ordinary', sha: candidateSha } }, { number: 19, body: null, head: { ref: 'unknown', sha: candidateSha } }, { number: 20, body: 'Closes #3, fixes #4', head: { ref: 'ambiguous', sha: candidateSha } }]);
     return JSON.stringify({ total_count: total, workflow_runs: ['critical', 'ordinary', 'unknown', 'ambiguous', 'missing'].map((head_branch, index) => ({ id: index + 1, head_branch, head_sha: candidateSha, status })) });

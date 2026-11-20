@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { projectBoard } from '../../src/board/board.js';
 import { graphqlIssue, completePage } from '../fixtures/board-graphql-fixture.js';
 import { nativeTaskFixture, nativePage } from '../fixtures/native-fixture.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 it('traverses board pages, native relation pages and PR labels through the same shared client', () => {
   boardState.issues = [issue(1), issue(2)]; boardState.pulls = [pull(1)];
@@ -11,7 +12,7 @@ it('traverses board pages, native relation pages and PR labels through the same 
   const real = vi.mocked(execFileSync).getMockImplementation()!;
   const cursors: string[] = [];
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
-    const request = JSON.parse(String(options?.input));
+    const request = readGithubInput(options, githubGraphqlInputSchema);
     if (request.variables.cursor) cursors.push(request.variables.cursor);
     if (request.variables.cursor === 'outer') return JSON.stringify({ data: { repository: { issues: { ...completePage, nodes: [graphqlIssue(boardState.issues[1])] } } } });
     if (request.variables.cursor === 'prerequisites') return JSON.stringify({ data: { node: { blockedBy: { nodes: [{ ...nativeTaskFixture(3), state: 'CLOSED' }], pageInfo: nativePage } }, rateLimit: { cost: 1, remaining: 4999, resetAt: '2026-11-13T01:00:00Z' } } });
@@ -28,7 +29,7 @@ it('traverses board pages, native relation pages and PR labels through the same 
   expect(board.tasks.map(task => task.issue)).toEqual([1, 2]);
   expect(board.tasks[0].dependencies.items[0].satisfied).toBe(true);
   expect(cursors).toEqual(['outer', 'prerequisites', 'labels']);
-  expect(vi.mocked(execFileSync).mock.calls.every(call => JSON.parse(String(call[2]?.input)).query.startsWith('query'))).toBe(true);
+  expect(vi.mocked(execFileSync).mock.calls.every(call => readGithubInput(call[2], githubGraphqlInputSchema).query.startsWith('query'))).toBe(true);
 });
 
 it('refuses incomplete cursors and foreign issue identities before presenting a complete board', () => {

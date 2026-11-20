@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { configuration } from '../fixtures/fixture.js';
 import { nativeFixture, nativeRate } from '../fixtures/native-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const settings = () => readinessForIssue(configuration().githubReadiness!, 8);
@@ -32,7 +33,7 @@ beforeEach(() => {
   vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
   vi.mocked(execFileSync).mockReset().mockImplementation((_command, args, options) => {
     if (args!.includes('graphql')) {
-      const query = JSON.parse(String((options as { input: string }).input)).query;
+      const query = readGithubInput(options, githubGraphqlInputSchema).query;
       const number = Number(/issue\(number:(\d+)\)/.exec(query)![1]);
       for (const [id, native] of nativeIssues) native.state = issues.get(id)?.state === 'closed' ? 'CLOSED' : 'OPEN';
       const native = nativeIssues.get(number);

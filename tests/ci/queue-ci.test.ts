@@ -12,11 +12,11 @@ import * as ci from '../../src/ci/ci.js';
 import { GithubRateLimit } from '../../src/github/github-process.js';
 import { configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 vi.mock('node:fs', async original => ({ ...await original<typeof fs>(), writeFileSync: vi.fn() }));
 const actualFs = await vi.importActual<typeof fs>('node:fs');
-let temp: ReturnType<typeof temporaryDirectory>;
-let config: ReturnType<typeof configuration>;
+let temp: ReturnType<typeof temporaryDirectory>, config: ReturnType<typeof configuration>;
 const green = nativeCiEvidence();
 const missing = { ...green, status: 'no-run' as const, run: null };
 const run = (ref = 'feature') => queueCi(config, 'example', 17, candidateSha, ref);
@@ -122,7 +122,7 @@ it.each(['ordinary', 'candidate'] as const)('records queued PR displacement and 
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
     if (_command === 'flock') return '';
     const endpoint = String(args![1]); calls.push(endpoint);
-    if (endpoint === 'graphql') { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
+    if (endpoint === 'graphql') { const request = readGithubInput(options, githubGraphqlInputSchema); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
     if (args![0] === 'workflow' || endpoint.endsWith('/cancel')) expect(intents().filter(name => name.endsWith('.dispatch'))).toHaveLength(1);
     if (args![0] === 'workflow') return '';
     if (endpoint.includes('/issues?')) return JSON.stringify([{ number: 8, labels: [{ name: 'priority:high' }] }, { number: 9, labels: [{ name: 'priority:critical' }] }]);
