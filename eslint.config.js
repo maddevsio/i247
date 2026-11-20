@@ -40,7 +40,7 @@ export default tseslint.config(
   {
     files: [
       'src/adr/**/*.ts', 'src/board/**/*.ts', 'src/delivery/**/*.ts', 'src/output/**/*.ts',
-      'src/quality/**/*.ts', 'src/state/**/*.ts', 'src/throttle/**/*.ts',
+      'src/preflight/**/*.ts', 'src/quality/**/*.ts', 'src/sensors/**/*.ts', 'src/state/**/*.ts', 'src/throttle/**/*.ts',
     ],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'error',

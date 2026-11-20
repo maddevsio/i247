@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { roleCommands, commandHelp } from '../cli/command-catalog.js';
 import { readWorkflow, workflowStages, deliveryStageRoles } from '../config/workflow.js';
@@ -5,7 +6,7 @@ import { startupContext } from '../bootstrap/bootstrap.js';
 
 /** Resolve intent from the same graph, permissions and context as startup. */
 export function preflightExpectations(config: FactoryConfig, role: string, project: string, configPath: string) {
-  const context = JSON.parse(startupContext(config, role, project, configPath));
+  const context = z.object({ humanContact: z.enum(['none', 'inform', 'ask']) }).parse(JSON.parse(startupContext(config, role, project, configPath)));
   const model = readWorkflow(config, config);
   const stages = model ? workflowStages(model).filter(stage => stage.roles.includes(role)) : [];
   const allowed = roleCommands(config, role).map(row => row.command.slice(5));
@@ -21,7 +22,7 @@ export function preflightExpectations(config: FactoryConfig, role: string, proje
   return {
     allowed, expected,
     files: [...new Set<string>([...Object.values(config.context).filter(path => path !== config.context.directory), ...(config.roles[role].context ?? []).map(row => row.path)])],
-    human: context.humanContact as 'none' | 'inform' | 'ask',
+    human: context.humanContact,
     contact: questionRoute(config, role),
     stages,
     help: expected.map(verb => commandHelp(config, role, verb, project, configPath)),
