@@ -61,7 +61,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const schema = z.object({ number: z.literal(number), body: z.string(), html_url: z.literal(`https://github.com/${settings.repository}/issues/${number}`), labels: z.array(z.object({ name: z.string() })), pull_request: z.never().optional() });
   const original = schema.parse(github(endpoint));
   const previousState = editStates.requireEditState(project.policy, original.labels, values.state);
-  const input = (values.text ? String(values.text) : values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : requirementsText(original.body, settings.taskSections)).replaceAll('\r\n', '\n').trim();
+  const input = editText(values, () => requirementsText(original.body, settings.taskSections)).replaceAll('\r\n', '\n').trim();
   const state = bodyState.readBodyState(original.body, original.html_url, settings.taskSections);
   supersedePublications(settings, state, undefined, original.body);
   bodyState.refusePendingPublication(state, undefined, actor);
@@ -74,11 +74,16 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   if (sections.length === 2 && sections[0].end > sections[1].start) throw new VerbRefusal('Overlapping managed sections');
   const requirements = editRequirements(context, input, original.body);
   const { intent, ready, changes: nativeChanges } = nativeTasks.prepareTaskNative(project, values, number);
-  const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
+  const label = editStates.admissionLabel(project.policy, requestedState, ready);
   if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto') authorize(context.config, actor, 'task.backlog');
   const labels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured))), label];
   const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
   return { ...context, endpoint, schema, original, state, source: state ? source : body, requirements, labels, body, intent, nativeChanges, previousState };
+}
+
+function editText(values: ReturnType<typeof editInputs>['values'], fallback: () => string): string {
+  if (values.text) return String(values.text);
+  return values['input-file'] ? fs.readFileSync(String(values['input-file']), 'utf8') : fallback();
 }
 
 function editRequirements(context: ReturnType<typeof editInputs>, input: string, body: string) {

@@ -1,3 +1,4 @@
+import { admissionLabel } from './task-edit-state.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import * as nativeTasks from './task-native.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -80,7 +81,7 @@ function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string
   const repository = readiness.repository;
   const body = creationBody(project, values, repository, locale);
   const { intent, ready } = nativeTasks.prepareTaskNative(project, { ...values, ...(priority === null ? {} : { priority }) });
-  const label = requestedState === 'backlog' ? project.policy.taskBacklogLabel : ready ? project.policy.taskReadyLabel : project.policy.taskWaitingLabel;
+  const label = admissionLabel(project.policy, requestedState, ready);
   const payload = { title, body, labels: [requestedState === 'backlog' ? project.policy.taskBacklogLabel : project.policy.taskWaitingLabel] };
   return { config, role, project, readiness, title, repository, body, label, payload, intent, requestedState };
 }

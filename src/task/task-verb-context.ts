@@ -34,7 +34,8 @@ function verbProject(config: FactoryConfig, actor: Actor, input: ActiveVerbInput
   const settings = githubObservation.readinessForIssue({ ...contract, invocationConfigPath: selectedConfigSource(config, 'invocation'), workflow: readWorkflow(config, project), tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy, stalled: project.tasks.stall }, input.issue);
   const policies = decisionPolicy.decisionsFor(settings);
   const purposes = Object.keys(policies).filter(p => policies[p].roles.includes(actor.role));
-  const selected = input.command === 'review' ? 'review' : input.command === 'decide' ? input.purpose : undefined;
+  const decisionPurpose = input.command === 'decide' ? input.purpose : undefined;
+  const selected = input.command === 'review' ? 'review' : decisionPurpose;
   if (input.command === 'decide' && !selected && purposes.length > 1) throw new VerbRefusal('Role serves several decision purposes; select --purpose');
   const purpose = selected ? purposes.find(p => p === selected) : purposes[0];
   const policy = purpose ? policies[purpose] : undefined;

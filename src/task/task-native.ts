@@ -1,3 +1,4 @@
+import { admissionLabel } from './task-edit-state.js';
 import { taskFieldsDriver, type TaskFieldsIntent } from '../task-fields/task-fields-driver.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
@@ -89,7 +90,7 @@ export function taskAdmissionLabels(project: FactoryConfig, number: number, labe
   taskFieldsDriver(project).requireIssueType(native);
   const policy = project.policy;
   const ready = native.blockedBy.nodes.every(issue => issue.state === 'CLOSED');
-  const desired = requestedState === 'backlog' ? policy.taskBacklogLabel : ready ? policy.taskReadyLabel : policy.taskWaitingLabel;
+  const desired = admissionLabel(policy, requestedState, ready);
   const managed = [policy.taskReadyLabel, policy.taskWaitingLabel, policy.taskBacklogLabel].map(name => name.toLowerCase());
   return [...labels.map(label => label.name).filter(name => !managed.includes(name.toLowerCase())), desired];
 }
