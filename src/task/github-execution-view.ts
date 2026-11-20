@@ -45,8 +45,13 @@ function decisionRows(state: BodyState, settings: ReadinessConfig, currentRequir
   const lines = ['', '| Scope / role | Decision | SHA / cycle |', '| --- | --- | --- |'];
   for (const decision of state.decisions) {
     const effective = currentRequirements ? currentDecision(state, decision.purpose, decision.scope[0], decision.sha, decisionsFor(settings)[decision.purpose]?.roles) : null;
-    const status = effective?.id === decision.id ? decision.verdict === 'passed' ? '✅ passed' : decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked' : '❔ unknown — stale, revoked or publication pending';
+    const status = effective?.id === decision.id ? decisionLabel(decision.verdict) : '❔ unknown — stale, revoked or publication pending';
     lines.push(`| ${cell(decision.scope.join(', '))} / ${cell(decision.role)} | ${status}: ${cell(decision.reason)} | ${decision.sha} / ${decision.workCycle} |`);
   }
   return lines;
+}
+
+function decisionLabel(verdict: BodyState['decisions'][number]['verdict']): string {
+  if (verdict === 'passed') return '✅ passed';
+  return verdict === 'failed' ? '❌ failed' : '⛔ blocked';
 }
