@@ -11,7 +11,6 @@ const typedRules = Object.fromEntries([
   'no-unsafe-assignment',
   'no-unsafe-member-access',
   'only-throw-error',
-  'switch-exhaustiveness-check',
 ].map(rule => [`@typescript-eslint/${rule}`, 'error']));
 
 export default tseslint.config(
@@ -29,7 +28,10 @@ export default tseslint.config(
   {
     files: ['{src,tests}/**/*.ts'],
     languageOptions: { parserOptions: { projectService: true } },
-    rules: { '@typescript-eslint/no-misused-promises': 'error' },
+    rules: {
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+    },
   },
   {
     files: ['src/**/*.ts'],
