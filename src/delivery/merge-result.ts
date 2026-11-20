@@ -4,10 +4,12 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
+const pullNumberSchema = z.number().int().positive();
+
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 export type MergePair = { pr: number; base: string; head: string };
 export function mergeResultRef(pair: MergePair) {
-  z.number().int().positive().parse(pair.pr); sha.parse(pair.base); sha.parse(pair.head);
+  pullNumberSchema.parse(pair.pr); sha.parse(pair.base); sha.parse(pair.head);
   return `refs/i247/merge-result/pr-${pair.pr}/${pair.base.slice(0, 12)}/${pair.head.slice(0, 12)}`;
 }
 

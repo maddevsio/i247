@@ -12,12 +12,14 @@ const commit = z.object({ oid: z.string(), checkSuites: connection(suite) }).pas
 const issue = z.object({ number: z.number(), body: z.string(), url: z.string() });
 const comparison = z.object({ behindBy: z.number().int().nonnegative(), headTarget: z.object({ oid: z.string() }) });
 
-export function decodeDeliverySnapshot(settings: ReadinessConfig, pr: number, payload: unknown) {
-  const data = z.object({ viewer: z.object({ login: z.string() }), repository: z.object({ issue,
+const deliverySnapshotSchema = z.object({ viewer: z.object({ login: z.string() }), repository: z.object({ issue,
     defaultBranchRef: z.object({ compare: comparison }),
     pullRequest: z.object({ labels: connection(z.object({ name: z.string() })), reviews: connection(review), headRepository: z.object({ nameWithOwner: z.string() }),
       commits: connection(z.object({ commit })) }).passthrough(),
-  }) }).parse(payload);
+  }) });
+
+export function decodeDeliverySnapshot(settings: ReadinessConfig, pr: number, payload: unknown) {
+  const data = deliverySnapshotSchema.parse(payload);
   if (data.viewer.login !== settings.bodyWriter) throw new Error('Authenticated account is not the configured sole body writer');
   const repository = data.repository;
   const pull = boardPull.parse(repository.pullRequest);

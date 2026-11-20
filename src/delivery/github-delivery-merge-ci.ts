@@ -13,6 +13,9 @@ export const mergeCiFields = boardSuiteFields.replace('workflowRun{', 'workflowR
   .replace('nodes{name status', 'nodes{steps(first:1,number:5){pageInfo{hasNextPage} nodes{name}} name status');
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const retainedRefsSchema = z.array(z.object({ ref: z.string(), object: z.object({ sha }) }));
+const mergeParentsSchema = z.object({ sha, parents: z.array(z.object({ sha })) });
+
 const identityStep = z.object({ name: z.string(), steps: connection(z.object({ name: z.string() })).optional() }).passthrough();
 const suite = z.object({ checkRuns: connection(identityStep), app: z.object({ slug: z.string() }).nullable(), workflowRun: z.object({ displayTitle: z.string().transform(ciIdentityTitle), event: z.string(), runAttempt: z.number().int().positive(), url: z.string(), file: z.object({ path: z.string() }) }).passthrough().nullable() }).passthrough();
 const commit = z.object({ oid: sha, checkSuites: connection(suite) });
@@ -60,9 +63,9 @@ function mergeClaim(settings: ReadinessConfig, pr: number, head: string, base: s
 }
 
 function verifiedTuple(refs: unknown, tested: unknown, pair: { pr: number; head: string; base: string; merge: string }) {
-  const retained = z.array(z.object({ ref: z.string(), object: z.object({ sha }) })).parse(refs)
+  const retained = retainedRefsSchema.parse(refs)
     .find(ref => ref.ref === mergeResultRef(pair));
   if (retained?.object.sha !== pair.merge) return false;
-  const value = z.object({ sha, parents: z.array(z.object({ sha })) }).parse(tested);
+  const value = mergeParentsSchema.parse(tested);
   return value.sha === pair.merge && value.parents.length === 2 && value.parents[0].sha === pair.base && value.parents[1].sha === pair.head;
 }

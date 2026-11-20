@@ -5,8 +5,10 @@ import { writeDeliveryState } from './github-delivery-record.js';
 import { verifyDeliveryFreshness } from './delivery-freshness.js';
 import type { DeliveryPull, DeliveryVerification } from './delivery-forge.js';
 
+const issueBodySchema = z.object({ body: z.string() });
+
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
-const issueBody = (settings: ReadinessConfig) => z.object({ body: z.string() }).parse(github(`repos/${settings.repository}/issues/${settings.issue}`)).body;
+const issueBody = (settings: ReadinessConfig) => issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`)).body;
 
 /** The saved observed base survives uncertain merge execution and later base movement. */
 export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head: string, batchFreshness?: (head: string) => { base: string; merge: string; batch?: { candidate: string; run: string; position: number } }) {

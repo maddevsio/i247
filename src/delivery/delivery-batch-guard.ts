@@ -5,6 +5,9 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import type { QueueContext } from './delivery-queue-context.js';
 import type { BatchCandidate } from './delivery-batch-candidate.js';
 
+const defaultBranchSchema = z.object({ default_branch: z.string() });
+const mergedPullSchema = z.object({ merged: z.literal(true), merge_commit_sha: z.string() });
+
 /** All membership and decisions are observed before EACH irreversible merge. */
 export function batchGuard(context: QueueContext, batch: BatchCandidate, delivered: Set<number>, expectedBase: string) {
   for (const member of batch.members) {
@@ -20,7 +23,7 @@ export function batchGuard(context: QueueContext, batch: BatchCandidate, deliver
       throw new VerbRefusal(`Batch member PR #${member.pr} decisions changed: ${error.message}`);
     }
   }
-  const repo = z.object({ default_branch: z.string() }).parse(github(context.root));
+  const repo = defaultBranchSchema.parse(github(context.root));
   const branch = z.object({ commit: z.object({ sha: z.literal(expectedBase) }) })
     .safeParse(github(`${context.root}/branches/${encodeURIComponent(repo.default_branch)}`));
   if (!branch.success) throw new VerbRefusal('Batch base changed; dissolve and requeue the batch');
@@ -28,7 +31,7 @@ export function batchGuard(context: QueueContext, batch: BatchCandidate, deliver
 
 /** A changed parent identity is safe only after the preceding delivered tree matches its tested prefix. */
 export function nextBatchBase(context: QueueContext, member: BatchCandidate['members'][number]) {
-  const pull = z.object({ merged: z.literal(true), merge_commit_sha: z.string() }).parse(github(`${context.root}/pulls/${member.pr}`));
+  const pull = mergedPullSchema.parse(github(`${context.root}/pulls/${member.pr}`));
   const tree = z.object({ commit: z.object({ tree: z.object({ sha: z.string() }) }) });
   const expected = tree.parse(github(`${context.root}/commits/${member.merge}`));
   const actual = tree.parse(github(`${context.root}/commits/${pull.merge_commit_sha}`));
