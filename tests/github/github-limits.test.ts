@@ -1,4 +1,4 @@
-import { throwExternalFailure } from '../fixtures/external-failure.js';
+import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';

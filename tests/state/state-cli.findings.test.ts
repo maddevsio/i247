@@ -9,7 +9,7 @@ import { runCli } from '../../src/cli/cli.js';
 import { changeLocalFinding, localInventory } from '../../src/findings/local-service.js';
 import { localRecords } from '../../src/findings/local-store.js';
 import { stoppedInstallation, initializedInstallation } from '../fixtures/configuration/state-installation.js';
-import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
+import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 function scenario() {
   const s = stoppedInstallation();

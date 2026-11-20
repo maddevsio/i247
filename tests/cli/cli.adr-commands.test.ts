@@ -11,7 +11,7 @@ import { adrDirectory, adrRecord, saveAdr } from '../fixtures/adr-fixtures.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { runAdrCli } from '../../src/adr/adr-cli.js';
 import { cliInput } from '../../src/cli/cli-input.js';
-import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
+import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 function fixture() {
   const root = adrDirectory();
@@ -32,7 +32,7 @@ function fixture() {
 
 it('creates from the project template, lists, shows, supersedes and checks after restart', () => {
   const { root, call } = fixture();
-  expect(JSON.parse(call('new', '--title', 'First decision', '--tags', 'cli', '--format', 'json')).id).toBe('first-decision');
+  expect(JSON.parse(call('new', '--title', 'First decision', '--tags', 'cli', '--format', 'json')) as unknown).toHaveProperty(['id'], 'first-decision');
   expect(call('show', 'first-decision')).toContain('## Context');
   expect(JSON.parse(call('show', 'first-decision', '--format', 'json'))).toContain('First decision');
   expect(JSON.parse(call('list', '--tag', 'cli', '--status', 'accepted', '--format', 'json'))).toHaveLength(1);
@@ -88,7 +88,7 @@ it('renders empty lists and normalizes multiline metadata to one text row only',
   saveAdr(root, adrRecord({ title }));
   expect(call('list')).toBe('fixture  accepted  Decision with context  [cli]\n');
   expect(call('list', '--tag', 'missing')).toBe('');
-  expect(JSON.parse(call('list', '--format', 'json'))[0].title).toBe(title);
+  expect(JSON.parse(call('list', '--format', 'json')) as unknown).toHaveProperty(['0', 'title'], title);
 });
 
 it('matches only active vocabulary areas and exposes only ids and titles', () => {
@@ -136,7 +136,7 @@ it('executes every ADR subcommand from JSON and preserves equivalent flag reads'
     runSynchronousCli(['adr', '--config', join(root, 'config.yaml'), '--input', input], value => { output += value; });
     return output;
   };
-  expect(JSON.parse(json({ command: 'new', title: 'JSON decision', tags: 'cli' })).id).toBe('json-decision');
+  expect(JSON.parse(json({ command: 'new', title: 'JSON decision', tags: 'cli' })) as unknown).toHaveProperty(['id'], 'json-decision');
   for (const command of ['list', 'check']) expect(json({ command })).toBe(call(command, '--format', 'json'));
   expect(json({ command: 'show', id: 'json-decision' })).toBe(call('show', 'json-decision', '--format', 'json'));
   expect(call('show', '--id', 'json-decision', '--format', 'json')).toBe(json({ command: 'show', id: 'json-decision' }));

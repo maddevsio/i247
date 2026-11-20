@@ -51,7 +51,7 @@ it.each([true, false])('edits never-assigned native creation metadata with input
   files.writeFileSync(s.input, header ? template : template.slice(template.indexOf('## ')));
   await s.run(['--format', 'json']);
   expect(s.f.state().assignment).toBeNull();
-  expect(JSON.parse(s.output[0]).next).toBe('Coordinator may assign task #8');
+  expect(JSON.parse(s.output[0]) as unknown).toHaveProperty(['next'], 'Coordinator may assign task #8');
   expect(s.f.issues.get(8)!.body).toContain(template.trim());
 });
 
@@ -80,7 +80,7 @@ it('uses project labels and input limits while editing existing tasks', async ()
   s.f.config.priorities = [{ name: 'urgent', option: 'Urgent' }];
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   await s.run(['--dry-run', '--priority', 'urgent', '--format', 'json']);
-  expect(JSON.parse(s.output.at(-1)!).labels).toEqual(['ready', 'available']);
+  expect(JSON.parse(s.output.at(-1)!) as unknown).toHaveProperty(['labels'], ['ready', 'available']);
   policy.taskInputBytes = 5;
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
   expect(() => s.run(['--dry-run'])).toThrow('Task input exceeds 5 bytes');

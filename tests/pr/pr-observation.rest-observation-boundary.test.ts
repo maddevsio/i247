@@ -1,4 +1,4 @@
-import { throwExternalFailure } from '../fixtures/external-failure.js';
+import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { github } from '../../src/pr/pr-observation.js';

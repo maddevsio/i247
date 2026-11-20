@@ -9,7 +9,7 @@ import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { z } from 'zod';
 import { commandSchema, schemaDocument } from '../../src/cli/command-schema.js';
 import { requestValues } from '../../src/cli/cli-request.js';
-import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
+import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 const emittedFindingSchema = z.fromJSONSchema(schemaDocument('finding').input);
 

@@ -8,7 +8,7 @@ import * as yaml from 'yaml';
 import * as cli from '../../src/cli/cli.js';
 import { githubExec } from '../../src/github/github-process.js';
 import { desiredScenario, operationalScenario } from '../fixtures/operational-config-fixture.js';
-import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
+import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -86,15 +86,13 @@ function showDelivery(delivery: Record<string, unknown>, format?: string) {
 }
 
 it('shows the resolved serial strategy beside its retained batch cap', () => {
-  expect(JSON.parse(showDelivery({ strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } }, 'json')).delivery)
-    .toEqual({ strategy: 'serial', batchMax: 1, configuredBatchMax: 3 });
+  expect(JSON.parse(showDelivery({ strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } }, 'json')) as unknown).toHaveProperty(['delivery'], { strategy: 'serial', batchMax: 1, configuredBatchMax: 3 });
   expect(showDelivery({ strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } }))
     .toContain('delivery: serial · 1 per candidate CI (configured batch.max 3)');
 });
 
 it('shows the resolved batch strategy and effective cap', () => {
-  expect(JSON.parse(showDelivery({ strategy: 'batch', freshness: 'merge-result', batch: { max: 3 } }, 'json')).delivery)
-    .toEqual({ strategy: 'batch', batchMax: 3, configuredBatchMax: 3 });
+  expect(JSON.parse(showDelivery({ strategy: 'batch', freshness: 'merge-result', batch: { max: 3 } }, 'json')) as unknown).toHaveProperty(['delivery'], { strategy: 'batch', batchMax: 3, configuredBatchMax: 3 });
   const text = showDelivery({ strategy: 'batch', freshness: 'merge-result', batch: { max: 3 } });
   expect(text).toContain('delivery: batch · 3 per candidate CI');
   expect(text).not.toContain('configured batch.max');

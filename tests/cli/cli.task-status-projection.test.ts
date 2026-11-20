@@ -66,8 +66,8 @@ it('renders the reviewer regression: valid 3565-character managed result without
     expect(value).toContain(`reason: ${reason.slice(0, 300)}… (full: --format json)`);
     expect(value.trim().split('\n').at(-1)).toBe('next: Reconcile the live PR and publish task-impl for its current head');
   }
-  expect(JSON.parse(output[3]).reason).toBe(reason.trim());
-  expect(JSON.parse(output[3]).reported.requirementsCurrent).toBe(true);
+  expect(JSON.parse(output[3]) as unknown).toHaveProperty(['reason'], reason.trim());
+  expect(JSON.parse(output[3]) as unknown).toHaveProperty(['reported', 'requirementsCurrent'], true);
   expect(execFileSync).not.toHaveBeenCalledWith(expect.anything(), expect.arrayContaining(['PATCH']), expect.anything());
 });
 

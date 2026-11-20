@@ -9,7 +9,7 @@ import { bindTaskCheckout } from '../../src/task/task-checkout.js';
 import { runCli } from '../../src/cli/cli.js';
 import { literalText } from '../fixtures/literal-text.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
+import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 {
   it('returns JSON only after the current-head review permits acceptor assignment', async () => {

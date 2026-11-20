@@ -1,4 +1,4 @@
-import { throwExternalFailure } from '../fixtures/external-failure.js';
+import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/config-file.js';

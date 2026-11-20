@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.ts';
 import { jsonFileFixture } from '../fixtures/input/json-file.js';
-import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
+import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 

@@ -21,7 +21,7 @@ it('delivers through mandatory current-table gate, with exact candidate and expl
   await cli.runCli(['--format', 'json', ...args, '--role', 'implementer', '--session', 'builder', 'pr-check'], write);
   expect(JSON.parse(output.at(-1)!)).toMatchObject({ ready: true, changed: false });
   await cli.runCli(['--format', 'json', ...args, '--sha', fixture.candidateSha, '--role', 'implementer', '--session', 'builder', 'task-deliver'], write);
-  expect(JSON.parse(output.at(-1)!).ready).toBe(true);
+  expect(JSON.parse(output.at(-1)!) as unknown).toHaveProperty(['ready'], true);
   for (const extras of [[], ['--sha', 'bad']]) expect(() => cli.runCli(['--format', 'json', ...args, ...extras, '--role', 'implementer', '--session', 'builder', 'task-deliver'], write)).toThrow(/schema-valid input|exact full SHA/);
   expect(() => cli.runCli(['--format', 'json', ...args, '--sha', 'b'.repeat(40), '--role', 'implementer', '--session', 'builder', 'task-deliver'], write)).toThrow('Delivery blocked');
   expect(() => cli.runCli(['--format', 'json', ...args, '--contract', 'ci-cache', '--role', 'implementer', '--session', 'builder', 'pr-check'], write)).toThrow('Unknown option');
@@ -37,7 +37,7 @@ it('supports guarded prose input through the publisher CLI and rejects incomplet
   expect(() => cli.runCli(['--format', 'json', ...args, '--expected-body-hash', hash, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('both');
   expect(() => cli.runCli(['--format', 'json', ...args, '--prose-file', prose, '--expected-body-hash', 'bad', '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('SHA-256');
   await cli.runCli(['--format', 'json', ...args, '--prose-file', prose, '--expected-body-hash', hash, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
-  expect(JSON.parse(write.mock.calls[0][0]).changed).toBe(true);
+  expect(JSON.parse(write.mock.calls[0][0]) as unknown).toHaveProperty(['changed'], true);
 });
 
 

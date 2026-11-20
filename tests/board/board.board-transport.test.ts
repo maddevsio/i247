@@ -1,4 +1,4 @@
-import { throwExternalFailure } from '../fixtures/external-failure.js';
+import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import * as ownerBoardFixture from '../fixtures/board-fixture.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
 import { execFileSync } from 'node:child_process';

@@ -1,4 +1,4 @@
-import { throwExternalFailure } from '../fixtures/external-failure.js';
+import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import * as check from 'vitest';
 import * as files from 'node:fs';
 import * as boundary from '../fixtures/native-quota-fixture.js';

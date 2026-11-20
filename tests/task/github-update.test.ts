@@ -1,4 +1,4 @@
-import { throwExternalFailure } from '../fixtures/external-failure.js';
+import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import * as checkout from '../../src/task/task-checkout.js';
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { inspect } from 'node:util';

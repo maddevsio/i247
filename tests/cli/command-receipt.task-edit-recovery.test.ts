@@ -24,7 +24,7 @@ it('promotes a newly created backlog issue without managed assignment metadata u
   const args = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'supervisor' : a)
     .filter((_, i) => i !== s.args.indexOf('--input-file') && i !== s.args.indexOf('--input-file') + 1);
   await s.run(['--state', 'auto', '--dry-run', '--format', 'json'], args);
-  expect(JSON.parse(s.output.at(-1)!).next).toBe('Coordinator may assign task #8');
+  expect(JSON.parse(s.output.at(-1)!) as unknown).toHaveProperty(['next'], 'Coordinator may assign task #8');
   expect(s.f.calls.some(c => c.patch)).toBe(false);
   await s.run(['--state', 'auto'], args);
   expect(s.f.state().requirements.snapshot).toBe(edits.template.trim());

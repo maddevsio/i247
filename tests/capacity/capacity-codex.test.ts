@@ -1,4 +1,4 @@
-import { throwExternalFailure } from '../fixtures/external-failure.js';
+import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import * as processes from 'node:child_process';

@@ -1,4 +1,4 @@
-import { throwExternalFailure } from '../fixtures/external-failure.js';
+import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { admissionRefusal } from '../../src/task/task-state.js';
 import { dependencyHeader as header } from '../fixtures/dependency-fixture.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';

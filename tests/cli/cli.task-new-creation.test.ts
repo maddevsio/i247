@@ -27,12 +27,12 @@ it('creates backlog regardless of dependency readiness and rejects state outside
   for (const value of ['', 'true']) expect(() => s.run(['--state', value])).toThrow(/schema-valid input|STATE must be auto or backlog/);
   expect(s.gh).not.toHaveBeenCalled();
   await s.run(['--state', 'backlog']);
-  expect(JSON.parse(s.output[0]).label).toBe('backlog');
+  expect(JSON.parse(s.output[0]) as unknown).toHaveProperty(['label'], 'backlog');
   s.native.issues.get(2)!.state = 'OPEN';
   await s.run(['--dry-run', '--depends', '#2', '--state', 'backlog']);
-  expect(JSON.parse(s.output[1]).label).toBe('backlog');
+  expect(JSON.parse(s.output[1]) as unknown).toHaveProperty(['label'], 'backlog');
   await s.run(['--dry-run', '--state', 'auto']);
-  expect(JSON.parse(s.output[2]).label).toBe('ready');
+  expect(JSON.parse(s.output[2]) as unknown).toHaveProperty(['label'], 'ready');
 });
 
 
@@ -83,7 +83,7 @@ it('ignores blank lines and refuses malformed JSON lines before creation', async
   let inventory = '\n  \n';
   s.gh.mockImplementation((command, args, options) => args!.includes('--paginate') ? inventory : transport(command, args, options));
   await s.run();
-  expect(JSON.parse(s.output[0]).issue).toBe(90);
+  expect(JSON.parse(s.output[0]) as unknown).toHaveProperty(['issue'], 90);
   inventory = JSON.stringify({ title: 'Other', body: '' }) + '\nnot json\n';
   expect(() => s.run()).toThrow(SyntaxError);
 });

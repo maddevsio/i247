@@ -37,7 +37,7 @@ it.each([false, true])('candidate CLI waits for runner admission and retries dis
     await waiting;
     expect(JSON.parse(output[0])).toMatchObject({ status: 'pending', run: { status: 'in_progress' } });
     const path = join(temp.path, config.delivery.queue.stateDirectory, `${fixture.candidateSha}-99.ci-retry`);
-    expect(JSON.parse(fs.readFileSync(path, 'utf8')).phase).toBe('retry-uncertain');
+    expect(JSON.parse(fs.readFileSync(path, 'utf8')) as unknown).toHaveProperty(['phase'], 'retry-uncertain');
     expect(vi.mocked(childProcess.execFileSync).mock.calls.filter(call => String(call[1]![1]).endsWith('/rerun'))).toHaveLength(1);
     expect(stderr.mock.calls.some(([message]) => String(message).includes('CI queued'))).toBe(!quiet);
   } finally { temp.remove(); }

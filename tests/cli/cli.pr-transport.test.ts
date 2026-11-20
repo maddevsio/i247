@@ -37,9 +37,9 @@ it('delivers CLI markdown/json read-only and explicit publication while rejectin
   expect(output.pop()).toContain('PR #16');
   const jsonArgs = args.map(v => v === 'markdown' ? 'json' : v);
   await ownerCli.runCli([...jsonArgs, 'pr-status'], write);
-  expect(JSON.parse(output.pop()!).head).toBe(ownerPrStatusFixture.candidateSha);
+  expect(JSON.parse(output.pop()!) as unknown).toHaveProperty(['head'], ownerPrStatusFixture.candidateSha);
   await ownerCli.runCli([...jsonArgs, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
-  expect(JSON.parse(output.pop()!).changed).toBe(true);
+  expect(JSON.parse(output.pop()!) as unknown).toHaveProperty(['changed'], true);
   for (const flag of ['--config', '--pr']) {
     const broken = args.slice(); broken.splice(broken.indexOf(flag), 2);
     expect(() => ownerCli.runCli([...broken, 'pr-status'], write)).toThrow('requires');

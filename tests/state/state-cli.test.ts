@@ -8,7 +8,7 @@ import { writeDesired } from '../../src/config/desired-config.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { operationalScenario } from '../fixtures/operational-config-fixture.js';
 import { requireSessionPlacement, sessionBindingKey } from '../../src/config/state/bindings.js';
-import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
+import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 function consumer() {
   const s = operationalScenario();

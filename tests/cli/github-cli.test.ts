@@ -20,7 +20,7 @@ it('uses the selected repository for issue and PR observations with overlapping 
   expect(githubCliState.f.calls.every(call => call.endpoint === 'graphql' || call.endpoint.includes('maddevsio/i247'))).toBe(true);
   const nativeReads = vi.mocked(execFileSync).mock.calls.filter(call => call[1]?.includes('graphql'));
   expect(nativeReads).toHaveLength(1);
-  expect(JSON.parse(String(nativeReads[0][2]?.input)).variables).toEqual({ owner: 'maddevsio', name: 'i247' });
+  expect(JSON.parse(String(nativeReads[0][2]?.input)) as unknown).toHaveProperty(['variables'], { owner: 'maddevsio', name: 'i247' });
   githubCliState.f.calls.length = 0;
   const file = request({ projectId: 'other', issue: 8, requestId: 'cross-project', expectedVersion: 1, action: 'reconcile' });
   expect(() => runCli(['--format', 'json', '--config', configPath, '--role', 'implementer', '--session', 'builder', '--input-file', file, 'github-call', 'github.update'], () => {})).toThrow('must match');
@@ -56,15 +56,15 @@ it('scopes ordinary PR render, publication and delivery to ISSUE without a new c
   expect(githubCliState.f.calls.some(call => call.patch)).toBe(false);
   const human = githubCliState.f.pull.body;
   await runCli(['--format', 'json', ...args, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
-  expect(JSON.parse(output.pop()!).changed).toBe(true);
+  expect(JSON.parse(output.pop()!) as unknown).toHaveProperty(['changed'], true);
   expect(githubCliState.f.pull.body).toContain(human.trim());
   expect(githubCliState.f.pull.body).toContain('Closes #29');
   expect(githubCliState.f.pull.body).not.toContain('P8-');
   await runCli(['--format', 'json', ...args, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
-  expect(JSON.parse(output.pop()!).changed).toBe(false);
+  expect(JSON.parse(output.pop()!) as unknown).toHaveProperty(['changed'], false);
   for (const command of ['pr-check', 'task-deliver']) {
     expect(() => runCli(['--format', 'json', ...args, '--sha', fixture.candidateSha, '--role', 'implementer', '--session', 'builder', command], write)).toThrow('Delivery blocked');
-    expect(JSON.parse(output.pop()!).ready).toBe(false);
+    expect(JSON.parse(output.pop()!) as unknown).toHaveProperty(['ready'], false);
   }
   expect(() => runCli(['--format', 'json', ...args, '--contract', 'ci-cache', '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('Unknown option');
   expect(() => runCli(args.filter(value => value !== '--issue' && value !== '29').concat('pr-status'), write)).toThrow('schema-valid input');
@@ -95,7 +95,7 @@ it('integrates count, full+json reads, immediate downloads and JSON without sign
     await runCli(args, output);
     expect(output.mock.calls[3][0]).toContain('attachments: 0');
     await runCli([...args, '--format', 'json'], output);
-    expect(JSON.parse(output.mock.calls[4][0]).attachments).toEqual({ count: 0, files: [] });
+    expect(JSON.parse(output.mock.calls[4][0]) as unknown).toHaveProperty(['attachments'], { count: 0, files: [] });
 });
 
 it('refuses GitHub status selectors without a configuration before observation', () => {

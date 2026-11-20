@@ -30,7 +30,7 @@ it.each([false, true])('reads pre-rename metadata and resumes an old receipt (in
   expect(() => mutation.updateGithubTask(f.config, actors.implementer, { ...input, progress: 'Altered' })).toThrow('different actor or payload');
   const afterInput = { ...input, requestId: 'after-rename', expectedVersion: f.state().version };
   mutation.updateGithubTask(f.config, actors.implementer, afterInput);
-  expect(JSON.parse(f.state().requests.find(r => r.id === 'after-rename')!.operation!).projectId).toBe('i247');
+  expect(JSON.parse(f.state().requests.find(r => r.id === 'after-rename')!.operation!) as unknown).toHaveProperty(['projectId'], 'i247');
   const oldReceipt = f.state();
   delete oldReceipt.requests.find(r => r.id === 'after-rename')!.operation;
   f.setState(oldReceipt);

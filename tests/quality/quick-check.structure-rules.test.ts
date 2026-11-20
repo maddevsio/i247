@@ -2,6 +2,7 @@ import { ESLint } from 'eslint';
 import { expect, it } from 'vitest';
 
 const eslint = new ESLint();
+const coldTypeScriptProjectTimeoutMs = 30000;
 const filePath = 'tests/quality/quick-check.structure-rules.test.ts';
 const functionSource = (increments: number, comments = '') => `export function probe(value: number) {\n${comments}${'  value++;\n'.repeat(increments)}  return value;\n}\n`;
 const moduleSource = (lines: number) => Array.from({ length: lines }, (_, index) => `export const value${index} = ${index};\n`).join('');
@@ -17,7 +18,7 @@ it.each([
   expect(result.messages).toEqual([expect.objectContaining({ ruleId: rule, severity: 2, line: expect.any(Number), column: expect.any(Number) })]);
   expect(result.messages[0].line).toBeGreaterThan(0);
   expect(result.messages[0].column).toBeGreaterThan(0);
-});
+}, coldTypeScriptProjectTimeoutMs);
 
 it('permits the exact function and module limits while skipping blank lines and comments', async () => {
   const comments = `/*\n${'comment\n'.repeat(400)}*/\n${'\n'.repeat(400)}`;

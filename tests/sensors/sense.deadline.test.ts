@@ -1,4 +1,4 @@
-import { throwExternalFailure } from '../fixtures/external-failure.js';
+import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { execFile, execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';

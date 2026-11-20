@@ -6,7 +6,7 @@ import { temporaryDirectory } from '../temp-directory.js';
 import { newTaskState } from '../../../src/task/task-metadata.js';
 import { replaceBodyState } from '../../../src/publication/github-body.js';
 import { boardGraphql } from '../board-graphql-fixture.js';
-import { runSynchronousCli } from '../synchronous-cli.js';
+import { runSynchronousCli } from '../input/synchronous-cli.js';
 const source = `## Problem / goal
 
 Labels task.

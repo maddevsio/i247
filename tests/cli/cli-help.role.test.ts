@@ -45,7 +45,7 @@ it.each(['implementer', 'reviewer', 'supervisor', 'coordinator'])('focuses help 
   for (const name of fixture.excludes) expect(names).not.toContain(name);
   expect(output[0]).toContain('task-status for the current stage');
   await runCli([...args, '--all', '--format', 'json'], text => output.push(text));
-  expect(JSON.parse(output[2]).commands).toEqual(commandCatalog);
+  expect(JSON.parse(output[2]) as unknown).toHaveProperty(['commands'], commandCatalog);
 });
 
 it('reports missing or unknown role configuration without observing live work', () => {
