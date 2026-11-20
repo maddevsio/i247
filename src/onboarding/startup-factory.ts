@@ -82,6 +82,6 @@ function schedulerStep(project: Project, selector: string): StartupStep {
         return actual.state === 'dead' || actual.state === 'running' && receipt.processInstance !== undefined && actual.identity !== receipt.processInstance;
       })));
   return step(status.healthy ? 'done' : 'schedules',
-    `${renderScheduleHealth(status)}. A declaration is not an installed timer. Read actual receipts and per-backend plans; reconcile existing owners without creating a second loop or inferring perpetual liveness. This plan invokes no recovery and establishes no automatic T3 reconnect hook; ambiguous liveness requires status inspection.`,
+    `${renderScheduleHealth(status)}. A declaration is not an installed timer. For T3 role ticks, follow the host steps in i247 schedule status and bind actual receipts. For sensor schedules, reconcile existing owners without creating a second loop or inferring perpetual liveness. This plan invokes no recovery and establishes no automatic T3 reconnect hook; ambiguous liveness requires status inspection.`,
     status.healthy ? 'done' : `i247 schedule ${reconnect ? 'loop' : 'status'} ${selector}`);
 }

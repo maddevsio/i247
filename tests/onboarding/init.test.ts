@@ -37,6 +37,14 @@ it('renders the standard topology with detected facts and valid root-relative co
     expect(result.text).toContain('default branch: trunk; source language: TypeScript');
     expect(config.githubReadiness).toMatchObject({ repository: 'team/project', bodyWriter: 'publisher', requiredChecks: ['check', 'Lint'] });
     expect(config.scheduling?.threads).toEqual({});
+    expect(Object.keys(config.scheduling?.schedules ?? {}).sort()).toEqual(['coordinator-tick', 'flow', 'supervisor-tick']);
+    for (const role of ['supervisor', 'coordinator']) {
+      expect(config.scheduling?.schedules?.[`${role}-tick`]).toMatchObject({
+        backend: 't3', owner: role, audience: [role], timing: { kind: 'interval', intervalSeconds: 300 },
+        contents: { kind: 'prompt', prompt: expect.stringContaining(`one i247 ${role} pass for team/project`) },
+      });
+    }
+    expect(config.scheduling?.schedules?.flow).toMatchObject({ backend: 'i247', contents: { kind: 'sensors' } });
     expect(config.deliveryAuthority).toBeUndefined();
     expect(config.roles.implementer.context).toBeUndefined();
     expect(config.topology).not.toHaveProperty('coordinator');
