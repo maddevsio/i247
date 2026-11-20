@@ -5,12 +5,17 @@ import { ciResult, jobSchema, runSchema, sha } from './ci-evidence.js';
 import { mergeResultTitle } from './ci-merge-result.js';
 import { inspectRun, type RunObservation } from './ci-run-observation.js';
 
+const retainedPullSchema = z.object({ head: z.object({ sha }) });
+const headCommitSchema = z.object({ commit: z.object({ committer: z.object({ date: z.iso.datetime() }) }) });
+const workflowRunsSchema = z.object({ total_count: z.number(), workflow_runs: z.array(runSchema) });
+const retainedCommitSchema = z.object({ sha, parents: z.array(z.object({ sha })) });
+
 type Context = Omit<RunObservation, 'testedSha'>;
 
 /** Head evidence may retain an older base; delivery independently checks the live tuple. */
 export function retainedMergeCi(context: Context, pinned?: { merge: string; base: string }) {
   const { root, input, evidence } = context;
-  const pull = z.object({ head: z.object({ sha }) }).parse(ciApi(`${root}/pulls/${input.pr}`));
+  const pull = retainedPullSchema.parse(ciApi(`${root}/pulls/${input.pr}`));
   if (pull.head.sha !== input.sha) return ciResult(evidence, 'stale', 'pr_identity_changed');
   let fallback: ReturnType<typeof inspectRun> | null = null;
   let found = false;
@@ -44,10 +49,10 @@ function retainedTuple(context: Context, run: z.infer<typeof runSchema>) {
 
 function* candidateRuns({ root, input, source }: Context) {
   if (input.run) { yield runSchema.parse(ciApi(`${root}/actions/runs/${input.run}`)); return; }
-  const head = z.object({ commit: z.object({ committer: z.object({ date: z.iso.datetime() }) }) }).parse(ciApi(`${root}/commits/${input.sha}`));
+  const head = headCommitSchema.parse(ciApi(`${root}/commits/${input.sha}`));
   const since = head.commit.committer.date;
   for (let page = 1; ; page++) {
-    const list = z.object({ total_count: z.number(), workflow_runs: z.array(runSchema) }).parse(ciApi(`${root}/actions/workflows/${source.workflow}/runs?event=workflow_dispatch&created=${encodeURIComponent(`>=${since}`)}&per_page=100&page=${page}`));
+    const list = workflowRunsSchema.parse(ciApi(`${root}/actions/workflows/${source.workflow}/runs?event=workflow_dispatch&created=${encodeURIComponent(`>=${since}`)}&per_page=100&page=${page}`));
     const candidates = list.workflow_runs.filter(run => Date.parse(run.created_at) >= Date.parse(since) && run.event === 'workflow_dispatch' && run.path === `.github/workflows/${source.workflow}`
       && new RegExp(`^PR #${input.pr} · merge [a-f0-9]+ · head (${input.sha}|${input.sha.slice(0, 7)}) · base [a-f0-9]+ · Checks$`).test(run.display_title ?? ''));
     yield* candidates.sort((a, b) => Number(b.conclusion === 'success') - Number(a.conclusion === 'success') || b.id - a.id);
@@ -56,6 +61,6 @@ function* candidateRuns({ root, input, source }: Context) {
 }
 
 function verifiedTuple({ root, input }: Context, tuple: { merge: string; base: string }) {
-  const commit = z.object({ sha, parents: z.array(z.object({ sha })) }).parse(ciApi(`${root}/commits/${tuple.merge}`));
+  const commit = retainedCommitSchema.parse(ciApi(`${root}/commits/${tuple.merge}`));
   return commit.sha === tuple.merge && commit.parents.length === 2 && commit.parents[0].sha === tuple.base && commit.parents[1].sha === input.sha ? tuple : null;
 }

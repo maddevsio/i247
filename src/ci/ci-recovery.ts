@@ -3,13 +3,16 @@ import { ciCollection } from './ci-collection.js';
 import { ciApi } from './ci-api.js';
 import { ciResult, runSchema, sha, type CiEvidence, type CiInput, type CiRun } from './ci-evidence.js';
 
+const freshnessPullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string() }), mergeable: z.boolean().nullable() });
+const ancestryComparisonSchema = z.object({ behind_by: z.number().int().nonnegative() });
+
 /** Observe live ancestry on the GitHub boundary, never the worker's cached main. */
 export function headFreshness(root: string, input: CiInput, evidence: CiEvidence) {
-  const pull = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string() }), mergeable: z.boolean().nullable() }).parse(ciApi(`${root}/pulls/${input.pr}`));
+  const pull = freshnessPullSchema.parse(ciApi(`${root}/pulls/${input.pr}`));
   if (pull.head.sha !== input.sha) return 'pr_identity_changed';
   if (pull.mergeable === false) return 'pr_conflicts';
   if (evidence.strategy !== 'head-contains-base') return null;
-  const comparison = z.object({ behind_by: z.number().int().nonnegative() }).parse(ciApi(`${root}/compare/${encodeURIComponent(pull.base.ref)}...${input.sha}`));
+  const comparison = ancestryComparisonSchema.parse(ciApi(`${root}/compare/${encodeURIComponent(pull.base.ref)}...${input.sha}`));
   return comparison.behind_by > 0 ? 'head_behind_main' : null;
 }
 
