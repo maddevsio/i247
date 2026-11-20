@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { telegramDriver } from '../../src/notifications/telegram-driver.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
+import { readTelegramBody } from '../fixtures/notifications/telegram-request.js';
 
 type Sensor = NonNullable<ReturnType<typeof digestFixture>['digest']>['sensors'][number];
 
@@ -22,7 +23,7 @@ async function telegramPayload(language: string, delivery: Sensor['data'], messa
   const http = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('{"ok":true}'));
   await telegramDriver({ tokenEnv: 'I247_METRICS_TEST_TOKEN', chatIdEnv: 'I247_METRICS_TEST_CHAT', timezone: 'UTC' }, http, language).send(message);
   expect(http).toHaveBeenCalledTimes(1);
-  return JSON.parse(http.mock.calls[0][1]!.body as string);
+  return readTelegramBody(http.mock.calls[0][1]);
 }
 
 it.each([

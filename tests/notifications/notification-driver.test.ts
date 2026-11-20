@@ -4,6 +4,7 @@ import { notificationDriver } from '../../src/notifications/notification-driver.
 import { notificationsSchema } from '../../src/config/notification-config.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
+import { readTelegramBody } from '../fixtures/notifications/telegram-request.js';
 
 const message = { role: 'owner', threadId: 'owner', message: '[i247 scheduler] example quota' };
 
@@ -42,14 +43,17 @@ it('refuses missing credentials and sanitizes HTTP, API, JSON and transport fail
 
 it('routes owner digests and act-now alerts to selected fixture channels once per pass', async () => {
   const { config, directory, set } = scheduleFixture('changed');
-  const send = vi.fn();
+  const send = vi.fn<(target: string | undefined, row: typeof message) => void>();
   config.notifications = notificationsSchema.parse({ channels: {
     digest: { driver: 'telegram', chatIdEnv: 'DIGEST_CHAT', tokenEnv: 'DIGEST_REF', events: ['schedule-digest'] },
     alert: { driver: 'telegram', chatIdEnv: 'ALERT_CHAT', tokenEnv: 'ALERT_REF', events: ['sensor-alert', 'schedule-digest'] },
     manual: { driver: 'telegram', chatIdEnv: 'MANUAL_CHAT', tokenEnv: 'MANUAL_REF', events: ['message'] },
   } });
   config.scheduling!.schedules.quota.audience = ['owner'];
-  const factory = vi.fn(channel => ({ send: (row: typeof message) => { send(channel.chatIdEnv, row); } }));
+  const factory = vi.fn((channel: Parameters<typeof telegramDriver>[0]) => {
+    if (!('chatIdEnv' in channel)) throw new Error('Expected an environment-backed Telegram fixture');
+    return { send: (row: typeof message) => { send(channel.chatIdEnv, row); } };
+  });
   try {
     await runSchedules(config, 'example', false, { now: () => 0, driver: notificationDriver(config, ['schedule-digest'], factory) });
     expect(send.mock.calls.map(([target]) => target)).toEqual(['DIGEST_CHAT', 'ALERT_CHAT']);
@@ -77,6 +81,6 @@ it('uses the project language when no human reply language is configured', async
   delete config.roles.supervisor;
   try {
     await runSchedules(config, 'example', false, { now: () => 0 });
-    expect(JSON.parse(http.mock.calls[0][1]!.body as string).text).toContain('<b>Digest · example · UTC</b>');
+    expect(readTelegramBody(http.mock.calls[0][1]).text).toContain('<b>Digest · example · UTC</b>');
   } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); directory.remove(); }
 });

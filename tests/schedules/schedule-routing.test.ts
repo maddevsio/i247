@@ -1,7 +1,11 @@
 import { expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { notificationsSchema } from '../../src/config/notification-config.js';
+import { readTelegramBody } from '../fixtures/notifications/telegram-request.js';
+
+const recordedArgumentsSchema = z.array(z.string());
 
 function ownerScheduleFixture(condition = 'changed') {
   const fixture = scheduleFixture(condition);
@@ -23,7 +27,7 @@ it('delivers owner changed digests and rising alerts through the default channel
     set(5);
     await runSchedules(config, 'example', false, { now: () => 10000 });
     expect(http).toHaveBeenCalledTimes(2);
-    const bodies = http.mock.calls.map(([, init]) => JSON.parse(init!.body as string));
+    const bodies = http.mock.calls.map(([, init]) => readTelegramBody(init));
     expect(bodies[0]).toMatchObject({ chat_id: 'FIXTURE_CHAT', text: '<b>Сводка · example · UTC</b>\n\nload: value=2' });
     expect(bodies[1].text).toContain('load: value=5');
     expect(bodies[1].text).not.toContain('⚠️ Требуется действие');
@@ -54,7 +58,7 @@ it('keeps an existing owner T3 destination when messenger channels are absent', 
   set(5);
   try {
     await runSchedules(config, 'example');
-    expect(JSON.parse(readFileSync(path, 'utf8')).slice(0, 3)).toEqual(['thread', 'send', 'owner-thread']);
+    expect(recordedArgumentsSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).slice(0, 3)).toEqual(['thread', 'send', 'owner-thread']);
   } finally { directory.remove(); }
 });
 
@@ -69,7 +73,8 @@ it.each(['threshold', 'changed'])('retries an asynchronous owner-channel failure
   vi.stubGlobal('fetch', http);
   const pass = (time: number) => runSchedules(config, 'example', false, { now: () => time });
   try {
-    const error = await pass(0).catch(error => error);
+    const error = await pass(0).catch((failure: unknown) => failure);
+    if (!(error instanceof Error)) throw new Error('Expected the owner channel to reject');
     expect(error.message).toContain('digest will retry at the next due interval; Telegram delivery failed; outcome unknown');
     expect(error.message).toContain('stage=http; status=500; payloadLength=');
     expect(error.message).not.toContain('private response');

@@ -7,6 +7,7 @@ import { telegramDriver } from '../../src/notifications/telegram-driver.js';
 import { notificationDriver } from '../../src/notifications/notification-driver.js';
 import { notificationsSchema } from '../../src/config/notification-config.js';
 import { configuration } from '../fixtures/config-fixture.js';
+import { readTelegramBody } from '../fixtures/notifications/telegram-request.js';
 
 vi.mock('node:os', { spy: true });
 const message = { role: 'owner', threadId: 'owner', message: 'Fixture alert' };
@@ -25,7 +26,7 @@ it('reads both private values at send time from temporary files, trims them and 
   try {
     await driver.send(message);
     expect(http.mock.calls[0][0]).toBe(`https://api.telegram.org/bot${credential}/sendMessage`);
-    expect(JSON.parse(http.mock.calls[0][1]!.body as string)).toEqual({ chat_id: chat, text: message.message, parse_mode: 'HTML' });
+    expect(readTelegramBody(http.mock.calls[0][1])).toEqual({ chat_id: chat, text: message.message, parse_mode: 'HTML' });
     http.mockRejectedValueOnce(new Error(`transport includes ${credential} and ${chat}`));
     await expect(driver.send(message)).rejects.toThrow(/^Telegram delivery failed; outcome unknown \(no automatic retry\); stage=network; status=unknown; payloadLength=13$/);
   } finally { directory.remove(); }
@@ -46,7 +47,7 @@ it('expands both ~/ references through homedir and the configured channel driver
   try {
     await notificationDriver(config, ['message']).send(message);
     expect(home).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(http.mock.calls[0][1]!.body as string) as unknown).toHaveProperty('chat_id', chat);
+    expect(readTelegramBody(http.mock.calls[0][1])).toHaveProperty('chat_id', chat);
   } finally { vi.unstubAllGlobals(); home.mockRestore(); directory.remove(); }
 });
 

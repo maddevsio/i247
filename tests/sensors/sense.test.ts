@@ -13,6 +13,7 @@ import { registerBinding } from '../../src/config/state/bindings.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
+import { readTelegramBody } from '../fixtures/notifications/telegram-request.js';
 
 it('ports the existing observation owners and exposes schemas', async () => {
   const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/throttle-runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
@@ -194,7 +195,7 @@ it('includes delivery waste and message load from the tracked owner schedule in 
     const report = await runSchedules(config, config.id, false, { now: () => Date.parse('2026-11-19T06:10:00Z') });
     expect(report.messages.map(({ role, status }) => [role, status])).toEqual([['owner', 'sent']]);
     expect(http).toHaveBeenCalledOnce();
-    const { text, parse_mode } = JSON.parse(String(http.mock.calls[0][1]?.body));
+    const { text, parse_mode } = readTelegramBody(http.mock.calls[0][1]);
     expect(parse_mode).toBe('HTML');
     expect(text).toContain('<b>Поставки</b>\nПопытки CI на поставку: 1 · Повторы при смене базы: неизвестно');
     expect(text).toContain('<b>Сообщения CRD</b>\nВходящие: 7 · Без распознанного типа: 0 · Повторные fyi: 0');

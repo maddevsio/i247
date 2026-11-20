@@ -9,6 +9,7 @@ import { digestFixture, boardDigestData } from '../fixtures/digest-fixture.js';
 import { capacityResultSchema, type CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../../src/config/throttle-schema.js';
 import { creditPolicy } from '../fixtures/notifications/quota-policy.js';
+import { readTelegramBody } from '../fixtures/notifications/telegram-request.js';
 
 vi.mock('node:child_process', { spy: true });
 
@@ -87,13 +88,13 @@ it('sends one escaped Russian Telegram HTML body while retaining the compact T3 
     t3CliDriver(['/fixture/t3']).send(message);
     expect(execute.mock.calls[0][1]).toEqual(['thread', 'send', 'owner', '[scheduler] i247<&> · quotas\nCapacity\ncodex: available\nGitHub: budget low.\n']);
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', timezone: 'Europe/Moscow' }, http, 'ru').send(message);
-    const body = JSON.parse(http.mock.calls[0][1]!.body as string);
+    const body = readTelegramBody(http.mock.calls[0][1]);
     expect(body).toMatchObject({ chat_id: 'fixture', parse_mode: 'HTML' });
     expect(body.text).toContain('<b>Сводка · i247&lt;&amp;&gt; · Europe/Moscow</b>\n\n<b>Квоты</b>');
     expect(body.text).toContain('5h: осталось 45% · сброс 20.11 18:45 GMT+3');
     expect(body.text).not.toContain('&amp;lt;');
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF', format: 'compact' }, http).send(message);
-    expect(JSON.parse(http.mock.calls[1][1]!.body as string)).toEqual({ chat_id: 'fixture', text: message.message });
+    expect(readTelegramBody(http.mock.calls[1][1])).toEqual({ chat_id: 'fixture', text: message.message });
     expect(message).toEqual(before);
   } finally { vi.unstubAllEnvs(); execute.mockRestore(); }
 });
@@ -198,7 +199,7 @@ it('delivers quota host and task sections in one human message while preserving 
     expect(message.message).not.toContain('CPU');
     await telegramDriver({ tokenEnv: 'BOT_REF', chatIdEnv: 'CHAT_REF' }, http, 'ru').send(message);
     expect(http).toHaveBeenCalledTimes(1);
-    const text = JSON.parse(http.mock.calls[0][1]!.body as string).text;
+    const text = readTelegramBody(http.mock.calls[0][1]).text;
     for (const heading of ['Квоты', 'Хост', 'Задачи']) expect(text).toContain(`<b>${heading}</b>`);
     expect(text).toContain('Нагрузка за 5 мин: 2,0 на 4 CPU');
     expect(text).toContain('Норма: нет полных данных');
