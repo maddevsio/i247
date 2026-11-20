@@ -6,12 +6,15 @@ import { checkDocs } from '../../src/documentation/documentation.ts';
 
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
-function fixture(source: string) {
+function fixture(source: string, withExamples = true) {
   const root = mkdtempSync(join(tmpdir(), 'i247-docs-')); roots.push(root);
-  for (const dir of ['docs', 'examples']) mkdirSync(join(root, dir));
+  mkdirSync(join(root, 'docs'));
   for (const file of ['README.md', 'AGENTS.md', 'docs/guide.md']) writeFileSync(join(root, file), source);
   writeFileSync(join(root, 'docs/ignored.txt'), 'ignored');
-  writeFileSync(join(root, 'examples/ignored.txt'), 'ignored');
+  if (withExamples) {
+    mkdirSync(join(root, 'examples'));
+    writeFileSync(join(root, 'examples/ignored.txt'), 'ignored');
+  }
   writeFileSync(join(root, 'Makefile'), 'check docs-refresh:\n');
   copyFileSync('i247.bootstrap.yaml', join(root, 'i247.bootstrap.yaml'));
   return root;
@@ -50,4 +53,8 @@ it('locates malformed baseline YAML before checking fragments and invalid standa
   expect(checkDocs(root, false).some(error => error.startsWith('examples/bad.yml:1:'))).toBe(true);
   writeFileSync(join(root, 'i247.bootstrap.yaml'), '[invalid');
   expect(() => checkDocs(root, false)).toThrow('i247.bootstrap.yaml:1: Invalid config example');
+});
+
+it('checks documentation when the optional examples directory is absent', () => {
+  expect(checkDocs(fixture('Project guide.', false), false)).toEqual([]);
 });

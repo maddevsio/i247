@@ -9,7 +9,7 @@ it('resolves full, collapsed, shortcut and image references with normalized labe
 });
 it('reports explicit undefined references and ignores code and non-link brackets', () => {
   const source = '[Text][missing]\n[collapsed][]\n[plain] [ ]\n`[code][missing]`\n```md\n[fenced][missing]\n```\n[ ]: not-a-link.md';
-  expect(markdownLinks(source)).toEqual([
+  expect(markdownLinks(source + '\n[standalone]')).toEqual([
     { offset: 0, error: 'Undefined link reference: missing' },
     { offset: 16, error: 'Undefined link reference: collapsed' },
   ]);
