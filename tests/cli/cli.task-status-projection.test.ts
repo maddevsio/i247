@@ -78,7 +78,7 @@ it('keeps native dependencies known when task body text is absent', () => {
 });
 
 
-it('projects English and Russian dependency states in status JSON, text and markdown', () => {
+it('projects English and Russian dependency states in status JSON and text', () => {
   for (const label of ['Depends on', 'Зависит от']) {
     const config = { ...settings(), taskSections: header('', label).split('\n').filter(line => line.startsWith('## ')).map(line => line.slice(3)) };
     const f = githubFixtures.githubFixture();
@@ -89,20 +89,18 @@ it('projects English and Russian dependency states in status JSON, text and mark
     expect(status.dependencies.items.map(item => item.state)).toEqual(['closed', 'open']);
     expect(status.advisory.admission.state).toBe('no');
     expect(taskOutput.renderTask(status, { project: 'example', config: 'i247.yaml' })).toContain('depends: #11 ✅ closed · #12 ❌ open');
-    expect(projection.taskStatusMarkdown(status)).toContain('#11 ✅ closed');
     f.issues.get(12)!.state = 'closed';
     expect(projection.projectTaskStatus(config, 8).advisory.admission).toMatchObject({ state: 'yes', reason: 'native_dependencies_closed' });
     f.issues.get(8)!.body = header('—');
     expect(projection.projectTaskStatus(config, 8).dependencies.items).toHaveLength(2);
     f.native.issues.get(8)!.blockedBy.nodes = [];
     expect(taskOutput.renderTask(projection.projectTaskStatus(config, 8), { project: 'example', config: 'x' })).toContain('depends: —');
-    expect(projection.taskStatusMarkdown(projection.projectTaskStatus(config, 8))).toContain('**Depends:** —');
   }
 });
 
 
 
-it('projects command starts and completion in task-status JSON, text and markdown', () => {
+it('projects command starts and completion in task-status JSON and text', () => {
   const f = githubFixtures.githubFixture();
   const state = githubFixtures.canonicalState();
   const receipt = commandReceipt({ role: 'implementer', sessionId: state.assignment!.sessionId },
@@ -113,13 +111,11 @@ it('projects command starts and completion in task-status JSON, text and markdow
   const running = projection.projectTaskStatus(project, 8);
   expect(running.commands).toEqual([expect.objectContaining({ requestId: receipt.id, summary: 'in flight: implementer-8 task-impl since 14:12', finishedAt: null, exit: null })]);
   expect(taskOutput.renderTask(running, { project: 'example', config: 'i247.yaml' })).toContain('in flight: implementer-8 task-impl since 14:12');
-  expect(projection.taskStatusMarkdown(running)).toContain('in flight: implementer-8 task-impl since 14:12');
   finishCommand(receipt, '2026-11-11T14:13:02.000Z', 2);
   f.setState(state);
   const finished = projection.projectTaskStatus(project, 8);
   expect(finished.commands[0]).toMatchObject({ startedAt: receipt.command!.startedAt, finishedAt: '2026-11-11T14:13:02.000Z', exit: 2 });
   expect(taskOutput.renderTask(finished, { project: 'example', config: 'i247.yaml' })).toContain('finished: implementer-8 task-impl since 14:12; end 2026-11-11T14:13:02.000Z; exit 2');
-  expect(projection.taskStatusMarkdown(finished)).not.toContain('in flight:');
 });
 
 it('projects ownership with the persisted old repository URL after cutover', () => {

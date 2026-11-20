@@ -138,32 +138,34 @@ explicitly; it does not satisfy merge-result delivery policy.
 
 ## Selective phases
 
-The required `check` job always runs. Its dependency-free `plan` phase diffs HEAD
-against the merge base with `origin/main`. The repository's project policy lives
-in `.ci-plan.json`: documentation and decision entries are exact paths or directory
-prefixes ending in `/`. Only Markdown paths qualify. Configuration, examples,
-source, tests, workflow and unclassified paths select all gates.
+The required `check` job always runs. For an exact merge-result dispatch, the
+planner reads the complete Git diff from the tested merge's verified base to the
+tested merge. A successful main-push run for that exact base is required before
+selecting a subset of checks.
 
-Selection requires a successful `check.yml` main-push run for that exact base.
-Missing or failed observations select all gates. Pushes to main always run all
-phases, including the full conformance matrix. Explicit exact-head `ci-dispatch`
-also runs the matrix for a full plan whose head contains current `origin/main`, including code, configuration and
-CLI-visible output changes. This is the factory's final candidate verification;
-ordinary PR pushes do not automatically dispatch the matrix. Before delivery the
-head must contain current main, and the existing delivery guard requires green CI
-for that exact head. Heads proven behind main record conformance as skipped with
-that reason. Unknown ancestry selects the matrix conservatively. After a base merge, rerun candidate CI so conformance tests
-the integrated revision, rather than reusing either branch's earlier green.
+- Configuration-only changes to root `i247.yaml` and `i247.bootstrap.yaml` run
+  offline validation through the production configuration loader. Both files
+  must remain regular, non-executable files.
+- Documentation-only changes run organisation, decision validation and local
+  Markdown link checks. `.ci-plan.json` defines the eligible Markdown paths.
+- Mixed configuration and documentation, code, CI, tooling, schema, config
+  additions or removals, and paths outside the allowlists run the full suite.
+  Unavailable, incomplete or ambiguous observations also select the full suite.
 
-`make quick` shares the phase-selection plan and
-includes uncommitted and untracked paths; its code path uses related tests without
-coverage, while hosted code runs retain full coverage and all quality gates.
+The plan records the PR, head, tested merge, base and required phases in
+the run-attempt report. The summary verifies these against the same exact
+candidate and fails the job if required results are absent or inconsistent. The
+delivery reader requires successful plan, repository-check, and summary steps.
+The repository-check step runs configuration validation for a config-only plan.
+A moved base requires fresh CI. Current-head independent review is still required
+for delivery.
 
-Verified docs/ADR changes run organisation, decision validation and changed local Markdown link
-validation. They skip typecheck, lint, duplicates, deadcode, healthgate, coverage
-tests, build, dist smoke and full conformance. Each omitted phase is recorded as
-`skipped: documentation` or `skipped: adr` in the structured exact-head result and
-CI summary. `ci-status` preserves those statuses; they are never called passed.
+Main pushes run the full suite unless they can reuse a delivered tree with full
+candidate verification. Selective candidate runs do not supply that full-suite
+proof. Explicit head-only dispatches and `make quick` retain their existing
+documentation selection relative to `origin/main`. Local quick checks include
+uncommitted and untracked changes and use related tests for code changes, while
+full hosted checks retain all coverage and quality gates.
 
 Merge-result freshness retains an observation-to-merge race: GitHub's merge call
 compares the PR head, without a base-SHA compare-and-swap. The adapter persists

@@ -13,6 +13,8 @@ import { shellCommands } from '../../src/documentation/shell.js';
 import { readFileSync } from 'node:fs';
 import * as queue from '../../src/ci/queue-ci.js';
 
+import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
+
 const merge = 'c'.repeat(40), moved = 'd'.repeat(40);
 function fixture() {
   const config = configuration();
@@ -20,7 +22,7 @@ function fixture() {
   const native = nativeCiEvidence();
   const run: CiRun = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base) as string | undefined };
   const runs = [run];
-  const jobs: CiJob[] = native.jobs.map(job => ({ ...job, steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, head, base, false)}`, status: 'completed', conclusion: 'success' }] }));
+  const jobs: CiJob[] = native.jobs.map(job => ({ ...job, steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, head, base, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()] }));
   const pull = { state: 'open', mergeable: true, head: { sha: head }, base: { ref: 'main', sha: base }, merge_commit_sha: merge };
   const branch = { commit: { sha: moved } };
   const commit = { sha: merge, parents: [{ sha: base }, { sha: head }] };
@@ -92,7 +94,7 @@ it.each([false, true])('follows the emitted wait through base movement, replacin
   f.config.policy.ciWaitInitialMs = 10;
   const current: CiRun = { ...f.run, id: 43, head_sha: moved, status: 'in_progress', conclusion: null, display_title: mergeResultTitle('17', generated, head, moved) };
   const jobs: CiJob[] = f.jobs.map(job => ({ ...job, run_id: 43, head_sha: moved, status: 'in_progress', conclusion: null,
-    steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', generated, head, moved, false)}`, status: 'completed', conclusion: 'success' }] }));
+    steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', generated, head, moved, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()] }));
   const prior = f.read.getMockImplementation()!;
   const previous = { ...current, id: f.run.id, status: 'completed', conclusion: 'failure' };
   let replacementVisible = !retry;
@@ -209,7 +211,7 @@ it.each(['success', 'cancelled'])('retains older %s evidence without displacing 
   const pending: CiRun = { ...f.run, id: 43, status: 'in_progress', conclusion: null, display_title: mergeResultTitle('17', current, head, moved) };
   f.runs.push(pending);
   const jobs = f.jobs.map(job => ({ ...job, run_id: 43, status: 'in_progress', conclusion: null,
-    steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', current, head, moved, false)}`, status: 'completed', conclusion: 'success' }] }));
+    steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', current, head, moved, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()] }));
   if (older === 'cancelled') jobs.length = 0;
   const boundary = f.read.getMockImplementation()!;
   f.read.mockImplementation(endpoint => {

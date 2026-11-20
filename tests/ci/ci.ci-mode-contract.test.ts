@@ -1,3 +1,4 @@
+import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
 import { job, reply, run } from '../fixtures/ci-fixture.js';
 import * as childProcess from 'node:child_process';
 import { writeFileSync, rmSync } from 'node:fs';
@@ -14,11 +15,12 @@ const merge = 'c'.repeat(40);
 
 it.each(ciModeSchema.options)('observes advertised %s identity through flags and JSON', mode => {
   const tested = mode === 'head' ? head : merge;
+  const mergeJobs = { total_count: 1, jobs: [{ ...job, steps: mergeCheckSteps() }] };
   for (const json of [false, true]) {
     reply({ state: 'open', mergeable: true, head: { sha: head }, base: { sha: base, ref: 'main' }, merge_commit_sha: merge });
 
     if (mode === 'merge-result') reply({ ...run, event: 'workflow_dispatch', display_title: mergeResultTitle('4', merge, head, base, false) },
-      { total_count: 1, jobs: [job] }, { sha: merge, parents: [{ sha: base }, { sha: head }] }, { total_count: 1, jobs: [job] });
+      mergeJobs, { sha: merge, parents: [{ sha: base }, { sha: head }] }, mergeJobs);
     else reply({ ...run, head_sha: mode === 'pr-merge' ? merge : head,
       event: mode === 'pr-merge' ? 'pull_request' : 'workflow_dispatch', display_title: mergeResultTitle('4', merge, head, base, false) },
     { total_count: 1, jobs: [{ ...job, head_sha: mode === 'pr-merge' ? merge : head }] });

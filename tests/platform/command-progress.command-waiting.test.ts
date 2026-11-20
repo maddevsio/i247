@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { commandHeartbeat, commandPhase, commandPhaseEnd, commandWaiting, withPhaseProgress } from '../../src/platform/command-progress.js';
+import { commandHeartbeat, commandPhase, commandWaiting, withPhaseProgress } from '../../src/platform/command-progress.js';
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -16,7 +16,7 @@ it('reports wait owner and age, emits heartbeats and clears them when the phase 
     now = 12000;
     commandHeartbeat();
     expect(write).toHaveBeenLastCalledWith('worker: waiting on writer lock; owner reviewer-8; age 15.0s; waited 12.0s\n');
-    commandPhaseEnd(); commandPhaseEnd();
+    commandPhase('resume');
     commandHeartbeat();
     expect(vi.getTimerCount()).toBe(0);
   }, { clock: () => now, write });
@@ -26,7 +26,7 @@ it('reports wait owner and age, emits heartbeats and clears them when the phase 
 it('replaces waits, permits explicit resume and leaves outside calls inert', () => {
   vi.useFakeTimers();
   const write = vi.fn();
-  commandWaiting({ what: 'outside' }); commandHeartbeat(); commandPhaseEnd();
+  commandWaiting({ what: 'outside' }); commandHeartbeat();
   withPhaseProgress('worker', () => {
     commandHeartbeat();
     commandWaiting({ what: 'CI run 42' });

@@ -2,7 +2,7 @@ import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js'
 import { expect, it } from 'vitest';
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
 import * as ownerPrStatus from '../../src/pr/pr-status.js';
-import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
 
 
 it('records own scoped decision, shares it with task/PR views, revokes without duplication and rejects actor/owner/scope errors', () => {
@@ -15,7 +15,7 @@ it('records own scoped decision, shares it with task/PR views, revokes without d
   expect(status.rows[0]).toMatchObject({ verdict: 'passed', owner: expect.stringContaining('acceptor') });
   const state = ownerGithubUpdateFixture.updateState.f.state(); state.progress = { sha: ownerGithubUpdateFixture.candidateSha, reason: 'Worker handoff', next: 'Observe', trigger: 'Event', evidence: [], slices: [], at: ownerGithubUpdateFixture.bodyTime }; ownerGithubUpdateFixture.updateState.f.setState(state);
   expect(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8).decisions[0].decision?.verdict).toBe('passed');
-  expect(taskStatusMarkdown(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8))).toContain('SCOPE/acceptance: ✅ passed');
+  expect(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8).decisions).toEqual(expect.arrayContaining([expect.objectContaining({ decision: expect.objectContaining({ verdict: 'passed' }) })]));
   expect(ownerGithubUpdateFixture.decide({ ...ownerGithubUpdateFixture.base('revoke-own', 'revoke'), decisionId: 'decision' }).ready).toBe(false);
   expect(ownerGithubUpdateFixture.updateState.f.state().decisions).toHaveLength(1);
   expect(ownerGithubUpdateFixture.updateState.f.state().decisions[0].revokedAt).not.toBeNull();

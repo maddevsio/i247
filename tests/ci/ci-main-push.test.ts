@@ -15,7 +15,8 @@ const claim = `Verify candidate identity · PR #10 · merge ${merge} · head ${h
 const pull = { number: 10, merge_commit_sha: commit, merged_at: '2026-11-14', body: 'Closes #482' };
 const run = { id: 123, run_attempt: 2, display_title: title, conclusion: 'success' };
 const step = { name: claim, conclusion: 'success' };
-const job = { name: 'check', conclusion: 'success', steps: [step] };
+const conformance = { name: 'Run conformance matrix', conclusion: 'success' };
+const job = { name: 'check', conclusion: 'success', steps: [step, conformance] };
 const body = (value: unknown) => ({ body: '<!-- project-24-7:metadata:start -->\n```json\n' + JSON.stringify({ deliveryVerification: value }) + '\n```\n<!-- project-24-7:metadata:end -->' });
 function fixture(overrides: Record<string, unknown> = {}) {
   const responses: Record<string, unknown> = {
@@ -37,7 +38,7 @@ it('short-passes the green merge tree before delivery evidence exists', () => {
 it('short-passes a verified batch candidate tree and logs its run', () => {
   const batch = { ...run, head_branch: `i247/batch/${merge}`, head_sha: merge,
     display_title: `i247/batch/${merge} · ${merge.slice(0, 7)} · Checks` };
-  const jobs = { jobs: [{ ...job, steps: [{ name: 'Verify candidate identity', conclusion: 'success' }] }] };
+  const jobs = { jobs: [{ ...job, steps: [{ name: 'Verify candidate identity', conclusion: 'success' }, conformance] }] };
   const directory = mkdtempSync(join(tmpdir(), 'batch-push-'));
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   try {
@@ -97,7 +98,7 @@ it('requires green workflow and exact merge identity in the successful check job
     expect(mainPushEvidence(env, fixture({ runs: { workflow_runs: [item] } }))).toBeNull();
   }
   for (const item of [{ ...job, name: 'other' }, { ...job, conclusion: 'failure' },
-    { ...job, steps: [{ ...step, name: 'Verify candidate identity' }] }, { ...job, steps: [{ ...step, conclusion: 'failure' }] }]) {
+    { ...job, steps: [{ ...step, name: 'Verify candidate identity' }, conformance] }, { ...job, steps: [{ ...step, conclusion: 'failure' }, conformance] }]) {
     expect(mainPushEvidence(env, fixture({ jobs: { jobs: [item] } }))).toBeNull();
   }
 });
@@ -159,7 +160,7 @@ function intermediateBatchFixture() {
   const batch = { ...run, head_branch: `i247/batch/${merge}`, head_sha: merge,
     display_title: `i247/batch/${merge} · eeeeeee · Checks` };
   return fixture({ runs: { workflow_runs: Array.from({ length: 100 }, (_, id) => ({ ...batch, id })) },
-    jobs: { jobs: [{ ...job, steps: [{ name: 'Verify candidate identity', conclusion: 'success' }] }] },
+    jobs: { jobs: [{ ...job, steps: [{ name: 'Verify candidate identity', conclusion: 'success' }, conformance] }] },
     tested: { sha: merge, commit: { tree: { sha: base } } }, pulls: [] });
 }
 it('bounds the empty-input intermediate batch search and publishes full-CI fallback', () => {
@@ -194,7 +195,7 @@ it('shares a ten-second deadline across subprocesses and stops before another lo
 it('covers an intermediate batch prefix only inside the verified factory merge chain', () => {
   const batch = { ...run, head_branch: `i247/batch/${merge}`, head_sha: merge,
     display_title: `i247/batch/${merge} · eeeeeee · Checks` };
-  const jobs = { jobs: [{ ...job, steps: [{ name: 'Verify candidate identity', conclusion: 'success' }] }] };
+  const jobs = { jobs: [{ ...job, steps: [{ name: 'Verify candidate identity', conclusion: 'success' }, conformance] }] };
   const factoryCommit = (sha: string, value: string, parent: string) => ({ sha,
     commit: { message: 'i247 merge-result PR #10\n', tree: { sha: value } }, parents: [{ sha: parent }, { sha: head }] });
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -211,4 +212,10 @@ it('covers an intermediate batch prefix only inside the verified factory merge c
       expect(mainPushEvidence(env, fixture({ ...settings, [`repos/owner/repo/commits/${head}`]: invalid }))).toBeNull();
     }
   } finally { log.mockRestore(); }
+});
+
+it.each(['success', 'skipped'])('requires full conformance before reusing merge verification (%s)', conclusion => {
+  const jobs = { jobs: [{ ...job, steps: [step, { ...conformance, conclusion }] }] };
+  const result = mainPushEvidence(env, fixture({ jobs }));
+  expect(result).toBe(conclusion === 'success' ? 'https://github.com/owner/repo/actions/runs/123/attempts/2' : null);
 });

@@ -4,7 +4,9 @@ const p = process.argv.find(arg => arg.startsWith('repos/')), sha = 'a'.repeat(4
 const mode = fs.readFileSync(process.env.I247_SWITCH_DIRECTORY + '/ci-mode', 'utf8');
 const title = `PR #17 · merge ${merge} · head ${sha} · base ${base} · Checks`;
 const run = {id:42,head_sha:sha,head_branch:'feature',path:'.github/workflows/check.yml',event:'workflow_dispatch',run_attempt:1,status:mode === 'pending' ? 'in_progress' : 'completed',conclusion:mode === 'pending' ? null : mode === 'failed' ? 'failure' : 'success',display_title:title,created_at:now,updated_at:now,html_url:'https://github.com/run/42'};
-const job = {id:7,run_id:42,run_attempt:1,head_sha:sha,name:'check',status:'completed',conclusion:mode === 'failed' ? 'failure' : 'success',started_at:now,completed_at:now,html_url:'https://github.com/job/7',runner_name:'fixture',labels:[],steps:[{name:`Verify candidate identity · ${title}`,status:'completed',conclusion:'success'}]};
+const verification = ['Plan required checks', 'Check repository structure', 'Generated check summary']
+  .map(name => ({name,status:'completed',conclusion:'success'}));
+const job = {id:7,run_id:42,run_attempt:1,head_sha:sha,name:'check',status:'completed',conclusion:mode === 'failed' ? 'failure' : 'success',started_at:now,completed_at:now,html_url:'https://github.com/job/7',runner_name:'fixture',labels:[],steps:[{name:`Verify candidate identity · ${title}`,status:'completed',conclusion:'success'},...verification]};
 let value;
 if (process.argv.includes('graphql')) value = {data:{repository:{defaultBranchRef:{name:'main',target:{oid:base},compare:{behindBy:0}},pullRequest:null}}};
 else if (p.includes('/pulls/17')) value = {head:{sha},base:{ref:'main',sha:base},merge_commit_sha:merge,state:'open',mergeable:true};

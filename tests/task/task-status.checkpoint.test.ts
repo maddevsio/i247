@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { githubFixture } from '../fixtures/github-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
 import { updateGithubTask } from '../../src/task/github-update.js';
 
@@ -25,7 +25,6 @@ it('records owned execution, substantive progress and a wait without refreshing 
   expect(projectTaskStatus(f.config.githubReadiness!, 8).execution).toMatchObject({ wait: 'Review | owner', next: 'Await <reply>', progressedAt: '2026-11-11T01:00:00.000Z' });
   const advisory = projectTaskStatus({ ...f.config.githubReadiness!, progressLimitMs: 3600000 }, 8, Date.parse('2026-11-11T02:00:00Z')).advisory;
   expect(advisory).toMatchObject({ overdue: { state: 'yes', reason: 'progress_stale' }, wait: { state: 'yes', detail: 'Review | owner' }, conflicts: { state: 'unknown' }, admission: { state: 'yes', reason: 'native_dependencies_closed' } });
-  expect(taskStatusMarkdown(projectTaskStatus(f.config.githubReadiness!, 8))).toContain('**Owner wait:** Review &#124; owner; **Next:** Await &lt;reply&gt;');
   updateGithubTask(f.config, actors.implementer, { ...request('repeat', f.state().version), progress: 'Implemented schema' }, at('2026-11-11T03:00:00Z'));
   updateGithubTask(f.config, actors.implementer, { projectId: 'example', issue: 8, requestId: 'repeat', action: 'retry' }, at('2026-11-11T04:00:00Z'));
   expect(projectTaskStatus(f.config.githubReadiness!, 8).execution).toMatchObject({ startedAt: '2026-11-11T00:00:00.000Z', progressedAt: '2026-11-11T01:00:00.000Z', progress: 'Implemented schema' });

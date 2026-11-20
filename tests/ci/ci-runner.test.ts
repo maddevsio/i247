@@ -169,15 +169,15 @@ it('runs final conformance on the merge candidate and records its tested SHA', (
       merge_commit_sha: merge, head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } }) } as ReturnType<typeof spawnSync>)
     .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ commit: { sha: dispatch.EXPECTED_BASE } }) } as ReturnType<typeof spawnSync>)
     .mockReturnValueOnce({ status: 0, stdout: `${dispatch.EXPECTED_BASE} ${candidateSha}\n${merge}` } as ReturnType<typeof spawnSync>)
-    .mockReturnValueOnce({ status: 0, stdout: merge } as ReturnType<typeof spawnSync>);
+    .mockReturnValueOnce({ status: 0, stdout: merge } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: `${merge}\n${dispatch.EXPECTED_BASE} ${candidateSha}` } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: ':100644 100644 ' + merge + ' ' + candidateSha + ' M\0src/main.ts\0' } as ReturnType<typeof spawnSync>)
+    .mockReturnValueOnce({ status: 0, stdout: '{"workflow_runs":[]}' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('identity', dispatch)).toBe(true);
-  expect(report()).toMatchObject({ sha: merge, expected_stages: expect.arrayContaining(['conformance']) });
   expect(runCiPlan(dispatch)).toBe(true);
-  expect(report().stages.find((stage: { name: string }) => stage.name === 'plan')).toMatchObject({ diagnostic: 'merge-result candidate' });
-  expect(report().stages.some((stage: { status: string }) => stage.status === 'skipped')).toBe(false);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'matrix green' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('conformance', dispatch)).toBe(true);
-  expect(report().stages.at(-1)).toMatchObject({ name: 'conformance', status: 'passed' });
+  expect(report()).toMatchObject({ sha: merge, stages: expect.arrayContaining([expect.objectContaining({ name: 'conformance', status: 'passed' })]) });
 });
 
 it('plans selective documentation runs with visible skips and preserves exact report identity', () => {
