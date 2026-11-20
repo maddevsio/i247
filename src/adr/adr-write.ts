@@ -1,7 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { stringify } from 'yaml';
-import { readAdrCatalog, validateAdrCatalog } from './adr-catalog.js';
+import { readAdrCatalog, readAdrTags, validateAdrCatalog } from './adr-catalog.js';
 import { parseAdr } from './adr-document.js';
 import type { Adr } from './adr-schema.js';
 
@@ -18,7 +18,7 @@ export function newAdr(root: string, title: string, tags: string[]) {
   const record = { ...parseAdr(template), id, title, tags, date: new Date().toISOString().slice(0, 10) };
   const source = replaceMetadata(template, record);
   parseAdr(source);
-  const vocabulary: string[] = JSON.parse(readFileSync(join(root, 'tags.json'), 'utf8'));
+  const vocabulary = readAdrTags(root);
   if (tags.some(tag => !vocabulary.includes(tag))) throw new Error('Unknown decision tag');
   const file = join(root, 'active', `${id}.md`);
   writeFileSync(file, source, { flag: 'wx' });

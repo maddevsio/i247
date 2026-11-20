@@ -8,7 +8,7 @@ const clean = (value: string) => {
 export function facts(value: object): string[] {
   return Object.entries(value).flatMap(([key, item]) => {
     if (item === null || item === undefined || item === '') return [];
-    if (Array.isArray(item)) return item.flatMap(entry => {
+    if (Array.isArray(item)) return item.flatMap((entry: unknown) => {
       const row = facts({ value: entry }).map(line => line.replace(/^value[.:] ?/, '')).join(' · ');
       return row ? [`${clean(key)}: ${row}`] : [];
     });

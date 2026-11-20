@@ -23,7 +23,7 @@ export function observeBoard(project: FactoryConfig) {
   const source = project.tasks.driver === 'native' ? schema.boardIssueSource : z.object({ number: z.number(), title: z.string(), body: z.string().nullable(), updatedAt: z.string(), labels: schema.boardLabels }).transform(row => ({ ...row, ...fields.readIssue(settings.repository, row.number) }));
   const repositorySchema = z.object({ repository: z.object({ issues: githubConnection(source), pullRequests: githubConnection(schema.boardPullSource) }) });
   const selectedQuery = query.boardQuery.replace(taskFieldsDriver().catalogSelection, fields.catalogSelection).replaceAll(query.boardIssueFields, issueFields);
-  const payload = observeGraphql(selectedQuery, { owner, name });
+  const payload: unknown = observeGraphql(selectedQuery, { owner, name });
   const { repository } = repositorySchema.parse(payload);
   const catalog = taskFieldsDriver(project).catalog(settings.repository, Object.hasOwn(payload as object, 'organization') ? payload : undefined);
   const rows = pagination.boardPages(settings.repository, 'issues',

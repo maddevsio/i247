@@ -45,7 +45,7 @@ function inspectDirectory(local: string, info: Stats, areas: OwnedArea[], snapsh
 export function directoryInventory(config: FactoryConfig, directory: string, areas: OwnedArea[] = [], now = Date.now(), snapshot = false) {
   safePath(directory);
   const files: Entry[] = [], violations: string[] = [];
-  const bytes: Record<string, number> = Object.create(null);
+  const bytes = Object.create(null) as Record<string, number>;
   let complete = true, entries = 0;
   const walk = (current: string) => {
     for (const name of readdirSync(current)) {

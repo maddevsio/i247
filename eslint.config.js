@@ -28,7 +28,10 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/quality/**/*.ts', 'src/throttle/**/*.ts'],
+    files: [
+      'src/adr/**/*.ts', 'src/board/**/*.ts', 'src/output/**/*.ts',
+      'src/quality/**/*.ts', 'src/state/**/*.ts', 'src/throttle/**/*.ts',
+    ],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'error',
       '@typescript-eslint/no-unsafe-member-access': 'error',
