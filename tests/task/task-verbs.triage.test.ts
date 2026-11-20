@@ -56,7 +56,11 @@ it('recovers uncertain canonical writes after another age crossing with the same
   vi.useFakeTimers();
   try {
     let once = true;
-    verbState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8') && once) { once = false; throw new Error('lost response'); } });
+    verbState.f.afterWrite(endpoint => { if (!(endpoint.endsWith('/issues/8') && once)) {
+      return;
+    }
+
+    once = false; throw new Error('lost response'); });
     expect(() => run('task-triage', { action: 'restart', reason: 'Quality' }, data.actors.coordinator)).toThrow('Canonical write failed');
     verbState.f.afterWrite();
     const recorded = verbState.f.state().triage!;

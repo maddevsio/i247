@@ -14,12 +14,11 @@ for (const stage of ['initial', 'late'] as const) it.each(cases)(`${stage} batch
   const peer = stage === 'initial' ? 2 : 3;
   const introduce = () => {
     add(bad); if (stage === 'initial') add(peer);
-    if (scenario === 'stale-decision' || scenario === 'clean-base') {
-      const head = 'f'.repeat(40);
-      queueState.pulls.get(bad)!.head.sha = head;
-      edit(bad, state => { state.progress!.sha = head; state.requests[0].publication!.sha = head; });
-      queueState.cleanBaseMerge = scenario === 'clean-base';
-    }
+    if (scenario !== 'stale-decision' && scenario !== 'clean-base') return;
+    const head = 'f'.repeat(40);
+    queueState.pulls.get(bad)!.head.sha = head;
+    edit(bad, state => { state.progress!.sha = head; state.requests[0].publication!.sha = head; });
+    queueState.cleanBaseMerge = scenario === 'clean-base';
   };
   if (stage === 'initial') introduce(); else { add(1); add(peer); }
   let waiting: string | undefined;

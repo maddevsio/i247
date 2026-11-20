@@ -58,11 +58,13 @@ let reads = 0;
 const issue = ownerGithubUpdateFixture.updateState.f.issues.get(8)!;
 const original = issue.body;
 ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => {
-  if (!patch && endpoint.endsWith('/issues/8')) {
-    reads++;
-    if (reads === 2) Object.assign(issue, { body: null });
-    if (reads === 3) issue.body = original;
+  if (!(!patch && endpoint.endsWith('/issues/8'))) {
+    return;
   }
+
+  reads++;
+  if (reads === 2) Object.assign(issue, { body: null });
+  if (reads === 3) issue.body = original;
 });
 expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.base('empty-observation', 'reconcile'))).toThrow('lacks canonical');
 expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.patch)).toBe(false);
@@ -76,7 +78,11 @@ for (const mode of ['initial-requirements', 'initial-cycle', 'late-requirements'
   ownerGithubUpdateFixture.updateState.f = ownerGithubUpdateFixture.githubFixture(); let sourceWrites = 0; let targetWritten = false; let sourceReads = 0; let done = false;
   ownerGithubUpdateFixture.updateState.f.afterWrite(endpoint => {
     if (endpoint.endsWith('/issues/8')) { sourceWrites++; if (mode === 'confirmed-head' && sourceWrites === 2) ownerGithubUpdateFixture.updateState.f.pull.head.sha = ownerGithubUpdateFixture.previousSha; }
-    if (endpoint.endsWith('/pulls/17')) { targetWritten = true; sourceReads = 0; }
+    if (!endpoint.endsWith('/pulls/17')) {
+      return;
+    }
+
+    targetWritten = true; sourceReads = 0;
   });
   ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => {
     if (patch || done) return;

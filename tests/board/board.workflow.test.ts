@@ -163,11 +163,13 @@ it.each(['sequential', 'parallel', 'rollback'])('routes current CI ownership for
   }
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'failure', reason: 'pr_conflicts' });
   expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('Resolve the base integration') });
-  if (mode === 'parallel') {
-    boardState.issues = [issue(1, owned(1, 1))];
-    vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'failure', reason: 'job_failed' });
-    expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'lead', action: expect.stringMatching(/inspect current CI failure.*Obtain independent review/) });
+  if (!(mode === 'parallel')) {
+    return;
   }
+
+  boardState.issues = [issue(1, owned(1, 1))];
+  vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'failure', reason: 'job_failed' });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'lead', action: expect.stringMatching(/inspect current CI failure.*Obtain independent review/) });
 });
 
 it('keeps a null checkpoint record and its row out of active stages', async () => {

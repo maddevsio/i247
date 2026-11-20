@@ -74,11 +74,13 @@ it.each(['dirty', 'branch', 'common', 'diverged'])('refuses an unsafe %s primary
   const wait = vi.spyOn(Atomics, 'wait');
   expect(f.check).toThrow('Live writes require');
   expect(wait).not.toHaveBeenCalled();
-  if (kind === 'dirty' || kind === 'branch') {
-    fastForwardPrimary(false);
-    expect(f.stderr).toHaveBeenCalledWith(expect.stringContaining('fast-forward failed'));
-    expect(f.spawn.mock.calls.some(call => call[1]?.[0] === 'pull')).toBe(false);
+  if (!(kind === 'dirty' || kind === 'branch')) {
+    return;
   }
+
+  fastForwardPrimary(false);
+  expect(f.stderr).toHaveBeenCalledWith(expect.stringContaining('fast-forward failed'));
+  expect(f.spawn.mock.calls.some(call => call[1]?.[0] === 'pull')).toBe(false);
 });
 
 it.each(['dirty', 'diverged'])('refuses when the primary becomes %s while waiting', kind => {

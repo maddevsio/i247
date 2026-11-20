@@ -37,10 +37,12 @@ export function localizedEditing() {
 export function interruptRequirementsPatch(s: ReturnType<typeof editing>, observe: () => void) {
   let writes = 0;
   s.f.hook((endpoint, patch) => {
-    if (patch && endpoint.endsWith('/issues/8') && ++writes === 2) {
-      observe();
-      throw new Error('Requirement PATCH interrupted');
+    if (!(patch && endpoint.endsWith('/issues/8') && ++writes === 2)) {
+      return;
     }
+
+    observe();
+    throw new Error('Requirement PATCH interrupted');
   });
   expect(() => s.run()).toThrow('Requirement PATCH interrupted');
   s.f.hook();

@@ -84,11 +84,13 @@ it('refuses a concurrent metadata change after persisting command start', () => 
   const s = edits.editing();
   let reads = 0;
   s.f.hook((endpoint, patch) => {
-    if (endpoint.endsWith('/issues/8') && !patch && ++reads === 4) {
-      const state = s.f.state();
-      state.version++;
-      s.f.setState(state);
+    if (!(endpoint.endsWith('/issues/8') && !patch && ++reads === 4)) {
+      return;
     }
+
+    const state = s.f.state();
+    state.version++;
+    s.f.setState(state);
   });
   expect(() => s.run()).toThrow('changed before edit completion');
 });

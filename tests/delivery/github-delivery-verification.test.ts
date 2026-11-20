@@ -104,7 +104,11 @@ it('keeps legacy freshness free of new delivery evidence writes', () => {
 it('makes uncertain post-merge persistence explicitly retryable without changing the saved base', () => {
   prepare(); parent = 'd'.repeat(40);
   let fail = true;
-  f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8') && fail) { fail = false; throw new Error('write outcome uncertain'); } });
+  f.afterWrite(endpoint => { if (!(endpoint.endsWith('/issues/8') && fail)) {
+    return;
+  }
+
+  fail = false; throw new Error('write outcome uncertain'); });
   expect(verify).toThrow('write outcome uncertain');
   expect(f.state().deliveryVerification?.status).toBe('mismatch');
   const saved = f.state().deliveryVerification;

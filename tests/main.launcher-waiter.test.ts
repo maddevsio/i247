@@ -28,11 +28,13 @@ it.each([
   child.stdout.on('data', data => { stdout += String(data); });
   child.stderr.on('data', data => {
     stderr += String(data);
-    if (!waited && stderr.includes('waiting on local lock')) {
-      waited = true;
-      if (scenario.changed) writeFileSync(join(temp.path, 'package-lock.json'), '{"changedWhileWaiting":true}');
-      release();
+    if (!(!waited && stderr.includes('waiting on local lock'))) {
+      return;
     }
+
+    waited = true;
+    if (scenario.changed) writeFileSync(join(temp.path, 'package-lock.json'), '{"changedWhileWaiting":true}');
+    release();
   });
   try {
     const [code] = await once(child, 'close');

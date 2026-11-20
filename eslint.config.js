@@ -33,6 +33,7 @@ export default tseslint.config(
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       'unicorn/prefer-switch': 'error',
+      'unicorn/prefer-early-return': 'error',
       'unicorn/no-declarations-before-early-exit': 'error',
       'zod/no-any-schema': 'error',
       'zod/no-coerce-boolean': 'error',
@@ -41,10 +42,8 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.ts'],
-    plugins: { unicorn },
     rules: {
       ...typedRules,
-      'unicorn/prefer-early-return': 'error',
     },
   },
   {

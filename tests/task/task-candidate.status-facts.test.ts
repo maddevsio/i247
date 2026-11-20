@@ -273,11 +273,11 @@ it.each(currentBaseCases)('routes approved $mode candidate using strict $observa
     const ref = f.pull.head.ref; Object.assign(f.pull.head, { ref: undefined });
     expect(matrixBoardAction(c, board, f.pull).next).toContain('Unresolved CI observation'); Object.assign(f.pull.head, { ref });
   }
-  if (mode === 'parallel' && observation === 'old-base') {
-    c.status.decisions[0].decision = null;
-    expect(c.project().next).toContain('review');
-    expect(c.project().ci?.status).toBe('stale');
-  }
+  if (mode !== 'parallel' || observation !== 'old-base') return;
+
+  c.status.decisions[0].decision = null;
+  expect(c.project().next).toContain('review');
+  expect(c.project().ci?.status).toBe('stale');
 });
 it('does not let an old pending run mask a failure observed on the current base', () => {
   const c = candidate();

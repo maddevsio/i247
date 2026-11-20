@@ -175,7 +175,11 @@ process.stdin.once('data', complete);
     const done = new Promise<number | null>(resolve => { child.on('exit', resolve); });
     const signal = (value: string) => new Promise<void>(resolve => {
       const observe = () => {
-        if (stderr.includes(value)) { child.stderr.off('data', observe); resolve(); }
+        if (!stderr.includes(value)) {
+          return;
+        }
+
+        child.stderr.off('data', observe); resolve();
       };
       child.stderr.on('data', observe);
       observe();

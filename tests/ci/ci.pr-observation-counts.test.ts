@@ -58,11 +58,13 @@ it('publishes and reads back despite reordered native sets, synthetic merge SHA 
     return ci;
   });
   f.hook((endpoint, patch) => {
-    if (!patch && endpoint.endsWith('/pulls/17')) {
-      reads++;
-      f.pull.merge_commit_sha = reads % 2 ? candidateSha : previousSha;
-      f.checks.reverse(); f.reviews.reverse();
+    if (!(!patch && endpoint.endsWith('/pulls/17'))) {
+      return;
     }
+
+    reads++;
+    f.pull.merge_commit_sha = reads % 2 ? candidateSha : previousSha;
+    f.checks.reverse(); f.reviews.reverse();
   });
   expect(publishReadiness(config, 17).changed).toBe(true);
   expect(publishReadiness(config, 17).changed).toBe(false);
@@ -75,12 +77,14 @@ it.each(['head', 'pull', 'merge', 'base'] as const)('rejects changed %s in the p
   if (field === 'merge') f.pull.merged = true;
   let reads = 0;
   f.hook((endpoint, patch) => {
-    if (!patch && endpoint.endsWith('/pulls/17') && ++reads === 2) {
-      if (field === 'base') f.pull.base.sha = previousSha;
-      if (field === 'head') f.pull.head.sha = previousSha;
-      if (field === 'pull') f.pull.draft = false;
-      if (field === 'merge') f.pull.merge_commit_sha = previousSha;
+    if (!(!patch && endpoint.endsWith('/pulls/17') && ++reads === 2)) {
+      return;
     }
+
+    if (field === 'base') f.pull.base.sha = previousSha;
+    if (field === 'head') f.pull.head.sha = previousSha;
+    if (field === 'pull') f.pull.draft = false;
+    if (field === 'merge') f.pull.merge_commit_sha = previousSha;
   });
   expect(() => publishReadiness(config, 17)).toThrow('Publication readback mismatch');
   expect(f.calls.filter(c => c.patch)).toHaveLength(1);

@@ -63,7 +63,9 @@ it('recovers cancellation-pending interruption, then bounds uncertain workflow d
   let interrupted = false;
   vi.mocked(fs.writeFileSync).mockImplementation((path, data, options) => {
     actualFs.writeFileSync(path, data, options);
-    if (String(path).endsWith('.dispatch') && !interrupted) { interrupted = true; throw new Error('interrupted'); }
+    if (interrupted || !String(path).endsWith('.dispatch')) return;
+
+    interrupted = true; throw new Error('interrupted');
   });
   await expect(run()).rejects.toThrow('interrupted');
   expect(intents()).toHaveLength(1);

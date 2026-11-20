@@ -11,14 +11,16 @@ import * as guard from '../../src/delivery/delivery-batch-guard.js';
 it.each(['head', 'decision', 'closed', 'draft', 'base-ref'])('rechecks the other members after the first merge: %s', async change => {
   const transport = batchTransport(); add(1); add(2); add(3);
   transport.hooks.onMerge = pr => {
-    if (pr === 1) {
-      const third = queueState.pulls.get(3)!;
-      if (change === 'head') third.head.sha = 'f'.repeat(40);
-      if (change === 'decision') edit(3, state => { state.decisions[0].verdict = 'failed'; });
-      if (change === 'closed') third.state = 'closed';
-      if (change === 'draft') third.draft = true;
-      if (change === 'base-ref') third.base.ref = 'other';
+    if (!(pr === 1)) {
+      return;
     }
+
+    const third = queueState.pulls.get(3)!;
+    if (change === 'head') third.head.sha = 'f'.repeat(40);
+    if (change === 'decision') edit(3, state => { state.decisions[0].verdict = 'failed'; });
+    if (change === 'closed') third.state = 'closed';
+    if (change === 'draft') third.draft = true;
+    if (change === 'base-ref') third.base.ref = 'other';
   };
   await withQueueRoot(async () => {
     const result = await run();

@@ -44,10 +44,12 @@ it('repairs a 71 KB live-shaped issue on its very next write and preserves prote
   expect(Buffer.byteLength(before)).toBe(71047);
   let writes = 0;
   f.afterWrite(endpoint => {
-    if (endpoint.endsWith('/issues/8')) {
-      writes++;
-      expect(Buffer.byteLength(f.issues.get(8)!.body)).toBeLessThanOrEqual(60000);
+    if (!endpoint.endsWith('/issues/8')) {
+      return;
     }
+
+    writes++;
+    expect(Buffer.byteLength(f.issues.get(8)!.body)).toBeLessThanOrEqual(60000);
   });
   expect(updateGithubTask(f.config, actors.implementer, checkpoint())).toMatchObject({ status: 'recorded' });
   expect(writes).toBe(2);

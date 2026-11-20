@@ -11,7 +11,11 @@ it('preserves result and stable operation when source preflight/readback is unce
   expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('Canonical write failed or uncertain');
   ownerGithubUpdateFixture.updateState.f.hook(); ownerGithubUpdateFixture.updateState.f.setState(ownerGithubUpdateFixture.canonicalState());
   let once = true;
-  ownerGithubUpdateFixture.updateState.f.afterWrite(endpoint => { if (once && endpoint.endsWith('/issues/8')) { once = false; ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body += 'Concurrent human note'; } });
+  ownerGithubUpdateFixture.updateState.f.afterWrite(endpoint => { if (!(once && endpoint.endsWith('/issues/8'))) {
+    return;
+  }
+
+  once = false; ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body += 'Concurrent human note'; });
   expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow(/requestId=own-result/);
   expect(ownerGithubUpdateFixture.updateState.f.state().requests.some(r => r.id === 'own-result')).toBe(true);
 });

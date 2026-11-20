@@ -105,10 +105,12 @@ it('finishes a persisted decision start with exit 2 when publication refuses', (
   assign();
   let refused = false;
   verbState.f.afterWrite(endpoint => {
-    if (!refused && endpoint.endsWith('/issues/8') && verbState.f.state().requests.some(r => r.command?.verb === 'review')) {
-      refused = true;
-      throw new ownerVerbRefusal.VerbRefusal('Body budget refused');
+    if (!(!refused && endpoint.endsWith('/issues/8') && verbState.f.state().requests.some(r => r.command?.verb === 'review'))) {
+      return;
     }
+
+    refused = true;
+    throw new ownerVerbRefusal.VerbRefusal('Body budget refused');
   });
   expect(() => review()).toThrow('Body budget refused');
   const receipt = verbState.f.state().requests.findLast(r => r.command?.verb === 'review')!;
