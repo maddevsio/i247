@@ -6,7 +6,7 @@ import { facts, text } from '../output/text.js';
 export function renderBriefingDetails(source: string): string {
   const status = readStartupBriefing(source);
   const alerts = renderSensorAlerts(status.sensorAlerts ?? []);
-  const context = Object.fromEntries(Object.entries(status.project.context).map(([key, path]) => [key, key === 'entry' ? `${path} (read first)` : key === 'directory' ? `${path} (further context on demand)` : path]));
+  const context = Object.fromEntries(Object.entries(status.project.context).map(([key, path]) => [key, describeContextPath(key, path)]));
   const roleContext = status.roleContext.map((entry: { path: string; section?: string; why: string }) => `${entry.path}${entry.section ? ' § ' + entry.section : ''} — ${entry.why}`);
   const adrs = (status.adrs ?? []).map((adr: { id: string; title: string }) => `ADR ${adr.id} — ${adr.title}`);
   const communication: string[] = [`Alias: ${status.alias}.`, ...status.communicationRules.map((rule: { text: string }) => rule.text)];
@@ -24,6 +24,12 @@ export function renderBriefingDetails(source: string): string {
     scheduling, input_modes: status.inputModes, launch: status.launch, supervision: status.supervision,
     commands: status.commands.map((c: { command: string; inputs: string }) => `${c.command} ${c.inputs}`), cleanup: status.cleanup,
   }, status.next, [`decisionSequence: ${status.decisionSequence}`, ...policies, ...communication.map(rule => `communication_rules: ${rule}`), `communication_workaround: ${status.communicationWorkaround}`]) + alerts + (status.board ? renderBoard(status.board) : '');
+}
+
+function describeContextPath(key: string, path: string): string {
+  if (key === 'entry') return `${path} (read first)`;
+  if (key === 'directory') return `${path} (further context on demand)`;
+  return path;
 }
 
 export { renderBriefing } from './render-briefing-compact.js';
