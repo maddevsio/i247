@@ -1,3 +1,4 @@
+import { githubNumberSchema } from '../model/github-number.js';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
@@ -6,8 +7,8 @@ import type { FactoryConfig } from '../config/config.js';
 /** Append-only delivery evidence; a write failure never blocks the delivery itself. */
 export const deliveryStepSchema = z.object({
   at: z.iso.datetime(),
-  pr: z.number().int().positive(),
-  issue: z.number().int().positive(),
+  pr: githubNumberSchema,
+  issue: githubNumberSchema,
   sha: z.string().min(1),
   step: z.string().min(1),
   members: z.array(z.number().int().positive()).optional(),

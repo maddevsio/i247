@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
@@ -31,7 +32,7 @@ function cleanupCandidate(config: FactoryConfig, actor: Actor, projectId: string
   if (!assignment) throw new VerbRefusal('Cleanup requires your own task assignment');
   const pr = state!.requests.findLast(r => r.publication?.status === 'published')?.publication?.pr;
   if (task.state !== 'closed' || !pr) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
-  const pull = z.object({ number: z.literal(pr), merged: z.boolean(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
+  const pull = z.object({ number: z.literal(pr), merged: z.boolean(), head: z.object({ sha: commitShaSchema }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
   if (!pull.merged) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
   return { settings, assignment, pr, pull };
 }

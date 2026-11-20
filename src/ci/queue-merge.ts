@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { repositoryAlias, repositoryStorageKey } from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +11,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Settings = FactoryConfig['delivery']['queue'];
 type Candidate = { root: string; repository: string; pr: number; head: string; base: string; ref: string; owner: string };
-const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const sha = commitShaSchema;
 
 /** Prepare objects without a checkout, durably retain the candidate before its leased push. */
 export function prepareQueueMerge(candidate: Candidate, settings: Settings) {

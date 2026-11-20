@@ -1,3 +1,4 @@
+import { githubNumberSchema } from '../model/github-number.js';
 import { taskSectionsSchema } from './task-headings.js';
 import { notificationsSchema } from './notification-config.js';
 import { schedulingSchema } from './schedule-config.js';
@@ -69,7 +70,7 @@ const deliverySchema = z.strictObject({ strategy: operationalDeliveryStrategySch
 
 export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),
-  harnessSmoke: z.array(z.strictObject({ project: identifier.describe("Configured project ID."), config: text.describe("Configuration file path."), issue: z.number().int().positive().describe("Existing GitHub issue number."), pr: z.number().int().positive().describe("Existing pull request number.") })).min(1).optional().describe("Known read-only selectors for runtime verification."),
+  harnessSmoke: z.array(z.strictObject({ project: identifier.describe("Configured project ID."), config: text.describe("Configuration file path."), issue: githubNumberSchema.describe("Existing GitHub issue number."), pr: githubNumberSchema.describe("Existing pull request number.") })).min(1).optional().describe("Known read-only selectors for runtime verification."),
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/).describe("Linked T3 environment ID.") }).optional().describe("T3 installation identity."),
   id: identifier.describe("Identity for attribution, authorization and persistence in this installation."),
   state: z.strictObject({
@@ -85,7 +86,7 @@ export const configSchema = z.strictObject({
       z.strictObject({ driver: z.literal('file').describe("Operational store implementation."), path: text.describe("Local overlay file outside git or under ignored .state/.") }),
       z.strictObject({ driver: z.literal('github-variables').describe("Operational store implementation.") }),
     ]).optional().describe("Selected operational value store."),
-    handover: z.strictObject({ driver: z.literal('github'), issue: z.number().int().positive().describe("Dedicated handover issue number in the project repository.") }).optional().describe("Visible role handover store; provision one issue per project."),
+    handover: z.strictObject({ driver: z.literal('github'), issue: githubNumberSchema.describe("Dedicated handover issue number in the project repository.") }).optional().describe("Visible role handover store; provision one issue per project."),
     ci: z.strictObject({
       runners: z.number().int().positive().default(1).meta({ operational: true, description: 'Available CI runner count.' }),
       precedence: z.enum(['always', 'cancel-when-saturated', 'never']).default('always').meta({ operational: true, description: 'When priority CI may displace queued ordinary runs.' }),

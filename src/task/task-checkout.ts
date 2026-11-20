@@ -1,3 +1,5 @@
+import { githubNumberSchema } from '../model/github-number.js';
+import { commitShaSchema } from '../model/commit-sha.js';
 import { repositoryAlias, repositoryStorageKey } from '../github/repository-alias.js';
 import * as fs from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -13,7 +15,7 @@ export const checkoutCommands = ['task-start', 'task-impl', 'review', 'decide', 
 const identitySchema = z.strictObject({ repository: z.string(), issue: z.number(), assignmentId: z.string(), role: z.string(), sessionId: z.string() });
 type Identity = z.infer<typeof identitySchema>;
 const recordSchema = z.strictObject({ identity: identitySchema, path: z.string(), token: z.string(), branch: z.string().startsWith('refs/heads/').nullable(),
-  plan: z.strictObject({ sha: z.string().regex(/^[a-f0-9]{40}$/), head: z.string().regex(/^[a-f0-9]{40}$/), pr: z.number().int().positive(), done: z.boolean() }).nullable() });
+  plan: z.strictObject({ sha: commitShaSchema, head: commitShaSchema, pr: githubNumberSchema, done: z.boolean() }).nullable() });
 
 /** All process paths come from the trusted checkout and Git's own worktree list. */
 export function taskCheckout(identity: Identity, checkout = process.cwd()) {

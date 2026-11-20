@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import { ciSnapshot } from '../ci/ci.js';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
@@ -5,7 +6,7 @@ import { deliveryMergeCi, mergeCiFields } from './github-delivery-merge-ci.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 
 const freshnessBaseSchema = z.object({ repository: z.object({ defaultBranchRef: z.object({ name: z.string().min(1),
-    target: z.object({ oid: z.string().regex(/^[a-f0-9]{40}$/) }), compare: z.object({ behindBy: z.number().int().nonnegative() }) }) }) });
+    target: z.object({ oid: commitShaSchema }), compare: z.object({ behindBy: z.number().int().nonnegative() }) }) }) });
 
 /** Fresh base and CI observations share the same two-round reader as readiness. */
 export function deliveryFreshness(settings: ReadinessConfig, pr: number, head: string) {

@@ -1,3 +1,5 @@
+import { sha256DigestSchema } from '../model/sha256-digest.js';
+import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { imageAttachments } from './task-attachments.js';
 import { z } from 'zod';
@@ -9,12 +11,12 @@ const reference = z.string().url();
 const base = { schemaVersion: z.literal(1), requestId: z.string().min(1), owner: z.string().min(1), workCycle: z.number().int().positive() };
 const related = { ...base, assignmentRequestId: z.string().min(1) };
 const next = { reason: z.string().min(1), next: z.string().min(1), trigger: z.string().min(1) };
-const slice = z.object({ issue: z.number().int().positive(), phase: z.enum(['not-started', 'implementing', 'blocked', 'reported-complete']), ...next });
+const slice = z.object({ issue: githubNumberSchema, phase: z.enum(['not-started', 'implementing', 'blocked', 'reported-complete']), ...next });
 const recordSchema = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('assignment'), issue: reference, role: z.string().min(1), requirements: requirementsSchema }),
   z.object({ ...related, kind: z.literal('requirements-reconcile'), requirements: requirementsSchema }),
   z.object({ ...related, kind: z.literal('binding-receipt'), threadId: z.string().min(1), link: z.string().startsWith('t3-thread://') }),
-  z.object({ ...related, kind: z.literal('worker-progress'), revision: z.string().regex(/^[a-f0-9]{40}$/), requirementsHash: z.string().regex(/^[a-f0-9]{64}$/).optional(), ...next,
+  z.object({ ...related, kind: z.literal('worker-progress'), revision: commitShaSchema, requirementsHash: sha256DigestSchema.optional(), ...next,
     evidence: z.array(reference), slices: z.array(slice).max(5).refine(values => new Set(values.map(v => v.issue)).size === values.length, 'Duplicate progress slice') }),
 ]);
 const imageFields = { body_html: z.string().nullable().optional(), created_at: z.string().optional(), user: z.object({ login: z.string() }).optional() };

@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import { writeIssue } from './github-body-write.js';
 import { readBodyState, type BodyState } from './github-body.js';
@@ -13,7 +14,7 @@ import { confirmPrCheck, prCheck, prStatus, readbackFacts } from '../pr/pr-statu
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const receiptActionSchema = z.object({ action: z.string() });
-const livePullHeadSchema = z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) });
+const livePullHeadSchema = z.object({ head: z.object({ sha: commitShaSchema }) });
 
 /** Only fixed diagnostic facts escape; process messages can contain request bodies or credentials. */
 export function publicationError(error: unknown): Error {

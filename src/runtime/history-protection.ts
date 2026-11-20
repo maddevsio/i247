@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import type { BodyState } from '../publication/github-body.js';
 import { decisionsFor, roleDecision } from '../publication/decisions.js';
@@ -6,7 +7,7 @@ import type { HistoryProtection } from '../publication/github-history.js';
 
 export type HistorySettings = Pick<ReadinessConfig, 'repository' | 'taskSections' | 'metadataBudgetBytes' | 'decisions' | 'decisionRoles' | 'root'>;
 
-const revision = z.string().regex(/^[a-f0-9]{40}$/);
+const revision = commitShaSchema;
 const pullRevisionSchema = z.object({ head: z.object({ sha: revision }), base: z.object({ sha: revision }).optional() });
 
 /** Observe native heads once and reuse the same decision selector as readiness. */

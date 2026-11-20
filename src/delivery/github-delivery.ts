@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { requireWorkflowScope, mergeGithubDelivery } from './github-delivery-refusal.js';
 import { cleanupGithubMerges } from '../publication/github-merge-result.js';
 import { githubDeliverySnapshot } from './github-delivery-snapshot.js';
@@ -45,7 +46,7 @@ function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, befo
 }
 
 function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
-  const pull = z.object({ merge_commit_sha: z.string().regex(/^[a-f0-9]{40}$/).nullable().optional(), number: z.literal(pr), base: z.object({ ref: z.string() }), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
+  const pull = z.object({ merge_commit_sha: commitShaSchema.nullable().optional(), number: z.literal(pr), base: z.object({ ref: z.string() }), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: commitShaSchema, ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
   return { ...pull, mergeCommit: pull.merge_commit_sha };
 }
 

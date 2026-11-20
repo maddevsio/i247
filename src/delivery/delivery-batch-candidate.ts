@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { resolve } from 'node:path';
 import { prepareMergeResult } from './merge-result.js';
@@ -10,7 +11,7 @@ import * as queue from './delivery-queue-candidate.js';
 import type { QueueCandidate } from './delivery-queue-selection.js';
 
 type BatchMember = QueueCandidate & { head: string; merge: string; baseRef: string };
-const oid = z.string().regex(/^[a-f0-9]{40}$/);
+const oid = commitShaSchema;
 
 export type BatchCandidate = { base: string; ref: string; merge: string; members: BatchMember[] };
 

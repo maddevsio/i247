@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import { readBodyState, type BodyState } from '../publication/github-body.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
@@ -7,7 +8,7 @@ import type { DeliveryPull, DeliveryVerification } from './delivery-forge.js';
 
 const issueBodySchema = z.object({ body: z.string() });
 
-const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const sha = commitShaSchema;
 const issueBody = (settings: ReadinessConfig) => issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`)).body;
 
 /** The saved observed base survives uncertain merge execution and later base movement. */
