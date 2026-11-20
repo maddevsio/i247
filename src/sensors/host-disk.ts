@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { z } from 'zod';
 
-const bytes = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable();
+const bytes = z.int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable();
 export const hostDiskSchema = z.object({
   path: z.string(), observedAt: z.iso.datetime(),
   availableBytes: bytes, totalBytes: bytes, availablePercent: z.number().min(0).max(100).nullable(),

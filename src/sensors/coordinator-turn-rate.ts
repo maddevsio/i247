@@ -1,7 +1,7 @@
 import { readT3Thread } from '../runtime/t3-thread.js';
 import { z } from 'zod';
 
-const activitySchema = z.object({ thread: z.object({ threadId: z.string(), runCount: z.number().int().nonnegative(), createdAt: z.iso.datetime().optional() }),
+const activitySchema = z.object({ thread: z.object({ threadId: z.string(), runCount: z.int().nonnegative(), createdAt: z.iso.datetime().optional() }),
   messages: z.array(z.object({ role: z.string() })) });
 
 /** Lifetime run average; the CLI does not expose a timestamped recent-run window. */

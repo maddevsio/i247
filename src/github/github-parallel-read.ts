@@ -5,7 +5,7 @@ import { withGithubRequest } from './github-limits.js';
 import { countGithubCall } from './github-accounting.js';
 import { githubRequest } from './github-request.js';
 
-const reply = z.object({ status: z.number().int().nonnegative(), stdout: z.string(), stderr: z.string() });
+const reply = z.object({ status: z.int().nonnegative(), stdout: z.string(), stderr: z.string() });
 const repliesSchema = z.array(reply);
 type Reply = z.infer<typeof reply>;
 const args = (path: string) => ['api', '--hostname', 'github.com', path, '--include'];

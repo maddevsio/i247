@@ -9,7 +9,7 @@ import type { ReadinessConfig } from '../pr/pr-observation.js';
 
 export class BoardCiObservationError extends Error {}
 
-const workflowRun = z.object({ url: z.string(), event: z.string(), runAttempt: z.number().int().positive(), createdAt: z.string(), updatedAt: z.string(), displayTitle: z.string().optional(), file: z.object({ path: z.string() }), workflow: z.object({ name: z.string() }) });
+const workflowRun = z.object({ url: z.string(), event: z.string(), runAttempt: z.int().positive(), createdAt: z.string(), updatedAt: z.string(), displayTitle: z.string().optional(), file: z.object({ path: z.string() }), workflow: z.object({ name: z.string() }) });
 const check = z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullable(), startedAt: z.string().nullable(), completedAt: z.string().nullable(), detailsUrl: z.string().nullable(), url: z.string() });
 const suite = z.object({ head: z.string().optional(), app: z.object({ slug: z.string() }).nullable(), status: z.string(), conclusion: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(), workflowRun: workflowRun.nullable(), checkRuns: boardConnection(check) });
 const commit = z.object({ oid: z.string(), checkSuites: boardConnection(suite) });

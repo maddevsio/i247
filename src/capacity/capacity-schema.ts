@@ -5,9 +5,9 @@ const status = z.enum(['available', 'unknown', 'unavailable']);
 const source = z.enum(['codex.app_server.account_rate_limits_read', 'claude.oauth_usage', 'opencode.zen_go_usage', 'kimi.code_usages', 'kimi.code_usages_api_key', 'kimi.api_key_env', 'kimi.credential_store']);
 const reason = z.enum(['timeout', 'output_limit', 'cli_not_found', 'not_logged_in', 'credentials_unavailable', 'token_expired', 'provider_unauthorized', 'provider_forbidden', 'provider_rate_limited', 'rate_limit_backoff', 'api_key_auth_no_subscription_quota', 'exec_failed', 'protocol_error', 'rpc_error', 'schema_mismatch', 'no_supported_on_demand_interface', 'ambiguous_account', 'provider_error', 'edge_blocked', 'credential_changed', 'network_error', 'invalid_response']);
 const window = z.object({
-  window_minutes: z.number().int().positive().max(5259600).nullable(),
-  used_percent: z.number().int().min(0).max(1000).nullable(),
-  remaining_percent: z.number().int().min(0).max(100).nullable(),
+  window_minutes: z.int().positive().max(5259600).nullable(),
+  used_percent: z.int().min(0).max(1000).nullable(),
+  remaining_percent: z.int().min(0).max(100).nullable(),
   resets_at: timestamp.nullable(),
   state: z.enum(['open', 'exhausted', 'expired_window']),
 });
@@ -18,8 +18,8 @@ const quota = z.object({
   observed_at: timestamp.nullable(),
   ordinary_usage_allowed: z.boolean().nullable(),
   freshness: z.enum(['live', 'cache_fresh', 'last_known']).nullable().optional(),
-  resets: z.object({ available_count: z.number().int().nonnegative().nullable(), expires_at: z.array(timestamp).max(128) }).nullable().optional(),
-  pools: z.array(z.object({ windows: z.array(window).max(8), credits: z.object({ has_credits: z.boolean().nullable(), unlimited: z.boolean().nullable(), balance: z.number().finite().nonnegative().nullable().optional() }).nullable().optional() })).max(32),
+  resets: z.object({ available_count: z.int().nonnegative().nullable(), expires_at: z.array(timestamp).max(128) }).nullable().optional(),
+  pools: z.array(z.object({ windows: z.array(window).max(8), credits: z.object({ has_credits: z.boolean().nullable(), unlimited: z.boolean().nullable(), balance: z.number().nonnegative().nullable().optional() }).nullable().optional() })).max(32),
 });
 
 /** Strip identities, account/catalog metadata, labels and arbitrary source/error strings. */

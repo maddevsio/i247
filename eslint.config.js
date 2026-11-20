@@ -19,9 +19,13 @@ const zodRules = Object.fromEntries([
   'no-conflicting-checks',
   'no-duplicate-schema-methods',
   'no-empty-custom-schema',
+  'no-number-schema-with-finite',
+  'no-number-schema-with-int',
+  'no-number-schema-with-safe',
   'no-reshape-on-refined-object',
   'no-throw-in-refine',
   'no-transform-in-record-key',
+  'prefer-top-level-string-formats',
 ].map(rule => [`zod/${rule}`, 'error']));
 
 export default tseslint.config(

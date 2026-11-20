@@ -4,7 +4,7 @@ import { ciApi } from './ci-api.js';
 import { ciRunsSchema, ciResult, sha, type CiEvidence, type CiInput, type CiRun } from './ci-evidence.js';
 
 const freshnessPullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string() }), mergeable: z.boolean().nullable() });
-const ancestryComparisonSchema = z.object({ behind_by: z.number().int().nonnegative() });
+const ancestryComparisonSchema = z.object({ behind_by: z.int().nonnegative() });
 
 /** Observe live ancestry on the GitHub boundary, never the worker's cached main. */
 export function headFreshness(root: string, input: CiInput, evidence: CiEvidence) {

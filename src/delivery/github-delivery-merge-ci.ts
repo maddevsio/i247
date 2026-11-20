@@ -18,7 +18,7 @@ const retainedRefsSchema = z.array(z.object({ ref: z.string(), object: z.object(
 const mergeParentsSchema = z.object({ sha, parents: z.array(z.object({ sha })) });
 
 const identityStep = z.object({ name: z.string(), steps: connection(z.object({ name: z.string() })).optional() }).passthrough();
-const suite = z.object({ checkRuns: connection(identityStep), app: z.object({ slug: z.string() }).nullable(), workflowRun: z.object({ displayTitle: z.string().transform(ciIdentityTitle), event: z.string(), runAttempt: z.number().int().positive(), url: z.string(), file: z.object({ path: z.string() }) }).passthrough().nullable() }).passthrough();
+const suite = z.object({ checkRuns: connection(identityStep), app: z.object({ slug: z.string() }).nullable(), workflowRun: z.object({ displayTitle: z.string().transform(ciIdentityTitle), event: z.string(), runAttempt: z.int().positive(), url: z.string(), file: z.object({ path: z.string() }) }).passthrough().nullable() }).passthrough();
 const commit = z.object({ oid: sha, checkSuites: connection(suite) });
 const repository = z.object({ repository: z.object({ defaultBranchRef: z.object({ name: z.string(), target: commit }),
   pullRequest: z.object({ state: z.string(), mergeable: z.string(), headRefOid: sha, baseRefName: z.string(), commits: connection(z.object({ commit })) }),

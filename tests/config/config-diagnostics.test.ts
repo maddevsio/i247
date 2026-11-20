@@ -7,7 +7,7 @@ import { schemaConfigError } from '../../src/config/config-diagnostics.js';
 const exampleSchema = z.strictObject({
     defaulted: z.string().default('value'), literal: z.literal(1), choice: z.enum(['yes', 'no']),
     union: z.union([z.string(), z.object({ value: z.number() })]), flag: z.boolean(), count: z.number().min(3),
-    integer: z.number().int(), array: z.array(z.string()), object: z.object({ value: z.string() }),
+    integer: z.int(), array: z.array(z.string()), object: z.object({ value: z.string() }),
 });
 const variantSchema = z.object({
     records: z.record(z.string(), z.string()),

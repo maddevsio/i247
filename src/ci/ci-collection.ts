@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ciApi } from './ci-api.js';
 
-const pageSchema = z.object({ total_count: z.number().int().nonnegative() }).catchall(z.unknown());
+const pageSchema = z.object({ total_count: z.int().nonnegative() }).catchall(z.unknown());
 
 /** Bound REST reads to ten pages; callers may stop once a page proves their answer. */
 export function ciCollection<T extends { id: number }>(endpoint: string, key: string, schema: z.ZodType<T[]>, proven: (items: T[]) => boolean = () => false) {

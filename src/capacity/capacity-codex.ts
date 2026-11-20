@@ -4,10 +4,10 @@ import { quotaHistory } from './capacity-history.js';
 import { failedQuota, observedQuota, QuotaFailure, quotaReason, quotaWindow, type ProductQuota } from './capacity-quota.js';
 import { defaultPolicy } from '../config/policy.js';
 
-const windowSchema = z.object({ usedPercent: z.number().int().min(0).max(1000), windowDurationMins: z.number().int().positive().max(5259600).nullish(), resetsAt: z.number().int().positive().max(253402300799).nullish() });
-const balanceSchema = z.union([z.number(), z.string().max(64).regex(/^\d+(?:\.\d+)?$/).transform(Number)]).pipe(z.number().finite().nonnegative());
-const resetsSchema = z.object({ availableCount: z.number().int().nonnegative().nullish(),
-  credits: z.array(z.object({ status: z.string(), expiresAt: z.number().int().positive().max(253402300799).nullish() })).max(128).nullish() });
+const windowSchema = z.object({ usedPercent: z.int().min(0).max(1000), windowDurationMins: z.int().positive().max(5259600).nullish(), resetsAt: z.int().positive().max(253402300799).nullish() });
+const balanceSchema = z.union([z.number(), z.string().max(64).regex(/^\d+(?:\.\d+)?$/).transform(Number)]).pipe(z.number().nonnegative());
+const resetsSchema = z.object({ availableCount: z.int().nonnegative().nullish(),
+  credits: z.array(z.object({ status: z.string(), expiresAt: z.int().positive().max(253402300799).nullish() })).max(128).nullish() });
 const poolSchema = z.object({
   primary: windowSchema.nullish(), secondary: windowSchema.nullish(),
   credits: z.object({ hasCredits: z.boolean().nullish(), unlimited: z.boolean().nullish(), balance: balanceSchema.nullish() }).nullish(),

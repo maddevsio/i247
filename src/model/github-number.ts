@@ -1,3 +1,3 @@
 import { z } from 'zod';
 
-export const githubNumberSchema = z.number().int().positive();
+export const githubNumberSchema = z.int().positive();

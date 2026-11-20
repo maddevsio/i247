@@ -31,8 +31,8 @@ const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(
 
 const repositoryDefaultSchema = z.object({ default_branch: z.string().min(1) });
 const baseBranchSchema = z.object({ commit: z.object({ sha }) });
-const headComparisonSchema = z.object({ behind_by: z.number().int().nonnegative() });
-const checkRunsSchema = z.object({ total_count: z.number().int().nonnegative(), check_runs: z.array(checkSchema) });
+const headComparisonSchema = z.object({ behind_by: z.int().nonnegative() });
+const checkRunsSchema = z.object({ total_count: z.int().nonnegative(), check_runs: z.array(checkSchema) });
 const observedIssueSchema = z.object({ body: z.string().nullable(), html_url: url });
 const currentUserSchema = z.object({ login: z.string() });
 

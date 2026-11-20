@@ -4,7 +4,7 @@ import { triageAction } from '../publication/github-body.js';
 import { z } from 'zod';
 
 const text = z.string().trim().min(1).max(4096);
-export const positive = z.number().int().positive().safe();
+export const positive = z.int().positive();
 const base = { projectId: text, issue: positive };
 export const verbInput = z.discriminatedUnion('command', [
   z.strictObject({ ...base, command: z.literal('task-assign'), purpose: text.optional(), targetRole: text, targetSession: text }),

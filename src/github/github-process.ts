@@ -10,7 +10,7 @@ import { githubNativeExec as execFileSync, githubNativeSpawn as spawnSync, githu
 import { z } from 'zod';
 
 const quotaEnvelope = z.object({ resources: z.record(z.string(), z.unknown()) });
-const quotaWindow = z.object({ remaining: z.number().int().nonnegative(), limit: z.number().int().positive(), reset: z.number().int().nonnegative() });
+const quotaWindow = z.object({ remaining: z.int().nonnegative(), limit: z.int().positive(), reset: z.int().nonnegative() });
 
 /** This endpoint does not consume the core quota; failures remain unknown. */
 export function githubQuota(resource = 'core') {

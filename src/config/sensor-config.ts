@@ -3,10 +3,10 @@ import type { FactoryConfig } from './config.js';
 import { configProblem } from './config-diagnostics.js';
 
 const role = z.string().regex(/^[a-z][a-z0-9_-]*$/);
-const observationTimeout = z.number().int().positive().max(1200000);
+const observationTimeout = z.int().positive().max(1200000);
 const route = { enabled: z.boolean().default(true), recipients: z.array(role).min(1).max(128) };
 const teamAdvice = z.strictObject({
-  desiredProductive: z.number().int().nonnegative().safe().meta({ operational: true }),
+  desiredProductive: z.int().nonnegative().meta({ operational: true }),
   workerRoles: z.array(role).min(1).max(128),
   routes: z.array(z.discriminatedUnion('condition', [
     z.strictObject({ ...route, condition: z.literal('confirmed-opportunity'), advice: z.literal('action-or-reason') }),
@@ -24,20 +24,20 @@ export const sensorConfigSchema = z.strictObject({
   briefing: z.strictObject({
     timeoutMs: observationTimeout.meta({ operational: true }).describe('Independent observation deadline for briefing.'),
   }).optional().describe('Select this sensor explicitly for briefing.'),
-  waitingMinutes: z.number().finite().nonnegative().default(20).meta({ operational: true }).describe('Flow waiting age in minutes; missing timestamps remain unknown.'),
-  windowDays: z.number().finite().positive().optional().meta({ operational: true }).describe('Delivery-waste observation window in days (default 1).'),
-  topN: z.number().int().positive().optional().meta({ operational: true }).describe('Maximum ranked files from the conflicts sensor. If omitted, all ranked files are shown.'),
-  historyDays: z.number().int().positive().optional().meta({ operational: true }).describe('Conflicts sensor history window in whole days (default 1).'),
+  waitingMinutes: z.number().nonnegative().default(20).meta({ operational: true }).describe('Flow waiting age in minutes; missing timestamps remain unknown.'),
+  windowDays: z.number().positive().optional().meta({ operational: true }).describe('Delivery-waste observation window in days (default 1).'),
+  topN: z.int().positive().optional().meta({ operational: true }).describe('Maximum ranked files from the conflicts sensor. If omitted, all ranked files are shown.'),
+  historyDays: z.int().positive().optional().meta({ operational: true }).describe('Conflicts sensor history window in whole days (default 1).'),
   command: z.array(z.string().min(1)).min(1).optional().describe('Command argv producing a JSON object; executed without a shell in the project root.'),
   teamAdvice: teamAdvice.optional().describe('Board augmentation over supplied observations; desired productive workers is distinct from tasks.maxActive. Routes grant no execution authority.'),
   threadObservation: z.strictObject({
     workerRoles: z.array(z.string().regex(/^[a-z][a-z0-9_-]*$/)).default([]).describe('Opt-in delegated subjects; actual task/parent receipts determine their current owner route.'),
-    freshnessMs: z.number().finite().nonnegative().optional().describe('Maximum observation age; absent means point observation only.'),
+    freshnessMs: z.number().nonnegative().optional().describe('Maximum observation age; absent means point observation only.'),
     contextSourcePath: z.string().trim().min(1).optional().describe('Caller-configured read-only provider telemetry source; no installation path default or inferred capability.'),
   }).optional().describe('Thread-observation settings; no effect on other sensors.'),
   thresholds: z.array(z.strictObject({
     path: z.string().min(1).describe('Dot-separated numeric data field. Host-load: load5 = five-minute runnable/waiting load (not percent), cpus = logical CPU count, cpuPercent = busy OS CPU counter delta percent (0–100) over cpuIntervalMs milliseconds; disk.availableBytes/disk.totalBytes = bytes, disk.availablePercent = percent available to the process at disk.observedAt for disk.path; null values never cross.'),
-    above: z.number().finite().describe('Signal when the observed value exceeds this threshold.'),
+    above: z.number().describe('Signal when the observed value exceeds this threshold.'),
   })).default([]).meta({ operational: true }).describe('Act-now thresholds.'),
 }).describe('Built-in overrides or a command sensor.');
 

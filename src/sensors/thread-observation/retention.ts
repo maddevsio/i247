@@ -10,8 +10,8 @@ import { VerbRefusal } from '../../model/verb-refusal.js';
 import type { sense } from '../sense.js';
 
 const factsSchema = z.json();
-const record = z.strictObject({ version: z.literal(1), installation: z.string().uuid(), project: z.string(),
-  expiresAt: z.number().finite(), subjects: z.record(z.string(), z.object({ at: z.number().finite(), facts: factsSchema })) });
+const record = z.strictObject({ version: z.literal(1), installation: z.uuid(), project: z.string(),
+  expiresAt: z.number(), subjects: z.record(z.string(), z.object({ at: z.number(), facts: factsSchema })) });
 
 export function threadObservationAreas(): OwnedArea[] {
   return [{ name: 'thread-observation', validate: input => record.safeParse(input).success,

@@ -13,7 +13,7 @@ type Session = {
 };
 type Send = (value: unknown) => unknown;
 type Finish = (error: QuotaFailure | null, value?: unknown) => void;
-const messageSchema = z.object({ id: z.union([z.number().int(), z.string().max(128)]).optional(),
+const messageSchema = z.object({ id: z.union([z.int(), z.string().max(128)]).optional(),
   method: z.string().optional(), error: z.unknown().optional(), result: z.unknown().optional() });
 
 const initializationResultSchema = z.object({});

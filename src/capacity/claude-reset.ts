@@ -8,10 +8,10 @@ import { quotaToken, readQuotaJson, readQuotaUsage } from './capacity-io.js';
 import { postClaudeReset } from './claude-reset-io.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-const credentialSchema = z.object({ claudeAiOauth: z.object({ accessToken: quotaToken, expiresAt: z.number().finite() }) });
+const credentialSchema = z.object({ claudeAiOauth: z.object({ accessToken: quotaToken, expiresAt: z.number() }) });
 const organisationSchema = z.object({ oauthAccount: z.object({ organizationUuid: z.uuid() }) });
 const responseSchema = z.strictObject({ result: z.enum(['reset', 'already_used', 'not_limited', 'cooldown', 'ineligible', 'unavailable']),
-  reason: z.enum(['config_off', 'tier', 'seat', 'mobile', 'surface', 'cli_version', 'no_grant', 'tenure', 'other_experiment', 'unavailable', 'unknown', 'paused', 'expired', 'unknown_grant', 'not_next_grant', 'grant_id_required', 'not_limited', 'already_used', 'cooldown', 'stamp_indeterminate', 'reset_unconfirmed']).nullable().optional(), resets_left: z.number().int().nonnegative().nullable().optional(),
+  reason: z.enum(['config_off', 'tier', 'seat', 'mobile', 'surface', 'cli_version', 'no_grant', 'tenure', 'other_experiment', 'unavailable', 'unknown', 'paused', 'expired', 'unknown_grant', 'not_next_grant', 'grant_id_required', 'not_limited', 'already_used', 'cooldown', 'stamp_indeterminate', 'reset_unconfirmed']).nullable().optional(), resets_left: z.int().nonnegative().nullable().optional(),
   cleared: z.array(z.enum(['five_hour', 'seven_day', 'seven_day_overage_included', 'seven_day_opus', 'seven_day_sonnet', 'seven_day_cowork', 'seven_day_omelette', 'seven_day_oauth_apps'])).max(8).optional(),
   weekly_resets_at: z.iso.datetime({ offset: true }).nullable().optional(), cooldown_until: z.iso.datetime({ offset: true }).nullable().optional() });
 

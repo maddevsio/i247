@@ -7,8 +7,8 @@ import { requirementsText } from '../cli/markdown-source.js';
 import { readBodyState, requirementsSchema, type BodyState } from '../publication/github-body.js';
 import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
 
-const reference = z.string().url();
-const base = { schemaVersion: z.literal(1), requestId: z.string().min(1), owner: z.string().min(1), workCycle: z.number().int().positive() };
+const reference = z.url();
+const base = { schemaVersion: z.literal(1), requestId: z.string().min(1), owner: z.string().min(1), workCycle: z.int().positive() };
 const related = { ...base, assignmentRequestId: z.string().min(1) };
 const next = { reason: z.string().min(1), next: z.string().min(1), trigger: z.string().min(1) };
 const slice = z.object({ issue: githubNumberSchema, phase: z.enum(['not-started', 'implementing', 'blocked', 'reported-complete']), ...next });

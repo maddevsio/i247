@@ -8,7 +8,7 @@ import type { FactoryConfig } from '../config/config.js';
 const successfulRunsSchema = z.object({ workflow_runs: z.array(runSchema) });
 const runJobsSchema = z.object({ jobs: z.array(z.object({ steps: z.array(z.object({ name: z.string() })).default([]) })) });
 
-const filesSchema = z.object({ final: z.literal(true), files: z.array(z.object({ file: z.string(), duration_ms: z.number().finite().nonnegative() })) });
+const filesSchema = z.object({ final: z.literal(true), files: z.array(z.object({ file: z.string(), duration_ms: z.number().nonnegative() })) });
 const unknown = { run: null, steps: null, slowestTests: null, maxStepMs: null, maxTestMs: null };
 
 /** Latest green full candidate and main runs; short passes cannot supply a test profile. */

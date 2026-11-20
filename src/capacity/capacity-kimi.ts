@@ -7,14 +7,14 @@ import * as usageIO from './capacity-io.js';
 import { failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './capacity-quota.js';
 
 const object = z.record(z.string(), z.unknown());
-const seconds = z.number().int().min(1).max(5259600 * 60);
+const seconds = z.int().min(1).max(5259600 * 60);
 const units = new Map(Object.entries({ second: 1, minute: 60, hour: 3600, day: 86400 }));
 const knownMinutes: Record<string, number> = { limit_5h: 300, limit_7d: 10080 };
 const credentialSchema = z.object({ access_token: usageIO.quotaToken, expires_at: z.number().max(253402300799).nullish() });
 const usageSchema = z.object({ usages: z.record(z.string().regex(/^limit_[a-z0-9_]{1,16}$/), z.object({ used_ratio: z.number().min(0).max(10), reset_time: usageIO.quotaReset })).nullish(), usage: z.unknown().optional(), limits: z.array(object).max(16).nullish() });
 
-const budgetLimitSchema = z.number().int().min(1).max(2 ** 53);
-const budgetUnitsSchema = z.number().int().min(0).max(2 ** 53);
+const budgetLimitSchema = z.int().min(1).max(2 ** 53);
+const budgetUnitsSchema = z.int().min(0).max(2 ** 53);
 
 type Window = ProductQuota['quota']['pools'][number]['windows'][number];
 type Shape = { key: string; minutes: number | null };

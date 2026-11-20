@@ -4,7 +4,7 @@ import { labelSchema as label } from './label.js';
 
 // Node timers clamp larger delays to 1 ms; reject them instead.
 const maximumTimerMilliseconds = 2147483647;
-const milliseconds = z.number().int().positive().max(maximumTimerMilliseconds);
+const milliseconds = z.int().positive().max(maximumTimerMilliseconds);
 /** Operating defaults; platform boundaries are enforced separately. */
 export const policySchema = z.strictObject({
   ciWaitInitialMs: milliseconds.describe("Initial read-only CI polling delay in milliseconds."),
@@ -16,8 +16,8 @@ export const policySchema = z.strictObject({
   taskReadyLabel: label.describe("Ready task label."),
   taskWaitingLabel: label.describe("Dependency-waiting task label."),
   taskBacklogLabel: label.describe("Backlog task label."),
-  decisionNotesCharacters: z.number().int().positive().safe().describe("Maximum independent decision note characters."),
-  taskInputBytes: z.number().int().positive().safe().describe("Maximum task input UTF-8 bytes."),
+  decisionNotesCharacters: z.int().positive().describe("Maximum independent decision note characters."),
+  taskInputBytes: z.int().positive().describe("Maximum task input UTF-8 bytes."),
 });
 export const defaultPolicy = {
   ciWaitInitialMs: 15000, ciWaitMaxMs: 60000, ciWaitTimeoutMs: 1800000,

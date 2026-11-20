@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 
 export const sha = commitShaSchema;
-const id = z.number().int().positive();
+const id = z.int().positive();
 const timestamp = z.iso.datetime();
 const state = { status: z.string(), conclusion: z.string().nullable() };
 export const runSchema = z.object({

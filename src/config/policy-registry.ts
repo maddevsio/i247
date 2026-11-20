@@ -4,7 +4,7 @@ import { rankedPriorities } from './task-priority.js';
 import { deliveryExecution, deliveryStrategySchema } from './delivery-config.js';
 import type { Unit } from './policy-unit.js';
 
-const count = z.number().int().min(2);
+const count = z.int().min(2);
 const both = (verbs?: string[]): Unit['deliver'] => [{ point: 'briefing' }, { point: 'turn', verbs }];
 /** Definitions are plain objects; owning config fields remain the only value source. */
 export const policyRegistry: Unit[] = [
@@ -20,7 +20,7 @@ export const policyRegistry: Unit[] = [
   { id: 'delivery-batching', version: 1, kind: 'rule', applies: { audience: 'coordination' }, deliver: both(['deliver-queue', 'board', 'task-assign']),
     params: {
       strategy: { schema: deliveryStrategySchema, fromConfig: project => deliveryExecution(project.delivery).strategy },
-      max: { schema: z.number().int().positive(), fromConfig: project => deliveryExecution(project.delivery).batchMax },
+      max: { schema: z.int().positive(), fromConfig: project => deliveryExecution(project.delivery).batchMax },
     },
     render: p => `delivery-batching: deliver decided PRs promptly through deliver-queue, ${p.strategy === 'serial' ? 'one decided PR per candidate CI (serial)' : `up to ${p.max} per candidate CI (batch)`}; do not wait for unrelated tasks.` },
   { id: 'host-load-launch', version: 1, kind: 'sensor', applies: { audience: 'coordination' }, deliver: both(['task-assign', 'board']),

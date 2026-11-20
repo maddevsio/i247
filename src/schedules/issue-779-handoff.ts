@@ -17,10 +17,10 @@ const captureSchema = z.strictObject({
   installation: coreStateSchema.shape.installation.extend({ config: z.string().min(1) }),
   actor: z.strictObject({ role: z.string().min(1), sessionId: z.string().min(1) }),
   provenance: z.string().trim().min(1), capturedAt: z.iso.datetime(),
-  pid: z.number().int().positive(), instance: z.string().min(1),
+  pid: z.int().positive(), instance: z.string().min(1),
   guards: coreStateSchema.shape.guards,
 });
-const exitSchema = z.strictObject({ pid: z.number().int().positive(), instance: z.string().min(1),
+const exitSchema = z.strictObject({ pid: z.int().positive(), instance: z.string().min(1),
   code: z.literal(0), signal: z.null(), observedAt: z.iso.datetime(), provenance: z.string().trim().min(1) });
 type Capture = z.infer<typeof captureSchema>;
 const stoppedSchema = z.strictObject({ capture: captureSchema, exit: exitSchema, receipts: coreStateSchema.shape.schedules.unwrap() });

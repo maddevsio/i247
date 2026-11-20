@@ -176,4 +176,4 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, state: result, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\nstate: ${result.from} -> ${result.to}: ${result.reason}\n${body}\nnext: ${next}\n`);
 }
 
-const issueSelectorSchema = z.coerce.number().int().positive().safe();
+const issueSelectorSchema = z.coerce.number().int().positive();

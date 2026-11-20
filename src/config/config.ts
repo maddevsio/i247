@@ -42,9 +42,9 @@ const outcomeRows = z.array(z.strictObject({
   .refine(rows => rows.some(row => row.requiredForDelivery), 'At least one delivery criterion required');
 
 const stalledAdviceRule = z.strictObject({
-  level: z.number().int().positive().safe().describe('Higher levels take precedence; ties use configuration order.'),
+  level: z.int().positive().describe('Higher levels take precedence; ties use configuration order.'),
   metric: z.enum(['ageHours', 'ownReturns', 'externalReturns']),
-  at: z.number().positive().finite().describe('Inclusive threshold; age is hours since assignment or latest triage.'),
+  at: z.number().positive().describe('Inclusive threshold; age is hours since assignment or latest triage.'),
   action: z.string().trim().min(1).max(180).regex(/^[^\r\n]+$/, 'Use one short action sentence.'),
 }).refine(value => value.metric === 'ageHours' || Number.isSafeInteger(value.at), 'Return thresholds must be positive safe integers.');
 
@@ -55,15 +55,15 @@ export const stalledAdviceSchema = z.strictObject({
 });
 
 export const stalledThresholds = z.strictObject({
-  ownReturns: z.number().int().positive().default(3).meta({ operational: true }),
-  externalReturns: z.number().int().positive().default(3).meta({ operational: true }),
-  afterHours: z.number().positive().finite().default(6).meta({ operational: true }),
+  ownReturns: z.int().positive().default(3).meta({ operational: true }),
+  externalReturns: z.int().positive().default(3).meta({ operational: true }),
+  afterHours: z.number().positive().default(6).meta({ operational: true }),
   advice: stalledAdviceSchema.optional().describe('Optional concise advice augmentation; disabled leaves base stalled detection intact.'),
 });
 const contractDeliverySchema = z.strictObject({ strategy: deliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: deliveryBatchSchema.optional() });
 const deliverySchema = z.strictObject({ strategy: operationalDeliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: operationalDeliveryBatchSchema.prefault({}), queue: z.strictObject({
-      stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.number().int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),
-      ciPollIntervalMs: z.number().int().positive().default(60000).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.number().int().positive().default(1800000).describe("Read-only CI wait deadline in milliseconds."),
+      stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.int().positive().default(30000).describe("Git subprocess timeout in milliseconds."),
+      ciPollIntervalMs: z.int().positive().default(60000).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.int().positive().default(1800000).describe("Read-only CI wait deadline in milliseconds."),
       commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory').describe("Author name for factory-generated commits."),
       commitAuthorEmail: z.email().default('factory@i247.invalid').describe("Author email for factory-generated commits."),
     }).prefault({}).describe("Durable queue preparation and polling settings.") }).prefault({}).describe('Merge queue freshness, batch and operational settings.');
@@ -75,10 +75,10 @@ export const configSchema = z.strictObject({
   id: identifier.describe("Identity for attribution, authorization and persistence in this installation."),
   state: z.strictObject({
     directory: text.default('.i247').describe("Managed installation directory, relative to the primary root or absolute."),
-    maxFiles: z.number().int().positive().max(100000).default(10000),
-    maxBytes: z.number().int().positive().max(1073741824).default(67108864),
-    maxAreaBytes: z.number().int().positive().max(1073741824).default(16777216),
-    maxHandovers: z.number().int().positive().max(1024).default(128),
+    maxFiles: z.int().positive().max(100000).default(10000),
+    maxBytes: z.int().positive().max(1073741824).default(67108864),
+    maxAreaBytes: z.int().positive().max(1073741824).default(16777216),
+    maxHandovers: z.int().positive().max(1024).default(128),
   }).prefault({}),
 
     root: text.describe('Project checkout root, relative to the configuration file.'),
@@ -88,21 +88,21 @@ export const configSchema = z.strictObject({
     ]).optional().describe("Selected operational value store."),
     handover: z.strictObject({ driver: z.literal('github'), issue: githubNumberSchema.describe("Dedicated handover issue number in the project repository.") }).optional().describe("Visible role handover store; provision one issue per project."),
     ci: z.strictObject({
-      runners: z.number().int().positive().default(1).meta({ operational: true, description: 'Available CI runner count.' }),
+      runners: z.int().positive().default(1).meta({ operational: true, description: 'Available CI runner count.' }),
       precedence: z.enum(['always', 'cancel-when-saturated', 'never']).default('always').meta({ operational: true, description: 'When priority CI may displace queued ordinary runs.' }),
-      staleQueuedMinutes: z.number().int().positive().default(60).describe('Ignore queued runs without jobs older than this many minutes when counting CI occupancy.'),
+      staleQueuedMinutes: z.int().positive().default(60).describe('Ignore queued runs without jobs older than this many minutes when counting CI occupancy.'),
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
     scheduling: schedulingSchema.optional(),
     notifications: notificationsSchema.optional(),
     sensors: dictionary(sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     workflow: workflowSchema.optional(),
-    tasks: z.strictObject({ driver: z.enum(['native', 'labels']).default('native').describe('Task metadata implementation.'), types: z.array(text).min(1).default(['Task', 'Feature', 'Bug', 'Epic']).describe('Issue type names for the labels driver.'), maxActive: z.number().int().positive().safe().optional().meta({ operational: true }), stall: stalledThresholds.prefault({}) }).prefault({}).describe('Task driver, labels type names, active implementer ceiling and stall thresholds.'),
+    tasks: z.strictObject({ driver: z.enum(['native', 'labels']).default('native').describe('Task metadata implementation.'), types: z.array(text).min(1).default(['Task', 'Feature', 'Bug', 'Epic']).describe('Issue type names for the labels driver.'), maxActive: z.int().positive().optional().meta({ operational: true }), stall: stalledThresholds.prefault({}) }).prefault({}).describe('Task driver, labels type names, active implementer ceiling and stall thresholds.'),
     policies: policiesSchema.optional(),
     decisions: text.default('docs/adr').describe("Independent decision policies or architecture decision directory."),
     policy: policySchema.partial().prefault({}).meta({ default: defaultPolicy }).describe("Operating policy overrides; omitted values inherit defaults."),
 
-    priorities: z.array(z.union([identifier, z.strictObject({ name: identifier.describe("Display name."), option: text.optional().describe("Native GitHub priority option."), rank: z.number().finite().optional().describe("Priority rank; higher ranks go first."),
+    priorities: z.array(z.union([identifier, z.strictObject({ name: identifier.describe("Display name."), option: text.optional().describe("Native GitHub priority option."), rank: z.number().optional().describe("Priority rank; higher ranks go first."),
       urgentMessages: z.boolean().optional().describe("Allow steer for messages assigning, unblocking or reporting on tasks of this priority."),
       blocksOtherDeliveries: z.boolean().optional().describe("Block ordinary delivery while this priority remains open."), ciPrecedence: z.boolean().optional().describe("Allow this priority to displace ordinary queued CI."), useCapacityReserve: z.boolean().optional().describe("Permit assignment below advisory GitHub reserves."),
     })])).min(1).refine(values => unique(values.map(value => typeof value === 'string' ? value : value.name)), 'Priorities must be unique')
@@ -120,17 +120,17 @@ export const configSchema = z.strictObject({
     context: dictionary(text).describe("Context documents, keyed by purpose."),
     verification: dictionary(z.strictObject({
       target: identifier.describe("Allowed repository Make target."),
-      timeoutMs: z.number().int().min(1).max(1200000).describe("Verification timeout in milliseconds."),
+      timeoutMs: z.int().min(1).max(1200000).describe("Verification timeout in milliseconds."),
     })).optional().describe("Allowed verification commands, keyed by check name."),
-    capacity: z.strictObject({ github: z.strictObject({ reserve: z.number().int().nonnegative().default(1500).meta({ operational: true }).describe("REST core reserve for ordinary assignment."), graphqlReserve: z.number().int().nonnegative().default(1500).meta({ operational: true }).describe("Independent GraphQL primary-point reserve.") }).prefault({}).describe("GitHub capacity policy."), throttle: throttleSchema.optional().describe("Optional quota admission and recovery policy.") }).prefault({}).describe("GitHub reserves and optional throttle policy."),
+    capacity: z.strictObject({ github: z.strictObject({ reserve: z.int().nonnegative().default(1500).meta({ operational: true }).describe("REST core reserve for ordinary assignment."), graphqlReserve: z.int().nonnegative().default(1500).meta({ operational: true }).describe("Independent GraphQL primary-point reserve.") }).prefault({}).describe("GitHub capacity policy."), throttle: throttleSchema.optional().describe("Optional quota admission and recovery policy.") }).prefault({}).describe("GitHub reserves and optional throttle policy."),
     delivery: deliverySchema,
     githubReadiness: z.strictObject({
       taskSections: taskSectionsSchema.optional(),
       testFixture: z.boolean().default(false).describe("Isolated fixture permission boundary; never enable for live work."),
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
       metadataBudgetBytes: metadataBudgetSchema,
-      progressLimitMs: z.number().int().positive().optional().describe("Age bound for reported progress in milliseconds."),
-      prBody: z.strictObject({ summaryLimit: z.number().int().positive().max(1000), notesLimit: z.number().int().positive().max(1000) }).optional().describe("PR prose character limits (defaults: summary 600, notes 400)."),
+      progressLimitMs: z.int().positive().optional().describe("Age bound for reported progress in milliseconds."),
+      prBody: z.strictObject({ summaryLimit: z.int().positive().max(1000), notesLimit: z.int().positive().max(1000) }).optional().describe("PR prose character limits (defaults: summary 600, notes 400)."),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/).describe("GitHub login authorized to publish managed bodies."),
       issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") }).describe("Issue label synchronized from active primary ownership.") }).optional().describe("Managed issue state labels."),
       stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),

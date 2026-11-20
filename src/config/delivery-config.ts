@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const deliveryBatchMaxSchema = z.number().int().positive().safe().default(3).describe('Maximum decided PRs per candidate CI; 1 retains serial delivery.');
+const deliveryBatchMaxSchema = z.int().positive().default(3).describe('Maximum decided PRs per candidate CI; 1 retains serial delivery.');
 
 export const deliveryBatchSchema = z.strictObject({ max: deliveryBatchMaxSchema });
 export const operationalDeliveryBatchSchema = z.strictObject({ max: deliveryBatchMaxSchema.meta({ operational: true }) });

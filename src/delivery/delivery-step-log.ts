@@ -11,8 +11,8 @@ export const deliveryStepSchema = z.object({
   issue: githubNumberSchema,
   sha: z.string().min(1),
   step: z.string().min(1),
-  members: z.array(z.number().int().positive()).optional(),
-  run: z.number().int().positive().optional(),
+  members: z.array(z.int().positive()).optional(),
+  run: z.int().positive().optional(),
   reason: z.string().optional(),
 });
 

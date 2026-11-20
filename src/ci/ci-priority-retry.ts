@@ -8,7 +8,7 @@ import { github } from '../pr/pr-observation.js';
 
 const retryRunSchema = z.object({ status: z.string(), conclusion: z.string().nullable().optional() });
 
-const receipt = z.object({ run: z.number().int().positive(), phase: z.enum(['displaced', 'retry-uncertain']) });
+const receipt = z.object({ run: z.int().positive(), phase: z.enum(['displaced', 'retry-uncertain']) });
 
 /** Record the explicit retry before a queued run can be displaced. */
 export function recordDisplacedRun(config: FactoryConfig, sha: string, run: number) {

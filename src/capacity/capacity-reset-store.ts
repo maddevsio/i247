@@ -10,7 +10,7 @@ import { writeThrottleRecord } from '../throttle/throttle-store.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const attempt = z.object({ key: z.string(), window: z.string(), account: z.string(), id: z.string(),
-  state: z.enum(['pending', 'reset', 'nothingToReset', 'noCredit', 'alreadyRedeemed']), remaining: z.number().int().nonnegative(), grant: z.string().optional(), binding: z.string().optional(), recovered: z.boolean().default(false) });
+  state: z.enum(['pending', 'reset', 'nothingToReset', 'noCredit', 'alreadyRedeemed']), remaining: z.int().nonnegative(), grant: z.string().optional(), binding: z.string().optional(), recovered: z.boolean().default(false) });
 const ledger = z.object({ version: z.literal(1), attempts: z.array(attempt) });
 export type ResetLedger = z.infer<typeof ledger>;
 

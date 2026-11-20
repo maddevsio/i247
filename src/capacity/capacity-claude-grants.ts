@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const grant = z.object({ id: z.string().regex(/^[a-z0-9_-]{1,40}$/), resets_left: z.number().int().nonnegative(),
+const grant = z.object({ id: z.string().regex(/^[a-z0-9_-]{1,40}$/), resets_left: z.int().nonnegative(),
   usable_now: z.boolean(), paused: z.boolean(), clears: z.array(z.string()).max(16),
   starts_at: z.iso.datetime({ offset: true }).nullish(), ends_at: z.iso.datetime({ offset: true }).nullish() });
 const usage = z.object({ cedar_ember: z.object({ eligible: z.boolean(), grants: z.array(grant).max(128), next_grant_id: z.string().nullable().optional() }) });

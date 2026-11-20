@@ -2,10 +2,10 @@ import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { github } from '../pr/pr-observation.js';
 
-const runsSchema = z.object({ total_count: z.number().int().nonnegative(), workflow_runs: z.array(z.object({
+const runsSchema = z.object({ total_count: z.int().nonnegative(), workflow_runs: z.array(z.object({
   id: z.number(), status: z.string().optional(), created_at: z.string().optional(),
 })) });
-const jobsSchema = z.object({ total_count: z.number().int().nonnegative(), jobs: z.array(z.unknown()) });
+const jobsSchema = z.object({ total_count: z.int().nonnegative(), jobs: z.array(z.unknown()) });
 
 /** Workflow-wide occupancy includes factory-merge runs dispatched from main. */
 export function ciOccupancy(config: FactoryConfig, statuses = ['queued', 'in_progress', 'waiting', 'requested', 'pending']) {

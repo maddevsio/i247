@@ -13,6 +13,6 @@ export const nativeIssueSchema = nativeReference.extend({
 });
 export type NativeIssue = z.infer<typeof nativeIssueSchema>;
 export type NativeReference = z.infer<typeof nativeReference>;
-export const nativeCost = z.object({ cost: z.number().int().nonnegative(), remaining: z.number().int().nonnegative(), resetAt: z.iso.datetime() });
+export const nativeCost = z.object({ cost: z.int().nonnegative(), remaining: z.int().nonnegative(), resetAt: z.iso.datetime() });
 
 export const nativeValueSelection = '__typename ... on IssueFieldSingleSelectValue { optionId value field { ... on IssueFieldSingleSelect { id name } } }';

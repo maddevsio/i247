@@ -26,23 +26,23 @@ export const sliceSchema = z.looseObject({ issue: githubNumberSchema, phase: z.e
 const resultSchema = z.looseObject({ id: text, verdict: z.enum(['passed', 'failed', 'pending', 'blocked', 'unknown']), summary: text,
   evidence: z.array(reference).max(20) }).refine(result => result.verdict !== 'passed' || result.evidence.length > 0, 'Passed result requires evidence');
 export const progressSchema = z.strictObject({ notes: z.string().optional(), acEvidence: acEvidence.optional(), sha, reason: text, next: text, trigger: text, evidence: z.array(reference).max(20),
-  requirementsHash: sha256DigestSchema.optional(), role: text.optional(), sessionId: text.optional(), assignmentId: text.optional(), operationId: text.optional(), workCycle: z.number().int().positive().optional(), outcomes: z.array(resultSchema).max(30).optional(),
+  requirementsHash: sha256DigestSchema.optional(), role: text.optional(), sessionId: text.optional(), assignmentId: text.optional(), operationId: text.optional(), workCycle: z.int().positive().optional(), outcomes: z.array(resultSchema).max(30).optional(),
   slices: z.array(sliceSchema).max(5).refine(values => new Set(values.map(v => v.issue)).size === values.length, 'Duplicate progress slice'), at: z.iso.datetime() });
-const assignmentSchema = z.looseObject({ id: text, owner: text, role: text, sessionId: text, workCycle: z.number().int().positive(),
+const assignmentSchema = z.looseObject({ id: text, owner: text, role: text, sessionId: text, workCycle: z.int().positive(),
   scope: z.array(text).min(1).max(30), reference, at: z.iso.datetime(), active: z.boolean() });
 export const checkpointFactsSchema = z.strictObject({ input: text, output: text, resources: z.array(text).max(30),
   checkpointDue: z.iso.datetime().nullable(), wait: text.nullable(), next: text.nullable() });
-const executionSchema = checkpointFactsSchema.loose().extend({ input: text.nullable(), output: text.nullable(), resources: z.array(text).max(30).nullable(), assignmentId: text, workCycle: z.number().int().positive(),
+const executionSchema = checkpointFactsSchema.loose().extend({ input: text.nullable(), output: text.nullable(), resources: z.array(text).max(30).nullable(), assignmentId: text, workCycle: z.int().positive(),
   startedAt: z.iso.datetime().nullable(), progressedAt: z.iso.datetime().nullable(), progress: text.nullable() });
 const decisionSchema = z.looseObject({ id: text, pr: githubNumberSchema, assignmentId: text, purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), role: text, sessionId: text,
-  sha, requirementsHash: sha256DigestSchema, workCycle: z.number().int().positive(), scope: z.array(text).min(1).max(30), verdict: z.enum(['passed', 'failed', 'blocked']),
+  sha, requirementsHash: sha256DigestSchema, workCycle: z.int().positive(), scope: z.array(text).min(1).max(30), verdict: z.enum(['passed', 'failed', 'blocked']),
   evidence: z.array(reference).min(1).max(20), reason: decisionNotesSchema, at: z.iso.datetime(), revokedAt: z.iso.datetime().nullable() });
 export const triageAction = z.enum(['reprioritize', 'restart', 'split', 'keep']);
-const countsSchema = z.strictObject({ ownReturns: z.number().int().nonnegative(), externalReturns: z.number().int().nonnegative(), ageHours: z.number().nonnegative() });
+const countsSchema = z.strictObject({ ownReturns: z.int().nonnegative(), externalReturns: z.int().nonnegative(), ageHours: z.number().nonnegative() });
 export const triageSchema = z.looseObject({ requestId: z.string(), assignmentId: z.string(), at: z.iso.datetime(),
   action: triageAction, reason: z.string(), role: z.string(), sessionId: z.string(), counts: countsSchema });
 
-export const bodyStateSchema = z.looseObject({ schemaVersion: z.number().int().positive(), version: z.number().int().positive(), issue: reference, updatedAt: z.iso.datetime(),
+export const bodyStateSchema = z.looseObject({ schemaVersion: z.int().positive(), version: z.int().positive(), issue: reference, updatedAt: z.iso.datetime(),
   requirements: requirementsSchema, assignment: assignmentSchema.nullable(), decisionAssignments: z.array(assignmentSchema).max(10),
   assignmentHistory: z.array(z.looseObject({ assignment: assignmentSchema,
     binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(),
@@ -55,7 +55,7 @@ export const bodyStateSchema = z.looseObject({ schemaVersion: z.number().int().p
   executionHistory: z.array(executionSchema).max(30).optional(),
   decisions: z.array(decisionSchema).max(30), requirementsHistory: z.array(z.looseObject({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(8),
   legacy: z.looseObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(30) }),
-  requests: z.array(z.looseObject({ id: text, digest: sha256DigestSchema, tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(65536).optional(), command: z.looseObject({ verb: text, issue: z.number().int().nonnegative(), pr: githubNumberSchema.nullable().optional(), head: sha.nullable().optional(), alias: text, role: text, sessionId: text.optional(), assignmentId: text.optional(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), exit: z.number().int().nullable(), recovery: text.optional() }).optional(), publication: z.looseObject({ pr: githubNumberSchema, sha, workCycle: z.number().int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(30),
+  requests: z.array(z.looseObject({ id: text, digest: sha256DigestSchema, tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(65536).optional(), command: z.looseObject({ verb: text, issue: z.int().nonnegative(), pr: githubNumberSchema.nullable().optional(), head: sha.nullable().optional(), alias: text, role: text, sessionId: text.optional(), assignmentId: text.optional(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), exit: z.int().nullable(), recovery: text.optional() }).optional(), publication: z.looseObject({ pr: githubNumberSchema, sha, workCycle: z.int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(30),
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
 

@@ -9,7 +9,7 @@ import type { ProjectReadiness } from '../config/readiness.js';
 import { githubPages } from '../pr/pr-observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-const positive = z.number().int().positive().safe();
+const positive = z.int().positive();
 const issueSchema = z.object({ number: positive, body: z.string(), html_url: z.url(), state: z.string().default('open'), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional() });
 
 export function queueContext(config: FactoryConfig, projectId: string, actor: Actor, max?: number) {

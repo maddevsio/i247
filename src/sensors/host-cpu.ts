@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { storagePath } from '../platform/storage-path.js';
 
-const counter = z.number().finite().nonnegative();
+const counter = z.number().nonnegative();
 const sampleSchema = z.object({
   host: z.string(), platform: z.string(), uptimeMs: counter,
   counters: z.array(z.object({ model: z.string(), times: z.array(counter).length(5) })).min(1),

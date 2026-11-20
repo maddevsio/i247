@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 
 type Project = FactoryConfig;
-const marker = z.object({ pr: githubNumberSchema, head: commitShaSchema, startedAt: z.number().finite() });
+const marker = z.object({ pr: githubNumberSchema, head: commitShaSchema, startedAt: z.number() });
 
 /** Only delivery owns these invocation markers; CI dispatch receipts are not delivery evidence. */
 export async function withDeliveryMarker<T>(project: Project, pr: number, head: string, action: () => Promise<T>) {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-const score = z.number().finite().min(0).max(100);
-const count = z.number().int().nonnegative();
+const score = z.number().min(0).max(100);
+const count = z.int().nonnegative();
 const metrics = ['clones', 'clonedLines', 'deadCodeFindings', 'deadCodeLines'] as const;
 const baselineSchema = z.strictObject({ clones: count, clonedLines: count, deadCodeFindings: count, deadCodeLines: count });
 const priorSchema = z.union([baselineSchema, z.strictObject({ health: score, complexity: score, denseFiles: z.record(z.string(), z.string().trim().min(1)) })]);

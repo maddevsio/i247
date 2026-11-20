@@ -11,7 +11,7 @@ import { ciSnapshot } from './ci.js';
 
 const priorityPullSchema = z.object({ number: z.number(), body: z.string().nullable(), head: z.object({ ref: z.string(), sha: z.string() }) });
 const queuedRunSchema = z.object({ status: z.string() });
-const queuedRunsSchema = z.object({ total_count: z.number().int(), workflow_runs: z.array(z.object({ id: z.number(), head_branch: z.string(), head_sha: z.string(), status: z.string(), event: z.string().optional(), display_title: z.string().optional() })) });
+const queuedRunsSchema = z.object({ total_count: z.int(), workflow_runs: z.array(z.object({ id: z.number(), head_branch: z.string(), head_sha: z.string(), status: z.string(), event: z.string().optional(), display_title: z.string().optional() })) });
 
 function candidates(config: FactoryConfig) {
 

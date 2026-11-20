@@ -53,6 +53,6 @@ export const coreStateSchema = z.strictObject({
   restoration: z.strictObject({ source: text, files: z.array(ownedPath).max(100000) }).optional(),
   relocation: z.strictObject({ from: text, to: text, config: text }).optional(),
   maintenance: z.strictObject({ selection: z.enum(['all', 'handovers', 'bindings']), snapshot: text, phase: z.enum(['snapshot', 'apply']), files: z.array(ownedPath).max(100000) }).optional(),
-  guards: keyed(z.strictObject({ pid: z.number().int().positive(), processInstance: text.optional(), source: text, observedAt: z.iso.datetime() })),
+  guards: keyed(z.strictObject({ pid: z.int().positive(), processInstance: text.optional(), source: text, observedAt: z.iso.datetime() })),
 });
 export type CoreState = z.infer<typeof coreStateSchema>;

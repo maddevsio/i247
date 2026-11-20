@@ -7,7 +7,7 @@ const sensorWork = z.strictObject({
   condition: z.enum(['threshold', 'changed']),
 });
 const timing = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('interval'), intervalSeconds: z.number().int().positive().max(31536000) }),
+  z.strictObject({ kind: z.literal('interval'), intervalSeconds: z.int().positive().max(31536000) }),
   z.strictObject({ kind: z.literal('once'), at: z.iso.datetime() }),
 ]);
 const declaration = {
@@ -15,8 +15,8 @@ const declaration = {
   audience: z.array(role).min(1).refine(values => new Set(values).size === values.length, 'Duplicate schedule audience'),
   timing,
   enabled: z.boolean().default(true),
-  graceSeconds: z.number().int().nonnegative().max(86400).default(60),
-  observationMaxAgeSeconds: z.number().int().positive().max(86400).default(900),
+  graceSeconds: z.int().nonnegative().max(86400).default(60),
+  observationMaxAgeSeconds: z.int().positive().max(86400).default(900),
 };
 
 /** Canonical declarations; the existing sensor runner is switched at its explicit integration boundary. */

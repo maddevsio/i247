@@ -65,7 +65,7 @@ function standaloneStep(config: FactoryConfig, role: string, selector: string, i
   };
 }
 
-const threadObservationSchema = z.object({ thread: z.object({ threadId: z.string(), runCount: z.number().int().nonnegative(), archived: z.boolean() }) });
+const threadObservationSchema = z.object({ thread: z.object({ threadId: z.string(), runCount: z.int().nonnegative(), archived: z.boolean() }) });
 
 function observeThread(raw: string | undefined, thread: string) {
   if (!raw) return undefined;

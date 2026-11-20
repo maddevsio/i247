@@ -10,7 +10,7 @@ const check = z.object({ url: z.string(), name: z.string(), status: z.string(), 
 const suite = z.object({ app: z.object({ slug: z.string() }), checkRuns: connection(check) }).passthrough();
 const commit = z.object({ oid: z.string(), checkSuites: connection(suite) }).passthrough();
 const issue = z.object({ number: z.number(), body: z.string(), url: z.string() });
-const comparison = z.object({ behindBy: z.number().int().nonnegative(), headTarget: z.object({ oid: z.string() }) });
+const comparison = z.object({ behindBy: z.int().nonnegative(), headTarget: z.object({ oid: z.string() }) });
 
 const deliverySnapshotSchema = z.object({ viewer: z.object({ login: z.string() }), repository: z.object({ issue,
     defaultBranchRef: z.object({ compare: comparison }),

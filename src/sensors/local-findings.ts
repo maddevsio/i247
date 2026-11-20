@@ -4,7 +4,7 @@ import { assertProject } from '../config/project-identity.js';
 import { localInventory } from '../findings/local-service.js';
 import { localFindingSchema } from '../findings/local-records.js';
 
-const count = z.number().int().nonnegative();
+const count = z.int().nonnegative();
 
 /** One local observation through the canonical query; the existing registry owns scheduling/audiences. */
 export const localFindingsSensor = {

@@ -7,7 +7,7 @@ import { quotaReset, quotaToken, readQuotaJson, readQuotaUsage } from './capacit
 import { z } from 'zod';
 import { failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './capacity-quota.js';
 
-const credentialSchema = z.object({ claudeAiOauth: z.object({ accessToken: quotaToken, expiresAt: z.number().finite().nullish() }) });
+const credentialSchema = z.object({ claudeAiOauth: z.object({ accessToken: quotaToken, expiresAt: z.number().nullish() }) });
 const usageWindow = z.object({ utilization: z.number(), resets_at: quotaReset });
 const structuredWindow = z.object({ kind: z.string().regex(/^[a-z][a-z0-9_]{0,23}$/), group: z.string().nullish(), percent: z.number().nullish(), resets_at: quotaReset });
 const usageSchema = z.object({ limits: z.array(structuredWindow).max(16).nullish(), five_hour: usageWindow.nullish(), seven_day: usageWindow.nullish() }).catchall(z.unknown());
