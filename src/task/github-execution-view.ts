@@ -35,7 +35,9 @@ function executionSection(before: IssueResponse, state: BodyState, settings: Rea
 }
 
 function executionNext(state: BodyState, currentRequirements: boolean, pending: ReturnType<typeof pendingPublications>) {
-  return pending.length ? `Retry the same operation: ${pending.map(r => r.id).join(', ')}` : currentRequirements ? state.progress?.next ?? 'Assigned owner supplies current scoped evidence' : 'Existing owner reconciles current MAIN requirements';
+  if (pending.length) return `Retry the same operation: ${pending.map(r => r.id).join(', ')}`;
+  if (!currentRequirements) return 'Existing owner reconciles current MAIN requirements';
+  return state.progress?.next ?? 'Assigned owner supplies current scoped evidence';
 }
 
 function decisionRows(state: BodyState, settings: ReadinessConfig, currentRequirements: boolean) {

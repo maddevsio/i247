@@ -3,6 +3,18 @@ import unicorn from 'eslint-plugin-unicorn';
 import zod from 'eslint-plugin-zod';
 import tseslint from 'typescript-eslint';
 
+const typedRules = Object.fromEntries([
+  'no-floating-promises',
+  'no-misused-promises',
+  'no-unsafe-argument',
+  'no-unsafe-call',
+  'no-unsafe-return',
+  'no-unsafe-assignment',
+  'no-unsafe-member-access',
+  'only-throw-error',
+  'switch-exhaustiveness-check',
+].map(rule => [`@typescript-eslint/${rule}`, 'error']));
+
 export default tseslint.config(
   { ignores: ['node_modules/**', 'dist/**', 'coverage/**', '.state/**'] },
   {
@@ -17,16 +29,13 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.ts'],
-    plugins: { unicorn },
+    plugins: { unicorn, zod },
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-misused-promises': 'error',
-      '@typescript-eslint/no-unsafe-argument': 'error',
-      '@typescript-eslint/no-unsafe-assignment': 'error',
-      '@typescript-eslint/no-unsafe-member-access': 'error',
-      '@typescript-eslint/only-throw-error': 'error',
-      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      ...typedRules,
+      'zod/no-any-schema': 'error',
+      'zod/no-coerce-boolean': 'error',
+      'zod/no-conflicting-checks': 'error',
       'unicorn/prefer-early-return': 'error',
       'unicorn/prefer-switch': 'error',
       'unicorn/no-declarations-before-early-exit': 'error',

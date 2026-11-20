@@ -58,6 +58,13 @@ function fallbackReport(evidence: ReturnType<typeof ciSnapshot>, next: ReturnTyp
 }
 
 function briefStatus(evidence: ReturnType<typeof ciSnapshot>, report: CheckResult | null, brief: CheckBrief): CheckBrief['status'] {
-  return evidence.status === 'pending' ? 'pending' : evidence.status === 'failure' || evidence.status === 'cancelled' ? 'failure'
-    : evidence.status === 'success' ? report ? brief.status : 'success' : 'unknown';
+  switch (evidence.status) {
+    case 'pending': return 'pending';
+    case 'failure':
+    case 'cancelled': return 'failure';
+    case 'success': return report ? brief.status : 'success';
+    case 'no-run':
+    case 'stale':
+    case 'unavailable': return 'unknown';
+  }
 }

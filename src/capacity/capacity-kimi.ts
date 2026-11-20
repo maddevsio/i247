@@ -13,6 +13,9 @@ const knownMinutes: Record<string, number> = { limit_5h: 300, limit_7d: 10080 };
 const credentialSchema = z.object({ access_token: usageIO.quotaToken, expires_at: z.number().max(253402300799).nullish() });
 const usageSchema = z.object({ usages: z.record(z.string().regex(/^limit_[a-z0-9_]{1,16}$/), z.object({ used_ratio: z.number().min(0).max(10), reset_time: usageIO.quotaReset })).nullish(), usage: z.unknown().optional(), limits: z.array(object).max(16).nullish() });
 
+const budgetLimitSchema = z.number().int().min(1).max(2 ** 53);
+const budgetUnitsSchema = z.number().int().min(0).max(2 ** 53);
+
 type Window = ProductQuota['quota']['pools'][number]['windows'][number];
 type Shape = { key: string; minutes: number | null };
 function shape(raw: unknown): Shape | null {
@@ -41,11 +44,11 @@ function accountShape(raw: unknown): Shape {
 function legacyWindow(raw: unknown, shape: Shape): Window | null {
   const input = object.safeParse(raw);
   if (!input.success) return null;
-  const limit = z.number().int().min(1).max(2 ** 53).safeParse(input.data.limit ?? input.data.limit_units);
+  const limit = budgetLimitSchema.safeParse(input.data.limit ?? input.data.limit_units);
   if (!limit.success) return null;
-  const remaining = z.number().int().min(0).max(2 ** 53).safeParse(input.data.remaining ?? input.data.remaining_units);
-  const used = z.number().int().min(0).max(limit.data).safeParse(input.data.used);
-  if (!remaining.success && !used.success) return null;
+  const remaining = budgetUnitsSchema.safeParse(input.data.remaining ?? input.data.remaining_units);
+  const used = budgetUnitsSchema.safeParse(input.data.used);
+  if (!remaining.success && (!used.success || used.data > limit.data)) return null;
   const left = remaining.success ? remaining.data : limit.data - used.data!;
   let reset: string | null = null;
   for (const key of ['reset_at', 'resetAt', 'resetTime']) {

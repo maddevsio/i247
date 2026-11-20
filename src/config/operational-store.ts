@@ -39,7 +39,7 @@ export function readOperational(config: FactoryConfig, id: string, configPath: s
     return filesystem.existsSync(path) ? z.record(z.string(), z.unknown()).parse(parseOperationalValue(filesystem.readFileSync(path, 'utf8'))) : {};
   }
   const lines = github(project, ['--paginate', '--jq', '.variables[] | tojson']).trim();
-  const variables = z.array(z.object({ name: z.string(), value: z.string() })).parse(lines ? lines.split('\n').map(line => JSON.parse(line)) : []);
+  const variables = z.array(z.object({ name: z.string(), value: z.string() })).parse(lines ? lines.split('\n').map((line): unknown => JSON.parse(line)) : []);
   const keys = operationalValues(config, id);
   const names = new Map(Object.keys(keys).map(key => [variableName(key), key]));
   const values: Record<string, unknown> = {};

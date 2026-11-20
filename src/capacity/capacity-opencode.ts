@@ -11,6 +11,10 @@ const authKey = z.object({ type: z.enum(['api', 'key']), key: quotaToken });
 const usageWindow = z.object({ status: z.enum(['ok', 'rate-limited']), percent: z.number(), resetsAt: quotaReset });
 const usageSchema = z.object({ usage: z.object({ rolling: usageWindow, weekly: usageWindow, monthly: usageWindow }) });
 
+const legacyCredentialsSchema = z.object({ 'opencode-go': authKey });
+const storedCredentialValueSchema = z.string();
+const storedCredentialSchema = z.object({ type: z.literal('key'), key: quotaToken });
+
 function sqlite(): typeof import('node:sqlite') {
   const emitWarning = process.emitWarning;
   // Load synchronously so the filter cannot span unrelated asynchronous work.
@@ -31,7 +35,7 @@ async function keyFromStore(): Promise<string> {
   try { info = lstatSync(path); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new QuotaFailure('credentials_unavailable');
-    return z.object({ 'opencode-go': authKey }).parse(readQuotaJson(join(directory, 'auth.json')))['opencode-go'].key;
+    return legacyCredentialsSchema.parse(readQuotaJson(join(directory, 'auth.json')))['opencode-go'].key;
   }
   if (!info.isFile()) throw new QuotaFailure('credentials_unavailable');
   const { DatabaseSync } = sqlite();
@@ -41,8 +45,8 @@ async function keyFromStore(): Promise<string> {
     const rows = database.prepare("SELECT CASE WHEN length(CAST(value AS BLOB)) <= 16384 THEN value END AS value FROM credential WHERE integration_id = ? AND active = 1 LIMIT 2").all('opencode-go');
     if (rows.length === 0) throw new QuotaFailure('credentials_unavailable');
     if (rows.length > 1) throw new QuotaFailure('ambiguous_account');
-    const value = z.string().parse(rows[0].value);
-    return z.object({ type: z.literal('key'), key: quotaToken }).parse(JSON.parse(value)).key;
+    const value = storedCredentialValueSchema.parse(rows[0].value);
+    return storedCredentialSchema.parse(JSON.parse(value)).key;
   } finally { database.close(); }
 }
 

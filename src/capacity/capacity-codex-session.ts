@@ -16,6 +16,9 @@ type Finish = (error: QuotaFailure | null, value?: unknown) => void;
 const messageSchema = z.object({ id: z.union([z.number().int(), z.string().max(128)]).optional(),
   method: z.string().optional(), error: z.unknown().optional(), result: z.unknown().optional() });
 
+const initializationResultSchema = z.object({});
+const accountResultSchema = z.object({ account: z.object({ type: z.string() }).nullable() });
+
 export function readCodexLimits(beforeConsume?: BeforeConsume): Promise<Reading> {
   return new Promise((resolve, reject) => startSession(resolve, reject, beforeConsume));
 }
@@ -77,14 +80,14 @@ function consumeChunk(session: Session, chunk: string, send: Send, finish: Finis
 function advanceResponse(session: Session, message: z.infer<typeof messageSchema>, send: Send, finish: Finish): boolean {
   switch (session.stage) {
     case 0: {
-      z.object({}).parse(message.result);
+      initializationResultSchema.parse(message.result);
       session.stage = 1;
       send({ method: 'initialized', params: {} });
       send({ method: 'account/read', id: 1, params: { refreshToken: false } });
       break;
     }
     case 1: {
-      const account = z.object({ account: z.object({ type: z.string() }).nullable() }).parse(message.result).account;
+      const account = accountResultSchema.parse(message.result).account;
       if (account === null) throw new QuotaFailure('not_logged_in');
       if (account.type === 'apiKey') throw new QuotaFailure('api_key_auth_no_subscription_quota');
       session.identity = JSON.stringify(message.result);

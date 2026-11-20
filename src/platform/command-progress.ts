@@ -71,7 +71,8 @@ export function withPhaseProgress<T>(command: string, action: () => T, options: 
       const result = action();
       if (result instanceof Promise) {
         asynchronous = true;
-        return result.then(value => { finish(reporter, false); return value; }, error => { finish(reporter, true); throw error; }) as T;
+        const pending: Promise<unknown> = result;
+        return pending.then(value => { finish(reporter, false); return value; }, error => { finish(reporter, true); throw error; }) as T;
       }
       failed = false;
       return result;

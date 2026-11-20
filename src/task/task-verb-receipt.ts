@@ -21,7 +21,8 @@ function retainedRequest(context: CandidateContext, candidate: Request | undefin
   const { input, state } = context;
   if (input.command === 'task-triage') return triageRequest(context, candidate);
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
-  return input.command === 'task-assign' && (!target || target.id !== candidate?.id) ? undefined : input.command === 'task-release' && target ? undefined : candidate;
+  if (input.command === 'task-assign' && (!target || target.id !== candidate?.id)) return undefined;
+  return input.command === 'task-release' && target ? undefined : candidate;
 }
 
 export function verbReceipt(context: CandidateContext) {

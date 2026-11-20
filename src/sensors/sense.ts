@@ -29,7 +29,7 @@ export function augmentSenseReport<T extends object>(config: FactoryConfig, repo
   return { ...report, teamAdvice: { ...result, advice: result.advice.filter(item => !role || item.role === role) } };
 }
 
-function commandData(command: string[], cwd: string, timeout: number) {
+function commandData(command: string[], cwd: string, timeout: number): unknown {
   const resolved = cliCommand(command);
   return JSON.parse(execFileSync(resolved[0], resolved.slice(1), {
     cwd, env: nodeEnvironment(), encoding: 'utf8', timeout, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],

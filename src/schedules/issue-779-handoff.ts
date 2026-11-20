@@ -105,7 +105,7 @@ export function retire779Guards(config: FactoryConfig, actor: Actor, stopped: un
 
 function runArtifact([stage, configFile, actorFile, ...args]: string[]) {
   if (!['capture', 'snapshot', 'retire'].includes(stage)) refuse('choose capture, snapshot or retire');
-  const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+  const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
   const config = loadConfig(configFile), actor = captureSchema.shape.actor.parse(read(actorFile));
   const result = stage === 'capture' ? capture779Predecessor(config, actor, Number(args[0]), args[1])
     : stage === 'snapshot' ? snapshot779Exit(config, actor, read(args[0]), read(args[1])) : retire779Guards(config, actor, read(args[0]));

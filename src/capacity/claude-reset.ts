@@ -15,6 +15,9 @@ const responseSchema = z.strictObject({ result: z.enum(['reset', 'already_used',
   cleared: z.array(z.enum(['five_hour', 'seven_day', 'seven_day_overage_included', 'seven_day_opus', 'seven_day_sonnet', 'seven_day_cowork', 'seven_day_omelette', 'seven_day_oauth_apps'])).max(8).optional(),
   weekly_resets_at: z.iso.datetime({ offset: true }).nullable().optional(), cooldown_until: z.iso.datetime({ offset: true }).nullable().optional() });
 
+const grantIdSchema = z.string().regex(/^[a-z0-9_-]{1,40}$/);
+const resetRequestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
 /** Consumption reads its own fresh grants; #330 owns ordinary observations and backoff. */
 export async function readClaudeReset() {
   const configured = process.env.CLAUDE_CONFIG_DIR;
@@ -33,8 +36,8 @@ export async function readClaudeReset() {
   return { identity: organisation, binding: resetAccount('claude', credential.accessToken), quota,
     selectGrant: (window: string) => status.eligible && grant?.clears.includes(window.startsWith('claude/10080/') ? 'seven_day' : 'five_hour') ? grant.id : null,
     consume: async (id: string, savedGrant: string) => {
-    const grantId = z.string().regex(/^[a-z0-9_-]{1,40}$/).parse(savedGrant);
-    z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).parse(id);
+    const grantId = grantIdSchema.parse(savedGrant);
+    resetRequestIdSchema.parse(id);
     const current = credentialSchema.parse(readQuotaJson(credentialPath)).claudeAiOauth;
     const currentOrg = organisationSchema.parse(readQuotaJson(accountPath)).oauthAccount.organizationUuid;
     if (current.accessToken !== credential.accessToken || currentOrg !== organisation) throw new VerbRefusal('Claude reset credential changed; apply fallback');

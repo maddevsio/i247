@@ -177,6 +177,7 @@ it.each([
   {}, { usages: { private: {} } }, { usages: { limit_5h: { used_ratio: -1 } } },
   { usage: {} }, { usage: { limit: 0 } }, { usage: { limit: 100 } },
   { usage: { limit: 100, remaining: 10, reset_at: 'PRIVATE' } },
+  { usage: { limit: 100, used: 101 } },
   { usages: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`limit_${i}`, { used_ratio: 0.1 }])) },
   { limits: [{ window: 'PRIVATE' }, { window: { duration: 1, unit: 1 } }, { window: { duration: 1, unit: 'unknown' } }, { window: { duration: 5259600 * 60, unit: 'day' } }] },
   { limits: [{ window: { duration: 1, unit: 'hour' }, detail: null }] },

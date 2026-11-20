@@ -27,6 +27,7 @@ export function validateDecisionNotes(policy: ReturnType<typeof decisionsFor>[st
 
 /** Explicit purpose roles authorize decisions; legacy configs retain their capability guards. */
 export function decisionPermission(config: Contract, purpose: string) {
-  return config.decisions ? 'github.decision' : purpose === 'acceptance' ? 'acceptance.record' : 'review.record';
+  if (config.decisions) return 'github.decision';
+  return purpose === 'acceptance' ? 'acceptance.record' : 'review.record';
 }
 
