@@ -6,7 +6,7 @@ import { stringify } from 'yaml';
 import { adrDirectory, adrRecord, saveAdr } from '../fixtures/adr-fixtures.js';
 import { runCli } from '../../src/cli/cli.js';
 
-it('task status and specialist briefing show matching active IDs/titles only', () => {
+it('task status and specialist briefing show matching active IDs/titles only', async () => {
   const { f, dir } = githubCliState;
   f.issues.get(8)!.labels = [{ name: 'area:cli' }];
   const root = adrDirectory();
@@ -18,40 +18,40 @@ it('task status and specialist briefing show matching active IDs/titles only', (
   const args = ['--config', path, '--issue', '8'];
   let output = '';
   const write = (text: string) => { output = text; };
-  runCli(['task-status', ...args, '--format', 'json'], write);
+  await runCli(['task-status', ...args, '--format', 'json'], write);
   const expected = [{ id: 'owned-cli', title: 'Owned CLI decision' }];
   expect(JSON.parse(output).adrs).toEqual([...expected].sort((a, b) => a.id.localeCompare(b.id)));
-  runCli(['task-status', ...args], write);
+  await runCli(['task-status', ...args], write);
   expect(output).toContain('owned-cli — Owned CLI decision');
   for (const [role, alias] of [['implementer', 'worker'], ['reviewer', 'reviewer'], ['acceptor', 'acceptor']] as const) {
-    runCli(['briefing', ...args, '--role', role, '--format', 'json'], write);
+    await runCli(['briefing', ...args, '--role', role, '--format', 'json'], write);
     expect(JSON.parse(output).alias).toBe(alias);
     expect(JSON.parse(output).adrs).toEqual([...expected].sort((a, b) => a.id.localeCompare(b.id)));
-    runCli(['briefing', ...args, '--role', role], write);
+    await runCli(['briefing', ...args, '--role', role], write);
     expect(output).not.toContain('owned-cli — Owned CLI decision');
-    runCli(['briefing', ...args, '--role', role, '--section', 'adrs'], write);
+    await runCli(['briefing', ...args, '--role', role, '--section', 'adrs'], write);
     expect(JSON.parse(output)).toEqual(expected);
     expect(output).not.toContain('## Context');
-    runCli(['briefing', ...args, '--role', role, '--section', 'all'], write);
+    await runCli(['briefing', ...args, '--role', role, '--section', 'all'], write);
     expect(output).toContain('ADR owned-cli — Owned CLI decision');
   }
   const state = f.state();
   state.decisionAssignments = [{ ...state.assignment!, role: 'reviewer', owner: 'reviewer-8-c2-2', workCycle: 2, active: false }];
   f.setState(state);
-  runCli(['briefing', ...args, '--role', 'reviewer', '--format', 'json'], write);
+  await runCli(['briefing', ...args, '--role', 'reviewer', '--format', 'json'], write);
   expect(JSON.parse(output).alias).toBe('reviewer');
   state.decisionAssignments[0].active = true;
   f.setState(state);
-  runCli(['briefing', ...args, '--role', 'reviewer', '--format', 'json'], write);
+  await runCli(['briefing', ...args, '--role', 'reviewer', '--format', 'json'], write);
   expect(JSON.parse(output).alias).toBe('reviewer-8-c2-2');
   state.assignment = null;
   f.setState(state);
-  runCli(['briefing', ...args, '--role', 'implementer', '--format', 'json'], write);
+  await runCli(['briefing', ...args, '--role', 'implementer', '--format', 'json'], write);
   expect(JSON.parse(output).alias).toBe('implementer');
   f.issues.get(8)!.labels = [{ name: 'area:unknown' }];
-  runCli(['task-status', ...args, '--format', 'json'], write);
+  await runCli(['task-status', ...args, '--format', 'json'], write);
   expect(JSON.parse(output).adrs).toEqual([]);
-  runCli(['briefing', ...args, '--role', 'implementer'], write);
+  await runCli(['briefing', ...args, '--role', 'implementer'], write);
   expect(output).not.toContain('ADR owned-cli');
   expect(() => runCli(['briefing', ...args, '--issue', 'no', '--role', 'implementer'], write)).toThrow('positive');
 });

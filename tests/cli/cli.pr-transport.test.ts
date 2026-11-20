@@ -29,16 +29,16 @@ it('rejects malformed/truncated native responses and bounds review pagination', 
 });
 
 
-it('delivers CLI markdown/json read-only and explicit publication while rejecting all unsafe selectors', () => {
+it('delivers CLI markdown/json read-only and explicit publication while rejecting all unsafe selectors', async () => {
   const args = ['--config', ownerPrStatusFixture.fixtureFile.path, '--pr', '16', '--issue', '8', '--format', 'markdown'];
   const output: string[] = [];
   const write = (text: string) => { output.push(text); };
-  ownerCli.runCli([...args, 'pr-status'], write);
+  await ownerCli.runCli([...args, 'pr-status'], write);
   expect(output.pop()).toContain('PR #16');
   const jsonArgs = args.map(v => v === 'markdown' ? 'json' : v);
-  ownerCli.runCli([...jsonArgs, 'pr-status'], write);
+  await ownerCli.runCli([...jsonArgs, 'pr-status'], write);
   expect(JSON.parse(output.pop()!).head).toBe(ownerPrStatusFixture.candidateSha);
-  ownerCli.runCli([...jsonArgs, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
+  await ownerCli.runCli([...jsonArgs, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
   expect(JSON.parse(output.pop()!).changed).toBe(true);
   for (const flag of ['--config', '--pr']) {
     const broken = args.slice(); broken.splice(broken.indexOf(flag), 2);
@@ -51,13 +51,13 @@ it('delivers CLI markdown/json read-only and explicit publication while rejectin
     expect(() => ownerCli.runCli([...args, ...extra, 'pr-status'], write)).toThrow();
   }
   for (const format of ['invalid', '']) expect(() => ownerCli.runCli([...args, '--format', format, 'pr-status'], write)).toThrow();
-  ownerCli.runCli([...args.filter(v => v !== 'markdown' && v !== '--format'), 'pr-status'], write);
+  await ownerCli.runCli([...args.filter(v => v !== 'markdown' && v !== '--format'), 'pr-status'], write);
   expect(output.pop()).toContain('next:');
   expect(() => ownerCli.runCli([...args, '--project', 'constructor', 'pr-status'], write)).toThrow("Unknown option '--project'");
   expect(output).toEqual([]);
 });
 
-it('keeps PR CI hints on the selected installation when another config is discovered from cwd', () => {
+it('keeps PR CI hints on the selected installation when another config is discovered from cwd', async () => {
   const alpha = temporaryDirectory('pr-hint-alpha-');
   const beta = ownerPrStatusFixture.fixtureFile.path;
   const cwd = process.cwd();
@@ -72,18 +72,18 @@ it('keeps PR CI hints on the selected installation when another config is discov
   const common = ['--config', beta, '--pr', '16', '--issue', '8', '--format', 'json'];
   try {
     process.chdir(alpha.path);
-    ownerCli.runCli(['pr-status', ...common], write);
+    await ownerCli.runCli(['pr-status', ...common], write);
     const readHint = JSON.parse(output).blockers[0].next;
     expect(() => ownerCli.runCli(['pr-check', ...common, '--role', 'implementer', '--session', 'builder'], write)).toThrow('Delivery blocked');
     const checkHint = JSON.parse(output).ci.next;
     for (const hint of [readHint, checkHint]) {
       const [argv] = shellCommands(hint.slice(hint.indexOf('i247 ci-status')));
       expect(argv.slice(0, 4)).toEqual(['i247', 'ci-status', '--config', beta]);
-      ownerCli.runCli([...argv.slice(1), '--default-config', alpha.path, '--format', 'json'], write);
+      await ownerCli.runCli([...argv.slice(1), '--default-config', alpha.path, '--format', 'json'], write);
       expect(observe.mock.lastCall?.[1].project).toBe('example');
     }
     observe.mockReturnValue({ ...evidence, status: 'no-run', run: null, reason: 'no_matching_run' });
-    ownerCli.runCli(['pr-status', ...common], write);
+    await ownerCli.runCli(['pr-status', ...common], write);
     expect(JSON.parse(output).blockers[0].next).toContain(`i247 ci-dispatch --config '${beta}'`);
   } finally { process.chdir(cwd); observe.mockRestore(); occupied.mockRestore(); alpha.remove(); }
 });

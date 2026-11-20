@@ -11,16 +11,16 @@ import * as fixture from '../fixtures/fixture.js';
 import { taskUrl } from '../fixtures/github-fixture.js';
 
 
-it('delivers through mandatory current-table gate, with exact candidate and explicit configured scope', () => {
+it('delivers through mandatory current-table gate, with exact candidate and explicit configured scope', async () => {
   githubCliState.f.config.githubReadiness!.taskDefaults!.outcomes[0].source = 'ci';
   const configPath = join(githubCliState.dir, 'factory.yaml'); fs.writeFileSync(configPath, stringify(githubCliState.f.config));
   const args = ['--config', configPath, '--pr', '17', '--issue', '8', '--format', 'json'];
   const output: string[] = [];
   const write = (value: string) => { output.push(value); };
   expect(() => cli.runCli(['--format', 'json', ...args, '--role', 'implementer', '--session', 'builder', 'pr-check'], write)).toThrow('Delivery blocked');
-  cli.runCli(['--format', 'json', ...args, '--role', 'implementer', '--session', 'builder', 'pr-check'], write);
+  await cli.runCli(['--format', 'json', ...args, '--role', 'implementer', '--session', 'builder', 'pr-check'], write);
   expect(JSON.parse(output.at(-1)!)).toMatchObject({ ready: true, changed: false });
-  cli.runCli(['--format', 'json', ...args, '--sha', fixture.candidateSha, '--role', 'implementer', '--session', 'builder', 'task-deliver'], write);
+  await cli.runCli(['--format', 'json', ...args, '--sha', fixture.candidateSha, '--role', 'implementer', '--session', 'builder', 'task-deliver'], write);
   expect(JSON.parse(output.at(-1)!).ready).toBe(true);
   for (const extras of [[], ['--sha', 'bad']]) expect(() => cli.runCli(['--format', 'json', ...args, ...extras, '--role', 'implementer', '--session', 'builder', 'task-deliver'], write)).toThrow(/schema-valid input|exact full SHA/);
   expect(() => cli.runCli(['--format', 'json', ...args, '--sha', 'b'.repeat(40), '--role', 'implementer', '--session', 'builder', 'task-deliver'], write)).toThrow('Delivery blocked');
@@ -28,7 +28,7 @@ it('delivers through mandatory current-table gate, with exact candidate and expl
 });
 
 
-it('supports guarded prose input through the publisher CLI and rejects incomplete/invalid guards', () => {
+it('supports guarded prose input through the publisher CLI and rejects incomplete/invalid guards', async () => {
   const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--pr', '17', '--issue', '8', '--format', 'json'];
   const write = vi.fn<(value: string) => void>();
   const prose = join(githubCliState.dir, 'prose.md'); fs.writeFileSync(prose, 'Concise owner/stop/next. Evidence: '+taskUrl());
@@ -36,29 +36,29 @@ it('supports guarded prose input through the publisher CLI and rejects incomplet
   expect(() => cli.runCli(['--format', 'json', ...args, '--prose-file', prose, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('both');
   expect(() => cli.runCli(['--format', 'json', ...args, '--expected-body-hash', hash, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('both');
   expect(() => cli.runCli(['--format', 'json', ...args, '--prose-file', prose, '--expected-body-hash', 'bad', '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write)).toThrow('SHA-256');
-  cli.runCli(['--format', 'json', ...args, '--prose-file', prose, '--expected-body-hash', hash, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
+  await cli.runCli(['--format', 'json', ...args, '--prose-file', prose, '--expected-body-hash', hash, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
   expect(JSON.parse(write.mock.calls[0][0]).changed).toBe(true);
 });
 
 
-it('renders write and guarded gate results in text using synthetic owned GitHub state', () => {
+it('renders write and guarded gate results in text using synthetic owned GitHub state', async () => {
   const file = request({ projectId: 'example', issue: 8, requestId: 'text-reconcile', expectedVersion: 1, action: 'reconcile' });
   const outputs: string[] = [];
   const write = (value: string) => outputs.push(value);
-  cli.runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], write);
+  await cli.runCli([...startup(), '--input-file', file, 'github-call', 'github.update'], write);
   expect(outputs.pop()).toContain('task-update recorded');
   const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--pr', '17', '--issue', '8'];
   for (const command of ['pr-check', 'task-deliver']) {
     expect(() => cli.runCli([...args, '--sha', fixture.candidateSha, '--role', 'implementer', '--session', 'builder', command], write)).toThrow('Delivery blocked');
     expect(outputs.pop()).toContain(`${command} ❔ blocked`);
   }
-  cli.runCli([...args, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
+  await cli.runCli([...args, '--role', 'implementer', '--session', 'builder', 'pr-status-update'], write);
   expect(outputs.pop()).toContain('pr-status-update');
   const state = githubCliState.f.state();
   state.decisionAssignments.push({ id: 'text-review', role: 'reviewer', owner: 'independent', sessionId: 'reviewer', reference: taskUrl(), scope: ['SCOPE'], workCycle: 1, at: state.updatedAt, active: true });
   githubCliState.f.setState(state);
   const decision = request({ projectId: 'example', issue: 8, requestId: 'text-verdict', expectedVersion: state.version, action: 'record', assignmentId: 'text-review', purpose: 'review', pr: 17, sha: fixture.candidateSha, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [taskUrl()], reason: 'Independent synthetic proof' });
-  cli.runCli(['--config', join(githubCliState.dir, 'config.yaml'), '--role', 'reviewer', '--session', 'reviewer', '--input-file', decision, 'github-call', 'github.decision'], write);
+  await cli.runCli(['--config', join(githubCliState.dir, 'config.yaml'), '--role', 'reviewer', '--session', 'reviewer', '--input-file', decision, 'github-call', 'github.decision'], write);
   expect(outputs.pop()).toContain('task-decision');
 });
 

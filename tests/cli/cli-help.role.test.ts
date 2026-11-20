@@ -31,12 +31,12 @@ it.each(['task-assign', 'task-release'] as const)('exposes %s only with transpor
   }
 });
 
-it.each(['implementer', 'reviewer', 'supervisor', 'coordinator'])('focuses help for the %s fixture and exposes the full catalog on request', role => {
+it.each(['implementer', 'reviewer', 'supervisor', 'coordinator'])('focuses help for the %s fixture and exposes the full catalog on request', async role => {
   const fixture = JSON.parse(readFileSync(new URL(`../fixtures/role-help/${role}.json`, import.meta.url), 'utf8'));
   const args = ['help', '--config', file.path, '--role', fixture.role];
   const output: string[] = [];
-  runCli(args, text => output.push(text));
-  runCli([...args, '--format', 'json'], text => output.push(text));
+  await runCli(args, text => output.push(text));
+  await runCli([...args, '--format', 'json'], text => output.push(text));
   const names = JSON.parse(output[1]).commands.map((entry: { name: string }) => entry.name);
   for (const name of fixture.includes) {
     expect(names).toContain(name);
@@ -44,7 +44,7 @@ it.each(['implementer', 'reviewer', 'supervisor', 'coordinator'])('focuses help 
   }
   for (const name of fixture.excludes) expect(names).not.toContain(name);
   expect(output[0]).toContain('task-status for the current stage');
-  runCli([...args, '--all', '--format', 'json'], text => output.push(text));
+  await runCli([...args, '--all', '--format', 'json'], text => output.push(text));
   expect(JSON.parse(output[2]).commands).toEqual(commandCatalog);
 });
 

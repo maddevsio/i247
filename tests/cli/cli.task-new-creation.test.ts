@@ -103,7 +103,7 @@ it('accepts the rendered native task body and refuses a legacy header before Git
 });
 
 
-it.each([false, true])('edits a task-new creation before its first assignment with header=%s', header => {
+it.each([false, true])('edits a task-new creation before its first assignment with header=%s', async header => {
   const s = scenario();
   s.run();
   const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
@@ -113,7 +113,7 @@ it.each([false, true])('edits a task-new creation before its first assignment wi
   files.writeFileSync(s.configPath, JSON.stringify(fixture.config));
   files.writeFileSync(s.input, header ? markdown.requirementsText(created) : source);
   const output: string[] = [];
-  runCli(['task-edit', '--state', 'auto', '--config', s.configPath, '--role', 'coordinator', '--session', 'actual-thread', '--issue', '8', '--input-file', s.input, '--format', 'json'], text => output.push(text));
+  await runCli(['task-edit', '--state', 'auto', '--config', s.configPath, '--role', 'coordinator', '--session', 'actual-thread', '--issue', '8', '--input-file', s.input, '--format', 'json'], text => output.push(text));
   expect(fixture.state().assignment).toBeNull();
   expect(fixture.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
   expect(markdown.requirementsText(JSON.parse(output[0]).body)).toBe(markdown.requirementsText(created));

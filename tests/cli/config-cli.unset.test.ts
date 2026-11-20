@@ -41,12 +41,12 @@ it('removes one desired field, restores its default and repeats without another 
   expect(yaml.parse(fs.readFileSync(s.file, 'utf8')).ci).not.toHaveProperty('runners');
 });
 
-it('unsets desired values through JSON without creating a legacy overlay', () => {
+it('unsets desired values through JSON without creating a legacy overlay', async () => {
   const s = setup();
   const request = paths.join(s.file, '..', 'request.json');
   fs.writeFileSync(request, JSON.stringify({ command: 'unset', key: 'ci.runners' }));
   let result = '';
-  cli.runCli(['config', '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--input', request, '--format', 'json'], text => { result = text; });
+  await cli.runCli(['config', '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--input', request, '--format', 'json'], text => { result = text; });
   expect(JSON.parse(result).values).toContainEqual({ key: 'ci.runners', value: 1, source: 'desired-config' });
   expect(fs.existsSync(s.overlay)).toBe(false);
 });
@@ -99,10 +99,10 @@ it('shows the resolved batch strategy and effective cap', () => {
   expect(text).not.toContain('configured batch.max');
 });
 
-it('reports adoption in text and refuses desired edits until legacy values are migrated', () => {
+it('reports adoption in text and refuses desired edits until legacy values are migrated', async () => {
   const s = setup();
   let output = '';
-  cli.runCli(['config', 'status', '--config', s.file], text => { output = text; });
+  await cli.runCli(['config', 'status', '--config', s.file], text => { output = text; });
   expect(output).toContain('cli: unknown · next-invocation');
   const legacy = operationalScenario();
   const before = fs.readFileSync(legacy.file, 'utf8');

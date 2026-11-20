@@ -3,11 +3,11 @@ import { expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import inventory from '../../src/github/github-inventory.json' with { type: 'json' };
 
-it('prints the same reviewed fixtures in text and JSON without contacting GitHub', () => {
+it('prints the same reviewed fixtures in text and JSON without contacting GitHub', async () => {
   const write = vi.fn();
-  runCli(['github-inventory', '--format', 'json'], write);
+  await runCli(['github-inventory', '--format', 'json'], write);
   expect(JSON.parse(write.mock.calls[0][0])).toEqual(inventory);
-  runCli(['github-inventory'], write);
+  await runCli(['github-inventory'], write);
   expect(write.mock.calls[1][0]).toContain('board | 1 | 3 | 1 | 13 (8)');
   expect(write.mock.calls[1][0]).toContain('+unknown');
   expect(() => runCli(['github-inventory', '--project', 'x'], write)).toThrow("Unknown option '--project'");

@@ -17,7 +17,7 @@ function auditorFixture() {
 const actor = { role: 'auditor', sessionId: 'auditor' };
 const decision = (purpose: string, verdict = 'accept') => run('decide', { purpose, pr: 17, verdict, notes: checked }, actor);
 
-it('validates a shared auditor, assigns both scopes and publishes independent purpose-specific decisions through the CLI', () => {
+it('validates a shared auditor, assigns both scopes and publishes independent purpose-specific decisions through the CLI', async () => {
   auditorFixture();
   verbState.f.config = parseConfig(verbState.f.config);
   assign('auditor');
@@ -29,8 +29,8 @@ it('validates a shared auditor, assigns both scopes and publishes independent pu
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(config, JSON.stringify(verbState.f.config));
   const argv = ['decide', '--config', config, '--role', 'auditor', '--session', 'auditor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--text', checked, '--purpose', 'acceptance'];
-  runCli(argv, () => {});
-  runCli(argv, () => {});
+  await runCli(argv, () => {});
+  await runCli(argv, () => {});
   expect(verbState.f.state().decisions).toEqual([
     expect.objectContaining({ purpose: 'review', scope: ['REVIEW'], verdict: 'passed' }),
     expect.objectContaining({ purpose: 'acceptance', scope: ['ACCEPTANCE'], verdict: 'passed' }),

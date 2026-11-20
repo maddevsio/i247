@@ -11,7 +11,7 @@ import { literalText } from '../fixtures/literal-text.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 {
-  it('returns JSON only after the current-head review permits acceptor assignment', () => {
+  it('returns JSON only after the current-head review permits acceptor assignment', async () => {
     configured();
     const directory = temporaryDirectory('ordered-assignment-');
     const config = path.join(directory.path, 'config.json');
@@ -20,17 +20,17 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
       '--issue', '8', '--target-role', 'acceptor', '--target-session', 'acceptor', '--format', 'json', 'task-assign'];
     const output: string[] = [];
     let refusal: unknown;
-    try { runCli(argv, value => output.push(value)); } catch (error) { refusal = error; }
+    try { await runCli(argv, value => output.push(value)); } catch (error) { refusal = error; }
     expect(refusal).toBeInstanceOf(VerbRefusal);
     expect((refusal as Error).message).toMatch(/^Earlier decision review must be published and passed for [a-f0-9]{40}$/);
     expect(output).toEqual([]);
     assign(); review();
-    runCli(argv, value => output.push(value));
+    await runCli(argv, value => output.push(value));
     expect(JSON.parse(output[0])).toMatchObject({ command: 'task-assign', alias: 'acceptor-8' });
     directory.remove();
   });
 
-  it('publishes literal flag summaries and file notes through the owning CLI', () => {
+  it('publishes literal flag summaries and file notes through the owning CLI', async () => {
     const temp = temporaryDirectory('literal-verbs-');
     try {
       const config = path.join(temp.path, 'config.json');
@@ -40,14 +40,14 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
       fs.writeFileSync(notes, checked);
       const argv = ['--config', config, '--issue', '8', '--pr', '17', '--checkout', '/worker/selected'];
       vi.stubEnv('SUMMARY', literalText);
-      runCli([...argv, '--role', 'implementer', '--session', data.actors.implementer.sessionId, '--summary', literalText, 'task-impl'], () => {});
+      await runCli([...argv, '--role', 'implementer', '--session', data.actors.implementer.sessionId, '--summary', literalText, 'task-impl'], () => {});
       expect(verbState.f.state().progress!.reason).toBe(literalText);
       assign();
-      runCli([...argv, '--role', 'reviewer', '--session', data.actors.reviewer.sessionId, '--verdict', 'approve', '--notes', notes, 'review'], () => {});
+      await runCli([...argv, '--role', 'reviewer', '--session', data.actors.reviewer.sessionId, '--verdict', 'approve', '--notes', notes, 'review'], () => {});
       expect(verbState.comments.at(-1)!.body).toContain(checked);
       expect(vi.mocked(bindTaskCheckout).mock.lastCall?.slice(-2)).toEqual(['/worker/selected', data.candidateSha]);
       assign('acceptor', data.actors.acceptor.sessionId);
-      runCli([...argv, '--role', 'acceptor', '--session', data.actors.acceptor.sessionId, '--verdict', 'accept', '--notes', notes, 'decide'], () => {});
+      await runCli([...argv, '--role', 'acceptor', '--session', data.actors.acceptor.sessionId, '--verdict', 'accept', '--notes', notes, 'decide'], () => {});
       expect(verbState.comments.at(-1)!.body).toContain(checked);
       expect(vi.mocked(bindTaskCheckout).mock.lastCall?.slice(-2)).toEqual(['/worker/selected', data.candidateSha]);
     } finally { vi.unstubAllEnvs(); temp.remove(); }
@@ -112,7 +112,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
     expect(verbState.f.state().requests.find(r => r.id === assigned.requestId)!.command!.exit).toBe(0);
   });
 
-  it.each(['text', 'json'])('reports identical assignments through the %s CLI without writes', format => {
+  it.each(['text', 'json'])('reports identical assignments through the %s CLI without writes', async format => {
     const initial = assign();
     const directory = temporaryDirectory('assign-retry-cli-');
     try {
@@ -120,7 +120,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
       fs.writeFileSync(config, JSON.stringify(verbState.f.config));
       const output: string[] = [];
       const before = verbState.f.issues.get(8)!.body;
-      runCli(['--config', config, '--role', 'coordinator', '--session', data.actors.coordinator.sessionId,
+      await runCli(['--config', config, '--role', 'coordinator', '--session', data.actors.coordinator.sessionId,
         '--issue', '8', '--target-role', 'reviewer', '--target-session', 'reviewer', '--format', format, 'task-assign'], value => output.push(value));
       if (format === 'json') expect(JSON.parse(output[0])).toMatchObject({ requestId: initial.requestId, result: { status: 'already assigned', changed: false } });
       else expect(output[0]).toContain('already assigned');

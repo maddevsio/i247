@@ -36,12 +36,12 @@ const fixtureFile = scopedConfigFile();
   });
 
 
-  it('renders task CLI formats and rejects cross-command selectors', () => {
+  it('renders task CLI formats and rejects cross-command selectors', async () => {
     const args = ['--config', fixtureFile.path, '--issue', '8', '--format', 'json', 'task-status'];
     const writer = vi.fn<(value: string) => void>();
-    runCli(args, writer);
+    await runCli(args, writer);
     expect(JSON.parse(writer.mock.calls[0][0])).not.toHaveProperty('children');
-    runCli([...args, '--format', 'markdown'], writer);
+    await runCli([...args, '--format', 'markdown'], writer);
     expect(writer.mock.calls[1][0]).toContain('next:');
     expect(() => runCli([...args, '--pr', '16'], writer)).toThrow('requires');
     expect(() => runCli(args.filter(v => v !== '--issue' && v !== '8'), writer)).toThrow('requires');
@@ -52,7 +52,7 @@ const fixtureFile = scopedConfigFile();
 
 
 
-it('renders the reviewer regression: valid 3565-character managed result without a text-size failure', () => {
+it('renders the reviewer regression: valid 3565-character managed result without a text-size failure', async () => {
   const state = githubFixtures.canonicalState();
   const reason = 'Valid detailed result. '.repeat(155);
   expect(reason).toHaveLength(3565);
@@ -61,7 +61,7 @@ it('renders the reviewer regression: valid 3565-character managed result without
   observations.currentBody = replaceBodyState(githubFixtures.canonicalText, state);
   const args = ['--config', fixtureFile.path, '--issue', '8', 'task-status'];
   const output: string[] = [];
-  for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) runCli([...args, ...format], value => output.push(value));
+  for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) await runCli([...args, ...format], value => output.push(value));
   for (const value of output.slice(0, 3)) {
     expect(value).toContain(`reason: ${reason.slice(0, 300)}… (full: --format json)`);
     expect(value.trim().split('\n').at(-1)).toBe('next: Reconcile the live PR and publish task-impl for its current head');

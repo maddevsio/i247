@@ -25,21 +25,21 @@ beforeEach(() => {
   });
 });
 
-it('renders compact read-only task Markdown through the CLI using controlled GitHub observations', () => {
+it('renders compact read-only task Markdown through the CLI using controlled GitHub observations', async () => {
   const output: string[] = [];
-  runCli(['--config', fixtureFile.path, '--issue', '8', '--format', 'markdown', 'task-status'], value => output.push(value));
+  await runCli(['--config', fixtureFile.path, '--issue', '8', '--format', 'markdown', 'task-status'], value => output.push(value));
   expect(output).toHaveLength(1);
   expect(output[0].startsWith('#8 open · owner Unassigned')).toBe(true);
   expect(output[0]).toContain('phase: ❔ unknown');
   expect(execFileSync).toHaveBeenCalled();
 });
 
-it('exposes brief as text through the public task command and retains full JSON', () => {
+it('exposes brief as text through the public task command and retains full JSON', async () => {
   const output: string[] = [];
   const args = ['--config', fixtureFile.path, '--issue', '8'];
-  runCli([...args, '--format', 'brief', 'task-status'], value => output.push(value));
+  await runCli([...args, '--format', 'brief', 'task-status'], value => output.push(value));
   expect(output[0]).toContain('next: not a factory task: Expected section 1');
   expect(output[0]).not.toContain('null');
-  runCli([...args, '--format', 'json', 'task-status'], value => output.push(value));
+  await runCli([...args, '--format', 'json', 'task-status'], value => output.push(value));
   expect(JSON.parse(output[1])).toHaveProperty('assignmentHistory');
 });

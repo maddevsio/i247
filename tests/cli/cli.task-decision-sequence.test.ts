@@ -87,7 +87,7 @@ it('refuses other writers during a pending result and permits the owning command
 });
 
 
-it.each(['review', 'decide', 'task-impl'])('keeps a failed %s invocation bound to its original head across CLI restart', command => {
+it.each(['review', 'decide', 'task-impl'])('keeps a failed %s invocation bound to its original head across CLI restart', async command => {
   configured();
   if (command !== 'task-impl') assign();
   const directory = temporaryDirectory('bound-retry-');
@@ -104,14 +104,14 @@ it.each(['review', 'decide', 'task-impl'])('keeps a failed %s invocation bound t
   const retained = verbState.f.state();
   verbState.f.hook(); verbState.f.pull.head.sha = data.previousSha;
   let refusal: unknown;
-  try { ownerCli.runCli(argv, () => {}); } catch (error) { refusal = error; }
+  try { await ownerCli.runCli(argv, () => {}); } catch (error) { refusal = error; }
   expect(refusal).toBeInstanceOf(ownerVerbRefusal.VerbRefusal);
   expect((refusal as Error).message).toBe(`head changed since the original request (${data.candidateSha} → ${data.previousSha}); ${command === 'task-impl' ? 're-check the new head' : 'wait for task-impl on it (task-status), then review that SHA'}`);
   expect(verbState.f.state()).toEqual(retained);
   expect(verbState.comments).toEqual([]);
   verbState.f.pull.head.sha = data.candidateSha;
   const output: string[] = [];
-  ownerCli.runCli(argv, value => output.push(value));
+  await ownerCli.runCli(argv, value => output.push(value));
   expect(JSON.parse(output[0]).result).toMatchObject({ status: 'published' });
   directory.remove();
 });

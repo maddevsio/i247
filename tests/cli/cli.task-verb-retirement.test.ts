@@ -23,7 +23,7 @@ it('assigns replacement ordinals within a cycle, keeps retries stable and projec
 });
 
 
-it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is %s without losing the decision', disposition => {
+it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is %s without losing the decision', async disposition => {
   configured(); assign();
   verbState.f.afterWrite(endpoint => {
     if (endpoint.endsWith('/issues/8') && verbState.f.state().requests.some(r => r.id.startsWith('comment-'))) throw new Error('Evidence write uncertain');
@@ -58,7 +58,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   for (const command of ['task-status', 'pr-status']) {
     for (const format of ['json', 'text']) {
       const output: string[] = [];
-      ownerCli.runCli(['--config', config, '--issue', '8', ...(command === 'pr-status' ? ['--pr', '17'] : []), '--format', format, command], value => output.push(value));
+      await ownerCli.runCli(['--config', config, '--issue', '8', ...(command === 'pr-status' ? ['--pr', '17'] : []), '--format', format, command], value => output.push(value));
       expect(output.join('')).toContain('superseded');
     }
   }

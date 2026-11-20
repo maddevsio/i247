@@ -68,8 +68,8 @@ it('produces identical read output through flags, JSON files and stdin without e
   try {
     const path = request.path;
     const outputs: string[] = [];
-    runCli(['github-inventory', '--format', 'json'], text => outputs.push(text));
-    runCli(['github-inventory', '--input', path], text => outputs.push(text));
+    await runCli(['github-inventory', '--format', 'json'], text => outputs.push(text));
+    await runCli(['github-inventory', '--input', path], text => outputs.push(text));
     outputs.push(execFileSync('bin/i247', ['github-inventory', '--input', '-'], { input: '{"format":"json"}', encoding: 'utf8' }));
     expect(outputs[1]).toBe(outputs[0]);
     expect(outputs[2]).toBe(outputs[0]);
@@ -77,14 +77,14 @@ it('produces identical read output through flags, JSON files and stdin without e
   } finally { request.remove(); }
 }, 30000);
 
-it('reads stdin through the controlled filesystem boundary and honors fallback configuration', () => {
+it('reads stdin through the controlled filesystem boundary and honors fallback configuration', async () => {
   const read = vi.spyOn(fs, 'readFileSync').mockReturnValue('{"format":"json"}');
   try {
     expect(requestValues('github-inventory', { input: '-' }, ['github-inventory'])).toEqual({ format: 'json' });
     expect(read).toHaveBeenCalledWith(0, 'utf8');
   } finally { read.mockRestore(); }
   const output: string[] = [];
-  runCli(['github-inventory', '--default-config', '/fallback'], text => output.push(text));
+  await runCli(['github-inventory', '--default-config', '/fallback'], text => output.push(text));
   expect(output[0]).toContain('REST');
 });
 

@@ -8,7 +8,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 
 
-it('publishes product decisions through the CLI with JSON receipts and recovers uncertain comment writes', () => {
+it('publishes product decisions through the CLI with JSON receipts and recovers uncertain comment writes', async () => {
   configured(); assign(); review(); verbState.comments = []; assign('acceptor');
   const directory = temporaryDirectory('product-decision-');
   const notes = path.join(directory.path, 'notes.md');
@@ -18,7 +18,7 @@ it('publishes product decisions through the CLI with JSON receipts and recovers 
   verbState.uncertain = 'comment';
   expect(() => runCli(argv, () => {})).toThrow('uncertain');
   verbState.uncertain = '';
-  const output: string[] = []; runCli(argv, value => output.push(value));
+  const output: string[] = []; await runCli(argv, value => output.push(value));
   expect(JSON.parse(output[0])).toMatchObject({ command: 'decide', requestId: verbState.f.state().decisions.at(-1)!.id });
   expect(verbState.comments).toHaveLength(1);
   directory.remove();
