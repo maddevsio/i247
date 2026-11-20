@@ -97,3 +97,13 @@ check.it('does not create another crossing when a reset horizon changes while qu
   await check.expect(consume()).rejects.toThrow('No usable reset');
   check.expect(writes()).toHaveLength(1);
 });
+
+check.it('reports a non-Error preparation failure without sending a reset request', async () => {
+  const config = fixture.resetConfig();
+  const cause = { reason: 'invalid local policy' };
+  Object.defineProperty(config.policy, 'capacityFreshMs', { get() { throw cause; } });
+  await check.expect(owner.consumeCapacityReset(config, fixture.resetCoordinator, 'codex')).rejects.toMatchObject({
+    message: 'Reset preparation failed', cause,
+  });
+  check.expect(writes()).toEqual([]);
+});

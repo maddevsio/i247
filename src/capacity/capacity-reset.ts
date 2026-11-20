@@ -20,13 +20,16 @@ export async function consumeCapacityReset(config: FactoryConfig, actor: Actor, 
   if (provider === 'claude') return consumeClaude(config, retry);
   return withResetStore(provider, async (ledger, save) => {
     let attempt!: Attempt;
-    let guardFailure: unknown;
+    let guardFailure: Error | undefined;
     const reading = await readCodexLimits(reading => {
       try {
         attempt = prepareReset(config, provider, reading.identity, codexQuota(reading.limits), ledger, retry).attempt;
         save(); // Durable intent precedes the provider request, including explicit retries.
         return attempt.id;
-      } catch (error) { guardFailure = error; throw error; }
+      } catch (error) {
+        guardFailure = error instanceof Error ? error : new Error('Reset preparation failed', { cause: error });
+        throw guardFailure;
+      }
     });
     if (guardFailure) throw guardFailure;
     if (reading.failure) throw new VerbRefusal('Reset observation or execution failed; retry explicitly with --retry');

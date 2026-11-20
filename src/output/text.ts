@@ -1,7 +1,9 @@
+const MAX_FACT_CHARACTERS = 300;
+
 const clean = (value: string) => {
   const normalized = value.replace(/[\r\n]+/g, ' ').replace(/⛔/gu, '❔');
   const characters = Array.from(normalized);
-  return characters.length > 300 ? characters.slice(0, 300).join('') + '… (full: --format json)' : normalized;
+  return characters.length > MAX_FACT_CHARACTERS ? characters.slice(0, MAX_FACT_CHARACTERS).join('') + '… (full: --format json)' : normalized;
 };
 
 /** Compact facts share escaping, omission and ordering; observation stays outside rendering. */

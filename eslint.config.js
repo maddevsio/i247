@@ -21,6 +21,7 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/only-throw-error': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       'unicorn/prefer-early-return': 'error',
       'unicorn/prefer-switch': 'error',
@@ -30,7 +31,8 @@ export default tseslint.config(
   {
     files: [
       'src/adr/**/*.ts', 'src/board/**/*.ts', 'src/capacity/**/*.ts', 'src/findings/**/*.ts',
-      'src/native/**/*.ts', 'src/output/**/*.ts', 'src/quality/**/*.ts', 'src/runtime/**/*.ts',
+      'src/github/**/*.ts', 'src/native/**/*.ts', 'src/output/**/*.ts', 'src/publication/**/*.ts',
+      'src/quality/**/*.ts', 'src/runtime/**/*.ts',
       'src/state/**/*.ts', 'src/throttle/**/*.ts',
     ],
     rules: { 'no-nested-ternary': 'error' },
@@ -43,6 +45,12 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'error',
       '@typescript-eslint/no-unsafe-member-access': 'error',
+    },
+  },
+  {
+    files: ['src/output/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-magic-numbers': ['error', { ignore: [-1, 0, 1], ignoreEnums: true, ignoreArrayIndexes: true }],
     },
   },
 );
