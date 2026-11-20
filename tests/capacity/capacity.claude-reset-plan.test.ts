@@ -20,10 +20,13 @@ it.each(['usable', 'reserve', 'missing', 'malformed'])('carries native Claude gr
     ] }],
   } } });
   const count = kind === 'usable' ? 3 : 1;
-  const bank = kind === 'missing' ? undefined : kind === 'malformed' ? { eligible: 'unknown' } : {
+  const validBank = {
     eligible: true, next_grant_id: 'weekly_gift', grants: [{ id: 'weekly_gift', resets_left: count,
       usable_now: true, paused: false, clears: ['seven_day'], starts_at: null, ends_at: '2026-12-01T00:00:00Z' }],
   };
+  let bank: unknown;
+  if (kind === 'malformed') bank = { eligible: 'unknown' };
+  else if (kind !== 'missing') bank = validBank;
   quotaBoundary.nativeState.httpReply.body = JSON.stringify({ seven_day: { utilization: 99, resets_at: quotaBoundary.reset }, cedar_ember: bank });
   const result = await withThrottle(config, 'example', () => throttleCapacity(config, 'example'));
   const text = renderCapacity(result);

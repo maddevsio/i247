@@ -9,7 +9,15 @@ it.each(['EACCES', 'ENOENT'])('bounds Codex startup failures %s', async code => 
   expect((await ownerCapacityCodex.collectCodex()).quota.reason).toBe(code === 'ENOENT' ? 'cli_not_found' : 'exec_failed');
 });
 
-it.each(['stdin', 'exit', 'timeout', 'oversize', 'invalid', 'rpc', 'init'])('cleans up Codex on %s', async failure => {
+it.each([
+  ['stdin', 'protocol_error'],
+  ['exit', 'protocol_error'],
+  ['timeout', 'timeout'],
+  ['oversize', 'output_limit'],
+  ['invalid', 'protocol_error'],
+  ['rpc', 'rpc_error'],
+  ['init', 'protocol_error'],
+] as const)('cleans up Codex on %s', async (failure, expectedReason) => {
   ownerNativeQuotaFixture.nativeState.reply = () => {
     if (failure === 'stdin') ownerNativeQuotaFixture.nativeState.child.stdin.emit('error', new Error('PRIVATE'));
     if (failure === 'exit') ownerNativeQuotaFixture.nativeState.child.emit('exit', 1);
@@ -20,15 +28,19 @@ it.each(['stdin', 'exit', 'timeout', 'oversize', 'invalid', 'rpc', 'init'])('cle
   };
   const result = ownerCapacityCodex.collectCodex();
   await vi.advanceTimersByTimeAsync(10000);
-  expect((await result).quota.reason).toBe(failure === 'timeout' ? 'timeout' : failure === 'oversize' ? 'output_limit' : failure === 'rpc' ? 'rpc_error' : 'protocol_error');
+  expect((await result).quota.reason).toBe(expectedReason);
   expect(ownerNativeQuotaFixture.nativeState.child.kill).toHaveBeenCalledOnce();
   ownerNativeQuotaFixture.nativeState.child.emit('exit', 0);
   expect(ownerNativeQuotaFixture.nativeState.child.kill).toHaveBeenCalledOnce();
 });
 
-it.each([null, { type: 'apiKey' }, 'PRIVATE'])('handles non-subscription and invalid account results %j', async account => {
+it.each([
+  [null, 'not_logged_in'],
+  [{ type: 'apiKey' }, 'api_key_auth_no_subscription_quota'],
+  ['PRIVATE', 'protocol_error'],
+] as const)('handles non-subscription and invalid account results %j', async (account, expectedReason) => {
   ownerNativeQuotaFixture.nativeState.reply = value => value.method === 'account/read' ? ownerNativeQuotaFixture.message({ id: 1, result: { account } }) : ownerNativeQuotaFixture.codexReply(value);
-  expect((await ownerCapacityCodex.collectCodex()).quota.reason).toBe(account === null ? 'not_logged_in' : typeof account === 'string' ? 'protocol_error' : 'api_key_auth_no_subscription_quota');
+  expect((await ownerCapacityCodex.collectCodex()).quota.reason).toBe(expectedReason);
 });
 
 it('ignores notifications and foreign IDs, rejects server requests, and parses split response lines', async () => {

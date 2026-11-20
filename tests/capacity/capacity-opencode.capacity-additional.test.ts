@@ -90,7 +90,18 @@ it.each(['json', 'relative', 'default'])('supports legacy OpenCode JSON with %s 
   expect((await collectOpenCode()).quota).toMatchObject({ status: 'unknown', freshness: 'last_known', age_seconds: 12, reason: 'provider_rate_limited' });
 });
 
-it.each(['missing', 'empty-db', 'ambiguous', 'bad-json', 'oversize', 'bad-schema', 'symlink', 'directory', 'bad-parent', 'legacy-bad'])('keeps %s OpenCode credentials unknown and never falls back across stores', async kind => {
+it.each([
+  ['missing', 'credentials_unavailable'],
+  ['empty-db', 'credentials_unavailable'],
+  ['ambiguous', 'ambiguous_account'],
+  ['bad-json', 'schema_mismatch'],
+  ['oversize', 'schema_mismatch'],
+  ['bad-schema', 'schema_mismatch'],
+  ['symlink', 'credentials_unavailable'],
+  ['directory', 'credentials_unavailable'],
+  ['bad-parent', 'credentials_unavailable'],
+  ['legacy-bad', 'schema_mismatch'],
+] as const)('keeps %s OpenCode credentials unknown and never falls back across stores', async (kind, expectedReason) => {
   const path = join(data, 'opencode.db');
   if (kind === 'empty-db') database([]);
   if (kind === 'ambiguous') database([{ type: 'key', key: 'one' }, { type: 'key', key: 'two' }]);
@@ -102,7 +113,7 @@ it.each(['missing', 'empty-db', 'ambiguous', 'bad-json', 'oversize', 'bad-schema
   if (kind === 'bad-parent') { fs.writeFileSync(path, 'PRIVATE'); vi.stubEnv('OPENCODE_DB', join(path, 'db')); }
   if (kind === 'legacy-bad') fs.writeFileSync(join(data, 'auth.json'), '{}');
   const result = await collectOpenCode();
-  expect(result.quota.reason).toBe(kind === 'ambiguous' ? 'ambiguous_account' : ['missing', 'empty-db', 'symlink', 'directory', 'bad-parent'].includes(kind) ? 'credentials_unavailable' : 'schema_mismatch');
+  expect(result.quota.reason).toBe(expectedReason);
   expect(http.get).not.toHaveBeenCalled();
 });
 

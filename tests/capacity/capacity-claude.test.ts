@@ -4,25 +4,46 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import * as ownerCapacityClaude from '../../src/capacity/capacity-claude.js';
 
-it.each([401, 403, 429, 302, undefined])('keeps Claude HTTP status %s unknown without following redirects', async status => {
+it.each([
+  [401, 'provider_unauthorized'],
+  [403, 'provider_forbidden'],
+  [429, 'provider_rate_limited'],
+  [302, 'provider_error'],
+  [undefined, 'provider_error'],
+] as const)('keeps Claude HTTP status %s unknown without following redirects', async (status, expectedReason) => {
   ownerNativeQuotaFixture.nativeState.httpReply.status = status;
   const result = await ownerCapacityClaude.collectClaude();
-  expect(result.quota.reason).toBe(status === 401 ? 'provider_unauthorized' : status === 403 ? 'provider_forbidden' : status === 429 ? 'provider_rate_limited' : 'provider_error');
+  expect(result.quota.reason).toBe(expectedReason);
   expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledOnce();
   expect(JSON.stringify(result)).not.toContain('PRIVATE');
 });
 
-it.each(['timeout', 'oversize', 'stream', 'connection'])('bounds Claude HTTP %s failures', async failure => {
+it.each([
+  ['timeout', 'timeout'],
+  ['oversize', 'output_limit'],
+  ['stream', 'network_error'],
+  ['connection', 'network_error'],
+] as const)('bounds Claude HTTP %s failures', async (failure, expectedReason) => {
   ownerNativeQuotaFixture.nativeState.httpReply.never = failure === 'timeout' || failure === 'connection';
   ownerNativeQuotaFixture.nativeState.httpReply.body = 'PRIVATE'.repeat(10000);
   ownerNativeQuotaFixture.nativeState.httpReply.error = failure === 'stream';
   const result = ownerCapacityClaude.collectClaude();
   if (failure === 'connection') ownerNativeQuotaFixture.nativeState.request.emit('error', new Error('PRIVATE'));
   await vi.advanceTimersByTimeAsync(10000);
-  expect((await result).quota.reason).toBe(failure === 'timeout' ? 'timeout' : failure === 'oversize' ? 'output_limit' : 'network_error');
+  expect((await result).quota.reason).toBe(expectedReason);
 });
 
-it.each(['bad-json', 'schema', 'empty', 'expired', 'changed', 'changed-invalid', 'oversize', 'directory', 'symlink'])('rejects Claude credentials: %s', async failure => {
+it.each([
+  ['bad-json', 'credentials_unavailable'],
+  ['schema', 'credentials_unavailable'],
+  ['empty', 'credentials_unavailable'],
+  ['expired', 'token_expired'],
+  ['changed', 'credential_changed'],
+  ['changed-invalid', 'credential_changed'],
+  ['oversize', 'output_limit'],
+  ['directory', 'credentials_unavailable'],
+  ['symlink', 'credentials_unavailable'],
+] as const)('rejects Claude credentials: %s', async (failure, expectedReason) => {
   if (failure === 'bad-json') writeFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, '{PRIVATE');
   if (failure === 'schema') writeFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, '{}');
   if (failure === 'empty') ownerNativeQuotaFixture.credential('');
@@ -33,7 +54,7 @@ it.each(['bad-json', 'schema', 'empty', 'expired', 'changed', 'changed-invalid',
   if (failure.startsWith('changed')) ownerNativeQuotaFixture.nativeState.httpReply.beforeResponse = () => {
     if (failure === 'changed') ownerNativeQuotaFixture.credential('PRIVATE_CHANGED'); else rmSync(ownerNativeQuotaFixture.nativeState.credentialPath);
   };
-  expect((await ownerCapacityClaude.collectClaude()).quota.reason).toBe(failure === 'expired' ? 'token_expired' : failure === 'oversize' ? 'output_limit' : failure === 'changed' ? 'credential_changed' : failure === 'changed-invalid' ? 'credential_changed' : 'credentials_unavailable');
+  expect((await ownerCapacityClaude.collectClaude()).quota.reason).toBe(expectedReason);
 });
 
 it.each(['{PRIVATE', '{}', '{"five_hour":{"utilization":"PRIVATE"}}'])('rejects malformed Claude usage %s', async body => {
