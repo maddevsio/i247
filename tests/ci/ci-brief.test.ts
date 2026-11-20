@@ -45,9 +45,17 @@ it('adds an immediate brief without changing native evidence or trusting stale/a
   evidence.status = 'failure';
   expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), read)).toMatchObject({ status: 'failure', failed_stage: 'tests', diagnostic: 'Expected 2, received 1' });
   expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), () => null)).toMatchObject({ status: 'failure', failed_stage: 'Required gate', diagnostic: expect.stringContaining('Diagnostic unavailable') });
-  for (const status of ['pending', 'cancelled', 'stale', 'no-run', 'unavailable', 'success'] as const) {
+  const cases = [
+    ['pending', 'pending'],
+    ['cancelled', 'failure'],
+    ['stale', 'unknown'],
+    ['no-run', 'unknown'],
+    ['unavailable', 'unknown'],
+    ['success', 'success'],
+  ] as const;
+  for (const [status, expected] of cases) {
     evidence.status = status;
-    expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), () => null).status).toBe(status === 'pending' ? 'pending' : status === 'cancelled' ? 'failure' : status === 'success' ? 'success' : 'unknown');
+    expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), () => null).status).toBe(expected);
   }
   evidence.status = 'pending'; read.mockClear();
   expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), read).status).toBe('pending');

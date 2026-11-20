@@ -6,8 +6,11 @@ const base = 'b'.repeat(40), head = 'a'.repeat(40), tree = 'd'.repeat(40);
 const env = { GITHUB_REPOSITORY: 'owner/repo', EXPECTED_BASE: base, EXPECTED_SHA: head, RUNNER_LANE: 'candidate' };
 afterEach(() => vi.restoreAllMocks());
 it('requires the live base, ordered full parents and a clean recomputed tree before CI installation', () => {
-  const boundary = (branch = base, parents = `${base} ${head}`, computed = tree) => vi.mocked(spawnSync).mockImplementation((command, args) => ({ status: 0,
-    stdout: command === 'gh' ? JSON.stringify({ commit: { sha: branch } }) : args?.[0] === 'show' ? `${parents}\n${tree}` : computed }) as ReturnType<typeof spawnSync>);
+  const boundary = (branch = base, parents = `${base} ${head}`, computed = tree) => vi.mocked(spawnSync).mockImplementation((command, args) => {
+    const checkout = args?.[0] === 'show' ? `${parents}\n${tree}` : computed;
+    const stdout = command === 'gh' ? JSON.stringify({ commit: { sha: branch } }) : checkout;
+    return { status: 0, stdout } as ReturnType<typeof spawnSync>;
+  });
   boundary(); verifyMergeCheckout(env, 'main');
   boundary(head); expect(() => verifyMergeCheckout(env, 'main')).toThrow('current base mismatch');
   boundary(base, `${head} ${base}`); expect(() => verifyMergeCheckout(env, 'main')).toThrow('parents mismatch');

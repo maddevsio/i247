@@ -22,8 +22,10 @@ beforeEach(() => {
   wire = nativeCiEvidence(); runs = [wire.run];
   vi.mocked(spawnSync).mockImplementation((_command, args) => {
     const endpoint = String(args![3]);
-    const payload = endpoint.includes('/workflows/') ? { total_count: runs.length, workflow_runs: runs }
-      : endpoint.includes('/jobs?') ? { total_count: wire.jobs.length, jobs: wire.jobs } : wire.run;
+    let payload;
+    if (endpoint.includes('/workflows/')) payload = { total_count: runs.length, workflow_runs: runs };
+    else if (endpoint.includes('/jobs?')) payload = { total_count: wire.jobs.length, jobs: wire.jobs };
+    else payload = wire.run;
     return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof spawnSync>;
   });
 });

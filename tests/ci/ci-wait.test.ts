@@ -25,8 +25,10 @@ function github(status: string, conclusion: string | null) {
   vi.mocked(childProcess.spawnSync).mockImplementation((_cmd, args) => {
     const path = (args as string[]).filter(value => value !== '--include').at(-1)!;
     const current = { ...run, status, conclusion };
-    const payload = path.includes('/workflows/') ? { total_count: 1, workflow_runs: [current] }
-      : path.includes('/jobs?') ? { total_count: jobs.length, jobs: jobs.map(job => ({ ...job, status, conclusion })) } : current;
+    let payload;
+    if (path.includes('/workflows/')) payload = { total_count: 1, workflow_runs: [current] };
+    else if (path.includes('/jobs?')) payload = { total_count: jobs.length, jobs: jobs.map(job => ({ ...job, status, conclusion })) };
+    else payload = current;
     return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof childProcess.spawnSync>;
   });
 }

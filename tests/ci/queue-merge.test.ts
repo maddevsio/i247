@@ -117,7 +117,10 @@ function gitResponse(args: Parameters<typeof execFileSync>[1]) {
   if (problem === op) throw Object.assign(new Error('controlled failure'), { status: op === 'merge-tree' ? 1 : 2 });
   if (op === 'merge-tree') return tree;
   if (op === 'commit-tree') return merge;
-  if (op === 'show') return args?.includes('--remerge-diff') ? (problem === 'dirty' ? 'resolution' : '') : (problem === 'parents' ? base : `${original} ${base}`);
+  if (op === 'show') {
+    if (args?.includes('--remerge-diff')) return problem === 'dirty' ? 'resolution' : '';
+    return problem === 'parents' ? base : `${original} ${base}`;
+  }
   if (op === 'push') {
     const persisted = plans().map(name => JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + name, 'utf8'))).find(plan => plan.pr === 17);
     expect(persisted).toMatchObject({ merge });

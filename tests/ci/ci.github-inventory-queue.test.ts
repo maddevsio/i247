@@ -14,8 +14,11 @@ it('binds a full queue delivery including actual native CI and bulk GraphQL labe
     const evidence = nativeCiEvidence();
     vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
       const endpoint = String(args!.filter(value => value !== '--include').at(-1));
-      const value = endpoint.endsWith('/pulls/1') ? queueState.pulls.get(1) : endpoint.includes('/workflows/') ? { total_count: 1, workflow_runs: [evidence.run] }
-        : endpoint.includes('/jobs?') ? { total_count: 1, jobs: evidence.jobs } : evidence.run;
+      let value;
+      if (endpoint.endsWith('/pulls/1')) value = queueState.pulls.get(1);
+      else if (endpoint.includes('/workflows/')) value = { total_count: 1, workflow_runs: [evidence.run] };
+      else if (endpoint.includes('/jobs?')) value = { total_count: 1, jobs: evidence.jobs };
+      else value = evidence.run;
       return { status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof child.spawnSync>;
     });
     const real = vi.mocked(child.execFileSync).getMockImplementation()!;

@@ -27,8 +27,10 @@ it('records bounded observations and uses one observation and a pull readback ac
   vi.mocked(spawnSync).mockImplementation((_command, args) => {
     const path = String(args!.filter(value => value !== '--include').at(-1)); requests.push(path);
     const run = { ...evidence.run, run_attempt: attempt };
-    const value = path.includes('/workflows/') ? { total_count: 1, workflow_runs: [run] }
-      : path.includes('/jobs?') ? { total_count: 1, jobs: [{ ...evidence.jobs[0], run_attempt: attempt }] } : run;
+    let value;
+    if (path.includes('/workflows/')) value = { total_count: 1, workflow_runs: [run] };
+    else if (path.includes('/jobs?')) value = { total_count: 1, jobs: [{ ...evidence.jobs[0], run_attempt: attempt }] };
+    else value = run;
     return { status: 0, stdout: JSON.stringify(value) } as never;
   });
   const measure = (action: () => void) => { fixture.calls.length = 0; requests = []; action(); return fixture.calls.length + requests.length; };
@@ -99,9 +101,10 @@ it('only workflow_runs order changes: publication must pass', () => {
   vi.mocked(spawnSync).mockImplementation((_cmd, args) => {
     const path = String(args!.filter(value => value !== '--include').at(-1));
     const id = Number(/\/runs\/(\d+)/.exec(path)?.[1]);
-    const value = path.includes('/workflows/') ? { total_count: 2, workflow_runs: ++lists % 2 ? runs : [...runs].reverse() }
-      : path.includes('/jobs?') ? { total_count: 2, jobs: [101, 100].map(offset => ({ ...e.jobs[0], id: id + offset, run_id: id, html_url: `https://github.com/job/${id + offset}` })) }
-      : runs.find(run => run.id === id);
+    let value;
+    if (path.includes('/workflows/')) value = { total_count: 2, workflow_runs: ++lists % 2 ? runs : [...runs].reverse() };
+    else if (path.includes('/jobs?')) value = { total_count: 2, jobs: [101, 100].map(offset => ({ ...e.jobs[0], id: id + offset, run_id: id, html_url: `https://github.com/job/${id + offset}` })) };
+    else value = runs.find(run => run.id === id);
     return { status: 0, stdout: JSON.stringify(value) } as never;
   });
   expect(publishReadiness(config, 17).changed).toBe(true);

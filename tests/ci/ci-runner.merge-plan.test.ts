@@ -22,13 +22,21 @@ const report = (): CheckResult => JSON.parse(readFileSync(path, 'utf8'));
 
 function planConfigChange() {
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-  vi.mocked(spawnSync).mockImplementation((command, args) => ({
-    status: 0, stdout: command === 'git' ? ({ 'rev-parse': merge, show: args?.includes('--format=%H%n%P') ? `${merge}\n${base} ${head}` : `${base} ${head}\n${merge}`,
-      'merge-tree': merge, diff: `:100644 100644 ${base} ${merge} M\0i247.yaml\0` }[args![0]] ?? '')
-      : command === 'gh' ? JSON.stringify({ number: 17, state: 'open', base: { sha: base, ref: 'main' },
+  vi.mocked(spawnSync).mockImplementation((command, args) => {
+    let stdout = '';
+    if (command === 'git') {
+      const show = args?.includes('--format=%H%n%P') ? `${merge}\n${base} ${head}` : `${base} ${head}\n${merge}`;
+      const gitOutputs: Record<string, string> = {
+        'rev-parse': merge, show, 'merge-tree': merge, diff: `:100644 100644 ${base} ${merge} M\0i247.yaml\0`,
+      };
+      stdout = gitOutputs[args![0]] ?? '';
+    } else if (command === 'gh') {
+      stdout = JSON.stringify({ number: 17, state: 'open', base: { sha: base, ref: 'main' },
         merge_commit_sha: merge, head: { sha: head, ref: 'feature', repo: { full_name: 'owner/repo' } },
-        workflow_runs: [{ head_sha: base, head_branch: 'main', event: 'push', conclusion: 'success' }] }) : '',
-  }) as ReturnType<typeof spawnSync>);
+        workflow_runs: [{ head_sha: base, head_branch: 'main', event: 'push', conclusion: 'success' }] });
+    }
+    return { status: 0, stdout } as ReturnType<typeof spawnSync>;
+  });
   expect(runCiPhase('identity', env)).toBe(true);
   expect(runCiPlan(env)).toBe(true);
   expect(runCiPhase('install', env)).toBe(true);

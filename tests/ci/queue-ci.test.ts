@@ -130,7 +130,8 @@ it.each(['ordinary', 'candidate'] as const)('records queued PR displacement and 
     if (endpoint.includes('/runs?')) return JSON.stringify({ total_count: total, workflow_runs: [1, 2, 3, 4].map(id => ({ id, head_branch: 'ordinary', head_sha: candidateSha, status: id === 4 ? 'in_progress' : 'queued', event: id === 3 ? 'push' : 'workflow_dispatch' })) });
     if (endpoint.endsWith('/cancel')) { cancelled = true; return ''; }
     if (endpoint.endsWith('/rerun')) return '';
-    return JSON.stringify({ status: endpoint.endsWith('/1') ? cancelled ? 'completed' : 'queued' : 'in_progress', conclusion: cancelled ? 'cancelled' : null });
+    const firstRunStatus = cancelled ? 'completed' : 'queued';
+    return JSON.stringify({ status: endpoint.endsWith('/1') ? firstRunStatus : 'in_progress', conclusion: cancelled ? 'cancelled' : null });
   });
   dispatchCi(config, 'example', 17, candidateSha, 'feature', missing, lane);
   vi.mocked(ci.ciSnapshot).mockReset().mockReturnValue(green);

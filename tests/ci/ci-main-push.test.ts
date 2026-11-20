@@ -24,7 +24,14 @@ function fixture(overrides: Record<string, unknown> = {}) {
   };
   const execute = vi.fn((command: string, args: string[]) => {
     const path = args.at(-1)!;
-    const key = path in responses ? path : command === 'git' ? 'tree' : path.endsWith(`/commits/${merge}`) ? 'tested' : path.endsWith('/pulls') ? 'pulls' : path.includes('/issues/') ? 'issue' : path.endsWith('/jobs') ? 'jobs' : 'runs';
+    let key;
+    if (path in responses) key = path;
+    else if (command === 'git') key = 'tree';
+    else if (path.endsWith(`/commits/${merge}`)) key = 'tested';
+    else if (path.endsWith('/pulls')) key = 'pulls';
+    else if (path.includes('/issues/')) key = 'issue';
+    else if (path.endsWith('/jobs')) key = 'jobs';
+    else key = 'runs';
     return { status: 0, stdout: key === 'tree' ? String(responses[key]) : JSON.stringify(responses[key]) };
   });
   return execute;

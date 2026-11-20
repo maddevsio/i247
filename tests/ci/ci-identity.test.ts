@@ -44,13 +44,18 @@ it('checks out and validates the merge candidate without confusing it with the r
     CANDIDATE_PR: '39', CANDIDATE_SHORT_SHA: 'aaaaaaa', CANDIDATE_REF: 'feature' };
   const pull = { number: 39, state: 'open', base: { sha: base, ref: 'main' }, merge_commit_sha: merge,
     head: { sha: candidateSha, ref: 'feature', repo: { full_name: 'owner/repo' } } };
-  vi.mocked(spawnSync).mockImplementation((command, args) => ({ status: 0, stdout: command === 'gh' ? JSON.stringify({ commit: { sha: base } }) : args?.[0] === 'show' ? `${base} ${candidateSha}\n${merge}` : merge }) as ReturnType<typeof spawnSync>);
+  const mockCheckout = (liveBase: string) => vi.mocked(spawnSync).mockImplementation((command, args) => {
+    const checkout = args?.[0] === 'show' ? `${base} ${candidateSha}\n${merge}` : merge;
+    const stdout = command === 'gh' ? JSON.stringify({ commit: { sha: liveBase } }) : checkout;
+    return { status: 0, stdout } as ReturnType<typeof spawnSync>;
+  });
+  mockCheckout(base);
   verifyCandidate(env, merge, () => pull);
   verifyCandidate({ ...env, MERGE_SHORT_SHA: undefined, BASE_SHORT_SHA: undefined }, merge, () => pull);
   verifyCandidate({ ...env, GITHUB_SHA: base, GITHUB_REF_NAME: 'main' }, merge, () => pull);
   expect(() => verifyCandidate({ ...env, CANDIDATE_REF: 'other' }, merge, () => pull)).toThrow('PR mismatch');
   verifyCandidate(env, merge, () => ({ ...pull, base: { sha: candidateSha, ref: 'main' }, merge_commit_sha: base }));
-  vi.mocked(spawnSync).mockImplementation((command, args) => ({ status: 0, stdout: command === 'gh' ? JSON.stringify({ commit: { sha: candidateSha } }) : args?.[0] === 'show' ? `${base} ${candidateSha}\n${merge}` : merge }) as ReturnType<typeof spawnSync>);
+  mockCheckout(candidateSha);
   for (const RUNNER_LANE of ['ordinary', undefined]) {
     vi.mocked(spawnSync).mockClear();
     verifyCandidate({ ...env, RUNNER_LANE }, merge, () => pull);
