@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import { readCheckResult } from '../fixtures/check-fixture.js';
 import * as checkResults from '../../src/quality/check-result.js';
 import { runCiPlan } from '../../src/ci/ci-plan-runner.js';
 import { runCiPhase } from '../../src/ci/ci-runner.js';
@@ -13,7 +14,7 @@ vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 const temporary = temporaryDirectory('ci-runner-');
 const env = { RUNNER_TEMP: temporary.path, GITHUB_SHA: candidateSha, GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1',
   GITHUB_REF_NAME: 'main', GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_NAME: 'push', GITHUB_STEP_SUMMARY: join(temporary.path, 'summary.md') };
-const report = () => JSON.parse(readFileSync(join(temporary.path, 'ci-result.json'), 'utf8'));
+const report = () => readCheckResult(join(temporary.path, 'ci-result.json'));
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.mocked(spawnSync).mockReset(); });
 
 it('runs and persists phases, skips after failure, and always summarizes early or partial execution', () => {
@@ -32,10 +33,9 @@ it('runs and persists phases, skips after failure, and always summarizes early o
   expect(runCiPhase('gates', env)).toBe(true);
   writeSmokeReport('passed');
   expect(runCiPhase('conformance', env)).toBe(true);
-  runCiPhase('smoke', env);
-  runCiPhase('launcher', env);
+  for (const phase of ['smoke', 'launcher']) runCiPhase(phase, env);
   expect(runCiPhase('summary', env)).toBe(true);
-  expect(report().stages.filter((stage: { status: string }) => stage.status !== 'passed')).toEqual([]);
+  expect(report().stages.filter(stage => stage.status !== 'passed')).toEqual([]);
   expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('✅ success');
   const calls = vi.mocked(spawnSync).mock.calls;
   expect(calls.find(call => call[1]?.[0] === 'test')![2]).toMatchObject({ env: { TEST_PROGRESS_SUMMARY: env.GITHUB_STEP_SUMMARY } });
@@ -51,10 +51,10 @@ it('runs and persists phases, skips after failure, and always summarizes early o
   expect(runCiPhase('identity', env)).toBe(false);
   expect(diagnostic).toHaveBeenCalledWith(expect.stringContaining('CI identity failed: Error: Checkout and run SHA mismatch'));
   runCiPhase('summary', env);
-  expect(report().stages[0]).toMatchObject({ name: 'identity', status: 'failed', diagnostic: expect.stringContaining('SHA mismatch') });
+  expect(report().stages[0]).toMatchObject({ name: 'identity', status: 'failed', diagnostic: expect.stringContaining('SHA mismatch') as unknown });
   writeFileSync(join(temporary.path, 'ci-result.json'), JSON.stringify({ version: 0 }));
   runCiPhase('summary', env);
-  expect(report().stages.every((stage: { status: string }) => stage.status === 'unknown')).toBe(true);
+  expect(report().stages.every(stage => stage.status === 'unknown')).toBe(true);
   writeFileSync(join(temporary.path, 'ci-result.json'), 'invalid');
   runCiPhase('summary', env);
   expect(() => runCiPhase('unsupported', env)).toThrow('Unknown CI phase');
@@ -87,7 +87,7 @@ it('fails static gates before tests and supports individually named workflow ste
   vi.mocked(spawnSync).mockReturnValue({ status: 1, stdout: 'static error' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('gates', env)).toBe(false);
   expect(spawnSync).toHaveBeenCalledTimes(1);
-  expect(report().stages.find((stage: { name: string }) => stage.name === 'tests').status).toBe('skipped');
+  expect(report().stages.find(stage => stage.name === 'tests')?.status).toBe('skipped');
   expect(runCiPhase('adr', env)).toBe(false);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: '' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('lint', env)).toBe(true);
@@ -140,7 +140,7 @@ it('uses a report-only fallback after early failure with a current successful in
   const summary = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
   expect(summary).toContain('Attempt 2 health report');
   expect(summary).not.toContain('+ Received');
-  expect(report().stages.some((stage: { name: string }) => stage.name === 'healthgate')).toBe(false);
+  expect(report().stages.some(stage => stage.name === 'healthgate')).toBe(false);
 });
 
 it('retains the failed healthgate and avoids rescanning an attempted gate with no captured output', () => {
@@ -177,7 +177,7 @@ it('runs final conformance on the merge candidate and records its tested SHA', (
   expect(runCiPlan(dispatch)).toBe(true);
   vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: 'matrix green' } as ReturnType<typeof spawnSync>);
   expect(runCiPhase('conformance', dispatch)).toBe(true);
-  expect(report()).toMatchObject({ sha: merge, stages: expect.arrayContaining([expect.objectContaining({ name: 'conformance', status: 'passed' })]) });
+  expect(report()).toMatchObject({ sha: merge, stages: expect.arrayContaining([expect.objectContaining({ name: 'conformance', status: 'passed' })]) as unknown });
 });
 
 it('plans selective documentation runs with visible skips and preserves exact report identity', () => {
@@ -194,7 +194,7 @@ it('plans selective documentation runs with visible skips and preserves exact re
   const planned = report();
   expect(planned).toMatchObject({ sha: candidateSha, run: '42', attempt: '1' });
   for (const name of ['tests', 'build', 'smoke', 'healthgate', 'duplicates', 'deadcode', 'launcher', 'conformance']) {
-    expect(planned.stages.find((stage: { name: string }) => stage.name === name)).toMatchObject({ status: 'skipped', diagnostic: 'skipped: documentation' });
+    expect(planned.stages.find(stage => stage.name === name)).toMatchObject({ status: 'skipped', diagnostic: 'skipped: documentation' });
     vi.mocked(spawnSync).mockClear();
     expect(runCiPhase(name, plannedEnv)).toBe(true);
     expect(spawnSync).not.toHaveBeenCalled();
@@ -283,7 +283,7 @@ it('lists skipped conformance and its reason in the ordinary PR report and CI su
     .mockReturnValueOnce({ status: 1, stdout: '' } as ReturnType<typeof spawnSync>);
   expect(runCiPlan(dispatch)).toBe(true);
   expect(report().expected_stages).toContain('conformance');
-  expect(report().stages.find((stage: { name: string }) => stage.name === 'conformance')).toMatchObject({ status: 'skipped', diagnostic: 'skipped: head behind main' });
+  expect(report().stages.find(stage => stage.name === 'conformance')).toMatchObject({ status: 'skipped', diagnostic: 'skipped: head behind main' });
   vi.mocked(spawnSync).mockClear();
   expect(runCiPhase('conformance', dispatch)).toBe(true);
   expect(spawnSync).not.toHaveBeenCalled();
@@ -315,6 +315,6 @@ it('renders existing batch inputs with failed and unknown stages and measured or
   expect(markdown).toContain('| lint | ❌ failed | 1.2 s (1200 ms) |');
   expect(markdown).toContain('| tests | ❔ unknown | — |');
   expect(markdown).toContain('Durations are measured stage execution times; — means unavailable.');
-  expect(report().stages.find((stage: { name: string }) => stage.name === 'tests').status).toBe('unknown');
+  expect(report().stages.find(stage => stage.name === 'tests')?.status).toBe('unknown');
   expect(report().pr).toBe('');
 });
