@@ -17,7 +17,8 @@ function inspectOwned(path: string, area: OwnedArea, now: number) {
 }
 
 function inspectFile(config: FactoryConfig, path: string, local: string, info: Stats, area: OwnedArea | undefined, now: number, snapshot: boolean, withinBudget: boolean, violations: string[]): Entry {
-  const metadataName = local === 'state.json' ? 'core' : snapshot && local === 'snapshot.json' ? 'snapshot-manifest' : undefined;
+  const snapshotMetadata = snapshot && local === 'snapshot.json' ? 'snapshot-manifest' : undefined;
+  const metadataName = local === 'state.json' ? 'core' : snapshotMetadata;
   const metadata = metadataName !== undefined;
   const entry = { path: local, bytes: info.size, kind: metadataName ?? 'unknown', eligible: false, area: area?.name ?? (metadataName ?? 'unknown') };
   if (!info.isFile()) entry.kind = info.isSymbolicLink() ? 'symlink' : 'invalid-type';

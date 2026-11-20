@@ -1,10 +1,16 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { z } from 'zod';
 import type { CheckResult, CheckStage } from './check-result.ts';
 
-const reportObject = z.record(z.string(), z.unknown());
-const reportItems = z.array(z.unknown());
+function reportObject(value: unknown): Record<string, unknown> {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
+  return {};
+}
+
+function reportItemCount(value: unknown): number {
+  if (!Array.isArray(value)) throw new Error('Expected an array in the check report');
+  return value.length;
+}
 
 type Execute = (command: string, args: string[]) => { status: number | null; stdout?: string; stderr?: string; error?: Error };
 
@@ -42,16 +48,16 @@ export function collectMetrics(result: CheckResult, directory: string, read: (pa
       switch (stage.name) {
         case 'tests': {
           stage.metrics = { statements: 'unavailable', branches: 'unavailable', functions: 'unavailable', lines: 'unavailable' };
-          const tests = reportObject.parse(read(`${directory}/tests.json`));
+          const tests = reportObject(read(`${directory}/tests.json`));
           stage.metrics = { ...stage.metrics, tests: metric(tests.numTotalTests), passed: metric(tests.numPassedTests), failed: metric(tests.numFailedTests) };
           break;
         }
         case 'duplicates': {
-          stage.metrics = { findings: reportItems.parse(reportObject.parse(read('dist/code-quality/duplicates/jscpd-report.json')).duplicates).length };
+          stage.metrics = { findings: reportItemCount(reportObject(read('dist/code-quality/duplicates/jscpd-report.json')).duplicates) };
           break;
         }
         case 'deadcode': {
-          stage.metrics = { findings: reportItems.parse(reportObject.parse(read('dist/code-quality/deadcode/basta-report.json')).findings).length };
+          stage.metrics = { findings: reportItemCount(reportObject(read('dist/code-quality/deadcode/basta-report.json')).findings) };
           break;
         }
       }
@@ -76,13 +82,12 @@ function coverageFailures(coverageReport: Record<string, unknown>, dimensions: s
 }
 
 function coveragePercent(summary: unknown, dimension: string): unknown {
-  const fields = reportObject.safeParse(summary).data;
-  return reportObject.safeParse(fields?.[dimension]).data?.pct;
+  return reportObject(reportObject(summary)[dimension]).pct;
 }
 
 function collectCoverage(stage: CheckStage, read: NonNullable<Parameters<typeof collectMetrics>[2]>) {
       try {
-        const coverageReport = reportObject.parse(read('coverage/coverage-summary.json'));
+        const coverageReport = reportObject(read('coverage/coverage-summary.json'));
         const dimensions = ['statements', 'branches', 'functions', 'lines'];
         for (const name of dimensions) stage.metrics[name] = metric(coveragePercent(coverageReport.total, name));
         if (stage.status === 'failed' && stage.metrics.failed === 0) {

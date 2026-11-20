@@ -24,8 +24,9 @@ function renderedAudience(path: string, node: ts.Node) {
 /** Every literal role ID is forbidden, regardless of how an expression uses it. */
 export function roleLiteralErrors(root: string, sources: string[]): string[] {
   return sources.filter(path => /\.(?:[cm]?[jt]sx?|json)$/.test(path) && path !== 'config/config.ts' && !path.startsWith('examples/')).flatMap(path => {
+    const scriptKind = /\.[jt]sx$/.test(path) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
     const file = ts.createSourceFile(path, readFileSync(join(root, 'src', path), 'utf8'), ts.ScriptTarget.Latest, true,
-      path.endsWith('.json') ? ts.ScriptKind.JSON : /\.[jt]sx$/.test(path) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+      path.endsWith('.json') ? ts.ScriptKind.JSON : scriptKind);
     const errors: string[] = [];
     const visit = (node: ts.Node) => {
       if (ts.isStringLiteralLike(node) && roleNames.has(node.text) && !renderedAudience(path, node)) {

@@ -22,5 +22,11 @@ export function text(summary: string, value: object, next: string, unabridged: s
 
 export function operation(command: string, result: unknown): string {
   const { next = 'Inspect the result; --format json for full facts.', ...details } = result as { next?: string; status?: string; ready?: boolean; passed?: boolean };
-  return text(`${command} ${details.status ?? (details.ready === undefined ? details.passed === undefined ? 'result' : details.passed ? '✅ passed' : '❌ failed' : details.ready ? '✅ ready' : '❔ blocked')}`, details, next);
+  return text(`${command} ${details.status ?? resultStatus(details)}`, details, next);
+}
+
+function resultStatus({ ready, passed }: { ready?: boolean; passed?: boolean }): string {
+  if (ready !== undefined) return ready ? '✅ ready' : '❔ blocked';
+  if (passed !== undefined) return passed ? '✅ passed' : '❌ failed';
+  return 'result';
 }

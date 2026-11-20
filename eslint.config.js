@@ -33,6 +33,7 @@ export default tseslint.config(
       'src/quality/**/*.ts', 'src/state/**/*.ts', 'src/throttle/**/*.ts',
     ],
     rules: {
+      'no-nested-ternary': 'error',
       '@typescript-eslint/no-unsafe-assignment': 'error',
       '@typescript-eslint/no-unsafe-member-access': 'error',
     },

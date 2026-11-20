@@ -17,13 +17,16 @@ export function checkBrief(result: CheckResult): CheckBrief {
   const failed = result.stages.find(stage => stage.status === 'failed');
   const complete = (stage: CheckStage) => stage.status === 'passed' || stage.status === 'skipped'
     && stage.diagnostic?.startsWith('skipped: ') && result.stages.some(item => item.name === 'plan' && item.status === 'passed');
-  const status = failed ? 'failure' : result.expected_stages.length > 0 && result.stages.every(complete)
-    && result.expected_stages.every(name => result.stages.some(stage => stage.name === name && complete(stage))) ? 'success' : 'unknown';
+  const succeeded = !failed && result.expected_stages.length > 0 && result.stages.every(complete)
+    && result.expected_stages.every(name => result.stages.some(stage => stage.name === name && complete(stage)));
+  const successOrUnknown = succeeded ? 'success' : 'unknown';
+  const status = failed ? 'failure' : successOrUnknown;
+  const nextWithoutFailure = succeeded ? 'Reuse this verified result; no new CI request needed.' : 'Reconcile missing or unexecuted stages; no passing result is established.';
   return { status, sha: result.sha, run: result.run, attempt: result.attempt,
     identity: `${result.pr ? `PR #${result.pr}` : result.ref} · ${result.sha.slice(0, 7)}`,
     failed_stage: failed?.name ?? null, diagnostic: failed ? failed.diagnostic ?? 'Diagnostic unavailable' : 'No failure observed',
     next: failed ? `Fix ${failed.name}, run make check locally, then explicitly retry the current candidate if authorized.`
-      : status === 'success' ? 'Reuse this verified result; no new CI request needed.' : 'Reconcile missing or unexecuted stages; no passing result is established.',
+      : nextWithoutFailure,
     links: result.links, stages: result.stages };
 }
 
