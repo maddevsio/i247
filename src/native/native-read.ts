@@ -2,13 +2,20 @@ import { repositoryAlias } from '../github/repository-alias.js';
 import { nativeIssueNode } from './native-pagination.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
-import { nativeValueSelection, nativeConnection, nativeCost, nativeIssueSchema, nativeReference, nativeFieldValue, type NativeIssue } from './native-schema.js';
+import { nativeValueSelection, nativeCost, nativeIssueSchema, type NativeIssue } from './native-schema.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { githubGraphqlPages } from '../github/github-graphql-pagination.js';
 
 const reference = 'id number url state';
 const value = nativeValueSelection;
 const connections = { blockedBy: reference, blocking: reference, subIssues: reference, issueFieldValues: value };
+const relationPage = nativeIssueSchema.shape.blockedBy;
+const relationResponses = {
+  blockedBy: z.object({ node: z.object({ blockedBy: relationPage }), rateLimit: nativeCost }).transform(response => response.node.blockedBy),
+  blocking: z.object({ node: z.object({ blocking: relationPage }), rateLimit: nativeCost }).transform(response => response.node.blocking),
+  subIssues: z.object({ node: z.object({ subIssues: relationPage }), rateLimit: nativeCost }).transform(response => response.node.subIssues),
+  issueFieldValues: z.object({ node: z.object({ issueFieldValues: nativeIssueSchema.shape.issueFieldValues }), rateLimit: nativeCost }).transform(response => response.node.issueFieldValues),
+};
 const page = 'pageInfo { hasNextPage endCursor }';
 export const nativeIssueSelection = `${reference} parent { ${reference} } issueType { id name } ` + Object.entries(connections).map(([key, fields]) => `${key}(first:5) { nodes { ${fields} } ${page} }`).join(' ');
 
@@ -18,9 +25,7 @@ export function completeNativeIssue(issue: NativeIssue): NativeIssue {
     const nodes = githubGraphqlPages<unknown>(cursor => {
       if (cursor === null) return issue[key];
       const query = `query($id:ID!,$cursor:String!){node(id:$id){... on Issue{${key}(first:5,after:$cursor){nodes{${connections[key]}} ${page}}}} rateLimit{cost remaining resetAt}}`;
-      const schema = key === 'issueFieldValues' ? nativeConnection(nativeFieldValue) : nativeConnection(nativeReference);
-      const result = z.object({ node: z.object({ [key]: schema }), rateLimit: nativeCost }).parse(githubGraphqlRequest(query, { id: issue.id, cursor }));
-      return result.node[key];
+      return relationResponses[key].parse(githubGraphqlRequest(query, { id: issue.id, cursor }));
     });
     issue = nativeIssueSchema.parse({ ...issue, [key]: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } });
   }
