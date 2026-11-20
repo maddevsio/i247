@@ -27,4 +27,11 @@ export default tseslint.config(
       'unicorn/no-declarations-before-early-exit': 'error',
     },
   },
+  {
+    files: ['src/quality/**/*.ts', 'src/throttle/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+    },
+  },
 );

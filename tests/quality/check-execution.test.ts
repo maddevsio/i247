@@ -65,3 +65,15 @@ it('collects only actual machine metrics and tolerates partial/no reports', () =
   expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(result);
   directory.remove();
 });
+
+it('does not count strings as issue lists and retains valid fields in a partial coverage report', () => {
+  const result = checkFixture();
+  collectMetrics(result, '/reports', path => {
+    if (path.endsWith('tests.json')) return { numTotalTests: 12 };
+    if (path.includes('coverage')) return { total: { branches: { pct: 99 } } };
+    return { duplicates: 'not a list', findings: 'not a list' };
+  });
+  expect(result.stages[4].metrics).toMatchObject({ tests: 12, statements: 'unavailable', branches: 99 });
+  expect(result.stages[5].metrics.findings).toBeUndefined();
+  expect(result.stages[6].metrics.findings).toBeUndefined();
+});
