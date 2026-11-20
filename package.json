@@ -14,6 +14,7 @@
     "build": "node bin/build.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
+    "lint:ternary": "eslint 'src/**/*.ts' --rule 'no-nested-ternary: warn'",
     "test": "node --import tsx src/quality/local-check-main.ts test",
     "conformance": "node --import tsx src/quality/local-check-main.ts conformance",
     "duplicates": "jscpd --config .jscpd.json --output dist/code-quality/duplicates --exit-code 1 --fail-on-empty",

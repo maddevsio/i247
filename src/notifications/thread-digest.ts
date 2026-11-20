@@ -14,6 +14,7 @@ function executionLabel(runtime: Queue['runtime'], copy: Copy) {
     case 'runtime-request-wait-unclassified': return copy.execution.runtime;
     case 'thread-wait': return copy.execution.thread;
     case 'completed': return copy.execution.completed;
+    case undefined:
     default: return runtime?.execution ?? copy.execution.unknown;
   }
 }

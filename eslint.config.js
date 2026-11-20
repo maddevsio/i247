@@ -17,7 +17,9 @@ export default tseslint.config(
   {
     files: ['src/**/*.ts'],
     plugins: { unicorn },
+    languageOptions: { parserOptions: { projectService: true } },
     rules: {
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
       'unicorn/prefer-early-return': 'error',
       'unicorn/prefer-switch': 'error',
       'unicorn/no-declarations-before-early-exit': 'error',
