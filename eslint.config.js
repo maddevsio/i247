@@ -44,16 +44,8 @@ export default tseslint.config(
     files: ['src/**/*.ts'],
     rules: {
       ...typedRules,
+      'no-nested-ternary': 'error',
     },
-  },
-  {
-    files: [
-      'src/adr/**/*.ts', 'src/board/**/*.ts', 'src/capacity/**/*.ts', 'src/findings/**/*.ts',
-      'src/github/**/*.ts', 'src/native/**/*.ts', 'src/output/**/*.ts', 'src/publication/**/*.ts',
-      'src/quality/**/*.ts', 'src/runtime/**/*.ts',
-      'src/state/**/*.ts', 'src/throttle/**/*.ts',
-    ],
-    rules: { 'no-nested-ternary': 'error' },
   },
   {
     files: ['src/adr/**/*.ts', 'src/bootstrap/**/*.ts', 'src/onboarding/**/*.ts', 'src/preflight/**/*.ts',
