@@ -2,9 +2,9 @@ import { githubCliState } from '../fixtures/github-cli-fixture.js';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import * as checkouts from '../../src/task/task-checkout.js';
-import { runCli } from '../../src/cli/cli.js';
 import { showBriefing } from '../../src/cli/cli-read.js';
 import { cliInput } from '../../src/cli/cli-input.js';
+import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
 
 it('uses only the active assignment binding, keeping unavailable or cleaning checkouts neutral', () => {
   const { f, dir } = githubCliState;
@@ -12,7 +12,7 @@ it('uses only the active assignment binding, keeping unavailable or cleaning che
   const args = ['briefing', '--config', join(dir, 'config.yaml'), '--role', 'implementer', '--issue', '8', '--format', 'json'];
   let output = '';
   const read = () => {
-    runCli(args, text => { output = text; });
+    runSynchronousCli(args, text => { output = text; });
     return JSON.parse(output).validation.checkout;
   };
   const neutral = 'Run from your worktree; never edit the primary checkout.';

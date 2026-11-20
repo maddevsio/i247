@@ -18,14 +18,14 @@ delete fixture.githubReadiness.decisionRoles;
 writeFileSync(file.path, JSON.stringify(fixture));
 const config = file.path;
 afterEach(() => vi.restoreAllMocks());
-it('observes the current task stage for text and JSON help', () => snapshots.withConfigSnapshot(() => {
+it('observes the current task stage for text and JSON help', () => snapshots.withConfigSnapshot(async () => {
   const readOperational = vi.spyOn(operational, 'readOperational').mockImplementation(() => { throw new Error('Unexpected live operational read'); });
   vi.spyOn(status, 'projectTaskStatus').mockReturnValue({} as ReturnType<typeof status.projectTaskStatus>);
   const projection = vi.spyOn(candidate, 'taskCandidate').mockReturnValue({ stage: 'implementation' } as ReturnType<typeof candidate.taskCandidate>);
   const output: string[] = [];
   const args = ['help', '--config', config, '--issue', '547', '--role', 'implementer'];
-  runCli(args, text => output.push(text));
-  runCli([...args, '--format', 'json'], text => output.push(text));
+  await runCli(args, text => output.push(text));
+  await runCli([...args, '--format', 'json'], text => output.push(text));
   expect(JSON.parse(output[1]).commands.map((row: { name: string }) => row.name)).toEqual(['task-start', 'task-impl']);
   expect(output[0]).toContain('i247 task-impl');
   expect(output[0]).not.toContain('i247 briefing ');

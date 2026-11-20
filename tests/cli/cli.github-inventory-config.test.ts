@@ -16,9 +16,9 @@ it('keeps desired editing local and requires repository authority for GitHub ope
     writeFileSync(temp.path + '/config.json', JSON.stringify(config));
     vi.mocked(child.execFileSync).mockReturnValue('');
     const args = ['config', '--config', temp.path + '/config.json'];
-    assertBudget('operational config show', () => runCli([...args, 'show'], () => {}));
+    await assertBudget('operational config show', () => runCli([...args, 'show'], () => {}));
     delete config.operational; writeFileSync(temp.path + '/config.json', JSON.stringify(config));
-    assertBudget('operational config set', () => runCli([...args, 'set', '--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '2'], () => {}));
+    await assertBudget('operational config set', () => runCli([...args, 'set', '--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '2'], () => {}));
     delete config.githubReadiness;
     const file = temp.path + '/config.json'; writeFileSync(file, JSON.stringify(config));
     const { githubCommandContext } = await import('../../src/cli/github-cli-context.js');

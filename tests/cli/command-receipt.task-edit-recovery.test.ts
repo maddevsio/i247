@@ -17,31 +17,31 @@ it.each([1, 2])('refuses concurrent label changes at write %s', failAt => {
 });
 
 
-it('promotes a newly created backlog issue without managed assignment metadata using state-only supervisor edit', () => {
+it('promotes a newly created backlog issue without managed assignment metadata using state-only supervisor edit', async () => {
   const s = edits.editing();
   s.f.issues.get(8)!.body = edits.execution + '\n\n' + edits.template;
   s.f.issues.get(8)!.labels = [{ name: 'backlog' }];
   const args = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'supervisor' : a)
     .filter((_, i) => i !== s.args.indexOf('--input-file') && i !== s.args.indexOf('--input-file') + 1);
-  s.run(['--state', 'auto', '--dry-run', '--format', 'json'], args);
+  await s.run(['--state', 'auto', '--dry-run', '--format', 'json'], args);
   expect(JSON.parse(s.output.at(-1)!).next).toBe('Coordinator may assign task #8');
   expect(s.f.calls.some(c => c.patch)).toBe(false);
-  s.run(['--state', 'auto'], args);
+  await s.run(['--state', 'auto'], args);
   expect(s.f.state().requirements.snapshot).toBe(edits.template.trim());
   expect(s.f.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
   expect(s.f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);
 });
 
 
-it('publishes literal text from the input file without interpreting its contents', () => {
+it('publishes literal text from the input file without interpreting its contents', async () => {
   const s = edits.editing();
   files.writeFileSync(s.input, edits.template.replace('New requirements.', literalText));
-  s.run();
+  await s.run();
   expect(s.f.issues.get(8)!.body).toContain(literalText);
 });
 
 
-it('replays an interrupted edit from a different installation directory using its original config and input', () => {
+it('replays an interrupted edit from a different installation directory using its original config and input', async () => {
   const s = edits.editing();
   const beta = temporaryDirectory('task-edit-beta-');
   const original = process.cwd();
@@ -56,7 +56,7 @@ it('replays an interrupted edit from a different installation directory using it
     });
     const [command] = shellCommands(started.command!.recovery!);
     process.chdir(beta.path);
-    s.run([], command.slice(1));
+    await s.run([], command.slice(1));
     const completed = s.f.state().requests.at(-1)!;
     expect(completed.id).toBe(started.id);
     expect(completed.command!.startedAt).toBe(started.command!.startedAt);
@@ -68,13 +68,13 @@ it('replays an interrupted edit from a different installation directory using it
 });
 
 
-it.each([2, 3])('keeps uncertain edit/completion readback recoverable at write %s', failAt => {
+it.each([2, 3])('keeps uncertain edit/completion readback recoverable at write %s', async failAt => {
   const s = edits.editing();
   const writes = edits.changeAtWrite(s, failAt, () => { s.f.issues.get(8)!.body += '\nConcurrent update'; });
   expect(() => s.run()).toThrow(failAt === 2 ? 'Task edit readback mismatch' : 'completion readback mismatch');
   expect(writes()).toBe(failAt);
   s.f.afterWrite();
-  s.run();
+  await s.run();
   expect(s.f.state().requests).toHaveLength(failAt === 2 ? 1 : 2);
   expect(s.f.state().requests.at(-1)!.command!.exit).toBe(0);
 });
@@ -96,16 +96,16 @@ it('refuses a concurrent metadata change after persisting command start', () => 
 });
 
 
-it('starts a new A to B to A transition and resumes an interrupted restoring PATCH', () => {
+it('starts a new A to B to A transition and resumes an interrupted restoring PATCH', async () => {
   const s = edits.editing();
   vi.useFakeTimers();
   edits.cleanups.push(() => vi.useRealTimers());
   vi.setSystemTime('2026-11-11T14:01:00Z');
-  s.run();
+  await s.run();
   const first = s.f.state().requests.at(-1)!;
   files.writeFileSync(s.input, edits.template.replace('New requirements.', 'Requirements B.'));
   vi.setSystemTime('2026-11-11T14:02:00Z');
-  s.run();
+  await s.run();
   const earlier = s.f.state().requests;
   files.writeFileSync(s.input, edits.template);
   vi.setSystemTime('2026-11-11T14:03:00Z');
@@ -117,7 +117,7 @@ it('starts a new A to B to A transition and resumes an interrupted restoring PAT
   expect(restoring.id).not.toBe(first.id);
   expect(s.f.state().requests.slice(0, 2)).toEqual(earlier);
   vi.setSystemTime('2026-11-11T14:04:00Z');
-  s.run(['--format', 'json']);
+  await s.run(['--format', 'json']);
   const completed = s.f.state().requests.at(-1)!;
   expect(completed.id).toBe(restoring.id);
   expect(completed.command).toMatchObject({ startedAt: '2026-11-11T14:03:00.000Z', finishedAt: '2026-11-11T14:04:00.000Z', exit: 0 });
@@ -126,7 +126,7 @@ it('starts a new A to B to A transition and resumes an interrupted restoring PAT
 });
 
 
-it('resumes an unfinished task-edit receipt saved before transition identities were introduced', () => {
+it('resumes an unfinished task-edit receipt saved before transition identities were introduced', async () => {
   const s = edits.editing();
   const state = s.f.state();
   const legacy = commandLifecycle.commandReceipt({ role: 'coordinator', sessionId: 'root' },
@@ -134,7 +134,7 @@ it('resumes an unfinished task-edit receipt saved before transition identities w
     { requirements: edits.template }, '2026-11-11T14:00:00.000Z');
   state.requests.push(legacy);
   s.f.setState(state);
-  s.run();
+  await s.run();
   expect(s.f.state().requests).toHaveLength(1);
   expect(s.f.state().requests[0]).toMatchObject({ id: legacy.id, command: { startedAt: '2026-11-11T14:00:00.000Z', finishedAt: expect.any(String), exit: 0 } });
 });
@@ -152,7 +152,7 @@ it('refuses oversized requested input before any receipt or requirements PATCH',
 });
 
 
-it('prunes for the requested edit before saving the start receipt', () => {
+it('prunes for the requested edit before saving the start receipt', async () => {
   const s = edits.editing();
   const state = s.f.state();
   state.requests = Array.from({ length: 20 }, (_, index) => ({ id: `old-${index}`, digest: 'a'.repeat(64), publication: null, operation: JSON.stringify({ historical: 'x'.repeat(1000) }) }));
@@ -162,7 +162,7 @@ it('prunes for the requested edit before saving the start receipt', () => {
   s.f.afterWrite(endpoint => {
     if (endpoint.endsWith('/issues/8')) saved.push(s.f.issues.get(8)!.body);
   });
-  s.run();
+  await s.run();
   expect(saved).toHaveLength(3);
   for (const body of saved) expect(Buffer.byteLength(body)).toBeLessThanOrEqual(60000);
   const started = bodyState.readBodyState(saved[0], state.issue)!;

@@ -8,13 +8,13 @@ import * as boardCi from '../../src/board/board-ci.js';
 import { graphqlHead } from '../fixtures/board-graphql-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
 
-it('binds board and coordinator/worker briefings to actual GraphQL transport and query cost', () => {
+it('binds board and coordinator/worker briefings to actual GraphQL transport and query cost', async () => {
   const file = fixtureConfigFile();
   try {
     assertBudget('empty board', () => projectBoard(boardState.config, 'example'));
     for (const [role, scenario] of [['coordinator', 'coordinator briefing'], ['implementer', 'implementer briefing']]) {
       const output = vi.fn();
-      assertBudget(scenario, () => runCli(['briefing', '--config', file.path, '--role', role, '--format', 'json'], output));
+      await assertBudget(scenario, () => runCli(['briefing', '--config', file.path, '--role', role, '--format', 'json'], output));
       expect(output).toHaveBeenCalledOnce();
     }
   } finally { file.remove(); }

@@ -9,6 +9,7 @@ import { bindTaskCheckout } from '../../src/task/task-checkout.js';
 import { runCli } from '../../src/cli/cli.js';
 import { literalText } from '../fixtures/literal-text.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
 
 {
   it('returns JSON only after the current-head review permits acceptor assignment', async () => {
@@ -163,7 +164,7 @@ it('previews assignment aliases without writes across cycles and replacements', 
   const preview = (role: string, json = false) => {
     const output: string[] = [];
     const writes = verbState.f.calls.filter(call => call.patch).length;
-    runCli(['task-status', '--config', file, '--issue', '8', '--next-alias', role, '--format', json ? 'json' : 'text'], value => output.push(value));
+    runSynchronousCli(['task-status', '--config', file, '--issue', '8', '--next-alias', role, '--format', json ? 'json' : 'text'], value => output.push(value));
     expect(verbState.f.calls.filter(call => call.patch)).toHaveLength(writes);
     return json ? JSON.parse(output[0]).alias : output[0].trim();
   };

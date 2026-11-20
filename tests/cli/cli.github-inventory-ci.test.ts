@@ -7,7 +7,7 @@ import { runCli } from '../../src/cli/cli.js';
 import * as loader from '../../src/config/config-file.js';
 import { configuration, candidateSha } from '../fixtures/fixture.js';
 
-it('binds exact-head pinned CI and explicit dispatch with no existing run', () => {
+it('binds exact-head pinned CI and explicit dispatch with no existing run', async () => {
   const temp = temporaryDirectory('inventory-ci-');
   const config = configuration();
   config.root = temp.path;
@@ -18,10 +18,10 @@ it('binds exact-head pinned CI and explicit dispatch with no existing run', () =
   const pull = { number: 17, state: 'open', head: { sha: candidateSha }, merge_commit_sha: null };
   reply(pull, run, { total_count: 1, jobs: [job] });
   vi.mocked(child.execFileSync).mockReturnValue(JSON.stringify({ total_count: 0, workflow_runs: [] }));
-  assertBudget('pinned exact-head CI', () => runCli(['ci-status', ...args, '--run', '42'], () => {}));
+  await assertBudget('pinned exact-head CI', () => runCli(['ci-status', ...args, '--run', '42'], () => {}));
   reply(pull, { total_count: 0, workflow_runs: [] }, { head: { sha: candidateSha }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
   // Dispatch uses the same boundary, with opaque gh workflow internals kept unknown.
   vi.mocked(child.spawnSync).mockReturnValue({ status: 0, stdout: '' } as ReturnType<typeof child.spawnSync>);
-  assertBudget('dispatch missing CI', () => runCli(['ci-dispatch', ...args], () => {}));
+  await assertBudget('dispatch missing CI', () => runCli(['ci-dispatch', ...args], () => {}));
   } finally { temp.remove(); }
 });

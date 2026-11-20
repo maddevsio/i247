@@ -8,42 +8,42 @@ import { githubFixture } from '../fixtures/github-fixture.js';
 import { literalText } from '../fixtures/literal-text.js';
 
 
-it('defaults to compact text for creation and includes the complete body in dry-run text', () => {
+it('defaults to compact text for creation and includes the complete body in dry-run text', async () => {
   const s = scenario();
   const args = s.args.filter((value, index) => value !== '--format' && s.args[index - 1] !== '--format');
-  s.run([], args);
+  await s.run([], args);
   expect(s.output[0]).toContain('task-new created');
   expect(s.output[0]).toContain('https://github.com/maddevsio/i247/issues/90');
   expect(s.output[0]).toContain('label: ready');
-  s.run(['--dry-run'], args);
+  await s.run(['--dry-run'], args);
   expect(s.output[1]).toContain('task-new validated (dry run)');
   expect(s.output[1]).toContain(source.trim());
   expect(s.output[1]).toContain('labels: ready');
 });
 
 
-it('creates backlog regardless of dependency readiness and rejects state outside the enumeration before reads', () => {
+it('creates backlog regardless of dependency readiness and rejects state outside the enumeration before reads', async () => {
   const s = scenario();
   for (const value of ['', 'true']) expect(() => s.run(['--state', value])).toThrow(/schema-valid input|STATE must be auto or backlog/);
   expect(s.gh).not.toHaveBeenCalled();
-  s.run(['--state', 'backlog']);
+  await s.run(['--state', 'backlog']);
   expect(JSON.parse(s.output[0]).label).toBe('backlog');
   s.native.issues.get(2)!.state = 'OPEN';
-  s.run(['--dry-run', '--depends', '#2', '--state', 'backlog']);
+  await s.run(['--dry-run', '--depends', '#2', '--state', 'backlog']);
   expect(JSON.parse(s.output[1]).label).toBe('backlog');
-  s.run(['--dry-run', '--state', 'auto']);
+  await s.run(['--dry-run', '--state', 'auto']);
   expect(JSON.parse(s.output[2]).label).toBe('ready');
 });
 
 
-it('publishes literal title and body text from the environment and input file', () => {
+it('publishes literal title and body text from the environment and input file', async () => {
   const s = scenario();
   const title = literalText.replaceAll('\n', ' ');
   vi.stubEnv('TITLE', title);
   try {
     files.writeFileSync(s.input, source.replace('Create bounded tasks.', literalText));
     const at = s.args.indexOf('--title');
-    s.run(['--title', title], s.args.filter((_, i) => i !== at && i !== at + 1));
+    await s.run(['--title', title], s.args.filter((_, i) => i !== at && i !== at + 1));
     const created = s.gh.mock.calls.find(([, args]) => (args!.includes('POST') && !args!.includes('graphql')))!;
     const payload = JSON.parse(String((created[2] as { input: string }).input));
     expect(payload.title).toBe(title);
@@ -77,24 +77,24 @@ it('retains the unfinished creation receipt on completion failure and never repe
 });
 
 
-it('ignores blank lines and refuses malformed JSON lines before creation', () => {
+it('ignores blank lines and refuses malformed JSON lines before creation', async () => {
   const s = scenario();
   const transport = s.gh.getMockImplementation()!;
   let inventory = '\n  \n';
   s.gh.mockImplementation((command, args, options) => args!.includes('--paginate') ? inventory : transport(command, args, options));
-  s.run();
+  await s.run();
   expect(JSON.parse(s.output[0]).issue).toBe(90);
   inventory = JSON.stringify({ title: 'Other', body: '' }) + '\nnot json\n';
   expect(() => s.run()).toThrow(SyntaxError);
 });
 
 
-it('accepts the rendered native task body and refuses a legacy header before GitHub access', () => {
+it('accepts the rendered native task body and refuses a legacy header before GitHub access', async () => {
   const s = scenario();
-  s.run(['--dry-run'], s.textArgs);
+  await s.run(['--dry-run'], s.textArgs);
   const body = s.output[0].split('\n\n').slice(1).join('\n\n');
   files.writeFileSync(s.input, body);
-  s.run(['--dry-run'], s.textArgs);
+  await s.run(['--dry-run'], s.textArgs);
   expect(s.output[1].split('\n\n').slice(1).join('\n\n')).toBe(body);
   s.gh.mockClear();
   files.writeFileSync(s.input, '| Parent | #1 |\n\n' + body);
@@ -105,7 +105,7 @@ it('accepts the rendered native task body and refuses a legacy header before Git
 
 it.each([false, true])('edits a task-new creation before its first assignment with header=%s', async header => {
   const s = scenario();
-  s.run();
+  await s.run();
   const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
   const created = JSON.parse(String((patch[2] as { input: string }).input)).body;
   const fixture = githubFixture();

@@ -11,6 +11,7 @@ import { adrDirectory, adrRecord, saveAdr } from '../fixtures/adr-fixtures.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { runAdrCli } from '../../src/adr/adr-cli.js';
 import { cliInput } from '../../src/cli/cli-input.js';
+import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
 
 function fixture() {
   const root = adrDirectory();
@@ -23,7 +24,7 @@ function fixture() {
   validateAdrCatalog(root);
   const call = (...args: string[]) => {
     let output = '';
-    runCli(['adr', '--config', join(root, 'config.yaml'), ...args], value => { output += value; });
+    runSynchronousCli(['adr', '--config', join(root, 'config.yaml'), ...args], value => { output += value; });
     return output;
   };
   return { root, config, call };
@@ -132,7 +133,7 @@ it('executes every ADR subcommand from JSON and preserves equivalent flag reads'
   const json = (request: Record<string, string>) => {
     fs.writeFileSync(input, JSON.stringify({ format: 'json', ...request }));
     let output = '';
-    runCli(['adr', '--config', join(root, 'config.yaml'), '--input', input], value => { output += value; });
+    runSynchronousCli(['adr', '--config', join(root, 'config.yaml'), '--input', input], value => { output += value; });
     return output;
   };
   expect(JSON.parse(json({ command: 'new', title: 'JSON decision', tags: 'cli' })).id).toBe('json-decision');

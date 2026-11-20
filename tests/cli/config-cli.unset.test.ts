@@ -8,6 +8,7 @@ import * as yaml from 'yaml';
 import * as cli from '../../src/cli/cli.js';
 import { githubExec } from '../../src/github/github-process.js';
 import { desiredScenario, operationalScenario } from '../fixtures/operational-config-fixture.js';
+import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -17,7 +18,7 @@ function setup() {
   const { config, file, store: overlay } = desiredScenario();
   let output = '';
   const invoke = (command: string, extra: string[] = []) => {
-    cli.runCli(['config', command, '--config', file, '--format', 'json', ...extra], text => { output = text; });
+    runSynchronousCli(['config', command, '--config', file, '--format', 'json', ...extra], text => { output = text; });
     return JSON.parse(output) as { values: { key: string; value: unknown; source: string }[] };
   };
   const flags = ['--role', 'coordinator', '--session', 'unset-session', '--key', 'ci.runners'];
@@ -80,7 +81,7 @@ function showDelivery(delivery: Record<string, unknown>, format?: string) {
   config.delivery = delivery;
   fs.writeFileSync(s.file, yaml.stringify(config));
   let output = '';
-  cli.runCli(['config', 'show', '--config', s.file, ...(format ? ['--format', format] : [])], text => { output = text; });
+  runSynchronousCli(['config', 'show', '--config', s.file, ...(format ? ['--format', format] : [])], text => { output = text; });
   return output;
 }
 
