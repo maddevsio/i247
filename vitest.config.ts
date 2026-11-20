@@ -1,7 +1,10 @@
 import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
-import nonIsolatedTests from './vitest.non-isolated-files.json' with { type: 'json' };
+import isolatedFiles from './vitest.isolated-files.json' with { type: 'json' };
 
+const testRoots = ['tests', 'lint-plugins'];
+const tests = testRoots.map(root => `${root}/**/*.test.ts`);
+const isolatedTests = [...isolatedFiles, ...testRoots.map(root => `${root}/**/*.isolated.test.ts`)];
 const conformanceTests = ['tests/cli/cli.conformance.test.ts', 'tests/cli/cli.conformance-*.test.ts'];
 
 export default defineConfig(() => {
@@ -21,14 +24,14 @@ export default defineConfig(() => {
           extends: true,
           test: {
             name: 'isolated',
-            include: ['tests/**/*.test.ts', 'lint-plugins/**/*.test.ts'],
-            exclude: [...conformanceTests, ...nonIsolatedTests],
+            include: isolatedTests,
+            exclude: conformanceTests,
             isolate: true,
           },
         },
         {
           extends: true,
-          test: { name: 'non-isolated', include: nonIsolatedTests, isolate: false },
+          test: { name: 'non-isolated', include: tests, exclude: [...conformanceTests, ...isolatedTests], isolate: false },
         },
       ],
       coverage: {

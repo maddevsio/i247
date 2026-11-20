@@ -137,6 +137,11 @@ owner; fixture helpers are counted toward their directory's file limit too.
 
 ## Local and hosted checks
 
+Vitest runs ordinary tests without isolation by default. Files that need a
+fresh module environment can use the `*.isolated.test.ts` suffix. The
+`vitest.isolated-files.json` list keeps existing exceptions without renaming
+them. Conformance has its own configuration.
+
 Every finished change must pass `make check`: lint with type checking, tests with
 100% statements, branches, functions and lines coverage, zero JSCPD duplicates,
 zero dead-code findings, and build. Do not weaken thresholds or add suppressions.
