@@ -1,10 +1,12 @@
-import { expect, it, vi } from 'vitest';
+import { blockGithubExec } from '../fixtures/ci/github-exec-guard.js';
+import { beforeEach, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { operationalScenario, readOperationalValues } from '../fixtures/operational-config-fixture.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { runCli } from '../../src/cli/cli.js';
-vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
+
+beforeEach(() => { blockGithubExec(); });
 it('loads missing tracked bindings from the file driver and reports sources without inventing absent values', async () => {
   const s = operationalScenario();
   s.config.supervisor = {};

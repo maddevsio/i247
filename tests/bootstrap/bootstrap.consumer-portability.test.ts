@@ -1,17 +1,18 @@
+import { blockGithubExec } from '../fixtures/ci/github-exec-guard.js';
 import { configWithGithubVariables } from '../fixtures/configuration/config-document.js';
-import { vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { scopedConfigFile } from '../fixtures/fixture.js';
-import { githubExec } from '../../src/github/github-process.js';
-vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub read'); }) }));
+import * as transport from '../../src/github/github-process.js';
 
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { readStartupBriefing, startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails } from '../../src/bootstrap/render-briefing.js';
 import { repositoryAlias } from '../../src/github/repository-alias.js';
 import { consumerConfig, consumerConfigPath } from '../fixtures/config-fixture.js';
+
+beforeEach(() => { blockGithubExec(); });
 
 const roles = ['steward', 'dispatcher', 'builder', 'auditor', 'validator'];
 
@@ -80,14 +81,14 @@ it('keeps static issue sections and default supervisor/coordinator startup local
       let stdout = '';
       await runCli(['briefing', '--config', fixture.path, '--role', role, '--issue', '773',
         ...(section ? ['--section', section, '--format', 'json'] : [])], text => { stdout += text; });
-      expect(githubExec).not.toHaveBeenCalled();
+      expect(transport.githubExec).not.toHaveBeenCalled();
       if (section === 'operatingRules') expect(JSON.parse(stdout) as unknown).toHaveProperty(['0', 'state'], 'unknown');
       if (!section) {
         expect(stdout.indexOf('next:')).toBeLessThan(stdout.indexOf('scheduling:'));
         expect(stdout).toContain(`briefing: ${role}`);
         expect(stdout).toMatch(/next: (?!see)/);
       }
-      measurements.push({ role, section: section || 'default', characters: stdout.length, lines: stdout.trimEnd().split('\n').length, githubCalls: vi.mocked(githubExec).mock.calls.length });
+      measurements.push({ role, section: section || 'default', characters: stdout.length, lines: stdout.trimEnd().split('\n').length, githubCalls: vi.mocked(transport.githubExec).mock.calls.length });
     }
   }
   console.info('briefing local measurements', JSON.stringify(measurements));

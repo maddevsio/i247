@@ -1,9 +1,13 @@
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { operatingRules } from '../../src/bootstrap/operating-rules.js';
 import { parseConfig } from '../../src/config/config.js';
 import { configuration } from '../fixtures/fixture.js';
 import * as observation from '../../src/pr/pr-observation.js';
-vi.mock('../../src/pr/pr-observation.js', async importOriginal => ({ ...await importOriginal<typeof observation>(), github: vi.fn() }));
+
+beforeEach(() => {
+  const mock = vi.spyOn(observation, 'github').mockImplementation(() => { throw new Error('Unexpected issue observation'); });
+  onTestFinished(() => mock.mockRestore());
+});
 const rule = { id: 'temporary', text: 'Follow the recorded protocol', appliesTo: ['coordinator'], until: '#123', source: 'root' };
 it('validates rule boundaries, uniqueness and known roles', () => {
   const config = configuration();

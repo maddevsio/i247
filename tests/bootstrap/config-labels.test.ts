@@ -1,11 +1,15 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { bootstrapLabels } from '../../src/bootstrap/config-labels.js';
 import * as cli from '../../src/cli/cli.js';
 import { configuration } from '../fixtures/fixture.js';
 import * as tracked from '../../src/config/tracked-config.js';
 import * as transport from '../../src/github/github-process.js';
 
-vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
+beforeEach(() => {
+  const mock = vi.spyOn(transport, 'githubExec').mockImplementation(() => '');
+  onTestFinished(() => mock.mockRestore());
+});
+
 
 
 it('creates every configured label idempotently with configured colors', () => {
@@ -25,12 +29,11 @@ it('creates every configured label idempotently with configured colors', () => {
 });
 
 it('requires a trusted publishing role and session for the explicit bootstrap command', async () => {
-  vi.spyOn(tracked, 'readTrackedConfig').mockReturnValue(configuration());
+  const readConfig = vi.spyOn(tracked, 'readTrackedConfig').mockReturnValue(configuration());
+  onTestFinished(() => readConfig.mockRestore());
   const write = vi.fn<(text: string) => void>();
   const run = (args: string[]) => cli.runCli(['config', 'labels', '--config', 'fixture', ...args], write);
   expect(() => run([])).toThrow('requires --role --session');
   await run(['--role', 'coordinator', '--session', 'director']);
   expect(write).toHaveBeenCalledWith(expect.stringContaining('Configured labels ready'));
 });
-
-afterEach(() => { vi.clearAllMocks(); vi.restoreAllMocks(); });

@@ -1,5 +1,5 @@
 import type { SendDriver } from '../../src/schedules/schedule-driver.js';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { sessionAlias } from '../../src/bootstrap/session-alias.js';
 import { notify } from '../../src/notifications/notify.js';
 import * as observation from '../../src/pr/pr-observation.js';
@@ -7,7 +7,11 @@ import * as githubBody from '../../src/publication/github-body.js';
 import * as fixtures from '../fixtures/github-fixture.js';
 import { notificationFixture } from '../fixtures/notification-fixture.js';
 
-vi.mock('../../src/pr/pr-observation.js', async original => ({ ...await original<typeof observation>(), githubPages: vi.fn() }));
+beforeEach(() => {
+  const mock = vi.spyOn(observation, 'githubPages').mockImplementation(() => { throw new Error('Unexpected issue inventory'); });
+  onTestFinished(() => mock.mockRestore());
+});
+
 
 function issue(number = 8, role = 'implementer', sessionId = 'trusted-session') {
   const state = fixtures.canonicalState(number);
