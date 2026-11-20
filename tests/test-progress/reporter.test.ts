@@ -71,8 +71,8 @@ it('names the still-running file in the final line when the run times out', asyn
   const reporter = TestProgress();
   reporter.onTestRunStart!([{}] as TestSpecification[]);
   reporter.onTestModuleQueued!({ relativeModuleId: 'tests/timeout.test.ts' } as TestModule);
-  setTimeout(() => reporter.onTestRunEnd!([], [], 'failed'), 60000);
   await vi.advanceTimersByTimeAsync(60000);
+  await reporter.onTestRunEnd!([], [], 'failed');
   const finalLine = 'files 0/1, tests 0 passed, 0 failed, 60s elapsed · failed · running: tests/timeout.test.ts (60s)';
   expect(stdout).toHaveBeenLastCalledWith(finalLine + '\n');
   expect(publish).toHaveBeenLastCalledWith(finalLine, [], true);

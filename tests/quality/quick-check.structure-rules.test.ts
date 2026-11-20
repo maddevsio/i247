@@ -2,7 +2,7 @@ import { ESLint } from 'eslint';
 import { expect, it } from 'vitest';
 
 const eslint = new ESLint();
-const filePath = 'tests/quality/structure-rule-probe.ts';
+const filePath = 'tests/quality/quick-check.structure-rules.test.ts';
 const functionSource = (increments: number, comments = '') => `export function probe(value: number) {\n${comments}${'  value++;\n'.repeat(increments)}  return value;\n}\n`;
 const moduleSource = (lines: number) => Array.from({ length: lines }, (_, index) => `export const value${index} = ${index};\n`).join('');
 

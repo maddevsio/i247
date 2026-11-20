@@ -5,7 +5,6 @@ import tseslint from 'typescript-eslint';
 
 const typedRules = Object.fromEntries([
   'no-floating-promises',
-  'no-misused-promises',
   'no-unsafe-argument',
   'no-unsafe-call',
   'no-unsafe-return',
@@ -28,9 +27,13 @@ export default tseslint.config(
     },
   },
   {
+    files: ['{src,tests}/**/*.ts'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: { '@typescript-eslint/no-misused-promises': 'error' },
+  },
+  {
     files: ['src/**/*.ts'],
     plugins: { unicorn, zod },
-    languageOptions: { parserOptions: { projectService: true } },
     rules: {
       ...typedRules,
       'zod/no-any-schema': 'error',
