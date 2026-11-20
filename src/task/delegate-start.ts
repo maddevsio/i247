@@ -28,16 +28,25 @@ export function delegateStart(config: FactoryConfig, assignment: Assignment, iss
   if (execution?.startedAt) return { state: 'started', phase: `⏳ in progress — started ${execution.startedAt}`,
     reason: `Current owner/cycle start recorded at ${execution.startedAt}.`, next: execution.next ?? `${owner} publishes task-impl for this assignment/cycle`,
     trigger: 'Owner publishes task-impl for this assignment/cycle', nextCommand: null };
-  if (execution) return;
+  const checkpoint = execution ? checkpointBlocker(owner) : null;
   try {
     requireSessionPlacement(config, { role, sessionId }, String(issue));
-    return { state: 'ready', phase: '⏳ pending — assigned; ready to start', reason: 'Current task-scoped delegate placement receipt verified. Worker start is pending.',
+    return checkpoint ?? { state: 'ready', phase: '⏳ pending — assigned; ready to start', reason: 'Current task-scoped delegate placement receipt verified. Worker start is pending.',
       next: `${owner} runs task-start with its assigned session and worker checkout`, trigger, nextCommand: null };
   } catch (error) {
-    return { state: 'blocked', phase: '⛔ blocked — assigned; start-blocked', reason: (error as Error).message,
-      trigger: 'Configured parent registers verified delegate placement, then the worker runs task-start',
-      ...placementAction(config, role, sessionId, parentRole, String(issue)) };
+    const { next, nextCommand } = placementAction(config, role, sessionId, parentRole, String(issue));
+    return { state: 'blocked', phase: '⛔ blocked — assigned; start-blocked',
+      reason: checkpoint ? `${checkpoint.reason} ${(error as Error).message}` : (error as Error).message,
+      trigger: checkpoint ? 'Configured parent verifies delegate placement and worker reconciles the checkpoint' : 'Configured parent registers verified delegate placement, then the worker runs task-start',
+      next: checkpoint ? `After verified binding, ${checkpoint.next}. ${next}` : next, nextCommand };
   }
+}
+
+function checkpointBlocker(owner: string) {
+  return { state: 'blocked', phase: '⛔ blocked — assigned; checkpoint reconciliation required',
+    reason: 'Current owner/cycle checkpoint has no recorded start. task-start cannot backdate it.',
+    next: `${owner} reconciles the existing checkpoint, current assignment and any candidate PR head`,
+    trigger: 'Worker reconciles the current checkpoint', nextCommand: null };
 }
 
 function placementAction(config: FactoryConfig, role: string, sessionId: string, parentRole: string, task: string) {

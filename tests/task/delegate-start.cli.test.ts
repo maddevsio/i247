@@ -86,15 +86,32 @@ it('keeps the ordinary assignment handoff for standalone workers', () => {
   expect(invoke(status)).toMatchObject({ phase: '⏳ pending — assigned; execution unverified', execution: null });
 });
 
-it('keeps an existing worker checkpoint distinct from a start', () => {
+it('shows missing placement and checkpoint reconciliation before a backdated start can be attempted', () => {
   const store = prepare();
-  invoke(assign);
-  const metadata = checkpointState(verbState.f.config, verbState.f.state());
+  hostThread({ threadId: child, parentThreadId: parent, relationshipToParent: 'subagent' });
+  const assigned = invoke(assign);
+  const checkpoint = checkpointState(verbState.f.config, verbState.f.state());
   const body = verbState.f.issues.get(8)!.body;
-  verbState.f.setState(metadata, body);
-  expect(invoke(status)).toMatchObject({ execution: { startedAt: null, next: 'Review' } });
-  expect(invoke(assign)).not.toHaveProperty('start');
+  verbState.f.setState(checkpoint, body);
+  const blocked = invoke(status);
+  expect(blocked).toMatchObject({ state: 'blocked', execution: { startedAt: null, next: 'Review' },
+    reason: expect.stringMatching(/cannot backdate.*Missing current delegate placement receipt/),
+    next: expect.stringContaining('After verified binding, implementer-8 reconciles the existing checkpoint'),
+    nextCommand: expect.stringContaining('i247 state bind') });
+  expect(invoke(assign)).toMatchObject({ requestId: assigned.requestId, start: { state: blocked.state, reason: blocked.reason, next: blocked.next, nextCommand: blocked.nextCommand } });
   expect(store.read()!.bindings[key]).toBeUndefined();
+  expect(() => invoke(start)).toThrow('Missing current delegate placement receipt');
+
+  bind(placement);
+  const reconciles = invoke(status);
+  expect(reconciles).toMatchObject({ state: 'blocked', phase: expect.stringContaining('checkpoint reconciliation required'), nextCommand: null,
+    reason: expect.stringContaining('task-start cannot backdate it'), next: expect.stringContaining('reconciles the existing checkpoint') });
+  expect(invoke(assign)).toMatchObject({ requestId: assigned.requestId, start: { state: reconciles.state, phase: reconciles.phase, reason: reconciles.reason, next: reconciles.next, nextCommand: null } });
+  expect(() => invoke(start)).toThrow('Execution already recorded; cannot backdate start');
+  const current = verbState.f.state();
+  expect(current.assignment).toEqual(checkpoint.assignment);
+  expect(current.execution).toEqual(checkpoint.execution);
+  expect(current.requests.some(item => item.command?.verb === 'task-start' && item.command.exit === 0)).toBe(false);
 });
 
 it('uses normal config discovery for a placement hint from an in-memory assignment call', () => {
