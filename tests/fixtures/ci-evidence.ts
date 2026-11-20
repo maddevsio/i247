@@ -22,8 +22,8 @@ export function queuedCiEvidence() {
     jobs: evidence.jobs.map(job => ({ ...job, status: 'queued', conclusion: null, started_at: null })) };
 }
 
-/** Native step evidence from the full pre-selection merge workflow. */
-export function legacyMergeChecks() {
-  return ['Plan required checks', 'Generated check summary', 'Run conformance matrix']
+/** Native steps proving the selected merge checks passed. */
+export function mergeCheckSteps() {
+  return ['Plan required checks', 'Check repository structure', 'Generated check summary']
     .map(name => ({ name, status: 'completed', conclusion: 'success' }));
 }

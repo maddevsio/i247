@@ -10,7 +10,7 @@ type Run = (command: string, args: string[]) => string;
 const sha = /^[a-f0-9]{40}$/;
 
 export function mergePlanIdentity(env: NodeJS.ProcessEnv) {
-  return { version: 1, pr: env.CANDIDATE_PR!, head: env.EXPECTED_SHA!, base: env.EXPECTED_BASE!, merge: env.EXPECTED_MERGE! };
+  return { pr: env.CANDIDATE_PR!, head: env.EXPECTED_SHA!, base: env.EXPECTED_BASE!, merge: env.EXPECTED_MERGE! };
 }
 
 /** Unknown inputs and absent green base evidence always select every gate. */
@@ -50,7 +50,6 @@ export function computeCiPlan(env: NodeJS.ProcessEnv, local = false,
   };
   try {
     if (env.EXPECTED_MERGE) {
-      if (env.I247_CHECK_PLAN_VERSION !== '1') return { reason: 'merge-result candidate', selective: false, files: [] };
       changed = mergeChanges(env, run);
       return classifyChanges(changed, greenBase(env, env.EXPECTED_BASE!, run), rules(), true);
     }

@@ -9,7 +9,7 @@ import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { projectTaskStatus } from '../../src/task/task-status.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';
-import { actors, candidateSha, previousSha, nativeCiEvidence, fixtureConfigFile, legacyMergeChecks } from '../fixtures/fixture.js';
+import { actors, candidateSha, previousSha, nativeCiEvidence, fixtureConfigFile, mergeCheckSteps } from '../fixtures/fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { boardMergeObservations } from '../../src/board/board-merge-observation.js';
 import { matrixBoardAction } from '../fixtures/ci/candidate-board-action.js';
@@ -231,7 +231,7 @@ it.each(currentBaseCases)('routes approved $mode candidate using strict $observa
   const { liveBase, currentMerge, green } = matrixIdentity(observation, merge, moved, generated);
   const run = { ...nativeCiEvidence().run, event: 'workflow_dispatch', status: green ? 'completed' : 'in_progress', conclusion: green ? 'success' : null, display_title: mergeResultTitle('17', merge, candidateSha, previousSha) };
   const jobs = nativeCiEvidence().jobs.map(job => ({ ...job, status: green ? 'completed' : 'in_progress', conclusion: green ? 'success' : null, completed_at: green ? job.completed_at : null,
-    steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, candidateSha, previousSha, false)}`, status: 'completed', conclusion: 'success' }, ...legacyMergeChecks()] }));
+    steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, candidateSha, previousSha, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()] }));
   f.ciSpy.mockRestore();
   vi.spyOn(ciApi, 'ciApi').mockImplementation(endpoint => {
     if (endpoint.endsWith(`/commits/${candidateSha}`)) return { commit: { committer: { date: run.created_at } } };

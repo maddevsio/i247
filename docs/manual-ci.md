@@ -152,12 +152,13 @@ selecting a subset of checks.
   additions or removals, and paths outside the allowlists run the full suite.
   Unavailable, incomplete or ambiguous observations also select the full suite.
 
-The plan records its version, PR, head, tested merge, base and required phases in
+The plan records the PR, head, tested merge, base and required phases in
 the run-attempt report. The summary verifies these against the same exact
 candidate and fails the job if required results are absent or inconsistent. The
-delivery reader verifies the native plan and summary steps. Legacy merge-result
-workflows continue to use the full suite, including conformance. A moved base
-requires fresh CI. Current-head independent review is still required for delivery.
+delivery reader requires successful plan, repository-check, and summary steps.
+The repository-check step runs configuration validation for a config-only plan.
+A moved base requires fresh CI. Current-head independent review is still required
+for delivery.
 
 Main pushes run the full suite unless they can reuse a delivered tree with full
 candidate verification. Selective candidate runs do not supply that full-suite

@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { computeCiPlan, selectedPhase } from '../../src/ci/ci-plan.js';
 
 const head = 'a'.repeat(40), base = 'b'.repeat(40), merge = 'c'.repeat(40);
-const dispatch = { I247_CHECK_PLAN_VERSION: '1', EXPECTED_SHA: head, EXPECTED_BASE: base, EXPECTED_MERGE: merge, CANDIDATE_PR: '17', GITHUB_REPOSITORY: 'owner/repo' };
+const dispatch = { EXPECTED_SHA: head, EXPECTED_BASE: base, EXPECTED_MERGE: merge, CANDIDATE_PR: '17', GITHUB_REPOSITORY: 'owner/repo' };
 const rules = { documentation: ['docs/', 'README.md'], adr: ['docs/adr/'] };
 const raw = (path: string) => `:100644 100644 ${base} ${merge} M\0${path}\0`;
 const green = { head_sha: base, conclusion: 'success', event: 'push', head_branch: 'main' };

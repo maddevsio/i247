@@ -169,38 +169,19 @@ it('uses fresh successful fallback evidence without borrowing cached readiness C
   expect(verifyDeliveryFreshness(f.settings(), 17, f.f.pull.head.sha)).toEqual({ base: f.f.pull.base.sha, merge: retainedMerge });
 });
 
-it.each([
-  ['Verify and summarize check plan v1', 'success', true],
-  ['Verify and summarize check plan v2', 'success', false],
-  ['Verify and summarize check plan v1', 'skipped', false],
-  ['Unrelated step', 'success', false],
-  ['missing configuration', 'success', false],
-  ['pending configuration', 'skipped', false],
-  ['missing conclusion', null, false],
-  ['pending summary', 'success', false],
-  ['docs-only', 'skipped', true],
-])('requires compatible plan verification at delivery (%s, %s)', (summary, conclusion, accepted) => {
+it.each(['missing', 'skipped', 'pending', 'duplicate'])('rejects a green job with %s check summary evidence', failure => {
   const fixture = prepareConcurrent();
   const jobs = JSON.parse(fixture.replies[2].stdout);
-  jobs.jobs[0].steps.splice(1);
-  jobs.jobs[0].steps.push({ name: 'Plan required checks', status: 'completed', conclusion: 'success' });
-  const isNamedSummary = summary.startsWith('Verify and summarize') || summary === 'Unrelated step';
-  jobs.jobs[0].steps.push({ name: isNamedSummary ? summary : 'Verify and summarize check plan v1',
-    status: summary === 'pending summary' ? 'in_progress' : 'completed', conclusion: isNamedSummary ? conclusion : 'success' });
-  if (summary !== 'missing configuration') jobs.jobs[0].steps.push({ name: 'Validate configuration',
-    status: summary === 'pending configuration' ? 'in_progress' : 'completed', conclusion: isNamedSummary ? 'success' : conclusion });
+  const steps = jobs.jobs[0].steps as { name: string; status: string; conclusion: string }[];
+  const index = steps.findIndex(step => step.name === 'Generated check summary');
+  const summary = steps[index];
+  if (failure === 'missing') steps.splice(index, 1);
+  if (failure === 'skipped') summary.conclusion = 'skipped';
+  if (failure === 'pending') summary.status = 'in_progress';
+  if (failure === 'duplicate') steps.push(summary);
   fixture.replies[2].stdout = JSON.stringify(jobs);
   fixture.snapshot();
-  expect(fixture.f.ciSpy).toHaveBeenCalledTimes(accepted ? 0 : 1);
-});
-
-it.each(['success', 'skipped'])('requires conformance in legacy full merge verification (%s)', conclusion => {
-  const fixture = prepareConcurrent();
-  const jobs = JSON.parse(fixture.replies[2].stdout);
-  jobs.jobs[0].steps.find((step: { name: string }) => step.name === 'Run conformance matrix').conclusion = conclusion;
-  fixture.replies[2].stdout = JSON.stringify(jobs);
-  fixture.snapshot();
-  expect(fixture.f.ciSpy).toHaveBeenCalledTimes(conclusion === 'success' ? 0 : 1);
+  expect(fixture.f.ciSpy).toHaveBeenCalled();
 });
 
 it.each([false, true])('refuses green jobs without plan evidence in the factory workflow (short title=%s)', short => {

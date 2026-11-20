@@ -28,10 +28,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   const gates = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build'];
   expect(steps.filter(step => gates.some(name => step.run === `make ci-check PHASE=${name}`)).map(step => step.run)).toEqual(gates.map(name => `make ci-check PHASE=${name}`));
   expect(install.if).toBe("steps.delivered.outputs.shortpass != 'true'");
-  expect(steps.find(step => step.run === 'make ci-check PHASE=configuration')?.if).toBe("steps.delivered.outputs.shortpass != 'true' && steps.plan.outputs.configuration == 'true'");
-  for (const name of gates) expect(steps.find(step => step.run === `make ci-check PHASE=${name}`)?.if).toBe(['organisation', 'adr'].includes(name)
-    ? "steps.delivered.outputs.shortpass != 'true' && steps.plan.outputs.static == 'true'"
-    : "steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')");
+  for (const name of gates) expect(steps.find(step => step.run === `make ci-check PHASE=${name}`)?.if).toBe(['organisation', 'adr'].includes(name) ? "steps.delivered.outputs.shortpass != 'true'" : "steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')");
   expect(steps.find(step => step.run === 'make ci-check PHASE=tests')!.env).toEqual({ VITEST_MAX_WORKERS: '2' });
   expect(install.run).toContain('NPM_CONFIG_CACHE="$CACHE_ROOT" NPM_CONFIG_PREFER_OFFLINE=true make ci-check PHASE=install');
   expect(install.run).not.toContain('npm ci --cache');
@@ -44,7 +41,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   expect(steps.findIndex(step => step.name?.includes('Verify candidate identity'))).toBeLessThan(steps.findIndex(step => step.id === 'local'));
   expect(steps.indexOf(install)).toBeLessThan(steps.findIndex(step => step.run === 'make ci-check PHASE=adr'));
   expect(steps.find(step => step.uses === 'actions/setup-node@v4')?.with).toEqual({ 'node-version': '22' });
-  expect(steps.find(step => step.name === 'Verify and summarize check plan v1')).toMatchObject({ if: "steps.delivered.outputs.shortpass != 'true' && (always())", run: 'make ci-check PHASE=summary' });
+  expect(steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: "steps.delivered.outputs.shortpass != 'true' && (always())", run: 'make ci-check PHASE=summary' });
   expect(steps.find(step => step.run === 'make ci-check PHASE=conformance')).toMatchObject({ run: 'make ci-check PHASE=conformance' });
   expect(steps.find(step => step.run === 'make ci-check PHASE=conformance')!.if).toBe("steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.conformance == 'true')");
   const health = steps.find(step => step.name === 'Report source health and complexity')!;
@@ -204,10 +201,10 @@ it('shows readable phase labels without changing phase commands or step IDs', ()
   expect(steps.every(step => typeof step.name === 'string')).toBe(true);
   expect(steps.filter(step => step.id).map(step => step.id)).toEqual(['delivered', 'plan', 'local', 'cloud', 'install']);
   expect(steps.filter(step => /^make ci-check PHASE=/.test(step.run ?? '')).map(step => step.name)).toEqual([
-    expect.stringContaining('Verify candidate identity'), 'Plan required checks', 'Validate configuration',
+    expect.stringContaining('Verify candidate identity'), 'Plan required checks',
     'Check repository structure', 'Validate architecture decisions', 'Check TypeScript types', 'Lint source and tests',
     'Check for duplicate code', 'Check for dead code', 'Enforce code quality limits', 'Run tests with full coverage',
     'Build CLI', 'Verify built CLI smoke in full test results', 'Launcher and offline package smoke', 'Run conformance matrix',
-    'Verify and summarize check plan v1', 'Report source health and complexity',
+    'Generated check summary', 'Report source health and complexity',
   ]);
 });

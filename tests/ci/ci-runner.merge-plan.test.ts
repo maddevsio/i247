@@ -15,7 +15,7 @@ const head = 'a'.repeat(40), base = 'b'.repeat(40), merge = 'c'.repeat(40);
 const output = join(temporary.path, 'output');
 const env = { RUNNER_TEMP: temporary.path, GITHUB_STEP_SUMMARY: join(temporary.path, 'summary'), GITHUB_OUTPUT: output,
   GITHUB_REPOSITORY: 'owner/repo', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF_NAME: 'main',
-  I247_CHECK_PLAN_VERSION: '1', GITHUB_SHA: base, GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1', EXPECTED_MERGE: merge,
+  GITHUB_SHA: base, GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1', EXPECTED_MERGE: merge,
   EXPECTED_BASE: base, EXPECTED_SHA: head, CANDIDATE_PR: '17', CANDIDATE_REF: 'feature', CANDIDATE_SHORT_SHA: head.slice(0, 7) };
 const path = join(temporary.path, 'ci-result.json');
 const report = (): CheckResult => JSON.parse(readFileSync(path, 'utf8'));
@@ -36,8 +36,8 @@ function planConfigChange() {
 
 it('runs offline schema validation and retains its result on the exact merge attempt', () => {
   planConfigChange();
-  expect(readFileSync(output, 'utf8')).toContain('selective=true\nconformance=false\nstatic=false');
-  expect(runCiPhase('configuration', env)).toBe(true);
+  expect(readFileSync(output, 'utf8')).toContain('selective=true\nconformance=false');
+  expect(runCiPhase('organisation', env)).toBe(true);
   expect(spawnSync).toHaveBeenLastCalledWith(process.execPath,
     ['--import', 'tsx', '--input-type=module', '-e', expect.stringContaining('readTrackedConfig'), 'i247.yaml', 'i247.bootstrap.yaml'], expect.anything());
   vi.mocked(spawnSync).mockClear();
@@ -45,26 +45,27 @@ it('runs offline schema validation and retains its result on the exact merge att
   expect(spawnSync).not.toHaveBeenCalled();
   expect(runCiPhase('summary', env)).toBe(true);
   expect(report()).toMatchObject({ sha: merge, pr: '17', run: '42', attempt: '1' });
-  expect(report().stages).toContainEqual(expect.objectContaining({ name: 'plan', metrics: expect.objectContaining({ version: 1, pr: '17', head, base, merge }) }));
+  expect(report().stages).toContainEqual(expect.objectContaining({ name: 'plan', metrics: expect.objectContaining({ pr: '17', head, base, merge }) }));
 });
 
 it('propagates configuration failure through the command and merge verification', () => {
   planConfigChange();
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 1, stderr: 'invalid configuration' } as ReturnType<typeof spawnSync>);
-  expect(runCiPhase('configuration', env)).toBe(false);
+  expect(runCiPhase('organisation', env)).toBe(false);
   expect(runCiPhase('summary', env)).toBe(false);
   expect(report().stages).toContainEqual(expect.objectContaining({ name: 'configuration', status: 'failed', diagnostic: 'invalid configuration' }));
 });
 
-it.each(['head', 'base', 'merge', 'pr', 'version', 'phases', 'missing stage', 'missing plan', 'expected stages', 'skip reason', 'unexpected pass'])('refuses %s disagreement in the merge report', field => {
+it.each(['head', 'base', 'merge', 'pr', 'run', 'attempt', 'phases', 'missing stage', 'missing plan', 'expected stages', 'skip reason', 'unexpected pass'])('refuses %s disagreement in the merge report', field => {
   planConfigChange();
-  expect(runCiPhase('configuration', env)).toBe(true);
+  expect(runCiPhase('organisation', env)).toBe(true);
   const value = report();
   if (field === 'missing stage' || field === 'missing plan') {
     value.stages = value.stages.filter(stage => stage.name !== (field === 'missing stage' ? 'configuration' : 'plan'));
   } else if (field === 'expected stages') value.expected_stages.pop();
   else if (field === 'skip reason') value.stages.find(stage => stage.name === 'tests')!.diagnostic = 'skipped: custom';
   else if (field === 'unexpected pass') value.stages.find(stage => stage.name === 'tests')!.status = 'passed';
+  else if (field === 'run' || field === 'attempt') value[field] = 'wrong';
   else value.stages.find(stage => stage.name === 'plan')!.metrics[field] = 'wrong';
   writeFileSync(path, JSON.stringify(value));
   expect(runCiPhase('summary', env)).toBe(false);

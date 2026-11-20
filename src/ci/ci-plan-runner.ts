@@ -13,11 +13,10 @@ export function runCiPlan(env: NodeJS.ProcessEnv): boolean {
   if (!result) throw new Error('CI plan requires verified candidate identity');
   if (!result.stages.some(stage => stage.name === 'identity' && stage.status === 'passed')) throw new Error('CI plan requires verified candidate identity');
   const plan = computeCiPlan(env);
-  const [first, ...rest] = result.expected_stages.filter(name => name !== 'conformance');
-  result.expected_stages = [first, 'plan', ...rest, 'smoke', 'launcher', 'conformance'];
+  const [first, install, ...rest] = result.expected_stages.filter(name => name !== 'conformance');
+  result.expected_stages = [first, 'plan', install, 'configuration', ...rest, 'smoke', 'launcher', 'conformance'];
   const selected = (name: string) => selectedPhase(plan, name);
-  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `selective=${plan.selective}\nconformance=${selected('conformance')}\n`
-    + `static=${selected('organisation')}\nconfiguration=${selected('configuration')}\n`);
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `selective=${plan.selective}\nconformance=${selected('conformance')}\n`);
   result.stages.push({ name: 'plan', status: 'passed', duration_ms: 0, diagnostic: plan.reason,
     metrics: { reason: plan.reason, phases: result.expected_stages.filter(selected).join(', '), ...(env.EXPECTED_MERGE ? mergePlanIdentity(env) : {}) } });
   for (const name of result.expected_stages.filter(name => !selected(name))) {

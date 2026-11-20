@@ -23,7 +23,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   }
   const persist = (value: CheckResult) => persistCheck(reportPath, value);
   if (phase === 'identity') return verifyCiIdentity(result, env, persist);
-  if (plannedSkip(result, phase)) return true;
+  if (plannedSkip(result, phase) && phase !== 'organisation') return true;
   if (phase === 'health-summary') return summarizeHealth(result, env);
   if (phase === 'smoke') {
     const stage = smokeEvidence(result, directory);
@@ -40,9 +40,10 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
 function summarizeCheck(result: CheckResult, script: string, env: NodeJS.ProcessEnv, persist: (value: CheckResult) => void) {
   const workflow = [...readFileSync('.github/workflows/check.yml', 'utf8').matchAll(/\bmake ci-check PHASE=([a-z-]+)/g)]
     .map(match => match[1]).filter(name => !['summary', 'health-summary'].includes(name));
-  const expected = ['identity', 'plan', 'install', ...configurationStage(env), ...gateCommands(script), 'smoke', 'launcher', 'conformance'];
-  const compatible = workflow.filter(name => name !== 'configuration' || expected.includes(name));
-  if (JSON.stringify(compatible) !== JSON.stringify(expected)) throw new Error('Workflow gate stages do not match CI summary stages');
+  const gates = gateCommands(script);
+  const phases = ['identity', 'plan', 'install', ...gates, 'smoke', 'launcher', 'conformance'];
+  if (JSON.stringify(workflow) !== JSON.stringify(phases)) throw new Error('Workflow gate stages do not match CI summary stages');
+  const expected = ['identity', 'plan', 'install', 'configuration', ...gates, 'smoke', 'launcher', 'conformance'];
   const reportMatchesWorkflow = JSON.stringify(result.expected_stages) === JSON.stringify(expected);
   result.expected_stages = expected;
   for (const name of result.expected_stages) {
@@ -116,12 +117,8 @@ function summarizeHealth(result: CheckResult, env: NodeJS.ProcessEnv): boolean {
   return passed;
 }
 
-function configurationStage(env: NodeJS.ProcessEnv) {
-  return env.I247_CHECK_PLAN_VERSION === '1' ? ['configuration'] : [];
-}
-
 function expectedStages(script: string, env: NodeJS.ProcessEnv): string[] {
-  const stages = ['identity', 'install', ...configurationStage(env), ...gateCommands(script)];
+  const stages = ['identity', 'install', ...gateCommands(script)];
   if (env.EXPECTED_MERGE || env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF_NAME === 'main') stages.push('conformance');
   return stages;
 }
@@ -152,16 +149,21 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
 function phaseCommands(phase: string, script: string, directory: string, expected: string[]) {
   const gates = gateCommands(script);
   if (!['gates', 'launcher', ...expected.filter(name => !['identity', 'plan'].includes(name))].includes(phase)) throw new Error('Unknown CI phase');
-  if (phase === 'configuration') return [{ name: phase, command: process.execPath, args: ['--import', 'tsx', '--input-type=module', '-e',
-    `import { readTrackedConfig } from './src/config/tracked-config.ts'; for (const file of process.argv.slice(1)) readTrackedConfig(file);`, ...configurationPaths] }];
   if (phase === 'launcher') return [{ name: phase, command: process.execPath, args: ['tests/fixtures/launcher/package-smoke.mjs'] }];
   if (phase === 'conformance') return [{ name: phase, command: 'npm', args: ['run', 'conformance'] }];
   if (phase === 'gates' || phase === gates[0]) {
     for (const path of ['coverage/coverage-summary.json', 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
   }
-  return phase === 'install' ? [{ name: 'install', command: 'npm', args: ['ci'] }] : gates.filter(name => phase === 'gates' || name === phase).map(name => ({
+  if (phase === 'install') return [{ name: 'install', command: 'npm', args: ['ci'] }];
+  const commands = gates.filter(name => phase === 'gates' || name === phase).map(name => ({
     name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=./src/test-progress/reporter.ts', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
   }));
+  // The workflow starts from main and executes this adapter from the tested merge.
+  if ((phase === 'organisation' || phase === 'gates') && expected.includes('configuration')) {
+    commands.unshift({ name: 'configuration', command: process.execPath, args: ['--import', 'tsx', '--input-type=module', '-e',
+      `import { readTrackedConfig } from './src/config/tracked-config.ts'; for (const file of process.argv.slice(1)) readTrackedConfig(file);`, ...configurationPaths] });
+  }
+  return commands;
 }
 
 function plannedSkip(result: CheckResult, name: string): boolean {

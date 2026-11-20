@@ -32,20 +32,10 @@ function factoryMergePlanRequired(evidence: CiEvidence) {
 
 /** The factory summary verifies the plan before Actions can certify the job. */
 function mergePlanStepsPassed(steps: NonNullable<CiJob['steps']>) {
-  const named = (name: string) => steps.filter(step => step.name === name);
-  const passed = (name: string) => {
-    const matches = named(name);
+  return ['Plan required checks', 'Check repository structure', 'Generated check summary'].every(name => {
+    const matches = steps.filter(step => step.name === name);
     return matches.length === 1 && matches[0].status === 'completed' && matches[0].conclusion === 'success';
-  };
-  const summaries = steps.filter(step => step.name.startsWith('Verify and summarize check plan '));
-  const configuration = named('Validate configuration');
-  if (summaries.length || configuration.length) {
-    // The versioned summary validates the tuple and required phase results.
-    return summaries.length === 1 && configuration.length === 1
-      && configuration[0].status === 'completed' && ['success', 'skipped'].includes(configuration[0].conclusion ?? '')
-      && passed('Plan required checks') && passed('Verify and summarize check plan v1');
-  }
-  return passed('Plan required checks') && passed('Generated check summary') && passed('Run conformance matrix');
+  });
 }
 
 function matchesMergeRun(run: CiRun, input: CiInput, tested: string, base: string | null) {

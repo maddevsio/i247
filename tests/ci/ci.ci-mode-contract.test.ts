@@ -1,4 +1,4 @@
-import { legacyMergeChecks } from '../fixtures/ci-evidence.js';
+import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
 import { job, reply, run } from '../fixtures/ci-fixture.js';
 import * as childProcess from 'node:child_process';
 import { writeFileSync, rmSync } from 'node:fs';
@@ -15,7 +15,7 @@ const merge = 'c'.repeat(40);
 
 it.each(ciModeSchema.options)('observes advertised %s identity through flags and JSON', mode => {
   const tested = mode === 'head' ? head : merge;
-  const mergeJobs = { total_count: 1, jobs: [{ ...job, steps: legacyMergeChecks() }] };
+  const mergeJobs = { total_count: 1, jobs: [{ ...job, steps: mergeCheckSteps() }] };
   for (const json of [false, true]) {
     reply({ state: 'open', mergeable: true, head: { sha: head }, base: { sha: base, ref: 'main' }, merge_commit_sha: merge });
 
