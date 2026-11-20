@@ -1,5 +1,5 @@
-import { githubCliState, request } from '../fixtures/github-cli-fixture.js';
-import { execFileSync } from 'node:child_process';
+import { useGithubCliFixture } from '../fixtures/github-cli-fixture.js';
+import { githubNativeExec } from '../../src/github/github-native.ts';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -10,6 +10,8 @@ import recorded from '../fixtures/attachments-full.json' with { type: 'json' };
 import { canonicalState, taskUrl } from '../fixtures/github-fixture.js';
 import { githubCommandInput } from '../../src/cli/github-cli-input.js';
 
+const { githubCliState, request } = useGithubCliFixture();
+
 
 it('uses the selected repository for issue and PR observations with overlapping numbers', async () => {
   const configPath = join(githubCliState.dir, 'two.yaml'); fs.writeFileSync(configPath, stringify(githubCliState.f.config));
@@ -18,7 +20,7 @@ it('uses the selected repository for issue and PR observations with overlapping 
   await runCli(['--format', 'json', ...args, '--pr', '17', 'pr-status'], () => {});
   expect(githubCliState.f.calls.length).toBeGreaterThan(0);
   expect(githubCliState.f.calls.every(call => call.endpoint === 'graphql' || call.endpoint.includes('maddevsio/i247'))).toBe(true);
-  const nativeReads = vi.mocked(execFileSync).mock.calls.filter(call => call[1]?.includes('graphql'));
+  const nativeReads = vi.mocked(githubNativeExec).mock.calls.filter(call => call[1]?.includes('graphql'));
   expect(nativeReads).toHaveLength(1);
   expect(JSON.parse(String(nativeReads[0][2]?.input)) as unknown).toHaveProperty(['variables'], { owner: 'maddevsio', name: 'i247' });
   githubCliState.f.calls.length = 0;
@@ -82,7 +84,7 @@ it('integrates count, full+json reads, immediate downloads and JSON without sign
     const output = vi.fn<(text: string) => void>();
     await runCli(args, output);
     expect(output.mock.calls[0][0]).toContain('attachments: 2');
-    expect(vi.mocked(execFileSync).mock.calls.filter(call => String(call[1]?.[1]).includes('/issues/8')).every(call => call[1]?.includes('Accept: application/vnd.github.full+json'))).toBe(true);
+    expect(vi.mocked(githubNativeExec).mock.calls.filter(call => String(call[1]?.[1]).includes('/issues/8')).every(call => call[1]?.includes('Accept: application/vnd.github.full+json'))).toBe(true);
     vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response('PNG', { headers: { 'content-type': 'image/png' } })));
     await runCli([...args, '--attachments', join(githubCliState.dir, 'images'), '--format', 'json'], output);
     const result: unknown = JSON.parse(output.mock.calls[1][0]);

@@ -1,10 +1,12 @@
-import { githubCliState } from '../fixtures/github-cli-fixture.js';
+import { useGithubCliFixture } from '../fixtures/github-cli-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import { adrDirectory, adrRecord, saveAdr } from '../fixtures/adr-fixtures.js';
 import { runCli } from '../../src/cli/cli.js';
+
+const { githubCliState } = useGithubCliFixture();
 
 it('task status and specialist briefing show matching active IDs/titles only', async () => {
   const { f, dir } = githubCliState;

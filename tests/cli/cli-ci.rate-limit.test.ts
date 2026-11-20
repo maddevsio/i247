@@ -2,16 +2,18 @@ import { catalogFixture, nativePage, nativeRate, nativeTaskFixture, setNativePri
 import * as configFile from '../../src/config/tracked-config.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
-import { fixtureFile, mainProcessFixture } from '../fixtures/main-fixture.js';
+import { expect, it, onTestFinished } from 'vitest';
+import { testConfigFile } from '../fixtures/config-file.js';
+import { mainProcessFixture } from '../fixtures/main-process.js';
 
 
 it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit refusal through the CLI process', command => {
   const directory = mainProcessFixture('github-rate-cli-');
+  onTestFinished(directory.remove);
   const gh = join(directory.path, 'gh');
   const mode = join(directory.path, 'mode');
   const input = join(directory.path, 'task.md');
-  const config = configFile.readTrackedConfig(fixtureFile.path);
+  const config = configFile.readTrackedConfig(testConfigFile().path);
   config.root = directory.path; config.context = {};
   const configPath = join(directory.path, 'config.json'); writeFileSync(configPath, JSON.stringify(config));
   writeFileSync(join(directory.path, 'git'), `#!${process.execPath}\nconsole.log('${'a'.repeat(40)}');\n`, { mode: 0o700 });
@@ -34,6 +36,4 @@ it.each(['ci-status', 'task-new'])('reports and retries a real %s rate-limit ref
   const retry = directory.run(args.slice(1), options);
   expect(retry.status, retry.stderr).toBe(0);
   expect(retry.stderr).toMatch(/^github calls: \d+ \(writes \d+\) · REST \d+ · GraphQL \d+ · graphql points: \d+(?:\+unknown)?\n$/);
-  directory.remove();
-
 }, 35000);

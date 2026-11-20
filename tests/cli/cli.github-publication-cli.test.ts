@@ -1,4 +1,4 @@
-import { githubCliState, request, startup } from '../fixtures/github-cli-fixture.js';
+import { useGithubCliFixture } from '../fixtures/github-cli-fixture.js';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -9,6 +9,8 @@ import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import { prStatus } from '../../src/pr/pr-status.js';
 import * as fixture from '../fixtures/fixture.js';
 import { taskUrl } from '../fixtures/github-fixture.js';
+
+const { githubCliState, request, startup } = useGithubCliFixture();
 
 
 it('delivers through mandatory current-table gate, with exact candidate and explicit configured scope', async () => {

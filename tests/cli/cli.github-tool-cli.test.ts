@@ -1,4 +1,4 @@
-import { githubCliState, request, startup } from '../fixtures/github-cli-fixture.js';
+import { useGithubCliFixture } from '../fixtures/github-cli-fixture.js';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -6,6 +6,8 @@ import { z } from 'zod';
 import * as cli from '../../src/cli/cli.js';
 import * as fixture from '../fixtures/fixture.js';
 import { taskUrl } from '../fixtures/github-fixture.js';
+
+const { githubCliState, request, startup } = useGithubCliFixture();
 
 const publicationResultSchema = z.looseObject({ next: z.string(), blockers: z.array(z.unknown()) });
 
