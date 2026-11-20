@@ -38,7 +38,7 @@ it('avoids a second reading through legacy board and briefing alerts for action 
   const read = vi.spyOn(os, 'loadavg');
   expect(await sensorAlerts(config, 'example')).toEqual([]);
   const consume = vi.fn();
-  withSensorAlerts(config, 'example', undefined, consume);
+  await withSensorAlerts(config, 'example', undefined, consume);
   expect(consume).toHaveBeenCalledWith([]);
   expect(read).not.toHaveBeenCalled();
 });

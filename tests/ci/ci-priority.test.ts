@@ -62,15 +62,15 @@ it('admits critical peers and dispatches ordinary work with a notice when critic
   expect(requests.every(endpoint => !endpoint.includes('/cancel'))).toBe(true);
 });
 
-it('exposes the shared dispatch without a wait through CLI text and JSON', () => {
+it('exposes the shared dispatch without a wait through CLI text and JSON', async () => {
   const loader = vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
   const args = ['ci-dispatch', '--config', 'fixture.yaml', '--sha', candidateSha, '--pr', '17', '--ref', 'critical'];
   try {
     const output: string[] = [];
-    runCli(args, text => output.push(text));
+    await runCli(args, text => output.push(text));
     expect(output[0]).toContain('next: i247 ci-status');
-    runCli([...args, '--format', 'json'], text => output.push(text));
+    await runCli([...args, '--format', 'json'], text => output.push(text));
     expect(JSON.parse(output[1]).status).toBe('success');
     for (const invalid of [args.concat('extra'), args.concat('--role', 'implementer'), ...['--config', '--pr', '--sha', '--ref'].map(flag => args.filter((_, index) => index !== args.indexOf(flag) && index !== args.indexOf(flag) + 1))]) expect(() => runCli(invalid, () => {})).toThrow('requires');
     expect(() => runCli([...args, '--project', 'absent'], () => {})).toThrow("Unknown option '--project'");

@@ -56,10 +56,10 @@ it('bounds error context to 30 lines and each line to 500 characters, falling ba
   log('check\tfrontend-e2e\tplain failure\ncheck\tfrontend-e2e\tlast line');
   expect(failedStepTail(evidence)).toContain('plain failure\nlast line');
 });
-it('reuses a completed job log across wait observations and the final brief within one command', () => {
+it('reuses a completed job log across wait observations and the final brief within one command', async () => {
   const evidence = failing('frontend-e2e', 'completed');
   log('check\tfrontend-e2e\terror: failed\ncheck\tfrontend-e2e\tFAILED\ncheck\tfrontend-e2e\t✘ failed');
-  accounting.withGithubCommand(() => {
+  await accounting.withGithubCommand(() => {
     reportCiFailure(evidence, vi.fn(), new Set());
     const observed = structuredClone(evidence);
     expect(briefs.ciActionableBrief(observed, ci.ciNext(observed, 'feature'), () => null).diagnostic).toContain('error: failed');
@@ -68,12 +68,12 @@ it('reuses a completed job log across wait observations and the final brief with
     failedStepTail(observed);
     expect(spawnSync).toHaveBeenCalledTimes(2);
   });
-  accounting.withGithubCommand(() => { failedStepTail(evidence); });
+  await accounting.withGithubCommand(() => { failedStepTail(evidence); });
   expect(spawnSync).toHaveBeenCalledTimes(3);
 });
-it('caches unavailable logs for the command rather than retrying on every observation', () => {
+it('caches unavailable logs for the command rather than retrying on every observation', async () => {
   vi.mocked(spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof spawnSync>);
-  accounting.withGithubCommand(() => {
+  await accounting.withGithubCommand(() => {
     expect(failedStepTail(failing('frontend-e2e', 'completed'))).toBeNull();
     expect(failedStepTail(failing('frontend-e2e', 'completed'))).toBeNull();
   });

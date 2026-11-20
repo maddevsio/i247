@@ -34,7 +34,7 @@ it('renders the current-cycle start receipt while keeping JSON facts unchanged a
   status.phase = 'Closed — native GitHub issue';
   expect(renderTask(status, context)).not.toContain('in progress');
 });
-it('observes the live candidate for JSON and text and renders all CI outcomes without claiming missing observations green', () => {
+it('observes the live candidate for JSON and text and renders all CI outcomes without claiming missing observations green', async () => {
   verb('task-impl', { pr: 17, summary: 'Done' });
   const status = projectTaskStatus(f.config.githubReadiness!, 8);
   for (const [state, icon] of [['success', '✅'], ['failure', '❌'], ['pending', '⏳'], ['cancelled', '❌ cancelled'], ['no-run', '❔ no run'], ['stale', '❔ stale'], ['unavailable', '❔ unavailable']] as const) {
@@ -43,9 +43,9 @@ it('observes the live candidate for JSON and text and renders all CI outcomes wi
   const output: string[] = [];
   f.ciSpy.mockClear();
   const args = ['task-status', '--config', context.config, '--issue', '8'];
-  runCli([...args, '--format', 'json'], value => output.push(value));
+  await runCli([...args, '--format', 'json'], value => output.push(value));
   expect(f.ciSpy).toHaveBeenCalledTimes(1);
-  runCli(args, value => output.push(value));
+  await runCli(args, value => output.push(value));
   expect(f.ciSpy).toHaveBeenCalledWith(expect.anything(), { sha: candidateSha, pr: '17' });
   expect(output[1]).toContain('CI ✅');
   expect(JSON.parse(output[0]).ci.status).toBe('success');

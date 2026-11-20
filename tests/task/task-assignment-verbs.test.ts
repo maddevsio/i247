@@ -68,7 +68,7 @@ it('reconciles changed requirements only for the owner and retains explicit retr
 
 
 
-it.each(['reserve', 'graphqlReserve'] as const)('uses desired %s values for assignment and restores schema admission on unset', key => {
+it.each(['reserve', 'graphqlReserve'] as const)('uses desired %s values for assignment and restores schema admission on unset', async key => {
   const s = desiredScenario();
   delete verbState.f.config.operational;
   fs.writeFileSync(s.file, yaml.stringify(verbState.f.config));
@@ -83,10 +83,10 @@ it.each(['reserve', 'graphqlReserve'] as const)('uses desired %s values for assi
   expect(() => assign()).toThrow(/GitHub.*reserve: 999 left/);
   expect(() => run('task-start')).not.toThrow();
   for (const value of ['-1', '1.5', 'true']) expect(() => invoke('set', ['--value', value])).toThrow();
-  invoke('set', ['--value', '999']);
+  await invoke('set', ['--value', '999']);
   refresh();
   expect(() => assign()).not.toThrow();
-  invoke('unset');
+  await invoke('unset');
   refresh();
   expect(() => assign('second')).toThrow(/GitHub.*reserve: 999 left/);
   expect(configFile.loadConfig(s.file).capacity.github[key]).toBe(1500);

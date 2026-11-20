@@ -173,8 +173,8 @@ it('forwards the configured T3 environment to text links while machine output ke
     fs.writeFileSync(path, JSON.stringify(config));
     const base = ['--config', path, '--issue', '8', 'task-status'];
     const output: string[] = [];
-    cli.runCli(base, value => output.push(value));
-    cli.runCli([...base, '--format', 'json'], value => output.push(value));
+    await cli.runCli(base, value => output.push(value));
+    await cli.runCli([...base, '--format', 'json'], value => output.push(value));
     expect(output[0]).toContain('thread: t3-thread://v2/configured-env/builder');
     expect(JSON.parse(output[1]).assignment.sessionId).toBe('builder');
   } finally { temp.remove(); }

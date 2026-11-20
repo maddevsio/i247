@@ -21,17 +21,17 @@ it('renders briefing with large context pointers without inheriting the JSON boo
     const path = join(temp.path, 'config.yaml');
     writeFileSync(path, (await import('yaml')).stringify(config));
     const output: string[] = [];
-    runCli(['--config', path, '--role', 'implementer', 'briefing'], value => output.push(value));
+    await runCli(['--config', path, '--role', 'implementer', 'briefing'], value => output.push(value));
     expect(output[0]).toContain('sections: context: project');
     expect(Buffer.byteLength(output[0])).toBeLessThanOrEqual(4096);
     expect(output[0]).toContain('tools: runtime, commands');
     expect(output[0].split('\n').some(line => line.startsWith('next:'))).toBe(true);
-    runCli(['--config', path, '--role', 'implementer', '--format', 'json', 'briefing'], value => output.push(value));
+    await runCli(['--config', path, '--role', 'implementer', '--format', 'json', 'briefing'], value => output.push(value));
     expect(JSON.parse(output[1]).project.context.product).toBe(config.context.product);
   } finally { temp.remove(); }
 });
 
-it('keeps coordinator guidance available when the project has no GitHub contract', () => {
+it('keeps coordinator guidance available when the project has no GitHub contract', async () => {
   const temp = temporaryDirectory('offline-briefing-');
   try {
     const config = configuration();
@@ -39,7 +39,7 @@ it('keeps coordinator guidance available when the project has no GitHub contract
     const path = join(temp.path, 'config.json');
     writeFileSync(path, JSON.stringify(config));
     const output: string[] = [];
-    runCli(['briefing', '--config', path, '--role', 'coordinator', '--format', 'json'], value => output.push(value));
+    await runCli(['briefing', '--config', path, '--role', 'coordinator', '--format', 'json'], value => output.push(value));
     expect(JSON.parse(output[0]).board).toBeUndefined();
   } finally { temp.remove(); }
 });

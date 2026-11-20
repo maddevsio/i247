@@ -65,14 +65,14 @@ it('retains checkout ownership across repository rename and old origin URLs', ()
   bind();
   expect(JSON.parse(fs.readFileSync(file(), 'utf8')).identity.repository).toBe('maddevsio/project-24-7');
 });
-it('binds ownership durably, deletes only delivered work and supports CLI JSON and completed retries', () => {
+it('binds ownership durably, deletes only delivered work and supports CLI JSON and completed retries', async () => {
   bind();
   const write = vi.fn();
   const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-cleanup'];
-  assertBudget('cleanup delivered checkout', () => runCli([...args, '--format', 'json'], write));
+  await assertBudget('cleanup delivered checkout', () => runCli([...args, '--format', 'json'], write));
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
   expect(trees).toHaveLength(1); expect(refs).toBe('');
-  vi.mocked(process.cwd).mockReturnValue(main); runCli(args, write);
+  vi.mocked(process.cwd).mockReturnValue(main); await runCli(args, write);
   expect(write.mock.calls[1][0]).toContain('nothing to remove');
 });
 it('refuses open issues, unmerged PRs, absent publication and foreign canonical ownership', () => {
@@ -167,11 +167,11 @@ it('reserves a branch across paths while allowing unrelated owned checkouts', ()
   trees[2].branch = 'refs/heads/unrelated'; bind(actor);
   expect(fs.readdirSync(path.join(common, 'factory-checkouts'))).toHaveLength(2);
 });
-it('reports the remaining branch deletion as JSON after a restarted partial cleanup', () => {
+it('reports the remaining branch deletion as JSON after a restarted partial cleanup', async () => {
   failure = 'branch'; expect(() => run()).toThrow('uncertain'); failure = '';
   vi.mocked(process.cwd).mockReturnValue(main);
   const output = vi.fn();
-  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', '--format', 'json', 'task-cleanup'], output);
+  await runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', '--format', 'json', 'task-cleanup'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ command: 'task-cleanup', removed: ['feature/task'] });
 });
 
@@ -185,7 +185,7 @@ it('refuses a recreated path even with the same branch and SHA, and missing work
   expect(() => run()).toThrow('directory was replaced');
 });
 
-it('binds an explicit linked checkout from main and preserves binding refusals', () => {
+it('binds an explicit linked checkout from main and preserves binding refusals', async () => {
   fs.rmSync(file());
   vi.mocked(process.cwd).mockReturnValue(main);
   const explicit = (selected: string, issue = 8) => checkout.bindTaskCheckout('maddevsio/i247', issue, 'owned-work', actors.implementer, selected);
@@ -193,14 +193,14 @@ it('binds an explicit linked checkout from main and preserves binding refusals',
   expect(() => explicit(directory.path)).toThrow('linked worktree');
   f.issues.get(8)!.state = 'open';
   const start = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', '--checkout', own, 'task-start'];
-  runCli(start, () => {});
+  await runCli(start, () => {});
   f.issues.get(8)!.state = 'closed';
   expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toMatchObject({ path: own, branch: 'refs/heads/feature/task', plan: null });
   explicit(own);
   expect(() => explicit(own, 99)).toThrow('another task/session');
   expect(() => run()).toThrow('does not match');
   const output = vi.fn();
-  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', '--checkout', own, '--format', 'json', 'task-cleanup'], output);
+  await runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', '--checkout', own, '--format', 'json', 'task-cleanup'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
 });
 

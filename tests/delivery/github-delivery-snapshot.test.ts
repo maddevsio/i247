@@ -20,10 +20,10 @@ let f: ReturnType<typeof githubFixture>;
 beforeEach(() => { f = githubFixture(); });
 const settings = () => readinessForIssue(f.config.githubReadiness!, 8);
 
-it.each([true, false, null])('keeps readiness identical for mergeability %s in one query', mergeable => {
+it.each([true, false, null])('keeps readiness identical for mergeability %s in one query', async mergeable => {
   f.pull.mergeable = mergeable;
   const original = observePr(settings(), 17);
-  withGithubCommand(() => {
+  await withGithubCommand(() => {
     const snapshot = githubDeliverySnapshot(settings(), 17);
     expect(prStatus(settings(), snapshot.facts)).toEqual(prStatus(settings(), original));
     expect(commandAccounting()).toMatchObject({ rest: 0, graphql: 1, writes: 0, points: 1 });
@@ -157,7 +157,7 @@ it.each(['validation', 'transport', 'json'])('falls back for expected %s observa
   expect(f.ciSpy).toHaveBeenCalledOnce();
 });
 
-it.each(['success', 'pending', 'failure'])('matches legacy %s readiness when extra workflow runs require more reads', status => {
+it.each(['success', 'pending', 'failure'])('matches legacy %s readiness when extra workflow runs require more reads', async status => {
   f.boardCiSpy.mockRestore(); f.ciSpy.mockRestore();
   f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'CI', source: 'ci', next: 'CI', requiredForDelivery: true });
   const evidence = nativeCiEvidence();
@@ -188,7 +188,7 @@ it.each(['success', 'pending', 'failure'])('matches legacy %s readiness when ext
     return { status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof child.spawnSync>;
   });
   const legacy = prStatus(settings(), observePr(settings(), 17), nativeCi.ciSnapshot(settings(), { sha: f.pull.head.sha }));
-  withGithubCommand(() => {
+  await withGithubCommand(() => {
     const snapshot = githubDeliverySnapshot(settings(), 17);
     expect(snapshot.ci?.status).toBe(status);
     expect(prStatus(settings(), snapshot.facts, snapshot.ci)).toEqual(legacy);

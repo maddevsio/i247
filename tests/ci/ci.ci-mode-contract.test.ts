@@ -13,7 +13,7 @@ const requestPath = config.path + '.request.json';
 afterAll(() => rmSync(requestPath, { force: true }));
 const merge = 'c'.repeat(40);
 
-it.each(ciModeSchema.options)('observes advertised %s identity through flags and JSON', mode => {
+it.each(ciModeSchema.options)('observes advertised %s identity through flags and JSON', async mode => {
   const tested = mode === 'head' ? head : merge;
   const mergeJobs = { total_count: 1, jobs: [{ ...job, steps: mergeCheckSteps() }] };
   for (const json of [false, true]) {
@@ -28,18 +28,18 @@ it.each(ciModeSchema.options)('observes advertised %s identity through flags and
     writeFileSync(requestPath, JSON.stringify(payload));
     const args = json ? ['--input', requestPath] : Object.entries(payload).flatMap(([key, value]) => ['--' + key, value]);
     const output = vi.fn();
-    runCli(['ci-status', '--format', 'json', ...args], output);
+    await runCli(['ci-status', '--format', 'json', ...args], output);
     expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ status: 'success', identity: mode, tested_sha: tested });
   }
 });
 
-it('generates help and schema vocabulary from the runtime definition', () => {
+it('generates help and schema vocabulary from the runtime definition', async () => {
   const output = vi.fn();
-  runCli(['ci-status', '--schema'], output);
+  await runCli(['ci-status', '--schema'], output);
   expect(JSON.parse(output.mock.calls[0][0]).input.properties.mode.enum).toEqual(ciModeSchema.options);
-  runCli(['ci-status', '--help'], output);
+  await runCli(['ci-status', '--help'], output);
   expect(output.mock.calls.at(-1)![0]).toContain('--mode ' + ciModeSchema.options.join('|'));
-  runCli(['ci-dispatch', '--schema'], output);
+  await runCli(['ci-dispatch', '--schema'], output);
   expect(JSON.parse(output.mock.calls.at(-1)![0]).input.properties).not.toHaveProperty('mode');
 });
 

@@ -78,7 +78,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
   } finally { temp.remove(); }
 });
 
-it('blocks every publishing CLI route before GitHub access and leaves reads available', () => {
+it('blocks every publishing CLI route before GitHub access and leaves reads available', async () => {
   const temp = temporaryDirectory('writer-cli-');
   const config = configuration(); config.githubReadiness!.testFixture = false;
   const path = paths.join(temp.path, 'config.json'); fs.writeFileSync(path, JSON.stringify(config));
@@ -93,7 +93,7 @@ it('blocks every publishing CLI route before GitHub access and leaves reads avai
     }
     expect(delivery).not.toHaveBeenCalled();
     const write = vi.fn();
-    runCli(['briefing', '--config', path, '--role', 'implementer'], write);
+    await runCli(['briefing', '--config', path, '--role', 'implementer'], write);
     expect(write).toHaveBeenCalled();
     config.githubReadiness = undefined;
     fs.writeFileSync(path, JSON.stringify(config));
@@ -191,11 +191,11 @@ it('allows sequential desired target edits only on a verified writer while retai
     contents: { kind: 'prompt', prompt: 'Read current status.' },
   })], () => {});
   try {
-    for (const role of ['supervisor', 'coordinator']) set(role);
+    for (const role of ['supervisor', 'coordinator']) await set(role);
     const current = readTrackedConfig(file);
     expect(Object.keys(current.scheduling!.schedules)).toEqual(['supervisor-tick', 'coordinator-tick']);
     const output = vi.fn(), receipt = paths.join(temp.path, 'receipt.json');
-    runCli(['config', 'apply', ...flags, '--key', 'scheduling', '--format', 'json'], output);
+    await runCli(['config', 'apply', ...flags, '--key', 'scheduling', '--format', 'json'], output);
     expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ component: 'schedule loop', applicationStatus: 'pending', restartRequired: true });
     const core = coreStore(current); core.initialize();
     registerBinding(current, 'coordinator', 'actual', 'Controlled current host receipt');

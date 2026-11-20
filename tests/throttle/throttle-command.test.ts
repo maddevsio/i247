@@ -55,7 +55,7 @@ it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, fals
 
 it('keeps the disabled CLI synchronous, avoids quota collection for specialist briefing, and enforces capacity role', async () => {
   const output: string[] = [];
-  runCli(['briefing', '--config', path, '--role', 'implementer'], value => output.push(value));
+  await runCli(['briefing', '--config', path, '--role', 'implementer'], value => output.push(value));
   expect(scenario.collect).not.toHaveBeenCalled();
   expect(output[0]).toContain('briefing');
   const untouched = vi.fn(() => 'validate selectors');

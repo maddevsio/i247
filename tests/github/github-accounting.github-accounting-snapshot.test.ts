@@ -8,9 +8,9 @@ it('returns a deeply frozen unknown snapshot outside a command without exposing 
   expect(() => Object.assign(snapshot.core, { calls: 4 })).toThrow(TypeError);
 });
 
-it('preserves earlier observations and exposes independent bucket deltas', () => {
+it('preserves earlier observations and exposes independent bucket deltas', async () => {
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  withGithubCommand(() => {
+  await withGithubCommand(() => {
     const initial = githubAccountingSnapshot();
     countGithubCall('gh', ['api', 'repos/o/r']);
     countGithubCall('gh', ['api', 'repos/o/r/issues', '--method', 'POST']);
@@ -31,9 +31,9 @@ it('preserves earlier observations and exposes independent bucket deltas', () =>
   stderr.mockRestore();
 });
 
-it('keeps pending and unavailable GraphQL costs unknown and resets the next scope', () => {
+it('keeps pending and unavailable GraphQL costs unknown and resets the next scope', async () => {
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  withGithubCommand(() => {
+  await withGithubCommand(() => {
     countGithubCall('gh', ['api', 'graphql']);
     countGithubCall('gh', ['api', 'graphql']); recordGraphqlCost(2);
     expect(githubAccountingSnapshot().graphql.points).toBe('unknown');
@@ -42,7 +42,7 @@ it('keeps pending and unavailable GraphQL costs unknown and resets the next scop
     countGithubCall('gh', ['api', 'graphql']); recordGraphqlCost(undefined);
     expect(githubAccountingSnapshot().graphql.points).toBe('unknown');
   });
-  withGithubCommand(() => {
+  await withGithubCommand(() => {
     expect(githubAccountingSnapshot().graphql).toEqual({ calls: 0, writes: 0, points: 0 });
     countGithubCall('gh', ['pr', 'merge']); recordGraphqlCost(1);
     expect(githubAccountingSnapshot().graphql.points).toBe('unknown');
@@ -67,7 +67,7 @@ it('isolates asynchronous overlapping and nested command lifetimes', async () =>
     await Promise.resolve();
     expect(githubAccountingSnapshot().core.calls).toBe(1);
     expect(githubAccountingSnapshot().graphql.calls).toBe(0);
-    withGithubCommand(() => { expect(githubAccountingSnapshot().calls).toBe(0); });
+    expect(withGithubCommand(() => { expect(githubAccountingSnapshot().calls).toBe(0); })).toBeUndefined();
     expect(githubAccountingSnapshot().calls).toBe(1);
   });
   expect(githubAccountingSnapshot().calls).toBe('unknown');

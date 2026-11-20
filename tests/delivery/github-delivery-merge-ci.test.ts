@@ -133,9 +133,9 @@ it.each(['missing', 'truncated', 'duplicate', 'malformed', 'pr', 'head', 'base',
   expect(f.f.ciSpy).toHaveBeenCalled();
 });
 
-it.each([false, true])('rechecks live base, retained ref, parents and exact jobs in two rounds (base run=%s)', onBase => {
+it.each([false, true])('rechecks live base, retained ref, parents and exact jobs in two rounds (base run=%s)', async onBase => {
   const f = prepareConcurrent(onBase);
-  withGithubCommand(() => {
+  await withGithubCommand(() => {
     expect(verifyDeliveryFreshness(f.settings(), 17, f.f.pull.head.sha)).toEqual({ base: f.f.pull.base.sha, merge: retainedMerge });
     expect(commandAccounting()).toMatchObject({ calls: 4, rest: 3, graphql: 1, writes: 0 });
   });

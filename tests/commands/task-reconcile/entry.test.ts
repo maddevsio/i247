@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { runCli } from '../../../src/cli/cli.js';
 import { projectTaskStatus } from '../../../src/task/task-status.js';
 
-it.each(['text', 'json'])('reconciles changed requirements through the registered CLI with %s output', format => {
+it.each(['text', 'json'])('reconciles changed requirements through the registered CLI with %s output', async format => {
   const output: string[] = [];
   const write = (text: string) => output.push(text);
   const command = [...args, '--format', format, 'task-reconcile'];
@@ -18,7 +18,7 @@ it.each(['text', 'json'])('reconciles changed requirements through the registere
   expect(() => runCli(foreign, write)).toThrow('Current owned assignment required');
   expect(verbState.f.state().requirements).toEqual(original.requirements);
 
-  runCli(command, write);
+  await runCli(command, write);
   const reconciled = verbState.f.state();
   expect(reconciled.requirements.hash).not.toBe(original.requirements.hash);
   expect(reconciled.requirements.snapshot).toContain('Requirements refined by the owner.');

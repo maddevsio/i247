@@ -5,7 +5,7 @@ import { operationalScenario } from '../fixtures/operational-config-fixture.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { runCli } from '../../src/cli/cli.js';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
-it('loads missing tracked bindings from the file driver and reports sources without inventing absent values', () => {
+it('loads missing tracked bindings from the file driver and reports sources without inventing absent values', async () => {
   const s = operationalScenario();
   s.config.supervisor = {};
   delete s.config.deliveryAuthority!.threadId;
@@ -15,7 +15,7 @@ it('loads missing tracked bindings from the file driver and reports sources with
   writeFileSync(s.store, stringify({ 'supervisor.threadId': 'active-supervisor', 'scheduling.threads': { coordinator: 'replacement' } }));
   expect(loadConfig(s.file).scheduling!.threads.coordinator).toBe('replacement');
   const output: string[] = [];
-  runCli(['config', 'show', '--config', s.file, '--format', 'json'], text => output.push(text));
+  await runCli(['config', 'show', '--config', s.file, '--format', 'json'], text => output.push(text));
   const rows = JSON.parse(output[0]).values;
   expect(rows.some((row: { key: string }) => row.key === 'supervisor.threadId')).toBe(false);
   expect(JSON.parse(output[0]).legacyOverlay.status).toBe('migration-required');

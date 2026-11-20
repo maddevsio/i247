@@ -116,7 +116,7 @@ it('shows current-head review and acceptance from the factory cwd even when carr
   f.setState(state);
   failGit();
   const output: string[] = [];
-  runGithubCommand('task-status', { config: 'factory.yaml', project: 'notetaker', issue: '8' }, ['task-status'], text => output.push(text));
+  await runGithubCommand('task-status', { config: 'factory.yaml', project: 'notetaker', issue: '8' }, ['task-status'], text => output.push(text));
   expect(output.join('')).toContain('review ✅');
   expect(output.join('')).toContain('acceptance ✅');
   const config = readinessForIssue({ ...settings(), root }, 8);

@@ -49,7 +49,7 @@ it('keeps missing candidates unknown and uses recorded PR evidence on restart', 
   expect(handover(config, 'example', 'coordinator', 'bound', true).tasks[0].candidate).toBeNull();
   expect(observation.github).not.toHaveBeenCalled();
 });
-it('routes CLI text and JSON with strict startup selectors', () => {
+it('routes CLI text and JSON with strict startup selectors', async () => {
   const temp = temporaryDirectory('handover-');
   try {
     const config = configuration(); delete config.handover;
@@ -57,14 +57,14 @@ it('routes CLI text and JSON with strict startup selectors', () => {
     vi.mocked(observation.githubPages).mockReturnValue([]);
     const args = ['handover', '--config', path, '--role', 'coordinator', '--session', 'bound'];
     const write = vi.fn();
-    runCli(args, write); expect(write.mock.calls[0][0]).toContain('handover · example');
-    runCli([...args, '--format', 'json'], write); expect(JSON.parse(write.mock.calls[1][0]).tasks).toEqual([]);
+    await runCli(args, write); expect(write.mock.calls[0][0]).toContain('handover · example');
+    await runCli([...args, '--format', 'json'], write); expect(JSON.parse(write.mock.calls[1][0]).tasks).toEqual([]);
     expect(write.mock.calls[0][0]).toContain('i247 board');
     vi.mocked(observation.githubPages).mockClear();
-    runCli([...args, '--inventory'], write);
+    await runCli([...args, '--inventory'], write);
     expect(observation.githubPages).toHaveBeenCalledWith(expect.stringContaining('/issues?state=open'), expect.anything());
     config.handover = { driver: 'github', issue: 99 }; writeFileSync(path, stringify(config));
-    runCli([...args, '--inventory', '--format', 'json'], write);
+    await runCli([...args, '--inventory', '--format', 'json'], write);
     expect(JSON.parse(write.mock.lastCall![0])).toMatchObject({ checkpointState: 'unknown', records: [] });
     expect(observation.githubPages).not.toHaveBeenCalledWith(expect.stringContaining('/comments'), expect.anything());
     delete config.githubReadiness; writeFileSync(path, stringify(config));

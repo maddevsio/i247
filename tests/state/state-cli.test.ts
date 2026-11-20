@@ -3,12 +3,12 @@ import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { authorize } from '../../src/config/authorization.js';
-import { runCli } from '../../src/cli/cli.js';
 import { loadConfig, withConfigSnapshot } from '../../src/config/config-file.js';
 import { writeDesired } from '../../src/config/desired-config.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { operationalScenario } from '../fixtures/operational-config-fixture.js';
 import { requireSessionPlacement, sessionBindingKey } from '../../src/config/state/bindings.js';
+import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
 
 function consumer() {
   const s = operationalScenario();
@@ -18,7 +18,7 @@ function consumer() {
   writeFileSync(s.file, stringify(s.config));
   const run = (...args: string[]) => {
     let output = '';
-    runCli([...args, '--config', s.file, '--format', 'json'], text => { output += text; });
+    runSynchronousCli([...args, '--config', s.file, '--format', 'json'], text => { output += text; });
     return JSON.parse(output);
   };
   const operator = ['--role', 'coordinator', '--session', 'observed-operator'];

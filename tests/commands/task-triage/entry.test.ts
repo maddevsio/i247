@@ -5,11 +5,11 @@ import { cliInput } from '../../../src/cli/cli-input.js';
 import * as schemas from '../../../src/cli/command-schema.js';
 import * as configFile from '../../../src/config/config-file.js';
 
-it('registers triage execution and keeps its action/reason flags scoped to that verb', () => {
+it('registers triage execution and keeps its action/reason flags scoped to that verb', async () => {
   vi.spyOn(configFile, 'loadConfig').mockImplementation(() => verbState.f.config);
   const selectors = ['--config', 'fixture', '--role', 'coordinator', '--session', 'director', '--issue', '8'];
   const output: string[] = [];
-  cli.runCli(['task-triage', ...selectors, '--action', 'keep', '--reason', 'Deliver bounded scope', '--format', 'json'], value => output.push(value));
+  await cli.runCli(['task-triage', ...selectors, '--action', 'keep', '--reason', 'Deliver bounded scope', '--format', 'json'], value => output.push(value));
   expect(JSON.parse(output.join(''))).toMatchObject({ command: 'task-triage', next: expect.stringContaining('keep: Deliver bounded scope') });
   expect(verbState.f.state().triage).toMatchObject({ action: 'keep', reason: 'Deliver bounded scope' });
   expect(() => cliInput(['board', '--action', 'keep'], () => {})).toThrow('Unknown option');

@@ -10,11 +10,11 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configFile from '../../src/config/config-file.js';
 
-it('records triage through flags and JSON, preserves it on restart and retries without another reset', () => {
+it('records triage through flags and JSON, preserves it on restart and retries without another reset', async () => {
   vi.spyOn(configFile, 'loadConfig').mockImplementation(() => verbState.f.config);
   const output: string[] = [];
   const argv = ['task-triage', '--config', 'fixture', '--role', 'coordinator', '--session', 'director', '--issue', '8'];
-  runCli([...argv, '--action', 'keep', '--reason', 'Deliver this scope'], value => output.push(value));
+  await runCli([...argv, '--action', 'keep', '--reason', 'Deliver this scope'], value => output.push(value));
   expect(output.join('')).toContain('Notify supervisor: #8:');
   const state = verbState.f.state();
   expect(state.triage).toMatchObject({ action: 'keep', reason: 'Deliver this scope', role: 'coordinator', sessionId: 'director' });
@@ -30,7 +30,7 @@ it('records triage through flags and JSON, preserves it on restart and retries w
   const temp = temporaryDirectory('triage-input-');
   const input = join(temp.path, 'request.json');
   fs.writeFileSync(input, JSON.stringify({ config: 'fixture', issue: '8', action: 'split', reason: 'Narrow scope', format: 'json' }));
-  runCli(['task-triage', '--role', 'coordinator', '--session', 'director', '--input', input], value => json.push(value));
+  await runCli(['task-triage', '--role', 'coordinator', '--session', 'director', '--input', input], value => json.push(value));
   temp.remove();
   expect(JSON.parse(json.join(''))).toMatchObject({ command: 'task-triage', next: expect.stringContaining('split: Narrow scope') });
   const override = run('task-triage', { action: 'keep', reason: 'Deliver this scope' }, data.actors.coordinator);

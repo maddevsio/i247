@@ -79,12 +79,12 @@ it('preserves failed exits, signals and spawn errors, including absent output',(
   const result=verificationOwner.runVerification(config(),actors.implementer,input());expect(result.passed).toBe(false);expect(result.stdout.length).toBeLessThanOrEqual(8192);expect(result.stderr.length).toBeLessThanOrEqual(8192);
  }
 });
-it('CLI verify returns JSON result and fails clearly without SQLite persistence',()=>{
+it('CLI verify returns JSON result and fails clearly without SQLite persistence',async ()=>{
  expect(()=>verifyCliRevision(cliInput(['verify',],vi.fn()))).toThrow('verify requires config, role, session, project, revision, check and checkout');
  const args=['--config', fixtureFile.path,'--role','implementer','--session','builder','--revision',candidateSha,'--check','quality','--checkout',process.cwd(),'verify'];
  vi.mocked(realpathSync).mockReturnValue('/checkout');
- const output=vi.fn();runCli(['--format','json',...args],output);expect(JSON.parse(output.mock.calls[0][0]).passed).toBe(true);
- runCli(args,output);expect(output.mock.calls.at(-1)![0]).toContain('verify ✅ passed');
+ const output=vi.fn();await runCli(['--format','json',...args],output);expect(JSON.parse(output.mock.calls[0][0]).passed).toBe(true);
+ await runCli(args,output);expect(output.mock.calls.at(-1)![0]).toContain('verify ✅ passed');
  vi.mocked(spawnSync).mockImplementation(()=>{throw new Error('failed');});
  expect(()=>runCli(['--format','json',...args],output)).toThrow('Verification failed');
  for(const selector of ['--config','--role','--session','--revision','--check','--checkout']){const missing=args.slice();missing.splice(missing.indexOf(selector),2);expect(()=>runCli(missing,output)).toThrow('requires');}

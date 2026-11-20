@@ -1,7 +1,7 @@
 import { scenario } from '../fixtures/task-new-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { it } from 'vitest';
-it('binds task creation including readback to transport and cost', () => {
+it('binds task creation including readback to transport and cost', async () => {
   const s = scenario();
-  assertBudget('create ready task', () => s.run());
+  await assertBudget('create ready task', () => s.run());
 });

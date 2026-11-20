@@ -203,7 +203,7 @@ it('retains canonical assignment before first-use creation and explicit transpor
   expect(issue.labels.at(-1)!.name).toBe('working');
 });
 
-it('emits JSON after verified release and keeps primary membership when a decision worker is released', () => {
+it('emits JSON after verified release and keeps primary membership when a decision worker is released', async () => {
   const { f, issue } = fixture();
   const state = f.state();
   state.decisionAssignments.push({ ...state.assignment!, id: 'review-assignment', role: 'reviewer', sessionId: 'reviewer' });
@@ -212,7 +212,7 @@ it('emits JSON after verified release and keeps primary membership when a decisi
   writeFileSync(file.path, JSON.stringify(f.config));
   const output: string[] = [];
   try {
-    runCli(['task-release', '--config', file.path, '--role', 'coordinator', '--session', actors.coordinator.sessionId,
+    await runCli(['task-release', '--config', file.path, '--role', 'coordinator', '--session', actors.coordinator.sessionId,
       '--issue', '8', '--target-role', 'reviewer', '--format', 'json'], line => output.push(line));
     expect(JSON.parse(output.join(''))).toMatchObject({ command: 'task-release' });
     expect(issue.labels).toEqual([{ name: 'ready' }, { name: 'working' }]);

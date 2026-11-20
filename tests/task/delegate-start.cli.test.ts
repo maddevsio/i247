@@ -2,7 +2,6 @@ import { args, data, fixtureFile, verbState } from '../fixtures/task-verb-fixtur
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { runCli } from '../../src/cli/cli.js';
 import { sessionBindingKey } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
@@ -10,6 +9,7 @@ import type { FactoryConfig } from '../../src/config/config.js';
 import * as host from '../../src/runtime/t3-thread.js';
 import { checkpointState } from '../fixtures/github-fixture.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
 
 const role = 'implementer', child = 'builder', parentRole = 'coordinator', parent = 'controlled-parent', task = '8';
 const key = sessionBindingKey(role, child, task);
@@ -22,7 +22,7 @@ const placement = { kind: 'delegate', role, parentRole, parentThreadId: parent, 
 
 function invoke(command: string[], format = 'json') {
   let output = '';
-  runCli([...command, '--format', format], value => { output += value; });
+  runSynchronousCli([...command, '--format', format], value => { output += value; });
   return format === 'json' ? JSON.parse(output) : output;
 }
 

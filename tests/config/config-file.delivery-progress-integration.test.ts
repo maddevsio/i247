@@ -4,7 +4,7 @@ import * as configFile from '../../src/config/config-file.js';
 import { withGithubCommand } from '../../src/github/github-accounting.js';
 import { runCli } from '../../src/cli/cli.js';
 
-it.each(['json', 'text'])('streams i247 deliver phases with unchanged %s stdout', format => {
+it.each(['json', 'text'])('streams i247 deliver phases with unchanged %s stdout', async format => {
   prepareDeliveryCandidate();
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(verbState.f.config);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
@@ -20,9 +20,7 @@ it.each(['json', 'text'])('streams i247 deliver phases with unchanged %s stdout'
     expect(stderr.mock.calls[0][0]).toBe('deliver: observe started\n');
     expect(stdout).not.toHaveBeenCalled();
   });
-  withGithubCommand(() => {
-    runCli(['deliver', ...command, '--pr', '17', '--format', format], stdout);
-  });
+  await withGithubCommand(() => runCli(['deliver', ...command, '--pr', '17', '--format', format], stdout));
   expect(stdout).toHaveBeenCalledOnce();
   expect(stderr.mock.calls.map(call => String(call[0]))).toContainEqual(expect.stringMatching(/^deliver: total [\d.]+s; calls \d+, writes \d+, points unknown\n$/));
   const starts = stderr.mock.calls.map(call => String(call[0])).filter(line => line.endsWith(' started\n'));

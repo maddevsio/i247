@@ -37,7 +37,7 @@ function installationRoots(alphaName: string, betaName: string, organizations = 
   return { ...roots, selected: join(roots.alpha, 'i247.yaml') };
 }
 
-it('replays an explicit Alpha briefing generated in Alpha without using Beta discovery', () => {
+it('replays an explicit Alpha briefing generated in Alpha without using Beta discovery', async () => {
   const original = process.cwd();
   const binary = resolve('bin/i247');
   const { alpha, beta, selected } = installationRoots('alpha', 'beta');
@@ -51,7 +51,7 @@ it('replays an explicit Alpha briefing generated in Alpha without using Beta dis
     ]) {
       process.chdir(alpha);
       let output = '';
-      runCli(['briefing', '--role', 'reviewer', ...selectors], text => { output += text; });
+      await runCli(['briefing', '--role', 'reviewer', ...selectors], text => { output += text; });
       const [command] = shellCommands(JSON.parse(output));
       expect(command.slice(0, 3)).toEqual(['i247', '--config', selected]);
       transport.reset();

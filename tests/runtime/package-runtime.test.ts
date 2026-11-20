@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
+import { cliInput } from '../../src/cli/cli-input.js';
+import { runConfigCli } from '../../src/cli/config-cli.js';
 import { nodeEnvironment } from '../../src/runtime/cli-command.js';
 import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -34,7 +36,7 @@ beforeEach(() => {
     // The built child is represented by the same CLI and config-check implementation.
     const exit = process.exitCode;
     try {
-      runCli([...args], () => {});
+      expect(runConfigCli(cliInput([...args], () => {}, true))).toBeUndefined();
       return { status: process.exitCode ?? 0, stdout: '' } as ReturnType<typeof spawnSync>;
     } finally { process.exitCode = exit; }
   });
@@ -88,14 +90,14 @@ function installed(...args: string[]) {
 
 function version() { return installed('--version').stdout.trim(); }
 
-it('preserves A when its installed launcher upgrades to B and B repeats the update', () => {
+it('preserves A when its installed launcher upgrades to B and B repeats the update', async () => {
   const first = fixturePackage(firstSha, '0.1.0', 'i247', legacyEntry);
-  update(first, firstSha, undefined, ['--format', 'json']);
+  await update(first, firstSha, undefined, ['--format', 'json']);
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ status: 'verified', restartRequired: false, runtime: root });
   const initial = readlinkSync(join(root, 'current'));
   expect(existsSync(join(initial, '.git'))).toBe(false);
   expect(version()).toBe(firstSha);
-  update(first, firstSha, undefined, ['--format', 'json']);
+  await update(first, firstSha, undefined, ['--format', 'json']);
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ restartRequired: false });
   const next = fixturePackage(nextSha, '0.2.0');
   const nextArgs = updateArgs(next, nextSha, undefined, ['--package-version', '0.2.0', '--format', 'json']);
@@ -107,7 +109,7 @@ it('preserves A when its installed launcher upgrades to B and B repeats the upda
   const releases = readdirSync(root);
   expect(JSON.parse(installed(...nextArgs).stdout)).toMatchObject({ status: 'verified', restartRequired: false });
   // Also exercise the same fallback through the instrumented CLI.
-  runCli(nextArgs, output);
+  await runCli(nextArgs, output);
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ status: 'verified', restartRequired: false });
   expect(readlinkSync(join(root, 'current'))).toBe(active);
   expect(readlinkSync(join(root, 'previous'))).toBe(initial);
@@ -131,9 +133,9 @@ it('preserves A when its installed launcher upgrades to B and B repeats the upda
   expect(version()).toBe(firstSha);
 }, 30000);
 
-it('refuses a pinned non-executable launcher and preserves the working runtime', () => {
-  update(fixturePackage(firstSha));
-  update(fixturePackage(nextSha), nextSha);
+it('refuses a pinned non-executable launcher and preserves the working runtime', async () => {
+  await update(fixturePackage(firstSha));
+  await update(fixturePackage(nextSha), nextSha);
   const current = readlinkSync(join(root, 'current'));
   const previous = readlinkSync(join(root, 'previous'));
   const releases = readdirSync(root);
@@ -149,9 +151,9 @@ it('refuses a pinned non-executable launcher and preserves the working runtime',
   expect(version()).toBe(nextSha);
 });
 
-it('preserves the active release on unavailable, tampered, incompatible and malformed packages', () => {
+it('preserves the active release on unavailable, tampered, incompatible and malformed packages', async () => {
   const good = fixturePackage(firstSha);
-  update(good);
+  await update(good);
   const previous = readdirSync(root);
   const digest = 'e'.repeat(64);
   const malformed = join(temp.path, 'malformed.tgz');
@@ -180,13 +182,13 @@ it('requires an installation directory and configuration before opening an artif
   expect(existsSync(root)).toBe(false);
 });
 
-it('adopts a source-backed installation and can restore it with the same rollback', () => {
+it('adopts a source-backed installation and can restore it with the same rollback', async () => {
   const legacy = join(root, 'release-source');
   mkdirSync(join(legacy, 'bin'), { recursive: true });
   writeFileSync(join(legacy, 'bin/i247'), 'legacy launcher');
   symlinkSync('release-source', join(root, 'current'));
-  update(fixturePackage(firstSha));
+  await update(fixturePackage(firstSha));
   expect(version()).toBe(firstSha);
-  runCli(['rollback', '--runtime', root, '--quiet'], output);
+  await runCli(['rollback', '--runtime', root, '--quiet'], output);
   expect(readFileSync(join(root, 'bin/i247'), 'utf8')).toBe('legacy launcher');
 });

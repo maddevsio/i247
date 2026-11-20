@@ -8,7 +8,7 @@ import { scopedConfigFile, configuration } from '../fixtures/fixture.js';
 
 const fixtureFile = scopedConfigFile();
 
-it('explains command-owned headers and body-only NOTES in decision briefing and help', () => {
+it('explains command-owned headers and body-only NOTES in decision briefing and help', async () => {
   const config = configuration();
   const instructions = [
     'The command writes the header <marker>: <VERDICT> @ <sha> and the request marker.',
@@ -27,7 +27,7 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
       expect(help.flags).toContain('--text');
       for (const format of ['text', 'json']) {
         const output: string[] = [];
-        runCli(['--config', fixtureFile.path, '--role', role, '--format', format, 'command-help', command], value => output.push(value));
+        await runCli(['--config', fixtureFile.path, '--role', role, '--format', format, 'command-help', command], value => output.push(value));
         for (const instruction of instructions) {
           expect(output.join('')).toContain(instruction);
           expect(renderHelp(help)).toContain(instruction);
@@ -64,12 +64,12 @@ it('briefs implementers and code reviewers on the enforced structure limits', ()
   expect(product.trim().split('\n').filter(line => !line.startsWith('policies:')).length).toBeLessThanOrEqual(10);
 });
 
-it('exposes CLI help/schema and rejects retired runtime or malformed startup', () => {
+it('exposes CLI help/schema and rejects retired runtime or malformed startup', async () => {
   const output:string[]=[];  const write=(value:string)=>output.push(value);
-  runCli(['--format', 'json', 'help'],write);  const help=output.pop();  expect(JSON.parse(help!).commands.some((entry: { name: string }) => entry.name === 'task-decision')).toBe(true);
+  await runCli(['--format', 'json', 'help'],write);  const help=output.pop();  expect(JSON.parse(help!).commands.some((entry: { name: string }) => entry.name === 'task-decision')).toBe(true);
   const args=['--config', fixtureFile.path,'--role','reviewer',];
-  runCli(['--format', 'json', ...args,'briefing'],write);  expect(JSON.parse(output.pop()!).role).toBe('reviewer');
-  runCli(['--format', 'json', ...args,'command-help','task-decision'],write);  expect(JSON.parse(output.pop()!).schema).toBeDefined();
+  await runCli(['--format', 'json', ...args,'briefing'],write);  expect(JSON.parse(output.pop()!).role).toBe('reviewer');
+  await runCli(['--format', 'json', ...args,'command-help','task-decision'],write);  expect(JSON.parse(output.pop()!).schema).toBeDefined();
   expect(()=>runCli(['--format', 'json', '--config', fixtureFile.path,'--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow("Unknown option '--project'");
   expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('Unknown project');
   const handoff=JSON.parse(bootstrapOwner.startupContext(configuration(),'reviewer','example','alternate config.yaml'));

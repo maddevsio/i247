@@ -9,6 +9,7 @@ import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { z } from 'zod';
 import { commandSchema, schemaDocument } from '../../src/cli/command-schema.js';
 import { requestValues } from '../../src/cli/cli-request.js';
+import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
 
 const emittedFindingSchema = z.fromJSONSchema(schemaDocument('finding').input);
 
@@ -23,7 +24,7 @@ function scenario() {
   const base = ['finding', '--config', s.file, '--role', 'coordinator', '--session', 'actual-worker'];
   const run = (args: string[]) => {
     let output = '';
-    runCli([...base, '--format', 'json', ...args], value => { output += value; });
+    runSynchronousCli([...base, '--format', 'json', ...args], value => { output += value; });
     const result = JSON.parse(output);
     expect(outputSchema.safeParse(result).success).toBe(true);
     return result;
@@ -88,9 +89,9 @@ it('enforces local capability and trusted identity including renamed roles witho
   expect(() => s.run(['--role', 'missing', '--operation', 'list'])).toThrow('configured role');
 });
 
-it('exposes local operations through help/schema and reports missing state as unknown', () => {
+it('exposes local operations through help/schema and reports missing state as unknown', async () => {
   const s = scenario(); let output = '';
-  runCli(['finding', '--schema'], value => { output += value; });
+  await runCli(['finding', '--schema'], value => { output += value; });
   expect(JSON.parse(output).input.properties.operation.enum).toContain('observe');
   const record = s.create();
   expect(() => s.run(['--operation', 'show', '--id', record.id, '--entity', 'observation'])).toThrow('Unknown local');
@@ -102,12 +103,12 @@ it('exposes local operations through help/schema and reports missing state as un
   expect(() => s.create()).toThrow('missing or uninitialized');
 });
 
-it('accepts evidence files and human output and refuses contradictory inputs', () => {
+it('accepts evidence files and human output and refuses contradictory inputs', async () => {
   const s = scenario(), file = s.temp.path + '/evidence.md'; writeFileSync(file, evidence);
   let output = '';
-  runCli([...s.base, '--class', 'race', '--title', 'Race', '--input-file', file], value => { output += value; });
+  await runCli([...s.base, '--class', 'race', '--title', 'Race', '--input-file', file], value => { output += value; });
   expect(output).toContain('finding recorded F-');
-  runCli([...s.base, '--operation', 'list'], value => { output += value; });
+  await runCli([...s.base, '--operation', 'list'], value => { output += value; });
   expect(output).toContain('unresolved: 1');
   for (const args of [ ['--text', evidence, '--input-file', file], ['--operation', 'update', '--entity', 'observation'],
     ['--class', 'invalid'], ['--class', ' '], ['extra'], ['--operation', 'create', '--class', 'race', '--text', evidence] ]) {
@@ -115,7 +116,7 @@ it('accepts evidence files and human output and refuses contradictory inputs', (
   }
 });
 
-it('uses stable-ID status requests in flags and JSON and requires evidence before lifecycle writes', () => {
+it('uses stable-ID status requests in flags and JSON and requires evidence before lifecycle writes', async () => {
   const s = scenario(), record = s.create();
   const payload = { operation: 'status', id: record.id, status: 'fixing', text: evidence };
   const trusted = { config: s.file, role: 'coordinator', session: 'actual-worker', format: 'json' };
@@ -127,7 +128,7 @@ it('uses stable-ID status requests in flags and JSON and requires evidence befor
   expect(localRecords(s.config).findings[0]).toEqual(record);
   let output = '';
   const startupFlags = Object.entries(trusted).flatMap(([key, value]) => [`--${key}`, value]);
-  runCli(['finding', ...startupFlags, '--input', file], text => { output += text; });
+  await runCli(['finding', ...startupFlags, '--input', file], text => { output += text; });
   expect(JSON.parse(output)).toMatchObject({ id: record.id, status: 'fixing' });
   expect(localRecords(s.config).findings[0].history.at(-1)).toMatchObject({ type: 'status', evidence, status: 'fixing' });
 });
@@ -139,14 +140,14 @@ it('binds local reads to project and actual session while keeping issue creation
   expect(issueWriter(values, 'task.create')).toMatchObject({ role: 'coordinator', readiness: s.config.githubReadiness });
 });
 
-it('renders stale findings and known or unknown observation times and reports unavailable evidence files', () => {
+it('renders stale findings and known or unknown observation times and reports unavailable evidence files', async () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));
   const s = scenario(), record = s.create();
   s.run(['--operation', 'observe', '--text', 'Time not observed']);
   s.run(['--operation', 'observe', '--text', 'Timestamp observed', '--observed-at', new Date().toISOString()]);
   vi.setSystemTime(new Date('2026-11-18T00:00:00.000Z'));
   let output = '';
-  runCli([...s.base, '--operation', 'list'], text => { output += text; });
+  await runCli([...s.base, '--operation', 'list'], text => { output += text; });
   expect(output).toContain(`${record.id} open · race · Lost update · occurrences: 1 · stale`);
   expect(output).toContain('unknown · time unknown · Time not observed');
   expect(output).toContain('unknown · 2026-11-17T00:00:00.000Z · Timestamp observed');

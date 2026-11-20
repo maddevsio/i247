@@ -249,7 +249,7 @@ it('keeps a complete briefing on stdout after one rebuild-wait line on stderr', 
   const config = scopedConfigFile();
   const args = ['briefing', '--config', config.path, '--role', 'implementer'];
   let expected = '';
-  runCli(args, value => { expected = value; });
+  await runCli(args, value => { expected = value; });
   prepare(temp.path);
   fs.rmSync(join(temp.path, 'dist/.build-stamp.json'));
   const lock = join(temp.path, '.state/build.lock');
@@ -263,7 +263,7 @@ it('keeps a complete briefing on stdout after one rebuild-wait line on stderr', 
   });
   prepare(temp.path);
   expect(stdout).not.toHaveBeenCalled();
-  runCli(args, value => { process.stdout.write(value); });
+  await runCli(args, value => { process.stdout.write(value); });
   expect(stderr).toHaveBeenCalledTimes(1);
   expect(stderr.mock.calls[0][0]).toBe(`build: waiting on ${lock} (owner PID unavailable; up to 3 minutes)\n`);
   expect(stdout.mock.calls.map(call => call[0]).join('')).toBe(expected);

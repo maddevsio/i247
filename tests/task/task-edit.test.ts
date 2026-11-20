@@ -12,7 +12,7 @@ import { projectTaskStatus } from '../../src/task/task-status.js';
 import * as taskFixtures from '../fixtures/github-fixture.js';
 
 
-it('preserves existing receipts and evidence while recording task-edit across repeat edits and status reads', () => {
+it('preserves existing receipts and evidence while recording task-edit across repeat edits and status reads', async () => {
   const s = editing();
   const state = taskFixtures.canonicalState();
   state.requests.push(commandLifecycle.commandReceipt({ role: 'coordinator', sessionId: 'creation-thread' }, { verb: 'task-new', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Inspect the original creation request' }, { title: 'Task' }, state.updatedAt));
@@ -23,7 +23,7 @@ it('preserves existing receipts and evidence while recording task-edit across re
   expect(s.f.calls.some(c => c.patch)).toBe(false);
   commandLifecycle.finishCommand(state.requests[0], state.updatedAt, 0);
   s.f.issues.get(8)!.body = bodyState.replaceBodyState(s.f.issues.get(8)!.body, state);
-  assertBudget('edit assigned requirements', () => s.run(['--format', 'json']));
+  await assertBudget('edit assigned requirements', () => s.run(['--format', 'json']));
   const body = JSON.parse(s.output[0]).body;
   const completed = bodyState.readBodyState(body, state.issue)!;
   const edit = completed.requests.at(-1)!;
@@ -32,17 +32,17 @@ it('preserves existing receipts and evidence while recording task-edit across re
   expect(body).toBe(`${execution}\n\n${body.slice(managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.start, managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.end)}\n\n${template}`);
   expect({ ...completed, version: state.version, updatedAt: state.updatedAt, requests: completed.requests.slice(0, -1) }).toEqual(state);
   expect(projectTaskStatus(s.f.config.githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
-  s.run();
+  await s.run();
   expect(s.f.issues.get(8)!.body).toBe(body);
   expect(s.output[1]).toContain('task-edit updated #8');
 });
 
 
-it('dry runs validate references without writes and print the entire resulting body in both formats', () => {
+it('dry runs validate references without writes and print the entire resulting body in both formats', async () => {
   const s = editing();
   files.writeFileSync(s.input, template.replaceAll('\n', '\r\n'));
-  s.run(['--dry-run']);
-  s.run(['--dry-run', '--format', 'json']);
+  await s.run(['--dry-run']);
+  await s.run(['--dry-run', '--format', 'json']);
   expect(s.output[0]).toContain('validated (dry run) #8');
   expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: expect.stringContaining('task-reconcile --config') });
   expect(s.output[0]).toContain(JSON.parse(s.output[1]).body);
@@ -84,12 +84,12 @@ it('refuses corrupt, duplicate and overlapping managed sections', () => {
 });
 
 
-it('supports metadata without execution and language fallback', () => {
+it('supports metadata without execution and language fallback', async () => {
   const s = editing();
   s.f.issues.get(8)!.body = s.f.issues.get(8)!.body.replace(execution, '');
   s.f.config.language = 'fr';
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
-  s.run(['--dry-run']);
+  await s.run(['--dry-run']);
   expect(s.output[0]).toContain(template);
 });
 
@@ -112,7 +112,7 @@ it('stops on transport failure, concurrent modification, failed readback and wro
 });
 
 
-it('retains an optional Found in row when editing requirements', () => {
+it('retains an optional Found in row when editing requirements', async () => {
   const s = editing();
   const withFinding = (body: string) => body.replace('## Problem / goal\n', '## Problem / goal\n\nFound in: #11\n');
   s.f.issues.get(8)!.body = withFinding(s.f.issues.get(8)!.body);
@@ -120,10 +120,10 @@ it('retains an optional Found in row when editing requirements', () => {
   expect(() => s.run()).toThrow('Input line "Found in: #11": the tool writes');
   expect(s.f.calls.some(call => call.patch)).toBe(false);
   files.writeFileSync(s.input, template);
-  s.run(['--format', 'json']);
+  await s.run(['--format', 'json']);
   expect(JSON.parse(s.output[0]).body.match(/^Found in:/gm)).toHaveLength(1);
   const base = s.args.filter((_, i) => i !== s.args.indexOf('--input-file') && i !== s.args.indexOf('--input-file') + 1);
-  s.run(['--dry-run'], base);
+  await s.run(['--dry-run'], base);
   expect(s.output[1]).toContain('Found in: #11');
 });
 
@@ -139,51 +139,51 @@ it('refuses edits during another publication before any write and names its owne
 });
 
 
-it.each(['head', 'closed'])('persists retirement across an edit and later %s restoration', reason => {
+it.each(['head', 'closed'])('persists retirement across an edit and later %s restoration', async reason => {
   const s = editing();
   const state = taskFixtures.pendingPublicationState('retired-edit');
   s.f.setState(state);
   if (reason === 'head') s.f.pull.head.sha = 'b'.repeat(40);
   else s.f.pull.state = 'closed';
-  s.run();
+  await s.run();
   const retired = s.f.state();
   expect(retired.requests[0].publication!.status).toBe('superseded');
   expect(retired.version).toBe(state.version + 2);
   s.f.pull.head.sha = 'a'.repeat(40); s.f.pull.state = 'open';
-  s.run();
+  await s.run();
   expect(s.f.state().requests[0].publication!.status).toBe('superseded');
 });
 
 
-it('sets exactly one state, preserves other labels and restricts leaving backlog to trusted supervisor', () => {
+it('sets exactly one state, preserves other labels and restricts leaving backlog to trusted supervisor', async () => {
   const s = editing();
   s.f.issues.get(8)!.labels = ['custom', 'ready', 'waiting'].map(name => ({ name }));
-  s.run(['--state', 'backlog']);
+  await s.run(['--state', 'backlog']);
   expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'backlog']);
-  s.run(['--state', 'backlog']);
+  await s.run(['--state', 'backlog']);
   const writes = s.f.calls.filter(c => c.patch).length;
   expect(() => s.run(['--state', 'auto'])).toThrow('Forbidden: task.backlog');
   expect(() => s.run()).toThrow('Forbidden: task.backlog');
   expect(() => s.run(['--state', 'waiting'])).toThrow('STATE must be');
   expect(s.f.calls.filter(c => c.patch)).toHaveLength(writes);
   const supervisorArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'supervisor' : a);
-  s.run(['--state', 'auto', '--format', 'json'], supervisorArgs);
+  await s.run(['--state', 'auto', '--format', 'json'], supervisorArgs);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['custom', 'ready'] });
-  s.run(['--state', 'auto'], supervisorArgs.filter((_, i) => i !== supervisorArgs.indexOf('--input-file') && i !== supervisorArgs.indexOf('--input-file') + 1));
+  await s.run(['--state', 'auto'], supervisorArgs.filter((_, i) => i !== supervisorArgs.indexOf('--input-file') && i !== supervisorArgs.indexOf('--input-file') + 1));
   s.f.native.issues.get(8)!.blockedBy.nodes = [s.f.native.issues.get(11)!];
   files.writeFileSync(s.input, template.slice(template.indexOf('## ')));
-  s.run(['--state', 'auto']);
+  await s.run(['--state', 'auto']);
   expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'waiting']);
 });
 
-it('validates inline task requirements without a prose file', () => {
+it('validates inline task requirements without a prose file', async () => {
   const s = editing();
   const base = s.args.filter((_, index) => index !== s.args.indexOf('--input-file') && index !== s.args.indexOf('--input-file') + 1);
-  s.run(['--text', template, '--dry-run', '--format', 'json'], base);
+  await s.run(['--text', template, '--dry-run', '--format', 'json'], base);
   expect(JSON.parse(s.output[0])).toMatchObject({ issue: 8, dryRun: true, body: expect.stringContaining('**AC-01**') });
 });
 
-it('binds task editing and backlog admission to capabilities after all roles are renamed', () => {
+it('binds task editing and backlog admission to capabilities after all roles are renamed', async () => {
   const s = editing();
   renameRoles(s.f.config);
   const actorAt = s.args.indexOf('--role') + 1;
@@ -191,14 +191,14 @@ it('binds task editing and backlog admission to capabilities after all roles are
   const persist = () => files.writeFileSync(s.path, JSON.stringify(s.f.config));
   s.f.issues.get(8)!.labels = [{ name: 'backlog' }];
   persist();
-  s.run(['--state', 'auto'], args);
+  await s.run(['--state', 'auto'], args);
   expect(s.f.issues.get(8)!.labels.map(label => label.name)).toContain('ready');
   s.f.config.roles.steward.permissions = ['github.update'];
   persist();
   expect(() => s.run([], args)).toThrow('Forbidden: task.edit');
 });
 
-it('requires explicit state and backlog capability for a renamed editor before any publication', () => {
+it('requires explicit state and backlog capability for a renamed editor before any publication', async () => {
   const s = editing();
   renameRoles(s.f.config);
   s.f.config.roles.steward.permissions = ['github.update', 'task.edit'];
@@ -215,33 +215,33 @@ it('requires explicit state and backlog capability for a renamed editor before a
   }
   expect(() => s.run(['--state', 'auto'], args)).toThrow('Forbidden: task.backlog');
   expect(s.f.calls.some(call => call.patch)).toBe(false);
-  s.run(['--state', 'backlog', '--dry-run', '--format', 'json'], args);
+  await s.run(['--state', 'backlog', '--dry-run', '--format', 'json'], args);
   expect(JSON.parse(s.output.at(-1)!).state).toEqual({ from: 'backlog', to: 'backlog', reason: 'explicit --state backlog' });
   s.f.config.roles.steward.permissions.push('task.backlog');
   persist();
-  s.run(['--state', 'auto'], args);
+  await s.run(['--state', 'auto'], args);
   expect(s.f.issues.get(8)!.labels.map(label => label.name)).toContain('ready');
 });
 
-it('adopts existing issues using configured Russian headings', () => {
+it('adopts existing issues using configured Russian headings', async () => {
   const s = localizedEditing();
   const { headings } = s;
   const russian = ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'].reduce((text, name, index) => text.replace(`## ${name}`, `## ${headings[index]}`), template);
   s.f.issues.get(8)!.body = `## History\nOld context\n\n${russian}\n## Discussion\nOther text`;
-  s.run([], s.args.filter((_, index) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(index)));
+  await s.run([], s.args.filter((_, index) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(index)));
   const state = s.f.state();
   expect(state.requirements.snapshot).toBe(russian.trim());
   expect(s.f.issues.get(8)!.body).not.toContain('Old context');
 });
 
-it('adopts an unmanaged issue with a supplied template when headings are configured', () => {
+it('adopts an unmanaged issue with a supplied template when headings are configured', async () => {
   const s = localizedEditing();
   const { headings } = s;
   s.f.issues.get(8)!.body = 'Existing external issue, without factory headings.';
   const withoutInput = s.args.filter((_, index) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(index));
   expect(() => s.run([], withoutInput)).toThrow(`expected headings: ${headings.map(name => `## ${name}`).join(', ')}`);
   expect(s.f.calls.some(call => call.patch)).toBe(false);
-  s.run();
+  await s.run();
   const state = s.f.state();
   expect(state.assignment).toBeNull();
   for (const heading of headings) expect(state.requirements.snapshot).toContain(`## ${heading}`);

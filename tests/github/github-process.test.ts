@@ -56,7 +56,7 @@ it('counts all GitHub boundaries, reuses only the viewer and resets on the next 
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.mocked(child.execFileSync).mockReturnValue('{}');
   vi.mocked(child.spawnSync).mockReturnValue({ status: 0 } as ReturnType<typeof child.spawnSync>);
-  withGithubCommand(() => {
+  await withGithubCommand(() => {
     githubExec('gh', ['api', 'user'], options);
     githubExec('gh', ['api', 'user'], options);
     githubExec('git', ['status'], options);
@@ -114,14 +114,14 @@ const parallelPaths: [string, string, string] = [
   'repos/org/repo/actions/runs/1/attempts/1/jobs?per_page=100',
 ];
 
-it.each([1, 3, 4])('admits and accounts for %s bounded REST reads while decoding included headers', count => {
+it.each([1, 3, 4])('admits and accounts for %s bounded REST reads while decoding included headers', async count => {
   const paths = Array.from({ length: count }, (_, index) => parallelPaths[index % parallelPaths.length]);
   const replies = paths.map(() => ({ status: 0, stdout: 'HTTP/2 200\r\nX-RateLimit-Remaining: 100\r\n\r\n{}', stderr: '' }));
   vi.mocked(child.execFileSync).mockImplementation(() => {
     expect(changeGithubLimits(state => state.slots.filter(slot => slot.pid === process.pid))).toHaveLength(count);
     return JSON.stringify(replies);
   });
-  withGithubCommand(() => {
+  await withGithubCommand(() => {
     expect(parallelGithubReads(paths)).toEqual(paths.map(() => ({})));
     expect(commandAccounting()).toMatchObject({ rest: count, graphql: 0, writes: 0 });
     expect(changeGithubLimits(state => state.slots.filter(slot => slot.pid === process.pid))).toHaveLength(0);

@@ -27,7 +27,7 @@ it('supports a fake store and retains the latest record for every role', () => {
   } finally { vi.useRealTimers(); }
 });
 
-it('routes read and record for every configured role with trusted startup identity', () => {
+it('routes read and record for every configured role with trusted startup identity', async () => {
   const temp = temporaryDirectory('handover-record-');
   const config = configuration(); config.handover = { driver: 'github', issue: 12 };
   const path = temp.path + '/config.yaml';
@@ -41,22 +41,22 @@ it('routes read and record for every configured role with trusted startup identi
   const args = ['--config', path, '--role', 'implementer', '--session', 'worker'];
   try {
     writeFileSync(path, stringify(config));
-    runCli(['handover', 'record', ...args, '--text', 'Key facts; decisions; observations; questions; triggers', '--format', 'json'], write);
+    await runCli(['handover', 'record', ...args, '--text', 'Key facts; decisions; observations; questions; triggers', '--format', 'json'], write);
     expect(JSON.parse(write.mock.calls[0][0]).record.session).toBe('worker');
-    runCli(['handover', 'read', ...args], write);
+    await runCli(['handover', 'read', ...args], write);
     expect(write.mock.calls[1][0]).toContain('Key facts; decisions');
-    runCli(['handover', ...args, '--format', 'json'], write);
+    await runCli(['handover', ...args, '--format', 'json'], write);
     expect(JSON.parse(write.mock.calls[2][0]).records).toHaveLength(1);
-    runCli(['handover', 'record', ...args, '--text', 'replacement'], write);
+    await runCli(['handover', 'record', ...args, '--text', 'replacement'], write);
     expect(write.mock.calls[3][0]).toContain('handover recorded');
     expect(() => runCli(['handover', 'record', ...args], write)).toThrow('requires --text');
     expect(() => runCli(['handover', 'read', ...args, '--text', 'invalid'], write)).toThrow('--text requires');
     expect(() => runCli(['handover', 'unknown', ...args], write)).toThrow();
     expect(() => runCli(['handover', 'read', ...args, '--role', 'unknown'], write)).toThrow('configured role');
     delete config.handover; writeFileSync(path, stringify(config));
-    runCli(['handover', 'record', ...args, '--text', 'local store remains'], write);
+    await runCli(['handover', 'record', ...args, '--text', 'local store remains'], write);
     delete config.githubReadiness; writeFileSync(path, stringify(config));
-    runCli(['handover', ...args], write);
+    await runCli(['handover', ...args], write);
     expect(() => runCli(['handover', ...args, '--inventory'], write)).toThrow('GitHub readiness');
   } finally { temp.remove(); }
 });
@@ -83,7 +83,7 @@ it.each([
   { restoration: { source: 'controlled snapshot', files: ['state.json'] } },
   { relocation: { from: '/controlled/source', to: '/controlled/destination', config: '/controlled/config' } },
   { maintenance: { selection: 'handovers', snapshot: '/controlled/snapshot', phase: 'apply', files: ['state.json'] } },
-] as const)('reports checkpoints unknown through the actual CLI during pending core operation %j', operation => {
+] as const)('reports checkpoints unknown through the actual CLI during pending core operation %j', async operation => {
   const s = initializedInstallation();
   const driver = localHandovers(s.config);
   const checkpoint = { role: 'coordinator', session: 'actual', text: 'STOP; source readback still owed', recordedAt: '2026-11-17T00:00:00.000Z' };
@@ -95,7 +95,7 @@ it.each([
   });
   const path = join(s.store.directory, 'state.json'), before = readFileSync(path, 'utf8');
   let output = '';
-  runCli(['handover', 'read', '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--format', 'json'], text => { output += text; });
+  await runCli(['handover', 'read', '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--format', 'json'], text => { output += text; });
   const result = JSON.parse(output);
   expect(result).toMatchObject({ checkpointState: 'unknown', records: [], installationState: {
     stop: { active: true, source: 'OWNER STOP' }, pending: s.store.read()!.pending, maintenance: Object.values(operation)[0],

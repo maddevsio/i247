@@ -29,7 +29,7 @@ it.each([
 
 
 
-it.each([['available', 'available'], ['Ready', 'Ready'], ['Ready', 'ready']])('orders board and coordinator briefing by priority for configured %s and native %s labels', (configured, native) => {
+it.each([['available', 'available'], ['Ready', 'Ready'], ['Ready', 'ready']])('orders board and coordinator briefing by priority for configured %s and native %s labels', async (configured, native) => {
   ownerBoardFixture.boardState.config.policy.taskReadyLabel = configured;
   ownerBoardFixture.boardState.issues = [1, 2].map(number => ({ ...ownerBoardFixture.issue(number), labels: [{ name: native }, { name: `priority:${number === 1 ? 'low' : 'high'}` }] }));
   setNativePriority(ownerBoardFixture.native(1), 'Low'); setNativePriority(ownerBoardFixture.native(2), 'High');
@@ -41,7 +41,7 @@ it.each([['available', 'available'], ['Ready', 'Ready'], ['Ready', 'ready']])('o
     files.writeFileSync(file.path, JSON.stringify(ownerBoardFixture.boardState.config));
     for (const format of ['json', 'text']) {
       const output: string[] = [];
-      runCli(['briefing', '--config', file.path, '--role', 'coordinator', '--format', format, ...(format === 'text' ? ['--section', 'all'] : [])], value => output.push(value));
+      await runCli(['briefing', '--config', file.path, '--role', 'coordinator', '--format', format, ...(format === 'text' ? ['--section', 'all'] : [])], value => output.push(value));
       if (format === 'json') {
         const briefing = JSON.parse(output[0]);
         expect(briefing.board.tasks.map((task: { issue: number }) => task.issue)).toEqual([2, 1]);

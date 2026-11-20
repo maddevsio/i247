@@ -4,7 +4,6 @@ import zod from 'eslint-plugin-zod';
 import tseslint from 'typescript-eslint';
 
 const typedRules = Object.fromEntries([
-  'no-floating-promises',
   'no-unsafe-argument',
   'no-unsafe-call',
   'no-unsafe-return',
@@ -44,6 +43,7 @@ export default tseslint.config(
     plugins: { zod, unicorn },
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/only-throw-error': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',

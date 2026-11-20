@@ -3,11 +3,11 @@ import { expect, it } from 'vitest';
 import { editing, interruptRequirementsPatch, template } from '../fixtures/task-edit-fixture.js';
 import { readBodyState } from '../../src/publication/github-body.js';
 
-it('normalizes a malformed external issue and reuses its durable receipt after interruption', () => {
+it('normalizes a malformed external issue and reuses its durable receipt after interruption', async () => {
   const s = editing();
   s.f.issues.get(8)!.body = 'External issue without a factory template';
   s.f.issues.get(8)!.labels = [{ name: 'custom' }];
-  s.run(['--dry-run', '--format', 'json']);
+  await s.run(['--dry-run', '--format', 'json']);
   expect(JSON.parse(s.output[0])).toMatchObject({ labels: ['custom', 'ready'], dryRun: true });
   expect(s.f.calls.some(call => call.patch)).toBe(false);
   interruptRequirementsPatch(s, () => { expect(s.f.state().assignment).toBeNull(); });
@@ -15,14 +15,14 @@ it('normalizes a malformed external issue and reuses its durable receipt after i
   expect(started).toMatchObject({ assignment: null, binding: null, requirements: { snapshot: template.trim() } });
   expect(started.requests[0].command!.finishedAt).toBeNull();
   s.f.hook();
-  s.run(['--format', 'json']);
+  await s.run(['--format', 'json']);
   const result = JSON.parse(s.output.at(-1)!);
   const completed = readBodyState(result.body, started.issue)!;
   expect(result).toMatchObject({ labels: ['custom', 'ready'], next: 'Coordinator may assign task #8' });
   expect(completed.requests).toHaveLength(1);
   expect(completed.requests[0]).toMatchObject({ id: started.requests[0].id, command: { exit: 0 } });
   const before = s.f.issues.get(8)!.body;
-  s.run();
+  await s.run();
   expect(s.f.issues.get(8)!.body).toBe(before);
 });
 

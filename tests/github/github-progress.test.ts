@@ -3,11 +3,11 @@ import { countGithubCall, recordGraphqlCost, withGithubCommand } from '../../src
 import { githubProgressCounters } from '../../src/github/github-progress.js';
 import { commandPhase, withPhaseProgress } from '../../src/platform/command-progress.js';
 
-it('wires actual command counters into phase summaries and preserves unknown points', () => {
+it('wires actual command counters into phase summaries and preserves unknown points', async () => {
   expect(githubProgressCounters()).toEqual({ calls: null, writes: null, points: null });
   const write = vi.fn();
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  withGithubCommand(() => withPhaseProgress('deliver', () => {
+  await withGithubCommand(() => withPhaseProgress('deliver', () => {
     countGithubCall('gh', ['api', 'user']);
     commandPhase('merge');
     countGithubCall('gh', ['api', 'graphql'], 'mutation{write}'); recordGraphqlCost(2);

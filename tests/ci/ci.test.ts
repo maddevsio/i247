@@ -147,7 +147,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
     expect(observe({}, [job, { ...job, id: 101, name: 'extra', conclusion: 'failure' }]).status).toBe('success');
   });
 
-  it('reports native run and job timeouts using existing failure and exact-run retry guidance', () => {
+  it('reports native run and job timeouts using existing failure and exact-run retry guidance', async () => {
   for (const result of [observe({ conclusion: 'timed_out' }, [{ ...job, conclusion: 'timed_out' }]), observe({}, [{ ...job, conclusion: 'timed_out' }])]) {
     expect(result).toMatchObject({ status: 'failure', reason: 'timed_out' });
     expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `i247 ci-dispatch --pr '4' --sha '${head}' --ref 'feature'` });
@@ -155,7 +155,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
   const write = vi.fn();
   for (const format of ['json', 'text']) {
     reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
-    runCli(['--format', format, '--config', fixtureFile.path, 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);
+    await runCli(['--format', format, '--config', fixtureFile.path, 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);
     expect(write.mock.calls.at(-1)![0]).toContain('timed_out');
     expect(write.mock.calls.at(-1)![0]).toContain('i247 ci-dispatch');
   }

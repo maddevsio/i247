@@ -35,7 +35,7 @@ it('shares the bounded detail observation when two task reports reference one PR
 });
 
 
-it('orders ready tasks by configured priority, dependency readiness and age in board and coordinator briefing', () => {
+it('orders ready tasks by configured priority, dependency readiness and age in board and coordinator briefing', async () => {
   const labeled = (number: number, labels: string[], text = ownerBoardFixture.body) => ({ ...ownerBoardFixture.issue(number, null, text), labels: labels.map(name => ({ name })) });
   ownerBoardFixture.boardState.issues = [labeled(1, ['ready']), labeled(2, ['ready', 'priority:low']), labeled(3, ['ready', 'priority:high'], ownerBoardFixture.header('#99')),
     labeled(4, ['ready', 'Priority:High']), labeled(5, ['ready', 'PRIORITY:HIGH']), labeled(6, ['ready', 'priority:alien']), labeled(7, ['backlog', 'priority:high'])];
@@ -50,14 +50,14 @@ it('orders ready tasks by configured priority, dependency readiness and age in b
   expect(ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example').tasks[0].issue).toBe(2);
   for (const format of ['json', 'text']) {
     const output: string[] = [];
-    ownerCli.runCli(['briefing', '--config', fixtureFile.path, '--role', 'coordinator', '--format', format, ...(format === 'text' ? ['--section', 'all'] : [])], value => output.push(value));
+    await ownerCli.runCli(['briefing', '--config', fixtureFile.path, '--role', 'coordinator', '--format', format, ...(format === 'text' ? ['--section', 'all'] : [])], value => output.push(value));
     if (format === 'json') expect(JSON.parse(output[0]).board.tasks.map((task: { issue: number }) => task.issue)).toEqual([4, 5, 7, 3, 2, 1, 6]);
     else expect(output[0]).toContain(ownerOutputBoard.renderBoard(board));
   }
 });
 
 
-it('shows rank order and the priority delivery gate first in board and coordinator briefing', () => {
+it('shows rank order and the priority delivery gate first in board and coordinator briefing', async () => {
   ownerBoardFixture.boardState.config.priorities = [{ name: 'critical', rank: 100, blocksOtherDeliveries: true }, { name: 'custom', option: 'Custom', rank: 90 }, { name: 'high', rank: 80 }];
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, ownerBoardFixture.owned(1, 1)), { ...ownerBoardFixture.issue(3), labels: [{ name: 'priority:critical' }] }, { ...ownerBoardFixture.issue(2), labels: [{ name: 'priority:custom' }] }];
   setNativePriority(ownerBoardFixture.native(3), 'Urgent'); setNativePriority(ownerBoardFixture.native(2), 'Custom');
@@ -68,7 +68,7 @@ it('shows rank order and the priority delivery gate first in board and coordinat
   expect(board.tasks[2].readiness!.blockers[0].criterion).toBe('Priority delivery gate');
   const output: string[] = [];
   writeFileSync(fixtureFile.path, JSON.stringify(ownerBoardFixture.boardState.config));
-  ownerCli.runCli(['briefing', '--config', fixtureFile.path, '--role', 'coordinator', '--section', 'all'], text => output.push(text));
+  await ownerCli.runCli(['briefing', '--config', fixtureFile.path, '--role', 'coordinator', '--section', 'all'], text => output.push(text));
   expect(output[0]).toContain('Delivery blocked by priority: #3');
 });
 

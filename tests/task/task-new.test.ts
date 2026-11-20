@@ -107,42 +107,42 @@ it('fails closed for unknown dependencies, PRs, invalid states and uncertain cre
 });
 
 
-it('normalizes CRLF and leaves fenced examples outside structural validation', () => {
+it('normalizes CRLF and leaves fenced examples outside structural validation', async () => {
   const s = scenario();
     files.writeFileSync(s.input, source.replace('- Validation.', '```\n## Example\n```\n- Validation.').replaceAll('\n', '\r\n'));
-    s.run(['--dry-run'], s.textArgs);
+    await s.run(['--dry-run'], s.textArgs);
     expect(s.output[0].split('\n\n').slice(1).join('\n\n')).not.toContain('\r');
 });
 
 
-it('localizes Russian fields and headings, accepts English fallback, and falls back for unknown locales', () => {
+it('localizes Russian fields and headings, accepts English fallback, and falls back for unknown locales', async () => {
   const s = scenario();
     s.config.language = 'ru';
     s.config.githubReadiness!.taskSections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
-    s.run(['--dry-run'], s.textArgs);
+    await s.run(['--dry-run'], s.textArgs);
     const body: string = s.output[0].split('\n\n').slice(1).join('\n\n');
     expect(body).not.toContain('| Поле |');
     const sections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
     for (const heading of sections) expect(body).toContain(`## ${heading}`);
     expect(markdown.requirementsText(body)).toBe(body.trim());
     files.writeFileSync(s.input, body.slice(body.indexOf('## ')).replace(quality, '- [ ] **AC-02** — make check и CI check зелёные на head SHA; независимое ревью.'));
-    s.run(['--dry-run'], s.textArgs);
+    await s.run(['--dry-run'], s.textArgs);
     expect(s.output[1].split('\n\n').slice(1).join('\n\n')).toContain('независимое ревью');
     s.config.language = 'fr';
     delete s.config.githubReadiness!.taskSections;
     files.writeFileSync(s.configPath, JSON.stringify(s.config));
     files.writeFileSync(s.input, source);
-    s.run(['--dry-run'], s.textArgs);
+    await s.run(['--dry-run'], s.textArgs);
     expect(s.output[2].split('\n\n').slice(1).join('\n\n')).toContain('## Problem / goal');
 });
 
 
-it.each(['en', 'ru'])('assigns a generated %s task through the owning harness and retains requirements on retry', language => {
+it.each(['en', 'ru'])('assigns a generated %s task through the owning harness and retains requirements on retry', async language => {
   const s = scenario();
   s.config.language = language;
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
-  s.run(['--dry-run'], s.textArgs);
+  await s.run(['--dry-run'], s.textArgs);
   const body: string = s.output[0].split('\n\n').slice(1).join('\n\n');
   const fixture = githubFixture();
   fixture.issues.get(18)!.body = body;
@@ -159,9 +159,9 @@ it.each(['en', 'ru'])('assigns a generated %s task through the owning harness an
   fixture.ciSpy.mockRestore();
 });
 
-it('lets the supervisor file tasks with its own trusted identity', () => {
+it('lets the supervisor file tasks with its own trusted identity', async () => {
   const s = scenario();
-  s.run([], s.args.map((arg, index) => index === s.args.indexOf('--role') + 1 ? 'supervisor' : arg));
+  await s.run([], s.args.map((arg, index) => index === s.args.indexOf('--role') + 1 ? 'supervisor' : arg));
   const post = s.gh.mock.calls.find(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))!;
   const body = JSON.parse(String((post[2] as { input: string }).input)).body;
   expect(readBodyState(body, 'https://github.com/maddevsio/i247/issues/0')!.requests[0].command!.role).toBe('supervisor');

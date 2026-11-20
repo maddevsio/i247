@@ -1,4 +1,3 @@
-import * as cli from '../../../src/cli/cli.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { afterEach, vi } from 'vitest';
@@ -7,6 +6,7 @@ import { temporaryDirectory } from '../temp-directory.js';
 import { newTaskState } from '../../../src/task/task-metadata.js';
 import { replaceBodyState } from '../../../src/publication/github-body.js';
 import { boardGraphql } from '../board-graphql-fixture.js';
+import { runSynchronousCli } from '../synchronous-cli.js';
 const source = `## Problem / goal
 
 Labels task.
@@ -77,7 +77,7 @@ export function labelsFixture() {
   const command = (verb: string, values: Record<string, string> = {}) => {
     const output: string[] = [];
     const flags = { config: path, format: 'json', ...values };
-    cli.runCli([verb, ...Object.entries(flags).flatMap(([key, value]) => [`--${key}`, value])], text => output.push(text));
+    runSynchronousCli([verb, ...Object.entries(flags).flatMap(([key, value]) => [`--${key}`, value])], text => output.push(text));
     return JSON.parse(output.join(''));
   };
   const configure = (types: string[], priorities: typeof project.priorities) => {

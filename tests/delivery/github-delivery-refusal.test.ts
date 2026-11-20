@@ -45,19 +45,19 @@ it.each([
   expect(() => mergeGithubDelivery(settings(), 17, data.candidateSha)).toThrow('accounting unavailable');
 });
 
-it('retains published decisions and CI after merge refusal and retries without manual state repair', () => {
+it('retains published decisions and CI after merge refusal and retries without manual state repair', async () => {
   prepareDeliveryCandidate();
   verbState.f.pull.body = 'Refresh the current candidate presentation before delivery.';
   const before = verbState.f.state();
   const restore = rejectMerge(Object.assign(new Error('private stack'), { stderr: 'workflow without workflow scope' }));
-  withGithubCommand(() => {
+  await withGithubCommand(() => {
     expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow(/PATCH repos\/maddevsio\/i247\/pulls\/17 \(completed\).*pr merge 17 \(attempted \(outcome unknown\)\)/);
   });
   expect(verbState.f.state().progress).toEqual(before.progress);
   expect(verbState.f.state().decisions).toEqual(before.decisions);
   expect(verbState.f.state().delivery).toBeUndefined();
   const output = vi.fn();
-  runCli(['task-status', '--config', fixtureFile.path, '--issue', '8', '--format', 'json'], output);
+  await runCli(['task-status', '--config', fixtureFile.path, '--issue', '8', '--format', 'json'], output);
   expect(JSON.parse(output.mock.calls[0][0]).ci.status).toBe('success');
   restore();
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });

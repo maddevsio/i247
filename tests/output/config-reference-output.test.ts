@@ -1,12 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.ts';
 import { jsonFileFixture } from '../fixtures/input/json-file.js';
+import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
 function run(...args: string[]) {
   const write = vi.fn();
-  runCli(['config', 'reference', ...args], write);
+  runSynchronousCli(['config', 'reference', ...args], write);
   expect(write).toHaveBeenCalledOnce();
   return String(write.mock.calls[0][0]);
 }

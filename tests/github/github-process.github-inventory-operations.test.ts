@@ -7,9 +7,9 @@ import { handover } from '../../src/bootstrap/handover.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configFile from '../../src/config/config-file.js';
 
-it('binds task status and handover to owned assigned issue reads without a candidate', () => {
+it('binds task status and handover to owned assigned issue reads without a candidate', async () => {
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(verbState.f.config);
-  assertBudget('assigned task status', () => runCli(['task-status', '--config', 'fixture.yaml', '--issue', '8'], () => {}));
+  await assertBudget('assigned task status', () => runCli(['task-status', '--config', 'fixture.yaml', '--issue', '8'], () => {}));
   const issues = verbState.f.issues;
   for (const key of [...issues.keys()]) if (key !== 8) issues.delete(key);
   issues.get(8)!.labels = [{ name: 'waiting' }];

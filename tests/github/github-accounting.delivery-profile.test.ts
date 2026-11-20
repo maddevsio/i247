@@ -6,12 +6,12 @@ import { performance } from 'node:perf_hooks';
 import { commandAccounting, withGithubCommand } from '../../src/github/github-accounting.js';
 import { expect, it, vi } from 'vitest';
 
-it('profiles delivery phases at the controlled gh process boundary', () => {
+it('profiles delivery phases at the controlled gh process boundary', async () => {
   prepareDeliveryCandidate();
   const start = vi.mocked(child.execFileSync).mock.calls.length;
   vi.spyOn(performance, 'now').mockImplementation(() => (vi.mocked(child.execFileSync).mock.calls.length - start) * 1000);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  withGithubCommand(() => {
+  await withGithubCommand(() => {
     expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
   });
   const phases = stderr.mock.calls.map(call => String(call[0])).filter(line => line.startsWith('deliver:') && !line.includes('started') && !line.includes('waiting on'));
@@ -44,7 +44,7 @@ it('profiles delivery phases at the controlled gh process boundary', () => {
   stderr.mockRestore();
 });
 
-it('profiles workflow delivery readiness independently of CI waiting and merge effects', () => {
+it('profiles workflow delivery readiness independently of CI waiting and merge effects', async () => {
   prepareDeliveryCandidate();
   const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
   verbState.f.pull.body = 'Refresh readiness after current-base CI.';
@@ -62,7 +62,7 @@ it('profiles workflow delivery readiness independently of CI waiting and merge e
     return transport(command, args, options);
   });
   for (const expected of [{ calls: 4, graphql: 1, rest: 3, writes: 2 }, { calls: 1, graphql: 1, rest: 0, writes: 0 }]) {
-    withGithubCommand(() => {
+    await withGithubCommand(() => {
       expect(githubDelivery(settings, 17).readiness().head.sha).toBe(data.candidateSha);
       expect(commandAccounting()).toMatchObject(expected);
     });

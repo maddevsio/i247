@@ -24,12 +24,12 @@ it('creates every configured label idempotently with configured colors', () => {
   expect(() => bootstrapLabels(project)).toThrow('readiness contract');
 });
 
-it('requires a trusted publishing role and session for the explicit bootstrap command', () => {
+it('requires a trusted publishing role and session for the explicit bootstrap command', async () => {
   vi.spyOn(tracked, 'readTrackedConfig').mockReturnValue(configuration());
   const write = vi.fn();
   const run = (args: string[]) => cli.runCli(['config', 'labels', '--config', 'fixture', ...args], write);
   expect(() => run([])).toThrow('requires --role --session');
-  run(['--role', 'coordinator', '--session', 'director']);
+  await run(['--role', 'coordinator', '--session', 'director']);
   expect(write).toHaveBeenCalledWith(expect.stringContaining('Configured labels ready'));
 });
 

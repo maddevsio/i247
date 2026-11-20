@@ -6,10 +6,10 @@ import { deliveryCandidate, assign, data, mergeCalls, review, run, verbState } f
 import * as child from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, expect, it, vi } from 'vitest';
-import * as ownerCli from '../../src/cli/cli.js';
 import * as ownerCommandReceipt from '../../src/cli/command-receipt.js';
 import * as ownerTaskObservation from '../../src/task/task-observation.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
+import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
 
 const fixtureFile = scopedConfigFile();
 
@@ -108,7 +108,7 @@ it('recovers missing delivery records after merge and uncertain record writes', 
   deliveryCandidate(); verbState.f.pull.merged = true; verbState.f.issues.get(8)!.state = 'closed';
   const status = () => {
     const output: string[] = [];
-    ownerCli.runCli(['task-status', '--config', fixtureFile.path, '--issue', '8', '--format', 'json'], value => output.push(value));
+    runSynchronousCli(['task-status', '--config', fixtureFile.path, '--issue', '8', '--format', 'json'], value => output.push(value));
     return JSON.parse(output[0]);
   };
   const original = readFileSync(fixtureFile.path, 'utf8');

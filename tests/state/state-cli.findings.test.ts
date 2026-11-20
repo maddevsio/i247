@@ -9,6 +9,7 @@ import { runCli } from '../../src/cli/cli.js';
 import { changeLocalFinding, localInventory } from '../../src/findings/local-service.js';
 import { localRecords } from '../../src/findings/local-store.js';
 import { stoppedInstallation, initializedInstallation } from '../fixtures/configuration/state-installation.js';
+import { runSynchronousCli } from '../fixtures/synchronous-cli.js';
 
 function scenario() {
   const s = stoppedInstallation();
@@ -18,7 +19,7 @@ function scenario() {
   const observation = changeLocalFinding(s.config, { operation: 'observe', 'finding-ids': finding.id, role: 'coordinator', session: 'actual' }, 'Unclassified evidence', Date.now());
   const run = (command: string, ...flags: string[]) => {
     let output = '';
-    runCli(['state', command, '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--format', 'json', ...flags], text => { output += text; });
+    runSynchronousCli(['state', command, '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--format', 'json', ...flags], text => { output += text; });
     return JSON.parse(output);
   };
   return { ...s, finding, observation, run };
@@ -51,7 +52,7 @@ it('relocates the registered entity areas with the existing stopped-installation
   expect(JSON.parse(readFileSync(join(target, 'observations', `${s.observation.id}.json`), 'utf8'))).toEqual(s.observation);
 });
 
-it('recognizes actual retained thread data alongside canonical findings without changing STOP or pending obligations', () => {
+it('recognizes actual retained thread data alongside canonical findings without changing STOP or pending obligations', async () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));
   onTestFinished(() => { vi.useRealTimers(); });
   const s = initializedInstallation(), now = Date.now();
@@ -74,7 +75,7 @@ it('recognizes actual retained thread data alongside canonical findings without 
   expect(s.store.read()).toEqual(core);
   expect(localInventory(s.config, now)).toMatchObject({ status: 'observed', counts: { total: 1, unresolved: 1, recentObservations: 0, unknownObservationTimes: 1 } });
   let output = '';
-  runCli(['state', 'status', '--config', s.file, '--format', 'json'], text => { output += text; });
+  await runCli(['state', 'status', '--config', s.file, '--format', 'json'], text => { output += text; });
   const health = JSON.parse(output);
   expect(health.valid).toBe(true);
   expect(health.files).toContainEqual(expect.objectContaining({ path: 'thread-observation/latest.json', kind: 'thread-observation', eligible: false }));

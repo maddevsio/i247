@@ -32,7 +32,7 @@ it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'de
     const spawned = vi.mocked(child.spawnSync).mock.calls.length;
     let line = '';
     const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(value => { line += String(value); return true; });
-    withGithubCommand(() => { action(); });
+    expect(withGithubCommand(() => { action(); })).toBeUndefined();
     stderr.mockRestore();
     const calls = vi.mocked(child.execFileSync).mock.calls.slice(before).filter(call => call[0] === 'gh');
     writerChecks.push(calls.filter(call => call[1]?.[1] === 'user').length);

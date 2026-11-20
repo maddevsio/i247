@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { readBodyState } from '../../src/publication/github-body.js';
 
 
-it('recovers an issue created before an uncertain POST response by the existing digest', () => {
+it('recovers an issue created before an uncertain POST response by the existing digest', async () => {
   const s = scenario();
   const transport = s.gh.getMockImplementation()!;
   let created: { number: number; html_url: string; title: string; body: string } | undefined;
@@ -19,7 +19,7 @@ it('recovers an issue created before an uncertain POST response by the existing 
   });
   expect(() => s.run()).toThrow('POST response lost');
   const digest = readBodyState(created!.body, created!.html_url)!.requests[0].digest;
-  s.run();
+  await s.run();
   expect(s.gh.mock.calls.filter(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))).toHaveLength(1);
   const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
   const finished = readBodyState(JSON.parse(String((patch[2] as { input: string }).input)).body, created!.html_url)!;
@@ -29,7 +29,7 @@ it('recovers an issue created before an uncertain POST response by the existing 
 });
 
 
-it('returns the same issue when completion PATCH persisted but its response was lost', () => {
+it('returns the same issue when completion PATCH persisted but its response was lost', async () => {
   const s = scenario();
   const transport = s.gh.getMockImplementation()!;
   let created: Record<string, unknown> | undefined;
@@ -45,23 +45,23 @@ it('returns the same issue when completion PATCH persisted but its response was 
   });
   expect(() => s.run()).toThrow('Completion response lost');
   expect(readBodyState(String(created!.body), String(created!.html_url))!.requests[0].command).toMatchObject({ issue: 90, finishedAt: expect.any(String), exit: 0 });
-  s.run();
+  await s.run();
   expect(JSON.parse(s.output[0]).issue).toBe(90);
   expect(s.gh.mock.calls.filter(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))).toHaveLength(1);
   expect(s.gh.mock.calls.filter(call => call[1]!.includes('PATCH'))).toHaveLength(1);
 });
 
 
-it('uses configured task labels and input byte limits before creation', () => {
+it('uses configured task labels and input byte limits before creation', async () => {
   const s = scenario();
   Object.assign(s.config.policy, { taskReadyLabel: 'custom-ready', taskWaitingLabel: 'custom-wait', taskBacklogLabel: 'custom-backlog' });
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
-  s.run(['--dry-run']);
+  await s.run(['--dry-run']);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ label: 'custom-ready' });
-  s.run(['--dry-run', '--state', 'backlog']);
+  await s.run(['--dry-run', '--state', 'backlog']);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ label: 'custom-backlog' });
   s.native.issues.get(2)!.state = 'OPEN';
-  s.run(['--dry-run', '--depends', '#2']);
+  await s.run(['--dry-run', '--depends', '#2']);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ label: 'custom-wait' });
   s.config.policy.taskInputBytes = Buffer.byteLength(source.trim()) - 1;
   files.writeFileSync(s.configPath, JSON.stringify(s.config)); s.gh.mockClear();
@@ -70,9 +70,9 @@ it('uses configured task labels and input byte limits before creation', () => {
 });
 
 
-it('adds a validated Found in reference without changing dependency readiness', () => {
+it('adds a validated Found in reference without changing dependency readiness', async () => {
   const s = scenario();
-  s.run(['--found-in', '#2', '--dry-run'], s.textArgs);
+  await s.run(['--found-in', '#2', '--dry-run'], s.textArgs);
   expect(s.output[0]).toContain('Found in: #2');
   expect(s.output[0]).toContain('labels: ready');
   expect(s.gh.mock.calls.every(call => call[1]!.includes('graphql'))).toBe(true);
@@ -80,16 +80,16 @@ it('adds a validated Found in reference without changing dependency readiness', 
 });
 
 
-it('validates configured priorities before observation and creates one selected label', () => {
+it('validates configured priorities before observation and creates one selected label', async () => {
   const s = scenario();
   s.config.priorities = [{ name: 'urgent', option: 'Urgent' }, 'medium'];
   s.config.policy.taskReadyLabel = 'Ready';
   files.writeFileSync(s.configPath, JSON.stringify(s.config));
   expect(() => s.run(['--priority', 'high'])).toThrow('PRIORITY must be one of: urgent, medium');
   expect(s.gh).not.toHaveBeenCalled();
-  s.run(['--dry-run', '--priority', 'urgent'], s.textArgs);
+  await s.run(['--dry-run', '--priority', 'urgent'], s.textArgs);
   expect(s.output[0]).toContain('Urgent');
-  s.run(['--priority', 'medium']);
+  await s.run(['--priority', 'medium']);
   const post = s.gh.mock.calls.find(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))!;
   expect(JSON.parse(String((post[2] as { input: string }).input)).labels).toEqual(['waiting']);
 });
