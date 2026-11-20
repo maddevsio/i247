@@ -1,5 +1,5 @@
 import * as ci from '../../src/ci/ci.js';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ciOccupancy, ciOccupancyReport } from '../../src/ci/ci-occupancy.js';
 import { admitCiDispatch } from '../../src/ci/ci-priority.js';
 import { admitThrottleCi } from '../../src/throttle/throttle-ci.js';
@@ -22,6 +22,8 @@ beforeEach(() => {
     return { total_count: selected.length, workflow_runs: selected };
   });
 });
+afterEach(() => { vi.restoreAllMocks(); });
+
 it('ignores old jobless main runs and reports their id and age; configured threshold controls admission', () => {
   expect(ciOccupancy(config)).toEqual({ active: [], ignored: [{ id: 42, age_minutes: 120 }] });
   expect(ciOccupancyReport(config, 'example').example).toMatchObject({ status: 'available', ignored: [{ id: 42, age_minutes: 120 }] });
