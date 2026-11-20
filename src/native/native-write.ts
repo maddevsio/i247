@@ -9,6 +9,8 @@ import type { NativeIssue } from './native-schema.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Every operation is independently observable; acknowledgements alone never mark completion. */
+const nativeMutationResponse = z.object({ change: z.object({ clientMutationId: z.string().nullable() }) });
+
 export function nativeOperationState(issue: NativeIssue, operation: NativeOperation) {
   const current = nativeOperationValue(issue, operation);
   if (current === operation.to) return 'done';
@@ -48,7 +50,7 @@ export function applyNativeOperation(repository: string, number: number, operati
   if (nativeOperationState(readNativeIssue(repository, number), operation) === 'done') return false;
   requireLocalPeer(repository, operation);
   const query = `mutation{change:${mutation(operation)}{clientMutationId}}`;
-  z.object({ change: z.object({ clientMutationId: z.string().nullable() }) }).parse(githubGraphqlRequest(query, {}));
+  nativeMutationResponse.parse(githubGraphqlRequest(query, {}));
   if (nativeOperationState(readNativeIssue(repository, number), operation) !== 'done') throw new VerbRefusal('Native mutation readback mismatch; explicitly retry the same command');
   return true;
 }

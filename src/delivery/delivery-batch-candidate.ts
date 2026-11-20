@@ -42,9 +42,11 @@ export function prepareBatch(context: QueueContext, items: QueueCandidate[], ski
   return members.length ? { base, merge, ref: `i247/batch/${merge}`, members } : null;
 }
 
+const batchReferencesSchema = z.array(z.object({ ref: z.string(), object: z.object({ sha: oid }) }));
+
 export function publishBatch(context: QueueContext, batch: BatchCandidate) {
   const target = `refs/heads/${batch.ref}`;
-  const refs = z.array(z.object({ ref: z.string(), object: z.object({ sha: oid }) }))
+  const refs = batchReferencesSchema
     .parse(github(`${context.root}/git/matching-refs/heads/${batch.ref}`));
   const retained = refs.find(value => value.ref === target);
   if (retained && retained.object.sha !== batch.merge) throw new VerbRefusal('Batch ref changed; reconcile before retry');

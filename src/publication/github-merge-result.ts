@@ -11,8 +11,10 @@ const artifactPullSchema = z.object({ state: z.enum(['open', 'closed']), head: z
 const artifactBaseSchema = z.object({ commit: z.object({ sha }) });
 
 const artifact = z.object({ ref: z.string(), object: z.object({ sha }) });
+const mergeArtifactsSchema = z.array(artifact);
+
 export function githubMergeArtifacts(repository: string, read = github) {
-  return z.array(artifact).parse(read(`repos/${repository}/git/matching-refs/i247/merge-result/`));
+  return mergeArtifactsSchema.parse(read(`repos/${repository}/git/matching-refs/i247/merge-result/`));
 }
 
 /** Immutable ref publication has a readback; a failed call may still have executed. */

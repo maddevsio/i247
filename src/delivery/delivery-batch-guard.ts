@@ -29,10 +29,12 @@ export function batchGuard(context: QueueContext, batch: BatchCandidate, deliver
   if (!branch.success) throw new VerbRefusal('Batch base changed; dissolve and requeue the batch');
 }
 
+const commitTreeSchema = z.object({ commit: z.object({ tree: z.object({ sha: z.string() }) }) });
+
 /** A changed parent identity is safe only after the preceding delivered tree matches its tested prefix. */
 export function nextBatchBase(context: QueueContext, member: BatchCandidate['members'][number]) {
   const pull = mergedPullSchema.parse(github(`${context.root}/pulls/${member.pr}`));
-  const tree = z.object({ commit: z.object({ tree: z.object({ sha: z.string() }) }) });
+  const tree = commitTreeSchema;
   const expected = tree.parse(github(`${context.root}/commits/${member.merge}`));
   const actual = tree.parse(github(`${context.root}/commits/${pull.merge_commit_sha}`));
   if (expected.commit.tree.sha !== actual.commit.tree.sha) throw new VerbRefusal('Delivered tree differs from tested batch prefix; stop delivery');

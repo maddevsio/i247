@@ -15,6 +15,8 @@ type PublicationPull = { head: { sha: string }; state: string; merged: boolean }
 const issueBodySchema = z.object({ body: z.string().nullable() });
 
 /** CLI publication admission observes the issue before any publisher can write. */
+const publicationPullSchema = z.object({ head: z.object({ sha: z.string() }), state: z.string(), merged: z.boolean() });
+
 export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) {
   const issue = issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`));
   const state = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${settings.issue}`);
@@ -24,7 +26,7 @@ export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) 
 
 /** Retire stale candidates through one path; saved decisions retain their original evidence. */
 export function supersedePublications(settings: Pick<ReadinessConfig, 'repository' | 'taskSections'>, state: BodyState | null,
-  observePull = (number: number): PublicationPull | null => z.object({ head: z.object({ sha: z.string() }), state: z.string(), merged: z.boolean() }).parse(github(`repos/${settings.repository}/pulls/${number}`)),
+  observePull = (number: number): PublicationPull | null => publicationPullSchema.parse(github(`repos/${settings.repository}/pulls/${number}`)),
   body?: string,
 ) {
   if (!state) return;

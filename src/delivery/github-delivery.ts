@@ -20,6 +20,8 @@ import { confirmPrCheck, prCheck, prStatus } from '../pr/pr-status.js';
 import type { DeliveryForge } from './delivery-forge.js';
 
 /** GitHub operations retain their independent observation/write/readback boundaries. */
+const deliveryIssueSchema = z.object({ state: z.string(), body: z.string() });
+
 export function githubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }): DeliveryForge {
   const root = `repos/${settings.repository}`;
   return {
@@ -29,7 +31,7 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
     cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository); return deleteDeliveredBranch(settings.repository, head); },
-    issue: () => z.object({ state: z.string(), body: z.string() }).parse(github(`${root}/issues/${settings.issue}`)),
+    issue: () => deliveryIssueSchema.parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     record: (sha, body) => recordDelivery(settings, pr, sha, body, observations),
     labels: base => refreshDeliveredLabels(settings, pr, base),

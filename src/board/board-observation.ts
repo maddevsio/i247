@@ -13,6 +13,8 @@ import type { FactoryConfig } from '../config/config.js';
 
 
 
+const boardHeadsSchema = z.object({ repository: z.record(z.string(), z.unknown()) });
+
 /** Bulk issue/PR pages carry native metadata; only candidate heads get workflow evidence. */
 export function observeBoard(project: FactoryConfig) {
   commandPhase('board inventory');
@@ -43,7 +45,7 @@ export function observeBoard(project: FactoryConfig) {
     for (const [key, value] of boardMergeObservations(settings, candidates, project.id)) ciByHead.set(key, value);
   } else if (heads.length) {
     const fields = heads.map(sha => `head${sha}:object(oid:"${sha}"){...on Commit{${query.boardSuiteFields}}}`);
-    const data = z.object({ repository: z.record(z.string(), z.unknown()) }).parse(observeGraphql(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${fields.join(' ')}} rateLimit{cost remaining resetAt}}`, { owner, name })).repository;
+    const data = boardHeadsSchema.parse(observeGraphql(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${fields.join(' ')}} rateLimit{cost remaining resetAt}}`, { owner, name })).repository;
     for (const sha of heads) ciByHead.set(sha, observeBoardCi(settings, sha, data[`head${sha}`]));
   }
   commandPhase('board projection');
