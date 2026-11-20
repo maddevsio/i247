@@ -94,6 +94,14 @@ start while CI runs. Delivery requires approval of the current head and green
 merge-result CI for the current base. Configure additional stages and project
 context when your process needs them.
 
+Init declares one five-minute T3 tick each for the supervisor and coordinator.
+After both sessions are bound, follow `i247 diagnostics` and the host steps in
+`i247 schedule status`. Reuse matching tasks in place, update mismatched tasks by
+their existing IDs, and resolve duplicates before creating a task. Register the
+actual host readback for each role with `i247 schedule bind` as described in
+[external schedules](external-schedules.md#inventory-actual-receipts-and-t3-wake-ups).
+The separate `flow` sensor runs in the i247 scheduler and sends only on its threshold.
+
 Use `/srv/projects/notetaker/i247.yaml` as CONFIG throughout the examples below.
 Root is relative to that file. Select provider models available in your account;
 init does not establish T3 identities or delivery authority. The commented

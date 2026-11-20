@@ -44,7 +44,17 @@ export function renderInitialConfig(root: string) {
   doc.setIn([...prefix, 'githubReadiness', 'bodyWriter'], facts.login);
   doc.setIn([...prefix, 'githubReadiness', 'requiredChecks'], facts.jobs);
   doc.setIn([...prefix, 'githubReadiness', 'ciSource'], { repository: facts.nameWithOwner, workflow: facts.workflow, requiredJobs: facts.jobs });
-  doc.setIn([...prefix, 'scheduling'], { command: ['t3'], threads: {}, schedules: { flow: { backend: 'i247', owner: coordinator, timing: { kind: 'interval', intervalSeconds: 300 }, audience: [coordinator], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } } } });
+  const interval = { kind: 'interval', intervalSeconds: 300 };
+  const tick = (role: string, action: string) => ({
+    backend: 't3', owner: role, audience: [role], timing: interval,
+    contents: { kind: 'prompt', prompt: `Run one i247 ${role} pass for ${facts.nameWithOwner}. Read the role briefing from the project checkout and use the current handover and new events. ${action} If no action is ready, end the turn.` },
+  });
+  const supervisor = standard.topology.entrypoint;
+  doc.setIn([...prefix, 'scheduling'], { command: ['t3'], threads: {}, schedules: {
+    [`${supervisor}-tick`]: tick(supervisor, 'Resolve actionable blockers and report material changes to the owner.'),
+    [`${coordinator}-tick`]: tick(coordinator, 'Advance ready assignments, reviews and delivery within approved scope.'),
+    flow: { backend: 'i247', owner: coordinator, timing: interval, audience: [coordinator], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } },
+  } });
   doc.setIn([...prefix, 'sensors'], { flow: { audience: [coordinator], thresholds: [{ path: 'readyWaiting', above: 0 }] } });
   for (const role of Object.keys(standard.roles)) doc.deleteIn(['roles', role, 'context']);
   doc.commentBefore = ` Generated for ${facts.nameWithOwner}; default branch: ${facts.defaultBranchRef.name}; source language: ${facts.primaryLanguage?.name ?? 'unknown'}.\n Artifact language defaults to en; edit language and provider profiles for your team.\n Review detected CI job names and the manual CI identity contract before bootstrap.\n No delivery authority or actual T3 thread identity is inferred.`;
