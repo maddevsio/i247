@@ -33,8 +33,8 @@ function mergeChanges(env: NodeJS.ProcessEnv, run: Run): string[] {
 
 function greenBase(env: NodeJS.ProcessEnv, base: string, run: Run) {
   const repository = env.GITHUB_REPOSITORY || run('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
-  const runs = JSON.parse(run('gh', ['api', `repos/${repository}/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=${base}&status=success&per_page=100`]));
-  return runs.workflow_runs.some((item: { head_sha: string; conclusion: string; event: string; head_branch: string }) =>
+  const runs = JSON.parse(run('gh', ['api', `repos/${repository}/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=${base}&status=success&per_page=100`])) as { workflow_runs: Array<{ head_sha: string; conclusion: string; event: string; head_branch: string }> };
+  return runs.workflow_runs.some(item =>
     item.head_sha === base && item.conclusion === 'success' && item.event === 'push' && item.head_branch === 'main');
 }
 

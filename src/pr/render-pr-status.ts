@@ -5,7 +5,7 @@ import { text } from '../output/text.js';
 import { verdictText } from '../output/status-summary.js';
 export function renderPr(status: ReturnType<typeof prStatus>, metadata: BodyState | null): string {
   const sanitize = aliasText(metadata ? [...metadata.assignmentHistory?.map(entry => entry.assignment) ?? [], ...metadata.decisionAssignments, ...(metadata.assignment ? [metadata.assignment] : [])] : []);
-  status = JSON.parse(JSON.stringify(status, (_key, value: unknown) => typeof value === 'string' ? sanitize(value) : value));
+  status = JSON.parse(JSON.stringify(status, (_key, value: unknown) => typeof value === 'string' ? sanitize(value) : value)) as typeof status;
   const labels: Record<string, string> = { 'TASK-IMPL': 'result', 'TASK-CHECK': 'CI', 'TASK-REVIEW': 'review', 'TASK-ACCEPTANCE': 'acceptance' };
   const summary = status.rows.map(r => `${labels[r.id] ?? r.id} ${verdictText(r.verdict)}${r === status.rows[0] ? ' ' + status.head.slice(0, 7) : ''}`).join(' · ');
   return text(`PR #${status.pr} ${status.readiness.replace('⏳', '❔')}`, {

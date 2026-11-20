@@ -156,3 +156,9 @@ it('persists a service Retry-After deadline across commands without treating it 
   withGithubRequest(read, 1000, () => 'HTTP/2 503\r\nRetry-After: 9\r\n\r\n{}');
   expect(withGithubRequest(rest, 1000, () => now)).toBe(1009000);
 });
+
+it('reads rate-limit signals even when other response entries are malformed', () => {
+  const payload = '{"errors":[null,42,{"message":7},{"message":"secondary rate limit"}]}';
+  expect(githubRefusal(payload, read, false).rate).toBe(true);
+  expect(githubRefusal('HTTP/2 403\r\n\r\n{"errors":{},"message":7}', rest, false).rate).toBe(false);
+});

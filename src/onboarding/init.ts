@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { parseConfig } from '../config/config.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { parse, parseDocument } from 'yaml';
@@ -30,7 +31,11 @@ export function renderInitialConfig(root: string) {
   const id = facts.nameWithOwner.split('/')[1].toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^[^a-z]+/, 'project-');
   const doc = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
   for (const key of ['harnessSmoke', 't3', 'capacitySource']) doc.delete(key);
-  const standard = doc.toJS();
+  const standard = z.looseObject({
+    workflow: z.object({ entry: z.object({ roles: z.array(z.string()) }).optional() }).optional(),
+    topology: z.object({ entrypoint: z.string() }),
+    roles: z.record(z.string(), z.unknown()),
+  }).parse(doc.toJS());
   const planning = standard.workflow?.entry?.roles;
   if (planning?.length !== 1) throw new VerbRefusal('Initial configuration requires one explicit workflow entry actor');
   const coordinator = planning[0];

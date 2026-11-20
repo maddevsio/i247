@@ -1,10 +1,10 @@
 import { throttleLines } from '../throttle/throttle-output.js';
 import { renderSensorAlerts } from '../sensors/sensor-alerts.js';
-import type { startupContext } from './bootstrap.js';
+import { readStartupBriefing } from './bootstrap.js';
 
 /** Bound UTF-8 output as well as line length; oversized details remain addressable. */
-export function renderBriefing(source: ReturnType<typeof startupContext>, workingRules: string[] = []): string {
-  const status = JSON.parse(source);
+export function renderBriefing(source: string, workingRules: string[] = []): string {
+  const status = readStartupBriefing(source);
   const lines: string[] = [];
   const add = (key: string, value: unknown) => {
     if (value === null || value === undefined || value === '') return;
@@ -51,7 +51,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
 type BriefingAdd = (key: string, value: unknown) => void;
 
 /** Keep supervision pointers optional and out of the main renderer's branching. */
-function addSupervisionGuidance(add: BriefingAdd, supervision: { closedLoop?: { checklist?: string }; findings?: { discovery?: string } } | undefined) {
+function addSupervisionGuidance(add: BriefingAdd, supervision: { closedLoop?: { checklist?: string }; findings?: { discovery?: string } } | null | undefined) {
   if (!supervision?.closedLoop) return;
   add('supervision.closedLoop', supervision.closedLoop.checklist);
   add('supervision.findings', supervision.findings?.discovery);

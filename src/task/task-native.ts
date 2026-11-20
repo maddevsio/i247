@@ -1,5 +1,6 @@
 import { taskFieldsDriver, type TaskFieldsIntent } from '../task-fields/task-fields-driver.js';
 import { execFileSync } from 'node:child_process';
+import { z } from 'zod';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as requirements from '../publication/github-requirements.js';
@@ -37,7 +38,7 @@ export function publishTaskNative(project: FactoryConfig, number: number, intent
   const path = join(project.root, '.state', 'native-metadata', requirements.digest({ repository: aliases.repositoryStorageKey(repository), requestId }) + '.json');
   let manifest;
   try {
-    const saved = JSON.parse(readFileSync(path, 'utf8'));
+    const saved = z.object({ digest: z.string() }).parse(JSON.parse(readFileSync(path, 'utf8')));
     manifest = taskFieldsDriver(project).loadPlan(path, saved.digest, taskFieldsDriver(project).planSchema);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;

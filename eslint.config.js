@@ -21,6 +21,9 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/no-unsafe-argument': 'error',
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
       '@typescript-eslint/only-throw-error': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       'unicorn/prefer-early-return': 'error',
@@ -36,16 +39,6 @@ export default tseslint.config(
       'src/state/**/*.ts', 'src/throttle/**/*.ts',
     ],
     rules: { 'no-nested-ternary': 'error' },
-  },
-  {
-    files: [
-      'src/adr/**/*.ts', 'src/board/**/*.ts', 'src/delivery/**/*.ts', 'src/output/**/*.ts',
-      'src/preflight/**/*.ts', 'src/quality/**/*.ts', 'src/sensors/**/*.ts', 'src/state/**/*.ts', 'src/throttle/**/*.ts',
-    ],
-    rules: {
-      '@typescript-eslint/no-unsafe-assignment': 'error',
-      '@typescript-eslint/no-unsafe-member-access': 'error',
-    },
   },
   {
     files: ['src/output/**/*.ts'],

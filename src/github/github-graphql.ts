@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { graphqlBudget, prepareGraphqlQuery } from './github-query-budget.js';
 import { recordGraphqlCost, recordGraphqlBudget } from './github-accounting.js';
@@ -33,8 +34,13 @@ function executeGraphql(query: string, variables: Record<string, string>) {
   }
 }
 
+const graphqlEnvelope = z.object({
+  data: z.looseObject({ rateLimit: z.looseObject({ cost: z.unknown() }).nullish() }).nullish(),
+  errors: z.array(z.unknown()).nullish(),
+});
+
 function decodeGraphql(raw: string) {
-  try { return JSON.parse(raw.replace(/^HTTP[\s\S]*?\r?\n\r?\n/, '')); }
+  try { return graphqlEnvelope.parse(JSON.parse(raw.replace(/^HTTP[\s\S]*?\r?\n\r?\n/, ''))); }
   catch {
     recordGraphqlCost(undefined);
     throw new VerbRefusal('GitHub GraphQL response invalid; charged cost unknown');

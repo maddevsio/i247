@@ -22,7 +22,7 @@ export function markdownRequest(command: string, source: string): Record<string,
   const document = parseDocument(match[1], { schema: 'core', version: '1.2', prettyErrors: false, logLevel: 'silent' });
   if (document.errors.length || document.warnings.length || !isMap(document.contents)) throw new VerbRefusal('Invalid YAML front matter; supply a scalar mapping');
   if (document.contents.tag) throw new VerbRefusal('Explicit YAML tags are not allowed in front matter');
-  const result: Record<string, unknown> = Object.create(null);
+  const result = Object.create(null) as Record<string, unknown>;
   for (const { key, value } of document.contents.items) {
     if (!isScalar(key) || typeof key.value !== 'string' || !isScalar(value)) throw new VerbRefusal('Front matter keys must be strings and values must be scalars');
     if (key.tag || value.tag) throw new VerbRefusal('Explicit YAML tags are not allowed in front matter');

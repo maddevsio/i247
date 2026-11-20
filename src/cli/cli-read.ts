@@ -10,7 +10,7 @@ import * as taskStatus from '../task/task-status.js';
 import { renderBriefingSection } from '../bootstrap/render-briefing.js';
 import * as boardOwner from '../board/board.js';
 import { throttleBoard } from '../throttle/throttle-board.js';
-import { startupContext } from '../bootstrap/bootstrap.js';
+import { readStartupBriefing, startupContext } from '../bootstrap/bootstrap.js';
 import * as commands from './command-catalog.js';
 import { loadConfig } from '../config/config-file.js';
 export { showHandover } from './cli-handover.js';
@@ -89,13 +89,13 @@ function briefingContext(config: FactoryConfig, { values, explicitConfig }: CliC
   const task = values.issue && mode.live
     ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
-  const context = JSON.parse(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete));
+  const context = readStartupBriefing(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete));
   if (values.issue) {
     context.nextCommand = context.nextCommand.replace('<approved-GitHub-task>', values.issue);
     context.next = context.next.replaceAll('<approved-GitHub-task>', values.issue);
   }
   context.configuration = configurationContext(config, values.project!, values.config!, values.role!);
-  if (assignment && context.validation.checkout) {
+  if (assignment && 'checkout' in context.validation && context.validation.checkout) {
     context.validation.checkout = briefingCheckout({ repository: config.githubReadiness!.repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
   }
   if ((mode.complete || mode.section === 'board') && config.roles[values.role!].permissions.includes('task.assign') && config.githubReadiness) {

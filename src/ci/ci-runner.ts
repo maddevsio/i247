@@ -10,7 +10,7 @@ import { verifiedMergePlan } from './ci-plan-evidence.ts';
 import { verifyCandidate } from './ci-identity.ts';
 
 /** Phase adapter keeps cache/install policy in the workflow; all phases share one report. */
-export function runCiPhase(phase: string, env = process.env, script = () => JSON.parse(readFileSync('package.json', 'utf8')).scripts.check as string): boolean {
+export function runCiPhase(phase: string, env = process.env, script = () => (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: { check: string } }).scripts.check): boolean {
   const directory = env.RUNNER_TEMP!;
   mkdirSync(directory, { recursive: true });
   const reportPath = join(directory, 'ci-result.json');
@@ -68,7 +68,7 @@ function smokeEvidence(result: CheckResult, directory: string): CheckResult['sta
     diagnostic: 'Passing built CLI smoke evidence missing from the current full test suite', metrics: {} } as const;
   if (!result.stages.some(stage => stage.name === 'tests' && stage.status === 'passed')) return failed;
   try {
-    const report = JSON.parse(readFileSync(join(directory, 'tests.json'), 'utf8'));
+    const report = JSON.parse(readFileSync(join(directory, 'tests.json'), 'utf8')) as { testResults: Array<{ name: string; assertionResults?: Array<{ status: string }> }> };
     const suite = report.testResults.find((test: { name: string }) => test.name === resolve('tests/main.black-box-smoke.test.ts'));
     const assertions = suite?.assertionResults;
     if (assertions?.length && assertions.every((test: { status: string }) => test.status === 'passed')) {

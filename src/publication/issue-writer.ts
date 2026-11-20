@@ -51,7 +51,7 @@ function reportWriter(file: string, repository: string, issue: number) {
   let owner = 'unknown';
   let ageMs: number | undefined;
   try {
-    const record = JSON.parse(readFileSync(file, 'utf8'));
+    const record = JSON.parse(readFileSync(file, 'utf8')) as { owner?: unknown; startedAt?: unknown };
     if (typeof record.owner === 'string' && typeof record.startedAt === 'number') {
       owner = record.owner; ageMs = Math.max(0, Date.now() - record.startedAt);
     }

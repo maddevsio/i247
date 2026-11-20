@@ -1,26 +1,32 @@
 import { resolvePolicies } from '../config/policy-resolve.js';
 import { decisionGuidance, policyGuidance, startupValidation, taskHandoffs, workflowGuidance } from './bootstrap-guidance.js';
-import { startupInputs, startupProject } from './bootstrap-project.js';
+import { startupInputs, startupProject, type StartupInputs } from './bootstrap-project.js';
 import { communicationRules } from './communication.js';
 import type { FactoryConfig } from '../config/config.js';
+import type { renderBoard } from '../board/render-board.js';
+import type { renderSensorAlerts } from '../sensors/sensor-alerts.js';
+import type { configurationContext } from '../policy/config-application-context.js';
+import type { matchedAdrs } from '../adr/adr-project.js';
+
+type StartupBriefing = ReturnType<typeof startupFields> & {
+  launch: ReturnType<typeof launchProfiles>;
+  configuration?: ReturnType<typeof configurationContext>;
+  board?: Parameters<typeof renderBoard>[0];
+  sensorAlerts?: Parameters<typeof renderSensorAlerts>[0];
+  adrs?: ReturnType<typeof matchedAdrs>;
+};
 
 /** Read-only startup guidance: selecting a role here never grants a runtime identity. */
 export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath?: string, alias?: string, observe = true): string {
   const context = startupInputs(config, roleId, projectId, configPath);
   const { role, selected } = context;
-  const output = JSON.stringify({
-    ...startupProject(context, observe),
-    ...startupValidation(context),
-    ...communicationRules(context, alias),
-    ...taskHandoffs(context),
-    policies: [...policyGuidance(), ...resolvePolicies(config, { role: roleId, point: 'briefing' })],
-    ...decisionGuidance(context),
-    ...workflowGuidance(context),
-  }, (key, value: unknown) => typeof value === 'string' && key !== 'command' ? selected(value) : value, 2) + '\n';
+  const output = JSON.stringify(startupFields(context, observe, alias),
+    (key, value: unknown) => typeof value === 'string' && key !== 'command' ? selected(value) : value, 2);
+  const guidance = JSON.parse(output) as ReturnType<typeof startupFields>;
 
   // Apply command selectors only to harness guidance, never configured launch payloads.
   return JSON.stringify({
-    ...JSON.parse(output),
+    ...guidance,
     profile: { id: role.profile, ...config.profiles[role.profile] },
     executionTopology: {
       entrypoint: config.topology.entrypoint,
@@ -28,6 +34,23 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
     },
     launch: launchProfiles(config, roleId),
   }, null, 2) + '\n';
+}
+
+function startupFields(context: StartupInputs, observe: boolean, alias?: string) {
+  return {
+    ...startupProject(context, observe),
+    ...startupValidation(context),
+    ...communicationRules(context, alias),
+    ...taskHandoffs(context),
+    policies: [...policyGuidance(), ...resolvePolicies(context.config, { role: context.roleId, point: 'briefing' })],
+    ...decisionGuidance(context),
+    ...workflowGuidance(context),
+  };
+}
+
+/** Decode the internal snapshot serialized by startupContext or enriched by the CLI. */
+export function readStartupBriefing(source: string): StartupBriefing {
+  return JSON.parse(source) as StartupBriefing;
 }
 
 /** Placement describes eligible host requests, never permission or task admission. */

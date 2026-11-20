@@ -8,7 +8,8 @@ const clean = (value: string) => {
 
 /** Compact facts share escaping, omission and ordering; observation stays outside rendering. */
 export function facts(value: object): string[] {
-  return Object.entries(value).flatMap(([key, item]) => {
+  const entries: [string, unknown][] = Object.entries(value);
+  return entries.flatMap(([key, item]) => {
     if (item === null || item === undefined || item === '') return [];
     if (Array.isArray(item)) return item.flatMap((entry: unknown) => {
       const row = facts({ value: entry }).map(line => line.replace(/^value[.:] ?/, '')).join(' · ');

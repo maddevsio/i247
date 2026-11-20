@@ -131,5 +131,5 @@ export function runMainPush(env: NodeJS.ProcessEnv): boolean {
 function recordedVerification(body: string): Verification | undefined {
   const section = managedSection(body, '<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->');
   const json = /```json\n([\s\S]*?)\n```/.exec(section?.content ?? '');
-  return json ? JSON.parse(json[1]).deliveryVerification : undefined;
+  return json ? (JSON.parse(json[1]) as { deliveryVerification?: Verification }).deliveryVerification : undefined;
 }

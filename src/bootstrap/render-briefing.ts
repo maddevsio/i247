@@ -1,10 +1,10 @@
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { renderSensorAlerts } from '../sensors/sensor-alerts.js';
-import type { startupContext } from './bootstrap.js';
+import { readStartupBriefing } from './bootstrap.js';
 import { renderBoard } from '../board/render-board.js';
 import { facts, text } from '../output/text.js';
-export function renderBriefingDetails(source: ReturnType<typeof startupContext>): string {
-  const status = JSON.parse(source);
+export function renderBriefingDetails(source: string): string {
+  const status = readStartupBriefing(source);
   const alerts = renderSensorAlerts(status.sensorAlerts ?? []);
   const context = Object.fromEntries(Object.entries(status.project.context).map(([key, path]) => [key, key === 'entry' ? `${path} (read first)` : key === 'directory' ? `${path} (further context on demand)` : path]));
   const roleContext = status.roleContext.map((entry: { path: string; section?: string; why: string }) => `${entry.path}${entry.section ? ' § ' + entry.section : ''} — ${entry.why}`);
@@ -30,7 +30,7 @@ export { renderBriefing } from './render-briefing-compact.js';
 
 export function renderBriefingSection(source: string, section: string): string {
   if (section === 'all') return renderBriefingDetails(source);
-  const context = JSON.parse(source);
+  const context = JSON.parse(source) as Record<string, unknown>;
   if (!Object.hasOwn(context, section)) throw new VerbRefusal(`Unknown briefing section: ${section}`);
   return JSON.stringify(context[section], null, 2) + '\n';
 }

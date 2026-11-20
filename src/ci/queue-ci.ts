@@ -45,7 +45,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
       try { writeFileSync(path, JSON.stringify({ ...binding, phase: 'cancellation-pending' }), { flag: 'wx', mode: 0o600, flush: true }); }
       catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-        const { phase, ...retained } = JSON.parse(readFileSync(path, 'utf8'));
+        const { phase, ...retained } = JSON.parse(readFileSync(path, 'utf8')) as typeof binding & { phase?: string };
         if (JSON.stringify({ ...retained, repository: repositoryStorageKey(String(retained.repository)) }) !== JSON.stringify(binding) || phase !== undefined && !['cancellation-pending', 'workflow-request-uncertain'].includes(phase)) throw new VerbRefusal('CI dispatch intent invalid; reconcile before retrying');
         // Legacy intents cannot establish whether the workflow request already happened.
         dispatch = phase === 'cancellation-pending';

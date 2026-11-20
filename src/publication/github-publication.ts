@@ -67,7 +67,8 @@ export function finishMutation(settings: ReadinessConfig, endpoint: string, requ
   if (settings.issueStateLabels) {
     const observed = readback ?? issueResponse.parse(github(endpoint));
     const receipt = readBodyState(observed.body, observed.html_url, settings.taskSections)!.requests.find(r => r.id === requestId)!;
-    if (['assign', 'release'].includes(JSON.parse(receipt.operation!).action)) syncIssueStateLabel(settings);
+    const operation = z.object({ action: z.string() }).parse(JSON.parse(receipt.operation!));
+    if (['assign', 'release'].includes(operation.action)) syncIssueStateLabel(settings);
   }
   if (!complete) return result;
   const version = finishGithubCommand(settings, requestId, 0, observations);

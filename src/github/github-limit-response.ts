@@ -27,18 +27,26 @@ export function refusalDelay(header: string, backoff: number, now: number) {
   return backoff;
 }
 
-function responseErrors(body: string): { type?: string; message?: string }[] {
-  try { return JSON.parse(body).errors ?? []; } catch { return []; }
+function responseField(body: string, key: string): unknown {
+  try { return (JSON.parse(body) as Record<string, unknown> | null)?.[key]; }
+  catch { return undefined; }
 }
 
-function rateLimited(errors: { type?: string; message?: string }[], stderr: string, header: string, failed: boolean) {
-  return errors.some(error => error.type === 'RATE_LIMITED' || /secondary rate limit/i.test(error.message ?? ''))
+function responseErrors(body: string): { type?: unknown; message?: unknown }[] {
+  const errors = responseField(body, 'errors');
+  if (!Array.isArray(errors)) return [];
+  return errors.filter((error: unknown): error is { type?: unknown; message?: unknown } => typeof error === 'object' && error !== null);
+}
+
+function rateLimited(errors: ReturnType<typeof responseErrors>, stderr: string, header: string, failed: boolean) {
+  return errors.some(error => error.type === 'RATE_LIMITED' || typeof error.message === 'string' && /secondary rate limit/i.test(error.message))
     || failed && /rate.?limit|secondary/i.test(stderr) || /retry-after:/i.test(header) && !/^HTTP[^\n]*\b5[0-9]{2}\b/.test(header)
     || /^HTTP[^\n]*\b(?:403|429)\b/.test(header) && /x-ratelimit-remaining:\s*0\b/i.test(header);
 }
 
 function responseMessage(body: string): string {
-  try { return JSON.parse(body).message ?? ''; } catch { return ''; }
+  const message = responseField(body, 'message');
+  return typeof message === 'string' ? message : '';
 }
 
 function envelopeLimited(header: string, failed: boolean, body: string) {

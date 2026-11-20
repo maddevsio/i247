@@ -9,9 +9,8 @@ import type { ExecFileSyncOptionsWithStringEncoding, SpawnSyncOptionsWithStringE
 import { githubNativeExec as execFileSync, githubNativeSpawn as spawnSync, githubNativeDownload } from './github-native.js';
 import { z } from 'zod';
 
-const coreSchema = z.object({ resources: z.object({ core: z.object({
-  remaining: z.number().int().nonnegative(), limit: z.number().int().positive(), reset: z.number().int().nonnegative(),
-}) }) });
+const quotaEnvelope = z.object({ resources: z.record(z.string(), z.unknown()) });
+const quotaWindow = z.object({ remaining: z.number().int().nonnegative(), limit: z.number().int().positive(), reset: z.number().int().nonnegative() });
 
 /** This endpoint does not consume the core quota; failures remain unknown. */
 export function githubQuota(resource = 'core') {
@@ -20,7 +19,8 @@ export function githubQuota(resource = 'core') {
       encoding: 'utf8', timeout: 30000, maxBuffer: 65536, stdio: ['ignore', 'pipe', 'pipe'],
     });
     if (result.error || result.status !== 0) return null;
-    const core = coreSchema.parse({ resources: { core: JSON.parse(result.stdout).resources[resource] } }).resources.core;
+    const envelope = quotaEnvelope.parse(JSON.parse(result.stdout));
+    const core = quotaWindow.parse(envelope.resources[resource]);
     return { remaining: core.remaining, limit: core.limit, resets_at: new Date(core.reset * 1000).toISOString() };
   } catch { return null; }
 }
