@@ -1,7 +1,7 @@
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { expect, it } from 'vitest';
 import { parseConfig, configSchema } from '../../src/config/config.js';
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { readStartupBriefing, startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -33,7 +33,7 @@ it.each([false, true])('briefs shared then addressed context in list order (cust
   const parsed = parseConfig(config);
   for (const role of [worker, 'reviewer', custom ? 'dispatcher' : 'coordinator']) {
     const source = startupContext(parsed, role, 'example');
-    const json = JSON.parse(source);
+    const json = readStartupBriefing(source);
     expect(json.project.context).toEqual(parsed.context);
     expect(json.roleContext).toEqual(parsed.roles[role].context ?? []);
     const text = renderBriefing(source);
@@ -57,7 +57,7 @@ it.each([false, true])('briefs shared then addressed context in list order (cust
     }
   }
   config.roles[worker].context = [];
-  expect(JSON.parse(startupContext(parseConfig(config), worker, 'example')) as unknown).toHaveProperty('roleContext', []);
+  expect(readStartupBriefing(startupContext(parseConfig(config), worker, 'example')) as unknown).toHaveProperty('roleContext', []);
 });
 
 it.each([
@@ -68,8 +68,8 @@ it.each([
   [{ path: 'x'.repeat(1025), why: 'Read' }],
   [{ path: 'README.md', section: '', why: 'Read' }],
   [{ path: 'README.md', section: 'x'.repeat(121), why: 'Read' }],
-  Array(33).fill({ path: 'README.md', why: 'Read' }),
-])('rejects invalid addressed context %j', context => {
+  Array.from({ length: 33 }, () => ({ path: 'README.md', why: 'Read' })),
+].map(context => ({ context })))('rejects invalid addressed context $context', ({ context }) => {
   const config = configuration();
   config.roles.implementer.context = context;
   expect(configSchema.safeParse(config).success).toBe(false);
@@ -92,7 +92,7 @@ it('tells implementers to use their worktree and forbids primary checkout edits'
 it.each(['observer', 'planner'])('guides the renamed %s entrypoint independently of coordinating responsibility', entrypoint => {
   const config = executionConfig(entrypoint);
   for (const role of Object.keys(config.roles)) {
-    const context = JSON.parse(startupContext(config, role, config.id));
+    const context = readStartupBriefing(startupContext(config, role, config.id));
     expect(context.executionTopology).toEqual({ entrypoint, actors: config.topology.actors, current: config.topology.actors![role] });
     expect(context.profile).toEqual({ id: config.roles[role].profile, ...config.profiles[config.roles[role].profile] });
     expect(context.threadTitles).toContain('grant no permissions');
@@ -112,7 +112,7 @@ it.each(['observer', 'planner'])('guides the renamed %s entrypoint independently
 
 it('describes only graph-owned launch requests and preserves exact configured profiles', () => {
   const config = executionConfig();
-  const read = (role: string) => JSON.parse(startupContext(config, role, config.id));
+  const read = (role: string) => readStartupBriefing(startupContext(config, role, config.id));
   expect(read('observer').launch.map((row: { role: string }) => row.role)).toEqual(['planner', 'builder']);
   expect(read('planner').launch.map((row: { role: string }) => row.role)).toEqual(['inspector', 'approver']);
   expect(read('observer').launch).toContainEqual({ role: 'planner', profile: config.roles.planner.profile,
@@ -120,7 +120,7 @@ it('describes only graph-owned launch requests and preserves exact configured pr
   expect(read('observer').launch).toContainEqual({ role: 'builder', profile: config.roles.builder.profile,
     ...config.profiles[config.roles.builder.profile], placement: 'delegate', parent: 'observer', hostTool: 'delegate_task' });
   const coordinator = executionConfig('planner');
-  expect(JSON.parse(startupContext(coordinator, 'planner', coordinator.id)).launch.map((row: { role: string }) => row.role))
+  expect(readStartupBriefing(startupContext(coordinator, 'planner', coordinator.id)).launch.map((row: { role: string }) => row.role))
     .toEqual(['observer', 'inspector', 'approver']);
 });
 
@@ -134,9 +134,9 @@ it('retains actual standalone binding provenance without global worker IDs or st
     registerBinding(config, 'observer', 'registered-observer', 'Observed host receipt');
     registerBinding(config, 'planner', 'registered-planner', 'Observed host receipt');
     const before = coreStore(config).read();
-    const context = JSON.parse(startupContext(config, 'builder', config.id));
+    const context = readStartupBriefing(startupContext(config, 'builder', config.id));
     expect(context.runtimeBindings).toContainEqual(expect.objectContaining({ key: 'observer', threadId: 'pinned-observer', provenance: 'config-pin', mismatch: true,
-      registered: expect.objectContaining({ threadId: 'registered-observer', source: 'Observed host receipt' }), liveness: 'unknown' }));
+      registered: expect.objectContaining({ threadId: 'registered-observer', source: 'Observed host receipt' }) as unknown, liveness: 'unknown' }));
     expect(context.runtimeBindings).toContainEqual(expect.objectContaining({ key: 'planner', threadId: 'registered-planner', provenance: 'runtime-registered', mismatch: false }));
     expect(context.runtimeBindings.map((row: { key: string }) => row.key)).not.toContain('builder');
     expect(coreStore(config).read()).toEqual(before);
@@ -148,8 +148,8 @@ it('preserves explicit human-contact permissions for standalone and delegated ro
   const config = executionConfig();
   config.roles.observer.human = 'inform';
   config.roles.builder.human = 'ask';
-  expect(JSON.parse(startupContext(config, 'observer', config.id)).communication).toContain('Inform the human owner without waiting');
-  expect(JSON.parse(startupContext(config, 'builder', config.id)).communication).toContain('you may ask the user and wait for an answer');
+  expect(readStartupBriefing(startupContext(config, 'observer', config.id)).communication).toContain('Inform the human owner without waiting');
+  expect(readStartupBriefing(startupContext(config, 'builder', config.id)).communication).toContain('you may ask the user and wait for an answer');
 });
 
 it('renders only configured role schedules and their backend procedure without creating independent wakeups', () => {
@@ -166,7 +166,7 @@ it('renders only configured role schedules and their backend procedure without c
       contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } },
   } });
   try {
-    const contexts = Object.fromEntries(['observer', 'planner', 'builder'].map(role => [role, JSON.parse(startupContext(config, role, config.id))]));
+    const contexts = Object.fromEntries(['observer', 'planner', 'builder'].map(role => [role, readStartupBriefing(startupContext(config, role, config.id))]));
     for (const [role, phrases] of [
       ['observer', ['supervise [t3]', 'Observe outstanding owner obligations.', 'schedule_task', 'observed unknown']],
       ['planner', ['dispatch [i247]', 'existing i247 schedule run/loop']],
@@ -176,9 +176,9 @@ it('renders only configured role schedules and their backend procedure without c
     }
     expect(contexts.observer.scheduling).not.toContain('dispatch [i247]');
     expect(contexts.builder.scheduling).not.toContain('supervise [t3]');
-    expect(contexts.observer.supervision.control.ticks).toContain('supervise [t3]');
-    expect(contexts.observer.supervision.control.ticks).toContain('review [t3]');
-    expect(contexts.observer.supervision.control.ticks).not.toContain('private-review [t3]');
+    expect(contexts.observer.supervision?.control.ticks).toContain('supervise [t3]');
+    expect(contexts.observer.supervision?.control.ticks).toContain('review [t3]');
+    expect(contexts.observer.supervision?.control.ticks).not.toContain('private-review [t3]');
     expect(coreStore(config).read()).toBeUndefined();
   } finally { temp.remove(); }
 });

@@ -9,6 +9,12 @@ import type { configurationContext } from '../policy/config-application-context.
 import type { matchedAdrs } from '../adr/adr-project.js';
 
 type StartupBriefing = ReturnType<typeof startupFields> & {
+  profile: { id: string } & FactoryConfig['profiles'][string];
+  executionTopology: {
+    entrypoint: FactoryConfig['topology']['entrypoint'];
+    actors: FactoryConfig['topology']['actors'];
+    current: FactoryConfig['topology']['actors'][string];
+  };
   launch: ReturnType<typeof launchProfiles>;
   configuration?: ReturnType<typeof configurationContext>;
   board?: Parameters<typeof renderBoard>[0];
