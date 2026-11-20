@@ -66,12 +66,12 @@ failure; startup completes the previous-pointer update from the journal before
 starting another operation. A failure before current switches preserves both
 existing pointers. Cleanup only removes candidates referenced by neither pointer.
 
-Smoke selectors follow each CLI contract: briefing receives config/project/role;
-task-status receives config/project/issue; pr-status receives config/project/pr/issue;
-capacity receives config/role and a dedicated runtime-smoke session, with no
-project selector. The capacity identity is advisory startup context and cannot
-claim an issue assignment. These arguments are exercised through the real CLI
-parser in tests; only provider and GitHub process boundaries are controlled.
+Runtime smoke passes an explicit `--config` to every command. `briefing` also
+receives `--role`, `task-status` receives `--issue`, and `pr-status` receives
+`--pr` and `--issue`. `capacity` receives `--role` and the dedicated
+`runtime-smoke` session. That session supplies advisory startup context and grants
+no issue assignment. Tests exercise the CLI parser with controlled provider
+and GitHub process boundaries.
 
 Existing legacy storage is reused in place; new installations use i247. See
 [rename compatibility](adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.

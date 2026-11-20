@@ -1,4 +1,11 @@
 import * as ownerPrStatusFixture from '../fixtures/pr-status-fixture.js';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as ci from '../../src/ci/ci.js';
+import * as occupancy from '../../src/ci/ci-occupancy.js';
+import { shellCommands } from '../../src/documentation/shell.js';
+import { nativeCiEvidence } from '../fixtures/ci-evidence.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as ownerCli from '../../src/cli/cli.js';
@@ -48,4 +55,35 @@ it('delivers CLI markdown/json read-only and explicit publication while rejectin
   expect(output.pop()).toContain('next:');
   expect(() => ownerCli.runCli([...args, '--project', 'constructor', 'pr-status'], write)).toThrow("Unknown option '--project'");
   expect(output).toEqual([]);
+});
+
+it('keeps PR CI hints on the selected installation when another config is discovered from cwd', () => {
+  const alpha = temporaryDirectory('pr-hint-alpha-');
+  const beta = ownerPrStatusFixture.fixtureFile.path;
+  const cwd = process.cwd();
+  const alternate = JSON.parse(readFileSync(beta, 'utf8'));
+  writeFileSync(join(alpha.path, 'i247.yaml'), JSON.stringify({ ...alternate, id: 'alpha' }));
+  Object.assign(ownerPrStatusFixture.prState.current.head, { ref: 'feature' });
+  const evidence = { ...nativeCiEvidence(), status: 'pending' as const, jobs: [] };
+  const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(evidence);
+  const occupied = vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
+  let output = '';
+  const write = (text: string) => { output = text; };
+  const common = ['--config', beta, '--pr', '16', '--issue', '8', '--format', 'json'];
+  try {
+    process.chdir(alpha.path);
+    ownerCli.runCli(['pr-status', ...common], write);
+    const readHint = JSON.parse(output).blockers[0].next;
+    expect(() => ownerCli.runCli(['pr-check', ...common, '--role', 'implementer', '--session', 'builder'], write)).toThrow('Delivery blocked');
+    const checkHint = JSON.parse(output).ci.next;
+    for (const hint of [readHint, checkHint]) {
+      const [argv] = shellCommands(hint.slice(hint.indexOf('i247 ci-status')));
+      expect(argv.slice(0, 4)).toEqual(['i247', 'ci-status', '--config', beta]);
+      ownerCli.runCli([...argv.slice(1), '--default-config', alpha.path, '--format', 'json'], write);
+      expect(observe.mock.lastCall?.[1].project).toBe('example');
+    }
+    observe.mockReturnValue({ ...evidence, status: 'no-run', run: null, reason: 'no_matching_run' });
+    ownerCli.runCli(['pr-status', ...common], write);
+    expect(JSON.parse(output).blockers[0].next).toContain(`i247 ci-dispatch --config '${beta}'`);
+  } finally { process.chdir(cwd); observe.mockRestore(); occupied.mockRestore(); alpha.remove(); }
 });

@@ -135,7 +135,7 @@ expect(prStatus(ownerGithubUpdateFixture.settings(), observePr(ownerGithubUpdate
 
 it('handles missing source metadata, null native bodies and unknown declared scope without fabricated evidence', () => {
 ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = ownerGithubUpdateFixture.canonicalText;
-expect(readinessMarkdown(prStatus(ownerGithubUpdateFixture.settings(), observePr(ownerGithubUpdateFixture.settings(), 17)))).toContain('- [ ] Product acceptance passed');
+expect(readinessMarkdown(prStatus(ownerGithubUpdateFixture.settings(), observePr(ownerGithubUpdateFixture.settings(), 17)))).not.toContain('Product acceptance passed');
 ownerGithubUpdateFixture.updateState.f = ownerGithubUpdateFixture.githubFixture(); Object.assign(ownerGithubUpdateFixture.updateState.f.pull, { body: null });
 expect(prCheck(ownerGithubUpdateFixture.settings(), 17)).toMatchObject({ ready: false, published: true });
 ownerGithubUpdateFixture.updateState.f = ownerGithubUpdateFixture.githubFixture(); let reads = 0;

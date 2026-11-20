@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
 import { runCli } from '../../src/cli/cli.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { startupFixture } from '../fixtures/onboarding/startup.js';
 
 it('guides setup for missing, invalid and valid configurations without writes', async () => {
@@ -41,4 +42,16 @@ it('guides setup for missing, invalid and valid configurations without writes', 
       expect(plan.steps.join(' ')).toContain('contextSourcePath');
     }
   } finally { fixture.remove(); }
+});
+
+
+it('offers init when the current directory and its parents have no config', async () => {
+  const directory = temporaryDirectory('hello-unconfigured-');
+  const cwd = process.cwd();
+  try {
+    process.chdir(directory.path);
+    let output = '';
+    await runCli(['hello', '--format', 'json'], text => { output += text; });
+    expect(JSON.parse(output).next).toBe('i247 init');
+  } finally { process.chdir(cwd); directory.remove(); }
 });

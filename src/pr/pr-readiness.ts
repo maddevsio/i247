@@ -39,15 +39,15 @@ function scopedBlockers(rows: { id: string; status: string; owner: string; next:
 function readinessBlockers(config: ReadinessConfig, facts: PrObservation, rows: Parameters<typeof scopedBlockers>[0], verifiedCi: ReturnType<typeof ciSnapshot> | null | undefined, pending: ReturnType<typeof publicationFacts>['pending']) {
   const ordered = config.workflow ? workflowStages(config.workflow).flatMap(stage => stage.criteria.map(criterion => rows.find(row => row.id === criterion.id)!)) : rows;
   const blockers = scopedBlockers([...new Map([...ordered, ...rows].map(row => [row.id, row])).values()]);
-  if (!config.workflow) appendCiBlockers(facts, verifiedCi, blockers);
+  if (!config.workflow) appendCiBlockers(config, facts, verifiedCi, blockers);
   if (pending) blockers.unshift({ criterion: 'Publication pending', owner: config.bodyWriter, next: `Retry operation ${pending.id} with the same request` });
   appendIntegrationBlockers(config, facts, blockers);
   return blockers;
 }
 
-function appendCiBlockers(facts: PrObservation, verifiedCi: ReturnType<typeof ciSnapshot> | null | undefined, blockers: ReturnType<typeof scopedBlockers>) {
+function appendCiBlockers(config: ReadinessConfig, facts: PrObservation, verifiedCi: ReturnType<typeof ciSnapshot> | null | undefined, blockers: ReturnType<typeof scopedBlockers>) {
   if (verifiedCi) {
-    const ci = ciNext(verifiedCi, facts.pull.head.ref ?? '', String(facts.pull.number));
+    const ci = ciNext(verifiedCi, facts.pull.head.ref ?? '', String(facts.pull.number), config.invocationConfigPath);
     if (ci.state !== 'verified-green') blockers.unshift({ criterion: `Current-SHA native CI: ${ci.state}`, owner: 'GitHub Actions / authorized CI operator', next: ci.command ?? ci.next });
   }
 

@@ -1,3 +1,4 @@
+import { selectedConfigSource } from '../config/config-source.js';
 import { readWorkflow } from '../config/workflow.js';
 import { retainedOperation, retainedDigest } from './mutation-retry.js';
 import { mutationPublication, mutationReceipt } from './mutation-receipt.js';
@@ -56,7 +57,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
 function observeMutation(config: FactoryConfig, actor: Actor, input: Update | Decision, observations?: PublicationObservations) {
   const project = (config.id === input.projectId) ? config : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
-  const settings = readinessForIssue({ ...project.githubReadiness, workflow: readWorkflow(config, project), root: project.root, policy: project.policy, stalled: project.tasks.stall }, input.issue);
+  const settings = readinessForIssue({ ...project.githubReadiness, invocationConfigPath: selectedConfigSource(config, 'invocation'), workflow: readWorkflow(config, project), root: project.root, policy: project.policy, stalled: project.tasks.stall }, input.issue);
   if (input.action === 'record') decisionNotes.validateNotesLength(input.reason, project.policy.decisionNotesCharacters);
   if (!observations?.writerVerified) verifyBodyWriter(settings);
   if (observations) observations.writerVerified = true;
