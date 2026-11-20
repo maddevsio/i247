@@ -4,6 +4,8 @@ import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { localRecords } from '../../src/findings/local-store.js';
+import { localFindingSchema, localObservationSchema } from '../../src/findings/local-records.js';
+import { localFindingOutputSchema } from '../../src/findings/local-output.js';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { z } from 'zod';
@@ -15,6 +17,8 @@ const emittedFindingSchema = z.fromJSONSchema(schemaDocument('finding').input);
 
 const evidence = 'Observed lost work in the triggering live path';
 const outputSchema = z.fromJSONSchema(schemaDocument('finding').output);
+const findingResultSchema = localFindingSchema.loose();
+const operationsSchema = z.object({ input: z.object({ properties: z.object({ operation: z.object({ enum: z.array(z.string()) }) }) }) });
 afterEach(() => vi.useRealTimers());
 
 function scenario() {
@@ -25,24 +29,30 @@ function scenario() {
   const run = (args: string[]) => {
     let output = '';
     runSynchronousCli([...base, '--format', 'json', ...args], value => { output += value; });
-    const result = JSON.parse(output);
+    const result: unknown = JSON.parse(output);
     expect(outputSchema.safeParse(result).success).toBe(true);
     return result;
   };
-  const create = () => run(['--class', 'race', '--title', 'Lost update', '--text', evidence]);
-  return { ...s, base, run, create };
+  const finding = (args: string[]) => findingResultSchema.parse(run(args));
+  const list = (args: string[] = []) => {
+    const result = localFindingOutputSchema.parse(run(['--operation', 'list', ...args]));
+    if (!('status' in result) || result.status !== 'observed') throw new Error('Expected an observed findings list');
+    return result;
+  };
+  const create = () => finding(['--class', 'race', '--title', 'Lost update', '--text', evidence]);
+  return { ...s, base, run, finding, list, create };
 }
 
 it('creates canonical entities, appends evidence and queries the same local findings without GitHub', () => {
   const s = scenario(), before = s.store.read(), record = assertBudget('create local finding without GitHub', () => s.create());
   expect(record).toMatchObject({ kind: 'finding', status: 'open', title: 'Lost update', class: 'race' });
   expect(record.id).toMatch(/^F-/);
-  const observation = s.run(['--operation', 'observe', '--text', 'Unclassified signal', '--finding-ids', record.id]);
+  const observation = localObservationSchema.parse(s.run(['--operation', 'observe', '--text', 'Unclassified signal', '--finding-ids', record.id]));
   expect(observation).toMatchObject({ classification: 'unknown', observedAt: null, findings: [record.id] });
   s.run(['--operation', 'occurrence', '--id', record.id, '--text', 'Recurred', '--fixed-by', '#753']);
-  const listed = s.run(['--operation', 'list', '--class', 'race', '--source', 'local:']);
+  const listed = s.list(['--class', 'race', '--source', 'local:']);
   expect(listed.counts).toMatchObject({ total: 1, repeated: 1, unresolved: 1, unknownObservationTimes: 1 });
-  expect(listed.items[0].history.map((event: { type: string }) => event.type)).toEqual(['created', 'occurrence']);
+  expect(listed.items[0].history.map(event => event.type)).toEqual(['created', 'occurrence']);
   expect(s.run(['--operation', 'show', '--id', observation.id, '--entity', 'observation'])).toEqual(observation);
   expect(s.run(['--operation', 'show', '--id', record.id])).toMatchObject({ fixes: ['#753'], verification: null });
   expect(s.store.read()).toEqual(before);
@@ -52,14 +62,14 @@ it('creates canonical entities, appends evidence and queries the same local find
 it('requires evidence and runtime verification, preserves history and reopens on recurrence', () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));
   const s = scenario(), record = s.create();
-  const status = (value: string, text = evidence) => s.run(['--operation', 'status', '--id', record.id, '--status', value, '--text', text]);
+  const status = (value: string, text = evidence) => s.finding(['--operation', 'status', '--id', record.id, '--status', value, '--text', text]);
   expect(() => status('closed')).toThrow('transition');
   status('fixing'); status('verifying');
   expect(() => status('closed')).toThrow('24 hours');
   vi.setSystemTime(new Date('2026-11-18T00:00:00.000Z'));
   expect(status('closed').status).toBe('closed');
   expect(() => status('fixing')).toThrow('occurrence to reopen');
-  const reopened = s.run(['--operation', 'occurrence', '--id', record.id, '--text', 'Actual recurrence']);
+  const reopened = s.finding(['--operation', 'occurrence', '--id', record.id, '--text', 'Actual recurrence']);
   expect(reopened).toMatchObject({ status: 'open', verification: null });
   expect(reopened.history).toHaveLength(5);
   expect(() => status('fixing', '')).toThrow('text:');
@@ -67,12 +77,12 @@ it('requires evidence and runtime verification, preserves history and reopens on
 
 it('updates explicit fields and fix links while retaining source text and unknown observations', () => {
   const s = scenario(), record = s.create();
-  const updated = s.run(['--operation', 'update', '--id', record.id, '--title', 'Corrected title', '--problem', 'Actual failure',
+  const updated = s.finding(['--operation', 'update', '--id', record.id, '--title', 'Corrected title', '--problem', 'Actual failure',
     '--class', 'contract', '--fixed-by', 'maddevsio/i247#753', '--next-verification', 'Exercise installed path', '--text', 'Correction evidence']);
   expect(updated).toMatchObject({ title: 'Corrected title', problem: 'Actual failure', class: 'contract', fixes: ['maddevsio/i247#753'], nextVerification: 'Exercise installed path' });
   expect(updated.sources).toEqual(record.sources);
   expect(updated.history).toHaveLength(2);
-  expect(s.run(['--operation', 'list', '--min-age-hours', '24']).items).toEqual([]);
+  expect(s.list(['--min-age-hours', '24']).items).toEqual([]);
   expect(() => s.run(['--operation', 'observe', '--text', evidence, '--finding-ids', 'missing'])).toThrow('Unknown linked');
 });
 
@@ -81,18 +91,18 @@ it('enforces local capability and trusted identity including renamed roles witho
   renameRoles(s.config);
   s.config.roles.steward.permissions = ['finding.write'];
   writeFileSync(s.file, JSON.stringify(s.config));
-  expect(s.run(['--role', 'steward', '--class', 'race', '--title', 'Race', '--text', evidence]).kind).toBe('finding');
+  expect(s.run(['--role', 'steward', '--class', 'race', '--title', 'Race', '--text', evidence])).toHaveProperty('kind', 'finding');
   s.config.roles.steward.permissions = [];
   writeFileSync(s.file, JSON.stringify(s.config));
   expect(() => s.run(['--role', 'steward', '--class', 'race', '--title', 'Race', '--text', evidence])).toThrow('Forbidden: finding.write');
-  expect(s.run(['--role', 'steward', '--operation', 'list']).status).toBe('observed');
+  expect(s.run(['--role', 'steward', '--operation', 'list'])).toHaveProperty('status', 'observed');
   expect(() => s.run(['--role', 'missing', '--operation', 'list'])).toThrow('configured role');
 });
 
 it('exposes local operations through help/schema and reports missing state as unknown', async () => {
   const s = scenario(); let output = '';
   await runCli(['finding', '--schema'], value => { output += value; });
-  expect(JSON.parse(output).input.properties.operation.enum).toContain('observe');
+  expect(operationsSchema.parse(JSON.parse(output)).input.properties.operation.enum).toContain('observe');
   const record = s.create();
   expect(() => s.run(['--operation', 'show', '--id', record.id, '--entity', 'observation'])).toThrow('Unknown local');
   expect(() => s.run(['--operation', 'show'])).toThrow('--id');
@@ -156,12 +166,12 @@ it('renders stale findings and known or unknown observation times and reports un
 
 it('selects recurring findings by later evidence provenance without losing the original source or history', () => {
   const s = scenario();
-  const record = s.run(['--class', 'race', '--title', 'Lost update', '--text', evidence, '--source', 'original-source']);
+  const record = s.finding(['--class', 'race', '--title', 'Lost update', '--text', evidence, '--source', 'original-source']);
   s.run(['--operation', 'occurrence', '--id', record.id, '--source', 'recurrence-source', '--text', 'Evidence B']);
-  const selected = s.run(['--operation', 'list', '--source', 'recurrence-source']);
+  const selected = s.list(['--source', 'recurrence-source']);
   expect(selected).toMatchObject({ status: 'observed', counts: { total: 1, unresolved: 1, repeated: 1 } });
   expect(selected.items[0]).toMatchObject({ id: record.id, sources: record.sources });
   expect(selected.items[0].history.at(-1)).toMatchObject({ type: 'occurrence', source: 'recurrence-source', evidence: 'Evidence B' });
-  expect(s.run(['--operation', 'list', '--source', 'original-source']).items[0].id).toBe(record.id);
-  expect(s.run(['--operation', 'list', '--source', 'unrelated-source']).counts.total).toBe(0);
+  expect(s.list(['--source', 'original-source']).items[0].id).toBe(record.id);
+  expect(s.list(['--source', 'unrelated-source']).counts.total).toBe(0);
 });
