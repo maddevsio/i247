@@ -2,7 +2,7 @@ import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { expect, it, vi } from 'vitest';
 import { commandFields } from '../../src/cli/command-schema.js';
 import { runCli } from '../../src/cli/cli.js';
-import { jsonFileFixture } from '../fixtures/input/json-file.js';
+import { testJsonFile } from '../fixtures/input/json-file.js';
 import { mainOutput } from '../fixtures/input/main-output.js';
 
 it('rejects standalone HTML formats in flags and JSON requests before output', () => {
@@ -11,11 +11,9 @@ it('rejects standalone HTML formats in flags and JSON requests before output', (
     expect(commandFields(command).format.safeParse('html').success).toBe(false);
     expect(() => runCli([command, '--format', 'html'], write)).toThrow('Output format must be');
   }
-  const request = jsonFileFixture({ format: 'html' });
-  try {
-    expect(() => runCli(['github-inventory', '--input', request.path], write)).toThrow('schema-valid');
-    expect(write).not.toHaveBeenCalled();
-  } finally { request.remove(); }
+  const request = testJsonFile({ format: 'html' });
+  expect(() => runCli(['github-inventory', '--input', request.path], write)).toThrow('schema-valid');
+  expect(write).not.toHaveBeenCalled();
 });
 
 it('omits the retired report from help and schema and uses the ordinary unknown-command refusal', async () => {

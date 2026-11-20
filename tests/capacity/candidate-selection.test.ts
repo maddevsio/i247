@@ -21,6 +21,10 @@ function setup() {
   return { config, snapshot, select: () => selectCandidate(config, 'implementer', snapshot, Date.now()) };
 }
 
+function observedCandidate(config: ReturnType<typeof setup>['config']) {
+  return runtime.candidateLaunch(config, 'example', 'implementer')?.candidate;
+}
+
 it('selects the first verified candidate, skips low quota, and returns after reset with renewed evidence', async () => {
   const { config, snapshot } = setup();
   await runtime.withThrottle(config, 'example', () => {
@@ -28,16 +32,16 @@ it('selects the first verified candidate, skips low quota, and returns after res
     expect(result?.candidate).toEqual(second);
     expect(result?.reasons).toEqual([`codex/300 below 20% until ${throttleReset}`]);
     snapshot.products[0].quota.pools[0].windows[0].remaining_percent = 90;
-    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toEqual(second);
+    expect(observedCandidate(config)).toEqual(second);
   });
   // Cooldown persists across invocations, not just within one launch.
   await runtime.withThrottle(config, 'example', () => {
-    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toEqual(second);
+    expect(observedCandidate(config)).toEqual(second);
     vi.mocked(Date.now).mockReturnValue(Date.parse(throttleReset));
-    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toBeNull();
+    expect(observedCandidate(config)).toBeNull();
     snapshot.products[0].quota.observed_at = throttleReset;
     snapshot.products[0].quota.pools[0].windows[0].resets_at = '2026-11-13T06:00:00Z';
-    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toEqual(first);
+    expect(observedCandidate(config)).toEqual(first);
   });
 });
 
@@ -58,7 +62,7 @@ it('reports exhausted and unknown candidates without treating reset or missing p
   expect(selectCandidate(config, 'implementer', undefined, throttleNow)?.candidate).toBeNull();
   delete config.capacity.throttle;
   expect(select()?.candidate).toBeNull();
-  expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toBeNull();
+  expect(observedCandidate(config)).toBeNull();
   delete config.roles.implementer.candidates;
   expect(select()).toBeUndefined();
 });
@@ -99,13 +103,13 @@ it('checks Codex 5h even when only 7d policy is configured and binds to the late
     snapshot.products[0].quota.observed_at = throttleReset;
     windows[0].remaining_percent = 90;
     windows[0].resets_at = '2026-11-13T06:00:00Z';
-    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toBeNull();
+    expect(observedCandidate(config)).toBeNull();
     vi.mocked(Date.now).mockReturnValue(Date.parse(later));
-    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toBeNull();
+    expect(observedCandidate(config)).toBeNull();
     snapshot.products[0].quota.observed_at = later;
     windows[1].remaining_percent = 80;
     windows[1].resets_at = '2026-11-20T02:00:00Z';
-    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toEqual(first);
+    expect(observedCandidate(config)).toEqual(first);
   });
 });
 
@@ -127,9 +131,9 @@ it('checks OpenCode monthly quota, unknown windows and reset recovery across ano
     monthly.resets_at = '2026-12-13T01:00:00Z';
     quota.pools[0].windows[0].remaining_percent = 90;
     quota.pools[0].windows[0].resets_at = '2026-11-13T06:00:00Z';
-    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toBeNull();
+    expect(observedCandidate(config)).toBeNull();
     quota.observed_at = throttleReset;
-    expect(runtime.candidateLaunch(config, 'example', 'implementer')?.candidate).toEqual(second);
+    expect(observedCandidate(config)).toEqual(second);
   });
 });
 

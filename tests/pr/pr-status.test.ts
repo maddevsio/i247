@@ -6,6 +6,11 @@ import { expect, it, vi } from 'vitest';
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
 import * as ownerPrStatus from '../../src/pr/pr-status.js';
 
+function expectReadinessFailure(message: string, writes: number) {
+  expect(() => ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toThrow(message);
+  expect(ownerPrStatusFixture.prState.writes).toHaveLength(writes);
+}
+
 {
   it('keeps all configured outcomes, unknown cycle/decisions, exact head and self-explanatory native statuses', () => {
     const result = ownerPrStatusFixture.status();
@@ -90,8 +95,7 @@ import * as ownerPrStatus from '../../src/pr/pr-status.js';
       if (args[1]![1].endsWith('/pulls/16') && !args[1]!.includes('PATCH') && ++pulls === 2) ownerPrStatusFixture.prState.current.body = 'Concurrent human edit';
       return implementation(...args);
     });
-    expect(() => ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toThrow('Publication readback mismatch');
-    expect(ownerPrStatusFixture.prState.writes).toHaveLength(1);
+    expectReadinessFailure('Publication readback mismatch', 1);
   });
 
   it('does not silently retry uncertain writes or readback mismatch', () => {
@@ -101,19 +105,16 @@ import * as ownerPrStatus from '../../src/pr/pr-status.js';
       if (args[1]!.includes('PATCH')) ownerPrStatusFixture.prState.current.head.sha = ownerPrStatusFixture.previousSha;
       return value;
     });
-    expect(() => ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toThrow('outcome uncertain');
-    expect(ownerPrStatusFixture.prState.writes).toHaveLength(1);
+    expectReadinessFailure('outcome uncertain', 1);
     ownerPrStatusFixture.install(); ownerPrStatusFixture.prState.current = ownerPrStatusFixture.pull();
     vi.mocked(execFileSync).mockImplementation((...args) => {
       const value = implementation(...args);
       if (args[1]!.includes('PATCH')) ownerPrStatusFixture.prState.current.body = 'Concurrent edit after write';
       return value;
     });
-    expect(() => ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toThrow('readback mismatch');
-    expect(ownerPrStatusFixture.prState.writes).toHaveLength(2);
+    expectReadinessFailure('readback mismatch', 2);
     vi.mocked(execFileSync).mockImplementation(() => { throw new Error('API unavailable; explicitly retry after reconciliation'); });
-    expect(() => ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toThrow('API unavailable');
-    expect(ownerPrStatusFixture.prState.writes).toHaveLength(2);
+    expectReadinessFailure('API unavailable', 2);
   });
 }
 

@@ -1,6 +1,6 @@
 import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
 import { localDeliveries } from '../../src/delivery/delivery-marker.js';
-import { fixtureFile, assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { fixtureFile, expectCoordinatorDelivery, assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as ci from '../../src/ci/queue-ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { deliverWithCi } from '../../src/task/task-delivery-ci.js';
@@ -68,7 +68,7 @@ it('delivers a behind clean PR with short-title CI without commits or repeated d
   expect(c.f.pull.body).toContain('- [x] Full CI green on exact head');
   expect(mergeCalls()).toHaveLength(1);
   expect(vi.mocked(child.execFileSync).mock.calls.some(call => call[0] === 'git' && call[1]?.[0] === 'push')).toBe(false);
-  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  expectCoordinatorDelivery();
   expect(mergeCalls()).toHaveLength(1);
 });
 
@@ -109,7 +109,7 @@ it('refuses old-base CI, retaining decisions until only CI becomes current', () 
   c.observed.display_title = mergeResultTitle('17', c.merge, c.head, c.f.pull.base.sha, false);
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/branches/main') ? JSON.stringify({ commit: { sha: c.f.pull.base.sha } }) : transport(...args));
-  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  expectCoordinatorDelivery();
 });
 
 it('detects and records a base move after the final observation without pretending to prevent the merge', () => {
@@ -159,7 +159,7 @@ it('preserves optional criteria while recovering required evidence for an alread
   c.f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'OPTIONAL', meaning: 'Optional report', source: 'result', next: 'Optional', requiredForDelivery: false });
   Object.assign(c.f.pull, { merged: true, state: 'closed' });
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  expectCoordinatorDelivery();
 });
 
 it('names redispatch after a failed merge regenerates the merge commit and retains head evidence', async () => {

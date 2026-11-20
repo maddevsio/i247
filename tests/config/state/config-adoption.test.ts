@@ -1,6 +1,6 @@
 import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { expect, it, vi } from 'vitest';
-import { removeCoreBeforeAdmission, delegatedInstallation, stateInstallation } from '../../fixtures/configuration/state-installation.js';
+import { removeCoreBeforeAdmission, delegatedInstallation, stateInstallation, seedPendingObligation } from '../../fixtures/configuration/state-installation.js';
 import { acceptConfiguration, adoptionReport } from '../../../src/config/state/config-adoption.js';
 import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -45,10 +45,7 @@ it('adopts removal of the old sensor and its overlay without changing retained s
   writeFileSync(overlay, 'sensors.startup-friction.timeoutMs: 30000\nsensors.message-load.timeoutMs: 5000\n');
   store.initialize();
   registerBinding(config, 'coordinator', 'planning-thread', 'Observed coordinator placement');
-  store.update((state, save) => {
-    state!.pending.push({ id: 'ci-run-123', source: 'Observed active check', obligation: 'await exact-SHA CI' });
-    save(state!);
-  });
+  seedPendingObligation(store, { id: 'ci-run-123', source: 'Observed active check', obligation: 'await exact-SHA CI' });
 
   withConfigSnapshot(() => {
     const active = loadConfig(file);

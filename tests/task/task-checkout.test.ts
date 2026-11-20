@@ -1,3 +1,4 @@
+import { overrideExecResponse } from '../fixtures/ci/exec-response.js';
 import * as fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -41,9 +42,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); directory.remove(); });
 
 it('refuses an incomplete Git worktree record before binding ownership', () => {
-  const transport = vi.mocked(execFileSync).getMockImplementation()!;
-  vi.mocked(execFileSync).mockImplementation((command, args, options) =>
-    args?.includes('list') ? `worktree ${own}\0\0` : transport(command, args, options));
+  overrideExecResponse((_command, args) => args?.includes('list') ? `worktree ${own}\0\0` : undefined);
   expect(start).toThrow('Incomplete Git worktree record');
 });
 

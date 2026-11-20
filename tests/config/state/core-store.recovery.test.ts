@@ -3,14 +3,18 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { stoppedInstallation } from '../../fixtures/configuration/state-installation.js';
+import { stoppedInstallation, expectOwnerStop } from '../../fixtures/configuration/state-installation.js';
 import type { CoreState } from '../../../src/config/state/state-schema.js';
 import { reconcileApplication } from '../../../src/config/config-application.js';
 import { adoptionReport } from '../../../src/config/state/config-adoption.js';
 
 function recovery() {
   const s = stoppedInstallation(), imported = s.store.read()!, path = join(s.store.directory, 'state.json');
-  return { ...s, imported, path, write: (input: unknown) => writeFileSync(path, JSON.stringify(input), { mode: 0o600 }) };
+  return {
+    ...s, imported, path,
+    write: (input: unknown) => writeFileSync(path, JSON.stringify(input), { mode: 0o600 }),
+    recoverObserved: () => s.store.recover(imported.guards, 'import:observed'),
+  };
 }
 
 it.each([
@@ -87,7 +91,7 @@ it('refuses conflicting pending and application snapshots before replacing the c
 it('keeps historical STOP when the damaged current record has no explicit OWNER resume', () => {
   const s = recovery(); s.write({ ...s.imported, bindings: false, stop: null });
   s.store.restore(s.imported);
-  expect(s.store.read()?.stop).toEqual({ active: true, source: 'OWNER STOP' });
+  expectOwnerStop(s.store);
 });
 
 it('admits a serialized writer only for the lifetime of its callback and refuses public directory permissions', () => {
@@ -113,7 +117,7 @@ it.each(['directory-stage', 'oversized-stage', 'total-budget', 'public-originals
     if (condition === 'unknown-originals') writeFileSync(join(archive, 'unknown'), 'retain');
     if (condition === 'different-original') writeFileSync(join(archive, 'state.json'), 'different original');
   }
-  expect(() => s.store.recover(s.imported.guards, 'import:observed')).toThrow();
+  expect(() => s.recoverObserved()).toThrow();
   expect(readFileSync(s.path, 'utf8')).toBe('{broken');
 });
 
@@ -121,7 +125,7 @@ it('recovers a missing core explicitly with or without an existing empty recover
   for (const archived of [false, true]) {
     const s = recovery(); rmSync(s.path);
     if (archived) mkdirSync(`${s.store.directory}.recovery-original`, { mode: 0o700 });
-    const result = s.store.recover(s.imported.guards, 'import:observed');
+    const result = s.recoverObserved();
     expect(result.original).toBe(archived ? `${s.store.directory}.recovery-original` : null);
     expect(s.store.read()?.recovery.hold).toBe(true);
   }
@@ -135,16 +139,16 @@ it.each(['maintenance', 'relocation', 'restoration'] as const)('blocks ordinary 
   expect(() => s.store.update(() => {})).toThrow('pending');
   expect(() => s.store.initialize()).toThrow('pending maintenance');
   writeFileSync(join(s.store.directory, 'interrupted.tmp'), 'retained stage');
-  expect(() => s.store.recover(s.imported.guards, 'import:observed')).toThrow('pending maintenance');
+  expect(() => s.recoverObserved()).toThrow('pending maintenance');
 });
 
 it('refuses regeneration of a readable core and retains unrelated uninitialized directory contents', () => {
   const s = recovery();
-  expect(() => s.store.recover(s.imported.guards, 'import:observed')).toThrow('Readable active');
+  expect(() => s.recoverObserved()).toThrow('Readable active');
   rmSync(s.path); writeFileSync(join(s.store.directory, 'unknown'), 'preserve');
   expect(() => s.store.initialize()).toThrow('unknown data');
   mkdirSync(s.path);
-  expect(() => s.store.recover(s.imported.guards, 'import:observed')).toThrow('regular file');
+  expect(() => s.recoverObserved()).toThrow('regular file');
 });
 
 it('resumes the same observed-source journal with retained consumer facts and respects a newer imported checkpoint', () => {

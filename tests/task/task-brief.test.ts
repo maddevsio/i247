@@ -39,10 +39,12 @@ describe('task brief', () => {
   });
   it('preserves an independent blocked verdict and its reason and evidence', () => {
     const input = status();
-    input.decisions[0].decision = { id: 'decision', pr: 1, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer',
+    const decision: NonNullable<Status['decisions'][number]['decision']> = {
+      id: 'decision', pr: 1, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer',
       sessionId: 'review-session', sha: 'a'.repeat(40), requirementsHash: 'b'.repeat(64), workCycle: 2, scope: ['TASK-REVIEW'],
       verdict: 'blocked', evidence: ['https://example.test/review'], reason: 'Needs independent evidence',
       at: '2026-01-02T00:00:00Z', revokedAt: null };
+    input.decisions[0].decision = decision;
     expect(brief(input).decisions[0]).toMatchObject({ verdict: 'blocked', reason: 'Needs independent evidence',
       evidence: ['https://example.test/review'] });
   });

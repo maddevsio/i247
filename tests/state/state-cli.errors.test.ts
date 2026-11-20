@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { expect, it, onTestFinished } from 'vitest';
-import { resetReceipt, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
+import { resetReceipt, stoppedInstallation, captureCoreFile } from '../fixtures/configuration/state-installation.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { runStateCli } from '../../src/state/state-cli.js';
 
@@ -50,9 +50,10 @@ it.each([
   expect(() => s.invoke('bind', [...bind, '--placement', '{}'], false)).toThrow('Forbidden');
   }],
 ] as const)('%s; preserves the state file', (_name, check) => {
-  const s = operator(), before = readFileSync(join(s.store.directory, 'state.json'), 'utf8');
+  const s = operator();
+  const expectUnchanged = captureCoreFile(s.store);
   check(s);
-  expect(readFileSync(join(s.store.directory, 'state.json'), 'utf8')).toBe(before);
+  expectUnchanged();
 });
 
 it('exposes actual health failures, export and explicit guarded snapshot restore through the command surface', () => {

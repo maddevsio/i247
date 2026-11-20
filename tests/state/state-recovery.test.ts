@@ -3,7 +3,7 @@ import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { stoppedInstallation } from '../fixtures/configuration/state-installation.js';
+import { stoppedInstallation, seedPendingObligation } from '../fixtures/configuration/state-installation.js';
 import { resetState } from '../../src/state/state-maintenance.js';
 import { importStateRecords } from '../../src/state/state-import.js';
 import { restoreState } from '../../src/state/state-recovery.js';
@@ -72,7 +72,7 @@ it('refuses recovery without observed guard inventory and records selected oblig
   expect(() => restoreState(config, snapshot, true)).toThrow('unverified');
   expect(readFileSync(join(store.directory, 'state.json'), 'utf8')).toBe('{broken');
   writeFileSync(join(store.directory, 'state.json'), JSON.stringify(state));
-  store.update((current, save) => { current!.pending.push({ id: 'loan', source: 'Guard', obligation: 'return' }); save(current!); });
+  seedPendingObligation(store, { id: 'loan', source: 'Guard', obligation: 'return' });
   expect(() => resolveObligation(config, 'loan', 'observed-resolved', '')).toThrow('source');
   resolveObligation(config, 'loan', 'handed-off', 'Accepted handoff receipt with new owner');
   expect(store.read()?.pending).toEqual([]);
@@ -119,7 +119,7 @@ it('resumes source recovery after saving a held baseline without comparing it to
 
 it('retains explicit resolution evidence for arbitrary observed obligation IDs', () => {
   const { config, store } = stoppedInstallation();
-  store.update((state, save) => { state!.pending.push({ id: '__proto__', source: 'External stable ID', obligation: 'handoff' }); save(state!); });
+  seedPendingObligation(store, { id: '__proto__', source: 'External stable ID', obligation: 'handoff' });
   resolveObligation(config, '__proto__', 'handed-off', 'Accepted external owner receipt');
   expect(store.read()?.pending).toEqual([]);
   expect(Object.values(store.read()!.resolutions!)).toMatchObject([{ id: '__proto__', disposition: 'handed-off', evidence: 'Accepted external owner receipt' }]);

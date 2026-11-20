@@ -90,7 +90,7 @@ it('preflights native cycles, explicit relation clears, type validation and admi
   expect(() => taskNativeIntent('org/repo', { type: false }, ['high'], false)).toThrow('--type');
   expect(() => taskNativeIntent('org/repo', { type: '' }, ['high'], false)).toThrow('--type');
   expect(() => prepareTaskNative(project, { type: 'Missing' })).toThrow('issue type Missing');
-  expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
+  process.expectReadOnly();
 });
 
 it('preserves a concurrent native dependency and refuses to complete an older replacement intent', () => {
@@ -108,7 +108,7 @@ it('preserves a concurrent native dependency and refuses to complete an older re
     expect(() => publishTaskNative(project, 1, { blockedBy: [] }, 'replace', 'session')).toThrow('intent changed during publication');
     expect(() => publishTaskNative(project, 1, { blockedBy: [] }, 'replace', 'session')).toThrow('intent changed during publication');
     expect(issue.blockedBy.nodes[0].number).toBe(2);
-    expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
+    process.expectReadOnly();
   } finally { temp.remove(); }
 });
 

@@ -6,6 +6,10 @@ import * as capacity from '../../src/capacity/capacity.js';
 import * as githubProcess from '../../src/github/github-process.js';
 import * as graphql from '../../src/github/github-graphql.js';
 
+function respondWithCapacity(raw: ReturnType<typeof external>) {
+  execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+}
+
 {
   it('uses the builtin collector when no external source is configured', async () => {
     delete config.capacitySource;
@@ -139,7 +143,7 @@ import * as graphql from '../../src/github/github-graphql.js';
     const raw = external();
     raw.local_cli[0].quota.freshness = 'last_known';
     raw.local_cli[0].quota.reason = 'rate_limit_backoff' as never;
-    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    respondWithCapacity(raw);
     expect((await capacity.capacitySnapshot(config)).products[0].quota).toMatchObject({ status: 'unknown', reason: 'rate_limit_backoff' });
     for (const delta of [301000, -1000]) {
       rmSync(config.capacitySource!.cacheFile, { force: true });
@@ -150,7 +154,7 @@ import * as graphql from '../../src/github/github-graphql.js';
     raw.local_cli[0].quota.observed_at = null as never;
     raw.local_cli[0].quota.source = 'PRIVATE_SOURCE';
     delete (raw.local_cli[0].quota as { freshness?: string }).freshness;
-    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    respondWithCapacity(raw);
     expect((await capacity.capacitySnapshot(config)).products[0].quota).toMatchObject({ status: 'unknown', source: null, freshness: 'last_known', age_seconds: null });
   });
 }
@@ -163,7 +167,7 @@ import * as graphql from '../../src/github/github-graphql.js';
     const timestamp = new Date(Date.parse(observed) - milliseconds).toISOString();
     if (level === 'snapshot') raw.generated_at = timestamp;
     else raw.local_cli[0].quota.observed_at = timestamp;
-    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    respondWithCapacity(raw);
     const result = await capacity.capacitySnapshot(config);
     expect(result.status).toBe(level === 'snapshot' && milliseconds > 300000 ? 'unknown' : 'available');
     expect(result.products[0].quota.status).toBe(milliseconds > 300000 ? 'unknown' : 'available');
@@ -175,7 +179,7 @@ import * as graphql from '../../src/github/github-graphql.js';
     const raw = external();
     for (const observedAt of ['2026-11-10T11:54:00Z', '2026-11-10T12:01:00Z']) {
       raw.local_cli[0].quota.observed_at = observedAt;
-      execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+      respondWithCapacity(raw);
       expect((await capacity.capacitySnapshot(config)).products[0].quota.status).toBe('unknown');
       rmSync(config.capacitySource!.cacheFile);
     }
@@ -183,7 +187,7 @@ import * as graphql from '../../src/github/github-graphql.js';
     const windows = raw.local_cli[0].quota.pools[0].windows;
     windows[0].resets_at = observed;
     windows.push({ ...windows[0], resets_at: null as never });
-    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    respondWithCapacity(raw);
     const quota = (await capacity.capacitySnapshot(config)).products[0].quota;
     expect(quota.pools[0].windows[0]).toMatchObject({ state: 'expired_window', remaining_percent: null, used_percent: null });
     expect(quota.pools[0].windows[1].state).toBe('open');
@@ -191,14 +195,12 @@ import * as graphql from '../../src/github/github-graphql.js';
 
   it('preserves unavailable source status without inventing observations', async () => {
     const raw = external();
-    raw.local_cli[0].quota.status = 'unavailable';
-    raw.local_cli[0].quota.observed_at = null as never;
-    raw.local_cli[0].quota.pools = [];
-    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    Object.assign(raw.local_cli[0].quota, { status: 'unavailable', observed_at: null, pools: [] });
+    respondWithCapacity(raw);
     expect((await capacity.capacitySnapshot(config)).products[0].quota).toMatchObject({ status: 'unavailable', observed_at: null, age_seconds: null, pools: [] });
     rmSync(config.capacitySource!.cacheFile);
     raw.local_cli[0].quota.observed_at = '2026-11-10T11:54:59.999Z';
-    execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
+    respondWithCapacity(raw);
     expect((await capacity.capacitySnapshot(config)).products[0].quota.freshness).toBe('last_known');
   });
 

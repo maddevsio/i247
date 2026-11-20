@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { assign, checked, configured, data, decide, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ciBrief from '../../src/ci/ci-brief.js';
@@ -114,7 +115,7 @@ it('supports legacy acceptance roles and reports unknown after their policy is r
   delete verbState.f.config.githubReadiness!.decisionRoles;
   const contract = readinessForIssue(verbState.f.config.githubReadiness!, 8);
   expect(ownerTaskStatus.projectTaskStatus(contract, 8).decisions.at(-1)!.decision).toBeNull();
-  expect(ownerPrStatus.prStatus(contract, observePr(contract, 17)).rows.find(row => row.id === 'ACCEPTANCE')!.verdict).toBe('unknown');
+  expect(ownerPrStatus.prStatus(contract, observePr(contract, 17)).rows).toContainEqual(asymmetric.objectContaining({ id: 'ACCEPTANCE', verdict: 'unknown' }));
 });
 
 

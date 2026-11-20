@@ -10,7 +10,7 @@ it('rechecks native prerequisites before primary assignment even when labels and
   const before = withoutPrimary();
   expect(() => assign('implementer', 'new-owner')).toThrow('Open native dependencies');
   expect(verbState.f.issues.get(8)!.body).toBe(before.body);
-  expect(verbState.f.calls.slice(before.calls).every(call => !call.patch)).toBe(true);
+  expectNoNewPatches(before.calls);
 });
 
 it('refuses missing native type and a closure observed before primary assignment', () => {
@@ -20,7 +20,7 @@ it('refuses missing native type and a closure observed before primary assignment
   expect(() => assign('implementer', 'new-owner')).toThrow('Native issue type missing');
   native.state = 'CLOSED';
   expect(() => assign('implementer', 'new-owner')).toThrow('Only open native tasks');
-  expect(verbState.f.calls.slice(before.calls).every(call => !call.patch)).toBe(true);
+  expectNoNewPatches(before.calls);
 });
 
 it('refuses removed organization options before resolving native reserve privilege', () => {
@@ -31,6 +31,10 @@ it('refuses removed organization options before resolving native reserve privile
   expect(() => assign()).toThrow('Priority option Urgent missing');
   expect(f.calls.some(call => call.patch)).toBe(false);
 });
+
+function expectNoNewPatches(previousCallCount: number) {
+  expect(verbState.f.calls.slice(previousCallCount).filter(call => call.patch)).toEqual([]);
+}
 
 function withoutPrimary() {
   const state = verbState.f.state();

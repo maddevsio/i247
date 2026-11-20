@@ -21,8 +21,12 @@ it('serializes atomic entity writes through the shared core and leaves operation
   expect(() => changeLocalFinding(s.config, values, 'Concurrent writer', at)).toThrow('writer active');
 });
 
-it('refuses unknown, malformed, foreign filename and dangling relationships instead of empty results', () => {
-  const missing = stateInstallation(); expect(() => localRecords(missing.config)).toThrow('unknown');
+it('refuses to read findings from an uninitialized installation', () => {
+  const { config } = stateInstallation();
+  expect(() => localRecords(config)).toThrow('unknown');
+});
+
+it('refuses malformed findings, foreign filenames and dangling relationships', () => {
   const s = initializedInstallation();
   const record = changeLocalFinding(s.config, values, 'Observed lost update', at);
   const path = join(s.store.directory, 'findings', `${record.id}.json`);

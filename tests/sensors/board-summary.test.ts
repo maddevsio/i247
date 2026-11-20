@@ -1,3 +1,4 @@
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { boardSensor, boardBrief, boardHumanBrief } from '../../src/sensors/board-summary.js';
@@ -6,11 +7,9 @@ import { sense, renderSense } from '../../src/sensors/sense.js';
 import { checkpointState } from '../fixtures/github-fixture.js';
 
 it('summarizes only open tasks, all open PRs and configured state labels from the bulk board', async () => {
-  const [configOwner, ci, fixtures] = await Promise.all([
-    import('../../src/config/tracked-config.js'), import('../../src/ci/ci.js'), import('../fixtures/fixture.js'),
-  ]);
+  const [ci, fixtures] = await Promise.all([import('../../src/ci/ci.js'), import('../fixtures/fixture.js')]);
   const project = boardState.config;
-  const tracked = configOwner.readTrackedConfig('i247.yaml');
+  const tracked = readTrackedConfig('i247.yaml');
   project.workflow = tracked.workflow;
   project.githubReadiness!.decisions = tracked.githubReadiness!.decisions;
   project.policy.taskReadyLabel = 'Ready-now';

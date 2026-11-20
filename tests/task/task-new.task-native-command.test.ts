@@ -7,9 +7,14 @@ import { runTaskEdit } from '../../src/task/task-edit.js';
 import { readBodyState } from '../../src/publication/github-body.js';
 import { nativeTaskCase, taskSource } from '../fixtures/task-native-command-fixture.js';
 
+function createNativeTask(s: Parameters<Parameters<typeof nativeTaskCase>[0]>[0]) {
+  const write = (text: string) => s.output.push(text);
+  runTaskNew(s.values, ['task-new'], write);
+  return write;
+}
+
 it('creates native tasks with a safe pending label, completes native readback then admits and retries without duplicate creation', () => nativeTaskCase(s => {
-    const write = (text: string) => s.output.push(text);
-    runTaskNew(s.values, ['task-new'], write);
+    const write = createNativeTask(s);
     expect(s.native.issueType?.name).toBe('Task');
     expect(s.native.issueFieldValues.nodes[0].value).toBe('High');
     expect(s.issue.labels).toEqual([{ name: 'ready' }]);
@@ -25,8 +30,7 @@ it('creates native tasks with a safe pending label, completes native readback th
 }));
 
 it('edits type and requirements using native metadata, and dry-runs remain read-only', () => nativeTaskCase(s => {
-    const write = (text: string) => s.output.push(text);
-    runTaskNew(s.values, ['task-new'], write);
+    const write = createNativeTask(s);
     const before = s.issue.body;
     const values = { config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', state: 'auto', type: 'Bug', format: 'json' };
     runTaskEdit({ ...values, 'dry-run': true }, ['task-edit'], write);

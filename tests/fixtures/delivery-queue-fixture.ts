@@ -1,10 +1,11 @@
+import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
 import { githubBodySchema, githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 import * as priority from '../../src/ci/ci-priority.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import * as boardCi from '../../src/board/board-ci.js';
 import { nativeGithubFixture } from './native-github-fixture.js';
 import { execFileSync } from 'node:child_process';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { deliverQueue } from '../../src/delivery/deliver-queue.js';
 import { readBodyState, replaceBodyState, type BodyState } from '../../src/publication/github-body.js';
@@ -216,4 +217,9 @@ function queueSnapshot(query: string) {
 function simulatedCiStatus(elapsed: number) {
   if (elapsed < 1000) return 'pending';
   return elapsed < 11000 ? 'unavailable' : 'success';
+}
+
+export function expectDropReason(reason: string) {
+  const drop = deliverySteps(queueState.config).find(step => step.step === 'dropped');
+  expect(drop?.reason).toContain(reason);
 }

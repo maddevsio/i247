@@ -1,8 +1,8 @@
+import { configWithGithubVariables } from '../fixtures/configuration/config-document.js';
 import { vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-import { writeFileSync, readFileSync } from 'node:fs';
-import { parse, stringify } from 'yaml';
-import { z } from 'zod';
+import { writeFileSync } from 'node:fs';
+import { stringify } from 'yaml';
 import { scopedConfigFile } from '../fixtures/fixture.js';
 import { githubExec } from '../../src/github/github-process.js';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub read'); }) }));
@@ -13,7 +13,6 @@ import { renderBriefingDetails } from '../../src/bootstrap/render-briefing.js';
 import { repositoryAlias } from '../../src/github/repository-alias.js';
 import { consumerConfig, consumerConfigPath } from '../fixtures/config-fixture.js';
 
-const configDocumentSchema = z.record(z.string(), z.unknown());
 const roles = ['steward', 'dispatcher', 'builder', 'auditor', 'validator'];
 
 function expectSelectedProjectFacts(source: string) {
@@ -70,8 +69,7 @@ it('retains universal product and legacy compatibility facts', () => {
 
 it('keeps static issue sections and default supervisor/coordinator startup local', async () => {
   const fixture = scopedConfigFile();
-  const config = configDocumentSchema.parse(parse(readFileSync(fixture.path, 'utf8')));
-  config.operational = { driver: 'github-variables' };
+  const config = configWithGithubVariables(fixture.path);
   config.capacity = { throttle: { providers: {}, github: {} } };
   config.sensors = { live: { enabled: true, at: ['briefing'], audience: ['supervisor', 'coordinator'], thresholds: [] } };
   config.operatingRules = [{ id: 'bounded-expiry', text: 'Retain rule until observed closed.', appliesTo: ['supervisor', 'coordinator'], until: 'outside/notetaker#7', source: 'owner-approved fixture' }];

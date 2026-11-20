@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { stoppedInstallation } from '../fixtures/configuration/state-installation.js';
+import { stoppedInstallation, captureCoreFile } from '../fixtures/configuration/state-installation.js';
 import { resetState } from '../../src/state/state-maintenance.js';
 import { finishSnapshot, verifiedSnapshot } from '../../src/state/state-snapshot.js';
 import { localHandovers } from '../../src/state/local-handovers.js';
@@ -16,7 +16,8 @@ function snapshot() {
 }
 
 it.each(['unknown-file', 'incomplete-manifest', 'foreign-identity'])('refuses %s without changing active state', condition => {
-  const s = snapshot(), before = readFileSync(join(s.store.directory, 'state.json'), 'utf8');
+  const s = snapshot();
+  const expectUnchanged = captureCoreFile(s.store);
   const manifest = readJsonMapping(readFileSync(s.manifest, 'utf8'));
   if (condition === 'unknown-file') writeFileSync(join(s.directory, 'unknown'), 'preserve', { mode: 0o600 });
   else {
@@ -25,7 +26,7 @@ it.each(['unknown-file', 'incomplete-manifest', 'foreign-identity'])('refuses %s
     writeFileSync(s.manifest, JSON.stringify(manifest));
   }
   expect(() => verifiedSnapshot(s.config, s.directory)).toThrow();
-  expect(readFileSync(join(s.store.directory, 'state.json'), 'utf8')).toBe(before);
+  expectUnchanged();
 });
 
 it('preserves completed manifests when a smaller desired budget prevents generating a replacement', () => {

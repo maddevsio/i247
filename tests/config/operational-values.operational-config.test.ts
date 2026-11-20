@@ -99,13 +99,17 @@ it('handles missing stores, no store and unsafe paths', () => {
   expect(store.readOperational(s.config, 'example', s.file)).toEqual({});
 });
 
+function expectInvalidOverride(config: ReturnType<typeof configuration>, values: Parameters<typeof policy.applyOperational>[2]) {
+  expect(() => policy.applyOperational(config, 'example', values)).toThrow();
+}
+
 it('validates the illustrative example and discovers configured throttle keys', async () => {
   const { readTrackedConfig } = await import('../../src/config/tracked-config.js');
   const config = readTrackedConfig('i247.bootstrap.yaml');
   const values = policy.operationalValues(config, 'example');
   expect(values['capacity.throttle.providers.codex.spendCredits']).toBe(false);
   expect(Object.keys(values)).toContain('capacity.throttle.github.core.thresholds');
-  expect(() => policy.applyOperational(config, 'example', { 'capacity.throttle.providers.codex.windows': [] })).toThrow();
+  expectInvalidOverride(config, { 'capacity.throttle.providers.codex.windows': [] });
 });
 
 it('sets and refuses through the GitHub CLI driver before any mutation, with JSON source output', async () => {
@@ -279,7 +283,7 @@ it('allows a host command override only when scheduling is configured', () => {
   const overridden = policy.applyOperational(config, 'example', { 'scheduling.command': ['/opt/custom/t3', '--profile', 'factory'] });
   expect(overridden.scheduling!.command).toEqual(['/opt/custom/t3', '--profile', 'factory']);
   expect(config.scheduling.command).toEqual(['t3']);
-  expect(() => policy.applyOperational(config, 'example', { 'scheduling.command': [] })).toThrow();
+  expectInvalidOverride(config, { 'scheduling.command': [] });
 });
 
 it('edits desired stalled thresholds for the supervisor', async () => {

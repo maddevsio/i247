@@ -1,9 +1,10 @@
+import { configWithGithubVariables, readConfigDocument } from '../fixtures/configuration/config-document.js';
 import { z } from 'zod';
 import '../fixtures/onboarding/startup-mocks.js';
 import { expect, it, vi } from 'vitest';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { parse, stringify } from 'yaml';
+import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import * as configFile from '../../src/config/config-file.js';
@@ -11,13 +12,12 @@ import { probe } from '../../src/onboarding/process.js';
 import { startupProbe, startupFixture } from '../fixtures/onboarding/startup.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
-const yamlMapping = z.record(z.string(), z.unknown());
 const startupReport = z.object({ checked: z.array(z.string()).or(z.string()), next: z.string(), step: z.string().optional() });
 
 it('distinguishes effective overlay failure from valid tracked config through both CLI commands', async () => {
   const fixture = startupFixture(), external = temporaryDirectory('overlay-');
   const overlay = join(external.path, 'broken.yaml');
-  const config = yamlMapping.parse(parse(readFileSync(fixture.path, 'utf8')));
+  const config = readConfigDocument(fixture.path);
   config.operational = { driver: 'file', path: relative(fixture.root, overlay) };
   writeFileSync(fixture.path, stringify(config)); writeFileSync(overlay, '[]');
   vi.mocked(probe).mockImplementation(startupProbe('main'));
@@ -46,8 +46,7 @@ it('distinguishes effective overlay failure from valid tracked config through bo
 
 it('directs an unavailable non-file store to its configuration and permissions', async () => {
   const fixture = startupFixture();
-  const config = yamlMapping.parse(parse(readFileSync(fixture.path, 'utf8')));
-  config.operational = { driver: 'github-variables' };
+  const config = configWithGithubVariables(fixture.path);
   writeFileSync(fixture.path, stringify(config));
   const load = vi.spyOn(configFile, 'loadConfig').mockImplementation(() => { throw new Error('store unavailable'); });
   try {
@@ -63,7 +62,7 @@ it('directs an unavailable non-file store to its configuration and permissions',
 
 it('keeps copied bootstrap configurations independent of a sibling overlay', () => {
   const parent = temporaryDirectory('bootstrap-siblings-');
-  const template = yamlMapping.parse(parse(readFileSync('i247.bootstrap.yaml', 'utf8')));
+  const template = readConfigDocument('i247.bootstrap.yaml');
   const roots = ['alpha', 'beta'].map(id => ({ id, root: join(parent.path, id) }));
   try {
     mkdirSync(join(parent.path, '.state'));

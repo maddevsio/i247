@@ -93,7 +93,9 @@ it.each(['head', 'base', 'merge', 'pr', 'run', 'attempt', 'phases', 'missing sta
 });
 
 it('refuses planning after candidate identity verification fails', () => {
-  vi.mocked(spawnSync).mockReturnValueOnce({ status: 0, stdout: 'wrong-sha' } as ReturnType<typeof spawnSync>);
+  vi.mocked(spawnSync).mockReturnValueOnce({
+    pid: 1, output: [], signal: null, status: 0, stdout: 'wrong-sha', stderr: '',
+  });
   expect(runCiPhase('identity', env)).toBe(false);
   expect(() => runCiPlan(env)).toThrow('CI plan requires verified candidate identity');
 });

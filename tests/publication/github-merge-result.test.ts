@@ -57,10 +57,17 @@ it('retains active pairs, deletes obsolete/closed artifacts with exact leases an
   expect(() => cleanupGithubMerges(repository)).toThrow('Invalid factory');
 });
 
-it('refuses uncertain artifact deletion readback rather than claiming cleanup', () => {
-  artifacts = [{ ref, object: { sha: merge } }]; state = 'closed';
-  vi.mocked(processBoundary.githubExec).mockReturnValue('');
-  expect(() => cleanupGithubMerges(repository)).toThrow('deletion readback uncertain');
+it.each([
+  { pushError: undefined, expected: 'deletion readback uncertain' },
+  { pushError: 'git push unavailable', expected: 'git push unavailable' },
+])('reports $expected when the deleted artifact still exists', ({ pushError, expected }) => {
+  artifacts = [{ ref, object: { sha: merge } }];
+  state = 'closed';
+  vi.mocked(processBoundary.githubExec).mockImplementation(() => {
+    if (pushError) throw new Error(pushError);
+    return '';
+  });
+  expect(() => cleanupGithubMerges(repository)).toThrow(expected);
 });
 
 it('removes an old pair even with a different retained pair and tolerates unrelated refs in readback', () => {
@@ -69,10 +76,4 @@ it('removes an old pair even with a different retained pair and tolerates unrela
   vi.mocked(processBoundary.githubExec).mockImplementation(() => { artifacts = [other]; return ''; });
   cleanupGithubMerges(repository, { ...pair, head });
   expect(artifacts).toEqual([other]);
-});
-
-it('propagates deletion failures when the observed object still exists', () => {
-  artifacts = [{ ref, object: { sha: merge } }]; state = 'closed';
-  vi.mocked(processBoundary.githubExec).mockImplementation(() => { throw new Error('git push unavailable'); });
-  expect(() => cleanupGithubMerges(repository)).toThrow('git push unavailable');
 });

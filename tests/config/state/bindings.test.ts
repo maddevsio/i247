@@ -1,8 +1,8 @@
 import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { expect, it } from 'vitest';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { initializedInstallation, stateInstallation } from '../../fixtures/configuration/state-installation.js';
+import { captureCoreFile, initializedInstallation, stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { registerBinding, requireSessionPlacement, resolveBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
 import type { BindingPlacement } from '../../../src/config/state/state-schema.js';
 
@@ -17,6 +17,9 @@ function graph() {
 }
 
 const receipt: BindingPlacement = { kind: 'delegate', role: 'implementer', task: '749', parentRole: 'coordinator', parentThreadId: 'parent-thread' };
+
+const actor = { role: receipt.role, sessionId: 'worker' };
+const key = sessionBindingKey(actor.role, actor.sessionId, receipt.task);
 
 it('keeps standalone pin precedence, mismatch and unknown liveness in the existing read shape', () => {
   const s = graph();
@@ -49,7 +52,7 @@ it.each([
 });
 
 it('requires task instance keys and refuses missing, stale and conflicting parent-pin observations', () => {
-  const s = graph(), actor = { role: 'implementer', sessionId: 'worker' }, key = sessionBindingKey('implementer', 'worker', '749');
+  const s = graph();
   expect(() => registerBinding(s.config, 'implementer', 'worker', 'Host receipt')).toThrow('task-scoped');
   expect(() => registerBinding(s.config, 'wrong-key', 'worker', 'Host receipt', receipt)).toThrow('Placement binding key must be');
   expect(() => requireSessionPlacement(s.config, actor)).toThrow('actual task');
@@ -64,7 +67,7 @@ it('requires task instance keys and refuses missing, stale and conflicting paren
 });
 
 it('rejects graph changes and session/task metadata mismatches while preserving active work', () => {
-  const s = graph(), actor = { role: 'implementer', sessionId: 'worker' }, key = sessionBindingKey('implementer', 'worker', '749');
+  const s = graph();
   registerBinding(s.config, key, 'worker', 'Host receipt', receipt);
   s.store.update((state, save) => { state!.bindings[key].placement = { ...receipt, task: 'another-task' }; save(state!); });
   expect(() => requireSessionPlacement(s.config, actor, '749')).toThrow('another role or task');
@@ -86,8 +89,9 @@ it('retains unresolved/unavailable legacy reads, validates writer inputs and nev
   s.store.initialize();
   const path = join(s.store.directory, 'state.json');
   writeFileSync(path, '{corrupt');
+  const expectUnchanged = captureCoreFile(s.store);
   expect(resolveBinding(s.config, 'missing').stateStatus).toContain('unavailable');
-  expect(readFileSync(path, 'utf8')).toBe('{corrupt');
+  expectUnchanged();
 });
 
 it('keeps arbitrary observed channel keys separate from inherited topology properties', () => {

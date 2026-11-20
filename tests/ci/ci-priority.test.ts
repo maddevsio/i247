@@ -1,3 +1,4 @@
+import { overrideExecResponse } from '../fixtures/ci/exec-response.js';
 import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
 import * as configFile from '../../src/config/config-file.js';
@@ -150,9 +151,8 @@ it('gives saturated delivery candidates precedence independently of task priorit
 });
 
 it('identifies main-dispatched ordinary PR tuples and protects delivery and main pushes', () => {
-  const original = vi.mocked(execFileSync).getMockImplementation()!;
-  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
-    if (!String(args![1]).includes('/runs?')) return original(command, args, options);
+  overrideExecResponse((_command, args) => {
+    if (!String(args?.[1]).includes('/runs?')) return undefined;
     const title = `PR #18 · merge ccccccc · head ${candidateSha.slice(0, 7)} · base bbbbbbb · Checks · ordinary`;
     return JSON.stringify({ total_count: 4, workflow_runs: [
       { id: 1, event: 'workflow_dispatch', head_branch: 'main', head_sha: 'base', display_title: title, status: 'queued' },

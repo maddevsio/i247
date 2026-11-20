@@ -1,3 +1,4 @@
+import { configWithSensorThresholds } from '../fixtures/sensors/thresholds.js';
 import { fixtureCpus } from './cpu-fixture.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -45,8 +46,7 @@ it('avoids a second reading through legacy board and briefing alerts for action 
 });
 
 it('uses one structured CPU observation for thresholds and both audiences', async () => {
-  const config = configuration();
-  config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'cpuPercent', above: 50 }, { path: 'load5', above: 15 }] }) };
+  const config = configWithSensorThresholds('host-load', { cpuPercent: 50, load5: 15 });
   vi.spyOn(os, 'loadavg').mockReturnValue([99, 10, 99]);
   vi.spyOn(os, 'cpus').mockReturnValue(fixtureCpus(4));
   vi.spyOn(os, 'platform').mockReturnValue('darwin');

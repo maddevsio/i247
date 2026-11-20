@@ -8,7 +8,7 @@ import { expect, it, vi, onTestFinished } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { changeLocalFinding, localInventory } from '../../src/findings/local-service.js';
 import { localRecords } from '../../src/findings/local-store.js';
-import { resetReceipt, stoppedInstallation, initializedInstallation } from '../fixtures/configuration/state-installation.js';
+import { resetReceipt, stoppedInstallation, initializedInstallation, expectOwnerStop } from '../fixtures/configuration/state-installation.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 function scenario() {
@@ -44,7 +44,7 @@ it('preserves entity contents in explicit reset snapshots and restores them thro
   expect(s.run('restore', '--value', snapshot)).toHaveProperty('files', expect.arrayContaining([`findings/${s.finding.id}.json`]));
   expect(s.run('restore', '--value', snapshot, '--apply')).toHaveProperty('restored', 'core');
   expect(localRecords(s.config)).toMatchObject({ findings: [s.finding], observations: [s.observation] });
-  expect(s.store.read()?.stop).toEqual({ active: true, source: 'OWNER STOP' });
+  expectOwnerStop(s.store);
 });
 
 it('relocates the registered entity areas with the existing stopped-installation contract', () => {

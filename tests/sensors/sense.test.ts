@@ -1,3 +1,4 @@
+import { configWithSensorThresholds } from '../fixtures/sensors/thresholds.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it, vi } from 'vitest';
 import { sense, renderSense } from '../../src/sensors/sense.js';
@@ -159,8 +160,7 @@ it('routes the same read-only schedule health through sense and the natural dige
 
 
 it('renders the direct automatic host signal only when its configured load threshold is crossed', async () => {
-  const config = configuration();
-  config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 15 }] }) };
+  const config = configWithSensorThresholds('host-load', { load5: 15 });
   const read = vi.spyOn(builtinSensors['host-load'], 'read').mockReturnValue({ load5: 16, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
   try {
     const crossed = await sense(config, 'example', 'host-load');

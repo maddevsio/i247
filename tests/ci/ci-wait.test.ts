@@ -32,6 +32,11 @@ function github(status: string, conclusion: string | null) {
     return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof childProcess.spawnSync>;
   });
 }
+function startQueuedRun() {
+  vi.useFakeTimers().setSystemTime(new Date(run.created_at));
+  github('queued', null);
+}
+
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.resetAllMocks(); process.exitCode = undefined; });
 
 it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and running to %s with pinned exact run', async conclusion => {
@@ -53,9 +58,7 @@ it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and
 });
 
 it('bounds queued waits to 30 minutes with capped backoff and timeout evidence', async () => {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date(run.created_at));
-  github('queued', null);
+  startQueuedRun();
   const delays = vi.spyOn(globalThis, 'setTimeout');
   const write = vi.fn<(text: string) => void>();
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
@@ -100,9 +103,7 @@ it('refuses waiting for unrelated commands and advertises the worker chain and c
 });
 
 it.each([false, true])('reports queued progress and failure with quiet=%s when WAIT hits the rate limit', async quiet => {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date(run.created_at));
-  github('queued', null);
+  startQueuedRun();
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const waiting = runCli(['--config', fixtureFile.path, 'ci-status', '--sha', candidateSha, '--wait', ...(quiet ? ['--quiet'] : [])], vi.fn());
   vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 1, stderr: 'gh: API rate limit exceeded (HTTP 403)' } as ReturnType<typeof childProcess.spawnSync>);
@@ -153,8 +154,7 @@ it('uses resolved project CI wait policy and controlled clock for initial delay,
 });
 
 it.each([false, true])('resolves factory policy or legacy defaults without a project selector (configured=%s)', async configured => {
-  vi.useFakeTimers(); vi.setSystemTime(new Date(run.created_at));
-  github('queued', null);
+  startQueuedRun();
   const factory = configuration();
   const config = { ciSource: factory.githubReadiness!.ciSource,
     ...(configured ? { policy: { ...factory.policy, ciWaitInitialMs: 1 } } : {}) };

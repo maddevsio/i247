@@ -94,11 +94,15 @@ it('keeps product guidance within ten lines besides policies and makes human han
   expect(renderBriefing(startupContext(config, 'coordinator', 'example'))).toContain('acceptance (acceptor)');
 });
 
+function expectFindingCommand(briefing: ReturnType<typeof readStartupBriefing>) {
+  expect(briefing.commands).toContainEqual(expect.objectContaining({ command: 'i247 finding' }));
+}
+
 it('advertises finding to a configured supervisor with publication authority', () => {
   const config = configuration();
   config.roles.supervisor = { profile: config.roles.coordinator.profile, permissions: ['github.update', 'finding.write', 'supervision.read'] };
   const source = startupContext(config, 'supervisor', 'example');
-  expect(readStartupBriefing(source).commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
+  expectFindingCommand(readStartupBriefing(source));
 });
 
 it('keeps command grants and supervisor sections with renamed roles and explicit permissions', () => {
@@ -122,10 +126,10 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
   const unprivileged = readStartupBriefing(startupContext(renamed, 'supervisor', 'example'));
   expect(unprivileged.supervision).toBeNull();
   expect(unprivileged.taskCreation).toBeNull();
-  expect(unprivileged.commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
+  expectFindingCommand(unprivileged);
   renamed.roles.supervisor.permissions = ['finding.write'];
   const noWrite = readStartupBriefing(startupContext(renamed, 'supervisor', 'example'));
-  expect(noWrite.commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
+  expectFindingCommand(noWrite);
 });
 
 it('uses launcher defaults safely and carries waiting and exact decision guidance', () => {

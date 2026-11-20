@@ -311,10 +311,10 @@ it('renders existing batch inputs with failed and unknown stages and measured or
   const batch = '#682 #678 #684 | <untrusted>';
   runCiPhase('summary', { ...env, CANDIDATE_BATCH: batch });
   const markdown = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
-  expect(markdown).toContain('❌ failure: Batch PR #682 #678 #684 &#124; &lt;untrusted&gt; · aaaaaaa');
-  expect(markdown).toContain('| lint | ❌ failed | 1.2 s (1200 ms) |');
-  expect(markdown).toContain('| tests | ❔ unknown | — |');
-  expect(markdown).toContain('Durations are measured stage execution times; — means unavailable.');
-  expect(report().stages.find(stage => stage.name === 'tests')?.status).toBe('unknown');
-  expect(report().pr).toBe('');
+  for (const summaryText of [
+    '❌ failure: Batch PR #682 #678 #684 &#124; &lt;untrusted&gt; · aaaaaaa',
+    '| lint | ❌ failed | 1.2 s (1200 ms) |', '| tests | ❔ unknown | — |',
+    'Durations are measured stage execution times; — means unavailable.',
+  ]) expect(markdown).toContain(summaryText);
+  expect(report()).toMatchObject({ pr: '', stages: expect.arrayContaining([expect.objectContaining({ name: 'tests', status: 'unknown' })]) as unknown });
 });

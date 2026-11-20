@@ -125,8 +125,7 @@ test.it('bounds a stalled reset request at the configured timeout', async () => 
 });
 
 test.it('replays the saved pair when another grant becomes next', async () => {
-  response = {}; await consume();
-  const original: unknown = JSON.parse(sent[0]);
+  const original = await saveUncertainPair();
   const block = usage.cedar_ember as { grants: { id: string }[]; next_grant_id: string };
   block.grants[0].id = 'other'; block.next_grant_id = 'other';
   boundary.nativeState.httpReply.body = JSON.stringify(usage); response = { result: 'already_used' };
@@ -134,8 +133,7 @@ test.it('replays the saved pair when another grant becomes next', async () => {
 });
 
 test.it.each(['exhausted', 'removed', 'removed-eligible'])('replays an uncertain saved grant after it is %s', async kind => {
-  response = {}; await consume();
-  const original: unknown = JSON.parse(sent[0]);
+  const original = await saveUncertainPair();
   const block = usage.cedar_ember as { eligible: boolean; grants: { resets_left: number }[]; next_grant_id: string | null };
   block.eligible = kind === 'removed-eligible'; block.next_grant_id = null;
   usage.five_hour = { utilization: 0, resets_at: new Date(boundary.now + 10800000).toISOString() };
@@ -170,13 +168,19 @@ test.it('does not persist an unselectable fresh grant as an uncertain attempt', 
 });
 
 test.it('never replaces an uncertain saved pair after the organisation changes', async () => {
-  response = {}; await consume(); const original: unknown = JSON.parse(sent[0]);
+  const original = await saveUncertainPair();
   const accountPath = paths.join(boundary.nativeState.directory, '.claude.json');
   files.writeFileSync(accountPath, JSON.stringify({ oauthAccount: { organizationUuid: '00000000-0000-4000-8000-000000000002' } }));
   test.expect(await consume(true)).toMatchObject({ fallback: 'narrow' }); test.expect(sent).toHaveLength(1);
   files.writeFileSync(accountPath, JSON.stringify({ oauthAccount: { organizationUuid: organisation } })); response = { result: 'already_used' };
   await replaySavedPair(original);
 });
+
+async function saveUncertainPair(): Promise<unknown> {
+  response = {};
+  await consume();
+  return JSON.parse(sent[0]) as unknown;
+}
 
 async function replaySavedPair(original: unknown) {
   const result = await consume(true);

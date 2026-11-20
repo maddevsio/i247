@@ -1,6 +1,6 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
-import { add, edit, queueState, run, runWithTimers, staleCi, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, expectDropReason, queueState, run, runWithTimers, staleCi, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -149,7 +149,7 @@ it('keeps a persistent unavailable observation unresolved without a red or green
     expect(result).toMatchObject({ delivered: 0, skipped: 1 });
     expect(queueState.dispatches).toEqual([]);
     expect(loggedSteps()).toEqual(['start', 'retry', 'retry', 'dropped']);
-    expect(deliverySteps(queueState.config).find(step => step.step === 'dropped')!.reason).toContain('Observe again with');
+    expectDropReason('Observe again with');
   });
 });
 

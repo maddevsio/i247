@@ -235,9 +235,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   updateRuntime('harness-rollback', root, config, '', run, log);
 
-  expect(runtimePointer(root, 'current')).toBe(first);
-
-  expect(runtimePointer(root, 'previous')).toBe(second);
+  expectReleasePointers(root, first, second);
 
   rmSync(join(root, 'current'));
 
@@ -294,9 +292,7 @@ function checkRuntimeActivation(context: RuntimeScenario) {
 
   expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow('activation unavailable');
 
-  expect(runtimePointer(root, 'current')).toBe(before);
-
-  expect(runtimePointer(root, 'previous')).toBe(oldPrevious);
+  expectReleasePointers(root, before, oldPrevious);
 
   renameSpy.mockRestore();
 
@@ -321,8 +317,7 @@ function checkRuntimeActivation(context: RuntimeScenario) {
     if (failure === 'lock') rmSync(join(root, '.update-lock'), { recursive: true });
     // A fresh invocation recovers persisted state, then rollback uses the right release.
     updateRuntime('harness-rollback', root, config, '', run, log);
-    expect(runtimePointer(root, 'current')).toBe(prior);
-    expect(runtimePointer(root, 'previous')).toBe(committed);
+    expectReleasePointers(root, prior, committed);
     expect(existsSync(committed)).toBe(true);
   }
 }
@@ -351,6 +346,11 @@ function checkRuntimePointers(context: RuntimeScenario, first: string) {
   mkdirSync(join(root, '.update-lock'));
 
   expect(() => updateRuntime('harness-update', root, config, 'HEAD', run, log)).toThrow();
+}
+
+function expectReleasePointers(root: string, current: string, previous: string) {
+  expect(runtimePointer(root, 'current')).toBe(current);
+  expect(runtimePointer(root, 'previous')).toBe(previous);
 }
 
 function runtimePointer(root: string, name: string) {

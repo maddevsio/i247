@@ -31,39 +31,38 @@ function measured(remaining: number) {
     } finally { vi.useRealTimers(); }
   }
   const render = (display = english) => quotaAdvice(data, project.id, display).join('\n');
-  return { data, quota, window, apply, render };
+  function expectTranslations(expectedEnglish: string, expectedRussian: string) {
+    expect(render()).toContain(expectedEnglish);
+    expect(render(russian)).toContain(expectedRussian);
+  }
+  return { data, quota, window, apply, render, expectTranslations };
 }
 
 it('renders the selected remedy without converting notify, visibility or credit policy into stop', () => {
-  const { quota, apply, render } = measured(5);
+  const { quota, apply, render, expectTranslations } = measured(5);
   const codex = settings({ strategy: 'notify' });
   apply({ providers: { codex } });
   expect(render()).toBe('Codex · five-hour quota 5%. Configured action: notify.');
   expect(render(russian)).toContain('Настроенное действие: уведомление.');
   apply({ providers: { codex: { ...codex, spendCredits: true } } });
-  expect(render()).toContain('Threshold crossed in observation mode.');
-  expect(render(russian)).toContain('Порог превышен в режиме наблюдения.');
+  expectTranslations('Threshold crossed in observation mode.', 'Порог превышен в режиме наблюдения.');
   quota.pools[0].credits = { has_credits: true, unlimited: false, balance: 10 };
   apply({ providers: { codex: { ...codex, onThreshold: ['credits', 'notify'] } } });
-  expect(render()).toContain('Policy permits continuation on credits.');
-  expect(render(russian)).toContain('Политика разрешает продолжение за кредиты.');
+  expectTranslations('Policy permits continuation on credits.', 'Политика разрешает продолжение за кредиты.');
 });
 
 it('renders a configured implementer cap, available reset remedy and a stop with unknown time', () => {
-  const { quota, window, apply, render } = measured(5);
+  const { quota, window, apply, expectTranslations } = measured(5);
   const codex = settings({ strategy: 'narrow', maxImplementers: 2 });
   codex.windows[0].thresholds.push({ id: 'extra', belowPercent: 10, recoverPercent: 15, strategy: 'narrow', maxImplementers: 3 });
   apply({ providers: { codex } });
-  expect(render()).toContain('observe the Codex cap of 2 implementers until 20.11 15:45 GMT');
-  expect(render(russian)).toContain('соблюдай лимит для Codex — 2 исполнителей');
+  expectTranslations('observe the Codex cap of 2 implementers until 20.11 15:45 GMT', 'соблюдай лимит для Codex — 2 исполнителей');
   quota.resets = { available_count: 3, expires_at: [] };
   apply({ providers: { codex: { ...settings({ strategy: 'notify' }), onThreshold: ['reset', 'notify'] } } });
-  expect(render()).toContain('reset the Codex quota via capacity-reset');
-  expect(render(russian)).toContain('сброс квоты Codex через capacity-reset');
+  expectTranslations('reset the Codex quota via capacity-reset', 'сброс квоты Codex через capacity-reset');
   window.resets_at = null;
   apply({ providers: { codex: settings({ strategy: 'stop' }) } });
-  expect(render()).toContain('pause new Codex assignments (reset time unknown).');
-  expect(render(russian)).toContain('приостанови новые назначения на Codex (время сброса неизвестно).');
+  expectTranslations('pause new Codex assignments (reset time unknown).', 'приостанови новые назначения на Codex (время сброса неизвестно).');
 });
 
 it('uses configured matching windows and identifies absent measurements by bucket', () => {

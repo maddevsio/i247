@@ -1,3 +1,4 @@
+import { overrideExecResponse } from '../fixtures/ci/exec-response.js';
 import { z } from 'zod';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -96,8 +97,7 @@ it('refuses a published plan whose identity changed before readback', () => {
 });
 
 it('rejects malformed tree output without publishing a plan or pushing', () => {
-  const transport = vi.mocked(execFileSync).getMockImplementation()!;
-  vi.mocked(execFileSync).mockImplementation((command, args, options) => args?.[0] === 'merge-tree' ? 'invalid-tree' : transport(command, args, options));
+  overrideExecResponse((_command, args) => args?.[0] === 'merge-tree' ? 'invalid-tree' : undefined);
   expect(run).toThrow();
   expect(fs.existsSync(temp.path + '/.state/delivery-queue')).toBe(false);
   expect(gitCalls('push')).toHaveLength(0);

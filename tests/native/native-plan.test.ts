@@ -115,7 +115,7 @@ it('refuses unavailable or foreign relation peers before any mutation', () => {
   expect(() => applyNativeOperation('org/repo', 1, operation)).toThrow('outside the configured repository');
   peer = null;
   expect(() => applyNativeOperation('org/repo', 1, operation)).toThrow('unavailable');
-  expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
+  process.expectReadOnly();
 });
 
 it('rejects an implicit multi-edge replacement before observing or mutating GitHub', () => {

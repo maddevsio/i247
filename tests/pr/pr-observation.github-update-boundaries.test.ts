@@ -16,6 +16,10 @@ return entries.map((record, i) => ({ id: i + 1, user: { login: 'blitz-1306' }, c
   body: `<!-- project-24-7:${record.kind}:v1 -->\n\`\`\`json\n${JSON.stringify(record)}\n\`\`\`` }));
 }
 
+function expectNoIssuePatch() {
+  expect(ownerGithubUpdateFixture.updateState.f.calls.filter(call => call.patch)).toEqual([]);
+}
+
 it('migrates only the actual legacy assignment/binding, preserves snapshot provenance, and rejects ambiguous or foreign history', () => {
 const input = { projectId: 'example', issue: 8, expectedVersion: 0, requestId: 'legacy-to-body', action: 'reconcile' };
 ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = ownerGithubUpdateFixture.canonicalText+'\nNew requirement.\n';
@@ -68,7 +72,7 @@ ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => {
   if (reads === 3) issue.body = original;
 });
 expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.base('empty-observation', 'reconcile'))).toThrow('lacks canonical');
-expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.patch)).toBe(false);
+expectNoIssuePatch();
 });
 
 it('retires results whose head, cycle or requirements change', () => {
@@ -179,7 +183,7 @@ state.assignmentHistory = Array.from({ length: 30 }, () => ({ assignment: { ...s
 ownerGithubUpdateFixture.updateState.f.setState(state);
 expect(() => ownerGithubUpdateFixture.update({ ...ownerGithubUpdateFixture.base('release-saturated', 'release'), assignmentId: state.assignment!.id, workCycle: 1,
   disposition: 'stopped', reason: 'Release owner', reference: ownerGithubUpdateFixture.taskUrl() }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Metadata assignmentHistory limit 30');
-expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.patch)).toBe(false);
+expectNoIssuePatch();
 });
 
 it('observes native PR heads before pruning decisions and refuses thirty current-head decisions', () => {
@@ -189,7 +193,7 @@ state.decisions = Array.from({ length: 30 }, (_, i) => ({ ...state.decisions[0],
 ownerGithubUpdateFixture.updateState.f.setState(state); ownerGithubUpdateFixture.updateState.f.calls.length = 0;
 expect(() => ownerGithubUpdateFixture.decide(ownerGithubUpdateFixture.decision('overflow'))).toThrow('Metadata decisions limit 30');
 expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.endpoint.endsWith('/pulls/17'))).toBe(true);
-expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.patch)).toBe(false);
+expectNoIssuePatch();
 });
 
 const priorPublication = z.record(z.string(), z.unknown());

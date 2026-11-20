@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.ts';
-import { jsonFileFixture } from '../fixtures/input/json-file.js';
+import { testJsonFile } from '../fixtures/input/json-file.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -24,11 +24,15 @@ it('renders compact text and Markdown without configuration, store reads, or raw
   const md = run('--format', 'md');
   expect(run('--format', 'markdown')).toBe(md);
   expect(run('--format', 'brief')).toBe(text);
-  expect(text).toContain('Key\tType\tDefault\tOperational\tDescription');
-  expect(text).toContain('ci.runners\tinteger\t1\tyes\tAvailable CI runner count.');
-  expect(md).toContain('| Key | Type | Default | Operational | Description |');
-  expect(md).toContain('string \\| object');
-  expect(md).toContain('[Example: i247.bootstrap.yaml](https://github.com/maddevsio/i247/blob/main/i247.bootstrap.yaml)');
+  for (const fragment of [
+    'Key\tType\tDefault\tOperational\tDescription',
+    'ci.runners\tinteger\t1\tyes\tAvailable CI runner count.',
+  ]) expect(text).toContain(fragment);
+  for (const fragment of [
+    '| Key | Type | Default | Operational | Description |',
+    'string \\| object',
+    '[Example: i247.bootstrap.yaml](https://github.com/maddevsio/i247/blob/main/i247.bootstrap.yaml)',
+  ]) expect(md).toContain(fragment);
   for (const output of [text, md]) expect(output).not.toMatch(/\$schema|additionalProperties|"properties"/);
   expect(load).not.toHaveBeenCalled();
   expect(read).not.toHaveBeenCalled();
@@ -40,11 +44,9 @@ it.each([['--format', 'json'], ['--key', 'ci.runners'], ['--value', '3'], ['--ro
 });
 
 it('rejects removed HTML reference output through flags and JSON requests', () => {
-  const request = jsonFileFixture({ command: 'reference', format: 'html' });
+  const request = testJsonFile({ command: 'reference', format: 'html' });
   const write = vi.fn<(text: string) => void>();
-  try {
-    expect(() => run('--format', 'html')).toThrow('Output format must be');
-    expect(() => runCli(['config', '--input', request.path], write)).toThrow('schema-valid');
-    expect(write).not.toHaveBeenCalled();
-  } finally { request.remove(); }
+  expect(() => run('--format', 'html')).toThrow('Output format must be');
+  expect(() => runCli(['config', '--input', request.path], write)).toThrow('schema-valid');
+  expect(write).not.toHaveBeenCalled();
 });

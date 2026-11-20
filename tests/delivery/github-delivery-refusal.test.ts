@@ -1,5 +1,5 @@
 import { readDeliverySnapshotResponse } from '../fixtures/input/delivery-snapshot-response.js';
-import { data, fixtureFile, prepareDeliveryCandidate, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { data, expectCoordinatorDelivery, fixtureFile, prepareDeliveryCandidate, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as child from 'node:child_process';
@@ -54,14 +54,13 @@ it('retains published decisions and CI after merge refusal and retries without m
   await withGithubCommand(() => {
     expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow(/PATCH repos\/maddevsio\/i247\/pulls\/17 \(completed\).*pr merge 17 \(attempted \(outcome unknown\)\)/);
   });
-  expect(verbState.f.state().progress).toEqual(before.progress);
-  expect(verbState.f.state().decisions).toEqual(before.decisions);
-  expect(verbState.f.state().delivery).toBeUndefined();
+  const { progress, decisions, delivery } = verbState.f.state();
+  expect({ progress, decisions, delivery }).toEqual({ progress: before.progress, decisions: before.decisions, delivery: undefined });
   const output = vi.fn<(text: string) => void>();
   await runCli(['task-status', '--config', fixtureFile.path, '--issue', '8', '--format', 'json'], output);
   expect(JSON.parse(output.mock.calls[0][0]) as unknown).toHaveProperty(['ci', 'status'], 'success');
   restore();
-  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  expectCoordinatorDelivery();
 });
 
 it('preserves a shared transient merge refusal and scope observations use bounded pagination', () => {

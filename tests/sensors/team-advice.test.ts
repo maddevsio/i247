@@ -198,10 +198,15 @@ it('requires every positive observation before offering one named action or conc
   expect(evaluateTeamAdvice(input).advice).toEqual([]);
 });
 
-it('composes configured role-routed advice onto an acquired report without another request', async () => {
+async function configuredBoardReport() {
   const input = setup();
   configure(input);
-  const original = await sense(input.config, input.config.id, 'board');
+  const report = await sense(input.config, input.config.id, 'board');
+  return { input, report };
+}
+
+it('composes configured role-routed advice onto an acquired report without another request', async () => {
+  const { input, report: original } = await configuredBoardReport();
   const calls = [...boardState.calls];
   const composed = augmentSenseReport(input.config, original, input, 'dispatcher');
   expect(composed.sensors).toBe(original.sensors);
@@ -268,9 +273,7 @@ it('adds observed team states and routed advice to board output while preserving
 });
 
 it('preserves subject routing and source time when reusing one cycle across audiences', async () => {
-  const input = setup();
-  configure(input);
-  const report = await sense(input.config, input.config.id, 'board');
+  const { input, report } = await configuredBoardReport();
   input.config.sensors!['thread-observation'] = sensorConfigSchema.parse({ audience: ['dispatcher', 'planner'],
     thresholds: [{ path: 'subjects.0.observation.queue.runtime.pendingRuntimeRequests', above: 0 }] });
   const subjects = ['dispatcher', 'planner'].map(recipientRole => {

@@ -1,3 +1,4 @@
+import { configWithSensorThresholds } from '../fixtures/sensors/thresholds.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -64,7 +65,6 @@ it('reports retained lifecycle timestamps and signals measured lead time', async
 });
 
 it('keeps coordinator turns unknown without a reliable activity source', async () => {
-  const config = configuration();
-  config.sensors = { 'coordinator-turn-rate': sensorConfigSchema.parse({ thresholds: [{ path: 'turnsPerHour', above: 0 }] }) };
+  const config = configWithSensorThresholds('coordinator-turn-rate', { turnsPerHour: 0 });
   expect((await sense(config, 'example', 'coordinator-turn-rate')).sensors[0]).toMatchObject({ actNow: false, data: { turnsPerHour: null, source: null } });
 });

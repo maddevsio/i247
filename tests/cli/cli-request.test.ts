@@ -1,10 +1,12 @@
+import { execFileSync } from 'node:child_process';
+import { commandOutputSchema } from '../../src/cli/command-output-schema.js';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import * as fs from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { requestValues, validatedRequest } from '../../src/cli/cli-request.js';
-import { jsonFileFixture } from '../fixtures/input/json-file.js';
+import { jsonFileFixture, testJsonFile } from '../fixtures/input/json-file.js';
 import { runCli } from '../../src/cli/cli.js';
 
 vi.mock('node:fs', { spy: true });
@@ -62,19 +64,15 @@ it('requires request flags to stay inside JSON while allowing global selectors',
 });
 
 it('produces identical read output through flags, JSON files and stdin without external reads', async () => {
-  const { execFileSync } = await import('node:child_process');
-  const { commandOutputSchema } = await import('../../src/cli/command-output-schema.js');
-  const request = jsonFileFixture({ format: 'json' });
-  try {
-    const path = request.path;
-    const outputs: string[] = [];
-    await runCli(['github-inventory', '--format', 'json'], text => outputs.push(text));
-    await runCli(['github-inventory', '--input', path], text => outputs.push(text));
-    outputs.push(execFileSync('bin/i247', ['github-inventory', '--input', '-'], { input: '{"format":"json"}', encoding: 'utf8' }));
-    expect(outputs[1]).toBe(outputs[0]);
-    expect(outputs[2]).toBe(outputs[0]);
-    expect(commandOutputSchema('github-inventory').safeParse(JSON.parse(outputs[0])).success).toBe(true);
-  } finally { request.remove(); }
+  const request = testJsonFile({ format: 'json' });
+  const path = request.path;
+  const outputs: string[] = [];
+  await runCli(['github-inventory', '--format', 'json'], text => outputs.push(text));
+  await runCli(['github-inventory', '--input', path], text => outputs.push(text));
+  outputs.push(execFileSync('bin/i247', ['github-inventory', '--input', '-'], { input: '{"format":"json"}', encoding: 'utf8' }));
+  expect(outputs[1]).toBe(outputs[0]);
+  expect(outputs[2]).toBe(outputs[0]);
+  expect(commandOutputSchema('github-inventory').safeParse(JSON.parse(outputs[0])).success).toBe(true);
 }, 30000);
 
 it('reads stdin through the controlled filesystem boundary and honors fallback configuration', async () => {

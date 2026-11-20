@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { setConfigSource } from '../../src/config/config-source.js';
 import { expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
-import { add, edit, queueState, run, runDeadlineSequence, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, expectDropReason, queueState, run, runDeadlineSequence, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { readBodyState } from '../../src/publication/github-body.js';
@@ -27,7 +27,7 @@ it('tests three ordered merges with one candidate CI and records run and positio
 });
 
 it('skips a composing conflict and delivers the remaining members with one run', async () => {
-  const transport = batchTransport(); add(1); add(2); add(3); transport.failing.add(2);
+  const transport = batchWithTwoTasks(); add(3); transport.failing.add(2);
   await withQueueRoot(async () => {
     expect(await run()).toMatchObject({ delivered: 2, skipped: 1 });
     expect(queueState.merged).toEqual([1, 3]); expect(transport.runs).toHaveLength(1);
@@ -35,7 +35,7 @@ it('skips a composing conflict and delivers the remaining members with one run',
 });
 
 it.each(['failure', 'unavailable'] as const)('dissolves red CI and retains unavailable CI for recovery: %s', async status => {
-  const transport = batchTransport(); add(1); add(2); add(3);
+  const transport = batchWithTwoTasks(); add(3);
   onGreenBatch(value => { value.status = status; });
   await withQueueRoot(async () => {
     expect((await runWithTimers(() => run())).delivered).toBe(status === 'failure' ? 3 : 0);
@@ -45,7 +45,7 @@ it.each(['failure', 'unavailable'] as const)('dissolves red CI and retains unava
 });
 
 it.each(['head', 'closed', 'decision', 'base'])('rechecks every member after CI when another member changes %s', async change => {
-  const transport = batchTransport(); add(1); add(2); add(3);
+  const transport = batchWithTwoTasks(); add(3);
   onGreenBatch(() => {
       if (change === 'head') queueState.pulls.get(3)!.head.sha = 'f'.repeat(40);
       if (change === 'closed') queueState.pulls.get(3)!.state = 'closed';
@@ -61,8 +61,15 @@ it.each(['head', 'closed', 'decision', 'base'])('rechecks every member after CI 
   });
 });
 
+function batchWithTwoTasks() {
+  const transport = batchTransport();
+  add(1);
+  add(2);
+  return transport;
+}
+
 it('keeps max 1 on the existing serial path and bounds batches to the configured size', async () => {
-  const transport = batchTransport(); add(1); add(2);
+  const transport = batchWithTwoTasks();
   queueState.config.delivery!.batch!.max = 1;
   await withQueueRoot(async () => {
     expect((await run()).delivered).toBe(2);
@@ -71,7 +78,7 @@ it('keeps max 1 on the existing serial path and bounds batches to the configured
 });
 
 it('skips an entirely conflicting batch without requesting CI', async () => {
-  const transport = batchTransport(); add(1); add(2);
+  const transport = batchWithTwoTasks();
   transport.failing.add(1); transport.failing.add(2);
   await withQueueRoot(async () => {
     expect(await run()).toMatchObject({ delivered: 0, skipped: 2 });
@@ -95,7 +102,7 @@ it('uses serial delivery for the singleton tail after a full batch', async () =>
 });
 
 it('propagates rate limits and reports uncertain preparation failures', async () => {
-  const transport = batchTransport(); add(1); add(2);
+  const transport = batchWithTwoTasks();
   const { GithubRateLimit } = await import('../../src/github/github-process.js');
   transport.hooks.onCommit = () => { throw new GithubRateLimit('quota'); };
   await withQueueRoot(async () => {
@@ -108,7 +115,7 @@ it('propagates rate limits and reports uncertain preparation failures', async ()
 });
 
 it.each([1, 2])('handles a base move after member %s without deleting an unpublished ref', async afterMember => {
-  const transport = batchTransport(); add(1); add(2);
+  const transport = batchWithTwoTasks();
   let prepared = 0;
   transport.hooks.onCommit = () => { if (++prepared === afterMember) queueState.liveBase = 'a'.repeat(40); };
   await withQueueRoot(async () => {
@@ -121,7 +128,7 @@ it.each([1, 2])('handles a base move after member %s without deleting an unpubli
 });
 
 it.each(['late', 'race', 'bounded', 'none', 'full', 'conflict', 'invalid'] as const)('fixes queued batch membership at runner start: %s', async mode => {
-  const transport = batchTransport(); add(1); add(2);
+  const transport = batchWithTwoTasks();
   add(3);
   if (mode !== 'full') edit(2, state => { state.decisions[0].verdict = 'failed'; });
   let waiting: string | undefined;
@@ -170,7 +177,7 @@ it('logs batch members, dispatch, green and per-member merges', async () => {
 });
 
 it('keeps a jobless batch unresolved without replaying the original dispatch', async () => {
-  const transport = batchTransport(); add(1); add(2);
+  const transport = batchWithTwoTasks();
   queueState.config.delivery.queue.ciWaitTimeoutMs = 50;
   queueState.config.delivery.queue.ciPollIntervalMs = 1;
   const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
@@ -190,12 +197,12 @@ it('keeps a jobless batch unresolved without replaying the original dispatch', a
     expect(steps).toEqual(expect.arrayContaining(['batch-composed', 'candidate-dispatched', 'dropped']));
     expect(steps).not.toContain('candidate-red');
     expect(steps).not.toContain('retry');
-    expect(deliverySteps(queueState.config).find(step => step.step === 'dropped')!.reason).toContain('original dispatch receipt');
+    expectDropReason('original dispatch receipt');
   });
 });
 
 it('re-reads an unavailable batch observation without inventing a run identity', async () => {
-  const transport = batchTransport(); add(1); add(2);
+  const transport = batchWithTwoTasks();
   const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
   vi.mocked(ci.ciSnapshot).mockImplementation((config, request) => {
     const value = observe(config, request);
@@ -230,7 +237,7 @@ it.each([
 
 
 it.each([false, true])('delivers both issue scopes of one PR without duplicate batch members: peer=%s', async peer => {
-  const transport = batchTransport(); add(1); add(2); if (peer) add(3);
+  const transport = batchWithTwoTasks(); if (peer) add(3);
   edit(2, state => {
     for (const decision of state.decisions) decision.pr = 1;
     for (const request of state.requests) request.publication!.pr = 1;

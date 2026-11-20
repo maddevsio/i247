@@ -25,9 +25,16 @@ function repository() {
   return { temp, primary, worker };
 }
 
+function workerConfiguration(root: string) {
+  const config = configuration();
+  config.root = root;
+  config.state.directory = '.i247';
+  return config;
+}
+
 it('shares one default primary installation across worktrees and isolates independent clones', () => {
   const { temp, primary, worker } = repository();
-  const config = configuration(); config.root = worker; config.state.directory = '.i247';
+  const config = workerConfiguration(worker);
   expect(primaryRoot(worker)).toBe(primary);
   const fromWorker = coreStore(config); fromWorker.initialize();
   const fromPrimary = coreStore({ ...config, root: primary });
@@ -41,7 +48,7 @@ it('shares one default primary installation across worktrees and isolates indepe
 
 it('resolves relative custom paths from the primary root and accepts dedicated absolute external storage', () => {
   const { temp, primary, worker } = repository();
-  const config = configuration(); config.root = worker; config.state.directory = '.i247';
+  const config = workerConfiguration(worker);
   config.state.directory = '.state/custom';
   expect(stateLocation(config).directory).toBe(join(primary, '.state/custom'));
   config.state.directory = join(temp, 'external');
@@ -53,7 +60,7 @@ it('resolves relative custom paths from the primary root and accepts dedicated a
 
 it('refuses malformed Git worktree metadata and nonignored placement without initializing another store', () => {
   const { primary, worker } = repository();
-  const config = configuration(); config.root = worker; config.state.directory = '.i247';
+  const config = workerConfiguration(worker);
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof spawnSync>);
   expect(() => coreStore(config).initialize()).toThrow('ignored');
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof spawnSync>);

@@ -104,3 +104,7 @@ export function prepareDeliveryCandidate() {
   assign(); review();
   verbState.f.pull.draft = false;
 }
+
+export function expectCoordinatorDelivery() {
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
+}

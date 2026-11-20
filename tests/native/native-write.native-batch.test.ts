@@ -57,7 +57,7 @@ it('rechecks completed operations and refuses drift during final verification', 
   const plan = nativePlanFixture([{ kind: 'type', issue: 'issue-1', from: null, to: 'task' }]);
   expect(() => publishNativeBatch(plan)).toThrow('Native verification failed');
   expect(process.calls).toHaveLength(2);
-  expect(process.calls.every(call => call.query.startsWith('query'))).toBe(true);
+  process.expectReadOnly();
 });
 
 it('retries old-repository plans against renamed native targets and peer scope', () => {
