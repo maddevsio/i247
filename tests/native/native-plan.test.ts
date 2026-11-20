@@ -45,19 +45,28 @@ it('plans removals and parent replacement explicitly and rejects self or duplica
 function beforeAfter(operation: NativeOperation) {
   const before = nativeFixture();
   const after = nativeFixture();
-  if (operation.kind === 'type') {
-    before.issueType = operation.from ? { id: operation.from, name: 'Before' } : null;
-    after.issueType = operation.to ? { id: operation.to, name: 'After' } : null;
-  } else if (operation.kind === 'parent') {
-    before.parent = operation.from ? { ...nativeFixture(2), id: operation.from } : null;
-    after.parent = operation.to ? { ...nativeFixture(3), id: operation.to } : null;
-  } else if (operation.kind === 'dependency') {
-    if (operation.from) before.blockedBy.nodes = [{ ...nativeFixture(2), id: operation.from }];
-    if (operation.to) after.blockedBy.nodes = [{ ...nativeFixture(2), id: operation.to }];
-  } else {
-    const field = { id: 'priority', name: 'Priority' };
-    if (operation.from) before.issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue', field, value: 'High', optionId: operation.from }];
-    if (operation.to) after.issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue', field, value: 'Urgent', optionId: operation.to }];
+  switch (operation.kind) {
+    case 'type': {
+      before.issueType = operation.from ? { id: operation.from, name: 'Before' } : null;
+      after.issueType = operation.to ? { id: operation.to, name: 'After' } : null;
+      break;
+    }
+    case 'parent': {
+      before.parent = operation.from ? { ...nativeFixture(2), id: operation.from } : null;
+      after.parent = operation.to ? { ...nativeFixture(3), id: operation.to } : null;
+      break;
+    }
+    case 'dependency': {
+      if (operation.from) before.blockedBy.nodes = [{ ...nativeFixture(2), id: operation.from }];
+      if (operation.to) after.blockedBy.nodes = [{ ...nativeFixture(2), id: operation.to }];
+      break;
+    }
+    case 'priority': {
+      const field = { id: 'priority', name: 'Priority' };
+      if (operation.from) before.issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue', field, value: 'High', optionId: operation.from }];
+      if (operation.to) after.issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue', field, value: 'Urgent', optionId: operation.to }];
+      break;
+    }
   }
   return { before, after };
 }

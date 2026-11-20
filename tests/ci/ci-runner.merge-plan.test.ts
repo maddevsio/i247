@@ -60,13 +60,20 @@ it.each(['head', 'base', 'merge', 'pr', 'run', 'attempt', 'phases', 'missing sta
   planConfigChange();
   expect(runCiPhase('organisation', env)).toBe(true);
   const value = report();
-  if (field === 'missing stage' || field === 'missing plan') {
-    value.stages = value.stages.filter(stage => stage.name !== (field === 'missing stage' ? 'configuration' : 'plan'));
-  } else if (field === 'expected stages') value.expected_stages.pop();
-  else if (field === 'skip reason') value.stages.find(stage => stage.name === 'tests')!.diagnostic = 'skipped: custom';
-  else if (field === 'unexpected pass') value.stages.find(stage => stage.name === 'tests')!.status = 'passed';
-  else if (field === 'run' || field === 'attempt') value[field] = 'wrong';
-  else value.stages.find(stage => stage.name === 'plan')!.metrics[field] = 'wrong';
+  switch (field) {
+    case 'missing stage':
+    case 'missing plan': {
+      const omitted = field === 'missing stage' ? 'configuration' : 'plan';
+      value.stages = value.stages.filter(stage => stage.name !== omitted);
+      break;
+    }
+    case 'expected stages': value.expected_stages.pop(); break;
+    case 'skip reason': value.stages.find(stage => stage.name === 'tests')!.diagnostic = 'skipped: custom'; break;
+    case 'unexpected pass': value.stages.find(stage => stage.name === 'tests')!.status = 'passed'; break;
+    case 'run':
+    case 'attempt': value[field] = 'wrong'; break;
+    default: value.stages.find(stage => stage.name === 'plan')!.metrics[field] = 'wrong';
+  }
   writeFileSync(path, JSON.stringify(value));
   expect(runCiPhase('summary', env)).toBe(false);
   expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('Required check plan evidence is incomplete or incompatible');
