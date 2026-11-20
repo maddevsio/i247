@@ -27,3 +27,9 @@ export function mergeCheckSteps() {
   return ['Plan required checks', 'Check repository structure', 'Generated check summary']
     .map(name => ({ name, status: 'completed', conclusion: 'success' }));
 }
+
+export function nativeCiResponse(endpoint: string, evidence: ReturnType<typeof nativeCiEvidence>) {
+  if (endpoint.includes('/workflows/')) return { total_count: 1, workflow_runs: [evidence.run] };
+  if (endpoint.includes('/jobs?')) return { total_count: 1, jobs: evidence.jobs };
+  return evidence.run;
+}

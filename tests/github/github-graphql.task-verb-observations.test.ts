@@ -1,3 +1,4 @@
+import { nativeCiResponse } from '../fixtures/ci-evidence.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
 import { assign, configured, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
@@ -21,11 +22,7 @@ it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'de
   const evidence = data.nativeCiEvidence();
   vi.mocked(child.spawnSync).mockReset().mockImplementation((_command, args) => {
     const endpoint = String(args!.filter(value => value !== '--include').at(-1));
-    let payload;
-    if (endpoint.endsWith('/pulls/17')) payload = verbState.f.pull;
-    else if (endpoint.includes('/workflows/')) payload = { total_count: 1, workflow_runs: [evidence.run] };
-    else if (endpoint.includes('/jobs?')) payload = { total_count: 1, jobs: evidence.jobs };
-    else payload = evidence.run;
+    const payload = endpoint.endsWith('/pulls/17') ? verbState.f.pull : nativeCiResponse(endpoint, evidence);
     return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof child.spawnSync>;
   });
   vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');

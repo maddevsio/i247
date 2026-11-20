@@ -90,17 +90,12 @@ it.each(['json', 'relative', 'default'])('supports legacy OpenCode JSON with %s 
   expect((await collectOpenCode()).quota).toMatchObject({ status: 'unknown', freshness: 'last_known', age_seconds: 12, reason: 'provider_rate_limited' });
 });
 
+const unavailableStores = ['missing', 'empty-db', 'symlink', 'directory', 'bad-parent'] as const;
+const malformedStores = ['bad-json', 'oversize', 'bad-schema', 'legacy-bad'] as const;
 it.each([
-  ['missing', 'credentials_unavailable'],
-  ['empty-db', 'credentials_unavailable'],
+  ...unavailableStores.map(kind => [kind, 'credentials_unavailable'] as const),
+  ...malformedStores.map(kind => [kind, 'schema_mismatch'] as const),
   ['ambiguous', 'ambiguous_account'],
-  ['bad-json', 'schema_mismatch'],
-  ['oversize', 'schema_mismatch'],
-  ['bad-schema', 'schema_mismatch'],
-  ['symlink', 'credentials_unavailable'],
-  ['directory', 'credentials_unavailable'],
-  ['bad-parent', 'credentials_unavailable'],
-  ['legacy-bad', 'schema_mismatch'],
 ] as const)('keeps %s OpenCode credentials unknown and never falls back across stores', async (kind, expectedReason) => {
   const path = join(data, 'opencode.db');
   if (kind === 'empty-db') database([]);

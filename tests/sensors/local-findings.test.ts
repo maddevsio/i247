@@ -9,6 +9,8 @@ import { localFindingsSensor } from '../../src/sensors/local-findings.js';
 import * as service from '../../src/findings/local-service.js';
 import { initializedInstallation, stateInstallation } from '../fixtures/configuration/state-installation.js';
 
+const emittedFindingsSchema = z.fromJSONSchema(z.toJSONSchema(localFindingsSensor.schema));
+
 const base = Date.parse('2026-11-17T00:00:00.000Z'), day = 86400000;
 afterEach(() => vi.useRealTimers());
 
@@ -45,7 +47,7 @@ it('keeps absent or invalid inventory counts unknown while exposing observed hea
   const oversized = localFindingsSensor.read(s.config, s.config.id);
   expect(oversized).toMatchObject({ status: 'unknown', counts: null, health: { valid: false } });
   expect(oversized.health!.violations).toContain('Area byte budget exceeded: core');
-  expect(z.fromJSONSchema(z.toJSONSchema(localFindingsSensor.schema)).safeParse(oversized).success).toBe(true);
+  expect(emittedFindingsSchema.safeParse(oversized).success).toBe(true);
 });
 
 it('does not report unobserved directory health as zero and refuses a foreign installation selector', () => {

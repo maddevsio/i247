@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { cliHelp } from '../../src/cli/cli-help.js';
 import { schemaDocument } from '../../src/cli/command-schema.js';
 
+const emittedEditSchema = z.fromJSONSchema(schemaDocument('task-edit').input);
+
 it.each(['backlog', 'ready', 'waiting', 'untriaged'])('refuses omitted state from %s without any write, including dry runs', current => {
   const s = editing();
   const issue = s.f.issues.get(8)!;
@@ -41,7 +43,7 @@ it('explains explicit state results in text and JSON, including dry runs and blo
 it('advertises required state in help and the input contract', () => {
   expect(cliHelp('task-edit')).toContain('--state value');
   expect(cliHelp('task-edit')).not.toContain('[--state value]');
-  const schema = z.fromJSONSchema(schemaDocument('task-edit').input);
+  const schema = emittedEditSchema;
   expect(schema.safeParse({ issue: '8', text: 'Edit' }).success).toBe(false);
   expect(schema.safeParse({ issue: '8', state: 'auto' }).success).toBe(true);
 });

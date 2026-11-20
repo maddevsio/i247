@@ -8,6 +8,8 @@ import { runCli } from '../../src/cli/cli.js';
 import { jsonFileFixture } from '../fixtures/input/json-file.js';
 import { fixtureConfigFile } from '../fixtures/config-file.js';
 
+const emittedImplementationSchema = z.fromJSONSchema(schemaDocument('task-impl').input);
+
 const selectorSamples: Record<string, string> = { mode: 'head', action: 'keep', lane: 'candidate', to: 'owner', operation: 'list', entity: 'finding', status: 'open', classification: 'unknown', 'observed-at': '2026-11-17T17:00:00.000Z', 'min-age-hours': '1', 'stale-hours': '24', 'recent-hours': '24' };
 
 it.each(commandCatalog)('uses one schema for both request modes of $name', entry => {
@@ -53,7 +55,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', entry
 
 it('validates the documented JSON write payload independently of trusted startup identity', () => {
   const payload = { issue: '287', pr: '327', summary: 'Verified result' };
-  const input = z.fromJSONSchema(schemaDocument('task-impl').input);
+  const input = emittedImplementationSchema;
   expect(input.safeParse(payload).success).toBe(true);
   expect(input.safeParse({ ...payload, role: 'implementer', session: 'forged' }).success).toBe(false);
   const request = jsonFileFixture(payload);

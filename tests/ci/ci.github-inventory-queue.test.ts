@@ -1,3 +1,4 @@
+import { nativeCiResponse } from '../fixtures/ci-evidence.js';
 import { add, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
@@ -14,11 +15,7 @@ it('binds a full queue delivery including actual native CI and bulk GraphQL labe
     const evidence = nativeCiEvidence();
     vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
       const endpoint = String(args!.filter(value => value !== '--include').at(-1));
-      let value;
-      if (endpoint.endsWith('/pulls/1')) value = queueState.pulls.get(1);
-      else if (endpoint.includes('/workflows/')) value = { total_count: 1, workflow_runs: [evidence.run] };
-      else if (endpoint.includes('/jobs?')) value = { total_count: 1, jobs: evidence.jobs };
-      else value = evidence.run;
+      const value = endpoint.endsWith('/pulls/1') ? queueState.pulls.get(1) : nativeCiResponse(endpoint, evidence);
       return { status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof child.spawnSync>;
     });
     const real = vi.mocked(child.execFileSync).getMockImplementation()!;

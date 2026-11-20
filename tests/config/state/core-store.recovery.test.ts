@@ -28,13 +28,17 @@ it.each([
   expect(readFileSync(s.path, 'utf8')).toBe(before);
 });
 
-it.each(['maintenance', 'relocation', 'restoration'] as const)('cannot bypass a validated %s journal because another field is unreadable', field => {
-  const s = recovery();
-  const journals = {
+function recoveryJournals(s: ReturnType<typeof recovery>, source: string) {
+  return {
     maintenance: { selection: 'all', snapshot: '/snapshot', phase: 'apply', files: [] },
     relocation: { from: s.store.directory, to: '/target', config: s.file },
-    restoration: { source: '/snapshot', files: [] },
+    restoration: { source, files: [] },
   };
+}
+
+it.each(['maintenance', 'relocation', 'restoration'] as const)('cannot bypass a validated %s journal because another field is unreadable', field => {
+  const s = recovery();
+  const journals = recoveryJournals(s, '/snapshot');
   s.write({ ...s.imported, bindings: false, [field]: journals[field] });
   expect(() => s.store.restore(s.imported)).toThrow('pending maintenance');
 });
@@ -125,11 +129,7 @@ it('recovers a missing core explicitly with or without an existing empty recover
 
 it.each(['maintenance', 'relocation', 'restoration'] as const)('blocks ordinary writes and initialization during %s and refuses source regeneration around its journal', field => {
   const s = recovery();
-  const journals = {
-    maintenance: { selection: 'all', snapshot: '/snapshot', phase: 'apply', files: [] },
-    relocation: { from: s.store.directory, to: '/target', config: s.file },
-    restoration: { source: 'import:other', files: [] },
-  };
+  const journals = recoveryJournals(s, 'import:other');
   s.write({ ...s.imported, [field]: journals[field] });
   expect(adoptionReport(s.config).stateStatus).toBe('maintenance-pending');
   expect(() => s.store.update(() => {})).toThrow('pending');

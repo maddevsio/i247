@@ -20,7 +20,7 @@ beforeEach(()=>{
    let stdout = 'passed';
    if (command === 'git') {
      if (args!.includes('--porcelain')) stdout = '';
-     else stdout = args!.includes('HEAD') ? candidateSha : '/checkout';
+     else stdout = args!.includes('HEAD') ? candidateSha : String(args![1]);
    }
    return { pid: 1, output: [], signal: null, status: 0, stderr: '', stdout };
  });
@@ -43,14 +43,6 @@ it('isolates verification to the selected project root and target',()=>{
  other.root='/other';
  other.verification!.quality.target='other-check';
  vi.mocked(spawnSync).mockClear();
- vi.mocked(spawnSync).mockImplementation((command, args) => {
-   let stdout = 'passed';
-   if (command === 'git') {
-     if (args!.includes('--porcelain')) stdout = '';
-     else stdout = args!.includes('HEAD') ? candidateSha : String(args![1]);
-   }
-   return { pid: 1, output: [], signal: null, status: 0, stderr: '', stdout };
- });
  for(const [projectId,checkout,target] of [['example','/checkout','check'],['other','/other','other-check']]){
   vi.mocked(spawnSync).mockClear();
   const result=verificationOwner.runVerification(projectId==='other'?other:settings,actors.implementer,{...input(),projectId,checkout});

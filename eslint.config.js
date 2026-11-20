@@ -13,6 +13,17 @@ const typedRules = Object.fromEntries([
   'only-throw-error',
 ].map(rule => [`@typescript-eslint/${rule}`, 'error']));
 
+const zodRules = Object.fromEntries([
+  'no-any-schema',
+  'no-coerce-boolean',
+  'no-conflicting-checks',
+  'no-duplicate-schema-methods',
+  'no-empty-custom-schema',
+  'no-reshape-on-refined-object',
+  'no-throw-in-refine',
+  'no-transform-in-record-key',
+].map(rule => [`zod/${rule}`, 'error']));
+
 export default tseslint.config(
   { ignores: ['node_modules/**', 'dist/**', 'coverage/**', '.state/**'] },
   {
@@ -36,9 +47,7 @@ export default tseslint.config(
       'unicorn/prefer-early-return': 'error',
       'unicorn/no-declarations-before-early-exit': 'error',
       'no-nested-ternary': 'error',
-      'zod/no-any-schema': 'error',
-      'zod/no-coerce-boolean': 'error',
-      'zod/no-conflicting-checks': 'error',
+      ...zodRules,
     },
   },
   {

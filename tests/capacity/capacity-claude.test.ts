@@ -33,16 +33,13 @@ it.each([
   expect((await result).quota.reason).toBe(expectedReason);
 });
 
+const unavailableCredentials = ['bad-json', 'schema', 'empty', 'directory', 'symlink'] as const;
 it.each([
-  ['bad-json', 'credentials_unavailable'],
-  ['schema', 'credentials_unavailable'],
-  ['empty', 'credentials_unavailable'],
+  ...unavailableCredentials.map(failure => [failure, 'credentials_unavailable'] as const),
   ['expired', 'token_expired'],
   ['changed', 'credential_changed'],
   ['changed-invalid', 'credential_changed'],
   ['oversize', 'output_limit'],
-  ['directory', 'credentials_unavailable'],
-  ['symlink', 'credentials_unavailable'],
 ] as const)('rejects Claude credentials: %s', async (failure, expectedReason) => {
   if (failure === 'bad-json') writeFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, '{PRIVATE');
   if (failure === 'schema') writeFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, '{}');

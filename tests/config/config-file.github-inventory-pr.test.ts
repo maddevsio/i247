@@ -1,3 +1,4 @@
+import { nativeCiResponse } from '../fixtures/ci-evidence.js';
 import { data, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
@@ -12,11 +13,7 @@ it('binds exact-head PR observation, publication and compatibility gates to nati
   const evidence = data.nativeCiEvidence();
   vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
     const endpoint = String(args!.filter(value => value !== '--include').at(-1));
-    let value;
-    if (endpoint.endsWith('/pulls/17')) value = f.pull;
-    else if (endpoint.includes('/workflows/')) value = { total_count: 1, workflow_runs: [evidence.run] };
-    else if (endpoint.includes('/jobs?')) value = { total_count: 1, jobs: evidence.jobs };
-    else value = evidence.run;
+    const value = endpoint.endsWith('/pulls/17') ? f.pull : nativeCiResponse(endpoint, evidence);
     return { status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof child.spawnSync>;
   });
   vi.spyOn(configFile, 'loadConfig').mockImplementation(() => f.config);

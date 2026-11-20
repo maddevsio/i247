@@ -10,6 +10,8 @@ import { z } from 'zod';
 import { commandSchema, schemaDocument } from '../../src/cli/command-schema.js';
 import { requestValues } from '../../src/cli/cli-request.js';
 
+const emittedFindingSchema = z.fromJSONSchema(schemaDocument('finding').input);
+
 const evidence = 'Observed lost work in the triggering live path';
 const outputSchema = z.fromJSONSchema(schemaDocument('finding').output);
 afterEach(() => vi.useRealTimers());
@@ -117,7 +119,7 @@ it('uses stable-ID status requests in flags and JSON and requires evidence befor
   const s = scenario(), record = s.create();
   const payload = { operation: 'status', id: record.id, status: 'fixing', text: evidence };
   const trusted = { config: s.file, role: 'coordinator', session: 'actual-worker', format: 'json' };
-  expect(z.fromJSONSchema(schemaDocument('finding').input).safeParse(payload).success).toBe(true);
+  expect(emittedFindingSchema.safeParse(payload).success).toBe(true);
   expect(commandSchema('finding').safeParse({ ...trusted, ...payload }).success).toBe(true);
   const file = s.temp.path + '/status.json'; writeFileSync(file, JSON.stringify(payload));
   expect(requestValues('finding', { ...trusted, input: file }, ['finding'])).toEqual(requestValues('finding', { ...trusted, ...payload }, ['finding']));

@@ -2,8 +2,14 @@ import { z } from 'zod';
 import { expect, it } from 'vitest';
 import * as schemas from '../../src/cli/command-schema.js';
 
+const emittedFindingSchema = z.fromJSONSchema(schemas.schemaDocument('finding').input);
+
+const emittedEditSchema = z.fromJSONSchema(schemas.schemaDocument('task-edit').input);
+
+const emittedStatusSchema = z.fromJSONSchema(schemas.schemaDocument('task-status').input);
+
 it('preserves the safe-integer boundary in emitted JSON Schema and runtime validation', () => {
-  const emitted = z.fromJSONSchema(schemas.schemaDocument('task-status').input);
+  const emitted = emittedStatusSchema;
   const runtime = schemas.commandSchema('task-status');
   for (const issue of ['1', '9', '10', '999999999999999', '8999999999999999', '9000000000000000', '9007199254740990', '9007199254740991', '9007199254740992', '9999999999999999', '10000000000000000', '0', '-1', '01', '1.5', 'word']) {
     const payload = { issue };
@@ -37,7 +43,7 @@ it.each(proseCases)('requires text or file content for %s in both contracts', (c
 
 
 it('preserves metadata-only edit requests in both schemas', () => {
-  const edit = z.fromJSONSchema(schemas.schemaDocument('task-edit').input);
+  const edit = emittedEditSchema;
   for (const change of [{ type: 'Task' }, { parent: '—' }, { depends: '#1' }, { blocks: '—' }]) {
     const payload = { issue: '287', state: 'auto', ...change };
     expect(edit.safeParse(payload).success).toBe(true);
@@ -47,6 +53,6 @@ it('preserves metadata-only edit requests in both schemas', () => {
 
 it('defers finding text admission to the owner for status-only updates', () => {
   const payload = { operation: 'status', id: 'finding-748', status: 'fixing' };
-  expect(z.fromJSONSchema(schemas.schemaDocument('finding').input).safeParse(payload).success).toBe(true);
+  expect(emittedFindingSchema.safeParse(payload).success).toBe(true);
   expect(schemas.commandSchema('finding').safeParse({ ...payload, role: 'coordinator', session: 'trusted' }).success).toBe(true);
 });
