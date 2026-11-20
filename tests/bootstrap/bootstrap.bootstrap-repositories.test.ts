@@ -7,7 +7,7 @@ import { expect, it } from 'vitest';
 import { z } from 'zod';
 import * as bootstrapOwner from '../../src/bootstrap/bootstrap.js';
 import * as configOwner from '../../src/config/config-file.js';
-import { targetConfigs, handoffTransport } from '../fixtures/bootstrap-fixture.js';
+import { testBootstrapTargets, handoffTransport } from '../fixtures/bootstrap-fixture.js';
 
 const commandTextSchema = z.string();
 const helpCommandSchema = z.object({ command: commandTextSchema });
@@ -19,6 +19,7 @@ const onboardingSchema = z.looseObject({ next: commandTextSchema });
 const diagnosticsSchema = onboardingSchema.extend({ step: z.string().optional() });
 
 it('routes generated status and delivery handoffs to each selected repository', () => {
+  const { paths: targetConfigs } = testBootstrapTargets();
   const transport = handoffTransport();
   try {
     for (const project of ['alpha', 'beta'] as const) {
@@ -39,6 +40,7 @@ it('routes generated status and delivery handoffs to each selected repository', 
 
 
 function installationRoots(alphaName: string, betaName: string, organizations = { alpha: 'example', beta: 'example' }) {
+  const { paths: targetConfigs } = testBootstrapTargets();
   const base = resolve(dirname(targetConfigs.alpha), '..');
   const roots = { alpha: join(base, alphaName), beta: join(base, betaName) };
   for (const id of ['alpha', 'beta'] as const) {

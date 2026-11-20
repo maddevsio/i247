@@ -1,15 +1,14 @@
 import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
-import { afterAll } from 'vitest';
-import { twoTargetConfigFile } from './fixture.js';
+import { onTestFinished } from 'vitest';
+import { twoTargetConfigFile } from './config-examples.js';
 
-const targets = twoTargetConfigFile();
-
-afterAll(() => targets.remove());
-
-export const targetExample = targets.path;
-export const targetConfigs = targets.paths;
+export function testBootstrapTargets() {
+  const targets = twoTargetConfigFile();
+  onTestFinished(targets.remove);
+  return targets;
+}
 
 export function handoffTransport() {
   const temp = temporaryDirectory('handoff-gh-');

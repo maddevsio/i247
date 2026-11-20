@@ -8,7 +8,7 @@ import { commandHelp, roleCommands } from '../../src/cli/command-catalog.js';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
 import { renderBriefingDetails as renderBriefing, renderBriefingSection } from '../../src/bootstrap/render-briefing.js';
 import { callTool, createGithubTools } from '../../src/tools/tools.js';
-import { targetExample } from '../fixtures/bootstrap-fixture.js';
+import { testBootstrapTargets } from '../fixtures/bootstrap-fixture.js';
 import { actors, configuration } from '../fixtures/fixture.js';
 
 const validationFieldsSchema = z.record(z.string(), z.string());
@@ -46,7 +46,7 @@ it('shows configured artifact language to every role in JSON and text, and route
   }
   config.roles.dispatcher.permissions = [];
   expect(readStartupBriefing(startupContext(config, 'dispatcher', 'example')).taskCreation).toBeNull();
-  const defaults = loadConfig(targetExample);
+  const defaults = loadConfig(testBootstrapTargets().path);
   const coordinatorSource = startupContext(defaults, 'coordinator', 'alpha');
   expect(readStartupBriefing(coordinatorSource).profile).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
   expect(JSON.parse(renderBriefingSection(coordinatorSource, 'profile'))).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
@@ -166,7 +166,7 @@ it('preserves literal Make commands in nested profile and launch options', () =>
 });
 
 it.each(['factory', 'two-target'])('configures an independent supervisor profile in %s', name => {
-  const config = loadConfig(name === 'factory' ? 'tests/fixtures/factory.yaml' : targetExample);
+  const config = loadConfig(name === 'factory' ? 'tests/fixtures/factory.yaml' : testBootstrapTargets().path);
   expect(config.roles.supervisor.profile).toBe('supervisor');
   expect(config.profiles.supervisor).toEqual({ provider: 'claude', model: 'claude-opus-5-5', effort: 'medium' });
   const project = [config.id][0];
