@@ -64,6 +64,7 @@ jobs:
     # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     env:
+      I247_CHECK_PLAN_VERSION: '1'
       RUNNER_LANE: ${{ inputs.runner_lane }}
       MERGE_SHORT_SHA: ${{ inputs.merge_short_sha }}
       BASE_SHORT_SHA: ${{ inputs.base_short_sha }}
@@ -206,11 +207,14 @@ jobs:
           printf '%s\n' "$CACHE_KEY" > "$CACHE_ROOT/install-complete.next"
           mv "$CACHE_ROOT/install-complete.next" "$CACHE_ROOT/install-complete"
           printf 'npm ci duration_seconds=%s; successful-install hint recorded, gates still required\n' "$((SECONDS-started))"
+      - name: Validate configuration
+        if: steps.delivered.outputs.shortpass != 'true' && steps.plan.outputs.configuration == 'true'
+        run: make ci-check PHASE=configuration
       - name: Check repository structure
-        if: steps.delivered.outputs.shortpass != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && steps.plan.outputs.static == 'true'
         run: make ci-check PHASE=organisation
       - name: Validate architecture decisions
-        if: steps.delivered.outputs.shortpass != 'true'
+        if: steps.delivered.outputs.shortpass != 'true' && steps.plan.outputs.static == 'true'
         run: make ci-check PHASE=adr
       - name: Check TypeScript types
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
@@ -264,7 +268,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
-      - name: Generated check summary
+      - name: Verify and summarize check plan v1
         if: steps.delivered.outputs.shortpass != 'true' && (always())
         run: make ci-check PHASE=summary
       - name: Report source health and complexity

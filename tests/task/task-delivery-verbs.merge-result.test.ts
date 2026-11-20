@@ -1,3 +1,4 @@
+import { legacyMergeChecks } from '../fixtures/ci-evidence.js';
 import { localDeliveries } from '../../src/delivery/delivery-marker.js';
 import { fixtureFile, assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as ci from '../../src/ci/queue-ci.js';
@@ -39,7 +40,7 @@ function candidate(short = false) {
     if (endpoint.endsWith(`/commits/${merge}`)) return { sha: merge, parents: [{ sha: f.pull.base.sha }, { sha: f.pull.head.sha }] };
     if (endpoint.includes('/runs?')) return { total_count: 1, workflow_runs: [observed] };
     if (endpoint.endsWith('/runs/42')) return observed;
-    return { total_count: 1, jobs: native.jobs.map(job => ({ ...job, steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, f.pull.head.sha, base, false)}`, status: 'completed', conclusion: 'success' }] })) };
+    return { total_count: 1, jobs: native.jobs.map(job => ({ ...job, steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, f.pull.head.sha, base, false)}`, status: 'completed', conclusion: 'success' }, ...legacyMergeChecks()] })) };
   });
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => {

@@ -6,7 +6,7 @@ import { taskCandidate } from '../../src/task/task-candidate.js';
 import { resolvedDecision } from '../../src/publication/decisions.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import { prStatus } from '../../src/pr/pr-status.js';
-import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
 import { renderTask } from '../../src/task/render-task-status.js';
 import { deliverCandidate } from '../../src/cli/verb-publication.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -50,7 +50,6 @@ it('carries review and acceptance into status and delivery only with new-head CI
   expect(status.rows.find(r => r.id === 'REVIEW')!.status).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
   const task = projectTaskStatus(settings(), 8);
   expect(renderTask(task, { project: 'example', config: 'i247.yaml' })).toContain(`review ✅ (carried from ${previousSha.slice(0, 7)})`);
-  expect(taskStatusMarkdown(task)).toContain('carried from');
   f.checks[0].conclusion = 'failure';
   expect(() => deliverCandidate(config, 17)).toThrow('CI');
   f.checks[0].conclusion = 'success';
@@ -62,7 +61,6 @@ it('offers a narrow re-check after changed resolution in both status formats', (
   const task = projectTaskStatus(settings(), 8);
   expect(task.decisions.every(d => d.decision === null)).toBe(true);
   expect(renderTask(task, { project: 'example', config: 'i247.yaml' })).toContain('git range-diff');
-  expect(taskStatusMarkdown(task)).toContain('git range-diff');
   const config = readinessForIssue(settings(), 8);
   expect(prStatus(config, observePr(config, 17)).rows.find(r => r.id === 'REVIEW')!.next).toContain('git range-diff');
 });

@@ -2,7 +2,7 @@ import liveRun from './workflow-run-live.json' with { type: 'json' };
 import * as child from 'node:child_process';
 import { vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
-import { nativeCiEvidence } from './fixture.js';
+import { nativeCiEvidence, legacyMergeChecks } from './ci-evidence.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import * as delivery from '../../src/delivery/github-delivery-snapshot.js';
 import * as observation from '../../src/pr/pr-observation.js';
@@ -26,10 +26,9 @@ export function prepareConcurrent(onBase = false, short = true) {
   if (onBase) { Object.assign(data.repository.defaultBranchRef.target, { checkSuites: suites }); pull.commits.nodes[0].commit.checkSuites = page([]); }
   const evidence = nativeCiEvidence();
   const name = `Verify candidate identity · ${mergeResultTitle('17', retainedMerge, f.pull.head.sha, f.pull.base.sha, false)}`;
-  if (short) {
-    Object.assign(suites.nodes[0].checkRuns.nodes[0], { steps: page([{ name }]) });
-    Object.assign(evidence.jobs[0], { steps: [{ name, status: 'completed', conclusion: 'success' }] });
-  }
+  if (short) Object.assign(suites.nodes[0].checkRuns.nodes[0], { steps: page([{ name }]) });
+  const steps = [...(short ? [{ name, status: 'completed', conclusion: 'success' }] : []), ...legacyMergeChecks()];
+  Object.assign(evidence.jobs[0], { steps });
   if (onBase) evidence.jobs[0].head_sha = f.pull.base.sha;
   const replies = [
     { status: 0, stderr: '', stdout: JSON.stringify([{ ref: mergeResultRef({ pr: 17, head: f.pull.head.sha, base: f.pull.base.sha }), object: { sha: retainedMerge } }]) },

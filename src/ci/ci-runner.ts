@@ -5,6 +5,8 @@ import { checkBrief, checkMarkdown, parseCheckResult } from '../quality/check-re
 import type { CheckResult } from '../quality/check-result.ts';
 import { executeStages, collectMetrics, persistCheck, boundedDiagnostic } from '../quality/check-execution.ts';
 import { markdownCodeBlock } from '../quality/check-markdown.ts';
+import { configurationPaths } from './ci-plan-paths.ts';
+import { verifiedMergePlan } from './ci-plan-evidence.ts';
 import { verifyCandidate } from './ci-identity.ts';
 
 /** Phase adapter keeps cache/install policy in the workflow; all phases share one report. */
@@ -30,7 +32,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     return stage.status === 'passed';
   }
   if (phase === 'summary') return summarizeCheck(result, script(), env, persist);
-  const commands = phaseCommands(phase, script(), directory, result.expected_stages.includes('conformance'))
+  const commands = phaseCommands(phase, script(), directory, result.expected_stages)
     .filter(command => !plannedSkip(result, command.name));
   return executeStages(result, commands, persist, (command, args) => observeCommand(command, args, env));
 }
@@ -38,18 +40,26 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
 function summarizeCheck(result: CheckResult, script: string, env: NodeJS.ProcessEnv, persist: (value: CheckResult) => void) {
   const workflow = [...readFileSync('.github/workflows/check.yml', 'utf8').matchAll(/\bmake ci-check PHASE=([a-z-]+)/g)]
     .map(match => match[1]).filter(name => !['summary', 'health-summary'].includes(name));
-  const expected = ['identity', 'plan', 'install', ...gateCommands(script), 'smoke', 'launcher', 'conformance'];
-  if (JSON.stringify(workflow) !== JSON.stringify(expected)) throw new Error('Workflow gate stages do not match CI summary stages');
+  const expected = ['identity', 'plan', 'install', ...configurationStage(env), ...gateCommands(script), 'smoke', 'launcher', 'conformance'];
+  const compatible = workflow.filter(name => name !== 'configuration' || expected.includes(name));
+  if (JSON.stringify(compatible) !== JSON.stringify(expected)) throw new Error('Workflow gate stages do not match CI summary stages');
+  const reportMatchesWorkflow = JSON.stringify(result.expected_stages) === JSON.stringify(expected);
   result.expected_stages = expected;
   for (const name of result.expected_stages) {
     if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
   }
   result.stages.sort((a, b) => expected.indexOf(a.name) - expected.indexOf(b.name));
   if (result.stages.some(stage => !expected.includes(stage.name))) throw new Error('Unexpected CI summary stage');
+  const verified = !env.EXPECTED_MERGE || reportMatchesWorkflow && verifiedMergePlan(result, env, expected);
+  if (!verified && !result.stages.some(stage => stage.status === 'failed')) {
+    const plan = result.stages.find(stage => stage.name === 'plan')!;
+    plan.status = 'failed';
+    plan.diagnostic = 'Required check plan evidence is incomplete or incompatible with the exact merge';
+  }
   collectMetrics(result, env.RUNNER_TEMP!);
   persist(result);
   appendFileSync(env.GITHUB_STEP_SUMMARY!, ciSummary(result, env));
-  return true;
+  return verified;
 }
 
 function smokeEvidence(result: CheckResult, directory: string): CheckResult['stages'][number] {
@@ -106,8 +116,12 @@ function summarizeHealth(result: CheckResult, env: NodeJS.ProcessEnv): boolean {
   return passed;
 }
 
+function configurationStage(env: NodeJS.ProcessEnv) {
+  return env.I247_CHECK_PLAN_VERSION === '1' ? ['configuration'] : [];
+}
+
 function expectedStages(script: string, env: NodeJS.ProcessEnv): string[] {
-  const stages = ['identity', 'install', ...gateCommands(script)];
+  const stages = ['identity', 'install', ...configurationStage(env), ...gateCommands(script)];
   if (env.EXPECTED_MERGE || env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF_NAME === 'main') stages.push('conformance');
   return stages;
 }
@@ -135,9 +149,11 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
   return diagnostic === null;
 }
 
-function phaseCommands(phase: string, script: string, directory: string, conformance: boolean) {
+function phaseCommands(phase: string, script: string, directory: string, expected: string[]) {
   const gates = gateCommands(script);
-  if (!['install', 'gates', 'launcher', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
+  if (!['gates', 'launcher', ...expected.filter(name => !['identity', 'plan'].includes(name))].includes(phase)) throw new Error('Unknown CI phase');
+  if (phase === 'configuration') return [{ name: phase, command: process.execPath, args: ['--import', 'tsx', '--input-type=module', '-e',
+    `import { readTrackedConfig } from './src/config/tracked-config.ts'; for (const file of process.argv.slice(1)) readTrackedConfig(file);`, ...configurationPaths] }];
   if (phase === 'launcher') return [{ name: phase, command: process.execPath, args: ['tests/fixtures/launcher/package-smoke.mjs'] }];
   if (phase === 'conformance') return [{ name: phase, command: 'npm', args: ['run', 'conformance'] }];
   if (phase === 'gates' || phase === gates[0]) {

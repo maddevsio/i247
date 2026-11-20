@@ -30,7 +30,7 @@ with effective-value and actual binding readback, outside the runtime.
 changing command results. `withPhaseProgress(command, action, options)` accepts
 synchronous or async actions and injectable monotonic clock, counters and sink.
 `commandPhase(name)` starts a phase and closes its predecessor;
-`commandPhaseEnd()` closes explicitly. `commandWaiting({ what, owner?, ageMs? })`
+`commandWaiting({ what, owner?, ageMs? })`
 prints public wait metadata immediately and every ten seconds; pass `null` to
 resume. Phase completion, command completion and failure cancel its timer.
 `commandHeartbeat()` supports polling code whose synchronous waits prevent Node

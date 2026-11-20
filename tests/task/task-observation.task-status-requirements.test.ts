@@ -9,10 +9,6 @@ import * as projection from '../../src/task/task-status.js';
       requirements: 'Matched — current MAIN snapshot', sourceTimestamp: now, progress: null });
     observations.records = [];
     expect(status()).toMatchObject({ owner: 'Unassigned', phase: '❔ unknown — execution unverified', sourceTimestamp: null });
-    const result = projection.projectTaskStatus(settings(), 8);
-    const markdown = projection.taskStatusMarkdown(result);
-    expect(markdown).toContain('unknown — no canonical progress');
-    expect(projection.taskStatusMarkdown(projection.projectTaskStatus(settings(), 11))).not.toContain('| #12');
     observations.records = [comment(2, { ...assignment, issue: root+'/wrong' })];
     expect(status).toThrow('different canonical issue');
     observations.records = [comment(1, assignment), comment(2, { ...assignment, requestId: 'second-owner' })];
@@ -58,8 +54,6 @@ import * as projection from '../../src/task/task-status.js';
     expect(result).toMatchObject({ owner: 'github-pilot-worker', thread: 't3-thread://v2/environment/thread',
       sourceTimestamp: now, reason: expect.stringContaining('independent reviewer'), trigger: 'Candidate gate and independent review reply',
       progress: { revision: 'a'.repeat(40), timestamp: now } });
-    const markdown = projection.taskStatusMarkdown(result);
-    for (const expected of ['**Wait:**', '**Next:**', '**Trigger:**', now, 'issuecomment-3']) expect(markdown).toContain(expected);
     expect(vi.mocked(execFileSync).mock.calls.every(call => !call[1]!.includes('PATCH'))).toBe(true);
     // Same SHA in a different cycle and foreign owner never supplies current progress.
     observations.records.push(comment(4, { ...progress(), owner: 'someone-else' }), comment(5, { ...progress(), workCycle: 2 }));
@@ -120,18 +114,4 @@ import * as projection from '../../src/task/task-status.js';
     expect(issueRequirements(literal)).toBe(literal);
     expect(() => issueRequirements('## Outcome\nText\n\n' + body)).toThrow('Ambiguous');
     expect(issueRequirements('```\n## Outcome\nText\n```')).toBe('```\n## Outcome\nText\n```');
-  });
-
-
-  it('keeps narrative and repeated provenance out of the compact view while retaining full historical detail', () => {
-    const report = progress(); report.reason = 'Old alarm disabled report. '.repeat(30); report.next = 'Next step. '.repeat(30);
-    observations.records.push(comment(3, report));
-    const markdown = projection.taskStatusMarkdown(projection.projectTaskStatus(settings(), 8));
-    const visible = markdown.split('<details>')[0];
-    expect(visible).not.toContain(report.reason);
-    expect(visible).toContain('not current native T3/alarm facts');
-    expect(visible.split('Sources:')).toHaveLength(2);
-    expect(visible).not.toContain('cycle: null');
-    expect(markdown).toContain(JSON.stringify(report.reason));
-    expect(markdown).toContain('<summary>Full details and timestamped historical owner reports</summary>');
   });

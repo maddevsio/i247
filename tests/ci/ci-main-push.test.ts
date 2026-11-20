@@ -212,3 +212,9 @@ it('covers an intermediate batch prefix only inside the verified factory merge c
     }
   } finally { log.mockRestore(); }
 });
+
+it.each(['success', 'skipped'])('requires full conformance before reusing modern merge verification (%s)', conclusion => {
+  const jobs = { jobs: [{ ...job, steps: [step, { name: 'Validate configuration', conclusion: 'success' }, { name: 'Run conformance matrix', conclusion }] }] };
+  const result = mainPushEvidence(env, fixture({ jobs }));
+  expect(result).toBe(conclusion === 'success' ? 'https://github.com/owner/repo/actions/runs/123/attempts/2' : null);
+});
