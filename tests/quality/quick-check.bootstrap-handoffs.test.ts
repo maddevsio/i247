@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
-import { targetConfigs } from '../fixtures/bootstrap-fixture.js';
+import { twoTargetConfigFile } from '../fixtures/config-examples.js';
 
 it('keeps each selected target in executable bootstrap and command-help handoffs', () => {
+  const targets = twoTargetConfigFile();
+  onTestFinished(targets.remove);
   for (const project of ['alpha', 'beta']) {
-    const config = targetConfigs[project];
+    const config = targets.paths[project];
     const bootstrap = readStartupBriefing(execFileSync('bin/i247', ['briefing', '--format', 'json', '--role', 'implementer', '--config', config], { encoding: 'utf8', timeout: 30000 }));
     const selectors = `--config '${config}'`;
     for (const command of [bootstrap.prReadiness?.start, bootstrap.prReadiness?.check]) expect(command).toContain(selectors);
