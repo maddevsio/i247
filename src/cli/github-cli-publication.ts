@@ -13,7 +13,8 @@ export function checkGithubCandidate(command: string, context: GithubCliContext,
 
   const result = prCheck(settings, Number(selector), values.sha, undefined, { role: values.role!, sessionId: values.session! });
   writePrStateLabel(settings, Number(selector), result.stateLabel);
-  write(values.format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : command === 'task-deliver' ? deliveryOutput.renderDelivery(result) : checkOutput.renderCheck(result));
+  if (values.format === 'json') write(`${JSON.stringify(result, null, 2)}\n`);
+  else write(command === 'task-deliver' ? deliveryOutput.renderDelivery(result) : checkOutput.renderCheck(result));
   if (!result.ready) throw new VerbRefusal('Delivery blocked; publication is separate from candidate readiness');
 }
 
