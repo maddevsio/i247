@@ -7,6 +7,14 @@ import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { operationalScenario } from '../operational-config-fixture.js';
 import { selectedCliInput as cliInput } from '../input/selected-cli.js';
 import { runConfigCli } from '../../../src/cli/config-cli.js';
+import { z } from 'zod';
+
+const configurationApplySchema = z.looseObject({
+  revision: z.string(),
+  change: z.looseObject({ baselineStatus: z.string() }),
+  queueConsumption: z.looseObject({ status: z.string() }),
+  announcement: z.looseObject({ status: z.string() }),
+});
 
 export function applicationScenario() {
   const s = operationalScenario();
@@ -29,10 +37,13 @@ export function applicationScenario() {
   coreStore(s.config).initialize();
   resumeOwnerStop(s.config, `owner-resume:${s.config.id}`, 'OWNER fixture instruction permits controlled consumer work');
   persist();
-  const apply = (extra: string[] = []) => {
+  function apply(): z.output<typeof configurationApplySchema>;
+  function apply(extra: string[]): unknown;
+  function apply(extra: string[] = []): unknown {
     let result = '';
     runConfigCli(cliInput(['config', 'apply', '--config', s.file, '--role', s.config.workflow!.entry!.roles[0], '--session', 'actual', '--format', 'json', ...extra], text => { result += text; }, true));
-    return JSON.parse(result);
-  };
+    const response: unknown = JSON.parse(result);
+    return extra.length ? response : configurationApplySchema.parse(response);
+  }
   return { ...s, apply, persist };
 }

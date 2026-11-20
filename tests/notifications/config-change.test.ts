@@ -8,7 +8,7 @@ afterEach(vi.restoreAllMocks);
 
 it('persists unavailable/uncertain recipients, retries the same revision, and skips confirmed queues', () => {
   const s = applicationScenario();
-  const send = vi.fn().mockImplementationOnce(() => { throw new Error('secret transport output'); });
+  const send = vi.fn<ReturnType<typeof driver.t3CliDriver>['send']>().mockImplementationOnce(() => { throw new Error('secret transport output'); });
   vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send });
   const first = s.apply();
   expect(first.announcement.status).toBe('pending');
@@ -26,7 +26,7 @@ it('recovers a missing configured session without broadcasting to other roles', 
   const s = applicationScenario();
   s.config.scheduling!.threads = {};
   s.persist();
-  const send = vi.fn(); vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send });
+  const send = vi.fn<ReturnType<typeof driver.t3CliDriver>['send']>(); vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send });
   const pending = s.apply();
   expect(pending.announcement).toMatchObject({ status: 'pending', pending: [{ role: 'coordinator', threadId: null }] });
   expect(send).not.toHaveBeenCalled();
