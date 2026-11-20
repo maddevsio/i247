@@ -4,7 +4,7 @@ import * as files from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { shellCommands } from '../../src/documentation/shell.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
 import * as bodyState from '../../src/publication/github-body.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
@@ -101,7 +101,7 @@ it('refuses a concurrent metadata change after persisting command start', () => 
 it('starts a new A to B to A transition and resumes an interrupted restoring PATCH', async () => {
   const s = edits.editing();
   vi.useFakeTimers();
-  edits.cleanups.push(() => vi.useRealTimers());
+  onTestFinished(() => { vi.useRealTimers(); });
   vi.setSystemTime('2026-11-11T14:01:00Z');
   await s.run();
   const first = s.f.state().requests.at(-1)!;

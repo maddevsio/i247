@@ -1,6 +1,6 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
-import { editing, execution, template, localizedEditing } from '../fixtures/task-edit-fixture.js';
+import { editing as editFixture, execution, template, localizedEditing } from '../fixtures/task-edit-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { execFileSync } from 'node:child_process';
 import * as files from 'node:fs';
@@ -13,6 +13,9 @@ import { projectTaskStatus } from '../../src/task/task-status.js';
 import * as taskFixtures from '../fixtures/github-fixture.js';
 import { githubBodySchema } from '../fixtures/input/github-request.js';
 
+
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+const editing = () => editFixture('module-mock');
 
 it('preserves existing receipts and evidence while recording task-edit across repeat edits and status reads', async () => {
   const s = editing();
@@ -226,7 +229,7 @@ it('requires explicit state and backlog capability for a renamed editor before a
 });
 
 it('adopts existing issues using configured Russian headings', async () => {
-  const s = localizedEditing();
+  const s = localizedEditing('module-mock');
   const { headings } = s;
   const russian = ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'].reduce((text, name, index) => text.replace(`## ${name}`, `## ${headings[index]}`), template);
   s.f.issues.get(8)!.body = `## History\nOld context\n\n${russian}\n## Discussion\nOther text`;
@@ -237,7 +240,7 @@ it('adopts existing issues using configured Russian headings', async () => {
 });
 
 it('adopts an unmanaged issue with a supplied template when headings are configured', async () => {
-  const s = localizedEditing();
+  const s = localizedEditing('module-mock');
   const { headings } = s;
   s.f.issues.get(8)!.body = 'Existing external issue, without factory headings.';
   const withoutInput = s.args.filter((_, index) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(index));
