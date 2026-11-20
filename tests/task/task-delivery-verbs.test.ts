@@ -183,11 +183,12 @@ it.each([true, false])('handles post-delivery label failure with transient=%s', 
     if (args?.includes('graphql') && verbState.f.pull.merged) throw Object.assign(new Error('private'), { stderr: transient ? 'HTTP 502' : 'invalid request' });
     return transport(command, args, options);
   });
-  const warning = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   if (!transient) {
     expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('private');
     return;
   }
+  const warning = vi.mocked(process.stderr.write);
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
   expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 pr-status-update --role coordinator --session director'));

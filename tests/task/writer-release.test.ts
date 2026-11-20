@@ -137,8 +137,8 @@ it('briefs an existing primary launcher until an activated verified runtime has 
 function mockDesiredWriter(file: string, original: string, state: { unrelated: string; remote: string; branch: string; tracked: boolean }) {
   const target = paths.relative(process.cwd(), file);
   vi.mocked(processes.spawnSync).mockImplementation((command, args) => {
-    const words = args as string[];
     if (command === 'gh') return { status: 0, stdout: '{"default_branch":"main"}' } as ReturnType<typeof processes.spawnSync>;
+    const words = args as string[];
     let stdout = '', status = 0;
     if (words[0] === 'status') stdout = words.includes('--') ? state.unrelated
       : (fs.readFileSync(file, 'utf8') === original ? '' : ` M ${target}`) + state.unrelated;
