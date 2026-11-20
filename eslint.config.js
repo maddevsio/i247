@@ -29,11 +29,18 @@ export default tseslint.config(
   },
   {
     files: [
-      'src/adr/**/*.ts', 'src/board/**/*.ts', 'src/output/**/*.ts',
+      'src/adr/**/*.ts', 'src/board/**/*.ts', 'src/capacity/**/*.ts', 'src/findings/**/*.ts',
+      'src/native/**/*.ts', 'src/output/**/*.ts', 'src/quality/**/*.ts', 'src/runtime/**/*.ts',
+      'src/state/**/*.ts', 'src/throttle/**/*.ts',
+    ],
+    rules: { 'no-nested-ternary': 'error' },
+  },
+  {
+    files: [
+      'src/adr/**/*.ts', 'src/board/**/*.ts', 'src/delivery/**/*.ts', 'src/output/**/*.ts',
       'src/quality/**/*.ts', 'src/state/**/*.ts', 'src/throttle/**/*.ts',
     ],
     rules: {
-      'no-nested-ternary': 'error',
       '@typescript-eslint/no-unsafe-assignment': 'error',
       '@typescript-eslint/no-unsafe-member-access': 'error',
     },

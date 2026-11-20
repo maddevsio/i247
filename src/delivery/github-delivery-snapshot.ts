@@ -26,7 +26,7 @@ export function deliverySnapshotQuery(pr: number, number: number, mergeResult = 
 export function githubDeliverySnapshot(settings: ReadinessConfig, pr: number, knownCi?: PublicationObservations['ci']) {
   const [owner, name] = settings.repository.split('/');
   let workflowScopes: string | undefined;
-  const payload = graphql.githubGraphqlRequest(deliverySnapshotQuery(pr, settings.issue, settings.delivery.freshness === 'merge-result'), { owner, name }, headers => { workflowScopes = /^x-oauth-scopes:[ \t]*(.*)\r?$/im.exec(headers)?.[1]; });
+  const payload: unknown = graphql.githubGraphqlRequest(deliverySnapshotQuery(pr, settings.issue, settings.delivery.freshness === 'merge-result'), { owner, name }, headers => { workflowScopes = /^x-oauth-scopes:[ \t]*(.*)\r?$/im.exec(headers)?.[1]; });
   try { return { ...decodeSnapshot(settings, pr, payload, knownCi), workflowScopes }; }
   catch (error) {
     if (!incompleteDeliverySnapshot(error)) throw error;

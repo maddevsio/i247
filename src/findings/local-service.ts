@@ -58,7 +58,8 @@ function changeFinding(record: LocalFinding, values: Values, evidence: string, s
   if (values['fixed-by'] !== undefined) record.fixes = links(values['fixed-by']);
   if (values['next-verification'] !== undefined) record.nextVerification = String(values['next-verification']);
   record.updatedAt = at;
-  record.history.push({ at, type: operation === 'status' ? 'status' : operation === 'occurrence' ? 'occurrence' : 'updated', status: record.status, evidence, source });
+  const type = operation === 'status' || operation === 'occurrence' ? operation : 'updated';
+  record.history.push({ at, type, status: record.status, evidence, source });
   return record;
 }
 

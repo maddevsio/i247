@@ -22,8 +22,10 @@ type Pools = ProductQuota['quota']['pools'];
 function structuredPools(limits: NonNullable<Usage['limits']>, base: Pools[number]['windows'], scoped: Pools) {
   for (const item of limits) {
     if (item.percent == null) continue;
-    const minutes = item.kind === 'session' || item.group === 'session' ? 300
-      : item.kind === 'weekly_all' || item.kind === 'weekly_scoped' || item.group === 'weekly' ? 10080 : null;
+    const weekly = item.kind === 'weekly_all' || item.kind === 'weekly_scoped' || item.group === 'weekly';
+    const session = item.kind === 'session' || item.group === 'session';
+    const weeklyMinutes = weekly ? 10080 : null;
+    const minutes = session ? 300 : weeklyMinutes;
     const window = quotaWindow(minutes, item.percent, item.resets_at ?? null);
     if (item.kind === 'weekly_scoped') scoped.push({ windows: [window] }); else base.push(window);
   }

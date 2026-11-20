@@ -41,7 +41,8 @@ export async function readClaudeReset() {
     const result = responseSchema.safeParse(await postClaudeReset(credential.accessToken, organisation, grantId, id));
     if (!result.success) throw new VerbRefusal('Claude reset response unknown; apply fallback');
     const consumed = grants.find(item => item.id === grantId);
-    return { outcome: result.data.result === 'reset' ? 'reset' as const : result.data.result === 'already_used' ? 'alreadyRedeemed' as const : 'nothingToReset' as const,
+    const unchanged: 'alreadyRedeemed' | 'nothingToReset' = result.data.result === 'already_used' ? 'alreadyRedeemed' : 'nothingToReset';
+    return { outcome: result.data.result === 'reset' ? 'reset' as const : unchanged,
       remaining: result.data.resets_left == null || quota.resets == null || !consumed ? null : quota.resets.available_count - consumed.resets_left + result.data.resets_left };
   } };
 }

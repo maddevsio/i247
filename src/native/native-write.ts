@@ -22,7 +22,9 @@ export function nativeOperationValue(issue: NativeIssue, operation: NativeOperat
     const edge = operation.to ?? operation.from;
     return issue.blockedBy.nodes.some(item => item.id === edge) ? edge : null;
   }
-  return operation.kind === 'parent' ? issue.parent?.id ?? null : operation.kind === 'type' ? issue.issueType?.id ?? null : issue.issueFieldValues.nodes.find(item => item.field?.id === operation.field)?.optionId ?? null;
+  if (operation.kind === 'parent') return issue.parent?.id ?? null;
+  if (operation.kind === 'type') return issue.issueType?.id ?? null;
+  return issue.issueFieldValues.nodes.find(item => item.field?.id === operation.field)?.optionId ?? null;
 }
 
 function mutation(operation: NativeOperation) {

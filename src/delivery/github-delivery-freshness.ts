@@ -11,7 +11,7 @@ export function deliveryFreshness(settings: ReadinessConfig, pr: number, head: s
     pullRequest(number:${pr}){state mergeable headRefOid baseRefName commits(last:1){pageInfo{hasNextPage} nodes{commit{${mergeCiFields}}}}}
   } rateLimit{cost remaining resetAt}}`;
   const [owner, name] = settings.repository.split('/');
-  const payload = githubGraphqlRequest(query, { owner, name });
+  const payload: unknown = githubGraphqlRequest(query, { owner, name });
   const base = z.object({ repository: z.object({ defaultBranchRef: z.object({ name: z.string().min(1),
     target: z.object({ oid: z.string().regex(/^[a-f0-9]{40}$/) }), compare: z.object({ behindBy: z.number().int().nonnegative() }) }) }) }).parse(payload).repository.defaultBranchRef;
   const observed = deliveryMergeCi(settings, pr, payload);

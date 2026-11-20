@@ -36,7 +36,8 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>, freshMill
   }
   if (result.error || result.status !== 0) {
     const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
-    return unknown('command', code === 'ETIMEDOUT' ? 'timeout' : code === 'ENOBUFS' ? 'output_limit' : 'command_failed');
+    if (code === 'ETIMEDOUT') return unknown('command', 'timeout');
+    return unknown('command', code === 'ENOBUFS' ? 'output_limit' : 'command_failed');
   }
   try {
     const input = externalCapacitySchema.parse(JSON.parse(result.stdout));

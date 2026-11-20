@@ -19,5 +19,9 @@ export function quotaWindow(minutes: number | null, used: number, resets: string
   const clamped = Math.max(0, used);
   const rounded = clamped < 100 ? Math.min(99, Math.round(clamped)) : Math.min(1000, Math.round(clamped));
   return { window_minutes: minutes, used_percent: expired ? null : rounded, remaining_percent: expired ? null : Math.max(0, 100 - rounded),
-    resets_at: resets === null ? null : new Date(resets).toISOString(), state: expired ? 'expired_window' : used >= 100 ? 'exhausted' : 'open' };
+    resets_at: resets === null ? null : new Date(resets).toISOString(), state: expired ? 'expired_window' : windowState(used) };
+}
+
+function windowState(used: number): 'exhausted' | 'open' {
+  return used >= 100 ? 'exhausted' : 'open';
 }
