@@ -75,7 +75,6 @@ jobs:
       CANDIDATE_PR: ${{ inputs.candidate_pr }}
       CANDIDATE_BATCH: ${{ inputs.candidate_batch }}
       GH_TOKEN: ${{ github.token }}
-      NAPI_RS_FORCE_WASI: error
     steps:
       # Network setup must release the shared runner promptly when hung.
       - name: Check out candidate source
