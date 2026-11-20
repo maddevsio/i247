@@ -2,20 +2,22 @@ import { vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { parse, stringify } from 'yaml';
+import { z } from 'zod';
 import { scopedConfigFile } from '../fixtures/fixture.js';
 import { githubExec } from '../../src/github/github-process.js';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub read'); }) }));
 
 import { expect, it } from 'vitest';
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { readStartupBriefing, startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails } from '../../src/bootstrap/render-briefing.js';
 import { repositoryAlias } from '../../src/github/repository-alias.js';
 import { consumerConfig, consumerConfigPath } from '../fixtures/config-fixture.js';
 
+const configDocumentSchema = z.record(z.string(), z.unknown());
 const roles = ['steward', 'dispatcher', 'builder', 'auditor', 'validator'];
 
 function expectSelectedProjectFacts(source: string) {
-  const context = JSON.parse(source);
+  const context = readStartupBriefing(source);
   expect(context.project).toMatchObject({ id: 'consumer', root: '/tmp/consumer' });
   expect(context.project.context).toEqual({ entry: 'PRODUCT.md', directory: 'handbook', product: 'PRODUCT.md', architecture: 'handbook/architecture.md', reference: 'handbook/interfaces.md' });
   expect(context.role).toEqual(expect.any(String));
@@ -36,7 +38,7 @@ it('renders an unrelated consumer startup from its renamed roles, topology and c
   const config = consumerConfig();
   for (const role of roles) {
     const source = startupContext(config, role, 'consumer', consumerConfigPath);
-    expect(JSON.parse(source) as unknown).toHaveProperty('role', role);
+    expect(readStartupBriefing(source) as unknown).toHaveProperty('role', role);
     expectSelectedProjectFacts(source);
   }
   const text = renderBriefingDetails(startupContext(config, 'steward', 'consumer', consumerConfigPath));
@@ -46,27 +48,29 @@ it('renders an unrelated consumer startup from its renamed roles, topology and c
 });
 
 it('uses the configured supervision role and finding discovery while preserving #722 behavior', () => {
-  const context = JSON.parse(startupContext(consumerConfig(), 'steward', 'consumer', consumerConfigPath));
-  expect(context.supervision.startup.start).toContain('--role steward');
-  expect(context.supervision.findings.command).toContain('--role steward');
-  expect(context.supervision.findings.discovery).toMatch(/configured board and finding inventory/);
-  expect(context.supervision.closedLoop.checklist).toMatch(/sent.*consumed.*effective/);
-  expect(context.supervision.closedLoop.effect).toMatch(/sent.*consumed.*effective/);
-  expect(context.supervision.startup.tick).toMatch(/reuse a fresh board/);
-  expect(context.supervision.findings.lifecycle).toMatch(/24-hour.*runtime verification evidence.*quiet day/);
+  const context = readStartupBriefing(startupContext(consumerConfig(), 'steward', 'consumer', consumerConfigPath));
+  const { supervision } = context;
+  if (!supervision) throw new Error('Expected supervisor guidance');
+  expect(supervision.startup.start).toContain('--role steward');
+  expect(supervision.findings.command).toContain('--role steward');
+  expect(supervision.findings.discovery).toMatch(/configured board and finding inventory/);
+  expect(supervision.closedLoop.checklist).toMatch(/sent.*consumed.*effective/);
+  expect(supervision.closedLoop.effect).toMatch(/sent.*consumed.*effective/);
+  expect(supervision.startup.tick).toMatch(/reuse a fresh board/);
+  expect(supervision.findings.lifecycle).toMatch(/24-hour.*runtime verification evidence.*quiet day/);
   expect(JSON.stringify(context.supervision)).not.toContain('#147');
 });
 
 it('retains universal product and legacy compatibility facts', () => {
   expect(repositoryAlias('https://github.com/maddevsio/project-24-7/issues/1')).toBe('https://github.com/maddevsio/i247/issues/1');
-  const context = JSON.parse(startupContext(consumerConfig(), 'builder', 'consumer', consumerConfigPath));
+  const context = readStartupBriefing(startupContext(consumerConfig(), 'builder', 'consumer', consumerConfigPath));
   expect(context.runtime).toContain("'i247'");
-  expect(context.prReadiness.protocol).toBe('https://github.com/maddevsio/i247/blob/main/docs/worker-protocol.md');
+  expect(context.prReadiness?.protocol).toBe('https://github.com/maddevsio/i247/blob/main/docs/worker-protocol.md');
 });
 
 it('keeps static issue sections and default supervisor/coordinator startup local', async () => {
   const fixture = scopedConfigFile();
-  const config = parse(readFileSync(fixture.path, 'utf8'));
+  const config = configDocumentSchema.parse(parse(readFileSync(fixture.path, 'utf8')));
   config.operational = { driver: 'github-variables' };
   config.capacity = { throttle: { providers: {}, github: {} } };
   config.sensors = { live: { enabled: true, at: ['briefing'], audience: ['supervisor', 'coordinator'], thresholds: [] } };
@@ -94,7 +98,7 @@ it('keeps static issue sections and default supervisor/coordinator startup local
 it('reads supervision handover when another standalone role is the entrypoint', () => {
   const config = consumerConfig();
   config.topology.entrypoint = 'dispatcher';
-  const context = JSON.parse(startupContext(config, 'steward', 'consumer', consumerConfigPath));
+  const context = readStartupBriefing(startupContext(config, 'steward', 'consumer', consumerConfigPath));
   expect(context.nextCommand).toContain('handover read --role steward --session <actual-T3-thread-id>');
   expect(context.nextCommand).not.toContain(' start');
 });

@@ -4,16 +4,28 @@ import { runCli } from '../../src/cli/cli.js';
 import { shellCommands } from '../../src/documentation/shell.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
+import { z } from 'zod';
 import * as bootstrapOwner from '../../src/bootstrap/bootstrap.js';
 import * as configOwner from '../../src/config/config-file.js';
 import { targetConfigs, handoffTransport } from '../fixtures/bootstrap-fixture.js';
 
+const commandTextSchema = z.string();
+const helpCommandSchema = z.object({ command: commandTextSchema });
+const briefingPlanSchema = z.object({
+  expected: z.object({ help: z.array(helpCommandSchema) }),
+  briefing: z.object({ nextCommand: commandTextSchema }),
+});
+const onboardingSchema = z.looseObject({ next: commandTextSchema });
+const diagnosticsSchema = onboardingSchema.extend({ step: z.string().optional() });
+
 it('routes generated status and delivery handoffs to each selected repository', () => {
   const transport = handoffTransport();
   try {
-    for (const project of ['alpha', 'beta']) {
-      const bootstrap = JSON.parse(bootstrapOwner.startupContext(configOwner.loadConfig(targetConfigs[project]), 'implementer', project, targetConfigs[project]));
-      for (const handoff of [bootstrap.prReadiness.start, bootstrap.prReadiness.check]) {
+    for (const project of ['alpha', 'beta'] as const) {
+      const bootstrap = bootstrapOwner.readStartupBriefing(bootstrapOwner.startupContext(configOwner.loadConfig(targetConfigs[project]), 'implementer', project, targetConfigs[project]));
+      const readiness = bootstrap.prReadiness;
+      if (!readiness) throw new Error('Expected project readiness guidance');
+      for (const handoff of [readiness.start, readiness.check]) {
         transport.reset();
         const command = handoff.replace(/^'[^']+' /, `'${process.cwd()}/bin/i247' --format json `).replace('--issue N', '--issue 8').replace('--pr N', '--pr 17')
           .replace('--sha <full-head-sha>', `--sha ${'a'.repeat(40)}`);
@@ -52,7 +64,7 @@ it('replays an explicit Alpha briefing generated in Alpha without using Beta dis
       process.chdir(alpha);
       let output = '';
       await runCli(['briefing', '--role', 'reviewer', ...selectors], text => { output += text; });
-      const [command] = shellCommands(JSON.parse(output));
+      const [command] = shellCommands(commandTextSchema.parse(JSON.parse(output)));
       expect(command.slice(0, 3)).toEqual(['i247', '--config', selected]);
       transport.reset();
       expect(() => execFileSync(binary, command.slice(1), { cwd: beta, env: transport.env, stdio: 'pipe', timeout: 15000 })).toThrow();
@@ -76,34 +88,34 @@ it('replays command-help and onboarding commands against the selected Alpha conf
     const role = ['--role', 'coordinator', '--format', 'json'];
     const explicit = ['--config', 'i247.yaml'];
     for (const selectors of [['config', ...explicit], ['--input', 'help.json']]) {
-      const help = JSON.parse(run(alpha, ['command-help', ...role, ...selectors]));
+      const help = helpCommandSchema.parse(JSON.parse(run(alpha, ['command-help', ...role, ...selectors])));
       expect(JSON.parse(run(beta, [...replay(help.command), '--format', 'json'])) as unknown).toHaveProperty('project', 'alpha');
     }
-    const plan = JSON.parse(run(alpha, ['briefing', '--role', 'reviewer', ...explicit, '--dry-run', '--format', 'json']));
-    const review = plan.expected.help.find((help: { command: string }) => help.command.startsWith('i247 review '));
-    expect(replay(review.command).slice(0, 3)).toEqual(['review', '--config', selected]);
+    const plan = briefingPlanSchema.parse(JSON.parse(run(alpha, ['briefing', '--role', 'reviewer', ...explicit, '--dry-run', '--format', 'json'])));
+    const review = plan.expected.help.find(help => help.command.startsWith('i247 review '));
+    expect(replay(review!.command).slice(0, 3)).toEqual(['review', '--config', selected]);
     expect(shellCommands(plan.briefing.nextCommand)[0].slice(0, 3)).toEqual(['i247', '--config', selected]);
     expect(JSON.parse(run(beta, ['config', 'show', '--format', 'json'])) as unknown).toHaveProperty('project', 'beta');
 
-    const hello = JSON.parse(run(alpha, ['hello', '--input', 'hello.json', '--format', 'json']));
+    const hello = onboardingSchema.parse(JSON.parse(run(alpha, ['hello', '--input', 'hello.json', '--format', 'json'])));
     transport.reset();
-    const diagnostics = JSON.parse(run(beta, [...replay(hello.next), '--format', 'json']));
+    const diagnostics = diagnosticsSchema.parse(JSON.parse(run(beta, [...replay(hello.next), '--format', 'json'])));
     expect(diagnostics.step).toBe('task-fields');
     expect(transport.calls()).toContain('"owner":"alpha-org"');
     expect(transport.calls()).not.toContain('beta-org');
-    const relativeDiagnostics = JSON.parse(run(alpha, ['diagnostics', ...explicit, '--format', 'json']));
+    const relativeDiagnostics = diagnosticsSchema.parse(JSON.parse(run(alpha, ['diagnostics', ...explicit, '--format', 'json'])));
     expect(relativeDiagnostics.next).toBe(diagnostics.next);
     expect(run(beta, replay(relativeDiagnostics.next))).toContain(`Config valid: ${selected}`);
 
     const valid = readFileSync(selected, 'utf8');
     writeFileSync(selected, valid + '\noperational: {driver: file, path: bad-overlay.yaml}\n');
     writeFileSync(join(alpha, 'bad-overlay.yaml'), '[bad overlay]');
-    const overlay = JSON.parse(run(alpha, ['hello', ...explicit, '--format', 'json']));
+    const overlay = onboardingSchema.parse(JSON.parse(run(alpha, ['hello', ...explicit, '--format', 'json'])));
     expect(overlay.checked).toContain('Effective configuration is invalid');
-    expect(JSON.parse(run(beta, [...replay(overlay.next), '--format', 'json'])).checked).toContain('bad-overlay.yaml');
+    expect(JSON.parse(run(beta, [...replay(overlay.next), '--format', 'json'])) as unknown).toHaveProperty('checked', expect.stringContaining('bad-overlay.yaml'));
 
     writeFileSync(selected, 'invalid: config');
-    const invalid = JSON.parse(run(alpha, ['hello', ...explicit, '--format', 'json']));
+    const invalid = onboardingSchema.parse(JSON.parse(run(alpha, ['hello', ...explicit, '--format', 'json'])));
     const checked = spawnSync(binary, [...replay(invalid.next), '--format', 'json'], {
       cwd: beta, env: transport.env, encoding: 'utf8', timeout: 15000,
     });

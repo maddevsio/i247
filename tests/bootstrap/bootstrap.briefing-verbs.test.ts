@@ -1,6 +1,6 @@
 import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
 import { expect, it } from 'vitest';
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { readStartupBriefing, startupContext } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
@@ -18,7 +18,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
   config.workflow = deliveryWorkflowFixture();
   for (const role of ['coordinator', 'implementer', 'reviewer', 'acceptor']) {
     const source = startupContext(config, role, 'example');
-    const context = JSON.parse(source);
+    const context = readStartupBriefing(source);
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') {
         expect(output).not.toContain('never ask the user');
@@ -40,7 +40,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
       else {
-        expect(JSON.parse(source).cleanup).toMatch(/^After the task is delivered: 'i247' task-cleanup/);
+        expect(readStartupBriefing(source).cleanup).toMatch(/^After the task is delivered: 'i247' task-cleanup/);
         expect(output).toContain(`--role ${role} --session <actual-T3-thread-id> --issue N`);
       }
       if (!context.decisionGuidance || output === source) {
@@ -98,7 +98,7 @@ it('advertises finding to a configured supervisor with publication authority', (
   const config = configuration();
   config.roles.supervisor = { profile: config.roles.coordinator.profile, permissions: ['github.update', 'finding.write', 'supervision.read'] };
   const source = startupContext(config, 'supervisor', 'example');
-  expect(JSON.parse(source).commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
+  expect(readStartupBriefing(source).commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
 });
 
 it('keeps command grants and supervisor sections with renamed roles and explicit permissions', () => {
@@ -106,37 +106,37 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
   const renamed = structuredClone(original);
   const names = roleFixture.renameRoles(renamed);
   for (const [before, after] of Object.entries(names)) {
-    const expected = JSON.parse(startupContext(original, before, 'example'));
-    const actual = JSON.parse(startupContext(renamed, after, 'example'));
+    const expected = readStartupBriefing(startupContext(original, before, 'example'));
+    const actual = readStartupBriefing(startupContext(renamed, after, 'example'));
     expect(actual.commands).toEqual(expected.commands);
     expect(actual.supervision).toEqual(JSON.parse(JSON.stringify(expected.supervision).replaceAll('--role supervisor', `--role ${after}`)));
     expect(actual.communicationRules).toEqual(expected.communicationRules);
     if (before === 'supervisor') {
-      expect(actual.supervision.startup.start).toContain(`--role ${after}`);
-      expect(actual.supervision.findings.command).toContain(`--role ${after}`);
+      expect(actual.supervision?.startup.start).toContain(`--role ${after}`);
+      expect(actual.supervision?.findings.command).toContain(`--role ${after}`);
       expect(JSON.stringify(actual.supervision)).not.toContain('--role supervisor');
     }
   }
   renamed.roles.supervisor = { profile: original.roles.supervisor.profile, permissions: ['github.update'] };
   renamed.topology.actors = { ...renamed.topology.actors, supervisor: { placement: 'standalone' } };
-  const unprivileged = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
+  const unprivileged = readStartupBriefing(startupContext(renamed, 'supervisor', 'example'));
   expect(unprivileged.supervision).toBeNull();
   expect(unprivileged.taskCreation).toBeNull();
   expect(unprivileged.commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
   renamed.roles.supervisor.permissions = ['finding.write'];
-  const noWrite = JSON.parse(startupContext(renamed, 'supervisor', 'example'));
+  const noWrite = readStartupBriefing(startupContext(renamed, 'supervisor', 'example'));
   expect(noWrite.commands.map((entry: { command: string }) => entry.command)).toContain('i247 finding');
 });
 
 it('uses launcher defaults safely and carries waiting and exact decision guidance', () => {
   const config = configuration();
   const defaultConfig = `${process.cwd()}/i247.yaml`;
-  expect(JSON.parse(startupContext(config, 'reviewer', 'example')).runtime).not.toContain('--config');
-  const absolute = JSON.parse(startupContext(config, 'reviewer', 'example', defaultConfig));
+  expect(readStartupBriefing(startupContext(config, 'reviewer', 'example')).runtime).not.toContain('--config');
+  const absolute = readStartupBriefing(startupContext(config, 'reviewer', 'example', defaultConfig));
   expect(absolute.runtime).toContain(`--config '${defaultConfig}'`);
   expect(absolute.runtime).toContain(' review --role reviewer');
-  expect(absolute.prReadiness.completion).toContain(' review ');
-  expect(absolute.decisionGuidance.join(' ')).toContain('Review: APPROVE|CHANGES @ <sha>');
+  expect(absolute.prReadiness?.completion).toContain(' review ');
+  expect(absolute.decisionGuidance?.join(' ')).toContain('Review: APPROVE|CHANGES @ <sha>');
   for (const role of Object.keys(config.roles)) {
     const source = startupContext(config, role, 'example');
     expect(renderBriefing(source)).toContain('While waiting for CI, assignment or decisions, end your turn; events wake you.');
