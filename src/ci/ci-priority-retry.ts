@@ -6,6 +6,8 @@ import type { FactoryConfig } from '../config/config.js';
 import { githubExec } from '../github/github-process.js';
 import { github } from '../pr/pr-observation.js';
 
+const retryRunSchema = z.object({ status: z.string(), conclusion: z.string().nullable().optional() });
+
 const receipt = z.object({ run: z.number().int().positive(), phase: z.enum(['displaced', 'retry-uncertain']) });
 
 /** Record the explicit retry before a queued run can be displaced. */
@@ -33,7 +35,7 @@ export function retryDisplacedRuns(config: FactoryConfig, sha: string) {
     withIssueWriter(project.githubReadiness!.ciSource!.repository, observed.run, () => {
       const retained = receipt.parse(JSON.parse(fs.readFileSync(path, 'utf8')));
       if (retained.phase !== 'displaced') return;
-      const current = z.object({ status: z.string(), conclusion: z.string().nullable().optional() }).parse(github(`${root}/${retained.run}`));
+      const current = retryRunSchema.parse(github(`${root}/${retained.run}`));
       if (current.status !== 'completed' || current.conclusion !== 'cancelled') return;
       fs.writeFileSync(path, JSON.stringify({ ...retained, phase: 'retry-uncertain' }), { mode: 0o600, flush: true });
       githubExec('gh', ['api', `${root}/${retained.run}/rerun`, '--method', 'POST'], { encoding: 'utf8', timeout: 30000 });

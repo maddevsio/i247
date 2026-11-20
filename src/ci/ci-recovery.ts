@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ciCollection } from './ci-collection.js';
 import { ciApi } from './ci-api.js';
-import { ciResult, runSchema, sha, type CiEvidence, type CiInput, type CiRun } from './ci-evidence.js';
+import { ciRunsSchema, ciResult, sha, type CiEvidence, type CiInput, type CiRun } from './ci-evidence.js';
 
 const freshnessPullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string() }), mergeable: z.boolean().nullable() });
 const ancestryComparisonSchema = z.object({ behind_by: z.number().int().nonnegative() });
@@ -21,7 +21,7 @@ export function cancelledRecovery(root: string, evidence: CiEvidence) {
   const run = evidence.run!;
   const supersedes = (candidate: CiRun) => candidate.id > run.id && candidate.head_branch === run.head_branch
     && candidate.path === run.path && ['push', 'workflow_dispatch'].includes(candidate.event);
-  const runs = ciCollection(`${root}/actions/workflows/${evidence.workflow}/runs?branch=${encodeURIComponent(run.head_branch)}&created=${encodeURIComponent('>=' + run.created_at)}&per_page=100`, 'workflow_runs', runSchema, page => page.some(supersedes));
+  const runs = ciCollection(`${root}/actions/workflows/${evidence.workflow}/runs?branch=${encodeURIComponent(run.head_branch)}&created=${encodeURIComponent('>=' + run.created_at)}&per_page=100`, 'workflow_runs', ciRunsSchema, page => page.some(supersedes));
   if (!runs) return ciResult(evidence, 'unavailable', 'incomplete_runs');
   const newer = runs.filter(supersedes).sort((a, b) => b.id - a.id)[0];
   return newer ? { ...ciResult(evidence, 'stale', 'superseded_by_newer_run'), superseding_run: newer }

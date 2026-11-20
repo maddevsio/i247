@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { ciApi } from './ci-api.js';
 
+const pageSchema = z.object({ total_count: z.number().int().nonnegative() }).catchall(z.unknown());
+
 /** Bound REST reads to ten pages; callers may stop once a page proves their answer. */
-export function ciCollection<T extends { id: number }>(endpoint: string, key: string, schema: z.ZodType<T>, proven: (items: T[]) => boolean = () => false) {
+export function ciCollection<T extends { id: number }>(endpoint: string, key: string, schema: z.ZodType<T[]>, proven: (items: T[]) => boolean = () => false) {
   const found = new Map<number, T>();
   for (let page = 1; page <= 10; page++) {
-    const response = z.object({ total_count: z.number().int().nonnegative() }).catchall(z.unknown()).parse(ciApi(page === 1 ? endpoint : `${endpoint}&page=${page}`));
-    const items = z.array(schema).parse(response[key]);
+    const response = pageSchema.parse(ciApi(page === 1 ? endpoint : `${endpoint}&page=${page}`));
+    const items = schema.parse(response[key]);
     const previous = found.size;
     for (const item of items) found.set(item.id, item);
     if (proven(items) || found.size >= response.total_count) return [...found.values()];

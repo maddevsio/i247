@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ciCollection } from './ci-collection.js';
 import { ciApi } from './ci-api.js';
-import { ciResult, jobSchema, runSchema, sha } from './ci-evidence.js';
+import { ciJobsSchema, ciResult, runSchema, sha } from './ci-evidence.js';
 import { mergeResultTitle } from './ci-merge-result.js';
 import { inspectRun, type RunObservation } from './ci-run-observation.js';
 
@@ -33,7 +33,7 @@ export function retainedMergeCi(context: Context, pinned?: { merge: string; base
 
 function retainedTuple(context: Context, run: z.infer<typeof runSchema>) {
   const { root, input, required } = context;
-  const jobs = ciCollection(`${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`, 'jobs', jobSchema);
+  const jobs = ciCollection(`${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`, 'jobs', ciJobsSchema);
   if (!jobs) return null;
   const names = [run.display_title, ...jobs.filter(job => required.includes(job.name)).flatMap(job => job.steps ?? []).map(step => step.name.replace(/^Verify candidate identity · /, ''))];
   for (const name of names) {

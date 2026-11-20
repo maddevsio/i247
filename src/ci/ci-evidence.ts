@@ -63,3 +63,6 @@ function localCheck(config: CiConfig, request: CiRequest) {
   const setting = request.project === undefined ? config.localCheck : config.ci!.localCheck;
   return setting === 'quick' ? 'quick' : 'check';
 }
+
+export const ciRunsSchema = z.array(runSchema);
+export const ciJobsSchema = z.array(jobSchema);

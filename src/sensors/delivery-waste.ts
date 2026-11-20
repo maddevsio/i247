@@ -3,7 +3,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { readBodyState, type BodyState } from '../publication/github-body.js';
 import { githubPages } from '../pr/pr-observation.js';
 import { ciCollection } from '../ci/ci-collection.js';
-import { runSchema, type CiRun } from '../ci/ci-evidence.js';
+import { ciRunsSchema, type CiRun } from '../ci/ci-evidence.js';
 import { leadTimeFacts } from './lead-time-facts.js';
 import { median } from './timing-summary.js';
 import { deliverySteps, type DeliveryStep } from '../delivery/delivery-step-log.js';
@@ -33,7 +33,7 @@ export function deliveryWaste(config: FactoryConfig) {
     const mergedAt = facts[`pr${index}`]?.mergedAt;
     return mergedAt && mergedAt >= since && mergedAt < until ? [{ state, ...state.delivery!, mergedAt }] : [];
   });
-  const runs = ciCollection(`${root}/actions/workflows/${encodeURIComponent(source.workflow)}/runs?event=workflow_dispatch&created=${encodeURIComponent(`${since}..${until}`)}&per_page=100`, 'workflow_runs', runSchema);
+  const runs = ciCollection(`${root}/actions/workflows/${encodeURIComponent(source.workflow)}/runs?event=workflow_dispatch&created=${encodeURIComponent(`${since}..${until}`)}&per_page=100`, 'workflow_runs', ciRunsSchema);
   if (!runs) return { ...unknown, reason: 'Run collection incomplete.' };
   const candidates = runs.flatMap(run => candidate(run, delivered));
   const batches = new Map<string, number[]>();
