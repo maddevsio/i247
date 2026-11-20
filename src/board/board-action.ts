@@ -8,6 +8,7 @@ import type { prStatus } from '../pr/pr-status.js';
 import { submissionRoles, planningRoles, deliveryRoles } from './action-roles.js';
 import { decisionsFor } from '../publication/decisions.js';
 import { taskLabelEqual } from '../config/policy.js';
+import { invocationConfigFlag, selectedConfigSource } from '../config/config-source.js';
 import { ciNext } from '../ci/ci.js';
 
 function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, integration: ReturnType<typeof prIntegration>, marks: Record<string, string>, contract: ReturnType<typeof readinessForIssue>, config: FactoryConfig, ci: BoardFacts['ci'], retainedReview: boolean) {
@@ -48,7 +49,7 @@ function refreshPrerequisites(rows: ReturnType<typeof actionableOutcomes>, contr
 }
 
 function mergeCiAction(ci: NonNullable<BoardFacts['ci']>, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, config: FactoryConfig) {
-  const next = ciNext(ci, pull.head.ref ?? '', String(pull.number));
+  const next = ciNext(ci, pull.head.ref ?? '', String(pull.number), selectedConfigSource(config, 'invocation'));
   const decisionsPassed = readiness.rows.filter(row => row.requiredForDelivery && row.source !== 'ci').every(row => row.verdict === 'passed');
   if (next.state === 'stale-merge-base' && decisionsPassed) return { actor: deliveryRoles(config), next: 'Run guarded deliver (refreshes base CI)', actionable: true };
   if (ci.status === 'failure' || ci.status === 'cancelled') return { actor: 'CI operator', next: next.inspect ?? next.next, actionable: true };
@@ -91,7 +92,7 @@ export function rowAction(facts: BoardFacts, marks: Record<string, string>, proj
   const { task, candidates, pull, readiness, integration, contract, ci, retainedReview } = facts;
   const fallback = { actor: task.owner, next: task.execution?.next ?? task.next, actionable: false };
   if (task.advisory.admission.reason === 'invalid_factory_task') return { ...fallback, actor: planningRoles(config),
-    next: `${task.advisory.admission.next}; adopt with i247 task-edit --project <project> --role <configured-task-editor> --session <bound-session> --issue ${task.issue} --type <native-type> --priority <configured-priority> --state auto; reconcile task text to the template` };
+    next: `${task.advisory.admission.next}; adopt with i247 task-edit${invocationConfigFlag(config) || ' --config <config>'} --role <configured-task-editor> --session <bound-session> --issue ${task.issue} --type <native-type> --priority <configured-priority> --state auto; reconcile task text to the template` };
   if (task.advisory.admission.reason === 'state_label_blocks_assignment') return { ...fallback, actor: planningRoles(config), next: task.advisory.admission.next };
   if (!task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied)) return { ...fallback, actor: planningRoles(config), next: 'Wait for dependencies; inspect task-status' };
   if (candidates.length > 1) return { ...fallback, actor: planningRoles(config), next: 'Reconcile multiple candidate PRs' };

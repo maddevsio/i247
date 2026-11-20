@@ -4,8 +4,6 @@
   "name": "repeated desired edit remains local and idempotent",
   "args": [
     "set",
-    "--project",
-    "example",
     "--config",
     "config.json",
     "--role",

@@ -8,6 +8,7 @@ export interface Registration {
   permission: string | null;
   order: number;
   fields?: Record<string, z.ZodType>;
+  installation?: boolean;
   releasedWriter?: boolean;
   globalOptions?: boolean;
   load: () => Promise<(context: CliContext) => void | Promise<void>>;

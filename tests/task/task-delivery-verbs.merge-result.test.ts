@@ -262,6 +262,6 @@ async function cliJson(c: ReturnType<typeof candidate>, command: string, flags: 
   const { writeFileSync } = await import('node:fs');
   writeFileSync(fixtureFile.path, JSON.stringify(c.f.config));
   const output = vi.fn();
-  await runCli([command, '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json', ...flags], output);
+  await runCli([command, '--config', fixtureFile.path, '--issue', '8', '--format', 'json', ...flags], output);
   return JSON.parse(output.mock.calls[0][0]);
 }

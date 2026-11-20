@@ -38,7 +38,7 @@ observe or enforce it. Deliver context directly, without skills: introductory
 context may be complete, while working details arrive through tools, `next:`
 hints and status indicators that say when to act.
 
-Example: `i247 briefing --role implementer --project i247 --issue 434` supplies
+Example: `i247 briefing --role implementer --issue 434` supplies
 startup context and points to the next action instead of inlining every manual.
 
 ## Sensors
@@ -51,7 +51,7 @@ Tests are one sensor; quota meters, readiness boards, lead time and conflict cou
 are others. Make sensors configurable like plugins for i247 and future projects.
 Base decisions on observed sensor data; keep missing observations unknown.
 
-Example: `i247 capacity --project i247 --role coordinator --session actual-thread-id` reports quota observations so assignment
+Example: `i247 capacity --role coordinator --session actual-thread-id` reports quota observations so assignment
 decisions can use measured capacity rather than assumptions.
 
 ## Lean, explicit CLI
@@ -61,7 +61,7 @@ Make intent explicit: omitted flags must not silently move a task to READY.
 Hint role-relevant tools at the point of use. Accept flags or JSON/Markdown on
 stdin; return token-efficient text for agents and JSON for structured consumers.
 
-Example: `i247 task-edit --project i247 --role coordinator --session "$T3CODE_THREAD_ID" --issue 434 --state auto`
+Example: `i247 task-edit --role coordinator --session "$T3CODE_THREAD_ID" --issue 434 --state auto`
 explicitly requests readiness recomputation.
 
 ## Configurable process
@@ -83,7 +83,7 @@ add a guard after a real incident demonstrates the need. Tooling must speed up
 our own work. Remove or simplify safeguards whose cost exceeds the risk they cover.
 
 Example: start the [T3 CLI message-delivery trial](adr/active/allow-t3-cli-message-delivery.md)
-with one observed scheduler. `i247 adr show allow-t3-cli-message-delivery --project i247`
+with one observed scheduler. `i247 adr show allow-t3-cli-message-delivery`
 shows that bounded decision; implementation follows in a separate task.
 
 ## Inspiration and working references

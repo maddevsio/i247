@@ -10,16 +10,16 @@ Use the existing text or JSON output for board, capacity, GitHub request
 inventory:
 
 ```sh
-i247 board --project i247 --format text
-i247 board --project i247 --format json
-i247 capacity --project i247 --role coordinator --session actual-thread-id --format json
+i247 board --format text
+i247 board --format json
+i247 capacity --role coordinator --session actual-thread-id --format json
 i247 github-inventory --format json
 i247 config reference --format md
 ```
 
 `brief` and `markdown` remain text aliases for ordinary commands. Configuration
 reference supports compact text and `md`/`markdown` tables; it does not support
-JSON. `config show --project i247 --format json` exposes effective operational
+JSON. `config show --format json` exposes effective operational
 values.
 
 The state command family, `config status`, and `config apply` print human-readable

@@ -51,10 +51,8 @@ characters before trimming, and task input limits count UTF-8 bytes.
 See the [configuration schema](../src/config/config.ts)
 for fields, local bounds and an executable configuration example.
 
-Capacity without `PROJECT` uses factory policy and retains its factory-wide quota
-observation and conservative GitHub reserve. Optional `PROJECT` selects that
-project's timing policy without changing provider/account identity or inventing
-model capacity. Successful external snapshots are shared by source identity;
+Capacity uses the selected configuration's timing policy and conservative GitHub
+reserve. Provider and account identity come from the observation source. Successful external snapshots are shared by source identity;
 each read applies its selected reuse/freshness limits. Native failure fallback
 uses the selected history age and never treats last-known quota as available.
 Queue-specific polling remains governed by existing `delivery.queue` settings.
@@ -227,8 +225,8 @@ network or require the illustrative project's filesystem paths to exist.
 
 Shell fences contain runnable commands: verbs, flags and required fields are
 checked against the production catalog. Inline commands may describe partial syntax; their vocabulary is checked.
-Complete inline invocations with a project selector also validate required fields;
-ellipses, optional brackets and alternative values explicitly denote syntax references. Continue long shell commands with a backslash. Relative Markdown links
+Complete inline invocations with an explicit `--config` also validate required fields.
+Ellipses, optional brackets and alternative values explicitly denote syntax references. Continue long shell commands with a backslash. Relative Markdown links
 must resolve on disk, including Markdown heading anchors; external URLs are not fetched.
 
 Startup selectors such as `--config` may precede the i247 verb. Every invocation
@@ -260,9 +258,8 @@ including independent decision briefings.
 The live config at `i247.yaml` targets this repository. See
 [operational stores and config commands](operational-config.md). For your own target, copy
 `i247.bootstrap.yaml`, set its project root, GitHub repository, body writer,
-CI workflow/checks and agent profiles, then pass `--config path/to/config.yaml`
-and its project key as `PROJECT` to each command. Roots resolve relative to
-the config file.
+CI workflow/checks and agent profiles. Pass `--config path/to/config.yaml` when
+working outside its checkout. Roots resolve relative to the config file.
 
 ## Shared and role-specific context
 
@@ -309,7 +306,7 @@ cancelled tool calls and [Communication](principles.md#communication) for
 role and channel languages.
 
 Supervisor startup and operating guidance comes from
-`i247 briefing --role supervisor --project i247`.
+`i247 briefing --role supervisor`.
 Optional `tasks.maxActive` (positive integer)
 and `featureFreeze` (boolean) declare owner policy for that briefing; omitted
 values remain unknown. They guide supervision and do not add assignment enforcement.
@@ -350,7 +347,7 @@ OpenCode candidates currently apply only to implementer, pending reviewer qualit
 
 Use `i247 <verb> --help` / `--schema` for commands.
 `i247 config reference --format text|md` renders a compact configuration
-reference from the current schema; `i247 config show --project i247` shows
+reference from the current schema; `i247 config show` shows
 effective operational values. See the [commented example](../i247.bootstrap.yaml),
 [config schema](../src/config/config.ts) and [workflow](../.github/workflows/check.yml).
 Generated reference documents are not committed or generated during delivery.

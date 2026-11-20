@@ -7,7 +7,7 @@ import type { FactoryConfig } from '../config/config.js';
 export function verdictSchema(command: string, selectors: Record<string, unknown>, factory?: FactoryConfig) {
   if (!['review', 'decide'].includes(command)) return undefined;
   let values = command === 'review' ? ['approve', 'changes'] : ['approve', 'changes', 'accept', 'reject'];
-  if (typeof selectors.project === 'string' && (factory || typeof selectors.config === 'string')) {
+  if (factory || typeof selectors.config === 'string') {
     const config = factory ?? loadConfig(selectors.config as string);
     const settings = config.githubReadiness;
     if (settings) {
@@ -17,5 +17,5 @@ export function verdictSchema(command: string, selectors: Record<string, unknown
       if (configured.length) values = [...new Set(configured)];
     }
   }
-  return z.enum(values).describe('Decision verdicts use selected configuration/project/role; without selectors, legacy verdicts are shown.');
+  return z.enum(values).describe('Decision verdicts use selected configuration and role; without selectors, legacy verdicts are shown.');
 }

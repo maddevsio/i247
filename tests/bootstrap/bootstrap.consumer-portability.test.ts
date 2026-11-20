@@ -19,9 +19,9 @@ function expectSelectedProjectFacts(source: string) {
   expect(context.project).toMatchObject({ id: 'consumer', root: '/tmp/consumer' });
   expect(context.project.context).toEqual({ entry: 'PRODUCT.md', directory: 'handbook', product: 'PRODUCT.md', architecture: 'handbook/architecture.md', reference: 'handbook/interfaces.md' });
   expect(context.role).toEqual(expect.any(String));
-  expect(context.runtime).toContain(`--project 'consumer' --config '${consumerConfigPath}'`);
+  expect(context.runtime).toContain(`--config '${consumerConfigPath}'`);
   expect(context.runtime).toContain(`--role ${context.role}`);
-  expect(context.next).toContain("--project 'consumer'");
+  expect(context.next).toContain(`--config '${consumerConfigPath}'`);
   expect(source).not.toMatch(/#147|#148/);
   expect(source).not.toContain('maddevsio/i247/issues');
   expect(source).not.toContain("--project 'i247'");
@@ -41,7 +41,7 @@ it('renders an unrelated consumer startup from its renamed roles, topology and c
   }
   const text = renderBriefingDetails(startupContext(config, 'steward', 'consumer', consumerConfigPath));
   expect(text).toContain('briefing · steward · consumer');
-  expect(text).toContain(`--project 'consumer' --config '${consumerConfigPath}'`);
+  expect(text).toContain(`--config '${consumerConfigPath}'`);
   expect(text).toContain('https://github.com/maddevsio/i247/blob/main/docs/');
 });
 
@@ -76,7 +76,7 @@ it('keeps static issue sections and default supervisor/coordinator startup local
   for (const role of ['supervisor', 'coordinator']) {
     for (const section of ['', 'project', 'runtime', 'next', 'validation', 'commands', 'roleContext', 'operatingRules']) {
       let stdout = '';
-      await runCli(['briefing', '--config', fixture.path, '--project', 'example', '--role', role, '--issue', '773',
+      await runCli(['briefing', '--config', fixture.path, '--role', role, '--issue', '773',
         ...(section ? ['--section', section, '--format', 'json'] : [])], text => { stdout += text; });
       expect(githubExec).not.toHaveBeenCalled();
       if (section === 'operatingRules') expect(JSON.parse(stdout)[0].state).toBe('unknown');

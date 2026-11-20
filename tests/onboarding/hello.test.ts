@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
 import { runCli } from '../../src/cli/cli.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { startupFixture } from '../fixtures/onboarding/startup.js';
 
 it('guides setup for missing, invalid and valid configurations without writes', async () => {
@@ -19,17 +20,14 @@ it('guides setup for missing, invalid and valid configurations without writes', 
       const empty = join(fixture.root, 'empty'); mkdirSync(empty); process.chdir(empty);
       let missing = '';
       await runCli(['hello'], text => { missing += text; });
-      expect(missing).toContain('next: i247 init');
+      expect(missing).toContain(`next: i247 diagnostics --config '${fixture.path}'`);
     } finally { process.chdir(cwd); }
     let selected = '';
-    await runCli(['hello', '--config', join(fixture.root, 'absent'), '--project', 'requested', '--format', 'json'], text => { selected += text; });
-    expect(JSON.parse(selected).next).toBe("i247 init --project 'requested'");
+    await runCli(['hello', '--config', join(fixture.root, 'absent'), '--format', 'json'], text => { selected += text; });
+    expect(JSON.parse(selected).next).toBe("i247 init");
     selected = '';
-    await runCli(['hello', '--config', fixture.path, '--project', 'requested', '--format', 'json'], text => { selected += text; });
-    expect(JSON.parse(selected)).toMatchObject({ checked: expect.stringContaining('does not match configured project target'), next: expect.stringContaining("--project 'target'") });
-    selected = '';
-    await runCli(['hello', '--config', fixture.path, '--project', 'target', '--format', 'json'], text => { selected += text; });
-    expect(JSON.parse(selected).next).toContain("--project 'target'");
+    await runCli(['hello', '--config', fixture.path, '--format', 'json'], text => { selected += text; });
+    expect(JSON.parse(selected).next).toBe(`i247 diagnostics --config '${fixture.path}'`);
     let textOutput = '';
     await runCli(['hello', '--config', fixture.path], text => { textOutput += text; });
     expect(textOutput).toContain('next: i247 diagnostics');
@@ -44,4 +42,16 @@ it('guides setup for missing, invalid and valid configurations without writes', 
       expect(plan.steps.join(' ')).toContain('contextSourcePath');
     }
   } finally { fixture.remove(); }
+});
+
+
+it('offers init when the current directory and its parents have no config', async () => {
+  const directory = temporaryDirectory('hello-unconfigured-');
+  const cwd = process.cwd();
+  try {
+    process.chdir(directory.path);
+    let output = '';
+    await runCli(['hello', '--format', 'json'], text => { output += text; });
+    expect(JSON.parse(output).next).toBe('i247 init');
+  } finally { process.chdir(cwd); directory.remove(); }
 });

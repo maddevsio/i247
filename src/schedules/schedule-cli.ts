@@ -17,7 +17,7 @@ function renderStatus(result: ReturnType<typeof scheduleStatus>) {
 
 function bindFromFile(config: FactoryConfig, values: CliContext['values']) {
   if (!values.config || !values.role || !values.session || !values['input-file'] || values['dry-run'] || values['tick-seconds']) throw new VerbRefusal('schedule bind requires trusted role/session and --input-file actual-receipt.json; no dry-run or loop options');
-  requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config, config.id, 'desired-config');
+  requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config, 'desired-config');
   let receipt: unknown;
   try { receipt = JSON.parse(readFileSync(values['input-file'], 'utf8')); }
   catch { throw new VerbRefusal('Supply a readable JSON backend receipt; no timer was created or changed'); }

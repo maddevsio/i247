@@ -55,18 +55,18 @@ export function showBoard(context: CliContext) {
 }
 
 export function showBriefing(invocation: CliContext) {
-  const { values, positionals, write } = invocation;
-  if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE --project PROJECT');
-  if (positionals.length !== 1 || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config, --role and --project; task context is optional separate input');
+  const { values, explicitConfig, positionals, write } = invocation;
+  if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE');
+  if (positionals.length !== 1 || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config and --role; task context is optional separate input');
   validateBriefingPlan(values);
   const mode = briefingMode(values);
   const config = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);
   if (values['check-plan']) return checkBriefingPlan(invocation, config);
-  const { context, task } = briefingContext(config, values, mode);
+  const { context, task } = briefingContext(config, invocation, mode);
   const render = (alerts: Parameters<Parameters<typeof sensors.withBriefingSensorAlerts>[4]>[0]) => {
     context.sensorAlerts = alerts;
     const source = JSON.stringify(context, null, 2) + '\n';
-    const rules = briefingRules(config, values.role!, values.project!, values.config!);
+    const rules = briefingRules(config, values.role!, values.project!, explicitConfig);
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
     if (mode.section) return write(renderBriefingSection(source, mode.section));
     if (values.format !== 'json' && context.configuration) write(context.configuration.text);
@@ -85,11 +85,11 @@ function briefingCheckout(identity: Parameters<typeof taskCheckout>[0]): string 
   return 'Run from your worktree; never edit the primary checkout.';
 }
 
-function briefingContext(config: FactoryConfig, values: CliContext['values'], mode: ReturnType<typeof briefingMode>) {
+function briefingContext(config: FactoryConfig, { values, explicitConfig }: CliContext, mode: ReturnType<typeof briefingMode>) {
   const task = values.issue && mode.live
     ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
-  const context = JSON.parse(startupContext(config, values.role!, values.project!, values.config, assignment?.owner, mode.complete));
+  const context = JSON.parse(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete));
   if (values.issue) {
     context.nextCommand = context.nextCommand.replace('<approved-GitHub-task>', values.issue);
     context.next = context.next.replaceAll('<approved-GitHub-task>', values.issue);

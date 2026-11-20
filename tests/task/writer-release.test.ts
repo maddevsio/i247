@@ -44,10 +44,10 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === `rev-parse origin/${defaultBranch}` ? remote : common;
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
   });
-  const check = () => requireReleasedWriter(false, 'i247.yaml', 'example');
+  const check = () => requireReleasedWriter(false, 'i247.yaml');
   const refused = () => expect(check).toThrow('Live writes require a verified release; use ');
   try {
-    requireReleasedWriter(true, '', 'example'); expect(spawn).not.toHaveBeenCalled();
+    requireReleasedWriter(true, ''); expect(spawn).not.toHaveBeenCalled();
     refused(); branch = 'main'; check();
     defaultBranch = 'trunk'; refused(); branch = 'trunk'; check();
     for (const failure of [{ status: 1 }, { status: 0, error: new Error('missing gh') }, { status: 0, stdout: '{}' }, { status: 0, stdout: 'invalid' }]) {
@@ -84,15 +84,15 @@ it('blocks every publishing CLI route before GitHub access and leaves reads avai
       const input = (command === 'github-call' ? {} : schemaDocument(command).input) as { required?: string[]; anyOf?: { required?: string[] }[] };
       const required = input.anyOf?.[0]?.required ?? input.required ?? [];
       const fields = required.filter(key => !['config', 'project', 'role', 'session'].includes(key)).flatMap(key => [`--${key}`, key === 'verdict' ? 'approve' : '1']);
-      expect(() => runCli([command, ...fields, '--config', path, '--project', 'example', '--role', 'coordinator', '--session', 'probe'], () => {})).toThrow('Live writes require');
+      expect(() => runCli([command, ...fields, '--config', path, '--role', 'coordinator', '--session', 'probe'], () => {})).toThrow('Live writes require');
     }
     expect(delivery).not.toHaveBeenCalled();
     const write = vi.fn();
-    runCli(['briefing', '--config', path, '--project', 'example', '--role', 'implementer'], write);
+    runCli(['briefing', '--config', path, '--role', 'implementer'], write);
     expect(write).toHaveBeenCalled();
     config.githubReadiness = undefined;
     fs.writeFileSync(path, JSON.stringify(config));
-    expect(() => runCli(['task-start', '--config', path, '--project', 'example'], write)).toThrow('schema-valid input');
+    expect(() => runCli(['task-start', '--config', path], write)).toThrow('schema-valid input');
   } finally { temp.remove(); }
 });
 
@@ -179,7 +179,7 @@ it('allows sequential desired target edits only on a verified writer while retai
   const externalFile = paths.join(external.path, 'config.yaml'); fs.writeFileSync(externalFile, original);
   const state = { unrelated: '', remote: 'released', branch: 'main', tracked: true };
   mockDesiredWriter(file, original, state);
-  const flags = ['--config', file, '--project', 'example', '--role', 'coordinator', '--session', 'actual'];
+  const flags = ['--config', file, '--role', 'coordinator', '--session', 'actual'];
   const set = (role: string) => runCli(['config', 'set', ...flags, '--key', `scheduling.schedules.${role}-tick`, '--value', JSON.stringify({
     backend: 't3', owner: role, audience: [role], timing: { kind: 'interval', intervalSeconds: 900 },
     contents: { kind: 'prompt', prompt: 'Read current status.' },
@@ -207,8 +207,8 @@ it('allows sequential desired target edits only on a verified writer while retai
     expect(core.read()).toEqual(bound);
     expect(bound).toMatchObject({ stop: { active: true }, pending: [{ id: 'loan' }] });
     const before = fs.readFileSync(file, 'utf8');
-    const scoped = (path = file) => requireReleasedWriter(false, path, 'example', 'desired-config');
-    expect(() => requireReleasedWriter(false, file, 'example')).toThrow('Live writes require');
+    const scoped = (path = file) => requireReleasedWriter(false, path, 'desired-config');
+    expect(() => requireReleasedWriter(false, file)).toThrow('Live writes require');
     expect(() => scoped(other)).toThrow('Live writes require');
     expect(() => scoped(externalFile)).toThrow('Live writes require');
     expect(() => scoped(paths.join(temp.path, 'missing.yaml'))).toThrow('Live writes require');

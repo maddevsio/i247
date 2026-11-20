@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { afterEach, assert, expect, it, vi } from 'vitest';
 import { runContext } from '../../src/cli/cli-dispatch.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import { withActionSensors } from '../../src/sensors/action-sensors.js';
 import * as trackedConfig from '../../src/config/tracked-config.js';
 import * as configFile from '../../src/config/config-file.js';
@@ -33,7 +33,7 @@ it('keeps detailed opted-in task-assign facts and scheduled host threshold obser
   vi.spyOn(os, 'cpus').mockReturnValue(Array(8).fill({}));
   vi.spyOn(os, 'platform').mockReturnValue('linux');
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const context = cliInput(['task-assign', '--config', 'fixture', '--project', 'example'], vi.fn());
+  const context = cliInput(['task-assign', '--config', 'fixture'], vi.fn());
   try {
     await runContext(context);
     expect(action).toHaveBeenCalledOnce();
@@ -55,7 +55,7 @@ it('keeps action sensors advisory, honors enablement and audience, and supports 
   const read = vi.spyOn(trackedConfig, 'readTrackedConfig').mockReturnValue(config);
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const context = cliInput(['board', '--config', 'fixture', '--project', 'example', '--role', 'coordinator'], vi.fn());
+  const context = cliInput(['board', '--config', 'fixture', '--role', 'coordinator'], vi.fn());
   const action = vi.fn(() => 'done');
   expect(() => withActionSensors(context, () => { throw new Error('action failure'); })).toThrow('action failure');
   expect(withActionSensors(cliInput(['board'], vi.fn()), action)).toBe('done');

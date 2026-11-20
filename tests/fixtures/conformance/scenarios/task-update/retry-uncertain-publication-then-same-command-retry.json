@@ -9,8 +9,6 @@
     "implementer",
     "--session",
     "builder",
-    "--project",
-    "example",
     "--text",
     "{\"projectId\":\"example\",\"issue\":8,\"requestId\":\"inline-reconcile\",\"expectedVersion\":1,\"action\":\"reconcile\"}",
     "--format",

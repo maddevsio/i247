@@ -4,9 +4,8 @@ import type { CliContext } from './cli-input.js';
 import { commandRegistrations } from '../commands/registry.js';
 import { loadConfig } from '../config/config-file.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
-import { assertProject } from '../config/project-identity.js';
 
-/** Resolve the single installation before quota/admission, so omitting an alias cannot bypass policy. */
+/** Resolve the single installation before quota preparation and admission. */
 export function selectInstallation(context: CliContext) {
   const { command, values, positionals } = context;
   if (!requiresInstallation(context)) return;
@@ -14,12 +13,10 @@ export function selectInstallation(context: CliContext) {
   if (command === 'config' && positionals[1] === 'check') return;
   const observer = localBriefing(command, values) || command === 'state' || command === 'config' && positionals[1] !== 'apply';
   const selected = observer ? readTrackedConfig(values.config) : loadConfig(values.config);
-  if (values.project) assertProject(selected, values.project);
-  values.project ??= selected.id;
+  values.project = selected.id;
 }
 
 function requiresInstallation({ command, positionals }: CliContext) {
-  if (['init', 'hello', 'diagnostics'].includes(command)) return false;
   if (command === 'config' && positionals[1] === 'reference') return false;
-  return command === 'github-call' || commandRegistrations.find(entry => entry.name === command)?.inputs.includes('--project');
+  return command === 'github-call' || commandRegistrations.some(entry => entry.name === command && entry.installation);
 }

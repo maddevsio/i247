@@ -56,13 +56,22 @@ it.each(['flat-current', 'flat-release'])('updates across catalog layouts: %s', 
   const flatten = (revision: string) => actualFs.renameSync(join(revision, 'src/commands/commands.json'), join(revision, 'src/commands.json'));
   try {
     const first = installRuntimeScenario(context);
-    if (layout === 'flat-current') flatten(first);
+    if (layout === 'flat-current') {
+      flatten(first);
+      const filename = join(first, 'src/commands.json');
+      const commands: { name: string }[] = JSON.parse(actualFs.readFileSync(filename, 'utf8'));
+      actualFs.writeFileSync(filename, JSON.stringify(commands.map(command => ({ ...command, inputs: '--project id' }))));
+    }
     context.scenarioState.candidate = context.passed;
     const observed: string[] = [];
     const run: typeof runtimeCommand = (command, args, cwd, env) => {
       const result = context.run(command, args, cwd, env);
       if (args[0] === 'clone' && layout === 'flat-release') flatten(args.at(-1)!);
-      if (command === 'node') observed.push(cwd);
+      if (command === 'node') {
+        observed.push(cwd);
+        expect(args.includes('--project')).toBe(layout === 'flat-current' && cwd === first);
+        if (args.includes('--project')) expect(args[args.indexOf('--project') + 1]).toBe('example');
+      }
       return result;
     };
     updateRuntime('harness-update', context.root, context.config, 'HEAD', run, context.log);

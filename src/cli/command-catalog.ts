@@ -1,3 +1,4 @@
+import { configCommandFlag } from '../config/config-source.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { commandRegistrations } from '../commands/registry.js';
 import { z } from 'zod';
@@ -32,9 +33,9 @@ export function commandHelp(config: FactoryConfig, role: string, command: string
   if (!(config.id === project)) throw new Error('Unknown project');
   const entry = availableCommands(config, role).find(entry => entry.name === command);
   if (!entry) throw new VerbRefusal('Command unavailable for configured role');
-  const selectors = `--project '${project.replaceAll("'", "'\\''")}' --config '${configPath.replaceAll("'", "'\\''")}'`;
+  const selectors = configCommandFlag(configPath);
   const shape = commandFields(command);
-  const selected = `--config '${configPath.replaceAll("'", "'\\''")}'${shape.role ? ` --role ${role}` : ''}${shape.session ? ' --session <actual-T3-thread-id>' : ''}`;
-  return { command: `i247 ${command} ${selected} --input request.json`, schema: schemaDocument(command, { project, role }, config),
-    flags: schemaFlags(command), next: `${decisionNotesGuidance} Read i247 task-status ${selectors} --issue N for canonical version, ownership, cycle, criteria and next action. Use JSON for writes with text; include project '${project}' in the payload.` };
+  const selected = `${selectors}${shape.role ? ` --role ${role}` : ''}${shape.session ? ' --session <actual-T3-thread-id>' : ''}`;
+  return { command: `i247 ${command}${selected} --input request.json`, schema: schemaDocument(command, { role }, config),
+    flags: schemaFlags(command), next: `${decisionNotesGuidance} Read i247 task-status${selectors} --issue N for canonical version, ownership, cycle, criteria and next action. Use JSON for writes with text.` };
 }

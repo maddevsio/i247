@@ -1,3 +1,4 @@
+import { invocationConfigFlag } from '../config/config-source.js';
 import { stalledSignal } from './task-stalled.js';
 import { createHash } from 'node:crypto';
 import { retirePublications } from '../publication/publication-state.js';
@@ -40,6 +41,6 @@ function refuseSupersededRequest(context: CandidateContext, retained: ReturnType
   const { state, settings, input } = context;
   if (retained && (retained.publication?.status === 'superseded' || state!.requests.some(r => r.id === `comment-${retained.id}` && r.publication?.status === 'superseded'))) {
     retirePublications(settings, input.issue);
-    throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile --project ${input.projectId} --role <owner-role> --session <assigned-thread> --issue ${input.issue}`);
+    throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${input.issue}`);
   }
 }

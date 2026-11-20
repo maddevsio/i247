@@ -57,9 +57,8 @@ factory with `i247 hello`. The target's own README is its initial context; no i2
 internal docs need to be copied into it. Configuration paths resolve relative to
 the config file, discovered upwards from the project root or a subdirectory.
 Without a root `i247.yaml`, project commands refuse and point to `i247 init`. Use `--config /path/to/i247.yaml`
-to select another installation, and `--project id` to assert its identity.
-`config check` without `--project` validates locally; with it, native metadata
-options are also checked online.
+to select another installation. The selected file supplies the project identity.
+`config check` validates locally. Add `--native` to check the native Priority catalog online.
 
 Joining an existing factory: use your assigned role and follow briefing's `next:`.
 Briefing supplies guidance and grants no assignment. Static sections such as
@@ -71,7 +70,7 @@ configuration, install a verified runtime and launch the first coordinator.
 The [bootstrap template](i247.bootstrap.yaml) explains optional fields.
 
 Browse [this factory's issues](https://github.com/maddevsio/i247/issues), or run
-`i247 board --project i247` for a read-only overview.
+`i247 board` for a read-only overview.
 
 ## Read more
 

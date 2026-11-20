@@ -37,7 +37,7 @@ it('derives allowed paths from schema metadata, validates whole config and refus
 it('sets atomically, survives a fresh load and shows effective values with sources through flags and JSON', () => {
   const s = operationalFixture.desiredScenario();
   const output: string[] = [];
-  const run = (args: string[]) => runCli(['config', '--config', s.file, '--project', 'example', ...args], text => output.push(text));
+  const run = (args: string[]) => runCli(['config', '--config', s.file, ...args], text => output.push(text));
   run(['show', '--format', 'json']);
   expect(JSON.parse(output.pop()!).values.every((row: { source: string }) => row.source === 'desired-config')).toBe(true);
   run(['set', '--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '3']);
@@ -46,14 +46,14 @@ it('sets atomically, survives a fresh load and shows effective values with sourc
   run(['show']);
   expect(output.pop()).toContain('ci.runners: 3 (desired-config)');
   const request = join(s.temp.path, 'request.json');
-  fs.writeFileSync(request, JSON.stringify({ command: 'show', project: 'example' }));
+  fs.writeFileSync(request, JSON.stringify({ command: 'show' }));
   runCli(['config', '--config', s.file, '--input', request, '--format', 'json'], text => output.push(text));
   expect(JSON.parse(output.pop()!).values.find((row: { key: string }) => row.key === 'ci.runners').source).toBe('desired-config');
 });
 
 it('refuses invalid requests without changing the file store', () => {
   const s = operationalFixture.desiredScenario();
-  const run = (args: string[]) => runCli(['config', '--config', s.file, '--project', 'example', ...args], () => {});
+  const run = (args: string[]) => runCli(['config', '--config', s.file, ...args], () => {});
   expect(() => run(['set'])).toThrow('requires --key');
   expect(() => run(['show', '--key', 'ci.runners'])).toThrow('does not accept');
   expect(() => run(['show', '--value', '2'])).toThrow('does not accept');
@@ -67,7 +67,7 @@ it('refuses invalid requests without changing the file store', () => {
   }
   expect(() => run(['set', '--role', 'implementer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow('Forbidden: config.operational');
   expect(() => run(['set', '--role', 'reviewer', '--session', 'actual', '--key', 'ci.runners', '--value', '2'])).toThrow();
-  expect(() => runCli(['config', 'show', '--project', 'example'], () => {})).toThrow('requires i247.yaml');
+  expect(() => runCli(['config', 'show'], () => {})).toThrow('requires i247.yaml');
   const legacy = scenario();
   fs.writeFileSync(legacy.store, 'root: /bad\n');
   expect(() => configFile.loadConfig(legacy.file)).toThrow('Not an operational key');
@@ -109,7 +109,7 @@ it('sets and refuses through the GitHub CLI driver before any mutation, with JSO
   const s = operationalFixture.desiredScenario();
   const output: string[] = [];
   vi.mocked(githubExec).mockReturnValue('');
-  const run = (key: string, value: string) => runCli(['config', 'set', '--project', 'example', '--config', s.file,
+  const run = (key: string, value: string) => runCli(['config', 'set', '--config', s.file,
     '--role', 'supervisor', '--session', 'actual', '--key', key, '--value', value, '--format', 'json'], text => output.push(text));
   for (const [key, value] of [['root', '/bad'], ['ci.runners', '-1']]) {
     vi.mocked(githubExec).mockClear();
@@ -168,7 +168,7 @@ it('supports a file-only project without GitHub readiness', () => {
   const s = operationalFixture.desiredScenario();
   delete s.config.githubReadiness;
   fs.writeFileSync(s.file, yaml.stringify(s.config));
-  runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '2'], () => {});
+  runCli(['config', 'set', '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '2'], () => {});
   expect(configFile.loadConfig(s.file).ci.runners).toBe(2);
 });
 
@@ -189,7 +189,7 @@ it('refreshes actual throttle admission decisions after a desired configuration 
   fs.writeFileSync(s.file, yaml.stringify(s.config));
   coreStore(s.config).initialize();
   const key = 'capacity.throttle.providers.codex.spendCredits';
-  runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual', '--key', key, '--value', 'true'], () => {});
+  runCli(['config', 'set', '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--key', key, '--value', 'true'], () => {});
   vi.mocked(githubExec).mockReturnValue('{"name":"I247_CAPACITY_THROTTLE_PROVIDERS_CODEX_SPENDCREDITS","value":"true"}');
   expect(admission().mode).toBe('normal');
 });
@@ -199,7 +199,7 @@ it('updates both operational routing keys and reports tracked and file sources t
   const tracked = fs.readFileSync(s.file, 'utf8');
   let output = '';
   const invoke = (verb: string, flags: string[] = []) => runCli([
-    'config', verb, '--config', s.file, '--project', 'example', '--format', 'json', ...flags,
+    'config', verb, '--config', s.file, '--format', 'json', ...flags,
   ], text => { output = text; });
   const keys = ['supervisor.threadId', 'deliveryAuthority.threadId'];
   invoke('show');
@@ -221,7 +221,7 @@ it('persists supervisor policy overrides and refreshes the rendered briefing wit
   const { renderBriefingDetails: renderBriefing } = await import('../../src/bootstrap/render-briefing.js');
   const tracked = fs.readFileSync(s.file, 'utf8');
   for (const [key, value] of [['tasks.maxActive', '3'], ['supervision.featureFreeze', 'true']]) {
-    runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'supervisor',
+    runCli(['config', 'set', '--config', s.file, '--role', 'supervisor',
       '--session', 'actual', '--key', key, '--value', value], () => {});
   }
   const effective = configFile.loadConfig(s.file);
@@ -241,16 +241,16 @@ it('switches delivery strategy and cap through desired configuration without a P
   s.config.state.directory = join(s.temp.path, 'managed');
   tracked.state = s.config.state; fs.writeFileSync(s.file, yaml.stringify(tracked));
   coreStore(s.config).initialize();
-  const set = (key: string, value: string) => runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'coordinator',
+  const set = (key: string, value: string) => runCli(['config', 'set', '--config', s.file, '--role', 'coordinator',
     '--session', 'actual', '--key', key, '--value', value], () => {});
   set('delivery.strategy', 'serial'); set('delivery.batch.max', '1');
   expect(configFile.loadConfig(s.file).delivery).toMatchObject({ strategy: 'serial', batch: { max: 1 } });
   let output = '';
-  runCli(['config', 'show', '--config', s.file, '--project', 'example', '--format', 'json'], text => { output = text; });
+  runCli(['config', 'show', '--config', s.file, '--format', 'json'], text => { output = text; });
   expect(JSON.parse(output).delivery).toEqual({ strategy: 'serial', batchMax: 1, configuredBatchMax: 1 });
   set('delivery.strategy', 'batch'); set('delivery.batch.max', '3');
   expect(configFile.loadConfig(s.file).delivery).toMatchObject({ strategy: 'batch', batch: { max: 3 } });
-  runCli(['config', 'show', '--config', s.file, '--project', 'example', '--format', 'json'], text => { output = text; });
+  runCli(['config', 'show', '--config', s.file, '--format', 'json'], text => { output = text; });
   expect(JSON.parse(output).delivery).toEqual({ strategy: 'batch', batchMax: 3, configuredBatchMax: 3 });
 });
 
@@ -258,7 +258,7 @@ it('uses the operational capability with renamed roles and refuses revoked autho
   const s = operationalFixture.desiredScenario();
   roleFixture.renameRoles(s.config);
   fs.writeFileSync(s.file, yaml.stringify(s.config));
-  const invoke = () => runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'steward', '--session', 'bound', '--key', 'ci.runners', '--value', '3'], () => {});
+  const invoke = () => runCli(['config', 'set', '--config', s.file, '--role', 'steward', '--session', 'bound', '--key', 'ci.runners', '--value', '3'], () => {});
   invoke();
   expect(configFile.loadConfig(s.file).ci.runners).toBe(3);
   const before = fs.readFileSync(s.file, 'utf8');
@@ -285,7 +285,7 @@ it('edits desired stalled thresholds for the supervisor', () => {
   fs.writeFileSync(s.file, yaml.stringify(s.config));
   const tracked = fs.readFileSync(s.file, 'utf8');
   for (const key of ['tasks.stall.afterHours', 'tasks.stall.ownReturns', 'tasks.stall.externalReturns']) {
-    runCli(['config', 'set', '--config', s.file, '--project', 'example', '--role', 'supervisor',
+    runCli(['config', 'set', '--config', s.file, '--role', 'supervisor',
       '--session', 'actual', '--key', key, '--value', '2'], () => {});
   }
   expect(configFile.loadConfig(s.file).tasks.stall).toEqual({ afterHours: 2, ownReturns: 2, externalReturns: 2 });

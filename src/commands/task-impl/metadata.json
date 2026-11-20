@@ -1,7 +1,8 @@
 {
   "name": "task-impl",
-  "inputs": "--project id --role id --session actual-thread-id --issue N --pr N --summary text [--notes text] [--ac-evidence json] [--format json] [--checkout path]",
+  "inputs": "--role id --session actual-thread-id --issue N --pr N --summary text [--notes text] [--ac-evidence json] [--format json] [--checkout path]",
   "description": "Publish your result for the current PR head",
+  "installation": true,
   "permission": "work.submit",
   "order": 19,
   "releasedWriter": true,

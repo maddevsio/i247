@@ -7,12 +7,12 @@ import * as configFile from '../../../src/config/config-file.js';
 
 it('registers triage execution and keeps its action/reason flags scoped to that verb', () => {
   vi.spyOn(configFile, 'loadConfig').mockImplementation(() => verbState.f.config);
-  const selectors = ['--config', 'fixture', '--project', 'example', '--role', 'coordinator', '--session', 'director', '--issue', '8'];
+  const selectors = ['--config', 'fixture', '--role', 'coordinator', '--session', 'director', '--issue', '8'];
   const output: string[] = [];
   cli.runCli(['task-triage', ...selectors, '--action', 'keep', '--reason', 'Deliver bounded scope', '--format', 'json'], value => output.push(value));
   expect(JSON.parse(output.join(''))).toMatchObject({ command: 'task-triage', next: expect.stringContaining('keep: Deliver bounded scope') });
   expect(verbState.f.state().triage).toMatchObject({ action: 'keep', reason: 'Deliver bounded scope' });
-  expect(() => cliInput(['board', '--project', 'example', '--action', 'keep'], () => {})).toThrow('Unknown option');
-  expect(() => cliInput(['board', '--project', 'example', '--reason', 'example'], () => {})).toThrow('Unknown option');
+  expect(() => cliInput(['board', '--action', 'keep'], () => {})).toThrow('Unknown option');
+  expect(() => cliInput(['board', '--reason', 'example'], () => {})).toThrow('Unknown option');
   expect(schemas.commandSchema('task-triage').safeParse({ project: 'example', role: 'coordinator', session: 'director', issue: '8', action: 'invented', reason: 'example' }).success).toBe(false);
 });

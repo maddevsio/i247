@@ -14,7 +14,7 @@ it('binds exact-head pinned CI and explicit dispatch with no existing run', () =
   try {
   config.priorities = ['critical', 'high'];
   vi.spyOn(loader, 'loadConfig').mockReturnValue(config);
-  const args = ['--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'feature'];
+  const args = ['--config', 'fixture.yaml', '--sha', candidateSha, '--pr', '17', '--ref', 'feature'];
   const pull = { number: 17, state: 'open', head: { sha: candidateSha }, merge_commit_sha: null };
   reply(pull, run, { total_count: 1, jobs: [job] });
   vi.mocked(child.execFileSync).mockReturnValue(JSON.stringify({ total_count: 0, workflow_runs: [] }));

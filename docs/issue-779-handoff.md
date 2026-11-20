@@ -71,7 +71,7 @@ For each `stopped.receipts` entry, create observed-disabled JSON as described ab
 Never bind the older pre-STOP contents over a pass that finished during shutdown:
 
 ```sh
-/absolute/installed/i247 --config "$config" --project i247 schedule bind \
+/absolute/installed/i247 --config "$config" schedule bind \
   --role DECLARED_OWNER --session REGISTERED_OWNER_SESSION \
   --input-file /private/exact-disabled-receipt.json --format json
 ```
@@ -86,7 +86,7 @@ node "$release/dist/schedules/issue-779-handoff.js" retire \
 Check helper EXIT 0 and the exact retired keys before this separate start:
 
 ```sh
-/absolute/installed/i247 --config "$config" --project i247 schedule loop --format json
+/absolute/installed/i247 --config "$config" schedule loop --format json
 ```
 
 Do not automatically retry a refused or repeated handoff. Changed/missing guard

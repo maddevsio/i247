@@ -22,10 +22,10 @@ export async function deliverWithCi(config: FactoryConfig, actor: Actor, raw: un
     const observations: PublicationObservations = { ci: new Map(), briefs: new Map() };
     if (context.settings.delivery.freshness === 'merge-result') {
       if (!facts.pull.merged && (facts.pull.draft || facts.pull.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
-      requireQueueEvidence(input, input, context.settings, facts);
+      requireQueueEvidence(context, input, context.settings, facts);
       if (!facts.pull.merged) {
         const ci = await queueCi(config, input.projectId, input.pr, facts.pull.head.sha, facts.pull.head.ref ?? '');
-        requireQueueCi({ projectId: input.projectId }, input, ci, facts, prStatus(context.settings, facts));
+        requireQueueCi(context, input, ci, facts, prStatus(context.settings, facts));
         observations.ci.set(facts.pull.head.sha, ci);
       }
     }

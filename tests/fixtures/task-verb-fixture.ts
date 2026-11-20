@@ -61,7 +61,7 @@ beforeEach(() => {
   });
 });
 
-export const args = ['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', '--session', 'builder', '--issue', '8'];
+export const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8'];
 
 export function configured(withResult = true) {
   const settings = verbState.f.config.githubReadiness!;

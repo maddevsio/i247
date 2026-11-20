@@ -1,7 +1,8 @@
 {
   "name": "deliver",
-  "inputs": "--project id --role id --session actual-thread-id --issue N --pr N [--format json]",
+  "inputs": "--role id --session actual-thread-id --issue N --pr N [--format json]",
   "description": "Guarded merge and verified issue closure",
+  "installation": true,
   "permission": "delivery.execute",
   "order": 23,
   "releasedWriter": true,

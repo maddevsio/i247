@@ -1,3 +1,5 @@
+import { quote } from '../onboarding/process.js';
+import { resolve } from 'node:path';
 import { assertProject } from '../config/project-identity.js';
 import { retryDisplacedRuns } from '../ci/ci-priority-retry.js';
 import { dispatchContractGuidance } from '../ci/ci-dispatch-contract.js';
@@ -20,7 +22,7 @@ export function dispatchCliCi(context: CliContext) {
   assertProject(config, values.project!);
   const initial = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref, undefined, values.lane as 'ordinary' | 'candidate' | undefined);
   const previousRun = initial.status === 'failure' || initial.status === 'cancelled' ? initial.run?.id : undefined;
-  const finish = (result: ReturnType<typeof ci.ciSnapshot>) => output(result, () => `CI request observed: ${result.status}; next: i247 ci-status --project ${values.project} --pr ${values.pr} --sha ${values.sha} --ref ${values.ref} --mode ${result.identity}${result.identity === 'merge-result' && result.tested_sha && result.base_sha ? ` --expected-merge ${result.tested_sha} --expected-base ${result.base_sha}` : ''}${previousRun ? ` --after-run ${previousRun}` : ''} --wait\n`);
+  const finish = (result: ReturnType<typeof ci.ciSnapshot>) => output(result, () => `CI request observed: ${result.status}; next: i247 ci-status --config ${quote(resolve(values.config))} --pr ${values.pr} --sha ${values.sha} --ref ${values.ref} --mode ${result.identity}${result.identity === 'merge-result' && result.tested_sha && result.base_sha ? ` --expected-merge ${result.tested_sha} --expected-base ${result.base_sha}` : ''}${previousRun ? ` --after-run ${previousRun}` : ''} --wait\n`);
   if (values.lane === 'candidate') return ciWait.waitForCi(config, { project: values.project, pr: values.pr, sha: values.sha }, message => { if (!progressQuiet()) process.stderr.write(message); }, {
     initial, ignoreRun: previousRun, discover: true, untilStarted: true, onStarted: () => retryDisplacedRuns(config, values.sha),
   }).then(finish);
@@ -38,7 +40,7 @@ export function showCliCi(context: CliContext) {
   const ignoreRun = previousRunToSkip(values);
   const request = { allowPreviousBase: Boolean(values.run || merge), sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project, ...(merge ? { merge: { merge, base: base! } } : {}) };
   const finish = (snapshot: ReturnType<typeof ci.ciSnapshot>) => {
-    const next = ci.ciNext(snapshot, values.ref ?? '', snapshot.pr);
+    const next = ci.ciNext(snapshot, values.ref ?? '', snapshot.pr, resolve(values.config!));
     const contract = snapshot.status === 'no-run' ? dispatchContractGuidance(snapshot, values.ref ?? '') : null;
     if (contract) Object.assign(next, contract, { state: 'bootstrap-required' });
     const result = { brief: ciBrief.ciActionableBrief(snapshot, next), ...snapshot, next, ci_occupancy: ciOccupancyReport(config, values.project) };

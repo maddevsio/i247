@@ -63,7 +63,7 @@ function prepare(root: string, scenario: Scenario) {
     writeFileSync(join(root, `${command}-steps.json`), JSON.stringify(steps));
   }
   writeFileSync(join(root, 'cursor'), '0');
-  writeFileSync(join(root, 'transport.json'), JSON.stringify(scenario.transport));
+  writeFileSync(join(root, 'transport.json'), JSON.stringify(scenario.transport).replaceAll('$ROOT', root));
   writeFileSync(join(root, 'requests.jsonl'), '');
   for (const [name, value] of Object.entries(scenario.files ?? {})) {
     mkdirSync(resolve(root, name, '..'), { recursive: true });
@@ -87,7 +87,7 @@ export async function runScenario(scenario: Scenario, schema?: z.ZodType) {
     const actual = requests ? requests.split('\n').map(line => JSON.parse(line)) : [];
     expect(actual.map(request => request.args)).toEqual(scenario.transport.map(step => step.args));
     scenario.transport.forEach((step, index) => {
-      if (step.input !== undefined) checkPayload(actual[index].input, step.input);
+      if (step.input !== undefined) checkPayload(actual[index].input, step.input.replaceAll('$ROOT', root));
     });
     expect(Number(readFileSync(join(root, 'cursor'), 'utf8'))).toBe(scenario.transport.length);
     for (const [command, steps] of Object.entries(scenario.processes ?? {})) {

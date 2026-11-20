@@ -64,7 +64,7 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
             step: ci.status === 'success' ? 'candidate-green' : 'candidate-red', reason: ci.reason, run: ci.run?.id });
         }
         if (ci.status === 'failure') { await serial(batch.members); removeBatch(context, batch); return; }
-        if (ci.status !== 'success') throw new VerbRefusal(`Batch CI ${ci.status}: ${ci.reason}; ${ciNext(ci, batch.ref, String(batch.members[0].pr)).next}`);
+        if (ci.status !== 'success') throw new VerbRefusal(`Batch CI ${ci.status}: ${ci.reason}; ${ciNext(ci, batch.ref, String(batch.members[0].pr), context.settings.invocationConfigPath).next}`);
         await mergeBatch(context, batch, ci, entries);
         removeBatch(context, batch);
       });

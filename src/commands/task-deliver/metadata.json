@@ -1,7 +1,8 @@
 {
   "name": "task-deliver",
-  "inputs": "--project id --role id --session actual-thread-id [--config path] --pr N --issue N --sha full-sha",
+  "inputs": "--role id --session actual-thread-id [--config path] --pr N --issue N --sha full-sha",
   "description": "Evaluate scoped exact-candidate delivery gate",
+  "installation": true,
   "permission": "github.update",
   "order": 15,
   "releasedWriter": true,

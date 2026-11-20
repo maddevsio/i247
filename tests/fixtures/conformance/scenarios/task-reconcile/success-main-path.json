@@ -9,8 +9,6 @@
     "implementer",
     "--session",
     "builder",
-    "--project",
-    "example",
     "--issue",
     "8",
     "--format",

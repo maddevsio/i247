@@ -25,9 +25,9 @@ function repositoryFacts(root: string) {
 }
 
 /** Render from the maintained example, preserving its field explanations. */
-export function renderInitialConfig(root: string, projectId?: string) {
+export function renderInitialConfig(root: string) {
   const facts = repositoryFacts(root);
-  const id = projectId ?? facts.nameWithOwner.split('/')[1].toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^[^a-z]+/, 'project-');
+  const id = facts.nameWithOwner.split('/')[1].toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^[^a-z]+/, 'project-');
   const doc = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
   for (const key of ['harnessSmoke', 't3', 'capacitySource']) doc.delete(key);
   const standard = doc.toJS();
@@ -56,7 +56,7 @@ export async function runInit({ values, output }: CliContext) {
   const path = resolve('i247.yaml');
   if (values.config && resolve(values.config) !== path) throw new VerbRefusal('init writes only the target root i247.yaml; run from the target root without --config');
   if (existsSync(path)) throw new VerbRefusal(`Refusing to overwrite ${path}; inspect it with i247 config check`);
-  const generated = renderInitialConfig(process.cwd(), values.project);
+  const generated = renderInitialConfig(process.cwd());
   if (!values.defaults) {
     process.stdout.write(generated.text);
     if (!process.stdin.isTTY) throw new VerbRefusal('Confirmation requires a terminal; inspect the config facts and use --defaults for non-interactive initialization');
@@ -65,5 +65,5 @@ export async function runInit({ values, output }: CliContext) {
     finally { reader.close(); }
   }
   writeFileSync(path, generated.text, { flag: 'wx' });
-  output({ path, project: generated.id }, () => `Created ${path}\nnext: i247 hello --project ${generated.id}\n`);
+  output({ path, project: generated.id }, () => `Created ${path}\nnext: i247 hello\n`);
 }

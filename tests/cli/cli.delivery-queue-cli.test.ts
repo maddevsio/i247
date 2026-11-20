@@ -18,7 +18,7 @@ it('routes CLI text and JSON and refuses extraneous selectors', async () => {
     queueState.config.context = {};
     for (const role of Object.values(queueState.config.roles)) role.context = [];
     const path = temp.path + '/config.yaml'; writeFileSync(path, stringify(queueState.config));
-    const args = ['deliver-queue', '--config', path, '--project', 'example', '--role', 'coordinator', '--session', 'bound'];
+    const args = ['deliver-queue', '--config', path, '--role', 'coordinator', '--session', 'bound'];
     const write = vi.fn();
     await cliOwner.runCli(args, write); expect(write.mock.calls[0][0]).toContain('delivered 0; skipped 0');
     await cliOwner.runCli([...args, '--max', '2', '--format', 'json'], write); expect(JSON.parse(write.mock.calls[1][0]).entries).toEqual([]);
@@ -48,7 +48,7 @@ it('records the exact real queue snapshot even in quiet mode, without an apply g
   const { applicationStore } = await import('../../src/config/config-application-store.js');
   const s = applicationScenario();
   queueState.config = s.config;
-  const args = ['deliver-queue', '--quiet', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'bound', '--format', 'json'];
+  const args = ['deliver-queue', '--quiet', '--config', s.file, '--role', 'coordinator', '--session', 'bound', '--format', 'json'];
   const write = vi.fn();
   await cliOwner.runCli(args, write);
   const first = JSON.parse(write.mock.calls[0][0]).configuration;
@@ -58,10 +58,10 @@ it('records the exact real queue snapshot even in quiet mode, without an apply g
   const missed = s.apply();
   vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ version: 1, kind: 'board', openPrs: 0, project: 'example', repository: 'maddevsio/i247', tasks: [], findings: [], findingState: localInventory(s.config, Date.now()), actionable: [] });
   const briefing = vi.fn();
-  await cliOwner.runCli(['briefing', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--format', 'json'], briefing);
+  await cliOwner.runCli(['briefing', '--config', s.file, '--role', 'coordinator', '--format', 'json'], briefing);
   expect(JSON.parse(briefing.mock.calls[0][0]).configuration).toMatchObject({ revision: missed.revision, queueConsumption: { status: 'pending' } });
   const human = vi.fn();
-  await cliOwner.runCli(['briefing', '--config', s.file, '--project', 'example', '--role', 'coordinator'], human);
+  await cliOwner.runCli(['briefing', '--config', s.file, '--role', 'coordinator'], human);
   expect(human.mock.calls[0][0]).toContain(missed.revision);
   expect(human.mock.calls[0][0]).toContain('preserve active action snapshots');
   await cliOwner.runCli(args, write);

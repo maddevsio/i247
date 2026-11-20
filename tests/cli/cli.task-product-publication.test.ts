@@ -14,7 +14,7 @@ it('publishes product decisions through the CLI with JSON receipts and recovers 
   const notes = path.join(directory.path, 'notes.md');
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(notes, checked); fs.writeFileSync(config, JSON.stringify(verbState.f.config));
-  const argv = ['--config', config, '--project', 'example', '--role', 'acceptor', '--session', 'acceptor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--notes', notes, '--format', 'json', 'decide'];
+  const argv = ['--config', config, '--role', 'acceptor', '--session', 'acceptor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--notes', notes, '--format', 'json', 'decide'];
   verbState.uncertain = 'comment';
   expect(() => runCli(argv, () => {})).toThrow('uncertain');
   verbState.uncertain = '';

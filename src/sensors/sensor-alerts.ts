@@ -23,13 +23,13 @@ export function renderSensorAlerts(alerts: BriefingAlert[]) {
     : `ACT NOW · ${alert.id}: ${alert.thresholds.map(row => `${row.path}=${row.value} > ${row.above}`).join(', ')} · ${JSON.stringify(alert.data)}\n`).join('');
 }
 
-function deferredSensor(config: FactoryConfig, project: string, role: string, configPath: string, id: string) {
+function deferredSensor(config: FactoryConfig, role: string, configPath: string, id: string) {
   const scheduled = Object.entries(config.scheduling?.schedules ?? {}).find(([, schedule]) =>
     schedule.enabled && schedule.backend === 'i247' && schedule.audience.includes(role) && schedule.contents.sensors.includes(id));
   const thread = scheduled && scheduleThread(config, role);
   if (scheduled && thread) return `Configured destination for ${scheduled[0]} is ${role} (${thread}).`;
-  const args = [resolve(configPath), project, role, id].map(value => `'${value.replaceAll("'", "'\\''")}'`);
-  return `Run i247 sense --config ${args[0]} --project ${args[1]} --role ${args[2]} --sensor ${args[3]}`;
+  const args = [resolve(configPath), role, id].map(value => `'${value.replaceAll("'", "'\\''")}'`);
+  return `Run i247 sense --config ${args[0]} --role ${args[1]} --sensor ${args[2]}`;
 }
 
 async function briefingSensor(config: FactoryConfig, project: string, role: string, configPath: string, id: string, settings: SensorConfig): Promise<BriefingAlert[]> {
@@ -37,7 +37,7 @@ async function briefingSensor(config: FactoryConfig, project: string, role: stri
   const { sensors: [sensor] } = await sense({ ...config, sensors }, project, id, role, { bounded: true });
   if (!sensor) return [];
   if ('reason' in sensor) {
-    return [{ id, status: sensor.status, reason: sensor.reason, next: deferredSensor(config, project, role, configPath, id) }];
+    return [{ id, status: sensor.status, reason: sensor.reason, next: deferredSensor(config, role, configPath, id) }];
   }
   return sensor.actNow ? [{ id, thresholds: sensor.thresholds, data: sensor.data }] : [];
 }

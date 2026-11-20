@@ -32,7 +32,7 @@ function primary() {
     return { stdout, status } as ReturnType<typeof child.spawnSync>;
   });
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  return { state, spawn, stderr, check: () => requireReleasedWriter(false, 'i247.yaml', 'i247') };
+  return { state, spawn, stderr, check: () => requireReleasedWriter(false, 'i247.yaml') };
 }
 
 it('fast-forwards the primary immediately after merge and a racing writer waits for it', () => {

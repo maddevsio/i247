@@ -28,26 +28,26 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
     } },
   });
   writeFileSync(path, JSON.stringify(config));
-  writeFileSync(request, JSON.stringify({ command: 'run', project: 'example', 'dry-run': true }));
+  writeFileSync(request, JSON.stringify({ command: 'run', 'dry-run': true }));
   try {
     for (const format of ['text', 'json']) {
       const write = vi.fn();
-      await runCli(['schedule', 'run', '--project', 'example', '--config', path, '--dry-run', '--format', format], write);
+      await runCli(['schedule', 'run', '--config', path, '--dry-run', '--format', format], write);
       expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"status": "dry-run"' : 'dry-run · implementer');
     }
     await assertBudget('schedule command digest', () => runCli(['schedule', '--config', path, '--input', request], vi.fn()));
-    await runCli(['schedule', 'run', '--config', path, '--project', 'example'], vi.fn());
+    await runCli(['schedule', 'run', '--config', path], vi.fn());
 
     await expect(runCli(['schedule', 'status', '--config', path, '--send-owner-now'], vi.fn())).rejects.toThrow('--send-owner-now requires schedule run');
     await expect(runCli(['schedule', 'run', '--config', path, '--send-owner-now'], vi.fn())).rejects.toThrow('Immediate owner digest requires');
-    await expect(runCli(['schedule', 'run', '--config', path, '--project', 'example', '--tick-seconds', '2'], vi.fn())).rejects.toThrow('--tick-seconds requires schedule loop');
+    await expect(runCli(['schedule', 'run', '--config', path, '--tick-seconds', '2'], vi.fn())).rejects.toThrow('--tick-seconds requires schedule loop');
     for (const tick of ['0', '-1', '0.5', '1000000']) {
-      expect(() => runCli(['schedule', 'loop', '--config', path, '--project', 'example', '--tick-seconds', tick], vi.fn())).toThrow();
+      expect(() => runCli(['schedule', 'loop', '--config', path, '--tick-seconds', tick], vi.fn())).toThrow();
     }
     const loop = vi.spyOn(await import('../../src/schedules/schedule-loop.js'), 'loopSchedules').mockResolvedValue(undefined);
-    await runCli(['schedule', 'loop', '--config', path, '--project', 'example'], vi.fn());
+    await runCli(['schedule', 'loop', '--config', path], vi.fn());
     expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), undefined, false, path);
-    await runCli(['schedule', 'loop', '--config', path, '--project', 'example', '--tick-seconds', '2', '--dry-run'], vi.fn());
+    await runCli(['schedule', 'loop', '--config', path, '--tick-seconds', '2', '--dry-run'], vi.fn());
     expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), 2, true, path);
     const result = { status: 'reused' as const, pid: 112233,
       processIdentity: { instance: 'boot:42', installation: 'installation', backend: 'i247' as const, verified: true as const },
@@ -55,17 +55,17 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
         adoption: 'pending' as 'pending' | 'unknown', consumption: 'unknown' as const } };
     loop.mockResolvedValue(result);
     const reused = vi.fn();
-    await runCli(['schedule', 'loop', '--config', path, '--project', 'example'], reused);
+    await runCli(['schedule', 'loop', '--config', path], reused);
     expect(reused).toHaveBeenLastCalledWith('Reusing verified i247 scheduler PID 112233; instance boot:42; installation installation; backend i247; no second loop started\n'
       + 'recorded loop acceptance (unbound): A\ndesired revision: B\nadoption: pending; configuration consumption by this process: unknown\n');
     result.configuration.recordedLoopAcceptedRevision = null; result.configuration.adoption = 'unknown';
-    await runCli(['schedule', 'loop', '--config', path, '--project', 'example'], reused);
+    await runCli(['schedule', 'loop', '--config', path], reused);
     expect(reused.mock.calls.at(-1)![0]).toContain('recorded loop acceptance (unbound): unknown');
     expect(reused.mock.calls.at(-1)![0]).toContain('adoption: unknown');
-    await runCli(['schedule', 'loop', '--config', path, '--project', 'example', '--format', 'json'], reused);
+    await runCli(['schedule', 'loop', '--config', path, '--format', 'json'], reused);
     expect(JSON.parse(reused.mock.calls.at(-1)![0])).toEqual(result);
 
-    for (const args of [['schedule'], ['schedule', 'bad', '--config', path, '--project', 'example'], ['schedule', 'run', '--config', path]]) {
+    for (const args of [['schedule'], ['schedule', 'bad', '--config', path], ['schedule', 'run', '--config', path]]) {
       await expect(runScheduleCli(cliInput(args, vi.fn()))).rejects.toThrow('requires config and project');
     }
   } finally { vi.restoreAllMocks(); directory.remove(); }
@@ -79,7 +79,7 @@ it('shows an actionable manual T3 plan and binds an actual receipt through the o
       contents: { kind: 'prompt', prompt: 'Inspect current obligations.' } },
   } });
   writeFileSync(s.file, JSON.stringify(s.config));
-  const args = ['--config', s.file, '--project', s.config.id], output = vi.fn();
+  const args = ['--config', s.file], output = vi.fn();
   await runCli(['schedule', 'status', ...args], output);
   expect(output.mock.lastCall![0]).toContain('installation: unknown; desired revision: unknown');
   s.store.initialize();

@@ -9,7 +9,7 @@ import { cliInput } from '../../src/cli/cli-input.js';
 it('uses only the active assignment binding, keeping unavailable or cleaning checkouts neutral', () => {
   const { f, dir } = githubCliState;
   const lookup = vi.spyOn(checkouts, 'taskCheckout');
-  const args = ['briefing', '--config', join(dir, 'config.yaml'), '--project', 'example', '--role', 'implementer', '--issue', '8', '--format', 'json'];
+  const args = ['briefing', '--config', join(dir, 'config.yaml'), '--role', 'implementer', '--issue', '8', '--format', 'json'];
   let output = '';
   const read = () => {
     runCli(args, text => { output = text; });
@@ -27,5 +27,5 @@ it('uses only the active assignment binding, keeping unavailable or cleaning che
 });
 
 it('refuses an unconfigured briefing at its owning boundary', () => {
-  expect(() => showBriefing(cliInput(['briefing', '--role', 'implementer', '--project', 'example'], vi.fn()))).toThrow('briefing requires --config PATH --role ROLE --project PROJECT');
+  expect(() => showBriefing(cliInput(['briefing', '--role', 'implementer'], vi.fn()))).toThrow('briefing requires --config PATH --role ROLE');
 });

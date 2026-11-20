@@ -25,3 +25,13 @@ export function copyConfigSource(source: FactoryConfig, target: FactoryConfig): 
   if (selected) sources.set(target, selected);
   return target;
 }
+
+/** Shell selector for a handoff generated in the current invocation directory. */
+export function configCommandFlag(path?: string | null): string {
+  return path ? ` --config '${resolve(path).replaceAll("'", "'\\''")}'` : '';
+}
+
+/** A recovery command must target the file used for the original invocation. */
+export function invocationConfigFlag(config: Pick<FactoryConfig, 'id' | 'root'>): string {
+  return configCommandFlag(selectedConfigSource(config, 'invocation'));
+}

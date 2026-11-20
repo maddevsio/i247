@@ -2,8 +2,7 @@
 
 One configuration describes one project. Project settings sit beside `roles`,
 `profiles` and `topology`; `id` is its identity. `--config` selects an installation.
-The temporary `--project` option asserts `id` and refuses a mismatch. It does not
-select a dictionary entry. A legacy single-entry `projects` mapping can be read
+The selected config supplies the project identity. A legacy single-entry `projects` mapping can be read
 for migration; multiple entries require separate configurations and stores.
 
 Desired policies, limits, models and roles belong in YAML. Actual thread bindings,
@@ -12,10 +11,10 @@ in the installation's private `state.json`. Routing does not grant role authorit
 
 ```sh
 i247 config show --config i247.yaml --format json
-i247 config set --config i247.yaml --project i247 --role coordinator --session "$T3CODE_THREAD_ID" \
+i247 config set --config i247.yaml --role coordinator --session "$T3CODE_THREAD_ID" \
   --key ci.runners --value 2
-i247 config status --config i247.yaml --project i247 --format json
-i247 config apply --config i247.yaml --project i247 --role coordinator --session "$T3CODE_THREAD_ID"
+i247 config status --config i247.yaml --format json
+i247 config apply --config i247.yaml --role coordinator --session "$T3CODE_THREAD_ID"
 ```
 
 `set` validates and atomically edits desired YAML. `unset` removes the desired

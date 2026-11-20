@@ -14,7 +14,7 @@ it('binds board and coordinator/worker briefings to actual GraphQL transport and
     assertBudget('empty board', () => projectBoard(boardState.config, 'example'));
     for (const [role, scenario] of [['coordinator', 'coordinator briefing'], ['implementer', 'implementer briefing']]) {
       const output = vi.fn();
-      assertBudget(scenario, () => runCli(['briefing', '--config', file.path, '--project', 'example', '--role', role, '--format', 'json'], output));
+      assertBudget(scenario, () => runCli(['briefing', '--config', file.path, '--role', role, '--format', 'json'], output));
       expect(output).toHaveBeenCalledOnce();
     }
   } finally { file.remove(); }
@@ -38,7 +38,7 @@ it('binds the board sensor to its existing read-only observation budget', async 
   const file = fixtureConfigFile();
   try {
     const output = vi.fn();
-    await assertBudget('sense board summary', () => runCli(['sense', '--config', file.path, '--project', 'example', '--sensor', 'board', '--format', 'json'], output));
+    await assertBudget('sense board summary', () => runCli(['sense', '--config', file.path, '--sensor', 'board', '--format', 'json'], output));
     const { snapshot, ...summary } = JSON.parse(output.mock.calls[0][0]).sensors[0].data;
     expect(summary).toEqual({ tasks: 0, actionable: 0, openPrs: 0, stages: { implementation: 0, ci: 0, review: 0, delivery: 0 }, ready: 0, waiting: 0, backlog: 0 });
     expect(snapshot).toMatchObject({ project: 'example', tasks: [] });

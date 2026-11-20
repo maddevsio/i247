@@ -1,7 +1,8 @@
 {
   "name": "ci-status",
-  "inputs": "--project id --sha full-sha [--pr N --ref branch --run id --mode identity --expected-merge sha --expected-base sha --after-run id --wait]",
+  "inputs": "--sha full-sha [--pr N --ref branch --run id --mode identity --expected-merge sha --expected-base sha --after-run id --wait]",
   "description": "Observe exact-candidate hosted CI",
+  "installation": true,
   "permission": null,
   "order": 6,
   "globalOptions": true

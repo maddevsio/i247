@@ -15,7 +15,7 @@ it('loads missing tracked bindings from the file driver and reports sources with
   writeFileSync(s.store, stringify({ 'supervisor.threadId': 'active-supervisor', 'scheduling.threads': { coordinator: 'replacement' } }));
   expect(loadConfig(s.file).scheduling!.threads.coordinator).toBe('replacement');
   const output: string[] = [];
-  runCli(['config', 'show', '--config', s.file, '--project', 'example', '--format', 'json'], text => output.push(text));
+  runCli(['config', 'show', '--config', s.file, '--format', 'json'], text => output.push(text));
   const rows = JSON.parse(output[0]).values;
   expect(rows.some((row: { key: string }) => row.key === 'supervisor.threadId')).toBe(false);
   expect(JSON.parse(output[0]).legacyOverlay.status).toBe('migration-required');

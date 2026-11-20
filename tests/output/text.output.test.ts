@@ -49,9 +49,9 @@ it('keeps schemas in JSON and summarizes operation parameters in text', () => {
   for (const command of ['task-update', 'task-decision']) {
     const result = commandHelp(configuration(), command === 'task-update' ? 'implementer' : 'reviewer', command, 'example', 'i247.yaml');
     const rendered = helpOutput.renderHelp(result);
-    expect(rendered.split('\n').find(line => line.startsWith('parameters:'))).toBe('parameters: project, config, input-file, quiet, format, text');
+    expect(rendered.split('\n').find(line => line.startsWith('parameters:'))).toBe('parameters: config, input-file, quiet, format, text');
     const input = z.fromJSONSchema(result.schema.input);
-    const request = { project: 'example', 'input-file': 'request.json' };
+    const request = { 'input-file': 'request.json' };
     for (const quiet of [undefined, false, true]) {
       expect(input.safeParse(quiet === undefined ? request : { ...request, quiet }).success).toBe(true);
     }
@@ -62,7 +62,7 @@ it('keeps schemas in JSON and summarizes operation parameters in text', () => {
 });
 
 it('defaults all read-only public projections to text and supports both legacy text aliases', async () => {
-  const base = ['--config', fixtureFile.path, '--project', 'example'];
+  const base = ['--config', fixtureFile.path];
   for (const command of [
     [...base, '--issue', '8', 'task-status'], [...base, '--issue', '8', '--pr', '17', 'pr-status'],
     [...base, '--sha', 'a'.repeat(40), 'ci-status'],
@@ -155,7 +155,7 @@ it('keeps identity aliases stable across briefing, Make defaults and verb text a
   for (const field of ['validation.local:', 'validation.ci:', 'validation.failure:']) expect(briefing).not.toContain(field);
   expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['i247 task-assign', 'i247 task-release', 'i247 deliver']));
   const outputs: string[] = [];
-  const args = ['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
+  const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
   for (const format of ['text', 'brief', 'markdown']) await cli.runCli([...args, '--format', format], value => outputs.push(value));
   expect(new Set(outputs).size).toBe(1);
   expect(outputs[0]).not.toContain('builder');
@@ -171,7 +171,7 @@ it('forwards the configured T3 environment to text links while machine output ke
   try {
     const config = configuration(); config.t3 = { environmentId: 'configured-env' };
     fs.writeFileSync(path, JSON.stringify(config));
-    const base = ['--config', path, '--project', 'example', '--issue', '8', 'task-status'];
+    const base = ['--config', path, '--issue', '8', 'task-status'];
     const output: string[] = [];
     cli.runCli(base, value => output.push(value));
     cli.runCli([...base, '--format', 'json'], value => output.push(value));

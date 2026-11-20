@@ -9,8 +9,6 @@
     "config.json",
     "--role",
     "reviewer",
-    "--project",
-    "example",
     "--dry-run"
   ],
   "files": {

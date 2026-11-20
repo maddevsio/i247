@@ -1,193 +1,193 @@
 [
   {
     "name": "adr",
-    "inputs": "<subcommand> [<id> <replacement-id>] --project id [--config path] [--tag area --status accepted|superseded|deprecated --title text --tags area,...]",
+    "inputs": "<subcommand> [<id> <replacement-id>] [--config path] [--tag area --status accepted|superseded|deprecated --title text --tags area,...]",
     "description": "Project ADRs: list [--tag/--status], show <id>, new --title/--tags, supersede <id> <replacement-id>, archive <id>, check",
     "permission": null
   },
   {
     "name": "config",
-    "inputs": "<subcommand> [--project id] [--config path] [--role id --session actual-thread-id --key path --value yaml]",
+    "inputs": "<subcommand> [--config path] [--role id --session actual-thread-id --key path --value yaml]",
     "description": "Show/set operational values, or reference the live configuration schema (text, md, html)",
     "permission": null
   },
   {
     "name": "briefing",
-    "inputs": "--role id --project id [--config path] [--issue N]",
+    "inputs": "--role id [--config path] [--issue N]",
     "description": "Read role bootstrap",
     "permission": null
   },
   {
     "name": "command-help",
-    "inputs": "<command> [--role id] --project id [--config path]",
+    "inputs": "<command> [--role id] [--config path]",
     "description": "Read executable input schema",
     "permission": null
   },
   {
     "name": "task-status",
-    "inputs": "--project id [--config path] --issue N [--attachments dir] [--format text|json]",
+    "inputs": "[--config path] --issue N [--attachments dir] [--format text|json]",
     "description": "Read current owner and next action; JSON has full details",
     "permission": null
   },
   {
     "name": "pr-status",
-    "inputs": "--project id [--config path] --pr N --issue N [--format text|json]",
+    "inputs": "[--config path] --pr N --issue N [--format text|json]",
     "description": "Read current PR readiness",
     "permission": null
   },
   {
     "name": "ci-status",
-    "inputs": "--project id --sha full-sha [--pr N --ref branch --run id --mode head|merge --wait]",
+    "inputs": "--sha full-sha [--pr N --ref branch --run id --mode head|merge --wait]",
     "description": "Observe exact-candidate hosted CI",
     "permission": null
   },
   {
     "name": "ci-dispatch",
-    "inputs": "--project id --pr number --sha full-sha --ref branch",
+    "inputs": "--pr number --sha full-sha --ref branch",
     "description": "Request exact-head CI through the shared recoverable dispatch",
     "permission": null
   },
   {
     "name": "pr-check",
-    "inputs": "--project id --role id --session actual-thread-id [--config path] --pr N --issue N [--sha full-sha]",
+    "inputs": "--role id --session actual-thread-id [--config path] --pr N --issue N [--sha full-sha]",
     "description": "Check delivery prerequisites",
     "permission": "github.update"
   },
   {
     "name": "task-update",
-    "inputs": "--project id [--config path] --role id --session actual-thread-id --input-file operation.json",
+    "inputs": "[--config path] --role id --session actual-thread-id --input-file operation.json",
     "description": "Publish authorized assignment, reconciliation, progress or retry",
     "permission": "github.update"
   },
   {
     "name": "task-decision",
-    "inputs": "--project id [--config path] --role id --session actual-thread-id --input-file decision.json",
+    "inputs": "[--config path] --role id --session actual-thread-id --input-file decision.json",
     "description": "Publish your assigned independent decision or revoke it",
     "permission": "github.decision"
   },
   {
     "name": "verify",
-    "inputs": "--role id --session actual-thread-id --project id --revision full-sha --check quality --checkout path",
+    "inputs": "--role id --session actual-thread-id --revision full-sha --check quality --checkout path",
     "description": "Run configured verification on exact clean checkout; retain result as evidence",
     "permission": "verification.run"
   },
   {
     "name": "capacity",
-    "inputs": "[--role id --session thread] [--project id] [--config path] [--format text|json|html]",
-    "description": "Read advisory capacity; optional project selects timing policy; absent observations stay unknown",
+    "inputs": "[--role id --session thread] [--config path] [--format text|json|html]",
+    "description": "Read advisory capacity; use the selected configuration timing policy; absent observations stay unknown",
     "permission": "capacity.snapshot"
   },
   {
     "name": "capacity-reset",
-    "inputs": "--project id --provider name --role id --session id [--retry]",
+    "inputs": "--provider name --role id --session id [--retry]",
     "description": "Coordinator consumes one banked quota reset with durable intent and explicit retry",
     "permission": "capacity.snapshot"
   },
   {
     "name": "pr-status-update",
-    "inputs": "--project id --role id --session actual-thread-id [--config path] --pr N --issue N [--prose-file path --expected-body-hash sha256]",
+    "inputs": "--role id --session actual-thread-id [--config path] --pr N --issue N [--prose-file path --expected-body-hash sha256]",
     "description": "Publish managed readiness as the configured sole body writer",
     "permission": "github.update"
   },
   {
     "name": "task-deliver",
-    "inputs": "--project id --role id --session actual-thread-id [--config path] --pr N --issue N --sha full-sha",
+    "inputs": "--role id --session actual-thread-id [--config path] --pr N --issue N --sha full-sha",
     "description": "Evaluate scoped exact-candidate delivery gate",
     "permission": "github.update"
   },
   {
     "name": "task-assign",
-    "inputs": "--project id --role id --session actual-thread-id --issue N --target-role id --target-session thread [--format json]",
+    "inputs": "--role id --session actual-thread-id --issue N --target-role id --target-session thread [--format json]",
     "description": "Assign current issue work or independent decision",
     "permission": "github.update"
   },
   {
     "name": "task-reconcile",
-    "inputs": "--project id --role id --session actual-thread-id --issue N [--format json]",
+    "inputs": "--role id --session actual-thread-id --issue N [--format json]",
     "description": "Acknowledge changed requirements as the current owner",
     "permission": "github.update"
   },
   {
     "name": "task-start",
-    "inputs": "--project id --role id --session actual-thread-id --issue N [--format json] [--checkout path]",
+    "inputs": "--role id --session actual-thread-id --issue N [--format json] [--checkout path]",
     "description": "Start your current assignment",
     "permission": "work.submit"
   },
   {
     "name": "task-impl",
-    "inputs": "--project id --role id --session actual-thread-id --issue N --pr N --summary text [--format json] [--checkout path]",
+    "inputs": "--role id --session actual-thread-id --issue N --pr N --summary text [--format json] [--checkout path]",
     "description": "Publish your result for the current PR head",
     "permission": "work.submit"
   },
   {
     "name": "review",
-    "inputs": "--project id --role id --session actual-thread-id --issue N --pr N --verdict approve|changes --notes path [--format json] [--checkout path]",
+    "inputs": "--role id --session actual-thread-id --issue N --pr N --verdict approve|changes --notes path [--format json] [--checkout path]",
     "description": "Publish canonical review comment and current-cycle decision",
     "permission": "review.record"
   },
   {
     "name": "decide",
-    "inputs": "--project id --role id --session actual-thread-id --issue N --pr N --verdict configured-verdict --notes path [--format json] [--checkout path]",
+    "inputs": "--role id --session actual-thread-id --issue N --pr N --verdict configured-verdict --notes path [--format json] [--checkout path]",
     "description": "Record the configured independent decision",
     "permission": "github.decision"
   },
   {
     "name": "task-release",
-    "inputs": "--project id --role id --session actual-thread-id --issue N --target-role id [--format json]",
+    "inputs": "--role id --session actual-thread-id --issue N --target-role id [--format json]",
     "description": "Release current role assignment",
     "permission": "github.update"
   },
   {
     "name": "deliver",
-    "inputs": "--project id --role id --session actual-thread-id --issue N --pr N [--format json]",
+    "inputs": "--role id --session actual-thread-id --issue N --pr N [--format json]",
     "description": "Guarded merge and verified issue closure",
     "permission": "github.update"
   },
   {
     "name": "task-new",
-    "inputs": "--project id --role coordinator|supervisor --session actual-thread-id --title text --input-file file.md [--priority name --type Task --parent #N --depends #N,#M --blocks #N --found-in #N --state ready|auto|backlog --dry-run --format text|json]",
+    "inputs": "--role coordinator|supervisor --session actual-thread-id --title text --input-file file.md [--priority name --type Task --parent #N --depends #N,#M --blocks #N --found-in #N --state ready|auto|backlog --dry-run --format text|json]",
     "description": "Create a task through the validated template (supervisor or coordinator)",
     "permission": "github.update"
   },
   {
     "name": "task-ready",
-    "inputs": "--project id --role coordinator --session actual-thread-id --issue N [--config path] [--format json]",
+    "inputs": "--role coordinator --session actual-thread-id --issue N [--config path] [--format json]",
     "description": "Promote an open task outside backlog when all native dependencies are closed",
     "permission": "github.update"
   },
   {
     "name": "task-cleanup",
-    "inputs": "--project id --role id --session actual-thread-id --issue N [--format json] [--checkout path]",
+    "inputs": "--role id --session actual-thread-id --issue N [--format json] [--checkout path]",
     "description": "Remove your own worktree and branch after verified delivery",
     "permission": null
   },
   {
     "name": "task-edit",
-    "inputs": "--project id --role coordinator|supervisor --session actual-thread-id --issue N [--input-file file.md --priority name --type name --parent #N|\u2014 --depends #N,#M|\u2014 --blocks #N|\u2014 --state auto|backlog --dry-run --format text|json]",
+    "inputs": "--role coordinator|supervisor --session actual-thread-id --issue N [--input-file file.md --priority name --type name --parent #N|\u2014 --depends #N,#M|\u2014 --blocks #N|\u2014 --state auto|backlog --dry-run --format text|json]",
     "description": "Edit requirements or state preserving metadata; only supervisor may leave backlog",
     "permission": "github.update"
   },
   {
     "name": "handover",
-    "inputs": "--project id --role coordinator --session thread",
+    "inputs": "--role coordinator --session thread",
     "description": "Rebuild coordinator inventory and operating rules from recorded facts",
     "permission": null
   },
   {
     "name": "deliver-queue",
-    "inputs": "--project id --role coordinator --session thread [--max n]",
+    "inputs": "--role coordinator --session thread [--max n]",
     "description": "Prepare clean base merges and deliver approved candidates in priority order; report blocked items",
     "permission": "github.update"
   },
   {
     "name": "board",
-    "inputs": "--project id [--config path] [--format text|json|html]",
+    "inputs": "[--config path] [--format text|json|html]",
     "description": "Read project tasks and next actions in one overview",
     "permission": null
   },
   {
     "name": "finding",
-    "inputs": "--project id --role id --session actual-thread-id --class class --title text --input-file file.md [--problem text --row N --status fixing|verifying|closed --fixed-by #N --format json]",
+    "inputs": "--role id --session actual-thread-id --class class --title text --input-file file.md [--problem text --row N --status fixing|verifying|closed --fixed-by #N --format json]",
     "description": "Create a finding or append an occurrence",
     "permission": "github.update"
   },

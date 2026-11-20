@@ -22,7 +22,7 @@ it.each(ciModeSchema.options)('observes advertised %s identity through flags and
     else reply({ ...run, head_sha: mode === 'pr-merge' ? merge : head,
       event: mode === 'pr-merge' ? 'pull_request' : 'workflow_dispatch', display_title: mergeResultTitle('4', merge, head, base, false) },
     { total_count: 1, jobs: [{ ...job, head_sha: mode === 'pr-merge' ? merge : head }] });
-    const payload = { config: config.path, project: 'example', sha: head, pr: '4', run: '42', mode };
+    const payload = { config: config.path, sha: head, pr: '4', run: '42', mode };
     writeFileSync(requestPath, JSON.stringify(payload));
     const args = json ? ['--input', requestPath] : Object.entries(payload).flatMap(([key, value]) => ['--' + key, value]);
     const output = vi.fn();
@@ -42,9 +42,9 @@ it('generates help and schema vocabulary from the runtime definition', () => {
 });
 
 it.each(['merge', 'unknown'])('rejects %s before any GitHub call with the allowed identities', mode => {
-  expect(() => runCli(['ci-status', '--config', config.path, '--project', 'example', '--sha', head, '--mode', mode], vi.fn()))
+  expect(() => runCli(['ci-status', '--config', config.path, '--sha', head, '--mode', mode], vi.fn()))
     .toThrow('"head"|"pr-merge"|"merge-result"');
-  expect(() => runCli(['ci-dispatch', '--config', config.path, '--project', 'example', '--sha', head, '--pr', '4', '--ref', 'feature', '--mode', mode], vi.fn()))
+  expect(() => runCli(['ci-dispatch', '--config', config.path, '--sha', head, '--pr', '4', '--ref', 'feature', '--mode', mode], vi.fn()))
     .toThrow('Unrecognized key: "mode"');
   expect(childProcess.spawnSync).not.toHaveBeenCalled();
 });

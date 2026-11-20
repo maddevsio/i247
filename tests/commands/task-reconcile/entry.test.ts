@@ -14,7 +14,7 @@ it.each(['text', 'json'])('reconciles changed requirements through the registere
 
   verbState.f.issues.get(8)!.body += '\nRequirements refined by the owner.\n';
   expect(projectTaskStatus(settings, 8).requirementsCurrent).toBe(false);
-  const foreign = command.map((value, index) => index === 7 ? 'another-worker' : value);
+  const foreign = command.map((value, index) => index === command.indexOf('--session') + 1 ? 'another-worker' : value);
   expect(() => runCli(foreign, write)).toThrow('Current owned assignment required');
   expect(verbState.f.state().requirements).toEqual(original.requirements);
 

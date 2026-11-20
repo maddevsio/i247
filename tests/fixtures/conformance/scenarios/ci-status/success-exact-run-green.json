@@ -5,8 +5,6 @@
   "args": [
     "--config",
     "config.json",
-    "--project",
-    "example",
     "--sha",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "--run",

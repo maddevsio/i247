@@ -1,3 +1,4 @@
+import { selectedConfigSource } from '../config/config-source.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { readWorkflow, workflowStages } from '../config/workflow.js';
 import { observeBoard } from './board-observation.js';
@@ -16,7 +17,7 @@ export function boardStageCounts(tasks: { stage?: string }[], stages: string[]) 
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
   const project = (config.id === projectId) ? config : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = { ...project.githubReadiness, policy: project.policy, stalled: project.tasks.stall, workflow: readWorkflow(config, project) };
+  const settings = { ...project.githubReadiness, invocationConfigPath: selectedConfigSource(config, 'invocation'), policy: project.policy, stalled: project.tasks.stall, workflow: readWorkflow(config, project) };
   const { issues, pulls, ciByHead, catalog } = observeBoard(project);
   taskFieldsDriver(project).validatePriorityCatalog(project.priorities, catalog);
   const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {

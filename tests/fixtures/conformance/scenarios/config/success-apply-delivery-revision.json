@@ -4,8 +4,6 @@
   "name": "apply reports unknown baseline and pending configured recipient",
   "args": [
     "apply",
-    "--project",
-    "example",
     "--config",
     "config.json",
     "--role",

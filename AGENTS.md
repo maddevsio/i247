@@ -1,6 +1,6 @@
 # Working on Изделие 247
 
-Start with `i247 briefing --role <assigned-role> --project i247 --issue N` using
+Start with `i247 briefing --role <assigned-role> --issue N` using
 this installation's trusted CLI. Read its role rules, runtime selection and next
 actions; follow its context pointers before editing.
 

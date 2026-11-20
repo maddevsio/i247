@@ -6,8 +6,6 @@
     "list",
     "--config",
     "config.json",
-    "--project",
-    "example",
     "--format",
     "json"
   ],

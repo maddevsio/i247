@@ -18,7 +18,7 @@ function scenario() {
   const observation = changeLocalFinding(s.config, { operation: 'observe', 'finding-ids': finding.id, role: 'coordinator', session: 'actual' }, 'Unclassified evidence', Date.now());
   const run = (command: string, ...flags: string[]) => {
     let output = '';
-    runCli(['state', command, '--config', s.file, '--project', s.config.id, '--role', 'coordinator', '--session', 'actual', '--format', 'json', ...flags], text => { output += text; });
+    runCli(['state', command, '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--format', 'json', ...flags], text => { output += text; });
     return JSON.parse(output);
   };
   return { ...s, finding, observation, run };

@@ -2,8 +2,6 @@
   "args": [
     "--config",
     "file-0.json",
-    "--project",
-    "example",
     "--role",
     "reviewer",
     "--session",

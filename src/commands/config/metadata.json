@@ -1,7 +1,8 @@
 {
   "name": "config",
-  "inputs": "<subcommand> [--project id] [--config path] [--role id --session actual-thread-id --key path --value yaml]",
+  "inputs": "<subcommand> [--config path] [--native] [--role id --session actual-thread-id --key path --value yaml]",
   "description": "Validate one project configuration; edit desired values, reconcile application, inspect consumer status, or reference the live schema (text, md)",
+  "installation": true,
   "permission": null,
   "order": 1,
   "globalOptions": true

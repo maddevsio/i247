@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { operationalScenario } from '../operational-config-fixture.js';
-import { cliInput } from '../../../src/cli/cli-input.js';
+import { selectedCliInput as cliInput } from '../input/selected-cli.js';
 import { runConfigCli } from '../../../src/cli/config-cli.js';
 
 export function applicationScenario() {
@@ -31,7 +31,7 @@ export function applicationScenario() {
   persist();
   const apply = (extra: string[] = []) => {
     let result = '';
-    runConfigCli(cliInput(['config', 'apply', '--project', 'example', '--config', s.file, '--role', s.config.workflow!.entry!.roles[0], '--session', 'actual', '--format', 'json', ...extra], text => { result += text; }, true));
+    runConfigCli(cliInput(['config', 'apply', '--config', s.file, '--role', s.config.workflow!.entry!.roles[0], '--session', 'actual', '--format', 'json', ...extra], text => { result += text; }, true));
     return JSON.parse(result);
   };
   return { ...s, apply, persist };

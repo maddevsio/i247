@@ -8,9 +8,7 @@
     "--config",
     "file-2.json",
     "--role",
-    "reviewer",
-    "--project",
-    "example"
+    "reviewer"
   ],
   "files": {
     "$fixture": "c680cc84fba0af0c"

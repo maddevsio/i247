@@ -1,5 +1,8 @@
 import * as edits from '../fixtures/task-edit-fixture.js';
 import * as files from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { shellCommands } from '../../src/documentation/shell.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it, vi } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
 import * as bodyState from '../../src/publication/github-body.js';
@@ -38,19 +41,30 @@ it('publishes literal text from the input file without interpreting its contents
 });
 
 
-it('persists the start before requirement edits and resumes the same receipt after interruption', () => {
+it('replays an interrupted edit from a different installation directory using its original config and input', () => {
   const s = edits.editing();
-  const started = edits.interruptRequirementsPatch(s, () => {
-    expect(s.f.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', finishedAt: null, exit: null });
-    expect(s.f.state().requests.at(-1)!.command!.recovery).toContain(`--input-file '${s.input}'`);
-    expect(s.f.issues.get(8)!.body).not.toContain('New requirements.');
-  });
-  s.run();
-  const completed = s.f.state().requests.at(-1)!;
-  expect(completed.id).toBe(started.id);
-  expect(completed.command!.startedAt).toBe(started.command!.startedAt);
-  expect(completed.command).toMatchObject({ exit: 0, finishedAt: expect.any(String) });
-  expect(s.f.state().requests).toHaveLength(1);
+  const beta = temporaryDirectory('task-edit-beta-');
+  const original = process.cwd();
+  const relativeArgs = s.args.map(arg => arg === s.path || arg === s.input ? basename(arg) : arg);
+  files.writeFileSync(join(beta.path, basename(s.path)), JSON.stringify({ ...s.f.config, id: 'beta', githubReadiness: { ...s.f.config.githubReadiness, repository: 'example/beta' } }));
+  files.writeFileSync(join(beta.path, basename(s.input)), edits.template.replace('New requirements.', 'Beta requirements.'));
+  try {
+    process.chdir(dirname(s.path));
+    const started = edits.interruptRequirementsPatch({ ...s, run: () => s.run([], relativeArgs) }, () => {
+      expect(s.f.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', finishedAt: null, exit: null });
+      expect(s.f.issues.get(8)!.body).not.toContain('New requirements.');
+    });
+    const [command] = shellCommands(started.command!.recovery!);
+    process.chdir(beta.path);
+    s.run([], command.slice(1));
+    const completed = s.f.state().requests.at(-1)!;
+    expect(completed.id).toBe(started.id);
+    expect(completed.command!.startedAt).toBe(started.command!.startedAt);
+    expect(completed.command).toMatchObject({ exit: 0, finishedAt: expect.any(String) });
+    expect(s.f.state().requests).toHaveLength(1);
+    expect(s.f.issues.get(8)!.body).toContain('New requirements.');
+    expect(s.f.calls.some(call => call.endpoint.startsWith('repos/example/beta/'))).toBe(false);
+  } finally { process.chdir(original); beta.remove(); }
 });
 
 

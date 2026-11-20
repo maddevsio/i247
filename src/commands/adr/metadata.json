@@ -1,7 +1,8 @@
 {
   "name": "adr",
-  "inputs": "<subcommand> [<id> <replacement-id>] --project id [--config path] [--tag area --status accepted|superseded|deprecated --title text --tags area,...]",
+  "inputs": "<subcommand> [<id> <replacement-id>] [--config path] [--tag area --status accepted|superseded|deprecated --title text --tags area,...]",
   "description": "Project ADRs: list [--tag/--status], show <id>, new --title/--tags, supersede <id> <replacement-id>, archive <id>, check",
+  "installation": true,
   "permission": null,
   "order": 0,
   "globalOptions": true

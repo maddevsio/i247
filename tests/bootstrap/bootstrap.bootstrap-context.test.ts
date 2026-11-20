@@ -21,12 +21,12 @@ it('renders briefing with large context pointers without inheriting the JSON boo
     const path = join(temp.path, 'config.yaml');
     writeFileSync(path, (await import('yaml')).stringify(config));
     const output: string[] = [];
-    runCli(['--config', path, '--role', 'implementer', '--project', 'example', 'briefing'], value => output.push(value));
+    runCli(['--config', path, '--role', 'implementer', 'briefing'], value => output.push(value));
     expect(output[0]).toContain('sections: context: project');
     expect(Buffer.byteLength(output[0])).toBeLessThanOrEqual(4096);
     expect(output[0]).toContain('tools: runtime, commands');
     expect(output[0].split('\n').some(line => line.startsWith('next:'))).toBe(true);
-    runCli(['--config', path, '--role', 'implementer', '--project', 'example', '--format', 'json', 'briefing'], value => output.push(value));
+    runCli(['--config', path, '--role', 'implementer', '--format', 'json', 'briefing'], value => output.push(value));
     expect(JSON.parse(output[1]).project.context.product).toBe(config.context.product);
   } finally { temp.remove(); }
 });
@@ -39,7 +39,7 @@ it('keeps coordinator guidance available when the project has no GitHub contract
     const path = join(temp.path, 'config.json');
     writeFileSync(path, JSON.stringify(config));
     const output: string[] = [];
-    runCli(['briefing', '--config', path, '--project', 'example', '--role', 'coordinator', '--format', 'json'], value => output.push(value));
+    runCli(['briefing', '--config', path, '--role', 'coordinator', '--format', 'json'], value => output.push(value));
     expect(JSON.parse(output[0]).board).toBeUndefined();
   } finally { temp.remove(); }
 });
@@ -81,7 +81,7 @@ it('validates optional reserved context paths and briefs entry, directory, then 
     const path = join(temp.path, 'config.json');
     writeFileSync(path, JSON.stringify(config));
     try {
-      execFileSync('node', ['dist/main.js', '--config', path, '--project', 'example', '--role', 'implementer', 'briefing'], { stdio: 'pipe' });
+      execFileSync('node', ['dist/main.js', '--config', path, '--role', 'implementer', 'briefing'], { stdio: 'pipe' });
       throw new Error('Expected refusal');
     } catch (error) {
       const failure = error as { status: number; stderr: Buffer; stdout: Buffer };

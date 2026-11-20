@@ -81,17 +81,18 @@ From the unrelated target checkout, keep its own README and generate its root co
 
 ```sh
 cd /srv/projects/notetaker
-i247 init --defaults --project notetaker
+i247 init --defaults
 i247 config check
-i247 briefing --role supervisor --project notetaker
+i247 briefing --role supervisor
 ```
 
 Review `i247.yaml` before starting. Init detects the repository, publishing login,
 workflow and job names, uses the existing README as entry context, and removes
 factory-specific role context. It creates one installation, with the default
-implementation → CI → independent review → delivery workflow. No product
-acceptance stage or internal i247 docs are assumed; configure additional stages
-and existing project context deliberately when your process needs them.
+implementation → CI and independent review → delivery workflow. Review can
+start while CI runs. Delivery requires approval of the current head and green
+merge-result CI for the current base. Configure additional stages and project
+context when your process needs them.
 
 Use `/srv/projects/notetaker/i247.yaml` as CONFIG throughout the examples below.
 Root is relative to that file. Select provider models available in your account;
@@ -106,20 +107,19 @@ organization's native Priority field (for example, `Urgent` rather than
 
 ```sh
 gh api graphql -f query='query { organization(login:"YOUR_ORG") { issueFields(first:100) { nodes { ... on IssueFieldSingleSelect { name options { name } } } } } }'
-i247 config check --config /srv/projects/notetaker/i247.yaml --project notetaker
+i247 config check --config /srv/projects/notetaker/i247.yaml --native
 ```
 
-With `--project`, config check reads the native catalog online and reports the
-available Priority options. Omit `--project` for offline configuration validation.
+With `--native`, config check reads the native catalog online and reports the
+available Priority options. Omit it for offline configuration validation.
 
 From the factory checkout, validate each role against the exact file:
 
 ```sh
-i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role supervisor
-i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator
-i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role implementer
-i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role reviewer
-i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role acceptor
+i247 briefing --config /srv/projects/notetaker/i247.yaml --role supervisor
+i247 briefing --config /srv/projects/notetaker/i247.yaml --role coordinator
+i247 briefing --config /srv/projects/notetaker/i247.yaml --role implementer
+i247 briefing --config /srv/projects/notetaker/i247.yaml --role reviewer
 ```
 
 Context may set `entry` (read first), `directory` (further context on demand),
@@ -134,7 +134,7 @@ otherwise `make check`) in the project root before pushing. CI runs `make check`
 on the exact SHA. Report the local result for that SHA. On CI failure, inspect
 the brief, fix the problem, rerun the configured local gate and push.
 The two decision criteria must name matching task outcomes; keep reviewer and
-acceptor independent from the author and coordinator. Store approved operating
+reviewer independent from the author and coordinator. Store approved operating
 instructions in `operatingRules`, with source and expiry, rather than private chat
 memory. Factory and project `policy` overrides follow the
 [configuration precedence](configuration.md).
@@ -148,7 +148,7 @@ From the factory checkout on clean main:
 make install
 i247 --version
 cd /path/to/notetaker
-i247 briefing --project notetaker --role coordinator
+i247 briefing --role coordinator
 ```
 
 Keep the factory checkout: the installed launcher points to it. Commit the target
@@ -161,7 +161,7 @@ and PR state label (including `needs-update`, `changes-requested` and
 `in-acceptance`). Repeating this command is safe:
 
 ```sh
-i247 config labels --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
+i247 config labels --config /srv/projects/notetaker/i247.yaml --role coordinator --session "$T3CODE_THREAD_ID"
 ```
 
 Delivery warns with a label creation command if a configured base label is later
@@ -175,7 +175,7 @@ to the runtime; see [write commands](task-verbs.md).
 
 In T3, create a project rooted at `/srv/projects/notetaker`. Configure and verify
 the models/effort from the YAML: coordinator Claude Opus medium; implementer
-Codex high; independent reviewer and acceptor Codex medium. Use the exact model
+Codex high; independent reviewer Codex medium. Use the exact model
 IDs above only if available to your account; otherwise choose supported models
 explicitly and update the reviewed config to match. YAML does not configure T3
 or launch agents. T3 owns conversations, execution and schedules.
@@ -193,7 +193,7 @@ assigning them. Reconcile their body with the factory task template and choose
 the configured priority and enabled native issue type, then run:
 
 ```sh
-i247 task-edit --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue 50 --type Task --priority medium --state auto
+i247 task-edit --config /srv/projects/notetaker/i247.yaml --role coordinator --session "$T3CODE_THREAD_ID" --issue 50 --type Task --priority medium --state auto
 ```
 
 The first edit creates managed metadata and sets the native type and Priority.
@@ -224,8 +224,8 @@ Notetaker users need to understand how to run the application locally.
 In the coordinator's trusted session, dry-run first, then publish:
 
 ```sh
-i247 task-new --state auto --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium --dry-run
-i247 task-new --state auto --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium
+i247 task-new --state auto --config /srv/projects/notetaker/i247.yaml --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium --dry-run
+i247 task-new --state auto --config /srv/projects/notetaker/i247.yaml --role coordinator --session "$T3CODE_THREAD_ID" --title 'Document local launch' --input-file /srv/factory/first-task.md --priority medium
 ```
 
 Built-in priorities (higher ranks go first):
@@ -258,10 +258,10 @@ Alongside the coordinator, open a separate T3 supervisor dialog using the
 configured effort/options when present. Start it with:
 
 ```text
-Act as the supervising agent for --project notetaker, --config /srv/projects/notetaker/i247.yaml.
+Act as the supervising agent for notetaker. Use --config /srv/projects/notetaker/i247.yaml.
 Use --role supervisor and your actual T3 thread ID as SESSION on writes.
 Read the runtime principles and run:
-i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role supervisor
+i247 briefing --config /srv/projects/notetaker/i247.yaml --role supervisor
 Oversee the factory and discuss product/technical questions with the human owner.
 Make scope/priority decisions only within delegated authority, file tasks/findings,
 curate ADRs and relay owner decisions to the coordinator.
@@ -282,31 +282,32 @@ and recording actual scope approval. The five-minute cadence is an explicit
 operator choice in this prompt, not a factory default:
 
 ```text
-Act as notetaker coordinator. --config /srv/projects/notetaker/i247.yaml,
---project notetaker. Use only /srv/factory/runtime/current for live commands.
+Act as notetaker coordinator. Use --config /srv/projects/notetaker/i247.yaml
+and run live commands through /srv/factory/runtime/current.
 Use --role coordinator and your actual T3 thread ID as SESSION on writes.
 Start and resume with:
-i247 handover --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID"
-i247 briefing --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator
+i247 handover --config /srv/projects/notetaker/i247.yaml --role coordinator --session "$T3CODE_THREAD_ID"
+i247 briefing --config /srv/projects/notetaker/i247.yaml --role coordinator
 Read the returned route and the factory docs/coordinator-entry.md,
 docs/worker-protocol.md and docs/task-verbs.md in the runtime.
 Reconcile board, actual assignments, pending publications and PR facts first.
 Work only on owner-approved GitHub scope; ask supervisor for missing product decisions.
 Follow the coordinator briefing for specialist launch method, thread identity and human contact policy.
 Coordinator: claude-opus-5-5 medium; implementer: gpt-6.1-sol high;
-reviewer and acceptor: gpt-6.1-sol medium, independently assigned.
+reviewer: gpt-6.1-sol medium, independently assigned.
 Use task-assign with TARGET_ROLE and actual TARGET_SESSION, then follow the
 returned alias for the specialist title. Verify task-status ownership before work.
 One writer per conflicting checkout/file set/PR body; release before reassignment.
-Route: assign -> task-start -> implement -> quality gates -> push/PR -> exact-SHA
-CI -> task-impl -> independent review -> independent product acceptance ->
-authorized guarded deliver -> verify merge/closure -> specialist task-cleanup.
+Route: assign -> task-start -> implement -> local quality gate -> push/PR -> task-impl.
+Start independent review while exact-SHA CI runs. After current-head review approval
+and green current-base merge-result CI, use guarded deliver, verify merge and closure,
+and run specialist task-cleanup.
 No coordinator-authored specialist evidence; use supported publishers.
 Create one T3-owned recurring five-minute tick for this dialog while work is
 active; retain its ID, reuse it on resume, and disable it on explicit stop.
 Every reply/tick: reconcile, advance ready independent work within known
 capacity, record each wait's owner/dependency/trigger, then yield. No local loop.
-Report to owner: issue, owner, PR/head, CI/review/acceptance, blocker, next trigger.
+Report to owner: issue, owner, PR/head, CI/review, blocker, next trigger.
 When the ready queue is empty, report remaining waits and stop dispatching;
 disable the tick for idle shutdown. Resume only on a task/event or owner request,
 starting with handover and briefing and reusing the recorded schedule as needed.
@@ -316,18 +317,18 @@ Start one bounded assignment first. With `N` replaced by the returned issue numb
 and the implementer's real session selected by T3, the coordinator uses:
 
 ```sh
-i247 task-status --config /srv/projects/notetaker/i247.yaml --project notetaker --issue N --format json
-i247 task-assign --config /srv/projects/notetaker/i247.yaml --project notetaker --role coordinator --session "$T3CODE_THREAD_ID" --issue N --target-role implementer --target-session actual-worker-thread-id
+i247 task-status --config /srv/projects/notetaker/i247.yaml --issue N --format json
+i247 task-assign --config /srv/projects/notetaker/i247.yaml --role coordinator --session "$T3CODE_THREAD_ID" --issue N --target-role implementer --target-session actual-worker-thread-id
 ```
 
 Confirm owner/session readback; assignment alone does not prove execution started.
 Explicitly inventory conflicting resources before assigning. For a clean PR behind
 its base, `merge-result` freshness leaves the branch unchanged: guarded `deliver`
 obtains current-base CI on a factory merge-result ref for its selected candidate;
-unchanged-head `task-impl`, review and acceptance remain valid. On `pr_conflicts`
+unchanged-head `task-impl` and review remain valid. On `pr_conflicts`
 (or a behind head with `head-contains-base` freshness), the implementer merges
-`origin/<base>`, resolves conflicts, reruns CI and republishes `task-impl`; reviewers
-and acceptors narrowly re-check any decisions that cannot carry over (see
+`origin/<base>`, resolves conflicts, reruns CI and republishes `task-impl`; the reviewer
+checks the new head (see
 [worker protocol](worker-protocol.md)). Board ancestry remains unknown. Unknown
 mergeability requires another observation before delivery; it never authorizes a merge.
 
@@ -335,7 +336,7 @@ mergeability requires another observation before delivery; it never authorizes a
 
 - Inspect `board`, `task-status --issue N`, `pr-status --pr N --issue N` and
   `ci-status --sha full-head-sha --pr N --ref feature-branch` through the runtime, always
-  with this CONFIG/PROJECT. Read JSON for full facts; exit 0 alone is not green CI.
+  with this configuration. Read JSON for full facts; exit 0 alone is not green CI.
 - Reuse exact-head green CI, wait for a pending run, and dispatch the returned
   suggestion once only when authorized. Inspect failures before explicit retries.
   A changed candidate requires current evidence; see [manual CI](manual-ci.md).
@@ -384,11 +385,11 @@ match nothing; matching is exact, without semantic search.
 Use the project's configured selector with each command:
 
 ```sh
-i247 adr list --project example --tag cli --status accepted
-i247 adr show decision-title --project example
-i247 adr new --project example --title 'Decision title' --tags cli,verification
-i247 adr supersede prior-decision replacement-decision --project example
-i247 adr check --project example
+i247 adr list --tag cli --status accepted
+i247 adr show decision-title
+i247 adr new --title 'Decision title' --tags cli,verification
+i247 adr supersede prior-decision replacement-decision
+i247 adr check
 ```
 
 `new` copies the local template and derives the id from the title, refusing a
@@ -397,13 +398,13 @@ before committing. There is no committed index; `list` reads the current catalog
 `supersede` requires two active decisions, records both links and archives the old
 record. Keep one writer per conflicting decision; distinct additions share no
 mutable file. All commands support `--format json`.
-Add `i247 adr check --config /path/to/factory.yaml --project example` to the
+Add `i247 adr check --config /path/to/factory.yaml` to the
 project's own `make check`. The validator checks metadata, vocabulary, body,
 status directories and references against the real catalog, including other repositories'
 GitHub issue URLs.
 
 `task-status --issue N` and `briefing --role implementer --issue N` show matching
-active decision ids and titles only. Reviewer and acceptor briefings accept the same
+active decision ids and titles only. Independent reviewer briefings accept the same
 issue selector. Without a task, briefing does not load a decision list. Open individual
 records with `adr show` when needed. Projects without a catalog have no matches.
 

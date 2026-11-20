@@ -121,8 +121,8 @@ it('watches the original CLI selector and closes its watches and lease after a r
   replace(selector, stringify(s.config));
   const selected = loadConfig(selector);
   expect(selectedConfigSource(selected)).toBe(s.file);
-  expect(scheduleStatus(selected).loop).toMatchObject({ command: `i247 schedule loop --project ${selected.id} --config '${selector}'` });
-  expect(scheduleStatus(structuredClone(selected)).loop).toMatchObject({ command: `i247 schedule loop --project ${selected.id}` });
+  expect(scheduleStatus(selected).loop).toMatchObject({ command: `i247 schedule loop --config '${selector}'` });
+  expect(scheduleStatus(structuredClone(selected)).loop).toMatchObject({ command: `i247 schedule loop` });
   const watchers = vi.mocked(watch);
   watchers.mockClear();
   const closed: Promise<unknown>[] = [];
@@ -145,7 +145,7 @@ it('watches the original CLI selector and closes its watches and lease after a r
     throw new Error('controlled output failure');
   };
   try {
-    await runCli(['schedule', 'loop', '--project', 'consumer', '--config', selector, '--tick-seconds', '120', '--format', 'json'], report);
+    await runCli(['schedule', 'loop', '--config', selector, '--tick-seconds', '120', '--format', 'json'], report);
     await Promise.all(closed);
     expect(output).toHaveBeenCalledTimes(2);
     expect(closed).toHaveLength(3);

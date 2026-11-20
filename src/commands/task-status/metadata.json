@@ -1,7 +1,8 @@
 {
   "name": "task-status",
-  "inputs": "--project id [--config path] --issue N [--next-alias role] [--attachments dir] [--format text|json]",
+  "inputs": "[--config path] --issue N [--next-alias role] [--attachments dir] [--format text|json]",
   "description": "Read current owner and next action; JSON has full details",
+  "installation": true,
   "permission": null,
   "order": 4,
   "globalOptions": true

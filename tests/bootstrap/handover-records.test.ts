@@ -38,7 +38,7 @@ it('routes read and record for every configured role with trusted startup identi
   vi.spyOn(process, 'githubExec').mockImplementation((_command, _args, options) => { comments.push(JSON.parse(String(options.input))); return '{}'; });
   vi.spyOn(observation, 'githubPages').mockImplementation((endpoint, schema) => endpoint.includes('/comments') ? comments.map(comment => schema.parse(comment)) : []);
   const write = vi.fn();
-  const args = ['--config', path, '--project', 'example', '--role', 'implementer', '--session', 'worker'];
+  const args = ['--config', path, '--role', 'implementer', '--session', 'worker'];
   try {
     writeFileSync(path, stringify(config));
     runCli(['handover', 'record', ...args, '--text', 'Key facts; decisions; observations; questions; triggers', '--format', 'json'], write);
@@ -95,7 +95,7 @@ it.each([
   });
   const path = join(s.store.directory, 'state.json'), before = readFileSync(path, 'utf8');
   let output = '';
-  runCli(['handover', 'read', '--config', s.file, '--project', s.config.id, '--role', 'coordinator', '--session', 'actual', '--format', 'json'], text => { output += text; });
+  runCli(['handover', 'read', '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--format', 'json'], text => { output += text; });
   const result = JSON.parse(output);
   expect(result).toMatchObject({ checkpointState: 'unknown', records: [], installationState: {
     stop: { active: true, source: 'OWNER STOP' }, pending: s.store.read()!.pending, maintenance: Object.values(operation)[0],

@@ -50,7 +50,7 @@ function checkCommands(source: string, targets: string[], report: (offset: numbe
       offset += line.length + 1;
       logical += line;
       if (logical.endsWith('\\')) { logical = logical.slice(0, -1) + ' '; continue; }
-      for (const error of documentedCommandErrors(logical, targets, complete || (/--project\s/.test(logical) && !/\.\.\.|\[|\|/.test(logical)))) report(start, error);
+      for (const error of documentedCommandErrors(logical, targets, complete || (/--config\s/.test(logical) && !/\.\.\.|\[|\|/.test(logical)))) report(start, error);
       logical = '';
     }
   }

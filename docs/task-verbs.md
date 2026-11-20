@@ -1,7 +1,7 @@
 # Meaning-only write commands
 
-These examples use `--project example`; set `CONFIG` to your target config and
-substitute its project key. They do not select the factory repository.
+Run these examples from your target checkout, or pass `--config PATH` to
+select its configuration. The selected file supplies the project identity.
 
 The compatibility publishers `pr-status-update`, `pr-check` and `task-deliver`
 also require explicit trusted `ROLE` and `SESSION` (with `github.update` permission).
@@ -10,9 +10,9 @@ Missing identity refuses before any GitHub observation or write, with exit 2 and
 one stderr diagnostic containing the command to run:
 
 ```sh
-i247 pr-status-update --project example --role implementer --session actual-thread-id --pr 17 --issue 8
-i247 pr-check --project example --role coordinator --session actual-thread-id --pr 17 --issue 8 --sha full-head-sha
-i247 task-deliver --project example --role coordinator --session actual-thread-id --pr 17 --issue 8 --sha full-head-sha
+i247 pr-status-update --role implementer --session actual-thread-id --pr 17 --issue 8
+i247 pr-check --role coordinator --session actual-thread-id --pr 17 --issue 8 --sha full-head-sha
+i247 task-deliver --role coordinator --session actual-thread-id --pr 17 --issue 8 --sha full-head-sha
 ```
 
 Use the configured project and the actual bound thread as trusted startup
@@ -20,12 +20,12 @@ Use the configured project and the actual bound thread as trusted startup
 `TARGET_SESSION`; those arguments never change the caller's identity.
 
 ```sh
-i247 task-assign --project example --role coordinator --session coordinator-thread --issue 8 --target-role implementer --target-session worker-thread
-i247 task-start --project example --role implementer --session worker-thread --issue 8
-i247 task-impl --project example --role implementer --session worker-thread --issue 8 --pr 17 --summary 'Implemented and verified the assigned criteria'
-i247 task-assign --project example --role coordinator --session coordinator-thread --issue 8 --target-role reviewer --target-session review-thread
-i247 review --project example --role reviewer --session review-thread --issue 8 --pr 17 --verdict approve --notes review.txt
-i247 deliver --project example --role coordinator --session coordinator-thread --issue 8 --pr 17
+i247 task-assign --role coordinator --session coordinator-thread --issue 8 --target-role implementer --target-session worker-thread
+i247 task-start --role implementer --session worker-thread --issue 8
+i247 task-impl --role implementer --session worker-thread --issue 8 --pr 17 --summary 'Implemented and verified the assigned criteria'
+i247 task-assign --role coordinator --session coordinator-thread --issue 8 --target-role reviewer --target-session review-thread
+i247 review --role reviewer --session review-thread --issue 8 --pr 17 --verdict approve --notes review.txt
+i247 deliver --role coordinator --session coordinator-thread --issue 8 --pr 17
 ```
 
 `task-status` and `handover` share a result/CI/decision summary and derive the next
@@ -41,7 +41,7 @@ list to require green CI before review; omitted prerequisites use preceding stag
 Delivery requires both current-head approval and current-base green
 CI. On failure read the brief, fix and repeat the
 validation chain. When explicitly waiting, add `--wait` to
-`i247 ci-status --project example --sha <full-head-sha> --ref <branch> --pr N`.
+`i247 ci-status --sha <full-head-sha> --ref <branch> --pr N`.
 WAIT polls read-only for up to 30 minutes, shows
 queued duration on stderr, and prints the normal result (including JSON when
 requested); it exits 0 for success and 2 for failure, cancellation, timeout or
@@ -59,7 +59,7 @@ records an owner declaration for owned result criteria; CI evidence comes from
 Independent decisions use one configured verb:
 
 ```sh
-i247 decide --project example --role acceptor --session acceptor-thread --issue 8 --pr 17 --verdict accept --notes acceptance.txt
+i247 decide --role acceptor --session acceptor-thread --issue 8 --pr 17 --verdict accept --notes acceptance.txt
 ```
 
 `githubReadiness.decisions.<purpose>` selects roles, criterion, comment marker,
@@ -119,7 +119,7 @@ its command receipt with exit 2.
 See the [owned-evidence decision](adr/active/owned-exact-revision-evidence.md)
 for the publication and explicit-recovery boundary.
 
-Before launching a specialist, read `i247 task-status --project example --issue N
+Before launching a specialist, read `i247 task-status --issue N
 --next-alias <role>`. This read-only preview prints `<role>-<issue>`, with
 `-c<cycle>` after the first cycle and `-<ordinal>` for decision replacements.
 Launch with `delegate_task`, using that alias as its title and `clientRequestId`;
@@ -140,7 +140,7 @@ t3:
 To release the current assignment of a role, use:
 
 ```sh
-i247 task-release --project example --role coordinator --session coordinator-thread --issue 8 --target-role reviewer
+i247 task-release --role coordinator --session coordinator-thread --issue 8 --target-role reviewer
 ```
 
 Release requires exactly one active assignment of the selected role. Reassign
@@ -164,7 +164,7 @@ structured result. Expected role, ownership, argument and delivery refusals prin
 exit 2 without a stack trace. Unexpected failures retain their stack trace. The JSON
 `task-update` and `task-decision` commands remain available for compatibility.
 
-`i247 task-ready --project id --role coordinator --session actual-thread-id --issue N`
+`i247 task-ready --role coordinator --session actual-thread-id --issue N`
 recomputes an open task's native GitHub `blockedBy` dependencies. It refuses
 incomplete native observations and lists open prerequisites. When all dependencies are closed, it adds `ready` before removing
 `waiting`, verifies the labels, and supports explicit retries after uncertain
@@ -188,7 +188,7 @@ runtime capacity remain separate checks before assignment.
 After verified delivery, implementers, reviewers and acceptors run:
 
 ```sh
-i247 task-cleanup --project example --role implementer --session actual-thread-id --issue 8
+i247 task-cleanup --role implementer --session actual-thread-id --issue 8
 ```
 
 Compatibility `task-update` worker writes also require the linked worktree,
@@ -203,8 +203,8 @@ The selected path is checked against Git’s linked worktree list and must have 
 own branch; `review` and `decide` also allow a detached linked worktree at the exact PR head being decided, whose cleanup removes only the worktree; selecting a path never changes assignment ownership. For example:
 
 ```sh
-<verified-runtime>/bin/i247 --config /absolute/factory.yaml task-start --project example --role implementer --session actual-thread-id --issue 8 --checkout /absolute/worker-worktree
-<clean-main-checkout>/bin/i247 --config /absolute/factory.yaml decide --project example --role acceptor --session actual-thread-id --issue 8 --pr 17 --verdict accept --notes /absolute/acceptance.txt --checkout /absolute/worker-worktree
+<verified-runtime>/bin/i247 --config /absolute/factory.yaml task-start --role implementer --session actual-thread-id --issue 8 --checkout /absolute/worker-worktree
+<clean-main-checkout>/bin/i247 --config /absolute/factory.yaml decide --role acceptor --session actual-thread-id --issue 8 --pr 17 --verdict accept --notes /absolute/acceptance.txt --checkout /absolute/worker-worktree
 ```
 
 The main checkout must have clean tracked files and HEAD equal to origin/main. The binding includes repository, issue,
@@ -241,7 +241,7 @@ Coordinator launch settings come from the coordinator briefing’s launch table 
 
 The factory configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
 After requirements change, the current owner acknowledges them with
-`i247 task-reconcile --project example --role implementer --session actual-thread-id --issue N`.
+`i247 task-reconcile --role implementer --session actual-thread-id --issue N`.
 Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
 
 Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
@@ -256,7 +256,7 @@ Backlog is never promoted by `task-ready` or delivery of a dependency.
 Only the configured `supervisor` role with `github.update` permission may leave backlog:
 
 ```sh
-i247 task-edit --project example --role supervisor --session actual-thread-id --issue N --state auto
+i247 task-edit --role supervisor --session actual-thread-id --issue N --state auto
 ```
 
 Malformed external issues without managed metadata require `--input-file <full-template.md>` containing all four task sections. The edit creates unassigned metadata and preserves unrelated labels; subsequent retries reuse its command receipt.
@@ -274,7 +274,7 @@ one host. Writers on different
 hosts or external GitHub clients still require operational single-writer routing;
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
-`i247 deliver-queue --project id --role coordinator --session actual-thread-id [--max n]`
+`i247 deliver-queue --role coordinator --session actual-thread-id [--max n]`
 processes published approved candidates in configured native Priority rank order.
 Unprioritized tasks follow configured priorities; ties use oldest completed approval and then
 issue number. `MAX` limits candidate attempts, including skipped candidates; pending
@@ -331,7 +331,7 @@ for resource ownership and explicit recovery.
 Supervisor and the configured coordinator can record factory defects:
 
 ```sh
-i247 finding --project example --role coordinator --session actual-thread-id \
+i247 finding --role coordinator --session actual-thread-id \
   --class race --title 'Concurrent publication' --input-file finding.md --fixed-by '#123'
 ```
 
@@ -394,7 +394,7 @@ each other. Implementation, review and acceptance can continue. Board and
 briefing show this gate first on ordinary PRs. Delivery re-observes open tasks;
 there is no timeout that lifts the gate.
 
-`i247 ci-dispatch --project id --pr N --sha full-sha --ref branch` exposes the existing
+`i247 ci-dispatch --pr N --sha full-sha --ref branch` exposes the existing
 queue dispatch without waiting. `ci-status` prints this command for missing CI;
 `deliver-queue` calls the same function and then waits. Both reuse exact-head
 green or pending evidence and persist a durable dispatch intent before writes.
@@ -445,7 +445,7 @@ On a stall signal, follow the selected concise advice. Advice is advisory only;
 an operator records a decision through the existing command:
 
 ```sh
-i247 task-triage --project example --role coordinator --session actual-thread-id --issue 8 --action keep --reason 'Priority remains justified'
+i247 task-triage --role coordinator --session actual-thread-id --issue 8 --action keep --reason 'Priority remains justified'
 ```
 
 Coordinator or supervisor may record `reprioritize`, `restart`, `split` or `keep`.
@@ -482,7 +482,7 @@ evidence stays in progress; worker verification does not grant independent accep
 Publish optional notes and per-AC evidence with the implementation declaration:
 
 ```sh
-i247 task-impl --project example --role implementer --session worker-thread --issue 8 --pr 17 \
+i247 task-impl --role implementer --session worker-thread --issue 8 --pr 17 \
   --summary 'The publisher now produces a short PR body.' --notes 'Independent decisions pending.' \
   --ac-evidence '[{"id":"AC-01","status":"verified","evidence":["https://github.com/org/repo/actions/runs/1"],"remaining":""}]'
 ```
@@ -504,8 +504,8 @@ Provision one dedicated GitHub issue per project and set project config
 Any configured role can record with trusted startup identity:
 
 ```sh
-i247 handover record --project example --role supervisor --session actual-thread-id --text 'Key facts, decisions in flight, observations, open questions and next triggers'
-i247 handover read --project example --role supervisor --session successor-thread-id --format json
+i247 handover record --role supervisor --session actual-thread-id --text 'Key facts, decisions in flight, observations, open questions and next triggers'
+i247 handover read --role supervisor --session successor-thread-id --format json
 ```
 
 The outgoing agent records before replacement. The successor reads briefing,

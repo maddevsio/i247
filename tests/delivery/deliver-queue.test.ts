@@ -34,8 +34,8 @@ it('reports pending publications with exact owner retry JSON and continues', asy
   edit(1, state => { state.requests[0].publication!.status = 'pending'; });
   edit(2, state => { state.requests[1].publication!.status = 'pending'; state.requests[1].tool = 'github.decision'; });
   expect(await run()).toMatchObject({ delivered: 1, entries: [
-    { next: expect.stringContaining('task-update --project example --role implementer --session builder') },
-    { next: expect.stringMatching(/task-decision --project example --role reviewer --session reviewer.*"requestId":"reviewer","action":"retry"/) },
+    { next: expect.stringContaining('task-update --role implementer --session builder') },
+    { next: expect.stringMatching(/task-decision --role reviewer --session reviewer.*"requestId":"reviewer","action":"retry"/) },
     { status: 'delivered' },
   ] });
 });
@@ -84,7 +84,7 @@ it('reports a live blocking issue before merge preparation or CI', async () => {
   const loader = vi.spyOn(configFile, 'loadConfig').mockReturnValue(queueState.config);
   const output: string[] = [];
   try {
-    await runCli(['deliver-queue', '--config', 'fixture.yaml', '--project', 'example', '--role', 'coordinator', '--session', 'bound', '--format', 'json'], text => output.push(text));
+    await runCli(['deliver-queue', '--config', 'fixture.yaml', '--role', 'coordinator', '--session', 'bound', '--format', 'json'], text => output.push(text));
     expect(process.exitCode).toBe(2);
     expect(JSON.parse(output[0]).entries[0].next).toBe('Delivery blocked by priority: #2');
   } finally { process.exitCode = 0; loader.mockRestore(); }

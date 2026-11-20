@@ -13,7 +13,7 @@ it('runs a GitHub-only immutable-role tool command without a Store or actor fiel
   cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ status: 'recorded' });
   expect(fs.readdirSync(githubCliState.dir)).toEqual(['config.yaml', 'request.json']);
-  for (const flag of ['--config', '--role', '--session', '--project']) {
+  for (const flag of ['--config', '--role', '--session']) {
     const missing = startup(); missing.splice(missing.indexOf(flag), 2);
     expect(() => cli.runCli(['--format', 'json', ...missing, 'github-call'], output)).toThrow('requires');
   }
@@ -29,12 +29,11 @@ it('runs a GitHub-only immutable-role tool command without a Store or actor fiel
 });
 
 
-it('rejects unknown and mismatched startup projects before GitHub calls', () => {
+it('rejects retired project selectors and mismatched operation identities before GitHub calls', () => {
   const output = vi.fn();
   const file = request({ projectId: 'other', issue: 8, requestId: 'mismatch', expectedVersion: 1, action: 'reconcile' });
   expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');
-  const unknown = startup(); unknown[unknown.indexOf('--project') + 1] = 'other';
-  expect(() => cli.runCli(['--format', 'json', ...unknown, '--input-file', file, 'github-call', 'github.update'], output)).toThrow('identity mismatch');
+  expect(() => cli.runCli(['--format', 'json', ...startup(), '--project', 'other', '--input-file', file, 'github-call', 'github.update'], output)).toThrow("Unknown option '--project'");
   for (const value of [null, {}, 'example']) {
     fs.writeFileSync(file, JSON.stringify(value));
     expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');
@@ -63,7 +62,7 @@ it('rejects failed publication with a retry instruction and retains the result',
   expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('retry the same command');
   expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], vi.fn())).toThrow('GitHub temporarily unavailable');
   const write = vi.fn();
-  cli.runCli(['--format', 'json', '--config', join(githubCliState.dir, 'config.yaml'), '--project', 'example', '--issue', '8', '--format', 'json', 'task-status'], write);
+  cli.runCli(['--format', 'json', '--config', join(githubCliState.dir, 'config.yaml'), '--issue', '8', '--format', 'json', 'task-status'], write);
   expect(JSON.parse(write.mock.calls[0][0]).publication[0].error).toBeNull();
   expect(write.mock.calls[0][0]).not.toContain('secret-token');
   expect(githubCliState.f.state().progress?.sha).toBe(fixture.candidateSha);
@@ -98,10 +97,8 @@ it('refuses malformed inline operations through the same concise JSON boundary',
 it('validates whole-request JSON before rewriting the compatibility publication verb', () => {
   const file = join(githubCliState.dir, 'whole-request.json');
   const text = JSON.stringify({ projectId: 'example', issue: 8, requestId: 'whole-reconcile', expectedVersion: 1, action: 'reconcile' });
-  fs.writeFileSync(file, JSON.stringify({ project: 'example', text, format: 'json' }));
-  const startupArgs = startup();
-  startupArgs.splice(startupArgs.indexOf('--project'), 2);
+  fs.writeFileSync(file, JSON.stringify({ text, format: 'json' }));
   const output: string[] = [];
-  cli.runCli(['task-update', ...startupArgs, '--input', file], value => output.push(value));
+  cli.runCli(['task-update', ...startup(), '--input', file], value => output.push(value));
   expect(JSON.parse(output[0])).toMatchObject({ status: 'recorded' });
 });

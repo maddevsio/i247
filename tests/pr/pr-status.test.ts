@@ -1,3 +1,4 @@
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import * as ownerPrStatusFixture from '../fixtures/pr-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -176,4 +177,16 @@ it.each(['## Supervisor cleanup', ' ## Cleanup', '  ## Cleanup', '   ## Cleanup'
   expect(ownerPrStatusFixture.prState.writes).toHaveLength(writes);
   ownerPrStatusFixture.prState.current.body = original;
   expect(ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16).changed).toBe(false);
+});
+
+it('publishes only configured decision checkboxes for the shipped bootstrap', () => {
+  const bootstrap = readTrackedConfig('i247.bootstrap.yaml');
+  const contract = ownerPrObservation.readinessForIssue(bootstrap.githubReadiness!, 8);
+  const facts = ownerPrObservation.observePr(ownerPrStatusFixture.example(), 16);
+  const status = ownerPrStatus.prStatus(contract, facts);
+  const markdown = ownerPrStatus.readinessMarkdown(status);
+  expect(markdown).toContain('Full CI green on exact head');
+  expect(markdown).toContain('Independent review passed');
+  expect(markdown).not.toContain('Product acceptance passed');
+  expect(status.rows.filter(row => row.requiredForDelivery).map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW']);
 });

@@ -4,8 +4,6 @@
   "name": "tracked operational values",
   "args": [
     "show",
-    "--project",
-    "example",
     "--config",
     "config.json",
     "--format",

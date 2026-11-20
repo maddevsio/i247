@@ -4,14 +4,14 @@ After changes to briefing, AGENTS.md, role context or workflow configuration,
 and during cold-start benches, the coordinator runs one fresh agent per configured
 role through these briefing debugging modes. T3 launches the agents; i247 never launches them.
 
-1. Run `i247 briefing --role X --project P --issue N --dry-run` with the
+1. Run `i247 briefing --role X --issue N --dry-run` with the
    installation's config and save stdout as prompt.txt. This includes the full live briefing, declared context
    pointers, current task stage/prerequisites and role-scoped command help.
 2. Give that prompt to a fresh T3 agent. Keep it in test mode: it must reply only
    with its intended reading, ordered commands and conditions, publication/stop
    points and question recipients. It must not execute the checklist.
 3. Save its reply as `checklist.md`. Run
-   `i247 briefing --role X --project P --issue N --check-plan checklist.md`.
+   `i247 briefing --role X --issue N --check-plan checklist.md`.
 4. Attach the prompt, checklist, report and observed findings to the task issue.
    Route fixes through the coordinator, then repeat the affected role's bench.
 

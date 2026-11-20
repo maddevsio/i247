@@ -54,7 +54,7 @@ it('reports missing or unknown role configuration without observing live work', 
 });
 
 it('requires an explicit role for command-help', () => {
-  const args = ['command-help', 'board', '--config', file.path, '--project', 'example'];
+  const args = ['command-help', 'board', '--config', file.path];
   expect(() => runCli(args, () => {})).toThrow('role');
   expect(() => read.showCommandHelp(input.cliInput(args, () => {}))).toThrow('role');
 });

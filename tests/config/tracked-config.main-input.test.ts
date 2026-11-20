@@ -8,7 +8,7 @@ import * as yaml from 'yaml';
 import * as configFile from '../../src/config/tracked-config.js';
 
 it.each(['task-assign', 'task-start', 'task-impl', 'task-release', 'task-ready', 'deliver'])('exposes %s schema help or refuses unavailable role without a stack trace', async command => {
-  const result = await invokeMain(['--config', fixtureFile.path, '--project', 'example', '--role', 'implementer', 'command-help', command]);
+  const result = await invokeMain(['--config', fixtureFile.path, '--role', 'implementer', 'command-help', command]);
   if (['task-assign', 'task-release', 'task-ready', 'deliver'].includes(command)) {
     expectSingleRefusal(result);
     expect(result.stderr).toContain('Command unavailable for configured role');
@@ -37,7 +37,7 @@ it.each([
     const config = configFile.readTrackedConfig('tests/fixtures/factory.yaml');
     const path = join(directory.path, 'config.yaml');
     writeFileSync(path, yaml.stringify({ ...config, profiles: { ...config.profiles, coordinator: { ...config.profiles.coordinator, [field]: value } } }));
-    const result = await invokeMain(['--config', path, '--project', 'example', '--role', 'coordinator', '--format', 'json', 'briefing']);
+    const result = await invokeMain(['--config', path, '--role', 'coordinator', '--format', 'json', 'briefing']);
     expectSingleRefusal(result);
     expect(result.stderr).toContain('refused: profiles.coordinator');
     expect(result.stderr).toContain(field);
@@ -51,7 +51,7 @@ it.each(['task-new', 'task-edit', 'task-start', 'task-status', 'briefing', 'ci-s
   try {
     const invalid = join(directory.path, 'invalid.yaml');
     writeFileSync(invalid, 'projects: [');
-    for (const flags of [[], ['--unknown'], ['--config', invalid, '--project', 'example', '--role', 'coordinator']]) {
+    for (const flags of [[], ['--unknown'], ['--config', invalid, '--role', 'coordinator']]) {
       const result = await invokeMain([command, ...flags]);
       expectSingleRefusal(result);
       expect(result.stderr).toMatch(/^refused: /);
@@ -66,7 +66,7 @@ it.each(['heading', 'quality', 'header'])('reports actionable task-new %s errors
     const input = join(directory.path, 'task.md');
     const sections = '## Problem / goal\nGoal\n## In scope\nScope\n## Out of scope\nOther\n## Acceptance criteria\n- [ ] **AC-01** — Tests pass.';
     writeFileSync(input, failure === 'heading' ? sections.replace('## Out of scope', '## Start condition') : failure === 'header' ? '| Wrong | Header |\n' + sections : sections);
-    const result = await invokeMain(['task-new', '--state', 'auto', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run']);
+    const result = await invokeMain(['task-new', '--state', 'auto', '--config', fixtureFile.path, '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run']);
     expectSingleRefusal(result);
     expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'no header or preamble' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
   } finally { directory.remove(); }
@@ -78,7 +78,7 @@ it.each(['json', 'config'])('refuses invalid %s input with complete selectors th
     const input = join(directory.path, 'request.json');
     const missing = join(directory.path, 'missing.yaml');
     writeFileSync(input, '{"action":');
-    const args = ['--config', failure === 'config' ? missing : fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'test', '--input-file', input,
+    const args = ['--config', failure === 'config' ? missing : fixtureFile.path, '--role', 'coordinator', '--session', 'test', '--input-file', input,
       ...(failure === 'config' ? ['task-new', '--state', 'auto', '--title', 'Task', '--dry-run'] : ['github-call', 'github.update'])];
     const result = await invokeMain([...args]);
     expectSingleRefusal(result);

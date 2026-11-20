@@ -1,3 +1,4 @@
+import { configCommandFlag } from '../config/config-source.js';
 import { repositoryDefaultBranch } from '../github/repository-default.js';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -87,7 +88,7 @@ export function trustedLauncher(): string {
 }
 
 /** Check the executing source, not the target checkout or caller supplied identity. */
-export function requireReleasedWriter(testFixture: boolean, config: string, project: string, scope?: 'desired-config'): void {
+export function requireReleasedWriter(testFixture: boolean, config: string, scope?: 'desired-config'): void {
   if (testFixture || releasedWriter(sourceRoot, true, scope === 'desired-config' ? config : undefined)) return;
-  throw new VerbRefusal(`Live writes require a verified release; use ${trustedLauncher()} --config ${resolve(config)} --project ${project} <command>; checked runtime root ${runtimeRoot()} (override with HARNESS_RUNTIME)`);
+  throw new VerbRefusal(`Live writes require a verified release; use ${trustedLauncher()}${configCommandFlag(config)} <command>; checked runtime root ${runtimeRoot()} (override with HARNESS_RUNTIME)`);
 }

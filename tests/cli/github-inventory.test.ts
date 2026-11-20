@@ -10,7 +10,7 @@ it('prints the same reviewed fixtures in text and JSON without contacting GitHub
   runCli(['github-inventory'], write);
   expect(write.mock.calls[1][0]).toContain('board | 1 | 3 | 1 | 13 (8)');
   expect(write.mock.calls[1][0]).toContain('+unknown');
-  expect(() => runCli(['github-inventory', '--project', 'example'], write)).toThrow('schema-valid input');
+  expect(() => runCli(['github-inventory', '--project', 'x'], write)).toThrow("Unknown option '--project'");
 });
 
 it.each([{ args: [] }, { args: ['--format', 'text'] }, { args: ['--format', 'json'] }])('supports the actual i247 entry point %j with no inherited FORMAT', ({ args }) => {
