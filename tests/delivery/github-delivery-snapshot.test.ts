@@ -123,8 +123,10 @@ it('retains the existing stale-CI refusal when attempt identity cannot be proven
   const evidence = nativeCiEvidence();
   vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
     const endpoint = String(args!.filter(value => value !== '--include').at(-1));
-    const data = endpoint.includes('/workflows/') ? { total_count: 1, workflow_runs: [evidence.run] }
-      : endpoint.includes('/jobs?') ? { total_count: 1, jobs: [{ ...evidence.jobs[0], run_attempt: 2 }] } : evidence.run;
+    let data;
+    if (endpoint.includes('/workflows/')) data = { total_count: 1, workflow_runs: [evidence.run] };
+    else if (endpoint.includes('/jobs?')) data = { total_count: 1, jobs: [{ ...evidence.jobs[0], run_attempt: 2 }] };
+    else data = evidence.run;
     return { status: 0, stdout: JSON.stringify(data) } as ReturnType<typeof child.spawnSync>;
   });
   expect(githubDeliverySnapshot(settings(), 17).ci).toMatchObject({ status: 'stale', reason: 'job_identity_mismatch' });
@@ -178,8 +180,11 @@ it.each(['success', 'pending', 'failure'])('matches legacy %s readiness when ext
   vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
     const endpoint = String(args!.filter(value => value !== '--include').at(-1));
     const job = endpoint.includes('/99/') ? newerJob : evidence.jobs[0];
-    const value = endpoint.includes('/workflows/') ? { total_count: 2, workflow_runs: [newerRun, evidence.run] }
-      : endpoint.includes('/jobs?') ? { total_count: 1, jobs: [job] } : endpoint.endsWith('/99') ? newerRun : evidence.run;
+    let value;
+    if (endpoint.includes('/workflows/')) value = { total_count: 2, workflow_runs: [newerRun, evidence.run] };
+    else if (endpoint.includes('/jobs?')) value = { total_count: 1, jobs: [job] };
+    else if (endpoint.endsWith('/99')) value = newerRun;
+    else value = evidence.run;
     return { status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof child.spawnSync>;
   });
   const legacy = prStatus(settings(), observePr(settings(), 17), nativeCi.ciSnapshot(settings(), { sha: f.pull.head.sha }));

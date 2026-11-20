@@ -35,6 +35,7 @@ export default tseslint.config(
       'unicorn/prefer-switch': 'error',
       'unicorn/prefer-early-return': 'error',
       'unicorn/no-declarations-before-early-exit': 'error',
+      'no-nested-ternary': 'error',
       'zod/no-any-schema': 'error',
       'zod/no-coerce-boolean': 'error',
       'zod/no-conflicting-checks': 'error',
@@ -44,7 +45,6 @@ export default tseslint.config(
     files: ['src/**/*.ts'],
     rules: {
       ...typedRules,
-      'no-nested-ternary': 'error',
     },
   },
   {

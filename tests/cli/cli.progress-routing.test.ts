@@ -32,9 +32,12 @@ test.each([
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(configuration());
   const common = ['--config', '/controlled/config.json'];
   const identity = ['--role', 'coordinator', '--session', 'coordinator'];
-  const flags = command === 'harness-update' ? common.slice(0, 2) : command === 'ci-status' ? [...common, '--sha', 'a'.repeat(40)]
-    : command === 'ci-dispatch' ? [...common, '--pr', '17', '--sha', 'a'.repeat(40), '--ref', 'feature']
-    : ['handover', 'deliver-queue'].includes(command) ? [...common, ...identity] : common;
+  let flags;
+  if (command === 'harness-update') flags = common.slice(0, 2);
+  else if (command === 'ci-status') flags = [...common, '--sha', 'a'.repeat(40)];
+  else if (command === 'ci-dispatch') flags = [...common, '--pr', '17', '--sha', 'a'.repeat(40), '--ref', 'feature'];
+  else if (['handover', 'deliver-queue'].includes(command)) flags = [...common, ...identity];
+  else flags = common;
   vi.mocked(handler).mockImplementation(async context => {
     commandWaiting({ what: 'controlled slow dependency' });
     vi.advanceTimersByTime(20000);

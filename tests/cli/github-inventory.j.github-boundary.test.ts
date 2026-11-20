@@ -24,7 +24,10 @@ function bypasses(source: string) {
 }
 function inspectCall(node: ts.CallExpression, imports: Map<string, { module: string; member: string }>, failures: string[]) {
   const expression = node.expression;
-  const name = ts.isIdentifier(expression) ? expression.text : ts.isPropertyAccessExpression(expression) ? expression.expression.getText() : '';
+  let name;
+  if (ts.isIdentifier(expression)) name = expression.text;
+  else if (ts.isPropertyAccessExpression(expression)) name = expression.expression.getText();
+  else name = '';
   const binding = imports.get(name);
   const member = ts.isPropertyAccessExpression(expression) ? expression.name.text : binding?.member;
   const process = binding && ['node:child_process', 'child_process'].includes(binding.module);

@@ -16,7 +16,14 @@ const input=()=>({projectId:'example',revision:candidateSha,check:'quality',chec
 const config=()=>{const c=configuration();c.root='/checkout';return c;};
 beforeEach(()=>{
  vi.mocked(realpathSync).mockImplementation(p=>String(p));
- vi.mocked(spawnSync).mockImplementation((command,args)=>({pid:1,output:[],signal:null,status:0,stderr:'',stdout:command==='git'?(args!.includes('--porcelain')?'':args!.includes('HEAD')?candidateSha:'/checkout'): 'passed'}));
+ vi.mocked(spawnSync).mockImplementation((command, args) => {
+   let stdout = 'passed';
+   if (command === 'git') {
+     if (args!.includes('--porcelain')) stdout = '';
+     else stdout = args!.includes('HEAD') ? candidateSha : '/checkout';
+   }
+   return { pid: 1, output: [], signal: null, status: 0, stderr: '', stdout };
+ });
 });
 it('runs only configured Make checks with exact clean revision before and after, returning bounded evidence',()=>{
  process.env.MAKEFILES='untrusted';
@@ -36,7 +43,14 @@ it('isolates verification to the selected project root and target',()=>{
  other.root='/other';
  other.verification!.quality.target='other-check';
  vi.mocked(spawnSync).mockClear();
- vi.mocked(spawnSync).mockImplementation((command,args)=>({pid:1,output:[],signal:null,status:0,stderr:'',stdout:command==='git'?(args!.includes('--porcelain')?'':args!.includes('HEAD')?candidateSha:String(args![1])):'passed'}));
+ vi.mocked(spawnSync).mockImplementation((command, args) => {
+   let stdout = 'passed';
+   if (command === 'git') {
+     if (args!.includes('--porcelain')) stdout = '';
+     else stdout = args!.includes('HEAD') ? candidateSha : String(args![1]);
+   }
+   return { pid: 1, output: [], signal: null, status: 0, stderr: '', stdout };
+ });
  for(const [projectId,checkout,target] of [['example','/checkout','check'],['other','/other','other-check']]){
   vi.mocked(spawnSync).mockClear();
   const result=verificationOwner.runVerification(projectId==='other'?other:settings,actors.implementer,{...input(),projectId,checkout});

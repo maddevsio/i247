@@ -21,8 +21,11 @@ it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'de
   const evidence = data.nativeCiEvidence();
   vi.mocked(child.spawnSync).mockReset().mockImplementation((_command, args) => {
     const endpoint = String(args!.filter(value => value !== '--include').at(-1));
-    const payload = endpoint.endsWith('/pulls/17') ? verbState.f.pull : endpoint.includes('/workflows/') ? { total_count: 1, workflow_runs: [evidence.run] }
-      : endpoint.includes('/jobs?') ? { total_count: 1, jobs: evidence.jobs } : evidence.run;
+    let payload;
+    if (endpoint.endsWith('/pulls/17')) payload = verbState.f.pull;
+    else if (endpoint.includes('/workflows/')) payload = { total_count: 1, workflow_runs: [evidence.run] };
+    else if (endpoint.includes('/jobs?')) payload = { total_count: 1, jobs: evidence.jobs };
+    else payload = evidence.run;
     return { status: 0, stdout: JSON.stringify(payload) } as ReturnType<typeof child.spawnSync>;
   });
   vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');

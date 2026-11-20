@@ -14,9 +14,21 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', entry
   const fixtureFile = fixtureConfigFile();
   try {
     const input = commandSchema(entry.name);
-    const subcommand = entry.name === 'state' ? 'status' : entry.name === 'schedule' ? 'run' : entry.name === 'adr' ? 'new' : entry.name === 'handover' ? 'read' : 'show';
+    const subcommands: Readonly<Record<string, string | undefined>> = {
+      state: 'status', schedule: 'run', adr: 'new', handover: 'read',
+    };
+    const subcommand = subcommands[entry.name] ?? 'show';
     const sample = Object.fromEntries(Object.entries(commandFields(entry.name)).map(([key, schema]) => {
-      const value = key === 'rollback' ? false : key === 'command' ? subcommand : ['id', 'replacement-id'].includes(key) ? '0007' : key === 'config' ? fixtureFile.path : key === 'verdict' && entry.name === 'decide' ? 'accept' : ['quiet', 'wait', 'dry-run', 'send-owner-now', 'apply', 'rollback', 'retry', 'inventory', 'defaults', 'native'].includes(key) ? true : ['issue', 'pr', 'row', 'max', 'run', 'tick-seconds'].includes(key) ? '1' : key === 'verdict' && entry.name === 'review' ? 'approve' : key === 'format' ? 'json' : selectorSamples[key] ?? 'example';
+      let value: boolean | string = selectorSamples[key] ?? 'example';
+      if (key === 'rollback') value = false;
+      else if (key === 'command') value = subcommand;
+      else if (['id', 'replacement-id'].includes(key)) value = '0007';
+      else if (key === 'config') value = fixtureFile.path;
+      else if (key === 'verdict' && entry.name === 'decide') value = 'accept';
+      else if (['quiet', 'wait', 'dry-run', 'send-owner-now', 'apply', 'retry', 'inventory', 'defaults', 'native'].includes(key)) value = true;
+      else if (['issue', 'pr', 'row', 'max', 'run', 'tick-seconds'].includes(key)) value = '1';
+      else if (key === 'verdict' && entry.name === 'review') value = 'approve';
+      else if (key === 'format') value = 'json';
       expect(schema.safeParse(value).success).toBe(true);
       return [key, value];
     }));

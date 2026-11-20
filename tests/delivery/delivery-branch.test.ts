@@ -35,9 +35,9 @@ it('refuses changed heads and exposes transport and readback failures for explic
   sha = 'b'.repeat(40);
   expect(() => deleteDeliveredBranch(repository, head)).toThrow('changed');
   sha = head.sha;
-  for (const value of ['network', 'delete', 'readback']) {
+  for (const [value, message] of [['network', 'network'], ['delete', 'uncertain'], ['readback', 'readback failed']] as const) {
     failure = value;
-    expect(() => deleteDeliveredBranch(repository, head)).toThrow(value === 'readback' ? 'readback failed' : value === 'delete' ? 'uncertain' : 'network');
+    expect(() => deleteDeliveredBranch(repository, head)).toThrow(message);
   }
   failure = '';
   expect(deleteDeliveredBranch(repository, head)).toContain('Deleted');

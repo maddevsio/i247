@@ -27,14 +27,20 @@ it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, fals
   if (unknown) snapshot.products = [];
   scenario.collect.mockResolvedValue(snapshot);
   for (const command of ['board', 'briefing', 'capacity']) {
-    const selector = command === 'board' ? [] : command === 'briefing' ? ['--role', 'coordinator'] : ['--role', 'coordinator', '--session', 'coordinator'];
+    let selector: string[];
+    if (command === 'board') selector = [];
+    else if (command === 'briefing') selector = ['--role', 'coordinator'];
+    else selector = ['--role', 'coordinator', '--session', 'coordinator'];
     const output: string[] = [];
     for (const format of command === 'capacity' ? ['json'] : ['json', 'text']) {
       await runCli([command, '--config', path, ...selector, '--format', format, ...liveTextDetails(command, format)], value => output.push(value));
     }
     const status = JSON.parse(output[0]);
     if (command === 'capacity') output.push(renderCapacity(status));
-    const state = command === 'briefing' ? status.board.throttling : command === 'capacity' ? status.throttling.example : status.throttling;
+    let state;
+    if (command === 'briefing') state = status.board.throttling;
+    else if (command === 'capacity') state = status.throttling.example;
+    else state = status.throttling;
     expect(state.mode).toBe(mode); expect(state.reasons).toHaveLength(reasonCount);
     expect(output[1]).toContain(mode === 'normal' ? 'throttle: normal (not throttled)' : `throttle: ${mode}`);
     if (mode !== 'normal') expect(output[1]).toContain('until 2026-11-13T01:00:00Z');

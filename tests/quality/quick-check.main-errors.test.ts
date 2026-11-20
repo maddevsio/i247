@@ -30,7 +30,7 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
   }
 });
 
-it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 on one stderr line', async mode => {
+it.each(['read', 'write', 'history'] as const)('reports the metadata %s cap with exit 2 on one stderr line', async mode => {
   vi.resetModules();
   const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../../src/publication/github-body.js');
   const { runCli } = await import('../../src/cli/cli.js');
@@ -51,9 +51,9 @@ it.each(['read', 'write', 'history'])('reports the metadata %s cap with exit 2 o
   });
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   await import('../../src/main.js');
-  expect(stderr.mock.calls).toEqual([[mode === 'history'
-    ? 'refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
-    : mode === 'read' ? 'refused: Production metadata exceeds 65536-byte cap\n' : expect.stringMatching(/^refused: Metadata body exceeds 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/)], ['github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n']]);
+  const diagnostics = { history: 'refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
+   , read: 'refused: Production metadata exceeds 65536-byte cap\n', write: expect.stringMatching(/^refused: Metadata body exceeds 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/) };
+  expect(stderr.mock.calls).toEqual([[diagnostics[mode]], ['github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n']]);
   expect(process.exitCode).toBe(2);
 });
 async function entryFailure(expected: string) {

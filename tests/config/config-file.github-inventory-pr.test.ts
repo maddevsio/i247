@@ -12,8 +12,11 @@ it('binds exact-head PR observation, publication and compatibility gates to nati
   const evidence = data.nativeCiEvidence();
   vi.mocked(child.spawnSync).mockImplementation((_cmd, args) => {
     const endpoint = String(args!.filter(value => value !== '--include').at(-1));
-    const value = endpoint.endsWith('/pulls/17') ? f.pull : endpoint.includes('/workflows/') ? { total_count: 1, workflow_runs: [evidence.run] }
-      : endpoint.includes('/jobs?') ? { total_count: 1, jobs: evidence.jobs } : evidence.run;
+    let value;
+    if (endpoint.endsWith('/pulls/17')) value = f.pull;
+    else if (endpoint.includes('/workflows/')) value = { total_count: 1, workflow_runs: [evidence.run] };
+    else if (endpoint.includes('/jobs?')) value = { total_count: 1, jobs: evidence.jobs };
+    else value = evidence.run;
     return { status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof child.spawnSync>;
   });
   vi.spyOn(configFile, 'loadConfig').mockImplementation(() => f.config);

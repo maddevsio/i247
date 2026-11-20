@@ -24,10 +24,21 @@ it.each(['assign', 'assign-decision', 'rework', 'release'] as const)('enforces %
   f.config.roles.coordinator.permissions = ['github.update'];
   const base = { projectId: 'example', issue: 8, expectedVersion: state.version, requestId: 'direct-operation' };
   const target = { targetId: 'independent', targetOwner: 'review-owner', targetRole: 'reviewer', targetSession: 'review-session', targetReference: 't3-thread://v2/environment/reviewer', scope: ['SCOPE'] };
-  const input: Update = action === 'release' ? { ...release(), action, disposition: 'stopped' }
-    : action === 'rework' ? { ...base, action, pr: 17, workCycle: 1 }
-    : action === 'assign-decision' ? { ...base, ...target, action, purpose: 'review' }
-    : { ...base, ...target, action };
+  let input: Update;
+  switch (action) {
+    case 'release':
+      input = { ...release(), action, disposition: 'stopped' };
+      break;
+    case 'rework':
+      input = { ...base, action, pr: 17, workCycle: 1 };
+      break;
+    case 'assign-decision':
+      input = { ...base, ...target, action, purpose: 'review' };
+      break;
+    case 'assign':
+      input = { ...base, ...target, action };
+      break;
+  }
   expect(() => applyOwnership(f.config, actors.coordinator, input, state, readinessForIssue(f.config.githubReadiness!, 8), bodyTime))
     .toThrow(`Forbidden: ${action === 'release' ? 'task.release' : 'task.assign'}`);
   expect(state).toEqual(original);

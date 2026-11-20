@@ -54,7 +54,10 @@ it.each(['expired', 'type', 'missing-type', 'null-body', 'network', 'large', 'to
     vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => {
       if (mode === 'network') throw new Error('secret\nurl');
       if (mode === 'null-body') return new Response(null, { headers: { 'content-type': 'image/png' } });
-      const bytes = mode === 'large' ? 10 * 1024 * 1024 + 1 : mode === 'total' ? 10 * 1024 * 1024 : 1;
+      let bytes;
+      if (mode === 'large') bytes = 10 * 1024 * 1024 + 1;
+      else if (mode === 'total') bytes = 10 * 1024 * 1024;
+      else bytes = 1;
       return new Response(new Uint8Array(bytes), { status: mode === 'expired' ? 403 : 200, headers: mode === 'missing-type' ? {} : { 'content-type': mode === 'type' ? 'text/html' : 'image/png' } });
     }));
     const directory = mode === 'filesystem' ? join(temp.path, 'file') : temp.path;

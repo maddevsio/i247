@@ -119,7 +119,7 @@ it.each([1, 2])('handles a base move after member %s without deleting an unpubli
   });
 });
 
-it.each(['late', 'race', 'bounded', 'none', 'full', 'conflict', 'invalid'])('fixes queued batch membership at runner start: %s', async mode => {
+it.each(['late', 'race', 'bounded', 'none', 'full', 'conflict', 'invalid'] as const)('fixes queued batch membership at runner start: %s', async mode => {
   const transport = batchTransport(); add(1); add(2);
   add(3);
   if (mode !== 'full') edit(2, state => { state.decisions[0].verdict = 'failed'; });
@@ -143,10 +143,15 @@ it.each(['late', 'race', 'bounded', 'none', 'full', 'conflict', 'invalid'])('fix
   });
   await withQueueRoot(async () => {
     const result = await run(mode === 'bounded' ? 1 : undefined);
-    const expected = mode === 'invalid' ? [] : mode === 'late' ? [1, 3, 2] : mode === 'full' ? [1, 2, 3] : mode === 'bounded' ? [1] : [1, 3];
+    const members = {
+      invalid: [], late: [1, 3, 2], full: [1, 2, 3], bounded: [1],
+      race: [1, 3], none: [1, 3], conflict: [1, 3],
+    };
+    const expected = members[mode];
     expect(queueState.merged).toEqual(expected);
     expect(result.delivered).toBe(expected.length);
-    expect(transport.runs).toHaveLength(mode === 'bounded' ? 0 : mode === 'late' ? 2 : 1);
+    const dispatchCount = mode === 'late' ? 2 : 1;
+    expect(transport.runs).toHaveLength(mode === 'bounded' ? 0 : dispatchCount);
     expect(transport.refs.size).toBe(mode === 'invalid' ? 1 : 0);
   });
 });

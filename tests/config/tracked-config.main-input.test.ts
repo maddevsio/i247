@@ -60,15 +60,25 @@ it.each(['task-new', 'task-edit', 'task-start', 'task-status', 'briefing', 'ci-s
   } finally { directory.remove(); }
 }, 35000);
 
-it.each(['heading', 'quality', 'header'])('reports actionable task-new %s errors without a stack trace', async failure => {
+it.each(['heading', 'quality', 'header'] as const)('reports actionable task-new %s errors without a stack trace', async failure => {
   const directory = temporaryDirectory('template-contract-');
   try {
     const input = join(directory.path, 'task.md');
     const sections = '## Problem / goal\nGoal\n## In scope\nScope\n## Out of scope\nOther\n## Acceptance criteria\n- [ ] **AC-01** — Tests pass.';
-    writeFileSync(input, failure === 'heading' ? sections.replace('## Out of scope', '## Start condition') : failure === 'header' ? '| Wrong | Header |\n' + sections : sections);
+    const inputs = {
+      heading: sections.replace('## Out of scope', '## Start condition'),
+      header: '| Wrong | Header |\n' + sections,
+      quality: sections,
+    };
+    writeFileSync(input, inputs[failure]);
     const result = await invokeMain(['task-new', '--state', 'auto', '--config', fixtureFile.path, '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run']);
     expectSingleRefusal(result);
-    expect(result.stderr).toContain(failure === 'heading' ? 'found ## Start condition; expected order:' : failure === 'header' ? 'no header or preamble' : 'Final quality criterion must require make check and CI check green on the head SHA; independent review');
+    const diagnostics = {
+      heading: 'found ## Start condition; expected order:',
+      header: 'no header or preamble',
+      quality: 'Final quality criterion must require make check and CI check green on the head SHA; independent review',
+    };
+    expect(result.stderr).toContain(diagnostics[failure]);
   } finally { directory.remove(); }
 }, 35000);
 

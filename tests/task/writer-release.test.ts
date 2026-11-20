@@ -41,7 +41,12 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     if (_cmd === 'gh') return repositoryResult ?? { status: 0, stdout: JSON.stringify({ default_branch: defaultBranch }) } as ReturnType<typeof processes.spawnSync>;
     const command = (args as string[]).join(' ');
     if (command.startsWith('merge-base')) return { status: 1 } as ReturnType<typeof processes.spawnSync>;
-    const stdout = command === 'rev-parse HEAD' ? 'a' : command.startsWith('status') ? dirty : command.startsWith('symbolic-ref') ? branch : command === `rev-parse origin/${defaultBranch}` ? remote : common;
+    let stdout;
+    if (command === 'rev-parse HEAD') stdout = 'a';
+    else if (command.startsWith('status')) stdout = dirty;
+    else if (command.startsWith('symbolic-ref')) stdout = branch;
+    else if (command === `rev-parse origin/${defaultBranch}`) stdout = remote;
+    else stdout = common;
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
   });
   const check = () => requireReleasedWriter(false, 'i247.yaml');
@@ -105,8 +110,9 @@ it('briefs an existing primary launcher until an activated verified runtime has 
   vi.stubEnv('HARNESS_RUNTIME', runtime);
   fs.mkdirSync(paths.join(primary, 'bin'), { recursive: true });
   fs.writeFileSync(paths.join(primary, 'bin/i247'), '#!/bin/sh\n', { mode: 0o755 });
+  const gitOutput = (ref: string) => ref === 'HEAD' ? 'abc' : paths.join(primary, '.git');
   vi.mocked(processes.spawnSync).mockImplementation((_command, args) => ({ status: 0,
-    stdout: args![0] === 'status' ? '' : args![1] === 'HEAD' ? 'abc' : paths.join(primary, '.git'),
+    stdout: args![0] === 'status' ? '' : gitOutput(args![1]),
   }) as ReturnType<typeof processes.spawnSync>);
   const check = (expected: string) => {
     const source = startupContext(configuration(), 'implementer', 'example');

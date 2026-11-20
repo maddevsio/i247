@@ -40,8 +40,14 @@ it.each(commandCatalog)('parses the advertised $name usage', entry => {
   const args = entry.inputs.replaceAll('[', '').replaceAll(']', '').split(/\s+/)
     .map(token => token.split('|')[0]!).map(token => token === '<command>' ? 'task-update' : token);
   const parsed = cliInput([entry.name, ...args], () => {});
-  const positionals = entry.name === 'adr' ? ['adr', '<subcommand>', '<id>', '<replacement-id>'] : entry.name === 'command-help' ? ['command-help', 'task-update']
-    : entry.name === 'handover' ? ['handover', 'read'] : entry.name === 'schedule' ? ['schedule', 'task-update'] : ['config', 'state'].includes(entry.name) ? [entry.name, '<subcommand>'] : ['task-update', 'task-decision'].includes(entry.name) ? ['github-call', entry.name === 'task-update' ? 'github.update' : 'github.decision'] : [entry.name];
+  let positionals;
+  if (entry.name === 'adr') positionals = ['adr', '<subcommand>', '<id>', '<replacement-id>'];
+  else if (entry.name === 'command-help') positionals = ['command-help', 'task-update'];
+  else if (entry.name === 'handover') positionals = ['handover', 'read'];
+  else if (entry.name === 'schedule') positionals = ['schedule', 'task-update'];
+  else if (['config', 'state'].includes(entry.name)) positionals = [entry.name, '<subcommand>'];
+  else if (['task-update', 'task-decision'].includes(entry.name)) positionals = ['github-call', entry.name === 'task-update' ? 'github.update' : 'github.decision'];
+  else positionals = [entry.name];
   expect(parsed.positionals).toEqual(positionals);
 });
 

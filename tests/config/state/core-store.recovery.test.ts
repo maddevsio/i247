@@ -29,10 +29,13 @@ it.each([
 });
 
 it.each(['maintenance', 'relocation', 'restoration'] as const)('cannot bypass a validated %s journal because another field is unreadable', field => {
-  const s = recovery(), current = { ...s.imported, bindings: false,
-    [field]: field === 'maintenance' ? { selection: 'all', snapshot: '/snapshot', phase: 'apply', files: [] }
-      : field === 'relocation' ? { from: s.store.directory, to: '/target', config: s.file } : { source: '/snapshot', files: [] } };
-  s.write(current);
+  const s = recovery();
+  const journals = {
+    maintenance: { selection: 'all', snapshot: '/snapshot', phase: 'apply', files: [] },
+    relocation: { from: s.store.directory, to: '/target', config: s.file },
+    restoration: { source: '/snapshot', files: [] },
+  };
+  s.write({ ...s.imported, bindings: false, [field]: journals[field] });
   expect(() => s.store.restore(s.imported)).toThrow('pending maintenance');
 });
 
@@ -121,10 +124,13 @@ it('recovers a missing core explicitly with or without an existing empty recover
 });
 
 it.each(['maintenance', 'relocation', 'restoration'] as const)('blocks ordinary writes and initialization during %s and refuses source regeneration around its journal', field => {
-  const s = recovery(), current = { ...s.imported,
-    [field]: field === 'maintenance' ? { selection: 'all', snapshot: '/snapshot', phase: 'apply', files: [] }
-      : field === 'relocation' ? { from: s.store.directory, to: '/target', config: s.file } : { source: 'import:other', files: [] } };
-  s.write(current);
+  const s = recovery();
+  const journals = {
+    maintenance: { selection: 'all', snapshot: '/snapshot', phase: 'apply', files: [] },
+    relocation: { from: s.store.directory, to: '/target', config: s.file },
+    restoration: { source: 'import:other', files: [] },
+  };
+  s.write({ ...s.imported, [field]: journals[field] });
   expect(adoptionReport(s.config).stateStatus).toBe('maintenance-pending');
   expect(() => s.store.update(() => {})).toThrow('pending');
   expect(() => s.store.initialize()).toThrow('pending maintenance');
