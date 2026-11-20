@@ -12,7 +12,7 @@ import * as ownerGithubUpdate from '../../src/task/github-update.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as ownerVerbPublication from '../../src/cli/verb-publication.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
+import { githubBodySchema, githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 
 it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'deliver with 3 peer PRs']] as const)('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', (count, scenario) => {
@@ -79,7 +79,7 @@ it('retires receipts for another PR while reusing the current candidate observat
   const otherPull = { ...verbState.f.pull, number: 18 };
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (!String(args?.[1]).endsWith('/pulls/18')) return transport(command, args, options);
-    if (args?.includes('PATCH')) otherPull.body = JSON.parse(String((options as { input: string }).input)).body;
+    if (args?.includes('PATCH')) otherPull.body = readGithubInput(options, githubBodySchema).body;
     return JSON.stringify(otherPull);
   });
   const seed = () => {

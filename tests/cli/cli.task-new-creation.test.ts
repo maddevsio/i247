@@ -7,9 +7,9 @@ import { readBodyState } from '../../src/publication/github-body.js';
 import * as markdown from '../../src/cli/markdown-source.js';
 import { githubFixture } from '../fixtures/github-fixture.js';
 import { literalText } from '../fixtures/literal-text.js';
+import { githubBodySchema, readGithubInput } from '../fixtures/input/github-request.js';
 
-const taskBodySchema = z.object({ body: z.string() });
-const taskCreationSchema = taskBodySchema.extend({ title: z.string() });
+const taskCreationSchema = githubBodySchema.extend({ title: z.string() });
 
 
 it('defaults to compact text for creation and includes the complete body in dry-run text', async () => {
@@ -49,7 +49,7 @@ it('publishes literal title and body text from the environment and input file', 
     const at = s.args.indexOf('--title');
     await s.run(['--title', title], s.args.filter((_, i) => i !== at && i !== at + 1));
     const created = s.gh.mock.calls.find(([, args]) => (args!.includes('POST') && !args!.includes('graphql')))!;
-    const payload = taskCreationSchema.parse(JSON.parse(String((created[2] as { input: string }).input)));
+    const payload = readGithubInput(created[2], taskCreationSchema);
     expect(payload.title).toBe(title);
     expect(payload.body).toContain(literalText);
   } finally { vi.unstubAllEnvs(); }
@@ -72,7 +72,7 @@ it('retains the unfinished creation receipt on completion failure and never repe
   });
   expect(() => s.run()).toThrow('uncertain completion');
   const creation = s.gh.mock.calls.find(call => call[1]!.includes('POST') && !call[1]!.includes('graphql'))!;
-  const initial = taskBodySchema.parse(JSON.parse(String((creation[2] as { input: string }).input))).body;
+  const initial = readGithubInput(creation[2], githubBodySchema).body;
   expect(readBodyState(initial, 'https://github.com/maddevsio/i247/issues/90')!.requests[0].command!.finishedAt).toBeNull();
   phase = 'changed'; reads = 0;
   expect(() => s.run()).toThrow('changed before receipt completion');
@@ -111,7 +111,7 @@ it.each([false, true])('edits a task-new creation before its first assignment wi
   const s = scenario();
   await s.run();
   const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
-  const created = taskBodySchema.parse(JSON.parse(String((patch[2] as { input: string }).input))).body;
+  const created = readGithubInput(patch[2], githubBodySchema).body;
   const fixture = githubFixture();
   fixture.issues.get(8)!.body = created.replaceAll('/issues/90', '/issues/8');
   files.writeFileSync(s.configPath, JSON.stringify(fixture.config));
@@ -120,7 +120,7 @@ it.each([false, true])('edits a task-new creation before its first assignment wi
   await runCli(['task-edit', '--state', 'auto', '--config', s.configPath, '--role', 'coordinator', '--session', 'actual-thread', '--issue', '8', '--input-file', s.input, '--format', 'json'], text => output.push(text));
   expect(fixture.state().assignment).toBeNull();
   expect(fixture.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
-  expect(markdown.requirementsText(taskBodySchema.parse(JSON.parse(output[0])).body)).toBe(markdown.requirementsText(created));
+  expect(markdown.requirementsText(githubBodySchema.parse(JSON.parse(output[0])).body)).toBe(markdown.requirementsText(created));
   fixture.ciSpy.mockRestore();
 });
 

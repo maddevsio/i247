@@ -7,7 +7,7 @@ import * as mutations from '../../src/task/github-update.js';
 import * as markdown from '../../src/cli/markdown-source.js';
 import { actors } from '../fixtures/fixture.js';
 import { bodyTime, githubFixture } from '../fixtures/github-fixture.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
+import { githubBodySchema, githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 
 it('renders the exact template, resolves all links once, creates a ready issue and emits JSON', () => {
@@ -27,7 +27,7 @@ it('renders the exact template, resolves all links once, creates a ready issue a
     const started = readBodyState(body, created.url)!;
     expect(started.requests[0].command).toMatchObject({ verb: 'task-new', issue: 0, sessionId: 'actual-thread', startedAt: new Date(bodyTime).toISOString(), finishedAt: null, exit: null });
     const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
-    const completed = readBodyState(JSON.parse(String((patch[2] as { input: string }).input)).body, created.url)!;
+    const completed = readBodyState(readGithubInput(patch[2], githubBodySchema).body, created.url)!;
     expect(completed.requests[0].command).toMatchObject({ issue: 90, exit: 0, finishedAt: new Date(bodyTime).toISOString() });
 });
 
@@ -164,7 +164,7 @@ it('lets the supervisor file tasks with its own trusted identity', async () => {
   const s = scenario();
   await s.run([], s.args.map((arg, index) => index === s.args.indexOf('--role') + 1 ? 'supervisor' : arg));
   const post = s.gh.mock.calls.find(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))!;
-  const body = JSON.parse(String((post[2] as { input: string }).input)).body;
+  const body = readGithubInput(post[2], githubBodySchema).body;
   expect(readBodyState(body, 'https://github.com/maddevsio/i247/issues/0')!.requests[0].command!.role).toBe('supervisor');
 });
 

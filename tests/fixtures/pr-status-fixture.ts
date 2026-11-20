@@ -1,4 +1,4 @@
-import { githubBodyInputSchema, readGithubInput } from './input/github-request.js';
+import { githubBodySchema, readGithubInput } from './input/github-request.js';
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeEach, vi } from 'vitest';
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
@@ -38,7 +38,7 @@ export function install() {
     if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 0 });
     if (endpoint === 'user') return JSON.stringify({ login: 'blitz-1306' });
     if (args!.includes('PATCH')) {
-      const body = readGithubInput(options, githubBodyInputSchema).body;
+      const body = readGithubInput(options, githubBodySchema).body;
       prState.writes.push(body);
       prState.current.body = body;
       return '{}';

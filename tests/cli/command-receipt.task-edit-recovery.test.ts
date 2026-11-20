@@ -8,6 +8,7 @@ import * as commandLifecycle from '../../src/cli/command-receipt.js';
 import * as bodyState from '../../src/publication/github-body.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
 import { literalText } from '../fixtures/literal-text.js';
+import { githubBodySchema } from '../fixtures/input/github-request.js';
 
 
 it.each([1, 2])('refuses concurrent label changes at write %s', failAt => {
@@ -122,7 +123,7 @@ it('starts a new A to B to A transition and resumes an interrupted restoring PAT
   expect(completed.id).toBe(restoring.id);
   expect(completed.command).toMatchObject({ startedAt: '2026-11-11T14:03:00.000Z', finishedAt: '2026-11-11T14:04:00.000Z', exit: 0 });
   expect(s.f.state().requests).toHaveLength(3);
-  expect(JSON.parse(s.output.at(-1)!).body).toContain('New requirements.');
+  expect(githubBodySchema.parse(JSON.parse(s.output.at(-1)!)).body).toContain('New requirements.');
 });
 
 

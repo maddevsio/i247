@@ -14,7 +14,7 @@ import { readBodyState, replaceBodyState, type BodyState } from '../../src/publi
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
 import { applyWorkerUpdate } from '../../src/task/github-update-progress.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
-import { githubBodyInputSchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
+import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
 
 
 export const bodyTime = '2026-11-10T20:00:00Z';
@@ -138,7 +138,7 @@ function fixtureResponse(context: FixtureTransport, args: readonly string[], opt
   }
   const match = /\/issues\/(\d+)/.exec(endpoint);
   if (match) return issueResponse(context, Number(match[1]), endpoint, args, options, patch);
-  if (patch) { pull.body = readGithubInput(options, githubBodyInputSchema).body; controls.afterWrite?.(endpoint); }
+  if (patch) { pull.body = readGithubInput(options, githubBodySchema).body; controls.afterWrite?.(endpoint); }
   return JSON.stringify(pull);
 }
 
@@ -160,7 +160,7 @@ function issueComments(context: FixtureTransport, number: number, args: readonly
 
   const entries = comments.get(number) ?? [];
   if (args!.includes('POST')) {
-    const submitted = readGithubInput(options, githubBodyInputSchema).body;
+    const submitted = readGithubInput(options, githubBodySchema).body;
     entries.push({ body: submitted, user: { login: 'blitz-1306' }, html_url: `${pull.html_url}#issuecomment-${entries.length + 1}` });
     comments.set(number, entries);
   }

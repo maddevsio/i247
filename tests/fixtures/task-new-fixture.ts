@@ -1,4 +1,4 @@
-import { githubBodyInputSchema, githubGraphqlInputSchema, githubIssueWriteSchema, readGithubInput } from './input/github-request.js';
+import { githubBodySchema, githubGraphqlInputSchema, githubIssueWriteSchema, readGithubInput } from './input/github-request.js';
 import { execFileSync } from 'node:child_process';
 import * as files from 'node:fs';
 import { afterEach, vi } from 'vitest';
@@ -43,7 +43,7 @@ export function scenario() {
     if (args!.includes('--paginate')) return '';
     if (args!.includes('PATCH')) { const payload = readGithubInput(options, githubIssueWriteSchema); savedBody = payload.body; labels = payload.labels.map(name => ({ name })); return '{}'; }
     if (String(args![1]).endsWith('/issues/90')) return JSON.stringify({ body: savedBody, labels });
-    if (args!.includes('POST')) { savedBody = readGithubInput(options, githubBodyInputSchema).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/i247/issues/90', body: savedBody }); }
+    if (args!.includes('POST')) { savedBody = readGithubInput(options, githubBodySchema).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/i247/issues/90', body: savedBody }); }
     const number = Number(String(args![1]).split('/').at(-1));
     return JSON.stringify({ number, state: 'closed' });
   });

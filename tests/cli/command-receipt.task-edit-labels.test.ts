@@ -3,6 +3,7 @@ import { editing, template } from '../fixtures/task-edit-fixture.js';
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
+import { githubBodySchema } from '../fixtures/input/github-request.js';
 
 
 it('keeps state transitions distinct and retries an interrupted backlog request with its original state', async () => {
@@ -115,7 +116,7 @@ it('replaces native Priority, retains unrelated labels and recovers a priority-o
   s.f.hook();
   await s.run(['--priority', 'medium', '--format', 'json'], args);
   expect(task.labels.map(label => label.name).sort()).toEqual(['custom', 'ready']);
-  expect(JSON.parse(s.output[0]).body).not.toBe(before);
+  expect(githubBodySchema.parse(JSON.parse(s.output[0])).body).not.toBe(before);
   const count = s.f.state().requests.length;
   await s.run(['--priority', 'medium'], args);
   expect(s.f.state().requests).toHaveLength(count);

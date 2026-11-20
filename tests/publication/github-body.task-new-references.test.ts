@@ -2,6 +2,7 @@ import { scenario, source } from '../fixtures/task-new-fixture.js';
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
 import { readBodyState } from '../../src/publication/github-body.js';
+import { githubBodySchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 
 it('recovers an issue created before an uncertain POST response by the existing digest', async () => {
@@ -22,7 +23,7 @@ it('recovers an issue created before an uncertain POST response by the existing 
   await s.run();
   expect(s.gh.mock.calls.filter(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))).toHaveLength(1);
   const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
-  const finished = readBodyState(JSON.parse(String((patch[2] as { input: string }).input)).body, created!.html_url)!;
+  const finished = readBodyState(readGithubInput(patch[2], githubBodySchema).body, created!.html_url)!;
   expect(finished.issue).toBe(created!.html_url);
   expect(finished.requests[0]).toMatchObject({ digest, command: { issue: 90, exit: 0, finishedAt: expect.any(String) } });
   expect(JSON.parse(s.output[0]) as unknown).toHaveProperty('issue', 90);
@@ -38,7 +39,7 @@ it('returns the same issue when completion PATCH persisted but its response was 
     const result = transport(cmd, args, options);
     if ((args!.includes('POST') && !args!.includes('graphql'))) created = { ...JSON.parse(String(result)), title: 'New task' };
     if (args!.includes('PATCH')) {
-      created!.body = JSON.parse(String((options as { input: string }).input)).body;
+      created!.body = readGithubInput(options, githubBodySchema).body;
       throw new Error('Completion response lost');
     }
     return result;

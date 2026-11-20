@@ -10,6 +10,7 @@ import { GithubRateLimit } from '../../src/github/github-process.js';
 import { managedSection } from '../../src/cli/markdown-source.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
 import * as taskFixtures from '../fixtures/github-fixture.js';
+import { githubBodySchema } from '../fixtures/input/github-request.js';
 
 
 it('preserves existing receipts and evidence while recording task-edit across repeat edits and status reads', async () => {
@@ -24,7 +25,7 @@ it('preserves existing receipts and evidence while recording task-edit across re
   commandLifecycle.finishCommand(state.requests[0], state.updatedAt, 0);
   s.f.issues.get(8)!.body = bodyState.replaceBodyState(s.f.issues.get(8)!.body, state);
   await assertBudget('edit assigned requirements', () => s.run(['--format', 'json']));
-  const body = JSON.parse(s.output[0]).body;
+  const body = githubBodySchema.parse(JSON.parse(s.output[0])).body;
   const completed = bodyState.readBodyState(body, state.issue)!;
   const edit = completed.requests.at(-1)!;
   expect(edit.command).toMatchObject({ verb: 'task-edit', issue: 8, role: 'coordinator', sessionId: 'root', exit: 0, finishedAt: expect.any(String) });
@@ -45,7 +46,7 @@ it('dry runs validate references without writes and print the entire resulting b
   await s.run(['--dry-run', '--format', 'json']);
   expect(s.output[0]).toContain('validated (dry run) #8');
   expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: expect.stringContaining('task-reconcile --config') });
-  expect(s.output[0]).toContain(JSON.parse(s.output[1]).body);
+  expect(s.output[0]).toContain(githubBodySchema.parse(JSON.parse(s.output[1])).body);
   expect(s.f.calls.every(call => !call.patch)).toBe(true);
 });
 
@@ -121,7 +122,7 @@ it('retains an optional Found in row when editing requirements', async () => {
   expect(s.f.calls.some(call => call.patch)).toBe(false);
   files.writeFileSync(s.input, template);
   await s.run(['--format', 'json']);
-  expect(JSON.parse(s.output[0]).body.match(/^Found in:/gm)).toHaveLength(1);
+  expect(githubBodySchema.parse(JSON.parse(s.output[0])).body.match(/^Found in:/gm)).toHaveLength(1);
   const base = s.args.filter((_, i) => i !== s.args.indexOf('--input-file') && i !== s.args.indexOf('--input-file') + 1);
   await s.run(['--dry-run'], base);
   expect(s.output[1]).toContain('Found in: #11');

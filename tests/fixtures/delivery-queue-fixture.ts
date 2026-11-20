@@ -1,4 +1,4 @@
-import { githubBodyInputSchema, githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
+import { githubBodySchema, githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 import * as priority from '../../src/ci/ci-priority.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import * as boardCi from '../../src/board/board-ci.js';
@@ -193,7 +193,7 @@ function entityResponse(endpoint: string, args: ExecArgs, options: ExecOptions) 
 
   const number = Number(endpoint.split('/').at(-1));
   const entry = endpoint.includes('/pulls/') ? queueState.pulls.get(number)! : queueState.issues.get(number)!;
-  if (args?.includes('PATCH')) { entry.body = readGithubInput(options, githubBodyInputSchema).body; if (queueState.failure === 'carry-publication') throw new Error('publication outcome uncertain'); }
+  if (args?.includes('PATCH')) { entry.body = readGithubInput(options, githubBodySchema).body; if (queueState.failure === 'carry-publication') throw new Error('publication outcome uncertain'); }
   return entry;
 }
 
