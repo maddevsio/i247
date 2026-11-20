@@ -9,6 +9,8 @@ const factsSchema = z.record(z.string(), z.object({
 }).nullable());
 
 /** One bounded query for all delivered PRs and their exact-head check timestamps. */
+const repositoryEnvelopeSchema = z.object({ repository: z.unknown() });
+
 export function leadTimeFacts(repository: string, deliveries: { pr: number; sha: string }[]) {
   if (!deliveries.length) return {};
   const [owner, name] = repository.split('/');
@@ -19,7 +21,7 @@ export function leadTimeFacts(repository: string, deliveries: { pr: number; sha:
         nodes { ... on CheckRun { name conclusion completedAt } }
       } } }
     }`).join('\n');
-  return factsSchema.parse(z.object({ repository: z.unknown() }).parse(githubGraphqlRequest(
+  return factsSchema.parse(repositoryEnvelopeSchema.parse(githubGraphqlRequest(
     `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields} } }`,
     { owner, name },
   )).repository);

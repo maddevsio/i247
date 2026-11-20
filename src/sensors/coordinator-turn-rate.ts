@@ -1,14 +1,17 @@
 import { readT3Thread } from '../runtime/t3-thread.js';
 import { z } from 'zod';
 
+const activitySchema = z.object({ thread: z.object({ threadId: z.string(), runCount: z.number().int().nonnegative(), createdAt: z.iso.datetime().optional() }),
+  messages: z.array(z.object({ role: z.string() })) });
+
 /** Lifetime run average; the CLI does not expose a timestamped recent-run window. */
 export function coordinatorTurnRate(cli?: string | string[], thread?: string) {
   const unknown = { turnsPerHour: null, source: thread ?? null };
   if (!cli || !thread) return { ...unknown, reason: 'Configure scheduling.command and observe/register the actual audience with state bind; missing or stale runtime bindings remain unresolved.' };
   try {
     const value = readT3Thread(cli, thread);
-    const activity = z.object({ thread: z.object({ threadId: z.literal(thread), runCount: z.number().int().nonnegative(), createdAt: z.iso.datetime().optional() }),
-      messages: z.array(z.object({ role: z.string() })) }).parse(value);
+    const activity = activitySchema.parse(value);
+    if (activity.thread.threadId !== thread) throw new Error('T3 thread identity mismatch');
     const until = Date.now();
     const since = activity.thread.createdAt;
     if (since && Date.parse(since) < until) return { turnsPerHour: activity.thread.runCount * 3600000 / (until - Date.parse(since)),

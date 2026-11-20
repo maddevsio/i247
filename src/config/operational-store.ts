@@ -9,6 +9,9 @@ import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { operationalValues, parseOperationalValue } from './operational-values.js';
 
+const operationalRecordSchema = z.record(z.string(), z.unknown());
+const repositoryVariablesSchema = z.array(z.object({ name: z.string(), value: z.string() }));
+
 function variableName(key: string) { return `I247_${key.replace(/[^a-z0-9]/gi, '_').toUpperCase()}`; }
 function github(project: Project, args: string[], input?: string, suffix = '') {
   const repository = project.githubReadiness?.repository;
@@ -36,10 +39,10 @@ export function readOperational(config: FactoryConfig, id: string, configPath: s
   if (project.operational.driver === 'file') {
     const path = filePath(project, configPath, project.operational.path);
     onFile?.(path);
-    return filesystem.existsSync(path) ? z.record(z.string(), z.unknown()).parse(parseOperationalValue(filesystem.readFileSync(path, 'utf8'))) : {};
+    return filesystem.existsSync(path) ? operationalRecordSchema.parse(parseOperationalValue(filesystem.readFileSync(path, 'utf8'))) : {};
   }
   const lines = github(project, ['--paginate', '--jq', '.variables[] | tojson']).trim();
-  const variables = z.array(z.object({ name: z.string(), value: z.string() })).parse(lines ? lines.split('\n').map((line): unknown => JSON.parse(line)) : []);
+  const variables = repositoryVariablesSchema.parse(lines ? lines.split('\n').map((line): unknown => JSON.parse(line)) : []);
   const keys = operationalValues(config, id);
   const names = new Map(Object.keys(keys).map(key => [variableName(key), key]));
   const values: Record<string, unknown> = {};

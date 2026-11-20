@@ -5,6 +5,8 @@ import { github } from '../pr/pr-observation.js';
 import { readBodyState } from '../publication/github-body.js';
 import type { FactoryConfig } from '../config/config.js';
 
+const observedIssuesSchema = z.array(z.object({ number: z.number(), html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() }));
+
 const elapsed = (start: string | null, end: string | null) => start && end && Date.parse(end) >= Date.parse(start) ? Date.parse(end) - Date.parse(start) : null;
 
 /** A bounded sample of retained canonical records, never reconstructed from issue dates. */
@@ -12,7 +14,7 @@ export function leadTime(config: FactoryConfig) {
 
   const repository = config.githubReadiness?.repository;
   if (!repository) return { source: null, tasks: [], maxLeadTimeMs: null };
-  const issues = z.array(z.object({ number: z.number(), html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() }))
+  const issues = observedIssuesSchema
     .parse(github(`repos/${repository}/issues?state=all&sort=updated&direction=desc&per_page=100`));
   const records = issues.filter(issue => !issue.pull_request && issue.number !== config.handover?.issue).flatMap(issue => {
     const state = readBodyState(issue.body ?? '', issue.html_url);

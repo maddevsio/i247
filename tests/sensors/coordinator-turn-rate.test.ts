@@ -16,6 +16,8 @@ it('keeps missing, malformed and unavailable sources unknown', () => {
   expect(coordinatorTurnRate('/path/to/t3')).toMatchObject({ turnsPerHour: null });
   const read = vi.mocked(childProcess.execFileSync).mockReturnValue('bad json');
   expect(coordinatorTurnRate('/path/to/t3', 'id').reason).toContain('unavailable');
+  read.mockReturnValueOnce(JSON.stringify({ thread: { threadId: 'another-thread', runCount: 12 }, messages: [] }));
+  expect(coordinatorTurnRate('/path/to/t3', 'id')).toMatchObject({ turnsPerHour: null, reason: expect.stringContaining('unavailable') });
   read.mockImplementation(() => { throw new Error('private subprocess diagnostic'); });
   expect(coordinatorTurnRate('/path/to/t3', 'id').reason).not.toContain('private');
 });
