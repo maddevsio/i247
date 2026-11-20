@@ -1,14 +1,15 @@
+import { testConfigFile } from '../fixtures/config-file.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { fixtureFile, expectSingleRefusal, invokeMain } from '../fixtures/main-fixture.js';
+import { expectSingleRefusal, invokeMain } from '../fixtures/main-fixture.js';
 
 import * as yaml from 'yaml';
 import * as configFile from '../../src/config/tracked-config.js';
 
 it.each(['task-assign', 'task-start', 'task-impl', 'task-release', 'task-ready', 'deliver'])('exposes %s schema help or refuses unavailable role without a stack trace', async command => {
-  const result = await invokeMain(['--config', fixtureFile.path, '--role', 'implementer', 'command-help', command]);
+  const result = await invokeMain(['--config', testConfigFile().path, '--role', 'implementer', 'command-help', command]);
   if (['task-assign', 'task-release', 'task-ready', 'deliver'].includes(command)) {
     expectSingleRefusal(result);
     expect(result.stderr).toContain('Command unavailable for configured role');
@@ -71,7 +72,7 @@ it.each(['heading', 'quality', 'header'] as const)('reports actionable task-new 
       quality: sections,
     };
     writeFileSync(input, inputs[failure]);
-    const result = await invokeMain(['task-new', '--state', 'auto', '--config', fixtureFile.path, '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run']);
+    const result = await invokeMain(['task-new', '--state', 'auto', '--config', testConfigFile().path, '--role', 'coordinator', '--session', 'test', '--title', 'Task', '--priority', 'medium', '--input-file', input, '--dry-run']);
     expectSingleRefusal(result);
     const diagnostics = {
       heading: 'found ## Start condition; expected order:',
@@ -88,7 +89,7 @@ it.each(['json', 'config'])('refuses invalid %s input with complete selectors th
     const input = join(directory.path, 'request.json');
     const missing = join(directory.path, 'missing.yaml');
     writeFileSync(input, '{"action":');
-    const args = ['--config', failure === 'config' ? missing : fixtureFile.path, '--role', 'coordinator', '--session', 'test', '--input-file', input,
+    const args = ['--config', failure === 'config' ? missing : testConfigFile().path, '--role', 'coordinator', '--session', 'test', '--input-file', input,
       ...(failure === 'config' ? ['task-new', '--state', 'auto', '--title', 'Task', '--dry-run'] : ['github-call', 'github.update'])];
     const result = await invokeMain([...args]);
     expectSingleRefusal(result);

@@ -1,3 +1,4 @@
+import { observerTopology } from '../fixtures/configuration/observer-topology.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import '../fixtures/onboarding/startup-mocks.js';
 import { startupFactory } from '../../src/onboarding/startup-factory.js';
@@ -20,11 +21,7 @@ function graph(fixture: ReturnType<typeof startupFixture>, entrypoint = 'observe
   const role = fixture.config.roles.dispatcher;
   fixture.config = parseConfig({ ...fixture.config,
     roles: { observer: { ...role, permissions: [] }, planner: role, builder: { ...role, permissions: ['work.submit'] }, reviewer: { ...role, permissions: ['review.record'] } },
-    topology: { entrypoint, actors: {
-      observer: { placement: 'standalone' },
-      planner: { placement: 'standalone' },
-      builder: { placement: 'delegate', parent: 'planner' }, reviewer: { placement: 'delegate', parent: 'planner' },
-    } },
+    topology: { entrypoint, actors: observerTopology(entrypoint).actors },
   });
 }
 

@@ -7,7 +7,7 @@ import { writePrStateLabel } from '../pr/pr-state-label.js';
 import { prCheck, publishReadiness } from '../pr/pr-status.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-import type { GithubCliContext } from './github-cli-context.js';
+import type { GithubCliContext, GithubPrHandler } from './github-cli-context.js';
 
 export function checkGithubCandidate(command: string, context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
   const { settings } = context;
@@ -19,10 +19,8 @@ export function checkGithubCandidate(command: string, context: GithubCliContext,
   if (!result.ready) throw new VerbRefusal('Delivery blocked; publication is separate from candidate readiness');
 }
 
-export function publishGithubReadiness(context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
-  const { settings } = context;
-
+export const publishGithubReadiness: GithubPrHandler = ({ settings }, selector, values, write) => {
   const prose = values['prose-file'] === undefined ? undefined : { text: readFileSync(values['prose-file'], 'utf8'), expectedBodyHash: values['expected-body-hash']! };
   const result = publishReadiness(settings, Number(selector), undefined, prose, { role: values.role!, sessionId: values.session! });
   write(values.format === 'json' ? `${prettyJson(result)}\n` : publicationOutput.renderPublication(result));
-}
+};

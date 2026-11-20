@@ -1,8 +1,9 @@
+import * as githubNative from '../../src/github/github-native.ts';
 import * as checkout from '../../src/task/task-checkout.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { vi, afterEach } from 'vitest';
+import { vi, afterEach, onTestFinished } from 'vitest';
 import { nativeGithubFixture } from './native-github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 const cleanupFixtures: (() => void)[] = [];
@@ -28,12 +29,14 @@ export function canonicalState(number = 8): BodyState {
     progress: null, decisionAssignments: [], decisions: [], requirementsHistory: [], legacy: { disposition: 'historical-provenance-only', references: [] }, requests: [] };
 }
 
-export function githubFixture() {
+export function githubFixture(transport: 'module-mock' | 'test-spy' = 'module-mock') {
   vi.spyOn(checkout, 'releaseTaskCheckouts').mockImplementation(() => {});
   vi.spyOn(checkout, 'bindTaskCheckout').mockImplementation(() => {});
   const config = configuration();
   // Transport is mocked; retain real file semantics without durable host-disk latency.
-  const temp = temporaryDirectory('github-native-', existsSync('/dev/shm') ? '/dev/shm' : undefined); cleanupFixtures.push(temp.remove);
+  const temp = temporaryDirectory('github-native-', existsSync('/dev/shm') ? '/dev/shm' : undefined);
+  if (transport === 'test-spy') onTestFinished(temp.remove);
+  else cleanupFixtures.push(temp.remove);
   config.root = temp.path; config.context = {};
   config.githubReadiness!.taskDefaults!.outcomes = [{ id: 'SCOPE', meaning: 'Bounded proof', source: 'result', next: 'Owner supplies proof', requiredForDelivery: true }];
   const issues = new Map<number, { number: number; body: string; html_url: string; title: string; updated_at: string; state: string; labels: { name: string }[] }>();
@@ -57,7 +60,7 @@ export function githubFixture() {
   const comments = new Map<number, unknown[]>();
   const native = nativeGithubFixture(config.githubReadiness!.repository, number => issues.get(number)?.state);
   for (const number of issues.keys()) native.add(number);
-  installFixtureTransport({ issues, native, pull, checks, reviews, calls, comments, controls });
+  installFixtureTransport({ issues, native, pull, checks, reviews, calls, comments, controls }, transport);
   return { config, issues, native, pull, checks, reviews, calls, comments, ciSpy, boardCiSpy,
     state: (number = 8) => readBodyState(issues.get(number)!.body, taskUrl(number))!,
     setState: (state: BodyState, body = canonicalText) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(body, state); },
@@ -101,8 +104,8 @@ type FixtureControls = {
 type FixtureTransport = Pick<ReturnType<typeof githubFixture>, 'issues' | 'native' | 'pull' | 'checks' | 'reviews' | 'calls' | 'comments'> & { controls: FixtureControls };
 type ExecOptions = Parameters<typeof execFileSync>[2];
 
-function installFixtureTransport(context: FixtureTransport) {
-  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+function installFixtureTransport(context: FixtureTransport, transport: 'module-mock' | 'test-spy') {
+  const respond = (command: string, args: readonly string[] | undefined, options: ExecOptions) => {
     if (String(args?.[1]).includes('/git/matching-refs/i247/merge-result/')) return '[]';
     if (command === 'git') return candidateSha;
     if (args?.[1] === 'graphql') {
@@ -116,7 +119,16 @@ function installFixtureTransport(context: FixtureTransport) {
     }
     if (String(args?.[1]).includes('/files?')) return '[]';
     return fixtureResponse(context, args!, options);
-  });
+  };
+  if (transport === 'test-spy') {
+    const spy = vi.spyOn(githubNative, 'githubNativeExec').mockImplementation(respond);
+    const spawn = vi.spyOn(githubNative, 'githubNativeSpawn').mockImplementation(() => {
+      throw new Error('Unexpected spawn in GitHub fixture');
+    });
+    onTestFinished(() => { spy.mockRestore(); spawn.mockRestore(); });
+    return;
+  }
+  vi.mocked(execFileSync).mockImplementation(respond);
 }
 
 function fixtureResponse(context: FixtureTransport, args: readonly string[], options: ExecOptions) {

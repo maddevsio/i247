@@ -14,7 +14,7 @@ import { taskCandidate } from '../task/task-candidate.js';
 import { projectTaskStatus } from '../task/task-status.js';
 import { taskStatusStart } from '../task/delegate-start.js';
 
-import type { GithubCliContext } from './github-cli-context.js';
+import type { GithubCliContext, GithubPrHandler } from './github-cli-context.js';
 
 export function showGithubTask(context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
   const { config, settings } = context;
@@ -40,10 +40,9 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
   finish({ count: images!.length, files: [] });
 }
 
-export function showGithubPr(context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
-  const { settings } = context;
-
+export const showGithubPr: GithubPrHandler = ({ settings }, selector, values, write) => {
   const facts = observePr(settings, Number(selector));
   const status = prStatus(settings, facts, observeCi(settings, facts));
   if (status.stateLabel) status.stateLabel.fix = status.stateLabel.fix.replace('--config <config>', () => `--config ${quote(resolve(values.config!))}`);
-  write(values.format === 'json' ? `${prettyJson(status)}\n` : prOutput.renderPr(status, facts.metadata));}
+  write(values.format === 'json' ? `${prettyJson(status)}\n` : prOutput.renderPr(status, facts.metadata));
+};

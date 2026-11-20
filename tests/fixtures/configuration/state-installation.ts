@@ -30,6 +30,14 @@ export function initializedInstallation() {
   return s;
 }
 
+export function delegatedInstallation() {
+  const s = initializedInstallation();
+  s.config.topology.actors = Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
+    role === 'implementer' ? { placement: 'delegate', parent: 'coordinator' } : { placement: 'standalone' },
+  ]));
+  return s;
+}
+
 /** Interrupt the actual writer's directory admission after the preceding preview. */
 export async function removeCoreBeforeAdmission(directory: string) {
   const mkdir = vi.mocked(mkdirSync), original = (await vi.importActual<typeof import('node:fs')>('node:fs')).mkdirSync;

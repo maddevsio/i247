@@ -9,8 +9,6 @@ it('defaults to merge-result and carries the selected strategy into the forge co
   expect(parseConfig(config).githubReadiness!.delivery).toEqual({ freshness: 'merge-result', batch: { max: 3 } });
   config.delivery = { ...config.delivery, freshness: 'head-contains-base' };
   expect(parseConfig(config).githubReadiness!.delivery).toEqual({ freshness: 'head-contains-base', batch: { max: 3 } });
-  Object.assign(config.delivery, { freshness: 'unverified' });
-  expect(() => parseConfig(config)).toThrow();
 });
 
 it('accepts batch bounds, supplies max 3, and rejects invalid sizes', () => {
@@ -33,13 +31,20 @@ it('resolves explicit strategy over the retained batch cap and preserves legacy 
   expect(deliveryExecution({ strategy: 'batch', batch: { max: 1 } })).toEqual({ strategy: 'serial', batchMax: 1, configuredMax: 1 });
 });
 
-it('carries an explicit strategy into the forge contract and rejects invalid values', () => {
+it('carries an explicit strategy into the forge contract', () => {
   const config = configuration();
   config.delivery = { ...config.delivery, strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } };
   const parsed = parseConfig(config);
   expect(parsed.delivery.strategy).toBe('serial');
   expect(parsed.delivery.batch!.max).toBe(3);
   expect(parsed.githubReadiness!.delivery).toEqual({ freshness: 'merge-result', batch: { max: 3 } });
-  Object.assign(config.delivery, { strategy: 'parallel' });
+});
+
+it.each([
+  { field: 'freshness', value: 'unverified' },
+  { field: 'strategy', value: 'parallel' },
+])('rejects unsupported delivery $field', ({ field, value }) => {
+  const config = configuration();
+  Object.assign(config.delivery, { [field]: value });
   expect(() => parseConfig(config)).toThrow();
 });

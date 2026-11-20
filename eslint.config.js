@@ -23,6 +23,21 @@ const zodRules = Object.fromEntries([
   'prefer-top-level-string-formats',
 ].map(rule => [`zod/${rule}`, 'error']));
 
+const typedReadabilityRules = Object.fromEntries([
+  '@typescript-eslint/no-floating-promises',
+  '@typescript-eslint/no-unsafe-argument',
+  '@typescript-eslint/no-unsafe-assignment',
+  '@typescript-eslint/no-unsafe-member-access',
+  '@typescript-eslint/no-unsafe-call',
+  '@typescript-eslint/no-unsafe-return',
+  '@typescript-eslint/no-misused-promises',
+  '@typescript-eslint/only-throw-error',
+  '@typescript-eslint/switch-exhaustiveness-check',
+  'unicorn/prefer-switch',
+  'unicorn/prefer-early-return',
+  'unicorn/no-declarations-before-early-exit',
+].map(rule => [rule, 'error']));
+
 export default tseslint.config(
   { ignores: ['node_modules/**', 'dist/**', 'coverage/**', '.state/**'] },
   {
@@ -40,18 +55,7 @@ export default tseslint.config(
     plugins: { zod, unicorn },
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-unsafe-argument': 'error',
-      '@typescript-eslint/no-unsafe-assignment': 'error',
-      '@typescript-eslint/no-unsafe-member-access': 'error',
-      '@typescript-eslint/no-unsafe-call': 'error',
-      '@typescript-eslint/no-unsafe-return': 'error',
-      '@typescript-eslint/no-misused-promises': 'error',
-      '@typescript-eslint/only-throw-error': 'error',
-      '@typescript-eslint/switch-exhaustiveness-check': 'error',
-      'unicorn/prefer-switch': 'error',
-      'unicorn/prefer-early-return': 'error',
-      'unicorn/no-declarations-before-early-exit': 'error',
+      ...typedReadabilityRules,
       'no-nested-ternary': 'error',
       ...zodRules,
       'zod/no-function-scoped-schema': 'error',

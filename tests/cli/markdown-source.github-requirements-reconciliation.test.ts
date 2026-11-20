@@ -1,11 +1,16 @@
-import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
+import * as ownerGithubUpdateFixture from '../fixtures/github-update/scenario.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { requirementsText } from '../../src/cli/markdown-source.js';
 import * as ownerGithubBody from '../../src/publication/github-body.js';
 
 
+
+beforeEach(() => {
+  ownerGithubUpdateFixture.updateState.f = ownerGithubUpdateFixture.githubFixture('test-spy');
+});
+afterEach(() => vi.restoreAllMocks());
 
 it.each(['## Outcome and problem\n\nCurrent child requirements after manual refinement.\n', '## Цель\nНазначить задачу.\n## Сделать\nПроверить результат.\n', 'Plain child requirements.', readFileSync('.github/ISSUE_TEMPLATE/task.md', 'utf8')])('assigns changed child requirements atomically: %s', text => {
   const state = ownerGithubUpdateFixture.unassignedIssue12();
@@ -21,6 +26,9 @@ it.each(['## Outcome and problem\n\nCurrent child requirements after manual refi
   expect(() => ownerGithubUpdateFixture.update({ ...input, expectedVersion: 0 }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Stale BODY version');
   expect(issue.body).toBe(untouched);
   expect(ownerGithubUpdateFixture.update(input, ownerGithubUpdateFixture.actors.coordinator)).toMatchObject({ status: 'recorded', version: 3 });
+  const requests = ownerGithubUpdateFixture.updateState.f.calls;
+  expect(requests.some(call => !call.patch && call.endpoint.endsWith('/issues/12'))).toBe(true);
+  expect(requests.some(call => call.patch && call.endpoint.endsWith('/issues/12'))).toBe(true);
   const assigned = ownerGithubUpdateFixture.updateState.f.state(12);
   expect(assigned.requirements.snapshot).toBe(requirementsText(text));
   expect(assigned.requirements.hash).toBe(createHash('sha256').update(assigned.requirements.snapshot).digest('hex'));

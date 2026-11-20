@@ -15,8 +15,11 @@ function configure(strategy: 'serial' | 'batch', freshness?: 'merge-result' | 'h
   return project;
 }
 
-it('keeps explicit serial single-PR while a retained batch cap of 3 remains configured', async () => {
-  configure('serial', 'merge-result');
+it.each([
+  { name: 'explicit serial with a retained batch cap', strategy: 'serial', freshness: 'merge-result' },
+  { name: 'head-contains-base with batch configured', strategy: 'batch', freshness: undefined },
+] as const)('delivers one PR at a time for $name', async ({ strategy, freshness }) => {
+  configure(strategy, freshness);
   add(1); add(2);
   expect(await run()).toMatchObject({ delivered: 2 });
   expect(ci.ciSnapshot).toHaveBeenCalledTimes(2);
@@ -40,11 +43,4 @@ it('explicit batch honors the retained cap for an authorized alternative deliver
     expect(await deliverQueue(project, 'example', { role: 'shipper', sessionId: 'delivery-session' })).toMatchObject({ delivered: 3 });
     expect(transport.runs).toHaveLength(1);
   });
-}, 15000);
-
-it('keeps head-contains-base serial even when batch strategy is configured', async () => {
-  configure('batch');
-  add(1); add(2);
-  expect(await run()).toMatchObject({ delivered: 2 });
-  expect(ci.ciSnapshot).toHaveBeenCalledTimes(2);
 }, 15000);

@@ -112,11 +112,14 @@ function capacityCopy(russian: boolean, unknown: string) {
     freshness: russian ? { stale: 'устарели', unknown: 'неизвестны' } : { stale: 'stale', unknown },
     missing: { unknown, unavailable: russian ? 'данные недоступны' : 'observation unavailable' },
     lastKnown: russian ? 'последние известные данные' : 'last known',
-    ordinary: russian
-      ? { available: 'обычная квота доступна', unavailable: 'обычная квота ограничена', unverified: 'обычная квота не подтверждена',
-          'credits continuation': 'обычная квота ограничена; продолжение за кредиты разрешено политикой' }
-      : { available: 'ordinary quota available', unavailable: 'ordinary quota limited', unverified: 'ordinary quota unverified',
-          'credits continuation': 'ordinary quota limited; credits continuation permitted by policy' },
+    ordinary: {
+      available: russian ? 'обычная квота доступна' : 'ordinary quota available',
+      unavailable: russian ? 'обычная квота ограничена' : 'ordinary quota limited',
+      unverified: russian ? 'обычная квота не подтверждена' : 'ordinary quota unverified',
+      'credits continuation': russian
+        ? 'обычная квота ограничена; продолжение за кредиты разрешено политикой'
+        : 'ordinary quota limited; credits continuation permitted by policy',
+    },
     summary: russian
       ? { available: 'доступно', unavailable: 'недоступно', unverified: 'не подтверждено', 'credits continuation': 'продолжение за кредиты' }
       : { available: 'available', unavailable: 'unavailable', unverified: 'unverified', 'credits continuation': 'credits continuation' },

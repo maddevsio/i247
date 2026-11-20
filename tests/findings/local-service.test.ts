@@ -7,9 +7,15 @@ import { initializedInstallation } from '../fixtures/configuration/state-install
 const now = Date.parse('2026-11-17T00:00:00.000Z');
 const actor = { role: 'coordinator', session: 'actual' };
 
+function findingWithEvidence(evidence: string) {
+  const installation = initializedInstallation();
+  const finding = changeLocalFinding(installation.config,
+    { ...actor, operation: 'create', class: 'race', title: 'Lost update' }, evidence, now);
+  return { ...installation, finding };
+}
+
 it('preserves the full existing evidence when an appended occurrence exceeds the owned-area budget', () => {
-  const s = initializedInstallation();
-  const record = changeLocalFinding(s.config, { ...actor, operation: 'create', class: 'race', title: 'Lost update' }, 'Original evidence', now);
+  const { finding: record, ...s } = findingWithEvidence('Original evidence');
   const path = join(s.store.directory, 'findings', `${record.id}.json`), original = readFileSync(path, 'utf8');
   const bytes = localInventory(s.config, now).health!.bytes;
   s.config.state.maxAreaBytes = Math.max(bytes.core, bytes.findings) + 100;
@@ -20,8 +26,7 @@ it('preserves the full existing evidence when an appended occurrence exceeds the
 });
 
 it('refuses clock rollback without replacing newer finding history', () => {
-  const s = initializedInstallation();
-  const record = changeLocalFinding(s.config, { ...actor, operation: 'create', class: 'race', title: 'Lost update' }, 'Actual evidence', now);
+  const { finding: record, ...s } = findingWithEvidence('Actual evidence');
   expect(() => changeLocalFinding(s.config, { ...actor, operation: 'update', id: record.id, title: 'Older correction' }, 'Older evidence', now - 1)).toThrow('newer evidence');
   expect(localInventory(s.config, now).items[0]).toMatchObject(record);
 });

@@ -19,7 +19,7 @@
   "gitignore": true,
   "failOnEmpty": true,
   "minLines": 5,
-  "minTokens": 50,
+  "minTokens": 45,
   "mode": "weak",
   "ignoreIdentifiers": "consistent",
   "ignoreLiterals": true,

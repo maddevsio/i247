@@ -1,6 +1,6 @@
 import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { expect, it, vi } from 'vitest';
-import { removeCoreBeforeAdmission, stateInstallation } from '../../fixtures/configuration/state-installation.js';
+import { removeCoreBeforeAdmission, delegatedInstallation, stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { acceptConfiguration, adoptionReport } from '../../../src/config/state/config-adoption.js';
 import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -78,10 +78,7 @@ it('adopts removal of the old sensor and its overlay without changing retained s
 });
 
 function sessions() {
-  const s = stateInstallation(); s.store.initialize();
-  s.config.topology.actors = Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
-    role === 'implementer' ? { placement: 'delegate', parent: 'coordinator' } : { placement: 'standalone' },
-  ]));
+  const s = delegatedInstallation();
   s.config.scheduling = { command: ['t3'], alias: 'test', threads: {}, schedules: {} };
   registerBinding(s.config, 'coordinator', 'parent', 'Observed parent');
   for (const thread of ['worker-a', 'worker-b']) registerBinding(s.config, sessionBindingKey('implementer', thread, '749'), thread, 'Observed host receipt', {

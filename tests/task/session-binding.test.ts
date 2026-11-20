@@ -2,7 +2,7 @@ import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { stateInstallation } from '../fixtures/configuration/state-installation.js';
+import { delegatedInstallation, stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { recordStartedSession } from '../../src/task/session-binding.js';
 import { registerBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
 
@@ -28,10 +28,7 @@ it('atomically records the verified actual role/session without granting authori
 });
 
 it('links verified starts to existing task-specific host placement receipts without global worker bindings', () => {
-  const s = stateInstallation(); s.store.initialize();
-  s.config.topology.actors = Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
-    role === 'implementer' ? { placement: 'delegate', parent: 'coordinator' } : { placement: 'standalone' },
-  ]));
+  const s = delegatedInstallation();
   registerBinding(s.config, 'coordinator', 'parent', 'Observed parent receipt');
   const actor = { role: 'implementer', sessionId: 'actual-worker' };
   expect(() => recordStartedSession(s.config, actor, '749', 'readback')).toThrow('Missing current delegate placement receipt');

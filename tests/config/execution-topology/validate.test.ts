@@ -1,19 +1,8 @@
+import { observerTopology as topology } from '../../fixtures/configuration/observer-topology.js';
 import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { expect, it } from 'vitest';
-import { validateExecutionTopology, type ExecutionRole, type ExecutionTopologyInput } from '../../../src/config/execution-topology/validate.js';
+import { validateExecutionTopology, type ExecutionRole } from '../../../src/config/execution-topology/validate.js';
 
-function topology(): ExecutionTopologyInput {
-  return {
-    configuredRoles: ['observer', 'planner', 'builder', 'reviewer'],
-    actors: {
-      observer: { placement: 'standalone' },
-      planner: { placement: 'standalone' },
-      builder: { placement: 'delegate', parent: 'planner' },
-      reviewer: { placement: 'delegate', parent: 'planner' },
-    },
-    entrypoint: 'observer',
-  };
-}
 
 it.each(['observer', 'planner'])('accepts renamed actors with standalone entrypoint %s', entrypoint => {
   const input = topology();
