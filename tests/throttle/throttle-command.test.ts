@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as board from '../../src/board/board.js';
 import { runCli } from '../../src/cli/cli.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import { withThrottleCommand } from '../../src/throttle/throttle-command.js';
 import { throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
@@ -30,7 +30,7 @@ it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, fals
     const selector = command === 'board' ? [] : command === 'briefing' ? ['--role', 'coordinator'] : ['--role', 'coordinator', '--session', 'coordinator'];
     const output: string[] = [];
     for (const format of command === 'capacity' ? ['json'] : ['json', 'text']) {
-      await runCli([command, '--config', path, '--project', 'example', ...selector, '--format', format, ...liveTextDetails(command, format)], value => output.push(value));
+      await runCli([command, '--config', path, ...selector, '--format', format, ...liveTextDetails(command, format)], value => output.push(value));
     }
     const status = JSON.parse(output[0]);
     if (command === 'capacity') output.push(renderCapacity(status));
@@ -49,7 +49,7 @@ it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, fals
 
 it('keeps the disabled CLI synchronous, avoids quota collection for specialist briefing, and enforces capacity role', async () => {
   const output: string[] = [];
-  runCli(['briefing', '--config', path, '--project', 'example', '--role', 'implementer'], value => output.push(value));
+  runCli(['briefing', '--config', path, '--role', 'implementer'], value => output.push(value));
   expect(scenario.collect).not.toHaveBeenCalled();
   expect(output[0]).toContain('briefing');
   const untouched = vi.fn(() => 'validate selectors');
@@ -57,7 +57,7 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
   expect(withThrottleCommand(cliInput(['briefing', '--config', path, '--format', 'json'], vi.fn()), untouched)).toBe('validate selectors');
   expect(scenario.collect).not.toHaveBeenCalled();
   expect(() => runCli(['capacity', '--config', path, '--role', 'implementer', '--session', 'worker'], vi.fn())).toThrow('Forbidden: capacity.snapshot');
-  expect(() => runCli(['board', '--config', path, '--project', 'example', '--role', 'coordinator'], vi.fn())).toThrow('board requires');
+  expect(() => runCli(['board', '--config', path, '--role', 'coordinator'], vi.fn())).toThrow('board requires');
   expect(() => runCli(['board'], vi.fn())).toThrow('board requires');
   for (const selectors of [[], ['--role', 'coordinator'], ['--session', 'reader']]) {
     expect(() => runCli(['capacity', '--config', path, ...selectors], vi.fn())).toThrow('capacity requires');
@@ -66,7 +66,7 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
   expect(scenario.collect).not.toHaveBeenCalled();
   scenario.collect.mockClear();
   delete config.capacity.throttle; writeFileSync(path, JSON.stringify(config));
-  expect(runCli(['board', '--config', path, '--project', 'example'], vi.fn())).toBeUndefined();
+  expect(runCli(['board', '--config', path], vi.fn())).toBeUndefined();
   expect(scenario.collect).not.toHaveBeenCalled();
 });
 
@@ -75,7 +75,7 @@ function liveTextDetails(command: string, format: string) {
 }
 
 it('keeps default planner briefing local and observes an explicitly selected board', async () => {
-  const args = ['briefing', '--config', path, '--project', 'example', '--role', 'coordinator'];
+  const args = ['briefing', '--config', path, '--role', 'coordinator'];
   const output: string[] = [];
   await runCli(args, text => output.push(text));
   expect(scenario.collect).not.toHaveBeenCalled();

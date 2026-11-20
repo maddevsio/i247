@@ -5,8 +5,8 @@ import { targetConfigs } from '../fixtures/bootstrap-fixture.js';
 it('keeps each selected target in executable bootstrap and command-help handoffs', () => {
   for (const project of ['alpha', 'beta']) {
     const config = targetConfigs[project];
-    const bootstrap = JSON.parse(execFileSync('bin/i247', ['briefing', '--format', 'json', '--role', 'implementer', '--project', project, '--config', config], { encoding: 'utf8', timeout: 30000 }));
-    const selectors = `--project '${project}' --config '${config}'`;
+    const bootstrap = JSON.parse(execFileSync('bin/i247', ['briefing', '--format', 'json', '--role', 'implementer', '--config', config], { encoding: 'utf8', timeout: 30000 }));
+    const selectors = `--config '${config}'`;
     for (const command of [bootstrap.prReadiness.start, bootstrap.prReadiness.check]) expect(command).toContain(selectors);
     expect(bootstrap.next).toContain('docs/task-verbs.md');
     const guidance = `${process.cwd()}/bin/i247 command-help --format json --role implementer ${selectors} task-update`;

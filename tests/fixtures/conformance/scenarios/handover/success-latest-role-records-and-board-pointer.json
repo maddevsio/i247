@@ -5,8 +5,6 @@
   "args": [
     "--config",
     "config.json",
-    "--project",
-    "example",
     "--role",
     "coordinator",
     "--session",
@@ -23,7 +21,7 @@
     "output": {
       "kind": "handover",
       "tasks": [],
-      "next": "Task inventory: i247 board --project example. Use handover read --inventory for full task details."
+      "next": "Task inventory: i247 board --config '$ROOT/config.json'. Use handover read --inventory for full task details."
     }
   }
 }

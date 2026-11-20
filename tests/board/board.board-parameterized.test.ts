@@ -41,7 +41,7 @@ it.each([['available', 'available'], ['Ready', 'Ready'], ['Ready', 'ready']])('o
     files.writeFileSync(file.path, JSON.stringify(ownerBoardFixture.boardState.config));
     for (const format of ['json', 'text']) {
       const output: string[] = [];
-      runCli(['briefing', '--config', file.path, '--project', 'example', '--role', 'coordinator', '--format', format, ...(format === 'text' ? ['--section', 'all'] : [])], value => output.push(value));
+      runCli(['briefing', '--config', file.path, '--role', 'coordinator', '--format', format, ...(format === 'text' ? ['--section', 'all'] : [])], value => output.push(value));
       if (format === 'json') {
         const briefing = JSON.parse(output[0]);
         expect(briefing.board.tasks.map((task: { issue: number }) => task.issue)).toEqual([2, 1]);

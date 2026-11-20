@@ -11,7 +11,7 @@ import { registerBinding } from '../../src/config/state/bindings.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { capture779Predecessor, snapshot779Exit, retire779Guards } from '../../src/schedules/issue-779-handoff.js';
 import { runScheduleCli } from '../../src/schedules/schedule-cli.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import * as instances from '../../src/platform/process-instance.js';
@@ -75,8 +75,8 @@ async function bindRetired(s: Awaited<ReturnType<typeof legacyBoundary>>, stoppe
   for (const [key, receipt] of Object.entries(stopped.receipts)) {
     const file = s.temp.path + '/retired.json';
     writeFileSync(file, JSON.stringify({ ...receipt, enabled: false, nextRunAt: null, availability: 'observed', observedAt: exit.observedAt, source: exit.provenance }));
-    await runScheduleCli(cliInput(['schedule', 'bind', '--config', s.file, '--project', s.config.id,
-      '--role', actor.role, '--session', actor.sessionId, '--input-file', file], () => {}));
+    await runScheduleCli(cliInput(['schedule', 'bind', '--config', s.file,
+      '--role', actor.role, '--session', actor.sessionId, '--input-file', file], () => {}, false, s.config.id));
     expect(s.store.read()!.schedules![key].enabled).toBe(false);
   }
 }

@@ -8,8 +8,6 @@
     "github-inventory",
     "--format",
     "json",
-    "--project",
-    "example",
     "--config",
     "config.json"
   ],

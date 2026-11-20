@@ -5,9 +5,7 @@
   "args": [
     "run",
     "--config",
-    "config.json",
-    "--project",
-    "example"
+    "config.json"
   ],
   "files": {
     "$fixture": "106ca2e74e8c6a97"

@@ -9,7 +9,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 it('binds raw update/decision and generic tool publishers through their CLI entry points', () => {
   const temp = temporaryDirectory('inventory-raw-');
   vi.spyOn(configFile, 'loadConfig').mockImplementation(() => updateState.f.config);
-  const args = ['--config', 'fixture.yaml', '--project', 'example', '--session', 'builder', '--role', 'implementer', '--input-file', temp.path + '/input.json'];
+  const args = ['--config', 'fixture.yaml', '--session', 'builder', '--role', 'implementer', '--input-file', temp.path + '/input.json'];
   try {
     const state = updateState.f.state();
     const checkpoint = () => ({ ...base('checkpoint-' + updateState.f.state().version, 'checkpoint'), assignmentId: state.assignment!.id, workCycle: 1, progress: null,

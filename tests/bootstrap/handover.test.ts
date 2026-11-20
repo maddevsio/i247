@@ -55,11 +55,11 @@ it('routes CLI text and JSON with strict startup selectors', () => {
     const config = configuration(); delete config.handover;
     const path = temp.path + '/config.yaml'; writeFileSync(path, stringify(config));
     vi.mocked(observation.githubPages).mockReturnValue([]);
-    const args = ['handover', '--config', path, '--project', 'example', '--role', 'coordinator', '--session', 'bound'];
+    const args = ['handover', '--config', path, '--role', 'coordinator', '--session', 'bound'];
     const write = vi.fn();
     runCli(args, write); expect(write.mock.calls[0][0]).toContain('handover · example');
     runCli([...args, '--format', 'json'], write); expect(JSON.parse(write.mock.calls[1][0]).tasks).toEqual([]);
-    expect(write.mock.calls[0][0]).toContain('i247 board --project example');
+    expect(write.mock.calls[0][0]).toContain('i247 board');
     vi.mocked(observation.githubPages).mockClear();
     runCli([...args, '--inventory'], write);
     expect(observation.githubPages).toHaveBeenCalledWith(expect.stringContaining('/issues?state=open'), expect.anything());

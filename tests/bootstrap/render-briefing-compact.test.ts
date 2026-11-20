@@ -82,7 +82,7 @@ it('bounds untrusted long fields and large rule collections with detail pointers
   const output = renderBriefing(JSON.stringify(context), ['x'.repeat(1000)]);
   budget(output);
   expect(output).toContain('rule: see --section all');
-  expect(output).toContain("next: i247 task-status --project 'example' --issue N; see --section next");
+  expect(output).toContain("next: see --section next for the configured task-status command");
   expect(output).toContain('operatingRules:');
   expect(renderBriefing(startupContext(configuration(), 'reviewer', 'example'))).toContain('decisionGuidance:');
   context.operatingRules = [];
@@ -92,13 +92,13 @@ it('bounds untrusted long fields and large rule collections with detail pointers
     budget(renderBriefing(JSON.stringify(context)));
   }
   delete context.nextCommand;
-  context.next = 'i247 task-status --project example --issue 8';
-  expect(renderBriefing(JSON.stringify(context))).toContain('next: i247 task-status --project example --issue 8');
+  context.next = 'i247 task-status --issue 8';
+  expect(renderBriefing(JSON.stringify(context))).toContain('next: i247 task-status --issue 8');
 });
 
 it('keeps JSON complete and serves indexed sections without changing startup data', async () => {
   const fixture = scopedConfigFile();
-  const args = ['briefing', '--config', fixture.path, '--project', 'example', '--role', 'implementer'];
+  const args = ['briefing', '--config', fixture.path, '--role', 'implementer'];
   const output: string[] = [];
   const run = async (...extra: string[]) => { await runCli([...args, ...extra], value => output.push(value)); return output.pop()!; };
   const source = await run('--format', 'json');

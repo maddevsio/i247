@@ -1,13 +1,13 @@
 {
   "verb": "state",
-  "name": "identity-mismatch-before-io",
+  "name": "rejects retired project flag before I/O",
   "kind": "refusal",
   "args": [
     "status",
     "--config",
     "config.json",
     "--project",
-    "foreign",
+    "other",
     "--format",
     "json"
   ],
@@ -46,6 +46,6 @@
   "transport": [],
   "expected": {
     "exit": 2,
-    "stderr": "refused: Project identity mismatch"
+    "stderr": "refused: Unknown option '--project'"
   }
 }

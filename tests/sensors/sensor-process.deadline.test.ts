@@ -20,7 +20,7 @@ setTimeout(() => fs.writeFileSync(${JSON.stringify(finished)}, 'completed'), 300
   registerBinding(config, 'coordinator', 'actual-thread', 'Fixture host readback');
   writeFileSync(file, JSON.stringify(config));
   const report = JSON.parse(execFileSync(process.execPath,
-    ['dist/main.js', 'sense', '--sensor', 'thread-observation', '--role', 'coordinator', '--config', file, '--project', config.id, '--format', 'json', '--quiet'],
+    ['dist/main.js', 'sense', '--sensor', 'thread-observation', '--role', 'coordinator', '--config', file, '--format', 'json', '--quiet'],
     { encoding: 'utf8', timeout: 10000 }));
   expect(report.sensors).toMatchObject([{ status: 'pending/slow', data: null, actNow: null,
     reason: 'Observation exceeded its 1800 ms deadline' }]);

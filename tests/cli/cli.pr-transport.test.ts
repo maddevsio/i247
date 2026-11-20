@@ -23,7 +23,7 @@ it('rejects malformed/truncated native responses and bounds review pagination', 
 
 
 it('delivers CLI markdown/json read-only and explicit publication while rejecting all unsafe selectors', () => {
-  const args = ['--config', ownerPrStatusFixture.fixtureFile.path, '--project', 'example', '--pr', '16', '--issue', '8', '--format', 'markdown'];
+  const args = ['--config', ownerPrStatusFixture.fixtureFile.path, '--pr', '16', '--issue', '8', '--format', 'markdown'];
   const output: string[] = [];
   const write = (text: string) => { output.push(text); };
   ownerCli.runCli([...args, 'pr-status'], write);
@@ -46,6 +46,6 @@ it('delivers CLI markdown/json read-only and explicit publication while rejectin
   for (const format of ['invalid', '']) expect(() => ownerCli.runCli([...args, '--format', format, 'pr-status'], write)).toThrow();
   ownerCli.runCli([...args.filter(v => v !== 'markdown' && v !== '--format'), 'pr-status'], write);
   expect(output.pop()).toContain('next:');
-  expect(() => ownerCli.runCli([...args, '--project', 'constructor', 'pr-status'], write)).toThrow('identity mismatch');
+  expect(() => ownerCli.runCli([...args, '--project', 'constructor', 'pr-status'], write)).toThrow("Unknown option '--project'");
   expect(output).toEqual([]);
 });

@@ -4,7 +4,7 @@ import * as driver from '../../../src/schedules/schedule-driver.js';
 import { applicationScenario } from '../../fixtures/configuration/config-application.js';
 import { consumeDeliveryConfiguration } from '../../../src/delivery/delivery-config-consumption.js';
 import * as applicationState from '../../../src/config/config-application-store.js';
-import { cliInput } from '../../../src/cli/cli-input.js';
+import { selectedCliInput as cliInput } from '../../fixtures/input/selected-cli.js';
 import { runConfigCli } from '../../../src/cli/config-cli.js';
 import { loadConfig, withConfigSnapshot } from '../../../src/config/config-file.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
@@ -56,7 +56,7 @@ it('keeps first unknown honest, invalid input state intact, and diagnostic value
   expect(store.read()).toEqual(before);
   expect(s.apply(['--key', 'capacity.secret'])).toMatchObject({ applicationStatus: 'unknown' });
   expect(() => s.apply(['--value', 'secret'])).toThrow('no --value');
-  expect(() => runConfigCli(cliInput(['config', 'apply', '--project', 'example', '--config', s.file], () => {}))).toThrow('requires');
+  expect(() => runConfigCli(cliInput(['config', 'apply', '--config', s.file], () => {}))).toThrow('requires');
   s.config.roles.coordinator.permissions = []; s.persist();
   expect(() => s.apply()).toThrow();
 });
@@ -65,14 +65,14 @@ it('renders human readiness and restart diagnostics without disclosing executabl
   const s = applicationScenario();
   vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send: vi.fn() });
   let text = '';
-  const args = ['config', 'apply', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual'];
+  const args = ['config', 'apply', '--config', s.file, '--role', 'coordinator', '--session', 'actual'];
   runConfigCli(cliInput(args, value => { text += value; }, true));
   expect(text).toContain('unknown -> "serial"');
   expect(text).toContain('ready-for-next-invocation');
   runConfigCli(cliInput([...args, '--key', 'scheduling.command'], value => { text = value; }, true));
   expect(text).toContain('Schedule loop restart required.');
   expect(text).not.toContain('fake-t3');
-  expect(() => runConfigCli(cliInput(args.map(value => value === 'example' ? 'absent' : value), () => {}, true))).toThrow('Unknown project');
+  expect(() => runConfigCli(cliInput(args, () => {}, true, 'absent'))).toThrow('Unknown project');
 });
 
 it('recognizes direct next-load adoption before apply without inventing a change announcement', () => {
@@ -83,7 +83,7 @@ it('recognizes direct next-load adoption before apply without inventing a change
   const adopted = consumeDeliveryConfiguration(loadConfig(s.file), 'example');
   expect(s.apply()).toMatchObject({ revision: adopted.revision, change: { oldEffective: 'batch', newDesired: 'batch' }, announcement: { status: 'not-required' }, queueConsumption: { status: 'observed' } });
   let text = '';
-  runConfigCli(cliInput(['config', 'apply', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual'], value => { text += value; }, true));
+  runConfigCli(cliInput(['config', 'apply', '--config', s.file, '--role', 'coordinator', '--session', 'actual'], value => { text += value; }, true));
   expect(text).toContain('config-revision');
   expect(send).not.toHaveBeenCalled();
 });
@@ -115,7 +115,7 @@ it('exposes actual affected sessions through config apply and status while prese
   const after = store.read();
   expect(after).toMatchObject({ bindings: before!.bindings, stop: before!.stop, pending: before!.pending, recovery: before!.recovery });
   expect(result.adoption.consumers.find((row: { consumer: string }) => row.consumer === 'role-sessions').status).toBe('unknown');
-  runConfigCli(cliInput(['config', 'apply', '--key', 'topology', '--config', s.file, '--project', 'example', '--role', 'coordinator', '--session', 'actual'],
+  runConfigCli(cliInput(['config', 'apply', '--key', 'topology', '--config', s.file, '--role', 'coordinator', '--session', 'actual'],
     value => { text = value; }, true));
   expect(text).toContain('Config apply: topology · pending');
   expect(text).toContain('(worker): reconcile-placement');
@@ -133,7 +133,7 @@ it('exposes the same schedule inventory and backend plans through config reads/a
   const before = coreStore(s.config).read(), selected = loadConfig(s.file), expected = scheduleStatus(selected);
   const read = (command: string) => {
     let text = '';
-    runConfigCli(cliInput(['config', command, '--config', s.file, '--project', 'example', '--format', 'json'], value => { text += value; }, true));
+    runConfigCli(cliInput(['config', command, '--config', s.file, '--format', 'json'], value => { text += value; }, true));
     return JSON.parse(text);
   };
   for (const command of ['show', 'status']) expect(read(command).schedules).toEqual(expected);

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { registerCommand } from '../registration.js';
 
 registerCommand({
-  name: 'schedule', order: 38, inputs: '<command> --project id [--dry-run] [--send-owner-now] [--tick-seconds seconds] [--role id --session actual-thread --input-file receipt.json]', permission: null,
+  name: 'schedule', order: 38, inputs: '<command> [--dry-run] [--send-owner-now] [--tick-seconds seconds] [--role id --session actual-thread --input-file receipt.json]', installation: true, permission: null,
   fields: { command: z.enum(['run', 'loop', 'status', 'bind']), 'tick-seconds': z.string().regex(/^[1-9][0-9]{0,5}$/).optional().describe('Loop tick in whole seconds (1–999999); default 60.'),
     'send-owner-now': z.boolean().optional().describe('schedule run: send the existing owner-digest immediately, even if unchanged, using its normal receipt.'),
     'input-file': z.string().min(1).optional().describe('schedule bind: actual observed backend receipt JSON, with installation identity and source provenance; never a desired declaration.'),

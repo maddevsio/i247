@@ -57,7 +57,7 @@ function placementAction(config: FactoryConfig, role: string, sessionId: string,
   try { checkBindingPlacement(config, placement); }
   catch (error) { return { next: `${(error as Error).message}. ${verify} before state bind.`, nextCommand: null }; }
   if (!config.roles[parentRole].permissions.includes('config.operational')) return { next: `${parentRole}: ${verify} and give the observed placement to a role with config.operational for state bind.`, nextCommand: null };
-  const args = ['--project', config.id, '--role', parentRole, '--session', parent, '--key', sessionBindingKey(role, sessionId, task), '--value', sessionId,
+  const args = ['--role', parentRole, '--session', parent, '--key', sessionBindingKey(role, sessionId, task), '--value', sessionId,
     '--text', `T3 thread show ${sessionId} and its launch receipt`, '--placement', JSON.stringify(placement)];
   const path = selectedConfigSource(config, 'invocation');
   if (path) args.push('--config', path);

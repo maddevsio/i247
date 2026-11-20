@@ -163,7 +163,7 @@ it('gives an adoption command for an existing issue with no native type or metad
   native(50).issueType = null;
   const task = projectBoard(boardState.config, 'example').tasks[0];
   expect(task.next.actor).toBe('coordinator');
-  expect(task.next.action).toContain('i247 task-edit --project <project>');
+  expect(task.next.action).toContain('i247 task-edit');
   expect(task.next.action).toContain('--issue 50 --type <native-type> --priority <configured-priority> --state auto');
   expect(task.actionable).toBe(false);
 });
@@ -218,7 +218,7 @@ it('uses the acquired CLI board facts for named uncertain advice without additio
   const read = async () => {
     writeFileSync(file.path, JSON.stringify(boardState.config));
     const output: string[] = [];
-    await runCli(['board', '--config', file.path, '--project', 'example', '--format', 'json'], text => output.push(text));
+    await runCli(['board', '--config', file.path, '--format', 'json'], text => output.push(text));
     return JSON.parse(output[0]);
   };
   await read();

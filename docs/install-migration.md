@@ -18,7 +18,7 @@ record the active coordinator/supervisor thread IDs.
    `gh variable get NAME`, and `gh variable delete NAME`, selecting `--repo maddevsio/i247`:
    obsolete supervision and stall variables, if present.
    Old keys are intentionally unsupported; remove them before using the new CLI.
-3. From the i247 root, use `i247 config set --project i247 --role supervisor --session ACTUAL_SUPERVISOR --key KEY --value VALUE` for these values:
+3. From the i247 root, use `i247 config set --role supervisor --session ACTUAL_SUPERVISOR --key KEY --value VALUE` for these values:
 
    | KEY | VALUE |
    | --- | --- |
@@ -31,10 +31,10 @@ record the active coordinator/supervisor thread IDs.
    | `scheduling.threads` | JSON map of active supervisor and coordinator thread IDs |
 
 4. Replace schedule invocations of the local config copy or checkout-relative
-   launcher with `i247 --config /absolute/i247/i247.yaml --project i247 schedule loop`.
+   launcher with `i247 --config /absolute/i247/i247.yaml schedule loop`.
    Preserve existing schedule arguments. Stop the old loop before starting its replacement.
-5. Run `i247 config show --project i247`, `i247 briefing --project i247 --role coordinator`,
-   and `i247 schedule run --project i247 --dry-run`. Confirm effective values and
+5. Run `i247 config show`, `i247 briefing --role coordinator`,
+   and `i247 schedule run --dry-run`. Confirm effective values and
    sources, active recipients and unchanged schedule selection; retire the local copy.
    Future coordinator replacement updates `scheduling.threads`
    through `config set`, with no committed config change.

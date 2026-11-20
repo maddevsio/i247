@@ -9,8 +9,6 @@
     "coordinator",
     "--session",
     "director",
-    "--project",
-    "example",
     "--issue",
     "8",
     "--target-role",

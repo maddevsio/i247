@@ -1,7 +1,8 @@
 {
   "name": "capacity",
-  "inputs": "--role id --session thread [--project id] [--config path] [--format text|json]",
-  "description": "Read advisory capacity; optional project selects timing policy; absent observations stay unknown",
+  "inputs": "--role id --session thread [--config path] [--format text|json]",
+  "description": "Read advisory capacity; use the selected configuration timing policy; absent observations stay unknown",
+  "installation": true,
   "permission": "capacity.snapshot",
   "order": 12,
   "globalOptions": true

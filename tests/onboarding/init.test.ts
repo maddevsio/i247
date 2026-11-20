@@ -47,12 +47,11 @@ it('renders the standard topology with detected facts and valid root-relative co
   } finally { directory.remove(); }
 });
 
-it('supports explicit project ids, absent readme/language and the first discovered workflow', () => {
+it('derives a valid project ID with absent readme/language and the first discovered workflow', () => {
   const directory = fixture();
   try {
     vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'team/1.App', defaultBranchRef: { name: 'main' }, primaryLanguage: null }));
     expect(renderInitialConfig(directory.path).id).toBe('project-app');
-    expect(renderInitialConfig(directory.path, 'custom').id).toBe('custom');
     expect(parse(renderInitialConfig(directory.path).text).context).toEqual({});
   } finally { directory.remove(); }
 });
@@ -88,9 +87,9 @@ it('requires confirmation, writes exclusively with defaults, and refuses alterna
     await expect(runInit(cliInput(['init', '--config', '/elsewhere'], text => output.push(text)))).rejects.toThrow('only');
     await expect(runInit(cliInput(['init'], () => {}))).rejects.toThrow('terminal');
     expect(existsSync('i247.yaml')).toBe(false);
-    await runInit(cliInput(['init', '--defaults', '--project', 'custom'], text => output.push(text), true));
-    expect(readFileSync('i247.yaml', 'utf8')).toContain('id: custom');
-    expect(output.join('')).toContain('i247 hello --project custom');
+    await runInit(cliInput(['init', '--defaults'], text => output.push(text), true));
+    expect(readFileSync('i247.yaml', 'utf8')).toContain('id: project');
+    expect(output.join('')).toContain('i247 hello');
     await expect(runInit(cliInput(['init', '--defaults'], () => {}))).rejects.toThrow('overwrite');
   } finally { process.chdir(cwd); directory.remove(); }
 });

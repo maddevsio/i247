@@ -1,6 +1,6 @@
 # Generated check results
 
-`i247 ci-status --project example --sha <full-sha> --ref <branch>` adds a `brief` to native
+`i247 ci-status --sha <full-sha> --ref <branch>` adds a `brief` to native
 CI observations; `pr-check` returns `ciBrief`. Neither command starts or retries CI.
 The required Actions job is `check`. Text shows `queued <duration>` (seconds since
 run creation) while the exact-SHA run is queued. Run the configured local gate (`make quick` for `ci.localCheck: quick`, otherwise

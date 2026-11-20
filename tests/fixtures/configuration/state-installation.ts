@@ -10,13 +10,13 @@ import { configuration } from '../config-fixture.js';
 import { temporaryDirectory } from '../temp-directory.js';
 
 /** Real isolated single-project file and core store, with no external installation state. */
-export function stateInstallation() {
+export function stateInstallation(id = 'consumer', filename = 'config.yaml') {
   const temp = temporaryDirectory('consumer-state-'); onTestFinished(temp.remove);
   const desired = configuration();
-  desired.id = 'consumer'; desired.root = join(temp.path, 'project'); mkdirSync(desired.root);
+  desired.id = id; desired.root = join(temp.path, 'project'); mkdirSync(desired.root);
   desired.context = {}; desired.state.directory = join(temp.path, 'managed'); delete desired.operational;
   for (const role of Object.values(desired.roles)) role.context = [];
-  const file = join(temp.path, 'config.yaml'); writeFileSync(file, stringify(desired));
+  const file = join(temp.path, filename); writeFileSync(file, stringify(desired));
   const config = readTrackedConfig(file), store = coreStore(config);
   return { temp, file, config, store };
 }

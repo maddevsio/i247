@@ -25,3 +25,9 @@ export function copyConfigSource(source: FactoryConfig, target: FactoryConfig): 
   if (selected) sources.set(target, selected);
   return target;
 }
+
+/** A recovery command must target the file used for the original invocation. */
+export function invocationConfigFlag(config: Pick<FactoryConfig, 'id' | 'root'>): string {
+  const path = selectedConfigSource(config, 'invocation');
+  return path ? ` --config '${path.replaceAll("'", "'\\''")}'` : '';
+}

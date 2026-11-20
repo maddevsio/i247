@@ -21,7 +21,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
   add('identity', `Alias: ${status.alias}. Use --role ${status.role} --session <actual-T3-thread-id>; briefing grants no assignment.`);
   // Keep the next action before optional observations and context.
   const next = `next: ${status.nextCommand ?? status.next}`;
-  lines.push(Buffer.byteLength(next) <= 280 ? next : `next: i247 task-status --project '${status.project.id}' --issue N; see --section next for role guidance.`);
+  lines.push(Buffer.byteLength(next) <= 280 ? next : `next: see --section next for the configured task-status command.`);
   add('scheduleLoopHint', status.scheduleLoopHint);
   add('languages', status.communicationLanguages);
   workingRules.forEach(rule => add('rule', rule));

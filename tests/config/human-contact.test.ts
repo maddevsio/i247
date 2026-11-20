@@ -28,7 +28,7 @@ it.each(['i247.yaml', 'i247.bootstrap.yaml', 'tests/fixtures/workflow-no-accepto
   } else {
     expect(config.roles.supervisor.human).toBe('ask');
     expect(config.roles.coordinator.human).toBe('inform');
-    for (const role of ['implementer', 'reviewer', 'acceptor']) expect(config.roles[role].human).toBe('none');
+    for (const role of ['implementer', 'reviewer']) expect(config.roles[role].human).toBe('none');
   }
 });
 

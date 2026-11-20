@@ -19,14 +19,13 @@ it('shows configured artifact language to every role in JSON and text, and route
       const context = JSON.parse(source);
       const instruction = `Write issues, PRs, review comments, commits and docs in ${language}.`;
       expect(context.runtime).toContain("'i247'");
-      expect(context.runtime).toContain("'i247'");
       expect(context.project.language).toBe(language);
       expect(context.artifactGuidance).toBe(instruction);
       const text = renderBriefing(source);
       expect(text).toContain(`language: ${language}`);
       expect(text).toContain(instruction);
       if (['dispatcher', 'supervisor'].includes(role)) {
-        expect(context.taskCreation).toContain(`task-new --project 'example' --role ${role}`);
+        expect(context.taskCreation).toContain(`task-new --role ${role}`);
         expect(text).toContain('taskCreation: Create tasks only with ');
         expect(context.taskCreation).toContain('--priority <configured-name>');
         expect(context.commands).toContainEqual(expect.objectContaining({ command: 'i247 task-new' }));
@@ -54,7 +53,7 @@ it('shows configured artifact language to every role in JSON and text, and route
 it('gives the coordinator a concrete queue discovery command and the native five-minute cadence', () => {
   const config = configuration();
   const context = JSON.parse(startupContext(config, 'coordinator', 'example'));
-  expect(context.queue.command).toBe("i247 board --project 'example'");
+  expect(context.queue.command).toBe('i247 board');
   expect(context.next).toContain("'i247' board");
   expect(context.coordinationPolicy.nativeScheduleIntervalMs).toBe(300000);
   expect(JSON.parse(startupContext(config, 'implementer', 'example')).queue).toBeNull();
@@ -158,7 +157,7 @@ it('preserves literal Make commands in nested profile and launch options', () =>
     if (role === 'coordinator') {
       for (const launch of context.launch) expect(launch.options).toEqual(options);
     }
-    expect(context.next).toContain("--project 'example'");
+    expect(context.next).toContain("'i247'");
   }
 });
 

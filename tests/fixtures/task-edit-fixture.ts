@@ -22,7 +22,7 @@ export function editing() {
   const setState = f.setState;
   f.setState = (state, body = f.issues.get(8)!.body) => setState(state, body);
   const output: string[] = [];
-  const args = ['task-edit', '--config', path, '--project', 'example', '--role', 'coordinator', '--session', 'root', '--issue', '8', '--input-file', input, '--state', 'auto'];
+  const args = ['task-edit', '--config', path, '--role', 'coordinator', '--session', 'root', '--issue', '8', '--input-file', input, '--state', 'auto'];
   const run = (extra: string[] = [], base = args) => runCli([...base, ...extra], text => output.push(text));
   return { f, path, input, output, args, run };
 }

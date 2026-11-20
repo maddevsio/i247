@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { taskCandidate, taskSummary } from '../../src/task/task-candidate.js';
 import * as inventory from '../../src/bootstrap/handover.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
@@ -41,7 +42,7 @@ it('observes the live candidate for JSON and text and renders all CI outcomes wi
   }
   const output: string[] = [];
   f.ciSpy.mockClear();
-  const args = ['task-status', '--config', context.config, '--project', 'example', '--issue', '8'];
+  const args = ['task-status', '--config', context.config, '--issue', '8'];
   runCli([...args, '--format', 'json'], value => output.push(value));
   expect(f.ciSpy).toHaveBeenCalledTimes(1);
   runCli(args, value => output.push(value));
@@ -91,7 +92,7 @@ it('routes closed merged candidate reporting and exact-head record retry to the 
   deliveryRoute(c);
   c.status.nativeState = 'closed'; f.pull.merged = true;
   const original = structuredClone(c.status);
-  expect(c.project()).toMatchObject({ phase: 'Delivered (record pending)', next: 'Retry: i247 deliver --project <project> --role shipper --session <actual-delivery-session> --issue 8 --pr 17' });
+  expect(c.project()).toMatchObject({ phase: 'Delivered (record pending)', next: 'Retry: i247 deliver --config <config> --role shipper --session <actual-delivery-session> --issue 8 --pr 17' });
   expect(c.status).toEqual(original);
   c.status.delivery = { pr: 17, sha: candidateSha, at: githubFixtures.bodyTime };
   expect(c.project()).toMatchObject({ phase: 'Delivered — merge and closure recorded', next: 'Report verified delivery to the shipper' });
@@ -248,7 +249,7 @@ it.each(currentBaseCases)('routes approved $mode candidate using strict $observa
   const approval = structuredClone(c.status.decisions); if (mode === 'rollback') reviewRoute(c, false);
   expect(c.status.decisions).toEqual(approval);
   const strict = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17' });
-  const next = ci.ciNext({ ...strict, project: 'i247' }, f.pull.head.ref, '17');
+  const next = ci.ciNext(strict, f.pull.head.ref, '17', resolve('i247.yaml'));
   const projected = c.project(); const board = new Map(boardMergeObservations(c.config, [{ number: 17, head: { sha: candidateSha } }], 'i247')).get(`${candidateSha}:17`)!;
   const action = matrixBoardAction(c, board, f.pull);
   expect(board).toMatchObject({ status: strict.status, base_sha: strict.base_sha, tested_sha: strict.tested_sha });

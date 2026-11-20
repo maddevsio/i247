@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { adrIdentifier } from '../adr/adr-schema.js';
 
 export function adrCommandSchema(base: z.ZodObject) {
-  const common = base.pick({ config: true, project: true, format: true, quiet: true });
+  const common = base.pick({ config: true, format: true, quiet: true });
   const id = adrIdentifier;
   return z.discriminatedUnion('command', [
     common.extend({ command: z.literal('list'), tag: z.string().min(1).optional(), status: z.enum(['accepted', 'superseded', 'deprecated']).optional() }),

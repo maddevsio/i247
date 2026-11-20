@@ -1,7 +1,8 @@
 {
   "name": "task-assign",
-  "inputs": "--project id --role id --session actual-thread-id --issue N --target-role id --target-session thread [--purpose id] [--format json]",
+  "inputs": "--role id --session actual-thread-id --issue N --target-role id --target-session thread [--purpose id] [--format json]",
   "description": "Assign current issue work or independent decision",
+  "installation": true,
   "permission": "task.assign",
   "order": 16,
   "releasedWriter": true,

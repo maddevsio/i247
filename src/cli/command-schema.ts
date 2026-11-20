@@ -33,7 +33,6 @@ function makeSchema(entry: typeof metadata[number]) {
     }
     if (token.includes(']')) optional = false;
   }
-  if (shape.project) shape.project = z.string().min(1).optional();
   shape.config = z.string().min(1).optional();
   shape.quiet = z.boolean().optional();
   shape.format = fieldSchema('format', entry.name).optional();

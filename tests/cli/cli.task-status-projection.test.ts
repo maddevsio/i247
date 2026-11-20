@@ -37,7 +37,7 @@ const fixtureFile = scopedConfigFile();
 
 
   it('renders task CLI formats and rejects cross-command selectors', () => {
-    const args = ['--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json', 'task-status'];
+    const args = ['--config', fixtureFile.path, '--issue', '8', '--format', 'json', 'task-status'];
     const writer = vi.fn<(value: string) => void>();
     runCli(args, writer);
     expect(JSON.parse(writer.mock.calls[0][0])).not.toHaveProperty('children');
@@ -59,7 +59,7 @@ it('renders the reviewer regression: valid 3565-character managed result without
   state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now,
     reason, next: 'Independent review', trigger: 'Reviewer reply', evidence: [root], slices: [] };
   observations.currentBody = replaceBodyState(githubFixtures.canonicalText, state);
-  const args = ['--config', fixtureFile.path, '--project', 'example', '--issue', '8', 'task-status'];
+  const args = ['--config', fixtureFile.path, '--issue', '8', 'task-status'];
   const output: string[] = [];
   for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) runCli([...args, ...format], value => output.push(value));
   for (const value of output.slice(0, 3)) {

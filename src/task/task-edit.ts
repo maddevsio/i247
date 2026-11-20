@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+import { quote } from '../onboarding/process.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { adoptLabelsPublication, ensureLabel } from '../task-fields/labels-write.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
@@ -101,7 +103,7 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
   if (JSON.stringify(schema.parse(github(endpoint))) !== JSON.stringify(original)) throw new VerbRefusal('Issue changed before edit; read again before retry');
   const quote = (value: string | boolean) => `'${String(value).replaceAll("'", "'\\''")}'`;
-  const recovery = 'i247 task-edit ' + ['config', 'project', 'role', 'session', 'issue', 'input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks', 'found-in'].filter(key => values[key] !== undefined).map(key => `--${key} ${quote(values[key]!)}`).join(' ');
+  const recovery = 'i247 task-edit ' + ['config', 'role', 'session', 'issue', 'input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks', 'found-in'].filter(key => values[key] !== undefined).map(key => `--${key} ${quote(values[key]!)}`).join(' ');
   const now = new Date().toISOString();
   state ??= newTaskState(original.html_url, requirementsText(source, settings.taskSections), now);
   const protection = historyProtection(settings, state);
@@ -159,6 +161,6 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   if (!context.values['dry-run']) edit = completeEdit(prepareEdit(edit));
   const { state, body, labels, values, number } = edit;
   const result = editStates.editStateResult(edit.previousState, labels, edit.project.policy);
-  const next = state?.assignment ? `Owner must run i247 task-reconcile --project ${values.project} --role <owner-role> --session <assigned-thread> --issue ${number}` : `Coordinator may assign task #${number}`;
+  const next = state?.assignment ? `Owner must run i247 task-reconcile --config ${quote(resolve(String(values.config)))} --role <owner-role> --session <assigned-thread> --issue ${number}` : `Coordinator may assign task #${number}`;
   write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, state: result, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\nstate: ${result.from} -> ${result.to}: ${result.reason}\n${body}\nnext: ${next}\n`);
 }

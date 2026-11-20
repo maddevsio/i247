@@ -36,29 +36,30 @@ export function ciSnapshot(config: CiConfig, request: CiRequest, completedJobs =
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /** Guidance only: callers/operators explicitly execute a command after checking this observation. */
-export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr = '') {
+export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr = '', configPath?: string | null) {
+  const selector = configPath ? ` --config ${quote(configPath)}` : '';
   const base = { reason: evidence.reason, sha: evidence.candidate_sha, ref, run: evidence.run?.html_url ?? null,
     ref_url: ref ? `https://github.com/${evidence.repository}/tree/${encodeURIComponent(ref)}` : null };
   if (evidence.status === 'success') return { ...base, state: 'verified-green', command: null, inspect: null, next: 'Reuse existing current-SHA green; no CI request needed' };
   const recovery = recoveryNext(evidence);
   if (recovery) return { ...base, ...recovery };
-  if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: pendingNext(evidence, ref, pr) };
-  const dispatch = dispatchSuggestion(evidence, ref, pr);
+  if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: pendingNext(evidence, ref, pr, selector) };
+  const dispatch = dispatchSuggestion(evidence, ref, pr, selector);
   if (evidence.reason === 'merge_result_base_stale') return { ...base, state: 'stale-merge-base', command: null, inspect: null, next: 'no action: deliver refreshes base CI' };
   if (evidence.status === 'failure' || evidence.status === 'cancelled') return { ...base, ...retryNext(evidence, dispatch) };
   if ((evidence.status === 'no-run' || evidence.status === 'stale') && ref) return { ...base, state: 'needs-ci', inspect: null,
     command: dispatch,
     next: missingNext(evidence, pr) };
-  return { ...base, ...unresolvedNext(evidence, ref, pr, evidence.reason === 'wait_timeout') };
+  return { ...base, ...unresolvedNext(evidence, ref, pr, selector, evidence.reason === 'wait_timeout') };
 }
 
-function pendingNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr: string) {
+function pendingNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr: string, selector: string) {
   return evidence.jobs.length === 0
-    ? `Run ${evidence.run?.id ?? 'unknown'} has zero jobs; this alone does not prove a failed or successful dispatch. Do not re-dispatch. Observe it again later with ${observeCommand(evidence, ref, pr)}`
+    ? `Run ${evidence.run?.id ?? 'unknown'} has zero jobs; this alone does not prove a failed or successful dispatch. Do not re-dispatch. Observe it again later with ${observeCommand(evidence, ref, pr, selector)}`
     : 'End your turn while waiting for this existing run; events wake you; do not dispatch a duplicate';
 }
 
-function unresolvedNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr: string, timedOut: boolean) {
+function unresolvedNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr: string, selector: string, timedOut: boolean) {
   const run = evidence.run;
   const prefix = timedOut ? `Discovery timeout with ${run ? `run ${run.id}` : 'no observed run'} is unresolved` : `Unresolved CI observation for ${run ? `run ${run.id}` : 'this candidate'}`;
   const rule = timedOut
@@ -66,15 +67,15 @@ function unresolvedNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr
     : 'do not infer missing CI or submit a duplicate.';
   return { state: timedOut ? 'unresolved' : 'unavailable', command: null,
     inspect: run ? `gh run view ${run.id} --repo ${quote(evidence.repository!)}` : null,
-    next: `${prefix}: ${rule} Observe again with ${observeCommand(evidence, ref, pr)}${timedOut ? ' and act only on a terminal conclusion or a new explicit failure' : ''}` };
+    next: `${prefix}: ${rule} Observe again with ${observeCommand(evidence, ref, pr, selector)}${timedOut ? ' and act only on a terminal conclusion or a new explicit failure' : ''}` };
 }
 
-function observeCommand(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr: string) {
-  return `i247 ci-status --project ${quote(evidence.project || '<project>')} --sha ${quote(evidence.candidate_sha)} --pr ${quote(pr || '<pr>')} --ref ${quote(ref || '<ref>')}`;
+function observeCommand(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr: string, selector: string) {
+  return `i247 ci-status${selector} --sha ${quote(evidence.candidate_sha)} --pr ${quote(pr || '<pr>')} --ref ${quote(ref || '<ref>')}`;
 }
 
-function dispatchSuggestion(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr: string) {
-  return  pr && ref ? `i247 ci-dispatch --project ${quote(evidence.project || '<project>')} --pr ${quote(pr)} --sha ${quote(evidence.candidate_sha)} --ref ${quote(ref)}` : null;
+function dispatchSuggestion(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr: string, selector: string) {
+  return  pr && ref ? `i247 ci-dispatch${selector} --pr ${quote(pr)} --sha ${quote(evidence.candidate_sha)} --ref ${quote(ref)}` : null;
 }
 
 function candidateInput(config: CiConfig, request: CiRequest) {

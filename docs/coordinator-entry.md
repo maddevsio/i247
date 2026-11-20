@@ -1,7 +1,7 @@
 # Coordinator entry
 
-For this repository's default configuration, run `i247 briefing --role coordinator --project i247`; keep PROJECT/CONFIG consistent.
-Read the configured intake, then `i247 task-status --project i247 --issue N --format json`.
+For this repository's default configuration, run `i247 briefing --role coordinator`. Keep the selected configuration consistent.
+Read the configured intake, then `i247 task-status --issue N --format json`.
 Create tasks only through `i247 task-new`; see [creation inputs](interfaces.md#creating-tasks).
 Reconcile intake, owners and merged/closed PRs; specialists implement, analyse, review and accept.
 Assign bounded work with inputs, outputs, resources, owner, checkpoint and next trigger.
@@ -25,8 +25,8 @@ Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SH
 with independent decisions and green gates;
 verify merge and close only completed issue scope. Supervisor owns product/scope decisions.
 
-On start and after compaction, read briefing, then run `i247 handover read --project i247
---role coordinator --session <actual-thread-id>`. Then run `i247 board --project i247`
+On start and after compaction, read briefing, then run `i247 handover read
+--role coordinator --session <actual-thread-id>`. Then run `i247 board`
 for open tasks and next actions. Handover reads latest records; add `--inventory`
 only when the full ownership/publication inventory is needed.
 Private agent memory is not a source of factory rules. Record material facts as
@@ -54,7 +54,7 @@ before attributing a timing difference to a code change.
 
 ## Communication on ticks
 
-Tick prompts refer to `i247 briefing --role coordinator --project i247` for the
+Tick prompts refer to `i247 briefing --role coordinator` for the
 current [communication rules](principles.md#communication) and channel languages.
 They must not carry copied rule text.
 

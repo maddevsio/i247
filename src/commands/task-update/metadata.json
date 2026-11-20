@@ -1,7 +1,8 @@
 {
   "name": "task-update",
-  "inputs": "--project id [--config path] --role id --session actual-thread-id --input-file operation.json",
+  "inputs": "[--config path] --role id --session actual-thread-id --input-file operation.json",
   "description": "Publish authorized assignment, reconciliation, progress or retry",
+  "installation": true,
   "permission": "github.update",
   "order": 9,
   "globalOptions": true

@@ -1,7 +1,8 @@
 {
   "name": "command-help",
-  "inputs": "<command> --role id --project id [--config path]",
+  "inputs": "<command> --role id [--config path]",
   "description": "Read executable input schema",
+  "installation": true,
   "permission": null,
   "order": 3,
   "globalOptions": true

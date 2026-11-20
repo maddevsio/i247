@@ -14,7 +14,7 @@ it('provides a concise authorized CLI command with JSON only and no database', a
   const output: string[] = [];
   const args = ['--config', path, '--role', 'coordinator', '--session', 'capacity-operator'];
   await cli.runCli(['--format', 'json', ...args, 'capacity'], value => { output.push(value); });
-  await cli.runCli(['--format', 'json', ...args, '--project', 'example', 'capacity'], value => output.push(value));
+  await cli.runCli(['--format', 'json', ...args, 'capacity'], value => output.push(value));
   expect(JSON.parse(output[1])).toMatchObject({ source: 'command', cached: true });
   expect(JSON.parse(output[0])).toMatchObject({ source: 'command', products: [{ product: 'codex' }] });
   await cli.runCli([...args, 'capacity'], value => output.push(value));
@@ -38,7 +38,7 @@ it('binds capacity to both quota buckets without charging their quota-free core 
     ? { resources: { core: { remaining: 4000, limit: 5000, reset: 2000000000 }, graphql: { remaining: 3000, limit: 5000, reset: 2000000000 } } } : external()),
     stderr: '', pid: 1, output: [], signal: null }));
   const path = join(directory, 'factory.yaml'); writeFileSync(path, stringify(config));
-  await assertBudget('capacity both quota buckets', () => cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'root', '--project', 'example'], () => {}));
+  await assertBudget('capacity both quota buckets', () => cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'root'], () => {}));
 });
 
 it('preserves v2 recovery observations through CLI JSON and cached restart without leaking metadata', async () => {

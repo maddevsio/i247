@@ -73,24 +73,24 @@ it('checks native options online and names the missing mapping and available opt
     config.priorities = [{ name: 'critical', option: 'Critical' }];
     const file = paths.join(directory.path, 'config.json');
     fs.writeFileSync(file, JSON.stringify(config));
-    await cli.runCli(['config', 'check', '--config', file, '--project', 'example'], text => output.push(text));
+    await cli.runCli(['config', 'check', '--native', '--config', file], text => output.push(text));
     expect(output.join('')).toContain('Native Priority option Critical missing');
     expect(output.join('')).toContain('Available options: Urgent');
     config.priorities = [{ name: 'critical', option: 'Urgent' }];
     fs.writeFileSync(file, JSON.stringify(config));
     output.length = 0;
-    await cli.runCli(['config', 'check', '--config', file, '--project', 'example'], text => output.push(text));
+    await cli.runCli(['config', 'check', '--native', '--config', file], text => output.push(text));
     expect(output.join('')).toContain('Native Priority options: Urgent');
   } finally { process.exitCode = previous; native.mockRestore(); directory.remove(); }
 });
 
-it.each(['check', 'status', 'labels'])('refuses mismatched project before config %s effects', async command => {
+it.each(['check', 'status', 'labels'])('refuses the retired project selector before config %s effects', async command => {
   const fixture = scopedConfigFile();
   const effects = [vi.spyOn(adoption, 'adoptionReport'), vi.spyOn(schedules, 'scheduleStatus'),
     vi.spyOn(labels, 'bootstrapLabels'), vi.spyOn(fields, 'taskFieldsDriver')];
   try {
     await expect(async () => cli.runCli(['config', command, '--config', fixture.path, '--project', 'other'], () => {}))
-      .rejects.toThrow('Project identity mismatch: selected example, asserted other');
+      .rejects.toThrow("Unknown option '--project'");
     effects.forEach(effect => expect(effect).not.toHaveBeenCalled());
   } finally { vi.restoreAllMocks(); }
 });

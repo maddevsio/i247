@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
@@ -62,13 +62,18 @@ it.each(['runtime', 'user'])('selects the external project through the %s launch
       expect(checked.stdout).toContain(join(root, 'i247.yaml'));
       const briefing = run(['briefing', '--role', 'implementer', '--issue', '8'], cwd);
       expect(briefing.status, briefing.stderr).toBe(0);
-      expect(briefing.stdout).toContain("next: 'i247' --project 'consumer' task-status --issue 8");
+      expect(briefing.stdout).toContain("next: 'i247' task-status --issue 8");
     }
+    const refused = run(['briefing', '--role', 'implementer', '--project', 'consumer'], nested);
+    expect(refused.status).toBe(2);
+    expect(refused.stderr).toContain("Unknown option '--project'");
+    expect(run(['briefing', '--help'], nested).stdout).not.toContain('--project');
+    expect(JSON.parse(run(['briefing', '--schema'], nested).stdout).input.properties).not.toHaveProperty('project');
     const explicit = run(['config', 'check', '--config', join(root, 'i247.yaml')], external.path);
     expect(explicit.status, explicit.stderr).toBe(0);
     expect(explicit.stdout).toContain(join(root, 'i247.yaml'));
     const action = await selectedAction(external.path, join(root, 'i247.yaml'));
-    expect(action).toBe(`'i247' --project 'consumer' --config '${join(root, 'i247.yaml')}' task-status --issue 8`);
+    expect(action).toBe(`'i247' --config '${join(root, 'i247.yaml')}' task-status --issue 8`);
     switchReviewGuidance(root, run);
     expect(existsSync(calls)).toBe(false);
   } finally { external.remove(); release.remove(); }
@@ -104,3 +109,34 @@ async function selectedAction(cwd: string, config: string) {
     return JSON.parse(output);
   } finally { process.chdir(previous); }
 }
+
+it('installs a bootstrap CLI that generates and checks a review-and-CI configuration', () => {
+  const release = packageLauncherScenario();
+  const target = temporaryDirectory('installed-init-');
+  try {
+    cpSync(resolve('dist'), join(release.path, 'dist'), { recursive: true, filter: path => !path.startsWith(resolve('dist/code-quality')) });
+    symlinkSync(resolve('node_modules'), join(release.path, 'node_modules'), 'dir');
+    copyFileSync('i247.bootstrap.yaml', join(release.path, 'i247.bootstrap.yaml'));
+    const binary = installCli(release.path, join(release.path, 'user-bin'));
+    const gh = join(release.path, 'bin/gh');
+    writeFileSync(gh, `#!/bin/sh
+case "$1:$2" in
+  repo:view) printf '%s\\n' '{"nameWithOwner":"outside/fresh-project","defaultBranchRef":{"name":"main"},"primaryLanguage":null}';;
+  api:user) printf '%s\\n' 'publisher';;
+  api:repos/outside/fresh-project/actions/workflows) printf '%s\\n' '{"workflows":[]}';;
+  *) exit 91;;
+esac
+`, { mode: 0o755 });
+    const run = (...args: string[]) => spawnSync(binary, args, { cwd: target.path, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, PATH: `${dirname(gh)}:${dirname(process.execPath)}` } });
+    const initialized = run('init', '--defaults', '--format', 'json');
+    expect(initialized.status, initialized.stderr).toBe(0);
+    expect(JSON.parse(initialized.stdout).project).toBe('fresh-project');
+    const checked = run('config', 'check', '--format', 'json');
+    expect(checked.status, checked.stderr).toBe(0);
+    expect(JSON.parse(checked.stdout)).toMatchObject({ valid: true });
+    const config = readTrackedConfig(join(target.path, 'i247.yaml'));
+    expect(config.githubReadiness?.taskDefaults?.outcomes.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW']);
+    expect(config.workflow?.stages.delivery.requires).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW']);
+  } finally { target.remove(); release.remove(); }
+}, 30000);

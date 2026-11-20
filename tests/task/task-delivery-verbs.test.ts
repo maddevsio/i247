@@ -91,7 +91,7 @@ it('records delivery before deferring a pending dependent and recovers on explic
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => String(args?.[1]).endsWith('/pulls/19')
     ? JSON.stringify({ head: { sha: data.candidateSha }, state: 'open', merged: false }) : transport(command, args, options));
   const result = run('deliver', { pr: 17 }, data.actors.coordinator);
-  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'i247 task-ready --project example --role coordinator --session director --issue 11' }] });
+  expect(result).toMatchObject({ merged: true, closed: true, promoted: [], deferred: [{ issue: 11, reason: 'pending pending-decide', command: 'i247 task-ready --role coordinator --session director --issue 11' }] });
   expect(result.next).toContain('promotion deferred: #11 (pending pending-decide)');
   expect(verbState.f.state().delivery).toMatchObject({ pr: 17, sha: data.candidateSha });
   const version = verbState.f.state().version;
@@ -108,7 +108,7 @@ it('recovers missing delivery records after merge and uncertain record writes', 
   deliveryCandidate(); verbState.f.pull.merged = true; verbState.f.issues.get(8)!.state = 'closed';
   const status = () => {
     const output: string[] = [];
-    ownerCli.runCli(['task-status', '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json'], value => output.push(value));
+    ownerCli.runCli(['task-status', '--config', fixtureFile.path, '--issue', '8', '--format', 'json'], value => output.push(value));
     return JSON.parse(output[0]);
   };
   const original = readFileSync(fixtureFile.path, 'utf8');
@@ -116,7 +116,7 @@ it('recovers missing delivery records after merge and uncertain record writes', 
   try {
     expect(status().phase).toBe('Delivered (record pending)');
     expect(status().next).toContain('--issue 8 --pr 17');
-    expect(status().next).toContain('i247 deliver --project example --role coordinator');
+    expect(status().next).toContain(`i247 deliver --config '${fixtureFile.path}' --role coordinator`);
   } finally {
     writeFileSync(fixtureFile.path, original);
   }
@@ -160,7 +160,7 @@ it('keeps delivery successful when dependent discovery is unavailable', () => {
   const result = run('deliver', { pr: 17 }, data.actors.coordinator);
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
   expect(result.next).toContain('dependent promotion discovery deferred: Discovery unavailable');
-  expect(result.next).toContain('i247 deliver --project example --role coordinator --session director --issue 8 --pr 17');
+  expect(result.next).toContain('i247 deliver --role coordinator --session director --issue 8 --pr 17');
   vi.mocked(child.execFileSync).mockImplementation(transport);
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ discoveryError: null });
 });
@@ -190,7 +190,7 @@ it.each([true, false])('handles post-delivery label failure with transient=%s', 
   }
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
-  expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 pr-status-update --project example --role coordinator --session director'));
+  expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 pr-status-update --role coordinator --session director'));
   expect(warning.mock.calls.filter(call => String(call[0]).startsWith('warning:'))).toHaveLength(1);
 });
 
@@ -229,7 +229,7 @@ it('repairs a transient closed-issue label failure through the warned deliver co
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true, refreshError: { target: 'issue' } });
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
   expect(verbState.f.issues.get(8)!.labels).toContainEqual({ name: 'in-progress' });
-  expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 deliver --project example --role coordinator --session director --issue 8 --pr 17'));
+  expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 deliver --role coordinator --session director --issue 8 --pr 17'));
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ refreshError: null });
   expect(verbState.f.issues.get(8)!.labels).not.toContainEqual({ name: 'in-progress' });
   expect(mergeCalls()).toHaveLength(1);

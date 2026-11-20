@@ -24,7 +24,7 @@ function consumer() {
   const operator = ['--role', 'coordinator', '--session', 'observed-operator'];
   const mutate = (...args: string[]) => run('state', ...args, ...operator);
   expect(run('state', 'status').operational.status).toBe('unknown');
-  expect(() => run('state', 'status', '--project', 'other')).toThrow('identity mismatch');
+  expect(() => run('state', 'status', '--project', 'other')).toThrow("Unknown option '--project'");
   expect(() => mutate('initialize')).toThrow('acknowledge-unknown:consumer');
   mutate('initialize', '--value', 'acknowledge-unknown:consumer');
   const store = coreStore(loadConfig(s.file));

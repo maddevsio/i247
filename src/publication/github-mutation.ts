@@ -15,6 +15,7 @@ import { digest, refreshRequirements, requirements } from './github-requirements
 import type { Decision, IssueResponse, Update } from '../task/github-update-input.js';
 import { issueResponse, retryInput } from '../task/github-update-input.js';
 import { github, observePull, readinessForIssue, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import { invocationConfigFlag } from '../config/config-source.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { retirePublications, supersedePublications } from './publication-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -65,7 +66,7 @@ function observeMutation(config: FactoryConfig, actor: Actor, input: Update | De
   const current = readBodyState(before.body, before.html_url, settings.taskSections);
   supersedePublications(settings, current, observations?.candidate ? number => number === observations.candidate!.pull.number ? observations.candidate!.pull : observePull(settings, number) : undefined, before.body);
   refusePendingPublication(current, input.requestId, actor);
-  return { settings, endpoint, before, current };
+  return { settings, endpoint, before, current, config };
 }
 
 type MutationContext = ReturnType<typeof observeMutation>;
@@ -73,7 +74,7 @@ function resumeMutation(input: Update | Decision, state: BodyState, previous: Bo
   const { settings, endpoint, before } = context;
   if (previous.publication?.status === 'superseded') {
     retirePublications(settings, input.issue);
-    throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile --project ${input.projectId} --role <owner-role> --session <assigned-thread> --issue ${input.issue}`);
+    throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${input.issue}`);
   }
   if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
   if (input.action === 'assign-decision') requireDecisionAssignment(settings, state, input.purpose);

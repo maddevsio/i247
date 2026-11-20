@@ -6,7 +6,7 @@ import * as configApi from '../../src/config/config.js';
 
 it('validates configured argv and relative source paths before command execution', () => {
   const configured = configApi.parseConfig({ ...config, capacitySource: { command: ['make', '-s', 'agent-capacity'], cwd: 'fleet', cacheFile: 'cache.json' } }, directory);
-  expect(JSON.parse(bootstrapApi.startupContext(configured, 'coordinator', 'example')).capacity).toEqual({ source: 'command', quota: 'unknown', command: "i247 capacity --project 'example' --role coordinator --session <actual-T3-thread-id>", routing: 'i247 capacity shows current advisory provider observations' });
+  expect(JSON.parse(bootstrapApi.startupContext(configured, 'coordinator', 'example')).capacity).toEqual({ source: 'command', quota: 'unknown', command: `i247 capacity --role coordinator --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations' });
   expect(execute.mock.calls.every(([command]) => command === 'git')).toBe(true);
   expect(configured.capacitySource).toMatchObject({ cwd: join(directory, 'fleet'), cacheFile: join(directory, 'cache.json') });
   for (const bad of [{ command: [] }, { cwd: ' ' }, { cacheFile: '' }, { unknown: true }]) {

@@ -56,8 +56,8 @@ export function showBoard(context: CliContext) {
 
 export function showBriefing(invocation: CliContext) {
   const { values, positionals, write } = invocation;
-  if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE --project PROJECT');
-  if (positionals.length !== 1 || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config, --role and --project; task context is optional separate input');
+  if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE');
+  if (positionals.length !== 1 || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config and --role; task context is optional separate input');
   validateBriefingPlan(values);
   const mode = briefingMode(values);
   const config = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);

@@ -5,8 +5,6 @@
   "args": [
     "--config",
     "file-1.json",
-    "--project",
-    "example",
     "--format",
     "json"
   ],

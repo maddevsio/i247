@@ -1,7 +1,8 @@
 {
   "name": "deliver-queue",
-  "inputs": "--project id --role id --session thread [--max n]",
+  "inputs": "--role id --session thread [--max n]",
   "description": "Prepare clean base merges and deliver approved candidates in priority order; report blocked items",
+  "installation": true,
   "permission": "delivery.execute",
   "order": 29,
   "releasedWriter": true,

@@ -1,3 +1,4 @@
+import { invocationConfigFlag } from '../config/config-source.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { requireThrottle } from '../throttle/throttle-runtime.js';
@@ -23,14 +24,15 @@ export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput
   const { actor, settings } = context;
   requireTaskDelivery(context, input);
   const delivery = deliverCandidate(settings, input.pr, observations);
+  const selector = invocationConfigFlag(context.config);
   if (delivery.refreshError) {
     const recovery = delivery.refreshError.target === 'issue'
-      ? `i247 deliver --project ${input.projectId} --role ${actor.role} --session ${actor.sessionId} --issue ${input.issue} --pr ${input.pr}`
-      : `for each affected open PR run i247 pr-status-update --project ${input.projectId} --role ${actor.role} --session ${actor.sessionId} --pr <affected-pr> --issue <linked-issue>`;
+      ? `i247 deliver${selector} --role ${actor.role} --session ${actor.sessionId} --issue ${input.issue} --pr ${input.pr}`
+      : `for each affected open PR run i247 pr-status-update${selector} --role ${actor.role} --session ${actor.sessionId} --pr <affected-pr> --issue <linked-issue>`;
     process.stderr.write(`warning: delivery recorded; ${delivery.refreshError.target} label refresh deferred: ${delivery.refreshError.message}; retry: ${recovery}\n`);
   }
-  const deferred = delivery.deferred.map(item => ({ ...item, command: `i247 task-ready --project ${input.projectId} --role ${actor.role} --session ${actor.sessionId} --issue ${item.issue}` }));
-  return { ...delivery, deferred, next: delivery.next + deferred.map(item => `; promotion deferred: #${item.issue} (${item.reason}); retry: ${item.command}`).join('') + (delivery.discoveryError ? `; dependent promotion discovery deferred: ${delivery.discoveryError}; retry: i247 deliver --project ${input.projectId} --role ${actor.role} --session ${actor.sessionId} --issue ${input.issue} --pr ${input.pr}` : ''), alias: roleAlias(context.config, actor.role) };
+  const deferred = delivery.deferred.map(item => ({ ...item, command: `i247 task-ready${selector} --role ${actor.role} --session ${actor.sessionId} --issue ${item.issue}` }));
+  return { ...delivery, deferred, next: delivery.next + deferred.map(item => `; promotion deferred: #${item.issue} (${item.reason}); retry: ${item.command}`).join('') + (delivery.discoveryError ? `; dependent promotion discovery deferred: ${delivery.discoveryError}; retry: i247 deliver${selector} --role ${actor.role} --session ${actor.sessionId} --issue ${input.issue} --pr ${input.pr}` : ''), alias: roleAlias(context.config, actor.role) };
 
 
 }

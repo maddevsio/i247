@@ -15,7 +15,7 @@ it('keeps desired editing local and requires repository authority for GitHub ope
     config.operational = { driver: 'github-variables' };
     writeFileSync(temp.path + '/config.json', JSON.stringify(config));
     vi.mocked(child.execFileSync).mockReturnValue('');
-    const args = ['config', '--config', temp.path + '/config.json', '--project', 'example'];
+    const args = ['config', '--config', temp.path + '/config.json'];
     assertBudget('operational config show', () => runCli([...args, 'show'], () => {}));
     delete config.operational; writeFileSync(temp.path + '/config.json', JSON.stringify(config));
     assertBudget('operational config set', () => runCli([...args, 'set', '--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '2'], () => {}));

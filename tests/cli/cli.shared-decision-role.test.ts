@@ -28,7 +28,7 @@ it('validates a shared auditor, assigns both scopes and publishes independent pu
   const directory = temporaryDirectory('shared-auditor-');
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(config, JSON.stringify(verbState.f.config));
-  const argv = ['decide', '--config', config, '--project', 'example', '--role', 'auditor', '--session', 'auditor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--text', checked, '--purpose', 'acceptance'];
+  const argv = ['decide', '--config', config, '--role', 'auditor', '--session', 'auditor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--text', checked, '--purpose', 'acceptance'];
   runCli(argv, () => {});
   runCli(argv, () => {});
   expect(verbState.f.state().decisions).toEqual([

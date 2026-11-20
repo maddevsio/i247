@@ -16,7 +16,7 @@ export function showHandover(context: CliContext) {
   const driver = localHandovers(config);
   if (positionals[1] === 'record') {
     if (!values.text?.trim()) throw new VerbRefusal('handover record requires --text and initialized local state');
-    requireReleasedWriter(project.githubReadiness?.testFixture === true, values.config, values.project);
+    requireReleasedWriter(project.githubReadiness?.testFixture === true, values.config);
     const result = recordHandover(driver, values.role, values.session, values.text);
     output(result, () => `handover recorded · ${values.project} · ${result.record.role} · ${result.record.recordedAt}\nnext: ${result.next}\n`);
     return;

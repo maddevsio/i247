@@ -25,7 +25,7 @@ it.each([
 it('offers init with an optional explicit project and validates config without modifying files', () => {
   ready();
   expect(inspectStartup().next).toBe('i247 init');
-  expect(inspectStartup('/missing/config', 'target').next).toBe("i247 init --project 'target'");
+  expect(inspectStartup('/missing/config').next).toBe("i247 init");
   withStartupFixture(fixture => {
     files.writeFileSync(fixture.path, 'invalid: yaml');
     expect(inspectStartup(fixture.path).step).toBe('config-check');
@@ -35,13 +35,12 @@ it('offers init with an optional explicit project and validates config without m
 it('asserts one explicit project identity and requires a readiness contract', () => {
   ready();
   withStartupFixture(fixture => {
-    expect(inspectStartup(fixture.path, 'missing').step).toBe('project');
     const config = fixture.config;
     files.writeFileSync(fixture.path, YAML.stringify(config));
     expect(inspectStartup(fixture.path).step).toBe('standalone-launch');
     delete config.githubReadiness;
     files.writeFileSync(fixture.path, YAML.stringify(config));
-    expect(inspectStartup(fixture.path, 'target').step).toBe('readiness');
+    expect(inspectStartup(fixture.path).step).toBe('readiness');
   });
 });
 

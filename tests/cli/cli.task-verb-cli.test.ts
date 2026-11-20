@@ -25,7 +25,7 @@ it('dispatches meaning-only CLI verbs with one next line and machine JSON', () =
 
 
 it('prints the derived assignment title through the trusted coordinator CLI and reuses it on retry', () => {
-  const coordinator = [...args]; coordinator[5] = data.actors.coordinator.role; coordinator[7] = data.actors.coordinator.sessionId;
+  const coordinator = [...args]; coordinator[coordinator.indexOf('--role') + 1] = data.actors.coordinator.role; coordinator[coordinator.indexOf('--session') + 1] = data.actors.coordinator.sessionId;
   const command = [...coordinator, '--target-role', 'reviewer', '--target-session', 'independent-cli-thread', 'task-assign'];
   const output: string[] = [];
   const write = (value: string) => output.push(value);
@@ -45,7 +45,7 @@ it('prints the derived assignment title through the trusted coordinator CLI and 
 it('reads notes and maps meaning arguments, rejecting malformed selectors and extra identity fields', () => {
   const directory = temporaryDirectory('verb-notes-');
   const notes = path.join(directory.path, 'notes.txt'); fs.writeFileSync(notes, 'Independent findings');
-  const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = 'reviewer';
+  const reviewer = [...args]; reviewer[reviewer.indexOf('--role') + 1] = 'reviewer'; reviewer[reviewer.indexOf('--session') + 1] = 'reviewer';
   expect(() => ownerCli.runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--notes', notes, 'review'], () => {})).toThrow('owned');
   ownerCli.runCli([...args, '--checkout', '/worker/result', '--pr', '17', '--summary', 'Result', 'task-impl'], value => expect(value).toMatch(/^next:/));
   expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/i247', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/result', undefined);
@@ -71,7 +71,7 @@ it('enforces coordinator identity and exposes task-ready CLI JSON and text', () 
   expect(ownerTaskVerbs.runTaskVerb(data.configuration(), data.actors.coordinator, input)).toMatchObject({ command: 'task-ready', result: { issue: 8 } });
   for (const format of ['json', 'text']) {
     const write = vi.fn();
-    ownerCli.runCli(['task-ready', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
+    ownerCli.runCli(['task-ready', '--config', fixtureFile.path, '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
     expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"changed":false' : 'Ready: #8');
   }
 });
@@ -90,7 +90,7 @@ it.each([false, true])('streams decision progress immediately with quiet=%s and 
 
 
 it('passes inline decision notes to the owning review validator', () => {
-  const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = 'reviewer';
+  const reviewer = [...args]; reviewer[reviewer.indexOf('--role') + 1] = 'reviewer'; reviewer[reviewer.indexOf('--session') + 1] = 'reviewer';
   expect(() => ownerCli.runCli([...reviewer, '--pr', '17', '--verdict', 'approve', '--text', 'Independent inline notes', 'review'], () => {})).toThrow('owned');
 });
 
@@ -98,7 +98,7 @@ it.each(['body', 'startup'] as const)('preserves Markdown result text and quiet 
   const directory = temporaryDirectory('quiet-markdown-result-');
   const inputFile = path.join(directory.path, 'request.md');
   const body = '## Evidence\n"quotes", `code` and exact trailing spaces  \n';
-  fs.writeFileSync(inputFile, `---\nproject: example\nissue: "8"\npr: "17"\n${mode === 'body' ? 'quiet: true\n' : ''}---\n${body}`);
+  fs.writeFileSync(inputFile, `---\nissue: "8"\npr: "17"\n${mode === 'body' ? 'quiet: true\n' : ''}---\n${body}`);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.spyOn(ownerTaskVerbs, 'runTaskVerb').mockImplementation((_config, actor, input, progress) => {
     expect(actor).toEqual(data.actors.implementer);
@@ -125,15 +125,15 @@ it('passes implementation notes and AC JSON through the shared verb input', () =
   expect(() => ownerCli.runCli([...args, 'task-impl', '--pr', '17', '--summary', 'Done', '--ac-evidence', 'invalid'], () => {})).toThrow('JSON array');
 });
 
-it('refuses an unknown delivery project before dispatching CI', () => {
-  expect(() => ownerCli.runCli([...args, '--project', 'unknown', '--pr', '17', 'deliver'], () => {})).toThrow();
+it('refuses the retired selector before dispatching delivery CI', () => {
+  expect(() => ownerCli.runCli([...args, '--project', 'other', '--pr', '17', 'deliver'], () => {})).toThrow("Unknown option '--project'");
 });
 
 it('shows the configured sender tag in decision JSON and text output', () => {
   run('task-impl', { pr: 17, summary: 'Done' });
   assign();
   fs.writeFileSync(fixtureFile.path, JSON.stringify(verbState.f.config));
-  const reviewer = [...args]; reviewer[5] = 'reviewer'; reviewer[7] = data.actors.reviewer.sessionId;
+  const reviewer = [...args]; reviewer[reviewer.indexOf('--role') + 1] = 'reviewer'; reviewer[reviewer.indexOf('--session') + 1] = data.actors.reviewer.sessionId;
   const command = [...reviewer, 'review', '--pr', '17', '--verdict', 'approve', '--text', 'Checked assigned scope'];
   let output = '';
   ownerCli.runCli(command, value => { output = value; });

@@ -17,7 +17,7 @@ export const supervisorGuidance = {
     report: 'WHAT IS HAPPENING — the observed state with evidence. WHAT TO DO — one immediate correction, then a systemic action only when warranted by recurrence or observed impact. Never invent tasks or report intentions as outcomes.',
     effect: 'A sent instruction is not consumed until its owner acts on it, and not effective until the intended external outcome is observed. Check the next evidence and record any gap that stays merely sent.',
   },
-  preflight: `After changes to briefing, AGENTS.md, role context or workflow config, and during cold-start benches, have the coordinator launch one fresh agent per configured role with i247 briefing --role X --project P --issue N --dry-run. Do not let it act. Run i247 briefing --role X --project P --issue N --check-plan checklist.md and file checklists, reports and findings on the task issue. See ${productDocumentationUrl('docs/preflight.md')}.`,
+  preflight: `After changes to briefing, AGENTS.md, role context or workflow config, and during cold-start benches, have the coordinator launch one fresh agent per configured role with i247 briefing --role X --config <factory-config> --issue N --dry-run. Do not let it act. Run i247 briefing --role X --config <factory-config> --issue N --check-plan checklist.md and file checklists, reports and findings on the task issue. See ${productDocumentationUrl('docs/preflight.md')}.`,
   loadCheck: {
     cadence: 'Configured i247 sensor schedules deliver periodic load digests; configured T3 schedules own model wake-ups. Use observed schedule status and act on digests rather than polling load on ticks.',
     coordinator: 'Check coordinator turn rate since the previous load check.',
@@ -27,7 +27,7 @@ export const supervisorGuidance = {
   },
   findings: {
     command: 'Use i247 finding --help, then i247 finding --role supervisor --session <actual-T3-thread-id> --operation list. The board and finding CLI read the same local registry; writes require finding.write.',
-    input: 'Supply the same project/config selectors as this briefing. Create a finding with --operation create --class <configured-class> --title <title> --text <evidence>; every write requires evidence.',
+    input: 'Use the same configuration as this briefing. Create a finding with --operation create --class <configured-class> --title <title> --text <evidence>; every write requires evidence.',
     observations: 'Use --operation observe --text <evidence> for an observation, optionally --finding-ids <IDs> to link findings. Classification and time stay unknown unless explicitly supplied; an observation is not automatically an actionable finding.',
     rows: 'Inspect with --operation show --id <ID>. Edit explicit fields with --operation update --id <ID> --text <evidence>; --fixed-by <references> links fixes. Select stable local IDs from current evidence.',
     transitions: 'Use --operation status --id <ID> --status <state> --text <evidence>; follow open → fixing → verifying → closed. Fix-task closure alone never proves runtime verification.',

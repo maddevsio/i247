@@ -7,7 +7,7 @@ import * as contracts from '../../src/pr/pr-observation.js';
 it('creates and edits a task with labels, lists it by rank and waits for dependency closure', () => {
   const f = labelsFixture();
   f.add(1);
-  const values = { config: f.path, project: 'example', role: 'coordinator', session: 'labels-thread', title: 'Labels task', state: 'auto', priority: 'low', text: f.source, depends: '#1', format: 'json' };
+  const values = { config: f.path, role: 'coordinator', session: 'labels-thread', title: 'Labels task', state: 'auto', priority: 'low', text: f.source, depends: '#1', format: 'json' };
   const created = f.command('task-new', values);
   expect(created.label).toBe('waiting');
   expect(f.issues.get(90)!.labels.map(label => label.name)).toEqual(['priority:low', 'type:Task', 'waiting']);
@@ -21,7 +21,7 @@ it('creates and edits a task with labels, lists it by rank and waits for depende
   f.issues.get(1)!.state = 'closed';
   expect(dependencies.readyDependents(settings)).toMatchObject({ promoted: [90], deferred: [], discoveryError: null });
   expect(f.issues.get(90)!.labels.some(label => label.name === 'waiting')).toBe(false);
-  const edit = { config: f.path, project: 'example', role: 'coordinator', session: 'labels-thread', issue: '90', state: 'auto', priority: 'high', type: 'Feature', depends: '—' };
+  const edit = { config: f.path, role: 'coordinator', session: 'labels-thread', issue: '90', state: 'auto', priority: 'high', type: 'Feature', depends: '—' };
   f.command('task-edit', edit);
   expect(f.issues.get(90)!.labels.map(label => label.name)).toEqual(['priority:high', 'type:Feature', 'ready']);
   const status = f.command('task-status', { issue: '90' });
@@ -35,12 +35,12 @@ it('creates and edits a task with labels, lists it by rank and waits for depende
 it('creates a backlog task, preserves unrelated labels and existing metadata on edits', () => {
   const f = labelsFixture();
   f.configure(['Chore'], [{ name: 'later', rank: 1 }, { name: 'soon', rank: 100 }]);
-  const values = { config: f.path, project: 'example', role: 'coordinator', session: 'labels-thread', title: 'Chore', state: 'backlog', type: 'Chore', text: f.source };
+  const values = { config: f.path, role: 'coordinator', session: 'labels-thread', title: 'Chore', state: 'backlog', type: 'Chore', text: f.source };
   f.command('task-new', values);
   const issue = f.issues.get(90)!;
   expect(issue.labels.map(label => label.name)).toEqual(['type:Chore', 'backlog']);
   issue.labels.push({ name: 'unrelated' });
-  const edit = { config: f.path, project: 'example', role: 'coordinator', session: 'labels-thread', issue: '90', state: 'auto', priority: 'soon' };
+  const edit = { config: f.path, role: 'coordinator', session: 'labels-thread', issue: '90', state: 'auto', priority: 'soon' };
   expect(() => dependencies.readyTask(contracts.readinessForIssue(f.project.githubReadiness!, 90), 90)).toThrow('Only supervisor');
   f.config.roles.coordinator.permissions.push('task.backlog');
   writeFileSync(f.path, JSON.stringify(f.config));

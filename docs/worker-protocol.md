@@ -15,9 +15,9 @@ Write issues, PRs, review comments, commits and docs in the project's configured
 `language` (see [schema defaults](configuration.md#generated-schema-defaults)), as shown by `briefing`. Reply and agent-channel languages come from role configuration in the briefing; see
 [Communication](principles.md#communication).
 
-1. Run `i247 briefing --role implementer --project example`, then
-   `i247 task-status --project example --issue N --format json`. Read the issue and current
-   assignment. Use the same PROJECT/CONFIG and actual assigned SESSION throughout.
+1. Run `i247 briefing --role implementer`, then
+   `i247 task-status --issue N --format json`. Read the issue and current
+   assignment. Use the same selected config and actual assigned SESSION throughout.
    Missing ownership or required facts go to the coordinator; never guess them.
 2. The launch brief must pass an explicit worker worktree cwd (including OpenCode);
    state that cwd from the first command and never edit the primary checkout.
@@ -158,7 +158,7 @@ and `--ref`, follow its explicit `ci-dispatch` suggestion if needed, then retry
 ## Example implementation route
 
 For example, after bootstrap, read issue 65 and its assignment with
-`i247 task-status --project example --issue 65 --format json`. Create a feature branch,
+`i247 task-status --issue 65 --format json`. Create a feature branch,
 make the change, run the configured local gate, push and open a PR to main with `Closes #65`.
 Use the [write command reference](task-verbs.md) to publish your result under the current assignment, then observe CI for the full
 pushed SHA. Run the suggested CI command once if no run exists. Yield

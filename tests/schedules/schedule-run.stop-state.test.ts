@@ -145,7 +145,7 @@ it('honors persisted STOP at new work and natural pass boundaries, then records 
     const store = coreStore(config); store.initialize();
     store.update((state, save) => { state!.stop = { active: true, source: 'Explicit OWNER stop' }; save(state!); });
     const file = temp.path + '/config.yaml'; writeFileSync(file, stringify(config));
-    expect(() => runCli(['task-start', '--config', file, '--project', 'example', '--role', 'implementer', '--session', 'actual', '--issue', '8'], () => {})).toThrow('OWNER STOP');
+    expect(() => runCli(['task-start', '--config', file, '--role', 'implementer', '--session', 'actual', '--issue', '8'], () => {})).toThrow('OWNER STOP');
     const send = vi.fn();
     expect(await runSchedules(config, 'example', false, { driver: { send } })).toMatchObject({ stopped: { active: true }, messages: [] });
     expect(send).not.toHaveBeenCalled();

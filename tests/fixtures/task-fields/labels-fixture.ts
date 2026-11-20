@@ -76,7 +76,7 @@ export function labelsFixture() {
   });
   const command = (verb: string, values: Record<string, string> = {}) => {
     const output: string[] = [];
-    const flags = { config: path, project: 'example', format: 'json', ...values };
+    const flags = { config: path, format: 'json', ...values };
     cli.runCli([verb, ...Object.entries(flags).flatMap(([key, value]) => [`--${key}`, value])], text => output.push(text));
     return JSON.parse(output.join(''));
   };

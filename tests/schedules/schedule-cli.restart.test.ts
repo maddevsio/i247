@@ -43,7 +43,7 @@ it('excludes a second foreground writer, then restarts the same CLI after Ctrl+C
   });
   writeFileSync(s.file, JSON.stringify(s.config));
   for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-actual`, 'Fixture host readback');
-  const args = ['schedule', 'loop', '--config', s.file, '--project', s.config.id, '--format', 'json', '--quiet'];
+  const args = ['schedule', 'loop', '--config', s.file, '--format', 'json', '--quiet'];
   const lock = s.config.root + '/.state/schedule.lock';
   const first = foreground(args);
   expect(await first.report()).toMatchObject({ messages: [{ status: 'sent' }] });
@@ -88,7 +88,7 @@ it('releases a standalone pass receipt so the next CLI can send one unchanged ow
   writeFileSync(s.file, JSON.stringify(s.config));
   registerBinding(s.config, 'owner', 'owner-actual', 'Fixture host readback');
   const run = (...flags: string[]) => JSON.parse(execFileSync(process.execPath,
-    ['--import', 'tsx', 'src/main.ts', 'schedule', 'run', '--config', s.file, '--project', s.config.id, '--format', 'json', '--quiet', ...flags],
+    ['--import', 'tsx', 'src/main.ts', 'schedule', 'run', '--config', s.file, '--format', 'json', '--quiet', ...flags],
     { encoding: 'utf8', timeout: 10000 }));
   expect(run()).toMatchObject({ messages: [{ role: 'owner', status: 'sent' }] });
   const [receipt] = Object.values(s.store.read()!.schedules!);

@@ -14,9 +14,8 @@ commented standard topology. Confirm the preview to write `i247.yaml`, or use
 never overwritten. Commit this config at the target repository root.
 
 Review artifact language (default `en`), provider profiles and detected CI jobs.
-Run `i247 config check` for offline validation; add `--project ID` for the native
-Priority catalog check. Use a separate `--config PATH` for each project;
-`--project ID` temporarily asserts that configuration's identity.
+Run `i247 config check` for offline validation; add `--native` for the native
+Priority catalog check. Use `--config PATH` to select an installation explicitly.
 For optional thread context observation, identify the local T3 telemetry database and
 verify it is readable and compatible before setting
 `sensors.thread-observation.threadObservation.contextSourcePath` for that installation.

@@ -13,7 +13,7 @@ import { runTaskVerb } from '../../src/task/task-verbs.js';
 
 const role = 'implementer', child = 'builder', parentRole = 'coordinator', parent = 'controlled-parent', task = '8';
 const key = sessionBindingKey(role, child, task);
-const project = ['--config', fixtureFile.path, '--project', 'example'];
+const project = ['--config', fixtureFile.path];
 const owner = ['--role', parentRole, '--session', parent];
 const assign = ['task-assign', ...project, ...owner, '--issue', task, '--target-role', role, '--target-session', child];
 const status = ['task-status', ...project, '--issue', task];

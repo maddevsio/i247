@@ -57,7 +57,7 @@ it('bounds queued waits to 30 minutes with capped backoff and timeout evidence',
   const delays = vi.spyOn(globalThis, 'setTimeout');
   const write = vi.fn();
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const waiting = runCli(['--config', fixtureFile.path, '--project', 'example', '--format', 'json', 'ci-status', '--sha', candidateSha, '--wait'], write);
+  const waiting = runCli(['--config', fixtureFile.path, '--format', 'json', 'ci-status', '--sha', candidateSha, '--wait'], write);
   await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
   await waiting;
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'unavailable', reason: 'wait_timeout', brief: { diagnostic: expect.stringContaining('wait_timeout') } });
@@ -74,7 +74,7 @@ it.each(['success', 'failure', 'cancelled', 'unavailable', 'stale'])('prints nor
   if (status === 'unavailable') vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof childProcess.spawnSync>);
   if (status === 'stale') vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ ...run, id: 99 }) } as ReturnType<typeof childProcess.spawnSync>);
   const write = vi.fn();
-  await runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha, '--run', '42', '--wait'], write);
+  await runCli(['--config', fixtureFile.path, 'ci-status', '--sha', candidateSha, '--run', '42', '--wait'], write);
   expect(write.mock.calls[0][0]).toContain(`CI ${status}`);
   expect(process.exitCode).toBe(status === 'success' ? undefined : 2);
 });
@@ -100,7 +100,7 @@ it.each([false, true])('reports queued progress and failure with quiet=%s when W
   vi.setSystemTime(new Date(run.created_at));
   github('queued', null);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const waiting = runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha, '--wait', ...(quiet ? ['--quiet'] : [])], vi.fn());
+  const waiting = runCli(['--config', fixtureFile.path, 'ci-status', '--sha', candidateSha, '--wait', ...(quiet ? ['--quiet'] : [])], vi.fn());
   vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 1, stderr: 'gh: API rate limit exceeded (HTTP 403)' } as ReturnType<typeof childProcess.spawnSync>);
   if (quiet) expect(stderr).not.toHaveBeenCalled();
   else expect(stderr).toHaveBeenCalledWith(expect.stringContaining('CI queued'));
@@ -167,7 +167,7 @@ it('exits an undispatched CLI wait with one dispatch hint and no polling', async
   vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const write = vi.fn();
-  await runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha, '--wait'], write);
+  await runCli(['--config', fixtureFile.path, 'ci-status', '--sha', candidateSha, '--wait'], write);
   expect(write.mock.calls[0][0]).toContain('CI no-run');
   expect(stderr.mock.calls.filter(([message]) => String(message).includes('no candidate run for this head; dispatch with ci-dispatch'))).toHaveLength(1);
   expect(vi.getTimerCount()).toBe(0);
@@ -196,12 +196,12 @@ it('shows attempt 2 after a failed first attempt in ordinary status output', asy
   const evidence = nativeCiEvidence();
   const snapshot = vi.spyOn(ci, 'ciSnapshot').mockReturnValue({ ...evidence, status: 'failure', run: { ...evidence.run, conclusion: 'failure' } });
   const write = vi.fn();
-  const args = ['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha];
+  const args = ['--config', fixtureFile.path, 'ci-status', '--sha', candidateSha];
   await runCli(args, write);
   expect(write.mock.calls[0][0]).toContain('attempt 1');
   snapshot.mockReturnValue({ ...evidence, status: 'pending', run: { ...evidence.run, run_attempt: 2, status: 'in_progress' } });
   write.mockClear();
-  await runCli(['--config', fixtureFile.path, '--project', 'example', 'ci-status', '--sha', candidateSha], write);
+  await runCli(['--config', fixtureFile.path, 'ci-status', '--sha', candidateSha], write);
   expect(write.mock.calls[0][0]).toContain('attempt 2');
 });
 

@@ -13,7 +13,7 @@ export function admitCliWriter(context: CliContext) {
   if ((command === 'github-call' || commandRegistrations.some(entry => entry.name === command && entry.releasedWriter)) && values.config && values.project) {
     const config = loadConfig(values.config);
     const settings = config?.githubReadiness;
-    if (settings) requireReleasedWriter(settings.testFixture, values.config, values.project);
+    if (settings) requireReleasedWriter(settings.testFixture, values.config);
     invalidateStoppedBoundary(config, command);
     admitPlacement(config, context);
     return settings ? config : undefined;

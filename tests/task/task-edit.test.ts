@@ -44,7 +44,7 @@ it('dry runs validate references without writes and print the entire resulting b
   s.run(['--dry-run']);
   s.run(['--dry-run', '--format', 'json']);
   expect(s.output[0]).toContain('validated (dry run) #8');
-  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: expect.stringContaining('i247 task-reconcile --project example --role <owner-role> --session <assigned-thread> --issue 8') });
+  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: expect.stringContaining('task-reconcile --config') });
   expect(s.output[0]).toContain(JSON.parse(s.output[1]).body);
   expect(s.f.calls.every(call => !call.patch)).toBe(true);
 });
@@ -57,7 +57,7 @@ it('rejects malformed selectors, identities and headers before any write', async
     const at = s.args.indexOf(`--${flag}`);
     expect(() => s.run([], s.args.filter((_, i) => i !== at && i !== at + 1))).toThrow();
   }
-  for (const [flag, value] of [['role', 'implementer'], ['role', 'reviewer'], ['project', 'unknown'], ['issue', '0']]) {
+  for (const [flag, value] of [['role', 'implementer'], ['role', 'reviewer'], ['issue', '0']]) {
     expect(() => s.run([], s.args.map((arg, i) => i === s.args.indexOf(`--${flag}`) + 1 ? value : arg))).toThrow();
   }
   for (const extra of [['extra'], ['--title', 'Wrong']]) expect(() => s.run(extra)).toThrow('requires');

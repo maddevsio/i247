@@ -18,12 +18,12 @@ it('shares launch and unknown-owner hints with schedule status, sense and the co
   writeFileSync(s.file, JSON.stringify(s.config));
   const run = async (...args: string[]) => {
     let output = '';
-    await runCli([...args, '--config', s.file, '--project', s.config.id, '--quiet'], text => { output += text; });
+    await runCli([...args, '--config', s.file, '--quiet'], text => { output += text; });
     return output;
   };
   const commands = [['schedule', 'status'], ['sense', '--sensor', 'schedule-health', '--role', 'observer'],
     ...['supervisor', 'coordinator', 'observer'].map(role => ['briefing', '--role', role])];
-  const launch = `i247 schedule loop --project ${s.config.id} --config '${s.file}'`;
+  const launch = `i247 schedule loop --config '${s.file}'`;
   for (const args of commands) expect(await run(...args)).toContain(`Scheduler is not running. Start it with ${launch}`);
   expect(await run('briefing', '--role', 'reviewer')).not.toContain(launch);
   expect(await run('briefing', '--role', 'observer', '--section', 'scheduleLoopHint')).toContain(launch);
@@ -31,7 +31,7 @@ it('shares launch and unknown-owner hints with schedule status, sense and the co
   s.config.sensors['schedule-health'].timeoutMs = 10000;
   writeFileSync(s.file, JSON.stringify(s.config));
   const bounded = execFileSync(process.execPath,
-    ['src/main.ts', ...commands[1], '--config', s.file, '--project', s.config.id, '--quiet'],
+    ['src/main.ts', ...commands[1], '--config', s.file, '--quiet'],
     { encoding: 'utf8', timeout: 15000, env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import tsx` } });
   expect(bounded).toContain(launch);
   delete s.config.sensors['schedule-health'].timeoutMs;

@@ -1,3 +1,4 @@
+import { invocationConfigFlag } from '../config/config-source.js';
 import { configuredDecision, decisionsFor } from '../publication/decisions.js';
 import { pendingPublications, publicationOwner, readBodyState } from '../publication/github-body.js';
 import { readinessForIssue, type ReadinessConfig } from '../pr/pr-observation.js';
@@ -34,7 +35,7 @@ export function queueCandidates(context: QueueContext) {
     if (pending.length) {
       entries.push({ issue: issue.number, pr: pending[0].publication!.pr, status: 'skipped', next: pending.map(receipt => {
         const owner = publicationOwner(state, receipt.id);
-        return `${owner.owner}: i247 ${receipt.tool === 'github.decision' ? 'task-decision' : 'task-update'} --project ${projectId} --role ${owner.role} --session ${owner.sessionId} --input-file retry.json; retry.json=${JSON.stringify({ projectId, issue: issue.number, requestId: receipt.id, action: 'retry' })}`;
+        return `${owner.owner}: i247 ${receipt.tool === 'github.decision' ? 'task-decision' : 'task-update'}${invocationConfigFlag(context.config)} --role ${owner.role} --session ${owner.sessionId} --input-file retry.json; retry.json=${JSON.stringify({ projectId, issue: issue.number, requestId: receipt.id, action: 'retry' })}`;
       }).join('; ') });
       continue;
     }

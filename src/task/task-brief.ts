@@ -28,7 +28,7 @@ export function taskBrief(status: Status, context: { project: string; config: st
     decisions: status.decisions.map(item => ({ scope: item.scope, purpose: item.purpose, verdict: item.decision?.verdict ?? 'unknown',
       reason: item.decision?.reason ?? null, evidence: item.decision?.evidence ?? [] })),
     links: [...new Set([status.url, ...status.sourceRefs, ...(status.progress?.refs ?? [])])],
-    fullCommand: `i247 task-status --issue ${status.issue} --format json --project ${quote(context.project)} --config ${quote(context.config)}`,
+    fullCommand: `i247 task-status --issue ${status.issue} --format json --config ${quote(context.config)}`,
   };
   return brief;
 }

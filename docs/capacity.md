@@ -185,7 +185,7 @@ the configured threshold strategy. Missing balances and counts remain unknown.
 Only a trusted coordinator using released code may run:
 
 ```sh
-i247 capacity-reset --project example --provider codex --role coordinator --session actual-thread-id
+i247 capacity-reset --provider codex --role coordinator --session actual-thread-id
 ```
 
 Claude uses the same verb with `--provider claude`. Both re-read their provider
