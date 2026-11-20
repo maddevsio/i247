@@ -3,12 +3,32 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
+import { z } from 'zod';
+
+const packageScriptsSchema = z.object({ scripts: z.object({ deadcode: z.string(), health: z.string() }) });
+const cloneFileSchema = z.looseObject({ start: z.int() });
+const duplicateReportSchema = z.object({ duplicates: z.array(z.looseObject({
+  kind: z.string().optional(), method: z.string().optional(), firstFile: cloneFileSchema, secondFile: cloneFileSchema,
+})) });
+const deadCodeReportSchema = z.object({
+  findings: z.array(z.looseObject({ category: z.string(), path: z.string().optional() })),
+  statistics: z.object({ deadLines: z.int() }),
+});
+const healthDashboardSchema = z.object({
+  deadCode: z.object({ findings: z.int() }),
+  health: z.object({ dimensions: z.array(z.looseObject({ id: z.string(), value: z.number().optional(), lines: z.int().optional() })) }),
+});
+const cloneConfigurationSchema = z.record(z.string(), z.unknown());
+
+function readReport<T extends z.ZodType>(path: string, schema: T): z.output<T> {
+  return schema.parse(JSON.parse(readFileSync(path, 'utf8')));
+}
 
 it('excludes import-only duplicates while the unchanged dead-code gate rejects unused imports, declarations and exports', () => {
   const directory = mkdtempSync(join(tmpdir(), 'import-policy-boundary-'));
   const binary = resolve('node_modules/.bin/jscpd');
   const scanDuplicates = () => spawnSync(binary, ['--config', '.jscpd.json', '--output', 'dist/code-quality/duplicates', '--exit-code', '1', '--fail-on-empty'], { cwd: directory, encoding: 'utf8' });
-  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const { scripts } = readReport('package.json', packageScriptsSchema);
   const [, ...deadCodeArgs] = scripts.deadcode.split(' ');
   try {
     copyFileSync('.jscpd.json', join(directory, '.jscpd.json'));
@@ -25,21 +45,21 @@ it('excludes import-only duplicates while the unchanged dead-code gate rejects u
     for (const [index, name] of ['left.ts', 'right.ts'].entries()) writeFileSync(join(directory, 'src', name), imports + bodies[index]);
     const duplicates = scanDuplicates();
     expect(duplicates.status, duplicates.stdout + duplicates.stderr).toBe(0);
-    const measured = JSON.parse(readFileSync(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), 'utf8'));
+    const measured = readReport(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), duplicateReportSchema);
     expect(measured.duplicates).toHaveLength(0);
     expect(readFileSync(join(directory, 'src/left.ts'), 'utf8')).toBe(imports + bodies[0]);
     writeFileSync(join(directory, 'src/right.ts'), imports + bodies[0]);
     const repeated = scanDuplicates();
     expect(repeated.status, repeated.stdout + repeated.stderr).toBe(1);
-    const clones = JSON.parse(readFileSync(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), 'utf8')).duplicates;
+    const clones = readReport(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), duplicateReportSchema).duplicates;
     expect(clones.length).toBeGreaterThan(0);
-    expect(clones.every((clone: { firstFile: { start: number }; secondFile: { start: number } }) => clone.firstFile.start >= 8 && clone.secondFile.start >= 8)).toBe(true);
+    expect(clones.every(clone => clone.firstFile.start >= 8 && clone.secondFile.start >= 8)).toBe(true);
     writeFileSync(join(directory, 'src/right.ts'), imports + bodies[1]);
     const deadCode = spawnSync(resolve('node_modules/.bin/jscpd'), deadCodeArgs, { cwd: directory, encoding: 'utf8' });
     expect(deadCode.status, deadCode.stdout + deadCode.stderr).toBe(1);
-    const report = JSON.parse(readFileSync(join(directory, 'dist/code-quality/deadcode/basta-report.json'), 'utf8'));
+    const report = readReport(join(directory, 'dist/code-quality/deadcode/basta-report.json'), deadCodeReportSchema);
     for (const [category, symbol] of [['unused-import', 'spare'], ['unused-symbol', 'unusedDeclaration'], ['unused-export', 'unusedExport']]) {
-      expect(report.findings.some((finding: { category: string }) => finding.category === category && JSON.stringify(finding).includes(symbol))).toBe(true);
+      expect(report.findings.some(finding => finding.category === category && JSON.stringify(finding).includes(symbol))).toBe(true);
     }
   } finally { rmSync(directory, { recursive: true }); }
 });
@@ -47,7 +67,7 @@ it('excludes import-only duplicates while the unchanged dead-code gate rejects u
 it('keeps health dead code aligned with the gate for live code, findings and empty scans', () => {
   const directory = mkdtempSync(join(tmpdir(), 'deadcode-gate-'));
   const binary = resolve('node_modules/.bin/jscpd');
-  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const { scripts } = readReport('package.json', packageScriptsSchema);
   const [, ...args] = scripts.deadcode.split(' ');
   copyFileSync('.jscpd.json', join(directory, '.jscpd.json'));
   const scan = () => spawnSync(binary, args, { cwd: directory, encoding: 'utf8' });
@@ -63,11 +83,11 @@ it('keeps health dead code aligned with the gate for live code, findings and emp
       const result = spawnSync('sh', ['-c', scanner], { cwd: directory, encoding: 'utf8',
         env: { ...process.env, PATH: [dirname(binary), process.env.PATH].join(delimiter), I247_HEALTH_DIRECTORY: '' } });
       expect(result.status, result.stdout + result.stderr).toBe(0);
-      return JSON.parse(readFileSync(join(directory, 'dist/code-quality/health/jscpd-dashboard.json'), 'utf8'));
+      return readReport(join(directory, 'dist/code-quality/health/jscpd-dashboard.json'), healthDashboardSchema);
     };
     const clean = health();
     expect(clean.deadCode.findings).toBe(0);
-    expect(clean.health.dimensions.find((item: { id: string }) => item.id === 'dead-code').value).toBe(0);
+    expect(clean.health.dimensions.find(item => item.id === 'dead-code')?.value).toBe(0);
     writeFileSync(join(directory, "main.ts"), "import { Gauge, run, spare } from './live.js';\nconsole.log(new Gauge().used(), run());\n");
     writeFileSync(join(directory, "live.ts"), "export function run() { return 1; }\nexport function spare() { return 2; }\nfunction unusedPrivate() { return 3; }\nexport class Gauge {\n  used() { return 4; }\n  stale() { return 5; }\n}\nexport function neverImported() { return 9; }\n");
     writeFileSync(join(directory, "orphan.ts"), "export const orphanValue = 7;\n");
@@ -75,13 +95,13 @@ it('keeps health dead code aligned with the gate for live code, findings and emp
     const failure = scan();
     expect(failure.status).toBe(1);
     expect(failure.stdout).toContain('orphan.ts');
-    const report = JSON.parse(readFileSync(join(directory, 'dist/code-quality/deadcode/basta-report.json'), 'utf8'));
+    const report = readReport(join(directory, 'dist/code-quality/deadcode/basta-report.json'), deadCodeReportSchema);
     const measured = health();
     expect(measured.deadCode.findings).toBe(report.findings.length);
-    expect(measured.health.dimensions.find((item: { id: string }) => item.id === 'dead-code').lines).toBe(report.statistics.deadLines);
-    expect(new Set(report.findings.map((finding: { category: string }) => finding.category)))
+    expect(measured.health.dimensions.find(item => item.id === 'dead-code')?.lines).toBe(report.statistics.deadLines);
+    expect(new Set(report.findings.map(finding => finding.category)))
       .toEqual(new Set(['unused-file', 'unused-export', 'unused-symbol', 'unused-import', 'unused-member']));
-    expect(report.findings.some((finding: { path: string }) => finding.path === 'probe.test.ts')).toBe(true);
+    expect(report.findings.some(finding => finding.path === 'probe.test.ts')).toBe(true);
   } finally {
     rmSync(directory, { recursive: true });
   }
@@ -138,7 +158,7 @@ const detectors = [
 
 it.each(detectors)('rejects $name clones independently and with the complete parity gate', ({ name, a, b, options, kind }) => {
   const directory = mkdtempSync(join(tmpdir(), 'clone-parity-'));
-  const config = JSON.parse(readFileSync('.jscpd.json', 'utf8'));
+  const config = readReport('.jscpd.json', cloneConfigurationSchema);
   const scan = () => spawnSync(resolve('node_modules/.bin/jscpd'),
     ['--config', '.jscpd.json', '--output', 'dist/code-quality/duplicates', '--exit-code', '1', '--fail-on-empty'], { cwd: directory, encoding: 'utf8' });
   const configure = (settings: object) => writeFileSync(join(directory, '.jscpd.json'), JSON.stringify({
@@ -158,8 +178,8 @@ it.each(detectors)('rejects $name clones independently and with the complete par
     }
     configure({ ...independent, ...options });
     expect(scan().status).toBe(1);
-    const report = JSON.parse(readFileSync(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), 'utf8'));
-    expect(report.duplicates.some((clone: { kind: string; method?: string }) =>
+    const report = readReport(join(directory, 'dist/code-quality/duplicates/jscpd-report.json'), duplicateReportSchema);
+    expect(report.duplicates.some(clone =>
       clone.kind === kind && (name !== 'gap' || clone.method === 'gap') && (name !== 'ast' || clone.method === 'ast'))).toBe(true);
   } finally {
     rmSync(directory, { recursive: true });
