@@ -33,7 +33,7 @@ it('reports the assigned owner and exact task-status command on lease rejection 
     expect(result).toMatchObject({ skipped: 1, delivered: 1 });
     expect(result.entries[0].next).toContain('worker:');
     expect(result.entries[0].next).toContain('PR #1');
-    expect(result.entries[0].next).toContain('i247 task-status --project example --issue 1');
+    expect(result.entries[0].next).toContain('i247 task-status --issue 1');
     expect(queueState.merged).toEqual([2]);
   });
 });

@@ -74,7 +74,7 @@ it('enforces schema types, selectors, identity and format options at the shared 
     for (const flags of [{ 'input-format': 'yaml' }, { input: '-', 'input-format': 'yaml' }, { 'input-format': 'markdown' }]) {
       expect(() => requestValues('board', flags, ['board'])).toThrow('--input-format');
     }
-    read.mockReturnValue('---\nproject: i247\n---\nbody');
+    read.mockReturnValue('---\nissue: "289"\npr: "123"\n---\nbody');
     expect(() => requestValues('task-impl', { input: '-', 'input-format': 'json' }, ['task-impl'])).toThrow('Invalid JSON');
     read.mockReturnValue('{"format":"json"}');
     expect(requestValues('github-inventory', { input: '-', 'input-format': 'json' }, ['github-inventory'])).toEqual({ format: 'json' });

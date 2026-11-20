@@ -44,7 +44,7 @@ export function runFinding(values: Values, positionals: string[], write: (text: 
     if (writing && values.class !== undefined && !config.findingClasses.includes(String(values.class))) throw new VerbRefusal('Invalid finding class');
     let result: unknown, rendered: string;
     if (writing) {
-      requireReleasedWriter(config.githubReadiness?.testFixture === true, String(values.config), config.id);
+      requireReleasedWriter(config.githubReadiness?.testFixture === true, String(values.config));
       const record = changeLocalFinding(config, { ...values, operation }, findingEvidence(values), Date.now());
       result = record; rendered = `${record.kind} recorded ${record.id}\n`;
     } else {

@@ -7,8 +7,6 @@
     "auto",
     "--config",
     "file-0.json",
-    "--project",
-    "example",
     "--role",
     "coordinator",
     "--session",

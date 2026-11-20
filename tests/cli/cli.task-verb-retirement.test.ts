@@ -58,7 +58,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   for (const command of ['task-status', 'pr-status']) {
     for (const format of ['json', 'text']) {
       const output: string[] = [];
-      ownerCli.runCli(['--config', config, '--project', 'example', '--issue', '8', ...(command === 'pr-status' ? ['--pr', '17'] : []), '--format', format, command], value => output.push(value));
+      ownerCli.runCli(['--config', config, '--issue', '8', ...(command === 'pr-status' ? ['--pr', '17'] : []), '--format', format, command], value => output.push(value));
       expect(output.join('')).toContain('superseded');
     }
   }
@@ -86,7 +86,7 @@ it.each(['review', 'decide'])('retires a stale pending %s after a historical req
   const directory = temporaryDirectory('stale-review-edit-');
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(config, JSON.stringify(verbState.f.config));
-  const edit = () => ownerCli.runCli(['task-edit', '--config', config, '--project', 'example', '--role', 'coordinator', '--session', 'director', '--issue', '8', '--state', 'auto'], () => {});
+  const edit = () => ownerCli.runCli(['task-edit', '--config', config, '--role', 'coordinator', '--session', 'director', '--issue', '8', '--state', 'auto'], () => {});
   expect(edit).toThrow(/wait for|Publication pending/);
   directory.remove();
   verbState.f.issues.get(8)!.body += '\nRequirements narrowed by the historical task-edit.\n';

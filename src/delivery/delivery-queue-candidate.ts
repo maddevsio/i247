@@ -1,3 +1,4 @@
+import { invocationConfigFlag } from '../config/config-source.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { liveBaseComparison, observePr, type ReadinessConfig } from '../pr/pr-observation.js';
 import { prStatus } from '../pr/pr-status.js';
@@ -9,7 +10,7 @@ import { requireQueueEvidence } from './delivery-queue-readiness.js';
 import type { QueueCandidate } from './delivery-queue-selection.js';
 
 export function prepareQueueCandidate(context: QueueContext, item: QueueCandidate, contract: ReadinessConfig) {
-  const { project, settings, projectId } = context;
+  const { project, settings } = context;
   const blocker = taskFieldsDriver(project).observeDeliveryAdmission(project, item.issue);
   if (blocker) throw new VerbRefusal(blocker);
   let facts = observePr(contract, item.pr);
@@ -25,7 +26,7 @@ export function prepareQueueCandidate(context: QueueContext, item: QueueCandidat
           base: base.sha, ref: facts.pull.head.ref, owner: status.owner }, project.delivery.queue);
       } catch (error) {
         if (error instanceof VerbRefusal) throw error;
-        throw new VerbRefusal(`${status.owner}: merge preparation or push rejected or uncertain for PR #${item.pr}; i247 task-status --project ${projectId} --issue ${item.issue}; reconcile the live head and retained plan before retrying deliver-queue`);
+        throw new VerbRefusal(`${status.owner}: merge preparation or push rejected or uncertain for PR #${item.pr}; i247 task-status${invocationConfigFlag(context.config)} --issue ${item.issue}; reconcile the live head and retained plan before retrying deliver-queue`);
       }
       facts = observePr(contract, item.pr);
       requireQueueEvidence(context, item, contract, facts);

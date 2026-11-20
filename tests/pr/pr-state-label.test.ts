@@ -107,8 +107,8 @@ it('prints a project-specific existing publisher as the drift repair command in 
   try {
     for (const format of ['text', 'json']) {
       const lines: string[] = [];
-      expect(runCli(['pr-status', '--config', file.path, '--project', 'example', '--pr', '17', '--issue', '8', '--format', format], value => lines.push(value))).toBeUndefined();
-      expect(lines.join('')).toContain('i247 pr-status-update --project example --role <body-writer-role> --session <bound-session> --pr 17 --issue 8');
+      expect(runCli(['pr-status', '--config', file.path, '--pr', '17', '--issue', '8', '--format', format], value => lines.push(value))).toBeUndefined();
+      expect(lines.join('')).toContain(`i247 pr-status-update --config '${file.path}' --role <body-writer-role> --session <bound-session> --pr 17 --issue 8`);
     }
   } finally { file.remove(); }
 });
@@ -212,7 +212,7 @@ it('emits JSON after verified release and keeps primary membership when a decisi
   writeFileSync(file.path, JSON.stringify(f.config));
   const output: string[] = [];
   try {
-    runCli(['task-release', '--config', file.path, '--project', 'example', '--role', 'coordinator', '--session', actors.coordinator.sessionId,
+    runCli(['task-release', '--config', file.path, '--role', 'coordinator', '--session', actors.coordinator.sessionId,
       '--issue', '8', '--target-role', 'reviewer', '--format', 'json'], line => output.push(line));
     expect(JSON.parse(output.join(''))).toMatchObject({ command: 'task-release' });
     expect(issue.labels).toEqual([{ name: 'ready' }, { name: 'working' }]);

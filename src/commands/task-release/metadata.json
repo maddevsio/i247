@@ -1,7 +1,8 @@
 {
   "name": "task-release",
-  "inputs": "--project id --role id --session actual-thread-id --issue N --target-role id [--format json]",
+  "inputs": "--role id --session actual-thread-id --issue N --target-role id [--format json]",
   "description": "Release current role assignment",
+  "installation": true,
   "permission": "task.release",
   "order": 22,
   "releasedWriter": true,

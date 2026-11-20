@@ -11,7 +11,7 @@ export function markdownEncoding(command: string) {
       : `issue: "289"\n${['review', 'decide', 'task-impl'].includes(command) ? 'pr: "123"\n' : ''}`;
   const verdict = command === 'review' ? 'verdict: approve\n' : command === 'decide' ? 'verdict: accept\n' : command === 'task-edit' ? 'state: auto\n' : '';
   const body = command === 'task-impl' ? 'Implemented the assigned criteria with linked AC evidence.\n' : '## Evidence\nMarkdown with "quotes" and `code`.\n';
-  return { bodyField: field, example: `---\nproject: i247\n${selectors}${verdict}---\n${body}` };
+  return { bodyField: field, example: `---\n${selectors}${verdict}---\n${body}` };
 }
 
 export function markdownRequest(command: string, source: string): Record<string, unknown> {

@@ -28,14 +28,14 @@ export function runConfigCli(context: CliContext) {
   if (!values.config) throw new VerbRefusal('config requires --config');
   if (positionals[1] === 'apply') return applyConfig(context, configForApply(values));
   if (positionals[1] === 'status') return configStatus(values.config, values.project, output);
-  if (positionals[1] === 'check') { checkConfig(values.config, output, values.project); return; }
+  if (positionals[1] === 'check') { checkConfig(values.config, output, values.native === true); return; }
   const config = readTrackedConfig(values.config);
   const id = values.project!;
   assertProject(config, id);
   if (positionals[1] === 'labels') {
     if (!values.role || !values.session) throw new VerbRefusal('config labels requires --role --session');
     authorize(config, { role: values.role, sessionId: values.session }, 'github.update');
-    requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config, id);
+    requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config);
     const labels = bootstrapLabels(config);
     output({ labels }, () => `Configured labels ready: ${labels.join(', ')}\n`);
     return;
@@ -77,15 +77,14 @@ function authorizeOperationalWriter(config: FactoryConfig, values: CliContext['v
   const actor = { role: values.role!, sessionId: values.session! };
   authorize(config, actor, 'github.update');
   authorize(config, actor, 'config.operational');
-  requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config!, values.project!, 'desired-config');
+  requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config!, 'desired-config');
   if (adoptionReport(config).stateStatus === 'available') acceptConfiguration(config, 'cli');
 }
 
-function checkConfig(path: string, output: CliContext['output'], id?: string) {
+function checkConfig(path: string, output: CliContext['output'], native: boolean) {
   try {
     const config = readTrackedConfig(path);
-    if (id) assertProject(config, id);
-    const project = id ? config : undefined;
+    const project = native ? config : undefined;
     const catalog = project?.githubReadiness ? taskFieldsDriver(project).catalog(project.githubReadiness.repository) : null;
     if (catalog) {
       for (const [index, [, option]] of Object.entries(taskFieldsDriver(project!).priorityOptions(project!.priorities)).entries()) {

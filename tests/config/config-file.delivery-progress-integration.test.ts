@@ -9,8 +9,8 @@ it.each(['json', 'text'])('streams i247 deliver phases with unchanged %s stdout'
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(verbState.f.config);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const command = [...args];
-  command[5] = data.actors.coordinator.role;
-  command[7] = data.actors.coordinator.sessionId;
+  command[command.indexOf('--role') + 1] = data.actors.coordinator.role;
+  command[command.indexOf('--session') + 1] = data.actors.coordinator.sessionId;
   const stdout = vi.fn((text: string) => {
     expect(stderr.mock.calls[0][0]).toBe('deliver: observe started\n');
     if (format === 'json') expect(JSON.parse(text)).toMatchObject({ merged: true, closed: true, head: data.candidateSha });

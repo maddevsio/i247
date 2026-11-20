@@ -1,3 +1,4 @@
+import { selectedConfigSource } from '../config/config-source.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { z } from 'zod';
 import { throttleQueueLimit } from '../throttle/throttle-runtime.js';
@@ -21,7 +22,7 @@ export function queueContext(config: FactoryConfig, projectId: string, actor: Ac
     ? project
     : { ...project, delivery: { ...project.delivery, batch: { ...project.delivery.batch, max: execution.batchMax } } };
   const limit = throttleQueueLimit(config, projectId, max === undefined ? Infinity : positive.parse(max));
-  const settings = { ...effective.githubReadiness, tasks: effective.tasks, priorities: effective.priorities, root: effective.root, policy: effective.policy } as ProjectReadiness & { delivery: NonNullable<ProjectReadiness['delivery']> };
+  const settings = { ...effective.githubReadiness, invocationConfigPath: selectedConfigSource(config, 'invocation'), tasks: effective.tasks, priorities: effective.priorities, root: effective.root, policy: effective.policy } as ProjectReadiness & { delivery: NonNullable<ProjectReadiness['delivery']> };
   const root = `repos/${settings.repository}`;
   const issues = githubPages(`${root}/issues?state=open`, issueSchema);
   const native = new Map(taskFieldsDriver(effective).observePriorityPolicies(effective).map(issue => [issue.number, issue]));

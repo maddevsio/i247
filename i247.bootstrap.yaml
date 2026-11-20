@@ -2,7 +2,7 @@
 # Prefer i247 init --defaults from your target root; it detects facts and uses your README.
 # Paths resolve relative to this template; init sets root to the target directory.
 # Add role context only when your project owns those files. Replace repository and identity.
-# Example: i247 config set --config i247.bootstrap.yaml --project example --role coordinator
+# Example: i247 config set --config i247.bootstrap.yaml --role coordinator
 #   --session <actual-thread-id> --key ci.runners --value 2
 # Configuration format version.
 version: 1
@@ -31,12 +31,6 @@ profiles:
     provider: codex
     model: gpt-6.1-sol
     effort: high
-  deepseek-v4-1-flash:
-    provider: opencode
-    model: opencode-go/deepseek-v4.1-flash
-  deepseek-v4-pro:
-    provider: opencode
-    model: opencode-go/deepseek-v4-pro
 # Profile selection, optional ordered candidates and allowed capabilities.
 
 roles:
@@ -83,8 +77,6 @@ roles:
     profile: default
     candidates:
       - gpt-6-1-sol-high
-      - deepseek-v4-1-flash
-      - deepseek-v4-pro
     permissions:
       - github.update
       - verification.run
@@ -97,14 +89,6 @@ roles:
     permissions:
       - github.decision
       - review.record
-  acceptor:
-    human: none
-    alias: "acc"
-    language: en
-    profile: decision
-    permissions:
-      - github.decision
-      - acceptance.record
 # Coordinating role; specialists stay independent.
 topology:
   actors:
@@ -116,9 +100,6 @@ topology:
       placement: delegate
       parent: coordinator
     reviewer:
-      placement: delegate
-      parent: coordinator
-    acceptor:
       placement: delegate
       parent: coordinator
   entrypoint: supervisor
@@ -304,6 +285,7 @@ githubReadiness:
     changes-requested:
       name: state:changes-requested
       color: d73a4a
+    # Required by the shared six-state label schema.
     in-acceptance:
       name: state:in-acceptance
       color: 1d76db
@@ -321,7 +303,7 @@ githubReadiness:
     workflow: check.yml
     requiredJobs:
       - check
-  # Decision location here; under readiness: independent review and acceptance purposes.
+  # Independent code review for the current PR head.
   decisions:
     review:
       # Profile selection, optional ordered candidates and allowed capabilities.
@@ -335,21 +317,7 @@ githubReadiness:
       required: all
       kind: agent
       guidance: code-review
-      carryOverOnBaseMerge: true
-    acceptance:
-      # Profile selection, optional ordered candidates and allowed capabilities.
-      roles:
-        - acceptor
-      criterion: TASK-ACCEPTANCE
-      marker: Acceptance
-      verdicts:
-        positive: accept
-        negative: reject
-      required: all
-      kind: agent
-      guidance: product
-      humanHandoff: false
-      carryOverOnBaseMerge: true
+      carryOverOnBaseMerge: false
   # Required issue outcomes; each independent decision criterion must match one.
   taskDefaults:
     scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
@@ -372,21 +340,9 @@ githubReadiness:
         next: Assigned reviewer records own scoped decision
         # False makes an informational outcome; true gates delivery.
         requiredForDelivery: true
-      - id: TASK-ACCEPTANCE
-        meaning: Independent scoped acceptance for this issue and candidate
-        source: decision
-        next: Assigned acceptor records own scoped decision
-        # False makes an informational outcome; true gates delivery.
-        requiredForDelivery: true
   testFixture: false
   metadataBudgetBytes: 60000
   progressLimitMs: 1800000
-  # Legacy alternative to decisions; use decisions for new installations.
-  decisionRoles:
-    review:
-      - reviewer
-    acceptance:
-      - acceptor
 workflow:
   entry:
     roles: [ coordinator ]
@@ -407,25 +363,19 @@ workflow:
       output: Green exact-revision CI
       criteria: [ TASK-CHECK ]
       transitions:
-        - { to: review, when: Required CI passes }
+        - { to: review, when: Configured review prerequisites pass }
         - { to: implementation, when: CI fails and code needs correction }
     review:
       owner: { decision: review }
-      # Omitted requires use preceding outcomes. Set [TASK-IMPL] to allow review while CI runs.
-      entry: [ Independent reviewer assigned and exact candidate CI green ]
+      requires: [ TASK-IMPL ]
+      entry: [ Independent reviewer assigned and configured review prerequisites pass ]
       output: Independent exact-revision code review decision
       transitions:
-        - { to: acceptance, when: Review approves }
+        - { to: delivery, when: Review approves }
         - { to: implementation, when: Review requests changes }
-    acceptance:
-      owner: { decision: acceptance }
-      entry: [ Review passes and independent acceptor assigned ]
-      output: Independent exact-revision product acceptance
-      transitions:
-        - { to: delivery, when: Product acceptance passes }
-        - { to: implementation, when: Product acceptance rejects }
     delivery:
       owner: { roles: [ coordinator ] }
+      requires: [ TASK-IMPL, TASK-CHECK, TASK-REVIEW ]
       entry: [ All required outcomes pass and current-base delivery gate passes ]
       output: Verified merge and issue closure
       transitions:

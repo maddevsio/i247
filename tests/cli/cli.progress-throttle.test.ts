@@ -29,7 +29,7 @@ it.each([
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const stdout = vi.fn();
   const meaning = command === 'deliver' ? ['--pr', '17'] : ['--target-role', 'implementer', '--target-session', 'worker'];
-  const pending = runCli([command, '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', ...meaning, '--config', '/controlled/config.json', '--project', 'example', '--format', 'json', ...(quiet ? ['--quiet'] : [])], stdout);
+  const pending = runCli([command, '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', ...meaning, '--config', '/controlled/config.json', '--format', 'json', ...(quiet ? ['--quiet'] : [])], stdout);
   const result = rejected ? expect(pending).rejects.toBe(failure) : expect(pending).resolves.toBeUndefined();
   expect(stdout).not.toHaveBeenCalled();
   if (!quiet) {

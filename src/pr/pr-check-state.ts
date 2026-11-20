@@ -40,7 +40,7 @@ function publishCheckedCandidate(config: ReadinessConfig, number: number, comple
   const after = publication[readbackFacts];
   if (observations) observations.candidate = after;
   const nativeCi = observeCi(config, after, completedJobs, observations);
-  const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '', String(number)) : null;
+  const ci = nativeCi ? ciNext(nativeCi, after.pull.head.ref ?? '', String(number), config.invocationConfigPath) : null;
   const current = prStatus(config, after, nativeCi);
 
   return { publication, after, nativeCi, ci, current };

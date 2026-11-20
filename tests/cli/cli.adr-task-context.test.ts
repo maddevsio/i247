@@ -15,7 +15,7 @@ it('task status and specialist briefing show matching active IDs/titles only', (
   f.config.decisions = root;
   const path = join(dir, 'config.yaml');
   writeFileSync(path, stringify(f.config));
-  const args = ['--config', path, '--project', 'example', '--issue', '8'];
+  const args = ['--config', path, '--issue', '8'];
   let output = '';
   const write = (text: string) => { output = text; };
   runCli(['task-status', ...args, '--format', 'json'], write);

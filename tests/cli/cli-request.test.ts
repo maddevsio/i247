@@ -1,3 +1,6 @@
+import { join } from 'node:path';
+import { stringify } from 'yaml';
+import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import * as fs from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { requestValues, validatedRequest } from '../../src/cli/cli-request.js';
@@ -10,16 +13,16 @@ it('refuses malformed JSON, invalid types, unknown fields, mixed input and forge
   const request = jsonFileFixture({});
   const file = request.path;
   try {
-    for (const body of ['{', 'null', '[]', '1', '{"role":"coordinator"}', '{"session":"other"}', '{"project":false}', '{"unknown":1}']) {
+    for (const body of ['{', 'null', '[]', '1', '{"role":"coordinator"}', '{"session":"other"}', '{"project":"example"}', '{"unknown":1}']) {
       request.writeSource(body);
       expect(() => requestValues('board', { input: file }, ['board'])).toThrow();
     }
-    request.write({ project: 'example', config: 'test.yaml' });
+    request.write({ config: 'test.yaml' });
     expect(() => requestValues('board', { input: file, issue: '1' }, ['board'])).toThrow('OR JSON');
     expect(() => requestValues('board', { input: file, config: 'other' }, ['board'])).toThrow('Duplicate');
     expect(() => requestValues('board', { input: '/missing/request' }, ['board'])).toThrow('readable');
     request.write({ format: 'json' });
-    expect(() => requestValues('board', { input: file, project: 'example' }, ['board'])).toThrow('OR JSON');
+    expect(() => requestValues('board', { input: file, issue: '8' }, ['board'])).toThrow('OR JSON');
   } finally { request.remove(); }
 });
 
@@ -31,8 +34,8 @@ it('skips request validation only for discovery, compatibility tools and parse-o
 });
 
 it.each([
-  ['command-help', { project: 'i247', command: 'board' }, ['command-help', 'capacity']],
-  ['adr', { project: 'i247', command: 'list', title: 'Unexpected creation', tags: 'cli' }, ['adr', 'new']],
+  ['command-help', { command: 'board' }, ['command-help', 'capacity']],
+  ['adr', { command: 'list', title: 'Unexpected creation', tags: 'cli' }, ['adr', 'new']],
 ] as const)('refuses file/stdin JSON combined with operation positionals for %s', (command, payload, selected) => {
   const request = jsonFileFixture(payload);
   try {
@@ -49,12 +52,12 @@ it.each([
 it('requires request flags to stay inside JSON while allowing global selectors', async () => {
   const { fixtureConfigFile } = await import('../fixtures/config-file.js');
   const fixtureFile = fixtureConfigFile();
-  const request = jsonFileFixture({ project: 'i247' });
+  const request = jsonFileFixture({});
   try {
     const file = request.path;
-    expect(requestValues('board', { input: file, config: fixtureFile.path, format: 'json' }, ['board'])).toEqual({ project: 'i247', config: fixtureFile.path, format: 'json' });
+    expect(requestValues('board', { input: file, config: fixtureFile.path, format: 'json' }, ['board'])).toEqual({ config: fixtureFile.path, format: 'json' });
     request.write({});
-    expect(() => requestValues('board', { input: file, project: 'i247' }, ['board'])).toThrow('OR JSON');
+    expect(() => requestValues('board', { input: file, issue: '8' }, ['board'])).toThrow('OR JSON');
   } finally { request.remove(); fixtureFile.remove(); }
 });
 
@@ -98,3 +101,42 @@ it('returns one sanitized refusal line for malformed stdin and schema violations
     expect(result.stderr).not.toContain(' at ');
   }
 }, 30000);
+
+it('routes discovery and an explicit override to independent config authority and state', async () => {
+  const alpha = stateInstallation('alpha', 'i247.yaml');
+  const beta = stateInstallation('beta');
+  beta.config.roles.coordinator.permissions = beta.config.roles.coordinator.permissions.filter(permission => permission !== 'config.operational');
+  for (const installation of [alpha, beta]) {
+    installation.config.githubReadiness!.testFixture = true;
+    fs.writeFileSync(installation.file, stringify(installation.config));
+  }
+  const nested = join(alpha.temp.path, 'nested');
+  fs.mkdirSync(nested);
+  const run = async (...args: string[]) => {
+    let output = '';
+    await runCli([...args, '--format', 'json'], text => { output += text; });
+    return JSON.parse(output);
+  };
+  const alphaArgs = ['--default-config', beta.file];
+  const betaArgs = [...alphaArgs, '--config', beta.file];
+  const bind = ['state', 'bind', '--key', 'coordinator', '--value', 'alpha-thread', '--text', 'Observed host receipt', '--session', 'operator'];
+  const cwd = process.cwd();
+  try {
+    process.chdir(nested);
+    for (const [id, selectors] of [['alpha', alphaArgs], ['beta', betaArgs]] as const) {
+      expect((await run('config', 'show', ...selectors)).project).toBe(id);
+      expect(await run('state', 'initialize', ...selectors, '--role', 'supervisor', '--session', 'operator', '--value', `acknowledge-unknown:${id}`)).toHaveProperty('initialized', true);
+    }
+    await run(...bind, '--role', 'coordinator', ...alphaArgs);
+    const betaBeforeRefusal = beta.store.read();
+    await expect(run(...bind, '--role', 'coordinator', ...betaArgs)).rejects.toThrow('Forbidden: config.operational');
+    expect(beta.store.read()).toEqual(betaBeforeRefusal);
+    await run(...bind, '--role', 'supervisor', ...betaArgs);
+    expect(alpha.store.read()?.bindings.coordinator?.threadId).toBe('alpha-thread');
+    expect(beta.store.read()?.bindings.coordinator?.threadId).toBe('alpha-thread');
+    const betaBefore = beta.store.read();
+    await run(...bind.map(arg => arg === 'alpha-thread' ? 'alpha-next' : arg), '--role', 'coordinator', ...alphaArgs);
+    expect(alpha.store.read()?.bindings.coordinator?.threadId).toBe('alpha-next');
+    expect(beta.store.read()).toEqual(betaBefore);
+  } finally { process.chdir(cwd); }
+});

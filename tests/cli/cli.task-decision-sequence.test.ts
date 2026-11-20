@@ -95,7 +95,7 @@ it.each(['review', 'decide', 'task-impl'])('keeps a failed %s invocation bound t
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(notes, 'Reviewed original head');
   fs.writeFileSync(config, JSON.stringify(verbState.f.config));
-  const argv = ['--config', config, '--project', 'example', '--role', command === 'task-impl' ? 'implementer' : 'reviewer',
+  const argv = ['--config', config, '--role', command === 'task-impl' ? 'implementer' : 'reviewer',
     '--session', command === 'task-impl' ? data.actors.implementer.sessionId : data.actors.reviewer.sessionId,
     '--issue', '8', '--pr', '17', '--format', 'json',
     ...(command === 'task-impl' ? ['--summary', 'Verified original head'] : ['--verdict', 'approve', '--notes', notes]), command];

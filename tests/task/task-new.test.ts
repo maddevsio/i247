@@ -80,7 +80,7 @@ it('rejects bad selectors, identity, project, title and references before writes
     const change = (flag: string, value: string) => s.args.map((arg, index) => index === s.args.indexOf(flag) + 1 ? value : arg);
     for (const [args, error] of [
       [change('--role', 'reviewer'), 'Forbidden'], [change('--role', 'implementer'), 'Forbidden: task.create'],
-      [change('--project', 'unknown'), 'identity mismatch'], [change('--title', '   '), 'Title'],
+      [change('--title', '   '), 'Title'],
       [change('--title', 'x'.repeat(257)), 'Title'], [change('--title', 'a\nb'), 'Title'],
     ] as [string[], string][]) expect(() => s.run([], args)).toThrow(error);
     for (const extra of [['extra'], ['--summary', 'state']]) expect(() => s.run(extra)).toThrow('requires');

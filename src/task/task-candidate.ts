@@ -68,7 +68,7 @@ function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateE
     projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
     projected.reason = 'GitHub reports the candidate merged and the issue closed.';
     const route = deliveryOwner(config, factory);
-    projected.next = typeof route !== 'string' ? route.diagnostic : recorded ? `Report verified delivery to the ${route}` : `Retry: i247 deliver --project <project> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
+    projected.next = typeof route !== 'string' ? route.diagnostic : recorded ? `Report verified delivery to the ${route}` : `Retry: i247 deliver --config <config> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
     projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
   }
 }

@@ -1,7 +1,8 @@
 {
   "name": "capacity-reset",
-  "inputs": "--project id --provider name --role id --session id [--retry]",
+  "inputs": "--provider name --role id --session id [--retry]",
   "description": "Coordinator consumes one banked quota reset with durable intent and explicit retry",
+  "installation": true,
   "permission": "capacity.reset",
   "order": 13,
   "globalOptions": true

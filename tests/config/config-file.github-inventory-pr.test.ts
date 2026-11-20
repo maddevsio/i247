@@ -17,7 +17,7 @@ it('binds exact-head PR observation, publication and compatibility gates to nati
     return { status: 0, stdout: JSON.stringify(value) } as ReturnType<typeof child.spawnSync>;
   });
   vi.spyOn(configFile, 'loadConfig').mockImplementation(() => f.config);
-  const args = ['--config', 'fixture.yaml', '--project', 'example', '--pr', '17', '--issue', '8'];
+  const args = ['--config', 'fixture.yaml', '--pr', '17', '--issue', '8'];
   assertBudget('exact-head PR status', () => runCli(['pr-status', ...args], () => {}));
   run('task-impl', { pr: 17, summary: 'Done' });
   f.pull.draft = false;

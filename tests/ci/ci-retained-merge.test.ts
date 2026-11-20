@@ -6,9 +6,10 @@ import { waitForCi } from '../../src/ci/ci-wait.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 import { dispatchCliCi, showCliCi } from '../../src/cli/cli-ci.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import * as configFile from '../../src/config/config-file.js';
 import * as occupancy from '../../src/ci/ci-occupancy.js';
+import { shellCommands } from '../../src/documentation/shell.js';
 import { readFileSync } from 'node:fs';
 import * as queue from '../../src/ci/queue-ci.js';
 
@@ -61,7 +62,7 @@ it('makes public CI guidance current while an explicit run remains inspectable',
   vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
   const write = vi.fn();
   const invoke = (...args: string[]) => {
-    showCliCi(cliInput(['ci-status', '--config', 'fixture', '--project', 'example', '--format', 'json', '--sha', head, '--pr', '17', '--ref', 'feature', ...args], write));
+    showCliCi(cliInput(['ci-status', '--config', 'fixture', '--format', 'json', '--sha', head, '--pr', '17', '--ref', 'feature', ...args], write));
     return JSON.parse(write.mock.calls.at(-1)![0]);
   };
   expect(() => invoke('--expected-merge', merge)).toThrow('Expected merge and base');
@@ -103,11 +104,11 @@ it.each([false, true])('follows the emitted wait through base movement, replacin
   vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
   vi.spyOn(queue, 'dispatchCi').mockReturnValue({ ...f.observe(), status: retry ? 'failure' : 'no-run', run: retry ? previous : null, tested_sha: generated, base_sha: moved });
   const output = vi.fn();
-  dispatchCliCi(cliInput(['ci-dispatch', '--config', 'fixture', '--project', 'example', '--pr', '17', '--sha', head, '--ref', 'feature'], output));
-  const command = output.mock.calls[0][0].split('next: ')[1].trim().split(' ').slice(1);
+  dispatchCliCi(cliInput(['ci-dispatch', '--config', 'fixture', '--pr', '17', '--sha', head, '--ref', 'feature'], output));
+  const command = shellCommands(output.mock.calls[0][0].split('next: ')[1])[0].slice(1);
   expect(command).toEqual(expect.arrayContaining(['--expected-merge', generated, '--expected-base', moved]));
   f.branch.commit.sha = 'f'.repeat(40); f.pull.merge_commit_sha = 'f'.repeat(40);
-  const waiting = showCliCi(cliInput([...command, '--config', 'fixture', '--format', 'json'], output));
+  const waiting = showCliCi(cliInput([...command, '--format', 'json'], output));
   if (retry) expect(command).toEqual(expect.arrayContaining(['--after-run', String(previous.id)]));
   replacementVisible = true;
   current.status = 'completed'; current.conclusion = 'success';

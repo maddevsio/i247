@@ -16,7 +16,7 @@ export function refreshOtherPrStateLabels(settings: ReadinessConfig, delivered: 
   const desired = settings.stateLabels['needs-update'].name;
   const query = `query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){label(name:$label){id} pullRequests(first:100,states:OPEN){pageInfo{hasNextPage} nodes{id number headRefOid baseRefOid baseRefName mergeable mergeStateStatus labels(first:10){pageInfo{hasNextPage} nodes{id name}}}}}}`;
   const { repository } = schema.parse(githubGraphqlRequest(query, { owner: owner!, name: name!, label: desired }));
-  if (!repository.label) throw new VerbRefusal(`Missing configured label ${desired}; fix: gh label create ${JSON.stringify(desired)} --repo ${settings.repository} --color ${settings.stateLabels['needs-update'].color} --force; bootstrap all labels with i247 config labels --config <config> --project <project> --role <coordinator> --session <bound-session>`);
+  if (!repository.label) throw new VerbRefusal(`Missing configured label ${desired}; fix: gh label create ${JSON.stringify(desired)} --repo ${settings.repository} --color ${settings.stateLabels['needs-update'].color} --force; bootstrap all labels with i247 config labels --config <config> --role <coordinator> --session <bound-session>`);
   const managed = new Set(Object.values(settings.stateLabels).map(label => label.name));
   const mutations: string[] = [];
   for (const pull of repository.pullRequests.nodes) {

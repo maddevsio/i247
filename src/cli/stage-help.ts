@@ -32,8 +32,8 @@ export function focusedCommands(values: Record<string, string | boolean | undefi
   const config = loadConfig(String(values.config));
   let entries = roleCommands(config, String(values.role));
   if (values.issue) {
-    if (!values.project || !/^[1-9][0-9]*$/.test(String(values.issue))) throw new VerbRefusal('Stage help requires --project and a positive --issue');
-    const { settings } = githubContext.githubCommandContext(values as Record<string, string | undefined>, false);
+    if (!/^[1-9][0-9]*$/.test(String(values.issue))) throw new VerbRefusal('Stage help requires a positive --issue');
+    const { settings } = githubContext.githubCommandContext({ ...values, project: config.id } as Record<string, string | undefined>, false);
     if (settings.workflow) {
       const status = candidate.taskCandidate(settings, taskStatus.projectTaskStatus(settings, Number(values.issue)), config);
       entries = stageCommands(config, String(values.role), settings.workflow, status.stage);

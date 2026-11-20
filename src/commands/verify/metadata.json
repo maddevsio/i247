@@ -1,7 +1,8 @@
 {
   "name": "verify",
-  "inputs": "--role id --session actual-thread-id --project id --revision full-sha --check quality --checkout path",
+  "inputs": "--role id --session actual-thread-id --revision full-sha --check quality --checkout path",
   "description": "Run configured verification on exact clean checkout; retain result as evidence",
+  "installation": true,
   "permission": "verification.run",
   "order": 11,
   "globalOptions": true

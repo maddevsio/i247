@@ -24,7 +24,7 @@ function knownOwner(owner: string): boolean {
   return !/^(unknown|unassigned|❔)/i.test(owner);
 }
 
-/** Read both revisions with identical selectors and isolated writable provider/cache paths. */
+/** Read both revisions against the same target with isolated writable provider/cache paths. */
 export function runtimeSmoke(manifest: { project: string; config: string; issue: number; pr: number }[], release: string, current: string | null,
   env: NodeJS.ProcessEnv, run: typeof runtimeCommand, log: (line: string) => void): void {
   const sandbox = join(release, '.smoke');
@@ -36,14 +36,14 @@ export function runtimeSmoke(manifest: { project: string; config: string; issue:
     const grouped = join(path, 'src/commands/commands.json');
     const legacy = join(path, 'src/commands.json');
     const catalog = [grouped, legacy].find(file => existsSync(file)) ?? join(path, 'dist/commands/commands.json');
-    return JSON.parse(readFileSync(catalog, 'utf8')) as { name: string }[];
+    return JSON.parse(readFileSync(catalog, 'utf8')) as SmokeCommand[];
   });
   for (const entry of manifest) {
     const selectors = smokeSelectors(entry);
     for (const name of Object.keys(selectors)) {
       let baseline: Map<string, string> | null = null;
       for (const [index, path] of revisions.entries()) {
-        const output = observeSmokeRevision(entry, name, selectors[name], path, catalogs[index], smokeEnv, run, log);
+        const output = observeSmokeRevision(entry, name, selectors[name], { path, catalog: catalogs[index], retained: path === current }, smokeEnv, run, log);
         if (output === null) continue;
         if (!current || !['task-status', 'pr-status'].includes(name)) continue;
         const observed = facts(name, output);
@@ -56,30 +56,35 @@ export function runtimeSmoke(manifest: { project: string; config: string; issue:
   }
 }
 
+type SmokeCommand = { name: string; inputs?: string };
+type SmokeRevision = { path: string; catalog: SmokeCommand[]; retained: boolean };
+
 type SmokeEntry = { project: string; config: string; issue: number; pr: number };
 
 function smokeSelectors(entry: SmokeEntry) {
   const selected = loadConfig(entry.config);
   if (selected.id !== entry.project || selected.capacitySource) throw new Error('Smoke requires a configured project and built-in read-only capacity source');
-  const projectArgs = ['--project', entry.project];
   const selectors: Record<string, string[]> = {
-    briefing: [...projectArgs, '--role', selected.topology.entrypoint],
-    'task-status': [...projectArgs, '--issue', String(entry.issue)],
-    'pr-status': [...projectArgs, '--pr', String(entry.pr), '--issue', String(entry.issue)],
+    briefing: ['--role', selected.topology.entrypoint],
+    'task-status': ['--issue', String(entry.issue)],
+    'pr-status': ['--pr', String(entry.pr), '--issue', String(entry.issue)],
     capacity: ['--role', selected.topology.entrypoint, '--session', 'runtime-smoke'],
-    board: projectArgs,
+    board: [],
   };
   return selectors;
 }
 
-function observeSmokeRevision(entry: SmokeEntry, name: string, selectors: string[], path: string, catalog: { name: string }[], smokeEnv: NodeJS.ProcessEnv,
+function observeSmokeRevision(entry: SmokeEntry, name: string, selectors: string[], revision: SmokeRevision, smokeEnv: NodeJS.ProcessEnv,
   run: typeof runtimeCommand, log: (line: string) => void) {
-  if (!catalog.some(command => command.name === name)) {
+  const command = revision.catalog.find(entry => entry.name === name);
+  if (!command) {
     if (name !== 'board') throw new Error(`Smoke command unavailable: ${name}`);
     log('board: not provided by this revision');
     return null;
   }
-  return run('node', ['dist/main.js', '--config', entry.config, '--format', 'json', ...selectors, name], path, smokeEnv);
+  // The retained release can still require its retired selector during the cutover.
+  const retainedSelector = revision.retained && command.inputs?.includes('--project ') ? ['--project', entry.project] : [];
+  return run('node', ['dist/main.js', '--config', entry.config, '--format', 'json', ...retainedSelector, ...selectors, name], revision.path, smokeEnv);
 }
 
 function compareSmokeFacts(entry: SmokeEntry, name: string, baseline: Map<string, string>, observed: Map<string, string>) {

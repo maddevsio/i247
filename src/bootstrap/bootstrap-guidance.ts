@@ -71,12 +71,12 @@ export function workflowGuidance(context: StartupInputs) {
   const nextCommand = startupNextCommand(context);
   return {
     ...schedulingGuidance(context),
-    handover: `Replacement: outgoing agent runs i247 handover record. Successor reads briefing, then i247 handover read. Use ${selector} --role ${roleId} --session <actual-T3-thread-id>; record --text <summary> with key facts, decisions in flight, observations, open questions and next triggers. Records are context, not authority.`,
+    handover: `Replacement: outgoing agent runs i247 handover record. Successor reads briefing, then i247 handover read. Pass --role ${roleId} --session <actual-T3-thread-id>${selector}; record --text <summary> with key facts, decisions in flight, observations, open questions and next triggers. Records are context, not authority.`,
     threadTitles,
     inputModes: 'Reads: i247 task-status --issue N. Writes: i247 <verb> --role <role> --session <actual-thread> --input request.json (or --input - for stdin). Prefer front matter + Markdown (--input request.md) for long text, JSON for short requests. Front matter holds scalar selectors (quote numeric IDs); the body maps to text, or summary for task-impl. JSON keys match flags; use text for inline notes/task prose, summary for results. Use i247 <verb> --schema for input/output contracts and --help for flags.',
     commands: roleCommands(config, roleId).filter(c => !decision || !['i247 review', 'i247 decide'].includes(c.command) || c.command === `i247 ${context.decisionVerb}`),
     queue: role.permissions.includes('task.assign') && project.githubReadiness ? {
-      command: `i247 board ${selector}`,
+      command: `i247 board${selector}`,
       next: 'Select the next ready task in board priority/dependency/age order, then i247 task-status --issue N for its actual owner, criteria, version and next action.',
     } : null,
     cleanup: cleanupGuidance(context),
@@ -88,10 +88,10 @@ export function workflowGuidance(context: StartupInputs) {
       featureFreeze: project.supervision?.featureFreeze ?? supervision.featureFreeze,
     } : null,
     nextCommand,
-    next: `${nextCommand}; ` + entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : role.permissions.includes('task.assign') ? `On start or compaction run i247 handover read ${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`),
+    next: `${nextCommand}; ` + entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : role.permissions.includes('task.assign') ? `On start or compaction run i247 handover read${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`),
     prReadiness: readinessHandoff(context),
     coordinationPolicy: role.permissions.includes('task.assign') && !role.permissions.includes('work.submit') && !decision ? coordinatorPolicy : null,
-    capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity ${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
+    capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
   };
 }
 
@@ -114,9 +114,9 @@ function schedulingGuidance({ project, roleId, selector }: StartupInputs) {
   const scheduleLoopHint = settings?.enabled && (!settings.audience.length || settings.audience.includes(roleId)) ? status.loop.hint : undefined;
   const rows = status.schedules.filter(row => row.desired.owner === roleId || row.desired.audience.includes(roleId));
   const introduction = 'While waiting for CI, assignment or decisions, end your turn; events wake you.';
-  if (!rows.length) return { scheduleLoopHint, scheduling: `${introduction} No schedules configured for this role; do not create independent ticks. Inspect i247 schedule status ${selector}; i247 schedule run/loop handles configured sensor work only.` };
+  if (!rows.length) return { scheduleLoopHint, scheduling: `${introduction} No schedules configured for this role; do not create independent ticks. Inspect i247 schedule status${selector}; i247 schedule run/loop handles configured sensor work only.` };
   const configured = rows.map(row => `${row.id} [${row.desired.backend}]: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; timing ${JSON.stringify(row.desired.timing)}; desired enabled=${row.desired.enabled}; expected ${row.expected}; observed ${row.status}: ${row.reason}. Contents: ${JSON.stringify(row.desired.contents)}${row.procedure.modelInput ? `; model input: ${row.procedure.modelInput}` : ''}. ${row.procedure.steps.join(' ')}`).join(' ');
-  return { scheduleLoopHint, scheduling: `${introduction} A desired declaration is not an installed timer. Use i247 schedule run/loop for configured sensor work; T3 model prompts use their host backend. Configured schedules: ${configured} Inspect i247 schedule status ${selector} for actual receipts and per-backend reconciliation. Preserve STOP and pending obligations; create/update/bind only after actual host readback.` };
+  return { scheduleLoopHint, scheduling: `${introduction} A desired declaration is not an installed timer. Use i247 schedule run/loop for configured sensor work; T3 model prompts use their host backend. Configured schedules: ${configured} Inspect i247 schedule status${selector} for actual receipts and per-backend reconciliation. Preserve STOP and pending obligations; create/update/bind only after actual host readback.` };
 }
 
 function configuredScheduleControl({ project, roleId }: StartupInputs, control: ReturnType<typeof resolveSupervisorGuidance>['control']) {
@@ -131,7 +131,7 @@ function configuredScheduleControl({ project, roleId }: StartupInputs, control: 
 function executionInstructions({ config, roleId, selector }: StartupInputs) {
   const placement = config.topology.actors[roleId];
   const entry = roleId === config.topology.entrypoint
-    ? `You are the preferred cold-start entrypoint. Run i247 diagnostics ${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';
+    ? `You are the preferred cold-start entrypoint. Run i247 diagnostics${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';
   return { entry,
     threadTitles: `This role has ${placement.placement} placement${placement.parent ? ` owned by configured parent role ${placement.parent}` : ''}. Read i247 task-status --issue N --next-alias <role>; launch delegate_task with title/clientRequestId=alias (reuse it unchanged on retry). The parent registers the actual child/parent/task with state bind, then task-assigns the actual child. The assigned worker runs task-start after both are confirmed. ${entry}Standalone sessions use t3_thread_launch; delegate specialists from their configured parent only when work is assigned. A worker role ID is not a global session binding. If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement and coordinating responsibility grant no permissions, task ownership or independent decision authority.`,
   };

@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { setConfigSource } from '../../src/config/config-source.js';
 import { expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import { add, edit, queueState, run, runDeadlineSequence, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
@@ -171,8 +173,11 @@ it('keeps a jobless batch unresolved without replaying the original dispatch', a
     return request.mode === 'head' && value.status !== 'no-run' ? { ...value, status: 'pending', run: { ...value.run!, status: 'queued' }, jobs: [] } : value;
   });
   await withQueueRoot(async () => {
+    const configPath = join(queueState.config.root, 'alternate config.yaml');
+    setConfigSource(queueState.config, configPath);
     const result = await runWithTimers(() => run());
     expect(result).toMatchObject({ delivered: 0, skipped: 2 });
+    expect(result.entries[0].next).toContain(`i247 ci-status --config '${configPath}'`);
     expect(transport.runs).toHaveLength(1);
     expect(fs.readdirSync(`${queueState.config.root}/.state/delivery-queue`).some(name => name.endsWith('.batch-dispatch'))).toBe(true);
     const steps = deliverySteps(queueState.config).map(step => step.step);

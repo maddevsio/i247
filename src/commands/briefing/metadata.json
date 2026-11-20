@@ -1,7 +1,8 @@
 {
   "name": "briefing",
-  "inputs": "--role id --project id [--config path] [--issue N] [--section name] [--dry-run] [--check-plan path]",
+  "inputs": "--role id [--config path] [--issue N] [--section name] [--dry-run] [--check-plan path]",
   "description": "Read role bootstrap, preview startup intent, or check a checklist against config",
+  "installation": true,
   "permission": null,
   "order": 2,
   "globalOptions": true

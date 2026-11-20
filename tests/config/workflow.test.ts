@@ -22,17 +22,12 @@ it.each(['i247.yaml', 'i247.bootstrap.yaml'])('validates the current process in 
   expect(model.stages.done.terminal).toBe(true);
   expect(model.stages.delivery.owner).toEqual({ roles: ['coordinator'] });
   expect(model.stages.delivery.roles).toEqual(['coordinator']);
-  if (file === 'i247.yaml') {
-    expect(model.stages.review.requires.map(row => row.id)).toEqual(['TASK-IMPL']);
-    expect(model.stages.delivery.requires.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW']);
-    expect(model.stages.acceptance).toBeUndefined();
-    expect(project.githubReadiness!.decisions!.acceptance).toBeUndefined();
-    expect(project.githubReadiness!.taskDefaults!.outcomes.map(row => row.id)).not.toContain('TASK-ACCEPTANCE');
-    expect(model.stages.review.transitions).toContainEqual({ to: 'delivery', when: 'Review approves' });
-  } else {
-    expect(model.stages.review.requires.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK']);
-    expect(model.stages.acceptance.transitions).toContainEqual({ to: 'implementation', when: 'Product acceptance rejects' });
-  }
+  expect(model.stages.review.requires.map(row => row.id)).toEqual(['TASK-IMPL']);
+  expect(model.stages.delivery.requires.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW']);
+  expect(model.stages.acceptance).toBeUndefined();
+  expect(project.githubReadiness!.decisions!.acceptance).toBeUndefined();
+  expect(project.githubReadiness!.taskDefaults!.outcomes.map(row => row.id)).not.toContain('TASK-ACCEPTANCE');
+  expect(model.stages.review.transitions).toContainEqual({ to: 'delivery', when: 'Review approves' });
 });
 
 it('validates an alternative topology without a separate acceptor', () => {

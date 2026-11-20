@@ -7,8 +7,6 @@
     "json",
     "--config",
     "file-2.json",
-    "--project",
-    "example",
     "--pr",
     "17",
     "--issue",

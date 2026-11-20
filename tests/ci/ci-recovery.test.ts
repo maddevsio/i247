@@ -148,7 +148,7 @@ it('reports zero jobs and a discovery timeout as unresolved without dispatch adv
   const evidence = { ...nativeCiEvidence(), status: 'pending' as const, reason: 'not_terminal', run: { ...nativeCiEvidence().run, status: 'queued' }, jobs: [] };
   const waiting = ciNext(evidence, 'feature', '17');
   expect(waiting).toMatchObject({ state: 'wait', command: null });
-  expect([waiting.next.includes('zero jobs'), waiting.next.includes('Do not re-dispatch'), waiting.next.includes('i247 ci-status --project')]).toEqual([true, true, true]);
+  expect([waiting.next.includes('zero jobs'), waiting.next.includes('Do not re-dispatch'), waiting.next.includes('i247 ci-status --sha')]).toEqual([true, true, true]);
   const timedOut = ciNext({ ...evidence, status: 'unavailable', reason: 'wait_timeout' }, 'feature', '17');
   expect(timedOut).toMatchObject({ state: 'unresolved', command: null });
   expect([timedOut.next.includes('does not prove a failed or successful dispatch'), timedOut.next.includes('original dispatch receipt and identity'),

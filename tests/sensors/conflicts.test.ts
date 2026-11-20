@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import { runCli } from '../../src/cli/cli.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
@@ -83,7 +83,7 @@ it('shows the seven-day top three from public SENSE in the role or project langu
     save({ historyDays: 7, topN: 3 });
     const selector = role ? ['--role', role] : [];
     const write = vi.fn();
-    await runCli(['sense', '--config', path, '--project', 'example', '--sensor', 'conflicts', '--quiet', ...selector], write);
+    await runCli(['sense', '--config', path, '--sensor', 'conflicts', '--quiet', ...selector], write);
     expect(write.mock.lastCall?.[0]).toBe(`${heading}: ${topThree} · act-now=no\n`);
   }
 });
@@ -107,7 +107,7 @@ it('keeps a threshold on the fourth ranked file active when only three files are
   config.scheduling!.schedules.quota.contents = { kind: 'sensors', sensors: ['conflicts'], condition: 'threshold' };
   const thresholds = [{ path: 'files.3.count', above: 0 }];
   const settings = { historyDays: 7, thresholds };
-  const cliArgs = ['sense', '--config', path, '--project', 'example', '--sensor', 'conflicts', '--quiet'];
+  const cliArgs = ['sense', '--config', path, '--sensor', 'conflicts', '--quiet'];
   const write = vi.fn();
   save(settings);
   await runCli([...cliArgs, '--format', 'json'], write);
@@ -173,6 +173,6 @@ it('renders an empty default window and keeps command overrides readable', async
     command: [process.execPath, '-p', 'JSON.stringify({size: 1})'],
   } } }));
   const write = vi.fn();
-  await showSense(cliInput(['sense', '--config', path, '--project', 'example', '--sensor', 'conflicts', '--role', 'reviewer'], write));
+  await showSense(cliInput(['sense', '--config', path, '--sensor', 'conflicts', '--role', 'reviewer'], write));
   expect(write.mock.lastCall?.[0]).toBe('conflicts: size=1 · act-now=no\n');
 });

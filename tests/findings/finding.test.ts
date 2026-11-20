@@ -18,7 +18,7 @@ function scenario() {
   const s = initializedInstallation();
   s.config.githubReadiness!.testFixture = true;
   writeFileSync(s.file, JSON.stringify(s.config));
-  const base = ['finding', '--config', s.file, '--project', s.config.id, '--role', 'coordinator', '--session', 'actual-worker'];
+  const base = ['finding', '--config', s.file, '--role', 'coordinator', '--session', 'actual-worker'];
   const run = (args: string[]) => {
     let output = '';
     runCli([...base, '--format', 'json', ...args], value => { output += value; });
@@ -115,7 +115,7 @@ it('accepts evidence files and human output and refuses contradictory inputs', (
 
 it('uses stable-ID status requests in flags and JSON and requires evidence before lifecycle writes', () => {
   const s = scenario(), record = s.create();
-  const payload = { project: s.config.id, operation: 'status', id: record.id, status: 'fixing', text: evidence };
+  const payload = { operation: 'status', id: record.id, status: 'fixing', text: evidence };
   const trusted = { config: s.file, role: 'coordinator', session: 'actual-worker', format: 'json' };
   expect(z.fromJSONSchema(schemaDocument('finding').input).safeParse(payload).success).toBe(true);
   expect(commandSchema('finding').safeParse({ ...trusted, ...payload }).success).toBe(true);

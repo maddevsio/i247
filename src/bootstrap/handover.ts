@@ -1,3 +1,4 @@
+import { invocationConfigFlag } from '../config/config-source.js';
 import { stateContext } from '../config/state/state-context.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
@@ -20,7 +21,7 @@ export function handover(config: FactoryConfig, projectId: string, role: string,
     return { ...status, candidate: status.pull, pendingPublications: status.publication.filter(publication => publication.status === 'pending') };
   });
   return { kind: 'handover', project: projectId, installationState: stateContext(project), tasks, operatingRules: operatingRules(project, role),
-    next: `Task inventory: i247 board --project ${projectId}. Use handover read --inventory for full task details.` };
+    next: `Task inventory: i247 board${invocationConfigFlag(config)}. Use handover read --inventory for full task details.` };
 }
 
 export function renderHandover(result: ReturnType<typeof handover>): string {

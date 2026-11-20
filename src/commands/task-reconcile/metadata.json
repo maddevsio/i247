@@ -1,7 +1,8 @@
 {
   "name": "task-reconcile",
-  "inputs": "--project id --role id --session actual-thread-id --issue N [--format json]",
+  "inputs": "--role id --session actual-thread-id --issue N [--format json]",
   "description": "Acknowledge changed requirements as the current owner",
+  "installation": true,
   "permission": "github.update",
   "order": 17,
   "releasedWriter": true,

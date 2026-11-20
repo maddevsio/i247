@@ -27,7 +27,7 @@ it.each(['task-new', 'task-edit'])('documents generated headers in %s help', com
 });
 it('keeps metadata-only provenance edits idempotent across identical retries', () => {
   const s = editing();
-  files.writeFileSync(s.input, JSON.stringify({ project: 'example', issue: '8', state: 'auto', 'found-in': '#11' }));
+  files.writeFileSync(s.input, JSON.stringify({ issue: '8', state: 'auto', 'found-in': '#11' }));
   const args = ['task-edit', '--config', s.path, '--role', 'coordinator', '--session', 'root', '--format', 'json', '--input', s.input];
   runCli(args, text => s.output.push(text));
   const body = s.f.issues.get(8)!.body;

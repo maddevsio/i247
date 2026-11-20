@@ -88,7 +88,7 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
   expect(context.supervision.findings.discovery).toMatch(/configured board and finding inventory/);
   expect(context.supervision.findings.lifecycle).toMatch(/24-hour.*runtime verification evidence.*quiet day/);
   expect(context.validation).toEqual({ identity: expect.stringContaining('--role supervisor') });
-  for (const phrase of ['make quick', 'ci-status --sha', 'validation.attachments', 'no decision authoring command']) {
+  for (const phrase of ['make quick', 'validation.ci:', 'validation.attachments', 'no decision authoring command']) {
     expect(text).not.toContain(phrase);
   }
   expect(context.supervision.maxActiveImplementers).toBe(4);

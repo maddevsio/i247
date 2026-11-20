@@ -67,7 +67,7 @@ it.each([false, true])('retains earlier approvals after a new task-impl and reso
   } else {
     const next = result.entries[0].next;
     for (const [role, verdict] of [['reviewer', 'approve'], ['acceptor', 'accept']]) {
-      expect(next).toContain(`${role}: re-check ${head}; i247 decide --project example --role ${role} --session ${role} --issue 1 --pr 1 --verdict ${verdict} --notes decision.txt`);
+      expect(next).toContain(`${role}: re-check ${head}; i247 decide --role ${role} --session ${role} --issue 1 --pr 1 --verdict ${verdict} --notes decision.txt`);
     }
     expect(result).toMatchObject({ skipped: 1, delivered: 1 });
     expect(queueState.merged).toEqual([2]);

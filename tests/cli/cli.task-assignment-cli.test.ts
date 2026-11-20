@@ -16,7 +16,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
     const directory = temporaryDirectory('ordered-assignment-');
     const config = path.join(directory.path, 'config.json');
     fs.writeFileSync(config, JSON.stringify(verbState.f.config));
-    const argv = ['--config', config, '--project', 'example', '--role', 'coordinator', '--session', data.actors.coordinator.sessionId,
+    const argv = ['--config', config, '--role', 'coordinator', '--session', data.actors.coordinator.sessionId,
       '--issue', '8', '--target-role', 'acceptor', '--target-session', 'acceptor', '--format', 'json', 'task-assign'];
     const output: string[] = [];
     let refusal: unknown;
@@ -38,7 +38,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
       fs.writeFileSync(config, JSON.stringify(verbState.f.config));
       const checked = `## Checked\n${literalText}`;
       fs.writeFileSync(notes, checked);
-      const argv = ['--config', config, '--project', 'example', '--issue', '8', '--pr', '17', '--checkout', '/worker/selected'];
+      const argv = ['--config', config, '--issue', '8', '--pr', '17', '--checkout', '/worker/selected'];
       vi.stubEnv('SUMMARY', literalText);
       runCli([...argv, '--role', 'implementer', '--session', data.actors.implementer.sessionId, '--summary', literalText, 'task-impl'], () => {});
       expect(verbState.f.state().progress!.reason).toBe(literalText);
@@ -120,7 +120,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
       fs.writeFileSync(config, JSON.stringify(verbState.f.config));
       const output: string[] = [];
       const before = verbState.f.issues.get(8)!.body;
-      runCli(['--config', config, '--project', 'example', '--role', 'coordinator', '--session', data.actors.coordinator.sessionId,
+      runCli(['--config', config, '--role', 'coordinator', '--session', data.actors.coordinator.sessionId,
         '--issue', '8', '--target-role', 'reviewer', '--target-session', 'reviewer', '--format', format, 'task-assign'], value => output.push(value));
       if (format === 'json') expect(JSON.parse(output[0])).toMatchObject({ requestId: initial.requestId, result: { status: 'already assigned', changed: false } });
       else expect(output[0]).toContain('already assigned');
@@ -163,7 +163,7 @@ it('previews assignment aliases without writes across cycles and replacements', 
   const preview = (role: string, json = false) => {
     const output: string[] = [];
     const writes = verbState.f.calls.filter(call => call.patch).length;
-    runCli(['task-status', '--config', file, '--project', 'example', '--issue', '8', '--next-alias', role, '--format', json ? 'json' : 'text'], value => output.push(value));
+    runCli(['task-status', '--config', file, '--issue', '8', '--next-alias', role, '--format', json ? 'json' : 'text'], value => output.push(value));
     expect(verbState.f.calls.filter(call => call.patch)).toHaveLength(writes);
     return json ? JSON.parse(output[0]).alias : output[0].trim();
   };

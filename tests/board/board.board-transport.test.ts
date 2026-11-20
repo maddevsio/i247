@@ -8,12 +8,12 @@ import * as ownerCli from '../../src/cli/cli.js';
 const fixtureFile = scopedConfigFile();
 
 it('supports text and JSON CLI, rejects extra selectors and unavailable projects', async () => {
-  for (const args of [[], ['--project', 'example'], ['--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator'], ['--config', fixtureFile.path, '--project', 'example', 'extra']]) {
+  for (const args of [[], [], ['--config', fixtureFile.path, '--role', 'coordinator'], ['--config', fixtureFile.path, 'extra']]) {
     expect(() => ownerCli.runCli(['board', ...args], vi.fn())).toThrow('board requires');
   }
   for (const format of ['text', 'json']) {
     const output: string[] = [];
-    await ownerCli.runCli(['board', '--config', fixtureFile.path, '--project', 'example', '--format', format], s => output.push(s));
+    await ownerCli.runCli(['board', '--config', fixtureFile.path, '--format', format], s => output.push(s));
     expect(output.join('')).toContain(format === 'json' ? '"tasks": []' : 'Actionable:');
   }
   expect(() => ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'missing')).toThrow('readiness');

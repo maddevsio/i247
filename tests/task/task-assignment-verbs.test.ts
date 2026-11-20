@@ -77,7 +77,7 @@ it.each(['reserve', 'graphqlReserve'] as const)('uses desired %s values for assi
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(key === 'graphqlReserve' ? quota : null);
   vi.mocked(githubProcess.githubCore).mockReturnValue(key === 'reserve' ? quota : null);
   const invoke = (command: string, value: string[] = []) => runCli(['config', command, '--config', s.file,
-    '--project', 'example', '--role', 'coordinator', '--session', 'actual', '--key', `capacity.github.${key}`, ...value], () => {});
+    '--role', 'coordinator', '--session', 'actual', '--key', `capacity.github.${key}`, ...value], () => {});
   const refresh = () => { verbState.f.config = configFile.loadConfig(s.file); };
   refresh();
   expect(() => assign()).toThrow(/GitHub.*reserve: 999 left/);

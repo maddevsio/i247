@@ -42,6 +42,6 @@ it('advertises required state in help and the input contract', () => {
   expect(cliHelp('task-edit')).toContain('--state value');
   expect(cliHelp('task-edit')).not.toContain('[--state value]');
   const schema = z.fromJSONSchema(schemaDocument('task-edit').input);
-  expect(schema.safeParse({ project: 'example', issue: '8', text: 'Edit' }).success).toBe(false);
-  expect(schema.safeParse({ project: 'example', issue: '8', state: 'auto' }).success).toBe(true);
+  expect(schema.safeParse({ issue: '8', text: 'Edit' }).success).toBe(false);
+  expect(schema.safeParse({ issue: '8', state: 'auto' }).success).toBe(true);
 });

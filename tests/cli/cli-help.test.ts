@@ -46,5 +46,5 @@ it.each(commandCatalog)('parses the advertised $name usage', entry => {
 });
 
 it('refuses extra command-help positionals rather than discarding them', () => {
-  expect(() => runCli(['command-help', 'board', 'ignored-extra', '--project', 'i247'], () => {})).toThrow('no extra arguments');
+  expect(() => runCli(['command-help', 'board', 'ignored-extra'], () => {})).toThrow('no extra arguments');
 });

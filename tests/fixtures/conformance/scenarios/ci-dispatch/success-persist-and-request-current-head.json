@@ -5,8 +5,6 @@
   "args": [
     "--config",
     "config.json",
-    "--project",
-    "example",
     "--pr",
     "17",
     "--sha",

@@ -23,7 +23,7 @@ function fixture() {
   validateAdrCatalog(root);
   const call = (...args: string[]) => {
     let output = '';
-    runCli(['adr', '--config', join(root, 'config.yaml'), '--project', 'example', ...args], value => { output += value; });
+    runCli(['adr', '--config', join(root, 'config.yaml'), ...args], value => { output += value; });
     return output;
   };
   return { root, config, call };
@@ -50,13 +50,12 @@ it('creates from the project template, lists, shows, supersedes and checks after
 
 it('refuses malformed command selectors, unknown catalogs, metadata and tags', () => {
   const { root, call } = fixture();
-  for (const args of [[], ['unknown'], ['show'], ['show', '../x'], ['check', 'extra'], ['list', '--title', 'x'], ['list', '--project', 'missing'], ['new'], ['new', '--title', 'x'], ['show', 'missing'], ['list', '--status', 'draft']]) {
+  for (const args of [[], ['unknown'], ['show'], ['show', '../x'], ['check', 'extra'], ['list', '--title', 'x'], ['new'], ['new', '--title', 'x'], ['show', 'missing'], ['list', '--status', 'draft']]) {
     expect(() => call(...args)).toThrow();
   }
-  expect(() => runCli(['adr', 'check'], () => {})).toThrow('requires');
-  expect(() => runAdrCli(cliInput(['adr', 'check', '--project', 'example'], () => {}))).toThrow('adr requires configured project and arguments');
-  expect(() => runCli(['adr', 'check', '--project', 'example'], () => {})).toThrow('requires i247.yaml');
-  expect(() => runCli(['adr', 'supersede', 'first-decision', 'replacement', 'third', '--project', 'example'], () => {})).toThrow('no extra arguments');
+  expect(() => runAdrCli(cliInput(['adr', 'check'], () => {}))).toThrow('adr requires configured project and arguments');
+  expect(() => runCli(['adr', 'check'], () => {})).toThrow('requires i247.yaml');
+  expect(() => runCli(['adr', 'supersede', 'first-decision', 'replacement', 'third'], () => {})).toThrow('no extra arguments');
   expect(() => runCli(['adr', 'check', '--config', join(root, 'config.yaml')], () => {})).not.toThrow();
   expect(() => adrWriter.newAdr(root, 'Title', ['unknown'])).toThrow('Unknown decision tag');
   expect(() => adrWriter.newAdr(root, '!!!', ['cli'])).toThrow('ASCII');
@@ -131,7 +130,7 @@ it('executes every ADR subcommand from JSON and preserves equivalent flag reads'
   const { root, call } = fixture();
   const input = join(root, 'request.json');
   const json = (request: Record<string, string>) => {
-    fs.writeFileSync(input, JSON.stringify({ project: 'example', format: 'json', ...request }));
+    fs.writeFileSync(input, JSON.stringify({ format: 'json', ...request }));
     let output = '';
     runCli(['adr', '--config', join(root, 'config.yaml'), '--input', input], value => { output += value; });
     return output;

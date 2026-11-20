@@ -6,7 +6,7 @@ records trigger and evidence policy. Use the following observation workflow.
 For this repository's default configuration:
 
 ```sh
-i247 ci-status --project i247 --sha <full-head-sha> --pr <number> --ref <feature-branch>
+i247 ci-status --sha <full-head-sha> --pr <number> --ref <feature-branch>
 ```
 
 Use `ci-status --wait` to wait for a pending run. The i247 policy polls every

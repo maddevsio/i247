@@ -30,7 +30,7 @@ test.each([
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const stdout = vi.fn();
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(configuration());
-  const common = ['--config', '/controlled/config.json', '--project', 'example'];
+  const common = ['--config', '/controlled/config.json'];
   const identity = ['--role', 'coordinator', '--session', 'coordinator'];
   const flags = command === 'harness-update' ? common.slice(0, 2) : command === 'ci-status' ? [...common, '--sha', 'a'.repeat(40)]
     : command === 'ci-dispatch' ? [...common, '--pr', '17', '--sha', 'a'.repeat(40), '--ref', 'feature']
@@ -55,7 +55,7 @@ test.each(['body', 'startup', 'false'] as const)('preserves quiet progress and J
   const directory = temporaryDirectory('quiet-json-');
   const path = directory.path + '/request.json';
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(configuration());
-  const payload = { config: '/controlled/config.json', project: 'example', format: 'json', ...(mode === 'startup' ? {} : { quiet: mode === 'body' }) };
+  const payload = { config: '/controlled/config.json', format: 'json', ...(mode === 'startup' ? {} : { quiet: mode === 'body' }) };
   writeFileSync(path, JSON.stringify(payload));
   vi.spyOn(throttle, 'withThrottleCommand').mockImplementation((_context, operation) => operation());
   vi.mocked(read.showBoard).mockImplementation(context => {

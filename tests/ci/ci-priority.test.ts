@@ -65,7 +65,7 @@ it('admits critical peers and dispatches ordinary work with a notice when critic
 it('exposes the shared dispatch without a wait through CLI text and JSON', () => {
   const loader = vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   vi.mocked(ci.ciSnapshot).mockReturnValue(nativeCiEvidence());
-  const args = ['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'critical'];
+  const args = ['ci-dispatch', '--config', 'fixture.yaml', '--sha', candidateSha, '--pr', '17', '--ref', 'critical'];
   try {
     const output: string[] = [];
     runCli(args, text => output.push(text));
@@ -73,7 +73,7 @@ it('exposes the shared dispatch without a wait through CLI text and JSON', () =>
     runCli([...args, '--format', 'json'], text => output.push(text));
     expect(JSON.parse(output[1]).status).toBe('success');
     for (const invalid of [args.concat('extra'), args.concat('--role', 'implementer'), ...['--config', '--pr', '--sha', '--ref'].map(flag => args.filter((_, index) => index !== args.indexOf(flag) && index !== args.indexOf(flag) + 1))]) expect(() => runCli(invalid, () => {})).toThrow('requires');
-    expect(() => runCli(args.map(value => value === 'example' ? 'absent' : value), () => {})).toThrow('identity mismatch');
+    expect(() => runCli([...args, '--project', 'absent'], () => {})).toThrow("Unknown option '--project'");
   } finally { loader.mockRestore(); }
 });
 
@@ -172,7 +172,7 @@ it.each([false, true])('keeps explicit candidate dispatch until runner start; qu
   const output: string[] = [];
   config.ci.precedence = 'never';
   try {
-    const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', candidateSha, '--pr', '17', '--ref', 'critical', '--lane', 'candidate', ...(quiet ? ['--quiet'] : [])], value => output.push(value));
+    const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--sha', candidateSha, '--pr', '17', '--ref', 'critical', '--lane', 'candidate', ...(quiet ? ['--quiet'] : [])], value => output.push(value));
     expect(output).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(config.policy.ciWaitInitialMs);
     await waiting;

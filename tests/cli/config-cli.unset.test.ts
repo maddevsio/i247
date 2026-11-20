@@ -17,7 +17,7 @@ function setup() {
   const { config, file, store: overlay } = desiredScenario();
   let output = '';
   const invoke = (command: string, extra: string[] = []) => {
-    cli.runCli(['config', command, '--config', file, '--project', 'example', '--format', 'json', ...extra], text => { output = text; });
+    cli.runCli(['config', command, '--config', file, '--format', 'json', ...extra], text => { output = text; });
     return JSON.parse(output) as { values: { key: string; value: unknown; source: string }[] };
   };
   const flags = ['--role', 'coordinator', '--session', 'unset-session', '--key', 'ci.runners'];
@@ -44,7 +44,7 @@ it('removes one desired field, restores its default and repeats without another 
 it('unsets desired values through JSON without creating a legacy overlay', () => {
   const s = setup();
   const request = paths.join(s.file, '..', 'request.json');
-  fs.writeFileSync(request, JSON.stringify({ command: 'unset', project: 'example', key: 'ci.runners' }));
+  fs.writeFileSync(request, JSON.stringify({ command: 'unset', key: 'ci.runners' }));
   let result = '';
   cli.runCli(['config', '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--input', request, '--format', 'json'], text => { result = text; });
   expect(JSON.parse(result).values).toContainEqual({ key: 'ci.runners', value: 1, source: 'desired-config' });
@@ -80,7 +80,7 @@ function showDelivery(delivery: Record<string, unknown>, format?: string) {
   config.delivery = delivery;
   fs.writeFileSync(s.file, yaml.stringify(config));
   let output = '';
-  cli.runCli(['config', 'show', '--config', s.file, '--project', 'example', ...(format ? ['--format', format] : [])], text => { output = text; });
+  cli.runCli(['config', 'show', '--config', s.file, ...(format ? ['--format', format] : [])], text => { output = text; });
   return output;
 }
 

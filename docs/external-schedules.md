@@ -35,7 +35,7 @@ are deliberate config pins; they take precedence and report mismatches.
 Read both backends through the same inventory:
 
 ```sh
-i247 schedule status --config /absolute/factory.yaml --project example --format json
+i247 schedule status --config /absolute/factory.yaml --format json
 ```
 
 Status reports the installation ID, current desired revision, owner and audience
@@ -62,7 +62,7 @@ Read back the actual task ID, bound thread, cadence, prompt, enabled state and
 next run before registering a receipt:
 
 ```sh
-i247 schedule bind --config /absolute/factory.yaml --project example --role coordinator --session actual-coordinator-thread --input-file /absolute/actual-receipt.json
+i247 schedule bind --config /absolute/factory.yaml --role coordinator --session actual-coordinator-thread --input-file /absolute/actual-receipt.json
 ```
 
 The receipt contains `installationId`, `scheduleId`, `backend`, actual
@@ -104,7 +104,7 @@ and delivery memory unchanged. Successful reminder delivery does not resolve an
 external loan or remove its pending obligation. Durable one-shot completion
 prevents replay after digest-cache loss; a completed loan is not reactivated.
 
-Run `i247 schedule run --config /absolute/factory.yaml --project example
+Run `i247 schedule run --config /absolute/factory.yaml
 --dry-run --format json` first. Dry-run prints the intended queue messages and
 leaves observation/delivery state unchanged. Then run without `--dry-run`.
 The configurable `alias` prefixes each digest; its default is `[i247 scheduler · automation]`.
@@ -114,7 +114,7 @@ The message also names the project and schedule.
 Start the foreground scheduler directly with the installed CLI:
 
 ```sh
-i247 schedule loop --config /absolute/factory.yaml --project example
+i247 schedule loop --config /absolute/factory.yaml
 ```
 
 It runs a pass immediately, then every 60 seconds by default. `--tick-seconds`
@@ -157,15 +157,15 @@ preserve that user's HOME/USERPROFILE. Commands run directly without a shell.
 
 Keep-alive examples (replace absolute paths and create log directories first):
 
-- Linux: `systemd-run --user --unit=i247-schedule --property=Restart=on-failure /absolute/node /absolute/i247/bin/i247.mjs schedule loop --config /absolute/factory.yaml --project example`.
+- Linux: `systemd-run --user --unit=i247-schedule --property=Restart=on-failure /absolute/node /absolute/i247/bin/i247.mjs schedule loop --config /absolute/factory.yaml`.
   This transient unit lasts until reboot; for login startup put the same ExecStart
   and Restart in a user service and enable it with `systemctl --user enable --now i247-schedule`.
 - macOS: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.i247.schedule.plist`.
   Create that plist with Label `local.i247.schedule`, ProgramArguments containing
   the absolute Node path, i247.mjs path, `schedule`, `loop`, `--config`, config
-  path, `--project`, project ID; set RunAtLoad and KeepAlive to true and
+  path. Set RunAtLoad and KeepAlive to true and
   StandardOutPath / StandardErrorPath to absolute log paths.
-- Windows (PowerShell): `schtasks /Create /TN i247-schedule /SC ONLOGON /TR '"C:\Program Files\nodejs\node.exe" C:\i247\bin\i247.mjs schedule loop --config C:\i247\factory.yaml --project example' /F`.
+- Windows (PowerShell): `schtasks /Create /TN i247-schedule /SC ONLOGON /TR '"C:\Program Files\nodejs\node.exe" C:\i247\bin\i247.mjs schedule loop --config C:\i247\factory.yaml' /F`.
   Run the task as the authenticated user. In Task Scheduler settings disable the
   execution time limit and enable restart on failure. Stop gracefully with Ctrl+C
   when run in a console; forced service/task termination can leave the lock.
@@ -233,7 +233,7 @@ selecting `sensor-alert` receive owner digests containing an act-now crossing;
 a channel selecting both events receives one message for that pass. Sensor
 `audience` filtering applies before delivery. `sense` remains read-only.
 
-`i247 notify --project example --role supervisor --session actual-thread-id
+`i247 notify --role supervisor --session actual-thread-id
 --to owner --text 'Operator attention requested'` sends an explicit message with
 the configured role alias. The prefix resolves active canonical assignments by
 trusted role/session and uses the canonical assignment owner, or the configured role
@@ -266,8 +266,8 @@ From the deployed checkout, verify before enabling delivery:
 
 ```sh
 bin/i247 config check
-bin/i247 sense --project i247 --sensor coordinator-turn-rate --role supervisor
-bin/i247 schedule run --project i247 --dry-run --format json
+bin/i247 sense --sensor coordinator-turn-rate --role supervisor
+bin/i247 schedule run --dry-run --format json
 ```
 
 Inspect `schedule status` and the actual existing scheduler before adoption.
@@ -305,7 +305,7 @@ their captured configuration.
 
 ## Sensor observations and configuration
 
-`i247 sense --project i247 [--sensor capacity|board|conflicts]` observes sensors
+`i247 sense [--sensor capacity|board|conflicts]` observes sensors
 in compact text (one section per sensor) or `--format json`. An all-sensor read
 starts independent observations with a 10-second budget each; slow readers return
 `pending/slow` with unknown act-now state. Built-ins reuse capacity, readiness board
@@ -336,9 +336,9 @@ sensors:
     thresholds: [{path: active, above: 4}]
 ```
 
-`i247 schedule run --project i247 [--dry-run]` performs one configured sensor
+`i247 schedule run [--dry-run]` performs one configured sensor
 observation/delivery pass. External timers own cadence; T3 ticks remain
-self-reminders and wake-ups. Use `i247 schedule loop --project i247` for a foreground scheduler (60 s tick). See [the cross-platform startup and recovery guide](external-schedules.md).
+self-reminders and wake-ups. Use `i247 schedule loop` for a foreground scheduler (60 s tick). See [the cross-platform startup and recovery guide](external-schedules.md).
 
 ## Action-time host load
 

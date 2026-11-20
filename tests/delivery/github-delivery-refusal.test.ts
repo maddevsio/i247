@@ -57,7 +57,7 @@ it('retains published decisions and CI after merge refusal and retries without m
   expect(verbState.f.state().decisions).toEqual(before.decisions);
   expect(verbState.f.state().delivery).toBeUndefined();
   const output = vi.fn();
-  runCli(['task-status', '--config', fixtureFile.path, '--project', 'example', '--issue', '8', '--format', 'json'], output);
+  runCli(['task-status', '--config', fixtureFile.path, '--issue', '8', '--format', 'json'], output);
   expect(JSON.parse(output.mock.calls[0][0]).ci.status).toBe('success');
   restore();
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
@@ -73,7 +73,7 @@ it('renders a recorded gh merge refusal as exit 2 with one public line and no st
   prepareDeliveryCandidate();
   rejectMerge(Object.assign(new Error('private stack'), { stderr: 'GraphQL: workflow without workflow scope (mergePullRequest)' }));
   writeFileSync(fixtureFile.path, JSON.stringify(verbState.f.config));
-  const result = await invokeMain(['deliver', '--config', fixtureFile.path, '--project', 'example', '--role', 'coordinator', '--session', 'director', '--issue', '8', '--pr', '17']);
+  const result = await invokeMain(['deliver', '--config', fixtureFile.path, '--role', 'coordinator', '--session', 'director', '--issue', '8', '--pr', '17']);
   expect(result.status).toBe(2);
   expect(result.stderr).toContain('gh auth refresh -h github.com -s workflow');
   expect(result.stderr).not.toContain('private stack');

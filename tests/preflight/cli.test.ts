@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { scopedConfigFile } from '../fixtures/scoped-config.js';
 
 const fixture = scopedConfigFile();
-const args = ['briefing', '--config', fixture.path, '--project', 'example', '--role', 'implementer'];
+const args = ['briefing', '--config', fixture.path, '--role', 'implementer'];
 
 it('preserves the exact full briefing in the dry-run prompt and adds the fixed instruction', async () => {
   let briefingJson = '';

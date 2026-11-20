@@ -65,8 +65,6 @@
           "$ROOT/config.json",
           "--format",
           "json",
-          "--project",
-          "example",
           "--role",
           "coordinator",
           "briefing"
@@ -80,8 +78,6 @@
           "$ROOT/config.json",
           "--format",
           "json",
-          "--project",
-          "example",
           "--issue",
           "8",
           "task-status"
@@ -95,8 +91,6 @@
           "$ROOT/config.json",
           "--format",
           "json",
-          "--project",
-          "example",
           "--pr",
           "17",
           "--issue",
@@ -127,8 +121,6 @@
           "$ROOT/config.json",
           "--format",
           "json",
-          "--project",
-          "example",
           "board"
         ],
         "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"

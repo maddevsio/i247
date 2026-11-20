@@ -130,9 +130,9 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
 it('uses launcher defaults safely and carries waiting and exact decision guidance', () => {
   const config = configuration();
   const defaultConfig = `${process.cwd()}/i247.yaml`;
-  expect(JSON.parse(startupContext(config, 'reviewer', 'example', `${process.cwd()}/i247.yaml`)).runtime).not.toContain('--config');
+  expect(JSON.parse(startupContext(config, 'reviewer', 'example')).runtime).not.toContain('--config');
   const absolute = JSON.parse(startupContext(config, 'reviewer', 'example', defaultConfig));
-  expect(absolute.runtime).not.toContain('--config');
+  expect(absolute.runtime).toContain(`--config '${defaultConfig}'`);
   expect(absolute.runtime).toContain(' review --role reviewer');
   expect(absolute.prReadiness.completion).toContain(' review ');
   expect(absolute.decisionGuidance.join(' ')).toContain('Review: APPROVE|CHANGES @ <sha>');

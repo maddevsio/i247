@@ -1,6 +1,6 @@
 # Project board
 
-`i247 board --project example` prints a read-only project overview. Select another
+`i247 board` prints a read-only project overview. Select another
 configuration with `--config path`; `--format json` includes full titles, candidate
 SHAs, dependencies and the existing PR readiness projection.
 

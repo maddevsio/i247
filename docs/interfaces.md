@@ -6,8 +6,7 @@ The [write-command reference](task-verbs.md) retains trusted identity and lifecy
 behavior; per-verb registrations provide shared metadata.
 
 `i247 help` lists supported commands and required inputs. `briefing` reads
-configured role/project guidance without claiming work. Use explicit PROJECT
-and consistent CONFIG; task JSON projectId must match. SESSION is the assigned
+configured role/project guidance without claiming work. Use a consistent configuration. The projectId in low-level task operation JSON must match its configured id. SESSION is the assigned
 T3 thread ID, selected at trusted startup rather than inside operation input.
 
 Every command defaults to compact text: summary first, one line per fact, and `next:` last.
@@ -15,7 +14,7 @@ Use `--format json` for complete machine-readable results, history and evidence.
 `--format brief` and `--format markdown` are aliases for text. Long text fields retain
 up to 300 Unicode characters with `… (full: --format json)`; reasons, blockers and
 the final `next:` remain visible. Text has no serialized size rejection.
-`i247 briefing --role id --project id` shows role, project, allowed commands and context pointers. Missing facts remain unknown. `command-help` for task-update or
+`i247 briefing --role id` shows role, project, allowed commands and context pointers. Missing facts remain unknown. `command-help` for task-update or
 task-decision returns the executable input fields when composing those operations.
 Writes check current ownership, version, requirements, candidate and work cycle.
 One writer owns each conflicting body. Retain request identity for explicit retry;
@@ -45,7 +44,7 @@ See [worker protocol](worker-protocol.md), [manual CI](manual-ci.md) and
 The supervisor and configured coordinator create tasks only through `task-new`:
 
 ```sh
-i247 task-new --state auto --project example --role coordinator --session actual-thread-id \
+i247 task-new --state auto --role coordinator --session actual-thread-id \
   --title "Bounded task" --input-file task.md --priority medium --depends '#12,#14' --dry-run
 ```
 
@@ -104,7 +103,7 @@ or `auto` to recompute readiness from dependencies (only the supervisor may leav
 backlog). Omitting state refuses without writes and names the current state:
 
 ```sh
-i247 task-edit --project example --role coordinator --session actual-thread-id \
+i247 task-edit --role coordinator --session actual-thread-id \
   --issue 117 --state auto --input-file updated-task.md --dry-run
 ```
 
@@ -145,7 +144,7 @@ is refused without writes and names the current state and allowed values. Auto
 computes ready/waiting from native dependencies; backlog ignores readiness.
 Other values are refused before writes. Editing sets one state label and keeps
 unrelated labels. Only `--role supervisor` may move an existing backlog task to auto:
-`i247 task-edit --project example --role supervisor --session actual-thread-id --issue N --state auto`.
+`i247 task-edit --role supervisor --session actual-thread-id --issue N --state auto`.
 Omit --input-file for a state-only edit retaining the current requirements.
 
 i247 reads literal flag values directly, with no Make or shell interpolation inside
@@ -186,7 +185,7 @@ readiness.
 
 ### Issue images
 
-`i247 task-status --project example --issue N` reports `attachments: N` from the
+`i247 task-status --issue N` reports `attachments: N` from the
 issue and all observed comments using GitHub's `full+json` HTML. To inspect
 images, rerun immediately with `--attachments /absolute/worktree/.state/attachments`.
 The read-only command downloads signed image URLs with Node and prints each
@@ -218,7 +217,7 @@ Long commands report phases, elapsed time and wait heartbeats on stderr. Use
 use `I247_QUIET_PROGRESS=1 make setup`. Stdout and JSON results stay unchanged.
 
 Use `i247 help --role implementer` for role-relevant tools and stage guidance,
-or `i247 help --all` for the full catalog. Add `--project i247 --issue N` to
+or `i247 help --all` for the full catalog. Add `--issue N` to
 show only the current workflow stage’s verbs for that role, with a one-line reason. `command-help` requires an explicit role.
 Task creation requires explicit `--state auto|backlog` (`ready` remains an alias for `auto`).
 The [CLI audit](cli-audit-442.md) records retained defaults and remaining parity work.
@@ -230,23 +229,21 @@ Standalone HTML output has been removed. See [CLI output compatibility](output-f
 
 ## Command examples
 
-Generic command examples below use `--project example`. Set `CONFIG` to your own
-configuration with that key, or substitute your configured project id. For this
-repository, the default configuration uses `--project i247`. Replace example
-issue, PR and SHA values with your assigned task and candidate.
+Run these examples from the target checkout or pass `--config PATH` to select it
+explicitly. Replace example issue, PR and SHA values with your assigned task and candidate.
 
 | Command | Purpose |
 | --- | --- |
-| `i247 briefing --role implementer --project example` | Read role and project context |
-| `i247 finding --project example --role coordinator --session actual-thread-id --class race --title "Defect" --input-file finding.md` | Record a factory finding or append an occurrence |
-| `i247 task-new --state auto --project example --role coordinator --session actual-thread-id --title "Bounded task" --input-file task.md --priority medium` | Create a task through the validated template |
-| `i247 task-status --project example --issue 65` | Read owner, blockers and next action |
+| `i247 briefing --role implementer` | Read role and project context |
+| `i247 finding --role coordinator --session actual-thread-id --class race --title "Defect" --input-file finding.md` | Record a factory finding or append an occurrence |
+| `i247 task-new --state auto --role coordinator --session actual-thread-id --title "Bounded task" --input-file task.md --priority medium` | Create a task through the validated template |
+| `i247 task-status --issue 65` | Read owner, blockers and next action |
 | [Meaning-only write commands](task-verbs.md) | Assign, start, report, review, release and deliver |
-| `i247 decide --project example --role acceptor --session thread --issue 65 --pr 123 --verdict accept --notes notes.md` | Publish the role’s configured independent decision |
-| `i247 pr-status --project example --pr 123 --issue 65` | Read PR readiness |
-| `i247 ci-status --project example --sha full-sha --pr 123 --ref feature-branch` | Observe candidate CI and suggested action |
-| `i247 pr-check --project example --role coordinator --session actual-thread-id --pr 123 --issue 65 --sha full-sha` | Check delivery prerequisites |
-| `i247 task-deliver --project example --role coordinator --session actual-thread-id --pr 123 --issue 65 --sha full-sha` | Evaluate the delivery gate |
+| `i247 review --role reviewer --session thread --issue 65 --pr 123 --verdict approve --notes notes.md` | Publish the role’s configured independent decision |
+| `i247 pr-status --pr 123 --issue 65` | Read PR readiness |
+| `i247 ci-status --sha full-sha --pr 123 --ref feature-branch` | Observe candidate CI and suggested action |
+| `i247 pr-check --role coordinator --session actual-thread-id --pr 123 --issue 65 --sha full-sha` | Check delivery prerequisites |
+| `i247 task-deliver --role coordinator --session actual-thread-id --pr 123 --issue 65 --sha full-sha` | Evaluate the delivery gate |
 | `make check` | Run all quality gates |
 
 ## CLI migration and request encodings
@@ -266,19 +263,19 @@ Existing legacy storage is reused in place; new installations use i247. See
 Each verb accepts the same request through flags or `--input request.json`.
 Use `--input -` to read a JSON object from stdin. JSON keys match flag names;
 number selectors use decimal strings, and switches use booleans. Keep trusted
-`--role` and `--session` in startup flags. Do not mix request flags or positionals with JSON; project belongs in the payload.
+`--role` and `--session` in startup flags. Do not mix request flags or positionals with JSON.
 `--config`, `--format` and `--quiet` may remain startup flags if absent from the object.
 Use the startup `--quiet` flag to suppress dependency-bootstrap progress too.
 `i247 <verb> --schema` prints payload and JSON output schemas; trusted identity
 stays in startup flags. For configured decision verdict enums, include
-`--project`, `--role` and the selected `--config` when requesting the schema;
+`--role` and the selected `--config` when requesting the schema;
 `--help` and `command-help <verb>` derive parameters from the input schema.
 
-For reads: `i247 task-status --project i247 --issue 287 --format json`.
+For reads: `i247 task-status --issue 287 --format json`.
 For text writes:
 
 ```sh
-printf '%s\n' '{"project":"i247","issue":"287","pr":"123","summary":"Verified result"}' |
+printf '%s\n' '{"issue":"287","pr":"123","summary":"Verified result"}' |
   i247 task-impl --role implementer --session "$T3CODE_THREAD_ID" --input -
 ```
 
@@ -293,7 +290,6 @@ Long-text verbs (`review`, `decide`, `task-impl`, `task-new`, `task-edit`,
 
 ```markdown
 ---
-project: i247
 issue: "289"
 pr: "123"
 ---

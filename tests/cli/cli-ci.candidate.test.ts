@@ -29,7 +29,7 @@ it.each([false, true])('candidate CLI waits for runner admission and retries dis
     vi.mocked(childProcess.execFileSync).mockImplementation((_command, args) => String(args![1]).endsWith('/rerun') ? '' : JSON.stringify({ status: 'completed', conclusion: 'cancelled' }));
     recordDisplacedRun(config, fixture.candidateSha, 99);
     const output: string[] = [];
-    const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--project', 'example', '--sha', fixture.candidateSha,
+    const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--sha', fixture.candidateSha,
       '--pr', '17', '--ref', 'feature', '--lane', 'candidate', '--format', 'json', ...(quiet ? ['--quiet'] : [])], value => output.push(value));
     expect(output).toEqual([]);
     observe.mockReturnValue(started);

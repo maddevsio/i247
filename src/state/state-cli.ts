@@ -106,7 +106,7 @@ export function runStateCli({ values, positionals, output }: CliContext) {
   if (!['status', 'check'].includes(command) && !preview) {
     const actor = { role: values.role ?? '', sessionId: values.session ?? '' };
     authorize(config, actor, 'config.operational');
-    requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config, config.id);
+    requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config);
   }
   stateOperation(config, command, values, output);
 }

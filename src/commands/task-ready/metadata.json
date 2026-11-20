@@ -1,7 +1,8 @@
 {
   "name": "task-ready",
-  "inputs": "--project id --role id --session actual-thread-id --issue N [--config path] [--format json]",
+  "inputs": "--role id --session actual-thread-id --issue N [--config path] [--format json]",
   "description": "Promote an open task outside backlog when all native dependencies are closed",
+  "installation": true,
   "permission": "task.ready",
   "order": 25,
   "releasedWriter": true,

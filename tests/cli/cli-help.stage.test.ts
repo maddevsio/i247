@@ -23,7 +23,7 @@ it('observes the current task stage for text and JSON help', () => snapshots.wit
   vi.spyOn(status, 'projectTaskStatus').mockReturnValue({} as ReturnType<typeof status.projectTaskStatus>);
   const projection = vi.spyOn(candidate, 'taskCandidate').mockReturnValue({ stage: 'implementation' } as ReturnType<typeof candidate.taskCandidate>);
   const output: string[] = [];
-  const args = ['help', '--config', config, '--project', 'example', '--issue', '547', '--role', 'implementer'];
+  const args = ['help', '--config', config, '--issue', '547', '--role', 'implementer'];
   runCli(args, text => output.push(text));
   runCli([...args, '--format', 'json'], text => output.push(text));
   expect(JSON.parse(output[1]).commands.map((row: { name: string }) => row.name)).toEqual(['task-start', 'task-impl']);
@@ -38,6 +38,6 @@ it('retains role help for legacy projects and validates issue selectors', () => 
   const file = scopedConfigFile();
   const values = { config: file.path, project: 'example', role: 'implementer' };
   expect(helpCatalog({ ...values, issue: '8' })).toEqual(helpCatalog(values));
-  expect(() => cliHelp('help', { config, role: 'implementer', issue: '8' })).toThrow('requires --project');
+  expect(() => cliHelp('help', { config, role: 'implementer', issue: '0' })).toThrow('requires a positive --issue');
   expect(() => cliHelp('help', { ...values, issue: '0' })).toThrow('positive --issue');
 });

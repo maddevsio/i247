@@ -27,7 +27,7 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
       expect(help.flags).toContain('--text');
       for (const format of ['text', 'json']) {
         const output: string[] = [];
-        runCli(['--config', fixtureFile.path, '--project', 'example', '--role', role, '--format', format, 'command-help', command], value => output.push(value));
+        runCli(['--config', fixtureFile.path, '--role', role, '--format', format, 'command-help', command], value => output.push(value));
         for (const instruction of instructions) {
           expect(output.join('')).toContain(instruction);
           expect(renderHelp(help)).toContain(instruction);
@@ -67,15 +67,15 @@ it('briefs implementers and code reviewers on the enforced structure limits', ()
 it('exposes CLI help/schema and rejects retired runtime or malformed startup', () => {
   const output:string[]=[];  const write=(value:string)=>output.push(value);
   runCli(['--format', 'json', 'help'],write);  const help=output.pop();  expect(JSON.parse(help!).commands.some((entry: { name: string }) => entry.name === 'task-decision')).toBe(true);
-  const args=['--config', fixtureFile.path,'--role','reviewer','--project','example'];
+  const args=['--config', fixtureFile.path,'--role','reviewer',];
   runCli(['--format', 'json', ...args,'briefing'],write);  expect(JSON.parse(output.pop()!).role).toBe('reviewer');
   runCli(['--format', 'json', ...args,'command-help','task-decision'],write);  expect(JSON.parse(output.pop()!).schema).toBeDefined();
-  expect(()=>runCli(['--format', 'json', '--config', fixtureFile.path,'--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow('identity mismatch');
+  expect(()=>runCli(['--format', 'json', '--config', fixtureFile.path,'--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow("Unknown option '--project'");
   expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('Unknown project');
   const handoff=JSON.parse(bootstrapOwner.startupContext(configuration(),'reviewer','example','alternate config.yaml'));
-  expect(handoff.next).toContain(`--project 'example' --config '${process.cwd()}/alternate config.yaml'`);
-  expect(handoff.prReadiness.start).toContain(`--project 'example' --config '${process.cwd()}/alternate config.yaml'`);
-  expect(commandHelp(configuration(),'reviewer','task-decision','example','alternate config.yaml').command).toContain("--config 'alternate config.yaml'");
+  expect(handoff.next).toContain(`--config '${process.cwd()}/alternate config.yaml'`);
+  expect(handoff.prReadiness.start).toContain(`--config '${process.cwd()}/alternate config.yaml'`);
+  expect(commandHelp(configuration(),'reviewer','task-decision','example','alternate config.yaml').command).toContain(`--config '${process.cwd()}/alternate config.yaml'`);
   for (const flag of ['--config','--role']) {
     const missing=args.slice();missing.splice(missing.indexOf(flag),2);
     expect(()=>runCli(['--format', 'json', ...missing,'briefing'],write)).toThrow('requires');

@@ -8,8 +8,9 @@ const references = (refs: string[]) => refs.map(prReference).join(', ');
 
 export function readinessMarkdown(status: ReturnType<typeof prStatus>): string {
   const rows = status.body.acRows.filter(row => row.evidence.length).map(row => `- ${row.id}: ${references(row.evidence)}`);
-  const final = ['ci', 'review', 'decision'].map((source, index) => {
+  const final = ['ci', 'review', 'decision'].flatMap((source, index) => {
     const gates = status.finalChecks.filter(row => row.source === source);
+    if (source === 'decision' && gates.length === 0) return [];
     const passed = gates.length > 0 && gates.every(row => row.passed);
     return `- [${passed ? 'x' : ' '}] ${['Full CI green on exact head', 'Independent review passed', 'Product acceptance passed'][index]}${passed ? ` (${references(gates.flatMap(row => row.refs))})` : ''}`;
   });

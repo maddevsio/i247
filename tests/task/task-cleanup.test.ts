@@ -68,7 +68,7 @@ it('retains checkout ownership across repository rename and old origin URLs', ()
 it('binds ownership durably, deletes only delivered work and supports CLI JSON and completed retries', () => {
   bind();
   const write = vi.fn();
-  const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--issue', '8', 'task-cleanup'];
+  const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-cleanup'];
   assertBudget('cleanup delivered checkout', () => runCli([...args, '--format', 'json'], write));
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
   expect(trees).toHaveLength(1); expect(refs).toBe('');
@@ -171,7 +171,7 @@ it('reports the remaining branch deletion as JSON after a restarted partial clea
   failure = 'branch'; expect(() => run()).toThrow('uncertain'); failure = '';
   vi.mocked(process.cwd).mockReturnValue(main);
   const output = vi.fn();
-  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--issue', '8', '--format', 'json', 'task-cleanup'], output);
+  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', '--format', 'json', 'task-cleanup'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ command: 'task-cleanup', removed: ['feature/task'] });
 });
 
@@ -192,7 +192,7 @@ it('binds an explicit linked checkout from main and preserves binding refusals',
   expect(() => explicit(main)).toThrow('git switch -c task/8 origin/HEAD');
   expect(() => explicit(directory.path)).toThrow('linked worktree');
   f.issues.get(8)!.state = 'open';
-  const start = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--issue', '8', '--checkout', own, 'task-start'];
+  const start = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', '--checkout', own, 'task-start'];
   runCli(start, () => {});
   f.issues.get(8)!.state = 'closed';
   expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toMatchObject({ path: own, branch: 'refs/heads/feature/task', plan: null });
@@ -200,7 +200,7 @@ it('binds an explicit linked checkout from main and preserves binding refusals',
   expect(() => explicit(own, 99)).toThrow('another task/session');
   expect(() => run()).toThrow('does not match');
   const output = vi.fn();
-  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--issue', '8', '--checkout', own, '--format', 'json', 'task-cleanup'], output);
+  runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', '--checkout', own, '--format', 'json', 'task-cleanup'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
 });
 

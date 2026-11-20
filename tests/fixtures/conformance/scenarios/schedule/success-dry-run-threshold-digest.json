@@ -6,8 +6,6 @@
     "run",
     "--config",
     "config.json",
-    "--project",
-    "example",
     "--dry-run",
     "--format",
     "json"

@@ -247,7 +247,7 @@ it('keeps a complete briefing on stdout after one rebuild-wait line on stderr', 
   const { runCli } = await import('../src/cli/cli.js');
   const { scopedConfigFile } = await import('./fixtures/fixture.js');
   const config = scopedConfigFile();
-  const args = ['briefing', '--config', config.path, '--project', 'example', '--role', 'implementer'];
+  const args = ['briefing', '--config', config.path, '--role', 'implementer'];
   let expected = '';
   runCli(args, value => { expected = value; });
   prepare(temp.path);

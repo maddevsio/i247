@@ -21,7 +21,9 @@ function operator() {
 it.each([
   ['refuses missing configuration, mismatched identity, unsupported commands and incomplete destructive arguments', (s: ReturnType<typeof operator>) => {
   expect(() => runStateCli(cliInput(['state', 'status'], () => {}))).toThrow('requires --config');
-  expect(() => s.invoke('status', ['--project', 'foreign'], false)).toThrow('identity mismatch');
+  const mismatched = cliInput(['state', 'status', '--config', s.file], () => {});
+  mismatched.values.project = 'different-installation';
+  expect(() => runStateCli(mismatched)).toThrow('identity mismatch');
   expect(() => s.invoke('unsupported')).toThrow('Unknown state');
   for (const command of ['bind', 'guard', 'resume', 'reconcile']) expect(() => s.invoke(command)).toThrow();
   expect(() => s.invoke('reconcile', ['--key', 'loan'])).toThrow();

@@ -13,7 +13,7 @@ import { githubCommandInput } from '../../src/cli/github-cli-input.js';
 
 it('uses the selected repository for issue and PR observations with overlapping numbers', () => {
   const configPath = join(githubCliState.dir, 'two.yaml'); fs.writeFileSync(configPath, stringify(githubCliState.f.config));
-  const args = ['--config', configPath, '--project', 'example', '--issue', '8', '--format', 'json'];
+  const args = ['--config', configPath, '--issue', '8', '--format', 'json'];
   runCli(['--format', 'json', ...args, 'task-status'], () => {});
   runCli(['--format', 'json', ...args, '--pr', '17', 'pr-status'], () => {});
   expect(githubCliState.f.calls.length).toBeGreaterThan(0);
@@ -23,7 +23,7 @@ it('uses the selected repository for issue and PR observations with overlapping 
   expect(JSON.parse(String(nativeReads[0][2]?.input)).variables).toEqual({ owner: 'maddevsio', name: 'i247' });
   githubCliState.f.calls.length = 0;
   const file = request({ projectId: 'other', issue: 8, requestId: 'cross-project', expectedVersion: 1, action: 'reconcile' });
-  expect(() => runCli(['--format', 'json', '--config', configPath, '--role', 'implementer', '--session', 'builder', '--project', 'example', '--input-file', file, 'github-call', 'github.update'], () => {})).toThrow('must match');
+  expect(() => runCli(['--format', 'json', '--config', configPath, '--role', 'implementer', '--session', 'builder', '--input-file', file, 'github-call', 'github.update'], () => {})).toThrow('must match');
   expect(githubCliState.f.calls).toEqual([]);
 });
 
@@ -32,7 +32,7 @@ it('uses issue 12 facts for task status and the explicitly selected PR contract'
   const state = canonicalState(12); state.assignment!.scope = ['TASK-IMPL']; githubCliState.f.setState(state);
   const output: string[] = [];
   const write = (value: string) => { output.push(value); };
-  const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--project', 'example', '--format', 'json'];
+  const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--format', 'json'];
   runCli(['--format', 'json', ...args, '--issue', '12', 'task-status'], write);
   expect(JSON.parse(output.at(-1)!).decisions.map((item: { scope: string }) => item.scope)).toContain('TASK-REVIEW');
   expect(() => runCli(['--format', 'json', ...args, '--pr', '17', '--sha', fixture.candidateSha, '--issue', '12', '--role', 'implementer', '--session', 'builder', 'pr-check'], write)).toThrow('Delivery blocked');
@@ -44,7 +44,7 @@ it('uses issue 12 facts for task status and the explicitly selected PR contract'
 it('scopes ordinary PR render, publication and delivery to ISSUE without a new contract or pilot fallback', () => {
   const issue = { ...githubCliState.f.issues.get(18)!, number: 29, html_url: taskUrl(29), body: '## Outcome and problem\n\nOrdinary task requirements.\n' };
   githubCliState.f.issues.set(29, issue);
-  const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--project', 'example', '--pr', '17', '--issue', '29', '--format', 'json'];
+  const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--pr', '17', '--issue', '29', '--format', 'json'];
   const output: string[] = [];
   const write = (text: string) => { output.push(text); };
   runCli(['--format', 'json', ...args, 'pr-status'], write);
@@ -77,7 +77,7 @@ it('integrates count, full+json reads, immediate downloads and JSON without sign
     Object.assign(githubCliState.f.issues.get(8)!, { body_html: '<img src="https://example.com/body.png">', user: { login: 'body-author' }, created_at: '2026-11-12T00:00:00Z' });
     githubCliState.f.comments.set(8, [{ ...recorded.comments[0], body: '', html_url: 'https://github.com/example/repo/issues/8#issuecomment-1' }]);
     const config = join(githubCliState.dir, 'config.yaml'); fs.writeFileSync(config, stringify(githubCliState.f.config));
-    const args = ['--config', config, '--project', 'example', '--issue', '8', 'task-status'];
+    const args = ['--config', config, '--issue', '8', 'task-status'];
     const output = vi.fn();
     runCli(args, output);
     expect(output.mock.calls[0][0]).toContain('attachments: 2');

@@ -132,7 +132,7 @@ export function schedulerReadiness(config: FactoryConfig, core: CoreState | null
     if (!info) {
       if (!enabled) return { state: 'inactive' as const };
       const source = selectedConfigSource(config, 'invocation');
-      const command = `i247 schedule loop --project ${config.id}${source ? ` --config '${source.replaceAll("'", "'\\''")}'` : ''}`;
+      const command = `i247 schedule loop${source ? ` --config '${source.replaceAll("'", "'\\''")}'` : ''}`;
       return { state: 'missing' as const, command, hint: `Scheduler is not running. Start it with ${command}` };
     }
     if (info.isDirectory() && previousOwner(join(lock, 'owner.json'), ownerInstallation(config, core)).alive) {

@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import { showBriefing } from '../../src/cli/cli-read.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
@@ -13,7 +13,7 @@ it('bounds an explicitly selected briefing sensor and names the next available r
   const { config, file: path, store } = operationalScenario();
   const read = vi.spyOn(observation, 'sensorProcess');
   const write = vi.fn();
-  const briefing = (section = 'sensorAlerts') => showBriefing(cliInput(['briefing', '--config', path, '--project', 'example',
+  const briefing = (section = 'sensorAlerts') => showBriefing(cliInput(['briefing', '--config', path,
     '--role', 'implementer', '--section', section], write));
   const alerts = () => JSON.parse(write.mock.lastCall![0]);
   const sensor = sensorConfigSchema.parse({ command: ['controlled-reading'], timeoutMs: 9000,
@@ -32,7 +32,7 @@ it('bounds an explicitly selected briefing sensor and names the next available r
     expect(read.mock.calls[0][0].sensors?.reading.timeoutMs).toBe(100);
     expect(sensor.timeoutMs).toBe(9000);
     expect(alerts()).toEqual([{ id: 'reading', status: 'pending/slow', reason: 'Observation exceeded its 100 ms deadline',
-      next: `Run i247 sense --config '${path}' --project 'example' --role 'implementer' --sensor 'reading'` }]);
+      next: `Run i247 sense --config '${path}' --role 'implementer' --sensor 'reading'` }]);
 
     config.scheduling = schedulingSchema.parse({ command: ['unused'], threads: { implementer: 'observed-thread' }, schedules: {
       digest: { backend: 'i247', owner: 'coordinator', audience: ['implementer'], timing: { kind: 'interval', intervalSeconds: 60 },

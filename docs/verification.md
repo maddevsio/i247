@@ -1,6 +1,6 @@
 # Configured verification
 
-Run `i247 verify --role implementer --session <actual-thread-id> --project example
+Run `i247 verify --role implementer --session <actual-thread-id>
 --revision <full-sha> --check quality --checkout <expected-root>` with optional CONFIG.
 The role must hold the internal verification permission; startup identity never
 comes from operation payload fields. The named check resolves through trusted
