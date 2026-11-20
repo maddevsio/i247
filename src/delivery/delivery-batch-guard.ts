@@ -9,6 +9,8 @@ const defaultBranchSchema = z.object({ default_branch: z.string() });
 const mergedPullSchema = z.object({ merged: z.literal(true), merge_commit_sha: z.string() });
 
 /** All membership and decisions are observed before EACH irreversible merge. */
+const batchBaseSchema = z.object({ commit: z.object({ sha: z.string() }) });
+
 export function batchGuard(context: QueueContext, batch: BatchCandidate, delivered: Set<number>, expectedBase: string) {
   for (const member of batch.members) {
     const contract = readinessForIssue(context.settings, member.issue);
@@ -24,9 +26,9 @@ export function batchGuard(context: QueueContext, batch: BatchCandidate, deliver
     }
   }
   const repo = defaultBranchSchema.parse(github(context.root));
-  const branch = z.object({ commit: z.object({ sha: z.literal(expectedBase) }) })
+  const branch = batchBaseSchema
     .safeParse(github(`${context.root}/branches/${encodeURIComponent(repo.default_branch)}`));
-  if (!branch.success) throw new VerbRefusal('Batch base changed; dissolve and requeue the batch');
+  if (!branch.success || branch.data.commit.sha !== expectedBase) throw new VerbRefusal('Batch base changed; dissolve and requeue the batch');
 }
 
 const commitTreeSchema = z.object({ commit: z.object({ tree: z.object({ sha: z.string() }) }) });

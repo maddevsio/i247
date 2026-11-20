@@ -9,6 +9,7 @@ import type { NativeIssue } from './native-schema.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Every operation is independently observable; acknowledgements alone never mark completion. */
+const nativePeerSchema = z.object({ node: z.object({ id: z.string(), repository: z.object({ nameWithOwner: z.string() }) }), rateLimit: nativeCost });
 const nativeMutationResponse = z.object({ change: z.object({ clientMutationId: z.string().nullable() }) });
 
 export function nativeOperationState(issue: NativeIssue, operation: NativeOperation) {
@@ -59,8 +60,8 @@ function requireLocalPeer(repository: string, operation: NativeOperation) {
   if (operation.kind !== 'parent' && operation.kind !== 'dependency') return;
   const id = operation.to ?? operation.from!;
   const query = 'query NativePeerScope($id:ID!){node(id:$id){... on Issue{id repository{nameWithOwner}}} rateLimit{cost remaining resetAt}}';
-  const response = z.object({ node: z.object({ id: z.literal(id), repository: z.object({ nameWithOwner: z.string() }) }), rateLimit: nativeCost }).safeParse(githubGraphqlRequest(query, { id }));
-  if (!response.success || repositoryAlias(response.data.node.repository.nameWithOwner).toLowerCase() !== repositoryAlias(repository).toLowerCase()) throw new VerbRefusal('Native relation target outside the configured repository or unavailable; reconcile explicitly');
+  const response = nativePeerSchema.safeParse(githubGraphqlRequest(query, { id }));
+  if (!response.success || response.data.node.id !== id || repositoryAlias(response.data.node.repository.nameWithOwner).toLowerCase() !== repositoryAlias(repository).toLowerCase()) throw new VerbRefusal('Native relation target outside the configured repository or unavailable; reconcile explicitly');
 }
 
 /** The persisted plan is the retry source. Completed final states supersede intermediate edge removals. */

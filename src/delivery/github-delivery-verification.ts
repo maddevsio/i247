@@ -65,12 +65,14 @@ function verificationWarning(evidence: DeliveryVerification, repository: string)
   return `WARNING: merged PR #${evidence.pr}: merge-parent verification ${evidence.status}; expected base ${evidence.expectedBase ?? 'unknown'}, actual parent ${evidence.actualParent ?? 'unknown'}, commit ${evidence.mergeCommit ?? 'unknown'}. Report safety occurrence as a finding in ${repository} (label finding: https://github.com/${repository}/issues?q=label%3Afinding), delivered tree ${evidence.actualTree ?? 'unknown'}, tested tree ${evidence.testedTree ?? 'unknown'}; no auto-revert. Full main-push CI runs; inspect that run before further delivery.`;
 }
 
+const observedCommitSchema = z.object({ sha: z.string(), commit: z.object({ tree: z.object({ sha }) }), parents: z.array(z.object({ sha })).min(1) });
+
 function observeCommit(settings: ReadinessConfig, commit: string | null) {
   if (!commit) return null;
   try {
-    const observed = z.object({ sha: z.literal(commit), commit: z.object({ tree: z.object({ sha }) }), parents: z.array(z.object({ sha })).min(1) })
+    const observed = observedCommitSchema
       .parse(github(`repos/${settings.repository}/commits/${commit}`));
-    return observed;
+    return observed.sha === commit ? observed : null;
   } catch { return null; }
 }
 
