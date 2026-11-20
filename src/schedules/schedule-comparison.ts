@@ -64,7 +64,7 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
       // Compare knownness and exhaustion, not percentage drift within the same decision state.
       const quota = { ...product.quota, pools: product.quota.pools.map(pool => ({ ...pool,
         windows: pool.windows.map(window => ({ ...window,
-          remaining_percent: window.remaining_percent === null ? null : window.remaining_percent === 0 ? 0 : 1,
+          remaining_percent: comparableRemaining(window.remaining_percent),
         })),
       })) };
       const current = capacityProductBrief({ ...product, quota });
@@ -79,4 +79,9 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
   // Evaluated facts only: acquisition timestamps must not cause unchanged advice to resend.
   const advice = teamAdvice ? JSON.stringify(teamAdvice) : '';
   return { data: data + advice, known, stalled: stalled.length ? JSON.stringify(stalled) : undefined };
+}
+
+function comparableRemaining(remaining: number | null): number | null {
+  if (remaining === null) return null;
+  return remaining === 0 ? 0 : 1;
 }

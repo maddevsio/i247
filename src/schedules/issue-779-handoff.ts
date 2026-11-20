@@ -107,8 +107,12 @@ function runArtifact([stage, configFile, actorFile, ...args]: string[]) {
   if (!['capture', 'snapshot', 'retire'].includes(stage)) refuse('choose capture, snapshot or retire');
   const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
   const config = loadConfig(configFile), actor = captureSchema.shape.actor.parse(read(actorFile));
-  const result = stage === 'capture' ? capture779Predecessor(config, actor, Number(args[0]), args[1])
-    : stage === 'snapshot' ? snapshot779Exit(config, actor, read(args[0]), read(args[1])) : retire779Guards(config, actor, read(args[0]));
+  let result;
+  switch (stage) {
+    case 'capture': result = capture779Predecessor(config, actor, Number(args[0]), args[1]); break;
+    case 'snapshot': result = snapshot779Exit(config, actor, read(args[0]), read(args[1])); break;
+    default: result = retire779Guards(config, actor, read(args[0]));
+  }
   const output = JSON.stringify(result, null, 2) + '\n';
   if (stage === 'retire') process.stdout.write(output);
   else writeFileSync(args[2], output, { mode: 0o600, flag: 'wx' });
