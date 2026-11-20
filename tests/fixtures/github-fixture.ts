@@ -45,7 +45,8 @@ export function githubFixture() {
     const evidence = nativeCiEvidence();
     evidence.run.status = checks[0].status;
     evidence.run.conclusion = checks[0].conclusion;
-    return { ...evidence, status: checks[0].status !== 'completed' ? 'pending' : checks[0].conclusion === 'success' ? 'success' : 'failure' };
+    if (checks[0].status !== 'completed') return { ...evidence, status: 'pending' };
+    return { ...evidence, status: checks[0].conclusion === 'success' ? 'success' : 'failure' };
   });
   const boardCiSpy = vi.spyOn(boardCi, 'boardCi').mockImplementation(() => ci.ciSnapshot(config.githubReadiness!, { sha: pull.head.sha }));
   const reviews: unknown[] = [];

@@ -32,7 +32,8 @@ it('advertises read commands and only permitted role verbs in both briefing form
         expect(output).toContain("'i247'");
         expect(output).toContain('--checkout <absolute-worker-worktree>');
       }
-      expect(context.runtime).toContain(role === 'implementer' ? 'task-start' : role === 'reviewer' ? 'review' : 'decide');
+      const decisionVerb = role === 'reviewer' ? 'review' : 'decide';
+      expect(context.runtime).toContain(role === 'implementer' ? 'task-start' : decisionVerb);
     }
     if (context.decisionGuidance) expect(renderBriefing(source)).toContain('16000 characters');
     expect(context.commands).toEqual(roleCommands(config, role).filter(c => !context.decisionGuidance || !['i247 review', 'i247 decide'].includes(c.command) || c.command === `i247 ${role === 'reviewer' ? 'review' : 'decide'}`));

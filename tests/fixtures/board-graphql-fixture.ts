@@ -8,12 +8,17 @@ export function graphqlIssue(input: unknown) {
   const issue = issueSchema.parse(input);
   return { ...((input as { native?: ReturnType<typeof nativeTaskFixture> }).native ?? nativeTaskFixture(issue.number)), ...issue, url: issue.html_url, updatedAt: issue.updated_at, state: issue.state.toUpperCase(), labels: { ...completePage, nodes: issue.labels } };
 }
+export function graphqlMergeability(mergeable: boolean | null | undefined): string {
+  if (mergeable == null) return 'UNKNOWN';
+  return mergeable ? 'MERGEABLE' : 'CONFLICTING';
+}
+
 export function graphqlPull(input: unknown) {
   const pull = pullSchema.parse(input);
   return { id: `pull-${pull.number}`, ...pull, url: pull.html_url, state: pull.state.toUpperCase(), isDraft: pull.draft, merged: pull.merged,
     mergeCommit: pull.merge_commit_sha ? { oid: pull.merge_commit_sha } : null, headRefOid: pull.head.sha, headRefName: pull.head.ref ?? 'feature',
     baseRefOid: pull.base?.sha ?? pull.head.sha, baseRefName: pull.base?.ref ?? 'main', author: pull.user,
-    mergeable: pull.mergeable === null || pull.mergeable === undefined ? 'UNKNOWN' : pull.mergeable ? 'MERGEABLE' : 'CONFLICTING',
+    mergeable: graphqlMergeability(pull.mergeable),
     mergeStateStatus: (pull.mergeable_state ?? 'clean').toUpperCase(), labels: { ...completePage, nodes: pull.labels } };
 }
 export function boardGraphql(issues: object[], pulls: object[], query: string) {

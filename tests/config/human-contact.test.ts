@@ -45,10 +45,10 @@ it.each(['inform', 'ask', 'none'] as const)('uses %s contact guidance independen
   const config = configuration();
   config.roles.supervisor.human = human;
   const supervisor = JSON.parse(startupContext(config, 'supervisor', 'example'));
-  expect(supervisor.communication).toContain(human === 'ask' ? 'Discuss product' : human === 'inform' ? 'without waiting' : 'never ask the user');
+  expect(supervisor.communication).toContain(({ ask: 'Discuss product', inform: 'without waiting', none: 'never ask the user' })[human]);
   config.roles.implementer.human = human;
   const worker = JSON.parse(startupContext(config, 'implementer', 'example'));
-  expect(worker.communication).toContain(human === 'ask' ? 'may ask the user' : human === 'inform' ? 'cannot ask' : 'never ask the user');
+  expect(worker.communication).toContain(({ ask: 'may ask the user', inform: 'cannot ask', none: 'never ask the user' })[human]);
 });
 
 it.each([

@@ -44,7 +44,8 @@ function launch(args: string[], root: string, input?: unknown) {
     const child = execFile(binary, args, processOptions(root), (error, stdout, stderr) => {
       timings.cli_wall_ms += Math.round(performance.now() - started);
       const exited = typeof error?.code === 'number';
-      done({ status: exited ? error.code as number : error ? null : 0, error: exited ? undefined : error ?? undefined, stdout, stderr });
+      const processStatus = error ? null : 0;
+      done({ status: exited ? error.code as number : processStatus, error: exited ? undefined : error ?? undefined, stdout, stderr });
     });
     child.stdin!.end(input === undefined ? '' : JSON.stringify(input));
   });

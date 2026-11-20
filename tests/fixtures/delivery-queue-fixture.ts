@@ -90,7 +90,7 @@ export async function runDeadlineSequence(headOnly: boolean, recoveryReadMs = 0)
     if (headOnly && request.mode !== 'head') return value;
     if (request.run && Date.now() - start === 11000) vi.setSystemTime(Date.now() + recoveryReadMs);
     const elapsed = Date.now() - start;
-    const status = value.status === 'no-run' ? 'no-run' : elapsed < 1000 ? 'pending' : elapsed < 11000 ? 'unavailable' : 'success';
+    const status = value.status === 'no-run' ? 'no-run' : simulatedCiStatus(elapsed);
     return { ...value, status, reason: status === 'unavailable' ? 'github_or_payload_unavailable' : value.reason,
       ...(status === 'pending' ? { run: { ...value.run!, status: 'in_progress', conclusion: null } } : {}) } as ReturnType<typeof ci.ciSnapshot>;
   });
@@ -210,4 +210,9 @@ function queueSnapshot(query: string) {
     issues: new Map([[issueNumber, { ...issue, title: '', updated_at: bodyTime }]]), checks: [{ id: 1, name: 'check', head_sha: pull.head.sha, status: 'completed', conclusion: 'success', html_url: nativeCiEvidence().jobs[0].html_url, app: { slug: 'github-actions' } }], reviews: [] }, issueNumber);
   data.repository.defaultBranchRef.compare.behindBy = queueState.behind.has(number) ? 1 : 0;
   return data;
+}
+
+function simulatedCiStatus(elapsed: number) {
+  if (elapsed < 1000) return 'pending';
+  return elapsed < 11000 ? 'unavailable' : 'success';
 }
