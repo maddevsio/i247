@@ -8,8 +8,14 @@ import { nativeCiEvidence } from '../fixtures/ci-evidence.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import * as ownerCli from '../../src/cli/cli.js';
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+
+const configDocumentSchema = z.record(z.string(), z.unknown());
+const nextActionSchema = z.object({ next: z.string() });
+const blockedPrSchema = z.object({ blockers: z.array(nextActionSchema).min(1) });
+const prCheckSchema = z.object({ ci: nextActionSchema });
 
 
 it('rejects malformed/truncated native responses and bounds review pagination', () => {
@@ -61,7 +67,7 @@ it('keeps PR CI hints on the selected installation when another config is discov
   const alpha = temporaryDirectory('pr-hint-alpha-');
   const beta = ownerPrStatusFixture.fixtureFile.path;
   const cwd = process.cwd();
-  const alternate = JSON.parse(readFileSync(beta, 'utf8'));
+  const alternate = configDocumentSchema.parse(JSON.parse(readFileSync(beta, 'utf8')));
   writeFileSync(join(alpha.path, 'i247.yaml'), JSON.stringify({ ...alternate, id: 'alpha' }));
   Object.assign(ownerPrStatusFixture.prState.current.head, { ref: 'feature' });
   const evidence = { ...nativeCiEvidence(), status: 'pending' as const, jobs: [] };
@@ -73,9 +79,9 @@ it('keeps PR CI hints on the selected installation when another config is discov
   try {
     process.chdir(alpha.path);
     await ownerCli.runCli(['pr-status', ...common], write);
-    const readHint = JSON.parse(output).blockers[0].next;
+    const readHint = blockedPrSchema.parse(JSON.parse(output)).blockers[0].next;
     expect(() => ownerCli.runCli(['pr-check', ...common, '--role', 'implementer', '--session', 'builder'], write)).toThrow('Delivery blocked');
-    const checkHint = JSON.parse(output).ci.next;
+    const checkHint = prCheckSchema.parse(JSON.parse(output)).ci.next;
     for (const hint of [readHint, checkHint]) {
       const [argv] = shellCommands(hint.slice(hint.indexOf('i247 ci-status')));
       expect(argv.slice(0, 4)).toEqual(['i247', 'ci-status', '--config', beta]);
@@ -84,6 +90,6 @@ it('keeps PR CI hints on the selected installation when another config is discov
     }
     observe.mockReturnValue({ ...evidence, status: 'no-run', run: null, reason: 'no_matching_run' });
     await ownerCli.runCli(['pr-status', ...common], write);
-    expect(JSON.parse(output).blockers[0].next).toContain(`i247 ci-dispatch --config '${beta}'`);
+    expect(blockedPrSchema.parse(JSON.parse(output)).blockers[0].next).toContain(`i247 ci-dispatch --config '${beta}'`);
   } finally { process.chdir(cwd); observe.mockRestore(); occupied.mockRestore(); alpha.remove(); }
 });
