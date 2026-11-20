@@ -32,13 +32,15 @@ export function taskNativeIntent(repository: string, values: Record<string, stri
   return intent;
 }
 
+const savedPlanSchema = z.object({ digest: z.string() });
+
 /** Reuse the durable native journal for task publication; never re-plan an uncertain write. */
 export function publishTaskNative(project: FactoryConfig, number: number, intent: TaskFieldsIntent, requestId: string, session: string) {
   const repository = project.githubReadiness!.repository;
   const path = join(project.root, '.state', 'native-metadata', requirements.digest({ repository: aliases.repositoryStorageKey(repository), requestId }) + '.json');
   let manifest;
   try {
-    const saved = z.object({ digest: z.string() }).parse(JSON.parse(readFileSync(path, 'utf8')));
+    const saved = savedPlanSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
     manifest = taskFieldsDriver(project).loadPlan(path, saved.digest, taskFieldsDriver(project).planSchema);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;

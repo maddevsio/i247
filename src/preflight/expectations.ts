@@ -4,9 +4,11 @@ import { roleCommands, commandHelp } from '../cli/command-catalog.js';
 import { readWorkflow, workflowStages, deliveryStageRoles } from '../config/workflow.js';
 import { startupContext } from '../bootstrap/bootstrap.js';
 
+const contactSchema = z.object({ humanContact: z.enum(['none', 'inform', 'ask']) });
+
 /** Resolve intent from the same graph, permissions and context as startup. */
 export function preflightExpectations(config: FactoryConfig, role: string, project: string, configPath: string) {
-  const context = z.object({ humanContact: z.enum(['none', 'inform', 'ask']) }).parse(JSON.parse(startupContext(config, role, project, configPath)));
+  const context = contactSchema.parse(JSON.parse(startupContext(config, role, project, configPath)));
   const model = readWorkflow(config, config);
   const stages = model ? workflowStages(model).filter(stage => stage.roles.includes(role)) : [];
   const allowed = roleCommands(config, role).map(row => row.command.slice(5));

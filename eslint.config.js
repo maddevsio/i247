@@ -1,5 +1,6 @@
 import eslint from '@eslint/js';
 import unicorn from 'eslint-plugin-unicorn';
+import zod from 'eslint-plugin-zod';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
@@ -39,6 +40,12 @@ export default tseslint.config(
       'src/state/**/*.ts', 'src/throttle/**/*.ts',
     ],
     rules: { 'no-nested-ternary': 'error' },
+  },
+  {
+    files: ['src/adr/**/*.ts', 'src/bootstrap/**/*.ts', 'src/onboarding/**/*.ts', 'src/preflight/**/*.ts',
+      'src/findings/**/*.ts', 'src/output/**/*.ts', 'src/quality/**/*.ts', 'src/runtime/**/*.ts', 'src/state/**/*.ts', 'src/throttle/**/*.ts'],
+    plugins: { zod },
+    rules: { 'zod/no-function-scoped-schema': 'error' },
   },
   {
     files: ['src/output/**/*.ts'],

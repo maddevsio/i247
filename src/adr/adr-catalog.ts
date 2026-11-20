@@ -37,8 +37,10 @@ function validateLinks(records: (Adr & { file: string })[]) {
   }
 }
 
+const adrTagsSchema = z.array(z.string().min(1)).min(1);
+
 export function readAdrTags(root: string) {
-  return z.array(z.string().min(1)).min(1).parse(JSON.parse(readFileSync(join(root, 'tags.json'), 'utf8')));
+  return adrTagsSchema.parse(JSON.parse(readFileSync(join(root, 'tags.json'), 'utf8')));
 }
 
 export function readAdrCatalog(root: string) {
