@@ -2,6 +2,7 @@ import { args, data, fixtureFile, verbState } from '../fixtures/task-verb-fixtur
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { sessionBindingKey } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
@@ -20,7 +21,15 @@ const status = ['task-status', ...project, '--issue', task];
 const start = ['task-start', ...args, '--checkout', '/worker/worktree'];
 const placement = { kind: 'delegate', role, parentRole, parentThreadId: parent, task };
 
-function invoke(command: string[], format = 'json') {
+const startProjectionSchema = z.looseObject({
+  state: z.string(), phase: z.string(), reason: z.string(), next: z.string(), nextCommand: z.string().nullable(),
+});
+const requestReceiptSchema = z.object({ requestId: z.string() });
+const assignmentReceiptSchema = requestReceiptSchema.extend({ start: startProjectionSchema });
+
+function invoke(command: string[], format: 'text'): string;
+function invoke(command: string[]): unknown;
+function invoke(command: string[], format = 'json'): unknown {
   let output = '';
   runSynchronousCli([...command, '--format', format], value => { output += value; });
   return format === 'json' ? JSON.parse(output) : output;
@@ -52,9 +61,10 @@ function bind(observed: typeof placement, receiptKey = key) {
 it('preserves a blocked assignment through verified binding and a single worker start in the same cycle', () => {
   const store = prepare();
   hostThread({ threadId: child, parentThreadId: parent, relationshipToParent: 'subagent' });
-  const assigned = invoke(assign);
-  const command: string = assigned.start.nextCommand;
-  expect(assigned.start).toMatchObject({ state: 'blocked', reason: expect.stringContaining('Missing current delegate placement receipt') });
+  const assigned = assignmentReceiptSchema.parse(invoke(assign));
+  const command = assigned.start.nextCommand;
+  if (command === null) throw new Error('Expected a delegate placement command');
+  expect(assigned.start).toMatchObject({ state: 'blocked', reason: expect.stringContaining('Missing current delegate placement receipt') as unknown });
   expect(invoke(status)).toMatchObject({ state: 'blocked', nextCommand: command, execution: null });
   expect(invoke(assign, 'text')).toContain(`placement command: ${command}\n`);
   expect(invoke(status, 'text')).toContain(`placement command: ${command}\n`);
@@ -66,13 +76,13 @@ it('preserves a blocked assignment through verified binding and a single worker 
   expect(() => invoke(start)).toThrow('another role or task');
   const flags = command.match(/'[^']*'|[^\s]+/g)!.slice(1).map(value => value.replace(/^'|'$/g, ''));
   expect(invoke(flags)).toMatchObject({ registered: { threadId: child, placement } });
-  expect(invoke(status)).toMatchObject({ state: 'ready', execution: null, next: expect.stringContaining('runs task-start') });
+  expect(invoke(status)).toMatchObject({ state: 'ready', execution: null, next: expect.stringContaining('runs task-start') as unknown });
   expect(invoke(assign)).toMatchObject({ requestId: assigned.requestId, start: { state: 'ready' } });
-  const started = invoke(start);
+  const started = requestReceiptSchema.parse(invoke(start));
   expect(invoke(status)).toMatchObject({ state: 'started', assignment: { id: assigned.requestId, workCycle: 1, sessionId: child },
-    execution: { assignmentId: assigned.requestId, startedAt: expect.any(String), workCycle: 1 } });
+    execution: { assignmentId: assigned.requestId, startedAt: expect.any(String) as unknown, workCycle: 1 } });
   expect(invoke(assign)).toMatchObject({ requestId: assigned.requestId, start: { state: 'started' } });
-  expect(invoke(start).requestId).toBe(started.requestId);
+  expect(invoke(start)).toHaveProperty('requestId', started.requestId);
   const metadata = verbState.f.state();
   expect(metadata.requests.filter(item => item.command?.verb === 'task-start')).toHaveLength(1);
   metadata.execution!.next = null;
@@ -89,23 +99,23 @@ it('keeps the ordinary assignment handoff for standalone workers', () => {
 it('shows missing placement and checkpoint reconciliation before a backdated start can be attempted', () => {
   const store = prepare();
   hostThread({ threadId: child, parentThreadId: parent, relationshipToParent: 'subagent' });
-  const assigned = invoke(assign);
+  const assigned = assignmentReceiptSchema.parse(invoke(assign));
   const checkpoint = checkpointState(verbState.f.config, verbState.f.state());
   const body = verbState.f.issues.get(8)!.body;
   verbState.f.setState(checkpoint, body);
-  const blocked = invoke(status);
+  const blocked = startProjectionSchema.parse(invoke(status));
   expect(blocked).toMatchObject({ state: 'blocked', execution: { startedAt: null, next: 'Review' },
-    reason: expect.stringMatching(/cannot backdate.*Missing current delegate placement receipt/),
-    next: expect.stringContaining('After verified binding, implementer-8 reconciles the existing checkpoint'),
-    nextCommand: expect.stringContaining('i247 state bind') });
+    reason: expect.stringMatching(/cannot backdate.*Missing current delegate placement receipt/) as unknown,
+    next: expect.stringContaining('After verified binding, implementer-8 reconciles the existing checkpoint') as unknown,
+    nextCommand: expect.stringContaining('i247 state bind') as unknown });
   expect(invoke(assign)).toMatchObject({ requestId: assigned.requestId, start: { state: blocked.state, reason: blocked.reason, next: blocked.next, nextCommand: blocked.nextCommand } });
   expect(store.read()!.bindings[key]).toBeUndefined();
   expect(() => invoke(start)).toThrow('Missing current delegate placement receipt');
 
   bind(placement);
-  const reconciles = invoke(status);
-  expect(reconciles).toMatchObject({ state: 'blocked', phase: expect.stringContaining('checkpoint reconciliation required'), nextCommand: null,
-    reason: expect.stringContaining('task-start cannot backdate it'), next: expect.stringContaining('reconciles the existing checkpoint') });
+  const reconciles = startProjectionSchema.parse(invoke(status));
+  expect(reconciles).toMatchObject({ state: 'blocked', phase: expect.stringContaining('checkpoint reconciliation required') as unknown, nextCommand: null,
+    reason: expect.stringContaining('task-start cannot backdate it') as unknown, next: expect.stringContaining('reconciles the existing checkpoint') as unknown });
   expect(invoke(assign)).toMatchObject({ requestId: assigned.requestId, start: { state: reconciles.state, phase: reconciles.phase, reason: reconciles.reason, next: reconciles.next, nextCommand: null } });
   expect(() => invoke(start)).toThrow('Execution already recorded; cannot backdate start');
   const current = verbState.f.state();
@@ -129,21 +139,21 @@ it.each([
 ])('names the missing actual observation and keeps the assignment when the host read gives %j', observation => {
   prepare();
   hostThread(observation);
-  const assigned = invoke(assign);
-  expect(assigned.start).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('actual parent thread ID') });
+  const assigned = assignmentReceiptSchema.parse(invoke(assign));
+  expect(assigned.start).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('actual parent thread ID') as unknown });
   expect(invoke(status)).toMatchObject({ state: 'blocked', assignment: { id: assigned.requestId }, nextCommand: null });
 });
 
 it('names an observed but unregistered parent before suggesting a bind', () => {
   const store = prepare();
   hostThread({ threadId: child, parentThreadId: 'other-parent', relationshipToParent: 'subagent' });
-  expect(invoke(assign).start).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('Parent thread other-parent is unobserved') });
+  expect(assignmentReceiptSchema.parse(invoke(assign)).start).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('Parent thread other-parent is unobserved') as unknown });
   rmSync(join(store.directory, 'state.json'));
-  expect(invoke(status)).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('register the actual parent receipt first') });
+  expect(invoke(status)).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('register the actual parent receipt first') as unknown });
 });
 
 it('routes confirmed placement to an operational writer when the parent lacks that permission', () => {
   prepare(config => { config.roles[parentRole].permissions = config.roles[parentRole].permissions.filter(permission => permission !== 'config.operational'); });
   hostThread({ threadId: child, parentThreadId: parent, relationshipToParent: 'subagent' });
-  expect(invoke(assign).start).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('role with config.operational') });
+  expect(assignmentReceiptSchema.parse(invoke(assign)).start).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('role with config.operational') as unknown });
 });
