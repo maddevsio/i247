@@ -91,16 +91,20 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
     const workerBoard = rosterBoard(id, acquisition);
     let data;
     try {
-      data = schema.parse(useWorker ? await sensorProcess(config, project, id, rawShared, workerBoard)
-        : settings.command ? commandData(settings.command, config.root, timeout)
-          : workerBoard !== undefined ? threadObservationSensor(config, project, workerBoard) : await builtin!.read(config, project));
+      let observation: unknown;
+      if (useWorker) observation = await sensorProcess(config, project, id, rawShared, workerBoard);
+      else if (settings.command) observation = commandData(settings.command, config.root, timeout);
+      else if (workerBoard !== undefined) observation = threadObservationSensor(config, project, workerBoard);
+      else observation = await builtin!.read(config, project);
+      data = schema.parse(observation);
     } catch (error) {
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, actNow: null, thresholds: [],
         ...observationFailure(error, timeout, Boolean(sensor)) };
     }
     if (id === 'thread-observation' && !shared) data = commandOutput.parse(threadObservationForAudience(data, role));
     const thresholds = crossedThresholds(data, settings.thresholds);
-    return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0 ? true : id === 'thread-observation' ? null : false, thresholds };
+    const belowThreshold = id === 'thread-observation' ? null : false;
+    return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0 ? true : belowThreshold, thresholds };
   }));
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }
