@@ -1,6 +1,6 @@
 # Code structure and reports
 
-`make check` enforces ESLint's built-in rules on source and tests:
+`make check` enforces Oxlint's built-in structure rules on source and tests:
 
 | Rule | Limit |
 | --- | --- |
@@ -137,12 +137,19 @@ owner; fixture helpers are counted toward their directory's file limit too.
 
 ## Local and hosted checks
 
-Every finished change must pass `make check`: typecheck, lint, tests with
+Every finished change must pass `make check`: lint with type checking, tests with
 100% statements, branches, functions and lines coverage, zero JSCPD duplicates,
 zero dead-code findings, and build. Do not weaken thresholds or add suppressions.
 GitHub Actions must pass `check` for the exact candidate SHA.
 
-ESLint limits complexity to 15, function length to 60, nesting depth to 4 and
+Run `make lint-fix` locally to apply ordinary Oxlint fixes. The check reports
+violations without editing files.
+
+Local Oxlint plugins live in `lint-plugins/`. Vitest exercises their rules and
+includes the plugin implementations in coverage. The lint and duplication gates
+scan the same directory.
+
+Oxlint limits complexity to 15, function length to 60, nesting depth to 4 and
 module length to 300 for source and tests; blank lines and comments do not count
 toward length. `make health` prints source health and complexity with the files driving the score.
 `make check` enforces four committed blocking-count ceilings (clones, cloned lines,

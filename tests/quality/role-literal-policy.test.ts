@@ -53,7 +53,7 @@ it.each(invalidSources)('rejects every shipped role literal through the organisa
 
 it('allows configured roles, capabilities, longer prose, comments, schemas and examples', () => {
   const files = {
-    'main.ts': `role === config.topology.coordinator; role.permissions.includes('work.submit'); const prose = 'Ask the supervisor'; // 'supervisor'`,
+    'main.ts': `role === config.topology.coordinator; role.permissions.includes('work.submit'); const prose = 'Ask the supervisor'; const sentence = \`Ask \${role}\`; // 'supervisor'`,
     'config/config.ts': `const roles = ['supervisor', 'coordinator'];`,
     'examples/fixture.ts': `const roles = ['implementer', 'reviewer', 'acceptor'];`,
     'asset.txt': 'supervisor',
@@ -81,5 +81,12 @@ it.each([['main.js', "const allowed = ['reviewer'];"], ['data.json', '{"allowed"
   const directory = sourceFixture({ [name]: content });
   try {
     expect(literalPolicy.roleLiteralErrors(directory.path, [name])).toEqual([`Role-name literal: src/${name}:1`]);
+  } finally { directory.remove(); }
+});
+
+it('fails the organisation gate when a source has invalid syntax', () => {
+  const directory = sourceFixture({ 'main.ts': 'const broken = ;' });
+  try {
+    expect(() => organisation.runOrganisationCheck(directory.path)).toThrow('Cannot parse main.ts:');
   } finally { directory.remove(); }
 });

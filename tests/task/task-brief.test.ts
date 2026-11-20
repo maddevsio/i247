@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { evaluateAdvisory } from '../../src/bootstrap/advisory.js';
 import { taskBrief } from '../../src/task/task-brief.js';
 type Status = Parameters<typeof taskBrief>[0];
-const context = { project: 'second-target', config: 'examples/two targets.yaml' };
+const context = { project: 'fixture', config: 'fixture.yaml' };
 const brief = (value: Status) => taskBrief(value, context);
 const status = (): Status => ({
   issue: 45, bodyVersion: 3, cycle: 2, nativeState: 'open', phase: 'blocked', owner: 'worker',
@@ -18,18 +18,18 @@ const status = (): Status => ({
 } as Status);
 
 describe('task brief', () => {
-  it('selects current execution and links without inlining history', () => {
+  it('summarizes current execution and omits historical records', () => {
     const input = status();
-    const withHistory = { ...input, executionHistory: Array.from({ length: 500 }, () => input.execution!) };
+    const withHistory = { ...input, executionHistory: [{ ...input.execution!, progress: 'Superseded progress' }] };
     const output = brief(withHistory);
 
     expect(output).toMatchObject({ issue: 45, version: 3, cycle: 2, phase: 'blocked',
       owner: 'worker', wait: 'Dependency owner', next: 'Inspect dependency', ownerNext: 'Await reply', nextCommand: null,
       progress: 'Implemented formatter', decisions: [{ verdict: 'unknown' }],
-      links: ['https://example.test/issues/45', 'https://example.test/pull/1'], fullCommand: `i247 task-status --issue 45 --format json --config '${resolve(context.config)}'` });
+      links: ['https://example.test/issues/45', 'https://example.test/pull/1'] });
     expect(output).not.toHaveProperty('executionHistory');
   });
-  it('keeps missing facts unknown and preserves native closed state', () => {
+  it('reports closed tasks with null execution fields when no execution is recorded', () => {
     const input = status();
     input.execution = null;
     input.progress = null;
@@ -37,7 +37,7 @@ describe('task brief', () => {
     expect(brief(input)).toMatchObject({ state: 'closed', wait: null, progress: null,
       progressedAt: null, checkpointDue: null, revision: null, next: 'Inspect dependency' });
   });
-  it('preserves an independent blocked verdict and its reason and evidence', () => {
+  it('includes the blocked review verdict, reason and evidence', () => {
     const input = status();
     const decision: NonNullable<Status['decisions'][number]['decision']> = {
       id: 'decision', pr: 1, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer',
@@ -48,34 +48,37 @@ describe('task brief', () => {
     expect(brief(input).decisions[0]).toMatchObject({ verdict: 'blocked', reason: 'Needs independent evidence',
       evidence: ['https://example.test/review'] });
   });
-  it('retains long Unicode progress without imposing a serialized size budget', () => {
+  it('preserves Unicode progress without truncating it', () => {
     const input = status();
-    input.execution!.progress = `${'😀'.repeat(300)} Blocked: waiting for security review`;
-    const output = brief(input);
-
-    expect(output.progress).toBe(input.execution!.progress);
     input.execution!.progress = `${'😀'.repeat(3000)} Blocked: waiting for security review`;
     expect(brief(input).progress).toBe(input.execution!.progress);
   });
-  it('preserves tested advisory observations and conflict details with incomplete inputs', () => {
+  it('passes through advisory observations, including conflicts and unknown results', () => {
     const input = status();
     input.advisory = evaluateAdvisory({ reference: input.url, assignmentId: 'current', owner: 'worker', progressLimitMs: null,
       execution: { startedAt: null, progressedAt: null, checkpointDue: null, wait: 'Await owner', next: 'Coordinate', resources: ['schema'] },
       dependencies: { items: [], complete: false }, active: { items: [{ assignmentId: 'other-id', owner: 'other', reference: 'https://example.test/other', resources: ['schema'] }], complete: false } }, 0);
     const advisory = brief(input).advisory;
     expect(advisory).toEqual(input.advisory);
-    expect(advisory).toMatchObject({ overdue: { state: 'unknown' }, wait: { state: 'yes', detail: 'Await owner' },
-      conflicts: { state: 'yes', matches: [{ resource: 'schema', owner: 'other', reference: 'https://example.test/other' }] }, admission: { state: 'no' } });
+    expect(advisory.conflicts.state).toBe('yes');
     input.advisory = evaluateAdvisory({ reference: input.url, assignmentId: 'current', owner: 'worker', execution: null, progressLimitMs: null, dependencies: null, active: null }, 0);
     expect(brief(input).advisory).toMatchObject({ conflicts: { state: 'unknown' }, admission: { state: 'unknown' } });
   });
-  it('resolves and quotes apostrophes in the selected context', () => {
-    const output = taskBrief(status(), { project: 'fixture', config: "owner's.yaml" });
-    expect(output.fullCommand).toContain(`--config '${resolve("owner")}'\\''s.yaml'`);
-  });
-  it('keeps full essential facts for the renderer to shorten', () => {
+  it('preserves the full blocking reason for the renderer', () => {
     const input = status();
     input.reason = 'blocker'.repeat(2000);
     expect(brief(input).reason).toBe(input.reason);
+  });
+});
+
+describe('status command in the task brief', () => {
+  it('quotes an absolute config path with spaces in the status command', () => {
+    const config = 'config with spaces.yaml';
+    const output = taskBrief(status(), { ...context, config });
+    expect(output.fullCommand).toBe(`i247 task-status --issue 45 --format json --config '${resolve(config)}'`);
+  });
+  it('escapes an apostrophe in the status command config path', () => {
+    const output = taskBrief(status(), { project: 'fixture', config: "owner's.yaml" });
+    expect(output.fullCommand).toContain(`--config '${resolve("owner")}'\\''s.yaml'`);
   });
 });

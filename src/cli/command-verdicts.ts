@@ -26,7 +26,7 @@ export function verdictSchema(command: string, selectors: Record<string, unknown
         const key = JSON.stringify(values);
         const previous = lastConfigured.get(command);
         if (previous?.key === key) return previous.schema;
-        // eslint-disable-next-line zod/no-function-scoped-schema -- The configured enum is unknown until startup and cached by its ordered values.
+        // oxlint-disable-next-line zod/no-function-scoped-schema -- The configured enum is unknown until startup and cached by its ordered values.
         const schema = z.enum(values).describe(description);
         lastConfigured.set(command, { key, schema });
         return schema;

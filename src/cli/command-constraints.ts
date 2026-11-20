@@ -11,7 +11,7 @@ export function constrainCommand(command: string, schema: z.ZodObject) {
   if (command === 'finding') return schema;
   const names = requiredAlternatives(command);
   if (!names.length) return schema;
-  // eslint-disable-next-line zod/no-function-scoped-schema -- Called at module setup or once per selected verdict schema in withSelectedVerdict.
+  // oxlint-disable-next-line zod/no-function-scoped-schema -- Called at module setup or once per selected verdict schema in withSelectedVerdict.
   return z.union(names.map(name => schema.extend({ [name]: (schema.shape[name] as z.ZodType).nonoptional() })));
 }
 

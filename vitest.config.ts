@@ -21,19 +21,19 @@ export default defineConfig(() => {
           extends: true,
           test: {
             name: 'isolated',
-            include: ['tests/**/*.test.ts'],
+            include: ['tests/**/*.test.ts', 'lint-plugins/**/*.test.ts'],
             exclude: [...conformanceTests, ...sharedWorkerTests],
             isolate: true,
           },
         },
         {
           extends: true,
-          test: { name: 'shared-worker', include: sharedWorkerTests, isolate: false },
+          test: { name: 'non-isolated', include: sharedWorkerTests, isolate: false },
         },
       ],
       coverage: {
         provider: 'v8',
-        include: ['src/**/*.ts', 'bin/*.mjs'],
+        include: ['src/**/*.ts', 'bin/*.mjs', 'lint-plugins/**/*.mjs'],
         reporter: ['text', 'json', 'json-summary', 'html'],
         thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
       },

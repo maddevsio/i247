@@ -54,10 +54,12 @@ it('runs offline schema validation and retains its result on the exact merge att
   expect(spawnSync).toHaveBeenLastCalledWith(process.execPath,
     ['--import', 'tsx', '--input-type=module', '-e', expect.stringContaining('readTrackedConfig'), 'i247.yaml', 'i247.bootstrap.yaml'], expect.anything());
   vi.mocked(spawnSync).mockClear();
+  expect(runCiPhase('typecheck', env)).toBe(true);
   expect(runCiPhase('tests', env)).toBe(true);
   expect(spawnSync).not.toHaveBeenCalled();
   expect(runCiPhase('summary', env)).toBe(true);
   expect(report()).toMatchObject({ sha: merge, pr: '17', run: '42', attempt: '1' });
+  expect(report().expected_stages).not.toContain('typecheck');
   expect(report().stages).toContainEqual(expect.objectContaining({ name: 'plan', metrics: asymmetric.objectContaining({ pr: '17', head, base, merge }) }));
 });
 

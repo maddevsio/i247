@@ -62,7 +62,8 @@ it('omits build and related tests for verified docs-only changes', () => {
 it('runs every local gate and the full test suite for a main push without observing changed files', () => {
   const execute = vi.fn<NonNullable<Parameters<typeof quickCheck>[0]>>().mockReturnValue(spawnResult());
   expect(quickCheck(execute, { ...env, GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'main' })).toBe(true);
-  expect(execute).toHaveBeenCalledTimes(9);
+  expect(execute).toHaveBeenCalledTimes(8);
+  expect(execute).toHaveBeenCalledWith('npm', ['run', 'lint']);
   expect(execute.mock.calls.every(([command]) => command === 'npm')).toBe(true);
   expect(execute).toHaveBeenCalledWith('npm', ['run', 'healthgate']);
   expect(execute).toHaveBeenCalledWith('npm', ['run', 'build']);

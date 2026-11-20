@@ -2,7 +2,7 @@ import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js'
 import { expect, it } from 'vitest';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';
 
-it('preserves result and stable operation when source preflight/readback is uncertain', () => {
+it('retains a retryable receipt after uncertain task-body preflight or readback', () => {
   let reads = 0;
   ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => { if (endpoint.endsWith('/issues/8') && !patch && ++reads === 2) ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body += 'Concurrent edit'; });
   expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('Canonical write failed or uncertain');
@@ -20,7 +20,7 @@ it('preserves result and stable operation when source preflight/readback is unce
   expect(ownerGithubUpdateFixture.updateState.f.state().requests.some(r => r.id === 'own-result')).toBe(true);
 });
 
-it('rejects reused requests with different payloads and unknown/recursive/foreign-tool retry receipts', () => {
+it('rejects conflicting request IDs and invalid retries while allowing legacy receipt replay', () => {
   const input = ownerGithubUpdateFixture.result(); ownerGithubUpdateFixture.update(input);
   expect(() => ownerGithubUpdateFixture.update({ ...input, progress: { ...input.progress, reason: 'different' } })).toThrow('different actor or payload');
   expect(() => ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: 'absent', action: 'retry' })).toThrow('Unknown/legacy');

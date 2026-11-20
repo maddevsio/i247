@@ -212,10 +212,7 @@ jobs:
       - name: Validate architecture decisions
         if: steps.delivered.outputs.shortpass != 'true'
         run: make ci-check PHASE=adr
-      - name: Check TypeScript types
-        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
-        run: make ci-check PHASE=typecheck
-      - name: Lint source and tests
+      - name: Lint and type-check source and tests
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=lint
       - name: Check for duplicate code

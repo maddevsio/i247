@@ -29,7 +29,7 @@ CI wait tests explicitly choose their clock policy.
 - `github/github-update-ownership.github-rule-refusals.test.ts`: remove the total
   count of refusal statements; retain the refusal type policy in each module and
   individual behavior/recovery assertions.
-- `github/github-inventory.j.github-boundary.test.ts`: scope concrete budget
+- `cli/github-inventory.transport-boundary.test.ts`: scope concrete budget
   fixture/cost assertions to owned inventory rows, including Make entry points.
   A new non-GitHub verb need not add an unrelated GitHub recording.
 - Remaining label/outcome lists and counts describe controlled scenarios or owning
@@ -53,7 +53,7 @@ fixing that assertion, the final scratch recheck ran:
 
 ```sh
 npx vitest run --coverage=false tests/main.black-box-smoke.test.ts \
-  tests/github/github-inventory.j.github-boundary.test.ts \
+  tests/cli/github-inventory.transport-boundary.test.ts \
   tests/cli/cli.adr-task-context.test.ts tests/config/config-cli.check.test.ts \
   tests/ci/ci-wait.test.ts
 ```

@@ -50,7 +50,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   expect(steps.find(step => step.name?.includes('Verify candidate identity'))?.run).toBe('make ci-check PHASE=identity');
   expect(steps.find(step => step.run === 'make ci-check PHASE=plan')).toMatchObject({ id: 'plan', run: 'make ci-check PHASE=plan' });
   const install = steps.find(step => step.name === 'Install locked dependencies')!;
-  const gates = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build'];
+  const gates = ['organisation', 'adr', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build'];
   expect(steps.filter(step => gates.some(name => step.run === `make ci-check PHASE=${name}`)).map(step => step.run)).toEqual(gates.map(name => `make ci-check PHASE=${name}`));
   expect(install.if).toBe("steps.delivered.outputs.shortpass != 'true'");
   for (const name of gates) expect(steps.find(step => step.run === `make ci-check PHASE=${name}`)?.if).toBe(['organisation', 'adr'].includes(name) ? "steps.delivered.outputs.shortpass != 'true'" : "steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')");
@@ -220,7 +220,7 @@ it('shows readable phase labels without changing phase commands or step IDs', ()
   expect(steps.filter(step => step.id).map(step => step.id)).toEqual(['delivered', 'plan', 'local', 'cloud', 'install']);
   expect(steps.filter(step => /^make ci-check PHASE=/.test(step.run ?? '')).map(step => step.name)).toEqual([
     expect.stringContaining('Verify candidate identity'), 'Plan required checks',
-    'Check repository structure', 'Validate architecture decisions', 'Check TypeScript types', 'Lint source and tests',
+    'Check repository structure', 'Validate architecture decisions', 'Lint and type-check source and tests',
     'Check for duplicate code', 'Check for dead code', 'Enforce code quality limits', 'Run tests with full coverage',
     'Build CLI', 'Verify built CLI smoke in full test results', 'Launcher and offline package smoke', 'Run conformance matrix',
     'Generated check summary', 'Report source health and complexity',

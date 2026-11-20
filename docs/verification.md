@@ -61,7 +61,7 @@ it; Vitest parses the filters, so option values do not count as file filters.
 Project `ci.localCheck` selects `full` (`make check`) or `quick`
 (see [schema defaults](configuration.md#generated-schema-defaults))
 (`make quick`) before pushing. Exact-head CI must always pass full `make check`
-with unchanged coverage and quality gates. Quick runs organisation (including documentation drift), adr, typecheck, lint,
+with unchanged coverage and quality gates. Quick runs organisation (including documentation drift), adr, combined lint and type checking,
 duplicates, deadcode and healthgate before Vitest tests related to tracked and
 untracked changes since the merge base with origin/main. It builds the CLI before
 related tests, as npm test does, so process tests use current code. It disables coverage

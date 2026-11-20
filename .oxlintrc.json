@@ -1,0 +1,215 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": {
+    "typeAware": true,
+    "typeCheck": true,
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "plugins": [
+    "eslint",
+    "typescript"
+  ],
+  "jsPlugins": [
+    {
+      "name": "unicorn-js",
+      "specifier": "eslint-plugin-unicorn"
+    },
+    "eslint-plugin-zod",
+    "./lint-plugins/structure.mjs"
+  ],
+  "categories": {
+    "correctness": "off"
+  },
+  "ignorePatterns": [
+    "node_modules/**",
+    "dist/**",
+    "coverage/**",
+    ".state/**",
+    "**/*.{js,mjs,cjs,jsx,tsx,mts,cts}",
+    "!lint-plugins/**/*.mjs"
+  ],
+  "rules": {
+    "eslint/complexity": [
+      "error",
+      15
+    ],
+    "eslint/for-direction": "error",
+    "eslint/max-depth": [
+      "error",
+      4
+    ],
+    "eslint/max-lines": [
+      "error",
+      {
+        "max": 300,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "eslint/max-lines-per-function": [
+      "error",
+      {
+        "max": 60,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "eslint/no-array-constructor": "error",
+    "eslint/no-async-promise-executor": "error",
+    "eslint/no-case-declarations": "error",
+    "eslint/no-compare-neg-zero": "error",
+    "eslint/no-cond-assign": "error",
+    "eslint/no-constant-binary-expression": "error",
+    "eslint/no-constant-condition": "error",
+    "eslint/no-control-regex": "error",
+    "eslint/no-debugger": "error",
+    "eslint/no-delete-var": "error",
+    "eslint/no-dupe-else-if": "error",
+    "eslint/no-duplicate-case": "error",
+    "eslint/no-empty": "error",
+    "eslint/no-empty-character-class": "error",
+    "eslint/no-empty-pattern": "error",
+    "eslint/no-empty-static-block": "error",
+    "eslint/no-ex-assign": "error",
+    "eslint/no-extra-boolean-cast": "error",
+    "eslint/no-fallthrough": "error",
+    "eslint/no-global-assign": "error",
+    "eslint/no-invalid-regexp": "error",
+    "eslint/no-irregular-whitespace": "error",
+    "eslint/no-loss-of-precision": "error",
+    "eslint/no-misleading-character-class": "error",
+    "eslint/no-nonoctal-decimal-escape": "error",
+    "eslint/no-prototype-builtins": "error",
+    "eslint/no-regex-spaces": "error",
+    "eslint/no-self-assign": "error",
+    "eslint/no-shadow-restricted-names": "error",
+    "eslint/no-sparse-arrays": "error",
+    "eslint/no-unassigned-vars": "error",
+    "eslint/no-unexpected-multiline": "error",
+    "eslint/no-unsafe-finally": "error",
+    "eslint/no-unsafe-optional-chaining": "error",
+    "eslint/no-unused-expressions": "error",
+    "eslint/no-unused-labels": "error",
+    "eslint/no-unused-private-class-members": "error",
+    "eslint/no-unused-vars": [
+      "error",
+      {
+        "vars": "all",
+        "args": "after-used",
+        "caughtErrors": "all"
+      }
+    ],
+    "eslint/no-useless-assignment": "error",
+    "eslint/no-useless-backreference": "error",
+    "eslint/no-useless-catch": "error",
+    "eslint/no-useless-escape": "error",
+    "eslint/no-var": "error",
+    "eslint/prefer-const": "error",
+    "eslint/prefer-rest-params": "error",
+    "eslint/prefer-spread": "error",
+    "eslint/preserve-caught-error": "error",
+    "eslint/require-yield": "error",
+    "eslint/use-isnan": "error",
+    "eslint/valid-typeof": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-duplicate-enum-values": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-extra-non-null-assertion": "error",
+    "typescript/no-misused-new": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-non-null-asserted-optional-chain": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/no-this-alias": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-unsafe-declaration-merging": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-wrapper-object-types": "error",
+    "typescript/prefer-as-const": "error",
+    "typescript/prefer-namespace-keyword": "error",
+    "typescript/triple-slash-reference": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/**/*.ts",
+        "tests/**/*.ts",
+        "lint-plugins/**/*.ts",
+        "lint-plugins/**/*.mjs"
+      ],
+      "rules": {
+        "eslint/no-nested-ternary": "error",
+        "typescript/no-floating-promises": "error",
+        "typescript/no-misused-promises": "error",
+        "typescript/no-unsafe-argument": "error",
+        "typescript/no-unsafe-assignment": "error",
+        "typescript/no-unsafe-call": "error",
+        "typescript/no-unsafe-member-access": "error",
+        "typescript/no-unsafe-return": "error",
+        "typescript/only-throw-error": "error",
+        "typescript/switch-exhaustiveness-check": "error",
+        "unicorn-js/no-declarations-before-early-exit": "error",
+        "unicorn-js/prefer-early-return": "error",
+        "unicorn-js/prefer-switch": "error",
+        "zod/consistent-schema-output-type-style": [
+          "error",
+          {
+            "style": "infer"
+          }
+        ],
+        "zod/no-any-schema": "error",
+        "zod/no-coerce-boolean": "error",
+        "zod/no-conflicting-checks": "error",
+        "zod/no-duplicate-schema-methods": "error",
+        "zod/no-empty-custom-schema": "error",
+        "zod/no-function-scoped-schema": "error",
+        "zod/no-native-enum": "error",
+        "zod/no-number-schema-with-finite": "error",
+        "zod/no-number-schema-with-int": "error",
+        "zod/no-number-schema-with-safe": "error",
+        "zod/no-number-schema-with-step": "error",
+        "zod/no-promise-schema": "error",
+        "zod/no-reshape-on-refined-object": "error",
+        "zod/no-schema-with-is-nullable": "error",
+        "zod/no-schema-with-is-optional": "error",
+        "zod/no-throw-in-refine": "error",
+        "zod/no-transform-in-record-key": "error",
+        "zod/prefer-top-level-string-formats": "error"
+      }
+    },
+    {
+      "files": [
+        "src/**/*.ts",
+        "lint-plugins/**/*.mjs"
+      ],
+      "rules": {
+        "eslint/no-magic-numbers": [
+          "error",
+          {
+            "detectObjects": false,
+            "enforceConst": false,
+            "ignore": [
+              -1,
+              0,
+              1
+            ],
+            "ignoreArrayIndexes": true,
+            "ignoreEnums": true,
+            "ignoreNumericLiteralTypes": false,
+            "ignoreReadonlyClassProperties": false,
+            "ignoreTypeIndexes": false
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/commands/*/entry.ts"
+      ],
+      "rules": {
+        "i247-structure/side-effect-entry": "error"
+      }
+    }
+  ]
+}

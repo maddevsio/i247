@@ -26,7 +26,7 @@ superseded_by: null
 - First PR breaking a defect gate — fixes it in that PR; no exceptions, debt or relaxed ceilings.
 - Initial ceilings from main `40172ec` — 0 clones, 0 cloned lines, 0 dead-code findings, 0 dead-code lines.
 - Entry roots — declare only actual Make/npm/CI launcher files; preserve all finding categories and entry-export checks.
-- Structure — retain ESLint limits and the separate zero-duplicate and zero-dead-code repository gates.
+- Structure — retain Oxlint limits and the separate zero-duplicate and zero-dead-code repository gates.
 - Internal processes — prefer native tools/one-offs over speculative or metric-only mechanisms (one transfer script; native JSCPD filter over parser).
 - Prose SOLID/DRY/KISS instructions — do not treat as enforcement.
 
@@ -41,4 +41,4 @@ superseded_by: null
 - Raw defect ceilings — store in `contracts/health-baseline.json`; tighten each independently.
 - Historical aggregate contracts — permit initial introduction of the four new count ceilings.
 
-- implementation-bound (TS/Node) — Go: replace ESLint/JSCPD/dead-code scanners with Go equivalents retaining absolute defect gates.
+- implementation-bound (TS/Node) — Go: replace Oxlint/JSCPD/dead-code scanners with Go equivalents retaining absolute defect gates.

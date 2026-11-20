@@ -109,7 +109,7 @@ async function outputSchema(verb: string, root: string) {
     const result = await launch([verb, '--schema'], root);
     expect(result.status, result.stderr).toBe(0);
     const declared = emittedSchema.parse(JSON.parse(result.stdout)).output;
-    // eslint-disable-next-line zod/no-function-scoped-schema -- Compile the actual CLI output schema once per verb.
+    // oxlint-disable-next-line zod/no-function-scoped-schema -- Compile the actual CLI output schema once per verb.
     schemas.set(verb, z.fromJSONSchema(declared));
   }
   return schemas.get(verb)!;

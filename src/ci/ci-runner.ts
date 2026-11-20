@@ -33,6 +33,8 @@ export function runCiPhase(phase: string, env = process.env, script = () => (JSO
     return stage.status === 'passed';
   }
   if (phase === 'summary') return summarizeCheck(result, script(), env, persist);
+  // A candidate can run on the previous main workflow, which still calls this phase.
+  if (phase === 'typecheck' && !result.expected_stages.includes(phase)) return true;
   const commands = phaseCommands(phase, script(), directory, result.expected_stages)
     .filter(command => !plannedSkip(result, command.name));
   return executeStages(result, commands, persist, (command, args) => observeCommand(command, args, env));
@@ -148,7 +150,7 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
 }
 
 function phaseCommands(phase: string, script: string, directory: string, expected: string[]) {
-  // eslint-disable-next-line unicorn/no-declarations-before-early-exit -- Validate the gate script before dispatching any phase.
+  // oxlint-disable-next-line unicorn-js/no-declarations-before-early-exit -- Validate the gate script before dispatching any phase.
   const gates = gateCommands(script);
   if (!['gates', 'launcher', ...expected.filter(name => !['identity', 'plan'].includes(name))].includes(phase)) throw new Error('Unknown CI phase');
   if (phase === 'launcher') return [{ name: phase, command: process.execPath, args: ['tests/fixtures/launcher/package-smoke.mjs'] }];

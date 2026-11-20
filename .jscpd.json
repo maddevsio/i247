@@ -2,8 +2,8 @@
   "path": [
     "src",
     "tests",
+    "lint-plugins",
     "vitest.config.ts",
-    "eslint.config.js",
     "vitest.conformance.config.ts",
     "bin"
   ],
@@ -38,6 +38,7 @@
     ],
     "entry": [
       "**/adr-check-main.ts",
+      "lint-plugins/structure.mjs",
       "**/ci-runner-main.ts",
       "**/test-progress/reporter.ts",
       "**/github-auth-main.ts",

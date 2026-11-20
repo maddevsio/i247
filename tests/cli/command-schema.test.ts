@@ -79,7 +79,7 @@ it('emits and enforces configured verdict enums using trusted startup context', 
     for (const command of ['review', 'decide']) {
       const selectors = { config, role: 'reviewer', session: 'trusted' };
       let printed = ''; await runCli([command, '--schema', '--config', config, '--role', 'reviewer'], text => { printed = text; });
-      // eslint-disable-next-line zod/no-function-scoped-schema -- Validate the actual schema emitted for the temporary configuration.
+      // oxlint-disable-next-line zod/no-function-scoped-schema -- Validate the actual schema emitted for the temporary configuration.
       const schema = z.fromJSONSchema(printedSchema.parse(JSON.parse(printed)).input);
       const request = jsonFileFixture({ issue: '287', pr: '327', text: 'Evidence', verdict: 'ship' });
       try { expect(requestValues(command, { input: request.path, role: 'reviewer', session: 'trusted' }, [command], config).verdict).toBe('ship'); }
