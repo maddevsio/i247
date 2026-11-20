@@ -7,9 +7,11 @@ import { cleanState, resetState } from '../../src/state/state-maintenance.js';
 
 vi.mock('node:fs', { spy: true });
 
+const ownedRecordSchema = z.strictObject({ resolved: z.boolean() });
+
 function records() {
-  const s = stoppedInstallation(), schema = z.strictObject({ resolved: z.boolean() });
-  const area = { name: 'owned', validate: (value: unknown) => schema.safeParse(value).success, disposable: () => false };
+  const s = stoppedInstallation();
+  const area = { name: 'owned', validate: (value: unknown) => ownedRecordSchema.safeParse(value).success, disposable: () => false };
   fs.mkdirSync(join(s.store.directory, 'owned'), { mode: 0o700 });
   for (const file of ['a.json', 'b.json']) fs.writeFileSync(join(s.store.directory, 'owned', file), '{"resolved":false}', { mode: 0o600 });
   return { ...s, area, snapshot: `${s.store.directory}.snapshot`, reset: (selection = 'all') => resetState(s.config, selection, `destroy:${s.config.id}:${selection}`, [area]) };

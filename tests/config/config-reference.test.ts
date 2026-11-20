@@ -18,18 +18,19 @@ it('enumerates the current schema with defaults, descriptions and exact operatio
   expect(rows.every(item => item.description && !item.description.includes('\n'))).toBe(true);
 });
 
+const exampleSchema = z.object({
+  required: z.string(),
+  nullable: z.string().nullable().optional(),
+  dictionary: z.record(z.string(), z.unknown()),
+  choice: z.union([z.string(), z.object({ a: z.string() }), z.object({ b: z.boolean() })]).default('plain'),
+  defaulted: z.object({ count: z.number().min(1).max(3) }).default({ count: 2 }),
+  strings: z.array(z.string().min(1).max(8)).min(1).max(4),
+  constant: z.literal(false),
+  described: z.string().describe('First line\n second line'),
+});
+
 it('walks unions, arrays, dictionaries and inherited defaults without losing variant keys', () => {
-  const schema = z.object({
-    required: z.string(),
-    nullable: z.string().nullable().optional(),
-    dictionary: z.record(z.string(), z.unknown()),
-    choice: z.union([z.string(), z.object({ a: z.string() }), z.object({ b: z.boolean() })]).default('plain'),
-    defaulted: z.object({ count: z.number().min(1).max(3) }).default({ count: 2 }),
-    strings: z.array(z.string().min(1).max(8)).min(1).max(4),
-    constant: z.literal(false),
-    described: z.string().describe('First line\n second line'),
-  });
-  const rows = configReference(schema);
+  const rows = configReference(exampleSchema);
   const row = (key: string) => rows.find(item => item.key === key)!;
   expect(row('required')).toMatchObject({ default: '—', description: 'Required configuration field.' });
   expect(row('nullable').type).toBe('string | null');
