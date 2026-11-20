@@ -16,7 +16,7 @@ export function quickCheck(execute: typeof quickExecute = quickExecute, env = pr
   if (plan.selective) checkDocumentation(files);
   const commands = ['organisation', 'adr', 'lint', 'duplicates', 'deadcode', 'healthgate'].filter(name => selectedPhase(plan, name)).map(name => ['run', name]);
   if (!plan.selective) commands.push(['run', 'build'], files.length
-    ? ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', ...files, 'tests/quality/quick-check.npm-cache.test.ts']
+    ? ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', ...files, 'tests/quality/quick-check.npm-cache.non-isolated.test.ts']
     : ['exec', '--', 'vitest', 'run', '--coverage=false']);
   for (const args of commands) {
     const result = execute('npm', args);

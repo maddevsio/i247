@@ -100,7 +100,7 @@ function passingCommand() {
 
 function writeSmokeReport(status: string) {
   writeFileSync(join(temporary.path, 'tests.json'), JSON.stringify({ testResults: [
-    { name: resolve('tests/main.black-box-smoke.test.ts'), assertionResults: [{ status }] },
+    { name: resolve('tests/main.black-box-smoke.isolated.test.ts'), assertionResults: [{ status }] },
   ] }));
 }
 

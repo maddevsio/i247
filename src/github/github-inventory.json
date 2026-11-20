@@ -1,7 +1,7 @@
 [
   {
     "verb": "briefing",
-    "fixture": "tests/cli/cli.github-inventory-reads.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-reads.isolated.test.ts",
     "scenario": "coordinator briefing",
     "REST": 0,
     "GraphQL": 2,
@@ -15,7 +15,7 @@
   },
   {
     "verb": "briefing",
-    "fixture": "tests/cli/cli.github-inventory-reads.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-reads.isolated.test.ts",
     "scenario": "implementer briefing",
     "REST": 0,
     "GraphQL": 0,
@@ -29,7 +29,7 @@
   },
   {
     "verb": "command-help",
-    "fixture": "tests/cli/cli.github-inventory-local.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-local.non-isolated.test.ts",
     "scenario": "local command help",
     "REST": 0,
     "GraphQL": 0,
@@ -43,7 +43,7 @@
   },
   {
     "verb": "task-status",
-    "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
+    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
     "scenario": "assigned task status",
     "REST": 2,
     "GraphQL": 1,
@@ -57,7 +57,7 @@
   },
   {
     "verb": "pr-status",
-    "fixture": "tests/config/config-file.github-inventory-pr.test.ts",
+    "fixture": "tests/config/config-file.github-inventory-pr.isolated.test.ts",
     "scenario": "exact-head PR status",
     "REST": 10,
     "GraphQL": 0,
@@ -71,7 +71,7 @@
   },
   {
     "verb": "ci-status",
-    "fixture": "tests/cli/cli.github-inventory-ci.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-ci.isolated.test.ts",
     "scenario": "pinned exact-head CI",
     "REST": 8,
     "GraphQL": 0,
@@ -85,7 +85,7 @@
   },
   {
     "verb": "ci-dispatch",
-    "fixture": "tests/cli/cli.github-inventory-ci.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-ci.isolated.test.ts",
     "scenario": "dispatch missing CI",
     "REST": 5,
     "GraphQL": 0,
@@ -99,7 +99,7 @@
   },
   {
     "verb": "ci-check",
-    "fixture": "tests/ci/ci-runner.test.ts",
+    "fixture": "tests/ci/ci-runner.isolated.test.ts",
     "scenario": "preinstall dispatch identity",
     "REST": 1,
     "GraphQL": 0,
@@ -113,7 +113,7 @@
   },
   {
     "verb": "pr-check",
-    "fixture": "tests/config/config-file.github-inventory-pr.test.ts",
+    "fixture": "tests/config/config-file.github-inventory-pr.isolated.test.ts",
     "scenario": "pr-check ready candidate",
     "REST": 18,
     "GraphQL": 0,
@@ -127,7 +127,7 @@
   },
   {
     "verb": "task-update",
-    "fixture": "tests/cli/cli.github-inventory-raw.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-raw.isolated.test.ts",
     "scenario": "raw task checkpoint",
     "REST": 9,
     "GraphQL": 0,
@@ -141,7 +141,7 @@
   },
   {
     "verb": "task-decision",
-    "fixture": "tests/cli/cli.github-inventory-raw.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-raw.isolated.test.ts",
     "scenario": "raw scoped decision",
     "REST": 31,
     "GraphQL": 0,
@@ -155,7 +155,7 @@
   },
   {
     "verb": "verify",
-    "fixture": "tests/quality/verification.test.ts",
+    "fixture": "tests/quality/verification.isolated.test.ts",
     "scenario": "local exact-revision verification",
     "REST": 0,
     "GraphQL": 0,
@@ -169,7 +169,7 @@
   },
   {
     "verb": "capacity",
-    "fixture": "tests/github/github-process.capacity-cli.test.ts",
+    "fixture": "tests/github/github-process.capacity-cli.isolated.test.ts",
     "scenario": "capacity both quota buckets",
     "REST": 3,
     "GraphQL": 0,
@@ -183,7 +183,7 @@
   },
   {
     "verb": "pr-status-update",
-    "fixture": "tests/config/config-file.github-inventory-pr.test.ts",
+    "fixture": "tests/config/config-file.github-inventory-pr.isolated.test.ts",
     "scenario": "publish PR readiness",
     "REST": 16,
     "GraphQL": 0,
@@ -197,7 +197,7 @@
   },
   {
     "verb": "task-deliver",
-    "fixture": "tests/config/config-file.github-inventory-pr.test.ts",
+    "fixture": "tests/config/config-file.github-inventory-pr.isolated.test.ts",
     "scenario": "task-deliver ready candidate",
     "REST": 18,
     "GraphQL": 0,
@@ -211,7 +211,7 @@
   },
   {
     "verb": "task-assign",
-    "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
+    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
     "scenario": "assign reviewer",
     "REST": 13,
     "GraphQL": 2,
@@ -225,7 +225,7 @@
   },
   {
     "verb": "task-reconcile",
-    "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
+    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
     "scenario": "reconcile changed requirements",
     "REST": 10,
     "GraphQL": 0,
@@ -239,7 +239,7 @@
   },
   {
     "verb": "task-triage",
-    "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
+    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
     "scenario": "triage stalled task",
     "REST": 8,
     "GraphQL": 0,
@@ -253,7 +253,7 @@
   },
   {
     "verb": "task-start",
-    "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
+    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
     "scenario": "start assigned task",
     "REST": 9,
     "GraphQL": 0,
@@ -267,7 +267,7 @@
   },
   {
     "verb": "task-impl",
-    "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
+    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
     "scenario": "publish result",
     "REST": 31,
     "GraphQL": 0,
@@ -281,7 +281,7 @@
   },
   {
     "verb": "review",
-    "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
+    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
     "scenario": "publish review",
     "REST": 37,
     "GraphQL": 0,
@@ -295,7 +295,7 @@
   },
   {
     "verb": "decide",
-    "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
+    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
     "scenario": "publish acceptance",
     "REST": 37,
     "GraphQL": 0,
@@ -309,7 +309,7 @@
   },
   {
     "verb": "task-release",
-    "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
+    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
     "scenario": "release implementer",
     "REST": 9,
     "GraphQL": 0,
@@ -323,7 +323,7 @@
   },
   {
     "verb": "deliver",
-    "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
+    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
     "scenario": "deliver with 0 peer PRs",
     "REST": 16,
     "GraphQL": 6,
@@ -337,7 +337,7 @@
   },
   {
     "verb": "deliver",
-    "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
+    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
     "scenario": "deliver with 1 peer PRs",
     "REST": 16,
     "GraphQL": 7,
@@ -351,7 +351,7 @@
   },
   {
     "verb": "deliver",
-    "fixture": "tests/github/github-graphql.task-verb-observations.test.ts",
+    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
     "scenario": "deliver with 3 peer PRs",
     "REST": 16,
     "GraphQL": 7,
@@ -365,7 +365,7 @@
   },
   {
     "verb": "task-new",
-    "fixture": "tests/quality/quick-check.github-inventory-creation.test.ts",
+    "fixture": "tests/quality/quick-check.github-inventory-creation.isolated.test.ts",
     "scenario": "create ready task",
     "REST": 6,
     "GraphQL": 15,
@@ -379,7 +379,7 @@
   },
   {
     "verb": "task-ready",
-    "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
+    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
     "scenario": "ready unassigned task",
     "REST": 7,
     "GraphQL": 1,
@@ -393,7 +393,7 @@
   },
   {
     "verb": "task-cleanup",
-    "fixture": "tests/task/task-cleanup.test.ts",
+    "fixture": "tests/task/task-cleanup.isolated.test.ts",
     "scenario": "cleanup delivered checkout",
     "REST": 2,
     "GraphQL": 0,
@@ -407,7 +407,7 @@
   },
   {
     "verb": "task-edit",
-    "fixture": "tests/task/task-edit.test.ts",
+    "fixture": "tests/task/task-edit.isolated.test.ts",
     "scenario": "edit assigned requirements",
     "REST": 12,
     "GraphQL": 6,
@@ -421,7 +421,7 @@
   },
   {
     "verb": "handover",
-    "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
+    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
     "scenario": "one assigned task handover",
     "REST": 0,
     "GraphQL": 0,
@@ -435,7 +435,7 @@
   },
   {
     "verb": "handover",
-    "fixture": "tests/github/github-process.github-inventory-operations.test.ts",
+    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
     "scenario": "explicit task inventory handover",
     "REST": 2,
     "GraphQL": 1,
@@ -449,7 +449,7 @@
   },
   {
     "verb": "deliver-queue",
-    "fixture": "tests/ci/ci.github-inventory-queue.test.ts",
+    "fixture": "tests/ci/ci.github-inventory-queue.isolated.test.ts",
     "scenario": "queue one ready candidate",
     "REST": 33,
     "GraphQL": 9,
@@ -463,7 +463,7 @@
   },
   {
     "verb": "board",
-    "fixture": "tests/cli/cli.github-inventory-reads.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-reads.isolated.test.ts",
     "scenario": "empty board",
     "REST": 0,
     "GraphQL": 2,
@@ -477,7 +477,7 @@
   },
   {
     "verb": "board",
-    "fixture": "tests/cli/cli.github-inventory-reads.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-reads.isolated.test.ts",
     "scenario": "board one CI candidate",
     "REST": 1,
     "GraphQL": 3,
@@ -491,7 +491,7 @@
   },
   {
     "verb": "finding",
-    "fixture": "tests/findings/finding.test.ts",
+    "fixture": "tests/findings/finding.non-isolated.test.ts",
     "scenario": "create local finding without GitHub",
     "REST": 0,
     "GraphQL": 0,
@@ -505,7 +505,7 @@
   },
   {
     "verb": "github-call",
-    "fixture": "tests/cli/cli.github-inventory-raw.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-raw.isolated.test.ts",
     "scenario": "generic task checkpoint",
     "REST": 9,
     "GraphQL": 0,
@@ -519,7 +519,7 @@
   },
   {
     "verb": "help",
-    "fixture": "tests/cli/cli.github-inventory-local.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-local.non-isolated.test.ts",
     "scenario": "local help",
     "REST": 0,
     "GraphQL": 0,
@@ -533,7 +533,7 @@
   },
   {
     "verb": "github-inventory",
-    "fixture": "tests/cli/cli.github-inventory-local.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-local.non-isolated.test.ts",
     "scenario": "local inventory",
     "REST": 0,
     "GraphQL": 0,
@@ -547,7 +547,7 @@
   },
   {
     "verb": "setup",
-    "fixture": "tests/cli/cli.github-inventory-local.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-local.non-isolated.test.ts",
     "scenario": "setup auth observation",
     "REST": 1,
     "GraphQL": 0,
@@ -561,7 +561,7 @@
   },
   {
     "verb": "harness-install",
-    "fixture": "tests/runtime/harness-runtime.test.ts",
+    "fixture": "tests/runtime/harness-runtime.isolated.test.ts",
     "scenario": "runtime install wrapper delegates smoke CLI",
     "REST": 0,
     "GraphQL": 0,
@@ -575,7 +575,7 @@
   },
   {
     "verb": "harness-update",
-    "fixture": "tests/runtime/harness-runtime.test.ts",
+    "fixture": "tests/runtime/harness-runtime.isolated.test.ts",
     "scenario": "runtime update wrapper delegates smoke CLI",
     "REST": 0,
     "GraphQL": 0,
@@ -589,7 +589,7 @@
   },
   {
     "verb": "harness-rollback",
-    "fixture": "tests/runtime/harness-runtime.test.ts",
+    "fixture": "tests/runtime/harness-runtime.isolated.test.ts",
     "scenario": "runtime rollback wrapper restores previous release",
     "REST": 0,
     "GraphQL": 0,
@@ -603,7 +603,7 @@
   },
   {
     "verb": "adr",
-    "fixture": "tests/cli/cli.adr-commands.test.ts",
+    "fixture": "tests/cli/cli.adr-commands.non-isolated.test.ts",
     "scenario": "local architecture decision catalog validation",
     "REST": 0,
     "GraphQL": 0,
@@ -617,7 +617,7 @@
   },
   {
     "verb": "deliver",
-    "fixture": "tests/delivery/github-delivery-snapshot.test.ts",
+    "fixture": "tests/delivery/github-delivery-snapshot.isolated.test.ts",
     "scenario": "delivery readiness snapshot with native CI",
     "REST": 1,
     "GraphQL": 1,
@@ -631,7 +631,7 @@
   },
   {
     "verb": "deliver",
-    "fixture": "tests/delivery/github-delivery-merge-ci.test.ts",
+    "fixture": "tests/delivery/github-delivery-merge-ci.isolated.test.ts",
     "scenario": "delivery merge-result readiness snapshot",
     "REST": 3,
     "GraphQL": 1,
@@ -646,7 +646,7 @@
   },
   {
     "verb": "config",
-    "fixture": "tests/cli/cli.github-inventory-config.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-config.non-isolated.test.ts",
     "scenario": "operational config show",
     "REST": 0,
     "GraphQL": 0,
@@ -660,7 +660,7 @@
   },
   {
     "verb": "config",
-    "fixture": "tests/cli/cli.github-inventory-config.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-config.non-isolated.test.ts",
     "scenario": "operational config set",
     "REST": 0,
     "GraphQL": 0,
@@ -674,7 +674,7 @@
   },
   {
     "verb": "capacity-reset",
-    "fixture": "tests/capacity/capacity-reset.test.ts",
+    "fixture": "tests/capacity/capacity-reset.isolated.test.ts",
     "scenario": "explicit quota reset without GitHub calls",
     "REST": 0,
     "GraphQL": 0,
@@ -688,7 +688,7 @@
   },
   {
     "verb": "conflict-hotspots",
-    "fixture": "tests/quality/conflict-hotspots.cli.test.ts",
+    "fixture": "tests/quality/conflict-hotspots.cli.non-isolated.test.ts",
     "scenario": "local conflict hotspots",
     "REST": 0,
     "GraphQL": 0,
@@ -702,7 +702,7 @@
   },
   {
     "verb": "sense",
-    "fixture": "tests/cli/cli.github-inventory-reads.test.ts",
+    "fixture": "tests/cli/cli.github-inventory-reads.isolated.test.ts",
     "scenario": "sense board summary",
     "REST": 0,
     "GraphQL": 2,
@@ -716,7 +716,7 @@
   },
   {
     "verb": "schedule",
-    "fixture": "tests/schedules/schedule-cli.test.ts",
+    "fixture": "tests/schedules/schedule-cli.non-isolated.test.ts",
     "scenario": "schedule command digest",
     "REST": 0,
     "GraphQL": 0,

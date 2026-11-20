@@ -80,7 +80,7 @@ it('gates both full test routes before build while targeted file runs bypass adm
     expect(await localCheck([mode], {})).toBe(0);
     expect(loadConfig).toHaveBeenCalled();
     vi.mocked(loadConfig).mockClear();
-    expect(await localCheck([mode, '--maxWorkers', '2', 'tests/quality/local-check.test.ts'], {})).toBe(0);
+    expect(await localCheck([mode, '--maxWorkers', '2', 'tests/quality/local-check.isolated.test.ts'], {})).toBe(0);
     expect(loadConfig).not.toHaveBeenCalled();
   }
   expect(spawnSync).toHaveBeenCalledWith('npm', ['run', 'build'], { env: {}, stdio: 'inherit' });

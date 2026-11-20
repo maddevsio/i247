@@ -130,17 +130,17 @@ transport, and output may also use config. Domain report/publication adapters li
 above these layers. Static imports, re-exports, type imports and literal dynamic
 imports follow the same rule, without exceptions or a baseline.
 Tests mirror source
-paths: `tests/task/task-status.test.ts` owns `src/task/task-status.ts`, and
+paths: `tests/task/task-status.isolated.test.ts` owns `src/task/task-status.ts`, and
 `task-status.requirements.test.ts` is a named variant of that same owner. Shared
 helpers and data live in `tests/fixtures/`. Every test must name an existing source
 owner; fixture helpers are counted toward their directory's file limit too.
 
 ## Local and hosted checks
 
-Vitest runs ordinary tests without isolation by default. Files that need a
-fresh module environment can use the `*.isolated.test.ts` suffix. The
-`vitest.isolated-files.json` list keeps existing exceptions without renaming
-them. Conformance has its own configuration.
+Every ordinary Vitest file declares its mode in its name. Use
+`*.isolated.test.ts` for a fresh module environment or `*.non-isolated.test.ts`
+for a shared worker. Vitest refuses missing or conflicting markers. Conformance
+files use the existing `cli.conformance` naming and dedicated configuration.
 
 Every finished change must pass `make check`: lint with type checking, tests with
 100% statements, branches, functions and lines coverage, zero JSCPD duplicates,

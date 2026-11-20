@@ -46,7 +46,7 @@ command, requiring an explicit investigation/retry rather than hiding the error.
 
 ## Fixture verification
 
-`tests/quality/quick-check.npm-cache.test.ts` runs the shipped workflow shell scripts against a real
+`tests/quality/quick-check.npm-cache.non-isolated.test.ts` runs the shipped workflow shell scripts against a real
 loopback HTTP fixture registry and integrity-pinned tarball. It checks actual
 cold/warm installs, stale node_modules replacement, deleted/corrupt content
 refetch, partial index, restored archive, lock/architecture/ref changes and

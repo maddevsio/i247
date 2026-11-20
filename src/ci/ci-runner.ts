@@ -72,7 +72,7 @@ function smokeEvidence(result: CheckResult, directory: string): CheckResult['sta
   if (!result.stages.some(stage => stage.name === 'tests' && stage.status === 'passed')) return failed;
   try {
     const report = JSON.parse(readFileSync(join(directory, 'tests.json'), 'utf8')) as { testResults: Array<{ name: string; assertionResults?: Array<{ status: string }> }> };
-    const suite = report.testResults.find((test: { name: string }) => test.name === resolve('tests/main.black-box-smoke.test.ts'));
+    const suite = report.testResults.find((test: { name: string }) => test.name === resolve('tests/main.black-box-smoke.isolated.test.ts'));
     const assertions = suite?.assertionResults;
     if (assertions?.length && assertions.every((test: { status: string }) => test.status === 'passed')) {
       return { ...failed, status: 'passed', diagnostic: 'Executed in the full test suite', metrics: { source: 'full test suite', tests: assertions.length } };
