@@ -19,6 +19,8 @@ export default tseslint.config(
     plugins: { unicorn },
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       'unicorn/prefer-early-return': 'error',
       'unicorn/prefer-switch': 'error',
