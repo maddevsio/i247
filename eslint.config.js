@@ -10,7 +10,6 @@ const typedRules = Object.fromEntries([
   'no-unsafe-return',
   'no-unsafe-assignment',
   'no-unsafe-member-access',
-  'only-throw-error',
 ].map(rule => [`@typescript-eslint/${rule}`, 'error']));
 
 const zodRules = Object.fromEntries([
@@ -46,6 +45,7 @@ export default tseslint.config(
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
       '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/only-throw-error': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       'unicorn/prefer-switch': 'error',
       'unicorn/prefer-early-return': 'error',

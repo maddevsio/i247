@@ -1,3 +1,4 @@
+import { throwExternalFailure } from '../fixtures/external-failure.js';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/config-file.js';
@@ -5,7 +6,7 @@ import { loadConfig } from '../../src/config/config-file.js';
 vi.mock('node:fs', () => ({ readFileSync: vi.fn() }));
 
 it.each([new Error('Unexpected read failure'), Object.assign(new Error('Disk failure'), { code: 'EIO' }), 'Unknown read failure'])('preserves unexpected config read failure %s', failure => {
-  vi.mocked(readFileSync).mockImplementationOnce(() => { throw failure; });
+  vi.mocked(readFileSync).mockImplementationOnce(() => throwExternalFailure(failure));
   expect(() => loadConfig('/config.yaml')).toThrow(failure);
 });
 

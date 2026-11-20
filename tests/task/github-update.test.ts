@@ -1,3 +1,4 @@
+import { throwExternalFailure } from '../fixtures/external-failure.js';
 import * as checkout from '../../src/task/task-checkout.js';
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { inspect } from 'node:util';
@@ -82,7 +83,7 @@ it.each([
   [Object.assign(new Error('private-body'), { name: 'secret-token' }), 'Unknown error: publication failed; no safe diagnostic fact available'],
   ['secret-token', 'Unknown error: publication failed; no safe diagnostic fact available'],
 ])('exposes only bounded diagnostic facts for publisher failure %# and keeps explicit retry', (failure, reason) => {
-  ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw failure; });
+  ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throwExternalFailure(failure); });
   const input = ownerGithubUpdateFixture.result();
   let caught: unknown;
   try { ownerGithubUpdateFixture.update(input); } catch (error) { caught = error; }

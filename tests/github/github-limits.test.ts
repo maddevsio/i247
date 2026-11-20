@@ -1,3 +1,4 @@
+import { throwExternalFailure } from '../fixtures/external-failure.js';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
@@ -135,7 +136,7 @@ it.each([
   let now = 1000000;
   vi.spyOn(Date, 'now').mockImplementation(() => now);
   vi.spyOn(Atomics, 'wait').mockImplementation((_a, _i, _v, delay) => { now += delay!; return 'timed-out'; });
-  if (failed) expect(() => withGithubRequest(rest, 1000, () => { throw value; })).toThrow();
+  if (failed) expect(() => withGithubRequest(rest, 1000, () => throwExternalFailure(value))).toThrow();
   else withGithubRequest(rest, 1000, () => value);
   const next = vi.fn(() => now);
   expect(withGithubRequest(quota, 1000, next)).toBe(1007000);

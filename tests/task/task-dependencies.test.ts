@@ -1,3 +1,4 @@
+import { throwExternalFailure } from '../fixtures/external-failure.js';
 import { admissionRefusal } from '../../src/task/task-state.js';
 import { dependencyHeader as header } from '../fixtures/dependency-fixture.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
@@ -134,7 +135,7 @@ it.each([new Error('Promotion unavailable'), 'Transport interrupted'])('defers a
   issues.get(11)!.state = 'closed';
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
-    if (args![1].endsWith('/issues/9/labels')) throw error;
+    if (args![1].endsWith('/issues/9/labels')) throwExternalFailure(error);
     return transport(command, args, options);
   });
   expect(readyDependents(settings())).toEqual({ promoted: [10], deferred: [{ issue: 9, reason: error instanceof Error ? error.message : error }], discoveryError: null });

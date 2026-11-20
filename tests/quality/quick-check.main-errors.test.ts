@@ -1,3 +1,4 @@
+import { throwExternalFailure } from '../fixtures/external-failure.js';
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { canonicalState } from '../fixtures/github-fixture.js';
@@ -11,7 +12,7 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
     vi.resetModules();
     const { error, runCli } = await entryFailure(expected);
 
-    vi.mocked(runCli).mockImplementation(() => { throw error; });
+    vi.mocked(runCli).mockImplementation(() => throwExternalFailure(error));
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     if (!['unexpected', 'non-error', 'internal-code', 'internal-syntax'].includes(expected)) {

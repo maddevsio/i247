@@ -1,3 +1,4 @@
+import { throwExternalFailure } from '../fixtures/external-failure.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import * as processes from 'node:child_process';
@@ -90,7 +91,7 @@ it('retains Codex observations on a later rate-limit RPC failure only after conf
 });
 
 it('keeps an arbitrary CLI startup rejection sanitized', async () => {
-  vi.mocked(processes.spawn).mockImplementationOnce(() => { throw undefined; });
+  vi.mocked(processes.spawn).mockImplementationOnce(() => throwExternalFailure(undefined));
   expect((await ownerCapacityCodex.collectCodex()).quota.reason).toBe('schema_mismatch');
 });
 

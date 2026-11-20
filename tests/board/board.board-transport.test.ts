@@ -1,3 +1,4 @@
+import { throwExternalFailure } from '../fixtures/external-failure.js';
 import * as ownerBoardFixture from '../fixtures/board-fixture.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
 import { execFileSync } from 'node:child_process';
@@ -41,7 +42,7 @@ it('refuses an oversized response clearly and preserves unrelated process failur
   vi.mocked(execFileSync).mockImplementation(() => { throw Object.assign(new Error('Timed out'), { code: 'ETIMEDOUT' }); });
   expect(() => ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example')).toThrow('GitHub temporarily unavailable');
   for (const failure of [new Error('Denied'), 'process failed']) {
-    vi.mocked(execFileSync).mockImplementation(() => { throw failure; });
+    vi.mocked(execFileSync).mockImplementation(() => throwExternalFailure(failure));
     try { ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example'); expect.fail('Expected transport failure'); }
     catch (error) { expect(error).toBe(failure); }
   }

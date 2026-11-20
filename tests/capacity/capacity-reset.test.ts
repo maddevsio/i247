@@ -1,3 +1,4 @@
+import { throwExternalFailure } from '../fixtures/external-failure.js';
 import * as check from 'vitest';
 import * as files from 'node:fs';
 import * as boundary from '../fixtures/native-quota-fixture.js';
@@ -103,7 +104,7 @@ check.it('does not create another crossing when a reset horizon changes while qu
 check.it('reports a non-Error preparation failure without sending a reset request', async () => {
   const config = fixture.resetConfig();
   const cause = { reason: 'invalid local policy' };
-  Object.defineProperty(config.policy, 'capacityFreshMs', { get() { throw cause; } });
+  Object.defineProperty(config.policy, 'capacityFreshMs', { get() { return throwExternalFailure(cause); } });
   await check.expect(owner.consumeCapacityReset(config, fixture.resetCoordinator, 'codex')).rejects.toMatchObject({
     message: 'Reset preparation failed', cause,
   });

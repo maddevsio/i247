@@ -1,3 +1,4 @@
+import { throwExternalFailure } from '../fixtures/external-failure.js';
 import { execFile, execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
@@ -32,7 +33,7 @@ it('preserves the same source timeout and unavailable facts for explicit and sha
     [Object.assign(new Error('private process output'), { status: 2 }), 'unavailable', 'Sensor source execution failed'],
     [Object.assign(new Error('private process output'), { code: 'ENOBUFS' }), 'unavailable', 'Sensor source exceeded its output limit'],
   ]) {
-    source.mockClear().mockImplementation(() => { throw error; });
+    source.mockClear().mockImplementation(() => throwExternalFailure(error));
     const explicit = await sense(config, config.id, 'reading');
     const shared = await sense(config, config.id, 'reading', undefined, { shared: true });
     expect(source).toHaveBeenCalledTimes(2);
