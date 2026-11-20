@@ -54,10 +54,13 @@ The owner manages intent; the audience identifies recipients, not new authority.
 For a supervisor wake-up, use the current supervision context and outstanding
 obligations. A coordinator wake-up should inspect current assignments and the
 next admitted action. Neither prompt grants permission to create work or bypass
-STOP. Observe existing host tasks and current recipient bindings first. Use the
-host's existing `schedule_task` capability in each verified recipient thread with
-`bindToCurrentThread=true`; update the actual task ID when one already exists.
-Do not create another task while the previous binding or outcome is unknown.
+STOP. Observe existing host tasks and current recipient bindings first. If the
+actual host readback matches the intended recipient, cadence, prompt and enabled
+state, reuse the task as-is without a host write. Correct a mismatch by updating
+the existing task ID. Reconcile unresolved bindings, unknown outcomes or
+duplicate tasks before creating anything. Once you confirm no task exists for
+the schedule, use the host's `schedule_task` in the verified recipient thread
+with `bindToCurrentThread=true`.
 Read back the actual task ID, bound thread, cadence, prompt, enabled state and
 next run before registering a receipt:
 

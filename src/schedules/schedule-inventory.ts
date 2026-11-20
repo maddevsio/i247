@@ -83,8 +83,9 @@ function procedure(entry: ScheduleDeclaration, config: Config) {
     : `Use configured context ${entry.contents.reference}: ${config.context[entry.contents.reference]}`;
   return { modelInput, steps: [
     'Observe existing T3 scheduled tasks and current recipient bindings before creating or changing anything.',
-    'Use schedule_task in each verified recipient thread with bindToCurrentThread=true; owner and recipient are distinct.',
-    'Update the observed scheduledTaskId when present. Unresolved or duplicate bindings require reconciliation, not creation.',
+    'If the existing task matches the recipient, cadence, prompt and enabled intent, reuse it and verify its receipt without changing it.',
+    'If one existing task needs correction, update the observed scheduledTaskId. Reconcile unresolved or duplicate bindings before creating anything.',
+    'Only after confirming there is no existing task for this schedule, use schedule_task in the verified recipient thread with bindToCurrentThread=true.',
     'Read back actual task ID, boundThreadId, cadence, prompt, enabled and nextRunAt; register that receipt in installation state.',
   ] };
 }
