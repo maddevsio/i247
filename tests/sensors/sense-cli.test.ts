@@ -34,7 +34,7 @@ it('bounds a targeted built-in read from the public sense command', async () => 
   const config = configuration();
   config.sensors = { 'host-load': sensorConfigSchema.parse({ timeoutMs: 5, thresholds: [{ path: 'load5', above: 1 }] }) };
   files.writeFileSync(path, JSON.stringify(config));
-  const payload = vi.fn();
+  const payload = vi.fn<(payload: string) => void>();
   const child = vi.mocked(execFile).mockClear().mockImplementationOnce((...args: unknown[]) => {
     expect(args[2]).toMatchObject({ timeout: 5 });
     const reply = args[3] as (error: Error, stdout: string, stderr: string) => void;
@@ -46,9 +46,9 @@ it('bounds a targeted built-in read from the public sense command', async () => 
     const write = vi.fn<(text: string) => void>();
     await showSense(selectedCliInput(['sense', '--config', path,
       '--role', 'supervisor', '--sensor', 'host-load', '--format', 'json'], write));
-    expect(JSON.parse(write.mock.lastCall![0]).sensors).toMatchObject([{
+    expect(JSON.parse(write.mock.lastCall![0])).toMatchObject({ sensors: [{
       id: 'host-load', status: 'pending/slow', reason: 'Observation exceeded its 5 ms deadline', data: null, actNow: null, thresholds: [],
-    }]);
+    }] });
     expect(JSON.parse(payload.mock.lastCall![0])).toMatchObject({ sensor: 'host-load', rawShared: true });
     expect(child).toHaveBeenCalledOnce();
     expect(host).not.toHaveBeenCalled();

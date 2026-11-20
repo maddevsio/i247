@@ -1,3 +1,4 @@
+import { prettyJson } from '../output/json.js';
 import { resolve } from 'node:path';
 import { quote } from '../onboarding/process.js';
 import * as assignmentIdentity from '../bootstrap/agent-alias.js';
@@ -33,7 +34,7 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
   const status = { ...candidate, ...(start ? { ...start, executionPhase: start.phase } : {}), adrs: matchedAdrs(config, observed.labels) };
   status.next = status.next.replace('--config <config>', () => `--config ${quote(resolve(values.config!))}`);
   const finish = (attachments: Awaited<ReturnType<typeof downloadAttachments>>) => {
-    write(values.format === 'json' ? `${JSON.stringify({ ...status, attachments }, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project!, config: values.config!, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci).replace('\nnext:', () => `\nattachments: ${attachments.count}\n${attachments.files.map(file => `${file.path} · ${file.source}\n`).join('')}next:`));
+    write(values.format === 'json' ? `${prettyJson({ ...status, attachments })}\n` : taskOutput.renderTask(status, { project: values.project!, config: values.config!, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci).replace('\nnext:', () => `\nattachments: ${attachments.count}\n${attachments.files.map(file => `${file.path} · ${file.source}\n`).join('')}next:`));
   };
   if (values.attachments !== undefined) return downloadAttachments(images!, values.attachments).then(finish);
   finish({ count: images!.length, files: [] });
@@ -45,4 +46,4 @@ export function showGithubPr(context: GithubCliContext, selector: string, values
   const facts = observePr(settings, Number(selector));
   const status = prStatus(settings, facts, observeCi(settings, facts));
   if (status.stateLabel) status.stateLabel.fix = status.stateLabel.fix.replace('--config <config>', () => `--config ${quote(resolve(values.config!))}`);
-  write(values.format === 'json' ? `${JSON.stringify(status, null, 2)}\n` : prOutput.renderPr(status, facts.metadata));}
+  write(values.format === 'json' ? `${prettyJson(status)}\n` : prOutput.renderPr(status, facts.metadata));}

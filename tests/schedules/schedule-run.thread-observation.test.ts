@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import type { SendDriver } from '../../src/schedules/schedule-driver.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -28,13 +30,13 @@ pendingRequestCount:0,blockedOnThreadWait:false,pendingBackgroundTasks:[]},messa
   expect(existsSync(path)).toBe(false);
   await runSchedules(setup.config, setup.config.id, true);
   expect(existsSync(path)).toBe(false);
-  const send = vi.fn();
+  const send = vi.fn<SendDriver['send']>();
   await runSchedules(setup.config, setup.config.id, false, { driver: { send } });
-  const first = JSON.parse(readFileSync(path, 'utf8'));
+  const first = retainedObservation.parse(JSON.parse(readFileSync(path, 'utf8')));
   expect(Object.keys(first.subjects)).toHaveLength(2);
   vi.setSystemTime(new Date('2030-01-01T12:00:02Z'));
   await runSchedules(setup.config, setup.config.id, false, { driver: { send } });
-  const second = JSON.parse(readFileSync(path, 'utf8'));
+  const second = retainedObservation.parse(JSON.parse(readFileSync(path, 'utf8')));
   expect(Object.keys(second.subjects)).toHaveLength(2);
   expect(second.expiresAt).toBeGreaterThan(first.expiresAt);
   expect(send).toHaveBeenCalledTimes(1);
@@ -58,7 +60,7 @@ it.each([true, false])('reports a verified context crossing with queue threshold
     thresholds: configured ? [fill, queue] : [fill],
   });
   config.sensors = { 'thread-observation': settings };
-  const send = vi.fn();
+  const send = vi.fn<SendDriver['send']>();
   const pass = (now: number) => runSchedules(config, config.id, false, { driver: { send }, now: () => now });
   try {
     await pass(0);
@@ -71,3 +73,5 @@ it.each([true, false])('reports a verified context crossing with queue threshold
     }
   } finally { directory.remove(); }
 });
+
+const retainedObservation = z.object({ subjects: z.record(z.string(), z.unknown()), expiresAt: z.number() });

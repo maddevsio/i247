@@ -1,3 +1,4 @@
+import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -79,7 +80,7 @@ it('rejects graph changes and session/task metadata mismatches while preserving 
 it('retains unresolved/unavailable legacy reads, validates writer inputs and never repairs corrupt state', () => {
   const s = stateInstallation();
   delete s.config.supervisor; delete s.config.deliveryAuthority; delete s.config.scheduling;
-  expect(resolveBinding(s.config, 'missing')).toMatchObject({ provenance: 'unresolved', registered: null, liveness: 'unknown', recovery: expect.any(String) });
+  expect(resolveBinding(s.config, 'missing')).toMatchObject({ provenance: 'unresolved', registered: null, liveness: 'unknown', recovery: asymmetric.any(String) });
   expect(() => registerBinding(s.config, 'missing', 'thread', 'Host receipt')).toThrow('State uninitialized');
   expect(() => registerBinding(s.config, '__proto__', 'thread', 'Host receipt')).toThrow('Binding requires');
   s.store.initialize();

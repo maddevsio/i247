@@ -34,7 +34,7 @@ it('uses issue 12 facts for task status and the explicitly selected PR contract'
   const write = (value: string) => { output.push(value); };
   const args = ['--config', join(githubCliState.dir, 'config.yaml'), '--format', 'json'];
   await runCli(['--format', 'json', ...args, '--issue', '12', 'task-status'], write);
-  expect(JSON.parse(output.at(-1)!).decisions.map((item: { scope: string }) => item.scope)).toContain('TASK-REVIEW');
+  expect(JSON.parse(output.at(-1)!)).toHaveProperty('decisions', expect.arrayContaining([expect.objectContaining({ scope: 'TASK-REVIEW' })]));
   expect(() => runCli(['--format', 'json', ...args, '--pr', '17', '--sha', fixture.candidateSha, '--issue', '12', '--role', 'implementer', '--session', 'builder', 'pr-check'], write)).toThrow('Delivery blocked');
   expect(githubCliState.f.pull.body).toContain('Closes #12');
   expect(githubCliState.f.pull.body).not.toContain('P8-OUTPUT');
@@ -48,10 +48,11 @@ it('scopes ordinary PR render, publication and delivery to ISSUE without a new c
   const output: string[] = [];
   const write = (text: string) => { output.push(text); };
   await runCli(['--format', 'json', ...args, 'pr-status'], write);
-  const status = JSON.parse(output.pop()!);
-  expect(status.owner).toContain('Unknown');
-  expect(status.rows.map((row: { id: string }) => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE']);
-  expect(status.rows[0].verdict).toBe('unknown');
+  const status: unknown = JSON.parse(output.pop()!);
+  expect(status).toHaveProperty('owner', expect.stringContaining('Unknown'));
+  const rows = ['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE'].map(id => ({ id }));
+  expect(status).toMatchObject({ rows });
+  expect(status).toHaveProperty('rows.0.verdict', 'unknown');
   expect(githubCliState.f.calls.some(call => call.endpoint.endsWith('/issues/8'))).toBe(false);
   expect(githubCliState.f.calls.some(call => call.patch)).toBe(false);
   const human = githubCliState.f.pull.body;
@@ -84,9 +85,9 @@ it('integrates count, full+json reads, immediate downloads and JSON without sign
     expect(vi.mocked(execFileSync).mock.calls.filter(call => String(call[1]?.[1]).includes('/issues/8')).every(call => call[1]?.includes('Accept: application/vnd.github.full+json'))).toBe(true);
     vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response('PNG', { headers: { 'content-type': 'image/png' } })));
     await runCli([...args, '--attachments', join(githubCliState.dir, 'images'), '--format', 'json'], output);
-    const result = JSON.parse(output.mock.calls[1][0]);
-    expect(result.attachments.count).toBe(2);
-    expect(result.attachments.files).toHaveLength(2);
+    const result: unknown = JSON.parse(output.mock.calls[1][0]);
+    expect(result).toHaveProperty('attachments.count', 2);
+    expect(result).toHaveProperty('attachments.files.length', 2);
     expect(output.mock.calls[1][0]).not.toContain('jwt=');
     await runCli([...args, '--attachments', join(githubCliState.dir, 'images')], output);
     expect(output.mock.calls[2][0]).toContain('comment 6828290802');

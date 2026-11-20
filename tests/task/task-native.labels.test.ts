@@ -1,21 +1,24 @@
+import { z } from 'zod';
 import { expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import * as dependencies from '../../src/task/task-dependencies.js';
 import * as contracts from '../../src/pr/pr-observation.js';
 
+const statusCommands = z.object({ commands: z.array(z.object({ exit: z.int() })) });
+
 it('creates and edits a task with labels, lists it by rank and waits for dependency closure', () => {
   const f = labelsFixture();
   f.add(1);
   const values = { config: f.path, role: 'coordinator', session: 'labels-thread', title: 'Labels task', state: 'auto', priority: 'low', text: f.source, depends: '#1', format: 'json' };
   const created = f.command('task-new', values);
-  expect(created.label).toBe('waiting');
+  expect(created).toHaveProperty('label', 'waiting');
   expect(f.issues.get(90)!.labels.map(label => label.name)).toEqual(['priority:low', 'type:Task', 'waiting']);
   const settings = contracts.readinessForIssue({ ...f.project.githubReadiness!, tasks: f.project.tasks, priorities: f.project.priorities, policy: f.project.policy }, 1);
   expect(() => dependencies.readyTask(settings, 90)).toThrow('Open native dependencies');
   let board = f.command('board');
-  expect(board.tasks.map((task: { issue: number }) => task.issue)).toEqual([1, 90]);
-  expect(board.tasks[1].next.action).toContain('waiting blocks assignment');
+  expect(board).toMatchObject({ tasks: [{ issue: 1 }, { issue: 90 }] });
+  expect(board).toHaveProperty('tasks.1.next.action', expect.stringContaining('waiting blocks assignment'));
   const nativeQueries = f.calls.filter(call => call.endpoint === 'graphql');
   expect(nativeQueries.length).toBeGreaterThan(0);
   f.issues.get(1)!.state = 'closed';
@@ -25,11 +28,11 @@ it('creates and edits a task with labels, lists it by rank and waits for depende
   f.command('task-edit', edit);
   expect(f.issues.get(90)!.labels.map(label => label.name)).toEqual(['priority:high', 'type:Feature', 'ready']);
   const status = f.command('task-status', { issue: '90' });
-  expect(status.commands.every((receipt: { exit: number }) => receipt.exit === 0)).toBe(true);
+  expect(statusCommands.parse(status).commands.every(receipt => receipt.exit === 0)).toBe(true);
   board = f.command('board');
-  expect(board.tasks[0].priority).toBe('high');
-  expect(status.native.type?.name).toBe('Feature');
-  expect(status.dependencies.items).toEqual([]);
+  expect(board).toHaveProperty('tasks.0.priority', 'high');
+  expect(status).toHaveProperty('native.type.name', 'Feature');
+  expect(status).toHaveProperty('dependencies.items', []);
 });
 
 it('creates a backlog task, preserves unrelated labels and existing metadata on edits', () => {
@@ -49,6 +52,5 @@ it('creates a backlog task, preserves unrelated labels and existing metadata on 
   f.add(5, ['type:Chore', 'priority:later', 'ready']);
   f.add(6, ['type:Chore', 'priority:soon', 'ready']);
   const board = f.command('board');
-  expect(board.tasks.map((task: { issue: number }) => task.issue)).toEqual([6, 90, 5]);
-  expect(board.tasks[0].priority).toBe('soon');
+  expect(board).toMatchObject({ tasks: [{ issue: 6, priority: 'soon' }, { issue: 90 }, { issue: 5 }] });
 });

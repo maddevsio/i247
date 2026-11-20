@@ -12,12 +12,15 @@ import type { threadObservationSensor } from './thread-observation/sensor.js';
 import { conflictsBrief } from './conflicts.js';
 import { conflictsSenseLine } from '../locales/renderer-copy.js';
 
+const reasonTextLimit = 160;
+const compactNumberLimit = 6;
+
 function localFindingsLine(data: ReturnType<typeof localFindingsSensor.read>, actNow: boolean | null) {
   const counts = data.counts;
   const summary = counts === null ? 'counts unknown' : `unresolved=${counts.unresolved} repeated=${counts.repeated} stale=${counts.stale} observations-recent=${counts.recentObservations} time-unknown=${counts.unknownObservationTimes}`;
   const health = findingsHealthLabel(data.health);
   const top = data.top.map(item => `${item.id}${item.stale ? ' stale' : ''}`).join(', ');
-  const reason = data.status === 'unknown' && data.reason ? `; ${data.reason.replace(/\s+/g, ' ').slice(0, 160)}` : '';
+  const reason = data.status === 'unknown' && data.reason ? `; ${data.reason.replace(/\s+/g, ' ').slice(0, reasonTextLimit)}` : '';
   const action = actNowLabel(actNow === false && data.status === 'unknown' ? null : actNow);
   return `local-findings: ${data.status}; ${summary}; ${health}${top ? `; top: ${top}` : ''}${reason} · act-now=${action}\n`;
 }
@@ -57,7 +60,7 @@ function numericSensorLine(sensor: SenseReport['sensors'][number], language: str
     const brief = conflictsBrief(sensor.data, language);
     if (brief) return conflictsSenseLine(brief, actNow);
   }
-  return `${sensor.id}: ${numericSensorSummary(sensor) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed')} · act-now=${actNow}\n`;
+  return `${sensor.id}: ${numericSensorSummary(sensor) ?? (keyNumbers(sensor.data).slice(0, compactNumberLimit).join(' ') || 'observed')} · act-now=${actNow}\n`;
 }
 
 function threadDigestBrief(raw: unknown, actNow: boolean | null) {
@@ -77,7 +80,7 @@ function threadDigestBrief(raw: unknown, actNow: boolean | null) {
 export function renderSense(report: SenseReport, automatic = false, includeReason = true, language = 'en') {
   return report.sensors.map(sensor => {
     if (sensor.status !== 'observed') return `${sensor.id}: ${sensor.status}${includeReason && 'reason' in sensor
-      ? ` (${sensor.reason.replace(/\s+/g, ' ').trim().slice(0, 160)})` : ''} · act-now=${actNowLabel(sensor.actNow)}\n`;
+      ? ` (${sensor.reason.replace(/\s+/g, ' ').trim().slice(0, reasonTextLimit)})` : ''} · act-now=${actNowLabel(sensor.actNow)}\n`;
     if (sensor.id === 'thread-observation') {
       return automatic ? threadDigestBrief(sensor.data, sensor.actNow) : threadSensorBrief(sensor.data, sensor.actNow);
     }

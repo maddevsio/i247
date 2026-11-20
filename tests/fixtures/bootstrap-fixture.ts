@@ -18,7 +18,7 @@ export function handoffTransport() {
   for (const command of ['i247', 't3']) writeFileSync(join(temp.path, command), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   return {
     remove: temp.remove,
-    env: { ...process.env, PATH: `${temp.path}:${process.env.PATH}`, HANDOFF_LOG: log },
+    env: { ...process.env, PATH: `${temp.path}:${process.env.PATH}`, HANDOFF_LOG: log, XDG_CACHE_HOME: join(temp.path, 'cache') },
     reset: () => writeFileSync(log, ''),
     calls: () => readFileSync(log, 'utf8'),
   };

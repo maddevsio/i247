@@ -30,7 +30,7 @@ import * as graphql from '../../src/github/github-graphql.js';
     expect((await capacity.capacitySnapshot(config)).github).toMatchObject({ reserve: 123, status: 'available' });
     vi.mocked(githubProcess.githubCore).mockReturnValue(null);
     expect(await capacity.capacitySnapshot(config)).toMatchObject({ cached: true, github: null });
-    expect(JSON.parse(readFileSync(config.capacitySource!.cacheFile, 'utf8')).snapshot).not.toHaveProperty('github');
+    expect(capacity.capacityCacheSchema.parse(JSON.parse(readFileSync(config.capacitySource!.cacheFile, 'utf8'))).snapshot).not.toHaveProperty('github');
   });
 
   it('applies selected configuration reuse/freshness timings and rejects unknown projects before I/O', async () => {
@@ -118,7 +118,7 @@ import * as graphql from '../../src/github/github-graphql.js';
   it('recollects malformed output and ignores previously cached failures', async () => {
     await capacity.capacitySnapshot(config);
     const path = config.capacitySource!.cacheFile;
-    const cache = JSON.parse(readFileSync(path, 'utf8'));
+    const cache = capacity.capacityCacheSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
     cache.snapshot.status = 'unknown';
     cache.snapshot.reason = 'malformed';
     writeFileSync(path, JSON.stringify(cache));
@@ -205,7 +205,7 @@ import * as graphql from '../../src/github/github-graphql.js';
   it('recomputes cached freshness and refuses foreign, future, corrupt or unwritable caches', async () => {
     const initial = await capacity.capacitySnapshot(config);
     const path = config.capacitySource!.cacheFile;
-    const cache = JSON.parse(readFileSync(path, 'utf8'));
+    const cache = capacity.capacityCacheSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
     initial.products[0].quota.observed_at = '2026-11-10T11:55:00Z';
     writeFileSync(path, JSON.stringify({ ...cache, snapshot: initial }));
     vi.mocked(Date.now).mockReturnValue(Date.parse(observed) + 1000);

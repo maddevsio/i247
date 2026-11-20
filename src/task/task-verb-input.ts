@@ -1,9 +1,9 @@
+import { taskMetadataText as text } from '../model/task-metadata-text.js';
 import { acEvidence } from '../pr/pr-body-input.js';
 import { createHash } from 'node:crypto';
 import { triageAction } from '../publication/github-body.js';
 import { z } from 'zod';
 
-const text = z.string().trim().min(1).max(4096);
 export const positive = z.int().positive();
 const base = { projectId: text, issue: positive };
 export const verbInput = z.discriminatedUnion('command', [

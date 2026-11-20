@@ -1,6 +1,18 @@
 import type { BodyState } from './github-body.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
+export const historyLimits = {
+  activeDecisionAssignmentLimit: 10,
+  assignmentHistoryLimit: 30,
+  executionHistoryLimit: 30,
+  decisionHistoryLimit: 30,
+  requirementsHistoryLimit: 8,
+  legacyReferenceLimit: 30,
+  operationTextLimit: 65_536,
+  requestHistoryLimit: 30,
+  evidenceLimit: 20,
+};
+
 export type HistoryProtection = { heads: ReadonlyMap<number, string>; carried: ReadonlySet<string> };
 
 /** Remove oldest eligible entries only; live evidence and recovery receipts are roots. */
@@ -28,20 +40,20 @@ export function boundHistory(state: BodyState, requestId = state.requests.at(-1)
     ...state.requests.filter(r => pendingIds.has(r.id)).flatMap(r => [JSON.stringify(r), r.operation]),
     ...state.requests.flatMap(r => r.command?.assignmentId ? [JSON.stringify(r.command.assignmentId)] : [])];
   const referenced = (value: string) => roots.some(root => root?.includes(JSON.stringify(value)));
-  state.decisions = trim('decisions', state.decisions, 30, d => pendingIds.has(d.id) || d.id === requestId || referenced(d.id) || heads.get(d.pr) === d.sha || carried.has(d.id));
+  state.decisions = trim('decisions', state.decisions, historyLimits.decisionHistoryLimit, d => pendingIds.has(d.id) || d.id === requestId || referenced(d.id) || heads.get(d.pr) === d.sha || carried.has(d.id));
   for (const decision of state.decisions) {
-    if (decision.evidence.length > 20) throw new VerbRefusal('Metadata decisions.evidence limit 20: all entries are referenced');
+    if (decision.evidence.length > historyLimits.evidenceLimit) throw new VerbRefusal(`Metadata decisions.evidence limit ${historyLimits.evidenceLimit}: all entries are referenced`);
   }
   const decisionAssignments = new Set(state.decisions.map(d => d.assignmentId));
-  state.decisionAssignments = trim('decisionAssignments', state.decisionAssignments, 10, a => a.active || decisionAssignments.has(a.id) || referenced(a.id));
+  state.decisionAssignments = trim('decisionAssignments', state.decisionAssignments, historyLimits.activeDecisionAssignmentLimit, a => a.active || decisionAssignments.has(a.id) || referenced(a.id));
   const receipts = new Set(state.decisions.flatMap(d => [d.id, `comment-${d.id}`]));
-  state.requests = trim('requests', state.requests, 30, r => r.id === requestId || pendingIds.has(r.id) || receipts.has(r.id) || referenced(r.id));
+  state.requests = trim('requests', state.requests, historyLimits.requestHistoryLimit, r => r.id === requestId || pendingIds.has(r.id) || receipts.has(r.id) || referenced(r.id));
   const assignments = new Set([state.assignment?.id, state.progress?.assignmentId, state.execution?.assignmentId,
     ...state.decisionAssignments.map(a => a.id), ...decisionAssignments]);
-  if (state.assignmentHistory) state.assignmentHistory = trim('assignmentHistory', state.assignmentHistory, 30, h => assignments.has(h.assignment.id) || referenced(h.assignment.id));
-  if (state.executionHistory) state.executionHistory = trim('executionHistory', state.executionHistory, 30, e => e.assignmentId === state.execution?.assignmentId && e.workCycle === state.execution.workCycle);
+  if (state.assignmentHistory) state.assignmentHistory = trim('assignmentHistory', state.assignmentHistory, historyLimits.assignmentHistoryLimit, h => assignments.has(h.assignment.id) || referenced(h.assignment.id));
+  if (state.executionHistory) state.executionHistory = trim('executionHistory', state.executionHistory, historyLimits.executionHistoryLimit, e => e.assignmentId === state.execution?.assignmentId && e.workCycle === state.execution.workCycle);
   const hashes = new Set([state.requirements.hash, state.progress?.requirementsHash, ...state.decisions.map(d => d.requirementsHash)]);
-  state.requirementsHistory = trim('requirementsHistory', state.requirementsHistory, 8, h => hashes.has(h.requirements.hash) || referenced(h.requirements.hash));
+  state.requirementsHistory = trim('requirementsHistory', state.requirementsHistory, historyLimits.requirementsHistoryLimit, h => hashes.has(h.requirements.hash) || referenced(h.requirements.hash));
   const oldest = eligible.sort((a, b) => a.at.localeCompare(b.at))[0];
   oldest?.remove();
   return oldest !== undefined;

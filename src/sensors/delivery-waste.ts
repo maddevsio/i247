@@ -1,3 +1,5 @@
+import { abbreviateCommitSha } from '../model/git-identity.js';
+import { millisecondsPerDay } from '../model/time-units.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { readBodyState, type BodyState } from '../publication/github-body.js';
@@ -17,7 +19,7 @@ type Candidate = { run: number; pr: number; head: string; base: string; at: stri
 export function deliveryWaste(config: FactoryConfig) {
   const project = config, source = project.githubReadiness?.ciSource;
   const until = new Date().toISOString();
-  const since = new Date(Date.parse(until) - (project.sensors?.['delivery-waste']?.windowDays ?? 1) * 86400000).toISOString();
+  const since = new Date(Date.parse(until) - (project.sensors?.['delivery-waste']?.windowDays ?? 1) * millisecondsPerDay).toISOString();
   const unknown = { since, until, runsPerDelivery: null, baseMoveReruns: null, medianDecidedToMergedMs: null, maxDecidedToMergedMs: null,
     medianDecidedToStartMs: null, maxDecidedToStartMs: null, medianCandidateGreenToMergedMs: null, maxCandidateGreenToMergedMs: null,
     medianBatchSize: null, maxBatchSize: null };
@@ -89,7 +91,7 @@ function candidate(run: CiRun, delivered: Delivered[]): Candidate[] {
   const match = /^PR #([1-9][0-9]*) · merge [a-f0-9]{7,40} · head ([a-f0-9]{7,40}) · base ([a-f0-9]{7,40}) · Checks$/.exec(run.display_title ?? '');
   if (!match) return [];
   const row = delivered.find(row => row.pr === Number(match[1]) && run.created_at <= row.mergedAt);
-  return row ? [{ run: run.id, pr: row.pr, head: match[2].slice(0, 7), base: match[3].slice(0, 7), at: run.created_at, attempts: run.run_attempt }] : [];
+  return row ? [{ run: run.id, pr: row.pr, head: abbreviateCommitSha(match[2]), base: abbreviateCommitSha(match[3]), at: run.created_at, attempts: run.run_attempt }] : [];
 }
 
 function baseMoves(candidates: Candidate[]) {

@@ -11,7 +11,7 @@ export function preflightExpectations(config: FactoryConfig, role: string, proje
   const context = contactSchema.parse(JSON.parse(startupContext(config, role, project, configPath)));
   const model = readWorkflow(config, config);
   const stages = model ? workflowStages(model).filter(stage => stage.roles.includes(role)) : [];
-  const allowed = roleCommands(config, role).map(row => row.command.slice(5));
+  const allowed = roleCommands(config, role).map(row => row.command.slice('i247 '.length));
   const verbs = new Set(['briefing', 'task-status']);
   for (const stage of stages) {
     if (stage.criteria.some(row => row.source === 'result')) { verbs.add('task-start'); verbs.add('task-impl'); }

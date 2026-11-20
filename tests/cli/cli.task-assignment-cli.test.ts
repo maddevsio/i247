@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { assign, configured, data, review, verbState, run } from '../fixtures/task-verb-fixture.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -157,6 +158,8 @@ import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
   });
 }
 
+const previewAlias = z.object({ alias: z.string() });
+
 it('previews assignment aliases without writes across cycles and replacements', () => {
   const directory = temporaryDirectory('alias-preview-');
   const file = path.join(directory.path, 'config.json');
@@ -166,7 +169,7 @@ it('previews assignment aliases without writes across cycles and replacements', 
     const writes = verbState.f.calls.filter(call => call.patch).length;
     runSynchronousCli(['task-status', '--config', file, '--issue', '8', '--next-alias', role, '--format', json ? 'json' : 'text'], value => output.push(value));
     expect(verbState.f.calls.filter(call => call.patch)).toHaveLength(writes);
-    return json ? JSON.parse(output[0]).alias : output[0].trim();
+    return json ? previewAlias.parse(JSON.parse(output[0])).alias : output[0].trim();
   };
   const checkAssignment = (role: string, expected: string, session = role) => {
     const alias = preview(role, true);

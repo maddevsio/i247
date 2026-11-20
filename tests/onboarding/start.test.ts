@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import '../fixtures/onboarding/startup-mocks.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { probe } from '../../src/onboarding/process.js';
@@ -50,7 +51,7 @@ it('checks native field mappings, explains unsupported personal repositories and
     expect(inspectStartup(fixture.path).step).toBe('standalone-launch');
     expect(nativeOption).toHaveBeenCalled();
     vi.mocked(nativeCatalog).mockImplementation(() => { throw new Error('no fields'); });
-    expect(inspectStartup(fixture.path)).toMatchObject({ step: 'task-fields', checked: expect.stringContaining('#587') });
+    expect(inspectStartup(fixture.path)).toMatchObject({ step: 'task-fields', checked: asymmetric.stringContaining('#587') });
   });
 });
 

@@ -1,3 +1,4 @@
+import { abbreviateCommitSha, mergeParentCount } from '../model/git-identity.js';
 import { z } from 'zod';
 import { ciCollection } from './ci-collection.js';
 import { ciApi } from './ci-api.js';
@@ -8,6 +9,8 @@ import { inspectRun, type RunObservation } from './ci-run-observation.js';
 const retainedPullSchema = z.object({ head: z.object({ sha }) });
 const headCommitSchema = z.object({ commit: z.object({ committer: z.object({ date: z.iso.datetime() }) }) });
 const workflowRunsSchema = z.object({ total_count: z.number(), workflow_runs: z.array(runSchema) });
+const workflowRunPageSize = 100;
+
 const retainedCommitSchema = z.object({ sha, parents: z.array(z.object({ sha })) });
 
 type Context = Omit<RunObservation, 'testedSha'>;
@@ -52,15 +55,15 @@ function* candidateRuns({ root, input, source }: Context) {
   const head = headCommitSchema.parse(ciApi(`${root}/commits/${input.sha}`));
   const since = head.commit.committer.date;
   for (let page = 1; ; page++) {
-    const list = workflowRunsSchema.parse(ciApi(`${root}/actions/workflows/${source.workflow}/runs?event=workflow_dispatch&created=${encodeURIComponent(`>=${since}`)}&per_page=100&page=${page}`));
+    const list = workflowRunsSchema.parse(ciApi(`${root}/actions/workflows/${source.workflow}/runs?event=workflow_dispatch&created=${encodeURIComponent(`>=${since}`)}&per_page=${workflowRunPageSize}&page=${page}`));
     const candidates = list.workflow_runs.filter(run => Date.parse(run.created_at) >= Date.parse(since) && run.event === 'workflow_dispatch' && run.path === `.github/workflows/${source.workflow}`
-      && new RegExp(`^PR #${input.pr} · merge [a-f0-9]+ · head (${input.sha}|${input.sha.slice(0, 7)}) · base [a-f0-9]+ · Checks$`).test(run.display_title ?? ''));
+      && new RegExp(`^PR #${input.pr} · merge [a-f0-9]+ · head (${input.sha}|${abbreviateCommitSha(input.sha)}) · base [a-f0-9]+ · Checks$`).test(run.display_title ?? ''));
     yield* candidates.sort((a, b) => Number(b.conclusion === 'success') - Number(a.conclusion === 'success') || b.id - a.id);
-    if (!list.workflow_runs.length || list.workflow_runs.some(run => Date.parse(run.created_at) < Date.parse(since)) || page * 100 >= list.total_count) return;
+    if (!list.workflow_runs.length || list.workflow_runs.some(run => Date.parse(run.created_at) < Date.parse(since)) || page * workflowRunPageSize >= list.total_count) return;
   }
 }
 
 function verifiedTuple({ root, input }: Context, tuple: { merge: string; base: string }) {
   const commit = retainedCommitSchema.parse(ciApi(`${root}/commits/${tuple.merge}`));
-  return commit.sha === tuple.merge && commit.parents.length === 2 && commit.parents[0].sha === tuple.base && commit.parents[1].sha === input.sha ? tuple : null;
+  return commit.sha === tuple.merge && commit.parents.length === mergeParentCount && commit.parents[0].sha === tuple.base && commit.parents[1].sha === input.sha ? tuple : null;
 }

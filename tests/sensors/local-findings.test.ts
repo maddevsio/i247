@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
@@ -102,7 +103,7 @@ it('signals observed state-health violations while preserving unknown entity cou
   s.config.sensors = { 'local-findings': sensorConfigSchema.parse({ thresholds: [{ path: 'health.violationCount', above: 0 }] }) };
   const report = await sense(s.config, s.config.id, 'local-findings');
   expect(report.sensors[0].actNow).toBe(true);
-  expect(report.sensors[0].thresholds[0]).toMatchObject({ path: 'health.violationCount', value: expect.any(Number) });
+  expect(report.sensors[0].thresholds[0]).toMatchObject({ path: 'health.violationCount', value: asymmetric.any(Number) });
   expect(renderSense(report)).toContain('counts unknown; health invalid');
   expect(renderSense(report)).toContain('act-now=yes');
 });

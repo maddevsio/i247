@@ -1,3 +1,4 @@
+import { millisecondsPerSecond, secondsPerMinute } from '../model/time-units.js';
 import { isDeepStrictEqual } from 'node:util';
 import { watchConfigChanges } from '../config/config-file.js';
 import { coreStore } from '../config/state/core-store.js';
@@ -40,7 +41,7 @@ function acceptPass(result: PassResult, dryRun: boolean, active: FactoryConfig, 
 }
 
 /** Signals finish the active pass, wake an idle loop, and release its single lock. */
-export async function loopSchedules(config: FactoryConfig, project: string, report: (result: PassResult) => void, tickSeconds = 60, dryRun = false, configPath?: string) {
+export async function loopSchedules(config: FactoryConfig, project: string, report: (result: PassResult) => void, tickSeconds = secondsPerMinute, dryRun = false, configPath?: string) {
   if (config.id !== project || !config.scheduling) throw new Error('Schedule loop requires the configured project and scheduling');
   const ownership = schedulerOwnership(config, true, dryRun);
   if (ownership.kind === 'reused') return reusedScheduler(config, ownership);
@@ -69,7 +70,7 @@ export async function loopSchedules(config: FactoryConfig, project: string, repo
       catch (error) { failed = true; process.stderr.write(`schedule loop: ${String(error)}\n`); }
       if (stopped) break;
       await new Promise<void>(resolve => {
-        const timer = setTimeout(resolve, failed ? tickSeconds * 1000 : Math.max(0, tickSeconds * 1000 - (Date.now() - started)));
+        const timer = setTimeout(resolve, failed ? tickSeconds * millisecondsPerSecond : Math.max(0, tickSeconds * millisecondsPerSecond - (Date.now() - started)));
         wake = () => { clearTimeout(timer); resolve(); };
       });
       wake = undefined;

@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readFileSync } from 'node:fs';
 import * as github from '../../src/github/github-process.js';
 import * as priority from '../../src/ci/ci-priority.js';
@@ -118,7 +119,7 @@ it('names a stale native tuple distinctly and provides an explicit factory dispa
   const result = f.observe();
   const { ciNext } = await import('../../src/ci/ci.js');
   expect(result).toMatchObject({ status: 'stale', reason: 'merge_result_base_stale', base_sha: f.branch.commit.sha });
-  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'stale-merge-base', command: null, next: expect.stringContaining('deliver refreshes base CI') });
+  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'stale-merge-base', command: null, next: asymmetric.stringContaining('deliver refreshes base CI') });
 });
 
 it('keeps factory evidence stable if GitHub subsequently refreshes its native merge', () => {
@@ -182,7 +183,7 @@ it.each(['cancelled', 'skipped', 'neutral', 'timed_out', 'action_required', 'sta
     const cancelled = f.observe();
     expect(cancelled).toMatchObject({ status: 'cancelled', run: { id: 42 }, tested_sha: merge, base_sha: base });
     expect(f.observe('42').status).toBe('cancelled');
-    expect(ciNext(cancelled, 'feature', '17')).toMatchObject({ state: 'cancelled', command: expect.stringContaining('ci-dispatch') });
+    expect(ciNext(cancelled, 'feature', '17')).toMatchObject({ state: 'cancelled', command: asymmetric.stringContaining('ci-dispatch') });
     dispatchCi(f.config, 'example', 17, head, 'feature');
     expect(request).toHaveBeenCalledTimes(2);
     expect(request.mock.calls[1][1]).toEqual(expect.arrayContaining(['workflow', 'run', '--field', `expected_merge=${merge}`, '--field', `expected_base=${base}`]));

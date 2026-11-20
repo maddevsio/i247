@@ -1,3 +1,4 @@
+import { abbreviateCommitSha } from '../model/git-identity.js';
 import { recordDisplacedRun } from './ci-priority-retry.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { z } from 'zod';
@@ -33,7 +34,7 @@ export function queuedPriorityRuns(config: FactoryConfig, candidate: number, del
   const runs = queuedRunsSchema
     .parse(github(`repos/${source.repository}/actions/workflows/${source.workflow}/runs?status=queued&per_page=100`));
   if (runs.total_count !== runs.workflow_runs.length) process.stderr.write(`Queued CI note: count/list mismatch (reported ${runs.total_count}, received ${runs.workflow_runs.length}); using received runs\n`);
-  return runs.workflow_runs.filter(run => run.status === 'queued' && run.event !== 'push' && !run.display_title?.endsWith(' · delivery') && pulls.some(pull => pull.number !== candidate && (pull.head.ref === run.head_branch && pull.head.sha === run.head_sha || new RegExp(`^PR #${pull.number} · merge [a-f0-9]{7,40} · head (${pull.head.sha}|${pull.head.sha.slice(0, 7)}) · base [a-f0-9]{7,40} · Checks · ordinary$`).test(run.display_title ?? '')) && pull.issue !== null && (delivery || !pull.policy?.ciPrecedence))).map(run => run.id);
+  return runs.workflow_runs.filter(run => run.status === 'queued' && run.event !== 'push' && !run.display_title?.endsWith(' · delivery') && pulls.some(pull => pull.number !== candidate && (pull.head.ref === run.head_branch && pull.head.sha === run.head_sha || new RegExp(`^PR #${pull.number} · merge [a-f0-9]{7,40} · head (${pull.head.sha}|${abbreviateCommitSha(pull.head.sha)}) · base [a-f0-9]{7,40} · Checks · ordinary$`).test(run.display_title ?? '')) && pull.issue !== null && (delivery || !pull.policy?.ciPrecedence))).map(run => run.id);
 }
 
 /** The caller persists dispatch intent before these explicitly retryable cancellations. */

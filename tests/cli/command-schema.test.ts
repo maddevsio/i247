@@ -8,7 +8,11 @@ import { runCli } from '../../src/cli/cli.js';
 import { jsonFileFixture } from '../fixtures/input/json-file.js';
 import { fixtureConfigFile } from '../fixtures/config-file.js';
 
+const printedSchema = z.object({ input: z.record(z.string(), z.unknown()) });
 const emittedImplementationSchema = z.fromJSONSchema(schemaDocument('task-impl').input);
+
+const emittedCommandInputs = new Map<string, z.ZodType>();
+for (const { name } of commandCatalog) emittedCommandInputs.set(name, z.fromJSONSchema(schemaDocument(name).input));
 
 const selectorSamples: Record<string, string> = { mode: 'head', action: 'keep', lane: 'candidate', to: 'owner', operation: 'list', entity: 'finding', status: 'open', classification: 'unknown', 'observed-at': '2026-11-17T17:00:00.000Z', 'min-age-hours': '1', 'stale-hours': '24', 'recent-hours': '24' };
 
@@ -47,7 +51,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', async
       let printed = '';
       await runCli([entry.name, '--schema'], text => { printed = text; });
       expect(JSON.parse(printed)).toEqual(schemaDocument(entry.name));
-      expect(z.fromJSONSchema(JSON.parse(printed).input).safeParse(body).success).toBe(true);
+      expect(emittedCommandInputs.get(entry.name)!.safeParse(body).success).toBe(true);
       expect(input.safeParse(sample).success).toBe(true);
     } finally { request.remove(); }
   } finally { fixtureFile.remove(); }
@@ -75,7 +79,8 @@ it('emits and enforces configured verdict enums using trusted startup context', 
     for (const command of ['review', 'decide']) {
       const selectors = { config, role: 'reviewer', session: 'trusted' };
       let printed = ''; await runCli([command, '--schema', '--config', config, '--role', 'reviewer'], text => { printed = text; });
-      const schema = z.fromJSONSchema(JSON.parse(printed).input);
+      // eslint-disable-next-line zod/no-function-scoped-schema -- Validate the actual schema emitted for the temporary configuration.
+      const schema = z.fromJSONSchema(printedSchema.parse(JSON.parse(printed)).input);
       const request = jsonFileFixture({ issue: '287', pr: '327', text: 'Evidence', verdict: 'ship' });
       try { expect(requestValues(command, { input: request.path, role: 'reviewer', session: 'trusted' }, [command], config).verdict).toBe('ship'); }
       finally { request.remove(); }

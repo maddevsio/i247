@@ -1,9 +1,10 @@
+import { abbreviateCommitSha } from '../model/git-identity.ts';
 import { appendFileSync, existsSync, readFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { checkBrief, checkMarkdown, parseCheckResult } from '../quality/check-result.ts';
 import type { CheckResult } from '../quality/check-result.ts';
-import { executeStages, collectMetrics, persistCheck, boundedDiagnostic } from '../quality/check-execution.ts';
+import { executeStages, collectMetrics, persistCheck, boundedDiagnostic, checkProcessOptions } from '../quality/check-execution.ts';
 import { markdownCodeBlock } from '../quality/check-markdown.ts';
 import { configurationPaths } from './ci-plan-paths.ts';
 import { verifiedMergePlan } from './ci-plan-evidence.ts';
@@ -94,7 +95,7 @@ function observeCommand(command: string, args: string[], env: NodeJS.ProcessEnv)
     writeFileSync(log, '');
     commandEnv.I247_HEALTH_DIRECTORY = directory;
   }
-  const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024, env: commandEnv });
+  const observed = spawnSync(command, args, { ...checkProcessOptions, env: commandEnv });
   const output = `${observed.stdout ?? ''}${observed.stderr ?? ''}`;
   process.stdout.write(output);
   appendFileSync(join(env.RUNNER_TEMP!, 'check.log'), output);
@@ -173,7 +174,7 @@ function plannedSkip(result: CheckResult, name: string): boolean {
 
 function ciSummary(result: CheckResult, env: NodeJS.ProcessEnv): string {
   const brief = checkBrief(result);
-  if (env.CANDIDATE_BATCH) brief.identity = `Batch PR ${env.CANDIDATE_BATCH} · ${result.sha.slice(0, 7)}`;
+  if (env.CANDIDATE_BATCH) brief.identity = `Batch PR ${env.CANDIDATE_BATCH} · ${abbreviateCommitSha(result.sha)}`;
   return checkMarkdown(brief)
     + '\nDurations are measured stage execution times; — means unavailable. Unknown stages do not establish a passing result.\n';
 }

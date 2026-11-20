@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { jobSchema, sha } from '../../src/ci/ci-evidence.js';
 import { verifyDeliveryFreshness } from '../../src/delivery/delivery-freshness.js';
 import { withGithubCommand, commandAccounting } from '../../src/github/github-accounting.js';
 import { lintOwnedQuery } from '../fixtures/graphql-query-policy.js';
@@ -11,6 +13,11 @@ import { assertBudget } from '../fixtures/github-budget.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
+
+const objectSha = z.object({ sha });
+const refsReply = z.array(z.object({ ref: z.string(), object: objectSha }));
+const commitReply = objectSha.extend({ parents: z.array(objectSha) });
+const jobsReply = z.object({ total_count: z.int(), jobs: z.array(jobSchema) });
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 it.each([false, true])('verifies the recorded lowercase event in four requests/two rounds (base run=%s)', onBase => {
@@ -41,7 +48,9 @@ it.each(['missing-ref', 'other-ref', 'different-ref', 'commit-sha', 'parents', '
 });
 
 function corruptReplies(replies: ReturnType<typeof prepareConcurrent>['replies'], failure: string) {
-  const refs = JSON.parse(replies[0].stdout), commit = JSON.parse(replies[1].stdout), jobs = JSON.parse(replies[2].stdout);
+  const refs = refsReply.parse(JSON.parse(replies[0].stdout));
+  const commit = commitReply.parse(JSON.parse(replies[1].stdout));
+  const jobs = jobsReply.parse(JSON.parse(replies[2].stdout));
   if (failure === 'missing-ref') refs.length = 0;
   if (failure === 'other-ref') refs[0].ref = 'refs/i247/merge-result/pr-999/other';
   if (failure === 'different-ref') refs[0].object.sha = 'e'.repeat(40);
@@ -125,9 +134,9 @@ it.each(['missing', 'truncated', 'duplicate', 'malformed', 'pr', 'head', 'base',
     if (failure === field) steps.nodes[0].name = steps.nodes[0].name.replace(sha, collide(sha));
   }
   if (failure.startsWith('rest-')) {
-    const jobs = JSON.parse(f.replies[2].stdout);
+    const jobs = jobsReply.parse(JSON.parse(f.replies[2].stdout));
     if (failure === 'rest-missing') delete jobs.jobs[0].steps;
-    else jobs.jobs[0].steps[0].name = steps.nodes[0].name.replace(retainedMerge, collide(retainedMerge));
+    else jobs.jobs[0].steps![0].name = steps.nodes[0].name.replace(retainedMerge, collide(retainedMerge));
     f.replies[2].stdout = JSON.stringify(jobs);
   }
   expect(f.snapshot().ci?.status).toBe('success');
@@ -172,8 +181,8 @@ it('uses fresh successful fallback evidence without borrowing cached readiness C
 
 it.each(['missing', 'skipped', 'pending', 'duplicate'])('rejects a green job with %s check summary evidence', failure => {
   const fixture = prepareConcurrent();
-  const jobs = JSON.parse(fixture.replies[2].stdout);
-  const steps = jobs.jobs[0].steps as { name: string; status: string; conclusion: string }[];
+  const jobs = jobsReply.parse(JSON.parse(fixture.replies[2].stdout));
+  const steps = jobs.jobs[0].steps!;
   const index = steps.findIndex(step => step.name === 'Generated check summary');
   const summary = steps[index];
   if (failure === 'missing') steps.splice(index, 1);
@@ -187,8 +196,8 @@ it.each(['missing', 'skipped', 'pending', 'duplicate'])('rejects a green job wit
 
 it.each([false, true])('refuses green jobs without plan evidence in the factory workflow (short title=%s)', short => {
   const fixture = prepareConcurrent(false, short);
-  const jobs = JSON.parse(fixture.replies[2].stdout);
-  if (short) jobs.jobs[0].steps.splice(1);
+  const jobs = jobsReply.parse(JSON.parse(fixture.replies[2].stdout));
+  if (short) jobs.jobs[0].steps!.splice(1);
   else delete jobs.jobs[0].steps;
   fixture.replies[2].stdout = JSON.stringify(jobs);
   fixture.snapshot();

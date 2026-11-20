@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import * as test from 'vitest';
 import * as boundary from '../fixtures/native-quota-fixture.js';
 import * as https from 'node:https';
@@ -39,7 +40,9 @@ test.beforeEach(() => {
 test.it('uses the internal contract with a stable crossing key and redacts output', async () => {
   const result = await consume();
   test.expect(result).toMatchObject({ outcome: 'reset', remainingBankedResets: 2 });
-  test.expect(JSON.parse(sent[0])).toMatchObject({ program: 'cedar_ember', grant_id: 'gift_1', request_id: test.expect.stringMatching(/^[A-Za-z0-9_-]{1,64}$/) });
+  const request: unknown = JSON.parse(sent[0]);
+  test.expect(request).toMatchObject({ program: 'cedar_ember', grant_id: 'gift_1' });
+  test.expect(request).toHaveProperty('request_id', test.expect.stringMatching(/^[A-Za-z0-9_-]{1,64}$/));
   const again = await consume(); test.expect(again).toMatchObject({ fallback: 'narrow' });
   test.expect(sent).toHaveLength(1);
   test.expect(JSON.stringify([result, again])).not.toMatch(new RegExp('PRIVATE_TOKEN|' + organisation));
@@ -52,7 +55,7 @@ test.it.each([{}, { result: 'future' }, { result: 'reset', secret: 'PRIVATE_TOKE
   test.expect(await consume()).toMatchObject({ fallback: 'narrow' });
   response = { result: 'already_used' };
   test.expect(await consume(true)).toMatchObject({ outcome: 'alreadyRedeemed', remainingBankedResets: null });
-  test.expect(JSON.parse(sent[0]).request_id).toBe(JSON.parse(sent[1]).request_id);
+  test.expect(resetRequest.parse(JSON.parse(sent[0])).request_id).toBe(resetRequest.parse(JSON.parse(sent[1])).request_id);
 });
 
 test.it.each(['not_limited', 'cooldown', 'ineligible', 'unavailable'])('recognizes refusal %s without reporting a spend', async result => {
@@ -110,7 +113,7 @@ test.it('retains the pending request across token rotation for the same organisa
   test.expect(await consume()).toMatchObject({ fallback: 'narrow' });
   boundary.credential('PRIVATE_ROTATED'); response = { result: 'already_used' };
   test.expect(await consume(true)).toMatchObject({ outcome: 'alreadyRedeemed' });
-  test.expect(JSON.parse(sent[0]).request_id).toBe(JSON.parse(sent[1]).request_id);
+  test.expect(resetRequest.parse(JSON.parse(sent[0])).request_id).toBe(resetRequest.parse(JSON.parse(sent[1])).request_id);
 });
 
 
@@ -123,7 +126,7 @@ test.it('bounds a stalled reset request at the configured timeout', async () => 
 
 test.it('replays the saved pair when another grant becomes next', async () => {
   response = {}; await consume();
-  const original = JSON.parse(sent[0]);
+  const original: unknown = JSON.parse(sent[0]);
   const block = usage.cedar_ember as { grants: { id: string }[]; next_grant_id: string };
   block.grants[0].id = 'other'; block.next_grant_id = 'other';
   boundary.nativeState.httpReply.body = JSON.stringify(usage); response = { result: 'already_used' };
@@ -132,7 +135,7 @@ test.it('replays the saved pair when another grant becomes next', async () => {
 
 test.it.each(['exhausted', 'removed', 'removed-eligible'])('replays an uncertain saved grant after it is %s', async kind => {
   response = {}; await consume();
-  const original = JSON.parse(sent[0]);
+  const original: unknown = JSON.parse(sent[0]);
   const block = usage.cedar_ember as { eligible: boolean; grants: { resets_left: number }[]; next_grant_id: string | null };
   block.eligible = kind === 'removed-eligible'; block.next_grant_id = null;
   usage.five_hour = { utilization: 0, resets_at: new Date(boundary.now + 10800000).toISOString() };
@@ -167,7 +170,7 @@ test.it('does not persist an unselectable fresh grant as an uncertain attempt', 
 });
 
 test.it('never replaces an uncertain saved pair after the organisation changes', async () => {
-  response = {}; await consume(); const original = JSON.parse(sent[0]);
+  response = {}; await consume(); const original: unknown = JSON.parse(sent[0]);
   const accountPath = paths.join(boundary.nativeState.directory, '.claude.json');
   files.writeFileSync(accountPath, JSON.stringify({ oauthAccount: { organizationUuid: '00000000-0000-4000-8000-000000000002' } }));
   test.expect(await consume(true)).toMatchObject({ fallback: 'narrow' }); test.expect(sent).toHaveLength(1);
@@ -189,3 +192,5 @@ test.it.each(['missing', 'malformed'])('refuses consumption when the shared bank
   test.expect(await consume()).toMatchObject({ outcome: 'unknown', fallback: 'narrow' });
   test.expect(sent).toEqual([]);
 });
+
+const resetRequest = z.object({ request_id: z.string() });

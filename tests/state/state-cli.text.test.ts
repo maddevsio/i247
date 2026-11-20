@@ -1,3 +1,5 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
+import { z } from 'zod';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -8,6 +10,7 @@ import { directoryHealth } from '../../src/state/directory-health.js';
 import { stateInstallation, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
 import { mainOutput } from '../fixtures/input/main-output.js';
 
+const stateHealthOutput = z.looseObject({ inventory: z.record(z.string(), z.unknown()) });
 const actor = ['--role', 'coordinator', '--session', 'observed-operator'];
 
 function stateCli(s: ReturnType<typeof stateInstallation>) {
@@ -25,7 +28,7 @@ it('prints health and existing diagnostics on stdout with the established check 
   expect(await invoke('check', '--format', 'text')).toMatchObject({ exit: 0, stdout: 'State check: OK · 1 file checked\n' });
   const state = join(s.store.directory, 'state.json'), original = readFileSync(state, 'utf8');
   const { stdout, exit } = await invoke('check', '--format', 'json');
-  const { inventory, ...facts } = JSON.parse(stdout);
+  const { inventory, ...facts } = stateHealthOutput.parse(JSON.parse(stdout));
   expect(exit).toBe(0);
   expect(Object.keys(inventory)).toEqual(['core', 'legacyApplication', 'runtimeRemaining', 'disposable', 'external']);
   expect(facts).toEqual(JSON.parse(JSON.stringify({
@@ -37,12 +40,12 @@ it('prints health and existing diagnostics on stdout with the established check 
 
   writeFileSync(state, '{broken');
   const invalid = await invoke('check', '--format', 'text');
-  expect(invalid).toMatchObject({ exit: 2, stdout: expect.stringMatching(/^State check: FAILED · 1 file checked\n/) });
+  expect(invalid).toMatchObject({ exit: 2, stdout: asymmetric.stringMatching(/^State check: FAILED · 1 file checked\n/) });
   expect(invalid.stdout).toContain('Restore snapshot or explicitly import sources.');
-  expect(await invoke('status', '--format', 'text')).toMatchObject({ exit: 0, stdout: expect.stringContaining('Operational state: unavailable') });
+  expect(await invoke('status', '--format', 'text')).toMatchObject({ exit: 0, stdout: asymmetric.stringContaining('Operational state: unavailable') });
   const failure = await invoke('check', '--format', 'json');
   expect(failure.exit).toBe(2);
-  expect(JSON.parse(failure.stdout)).toMatchObject({ valid: false, count: 1, operational: { status: 'unavailable' }, violations: expect.arrayContaining([expect.stringContaining('State absent or invalid')]) });
+  expect(JSON.parse(failure.stdout)).toMatchObject({ valid: false, count: 1, operational: { status: 'unavailable' }, violations: asymmetric.arrayContaining([asymmetric.stringContaining('State absent or invalid')]) });
   expect(await invoke('status', '--format', 'json')).toMatchObject({ exit: 0, stdout: failure.stdout });
   expect(readFileSync(state, 'utf8')).toBe('{broken');
   writeFileSync(state, original);

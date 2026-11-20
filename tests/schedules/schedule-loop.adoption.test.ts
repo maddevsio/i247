@@ -1,4 +1,4 @@
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, renameSync, watch, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
@@ -132,7 +132,9 @@ it('watches the original CLI selector and closes its watches and lease after a r
   const output = vi.fn();
   const report = (message: string) => {
     for (const result of watchers.mock.results.slice(closed.length)) {
-      closed.push(once(result.value, 'close'));
+      const watcher: unknown = result.value;
+      if (!(watcher instanceof EventEmitter)) throw new Error('Missing configuration watcher');
+      closed.push(once(watcher, 'close'));
     }
     output(message);
     if (output.mock.calls.length === 1) {
@@ -187,7 +189,8 @@ it('keeps an in-flight pass on its snapshot when YAML is replaced during acquisi
   }, 120, false, s.file);
   try {
     await acquired;
-    const yamlWatcher = watchers.mock.results[0].value;
+    const yamlWatcher: unknown = watchers.mock.results[0].value;
+    if (!(yamlWatcher instanceof EventEmitter)) throw new Error('Missing configuration watcher');
     const changed = new Promise<void>(resolve => {
       const onChange = (_: string, filename: string | Buffer | null) => {
         if (filename !== basename(s.file)) return;

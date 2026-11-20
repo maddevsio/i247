@@ -20,7 +20,8 @@ it.each([
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1, ownerBoardFixture.owned(1, 3))];
   ownerBoardFixture.boardState.pulls = [{ ...ownerBoardFixture.pull(1), mergeable, mergeable_state }];
   const board = projectBoard(ownerBoardFixture.boardState.config, 'example');
-  expect(board.tasks[0].next).toMatchObject({ actor: 'implementer-1', action: expect.stringContaining(message) });
+  expect(board.tasks[0].next.actor).toBe('implementer-1');
+  expect(board.tasks[0].next.action).toContain(message);
   expect(board.tasks[0].next.action).not.toContain('Run guarded deliver');
   expect(renderBoard(board)).toContain(message);
   expect(board.tasks[0].readiness?.wait).toContain(message);
@@ -43,9 +44,8 @@ it.each([['available', 'available'], ['Ready', 'Ready'], ['Ready', 'ready']])('o
       const output: string[] = [];
       await runCli(['briefing', '--config', file.path, '--role', 'coordinator', '--format', format, ...(format === 'text' ? ['--section', 'all'] : [])], value => output.push(value));
       if (format === 'json') {
-        const briefing = JSON.parse(output[0]);
-        expect(briefing.board.tasks.map((task: { issue: number }) => task.issue)).toEqual([2, 1]);
-        expect(briefing.board.actionable.map((task: { issue: number }) => task.issue)).toEqual([2, 1]);
+        const orderedIssues = [{ issue: 2 }, { issue: 1 }];
+        expect(JSON.parse(output[0])).toMatchObject({ board: { tasks: orderedIssues, actionable: orderedIssues } });
       } else expect(output[0]).toContain(renderBoard(board));
     }
   } finally { file.remove(); }

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configOwner from '../../src/config/config.js';
 import * as briefingOutput from '../../src/bootstrap/render-briefing.js';
@@ -40,7 +40,7 @@ it('keeps coordinator guidance available when the project has no GitHub contract
     writeFileSync(path, JSON.stringify(config));
     const output: string[] = [];
     await runCli(['briefing', '--config', path, '--role', 'coordinator', '--format', 'json'], value => output.push(value));
-    expect(JSON.parse(output[0]).board).toBeUndefined();
+    expect(JSON.parse(output[0])).not.toHaveProperty('board');
   } finally { temp.remove(); }
 });
 
@@ -62,7 +62,7 @@ it('validates optional reserved context paths and briefs entry, directory, then 
       expect(parsed.root).toBe(temp.path);
       const source = startupContext(parsed, 'implementer', 'example');
       const expected = ['entry', 'directory', 'product'].filter(key => key in context);
-      expect(Object.keys(JSON.parse(source).project.context)).toEqual(expected);
+      expect(Object.keys(readStartupBriefing(source).project.context)).toEqual(expected);
       const text = briefingOutput.renderBriefingDetails(source);
       expect(text.split('\n').filter(line => line.startsWith('context.')).map(line => line.split(':')[0])).toEqual(expected.map(key => `context.${key}`));
       if ('entry' in context) expect(text).toContain('context.entry: docs/start.md (read first)');

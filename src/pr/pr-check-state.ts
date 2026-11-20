@@ -1,6 +1,7 @@
+import type { CiJob } from '../ci/ci-evidence.js';
 import type { Actor } from '../config/authorization.js';
 import { ciActionableBrief } from '../ci/ci-brief.js';
-import { ciNext, ciSnapshot } from '../ci/ci.js';
+import { ciNext } from '../ci/ci.js';
 import * as issueWriter from '../publication/issue-writer.js';
 import { observeCheckedPr } from './pr-candidate-observation.js';
 import { observeCi } from './pr-ci-observation.js';
@@ -12,12 +13,12 @@ import { publishWithJobs, samePull } from './pr-publication.js';
 import { readinessMarkdown, replaceReadiness } from './pr-readiness-markdown.js';
 import { prStatus } from './pr-readiness.js';
 export function prCheck(config: ReadinessConfig, number: number, expectedHead?: string, observations?: PublicationObservations, actor?: Actor) {
-  const completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]> = new Map();
+  const completedJobs: Map<string, CiJob[]> = new Map();
   return issueWriter.withIssueWriter(config.repository, config.issue,
     () => checkCandidate(config, number, completedJobs, expectedHead, observations, actor));
 }
 
-function checkCandidate(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, observations?: PublicationObservations, actor?: Actor): PublishedCheck | RefusedCheck {
+function checkCandidate(config: ReadinessConfig, number: number, completedJobs: Map<string, CiJob[]>, expectedHead?: string, observations?: PublicationObservations, actor?: Actor): PublishedCheck | RefusedCheck {
   const observed = observeCheckedPr(config, number, observations, actor);
 
   if (expectedHead !== undefined && observed.pull.head.sha !== expectedHead) return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
@@ -35,7 +36,7 @@ function checkCandidate(config: ReadinessConfig, number: number, completedJobs: 
   return finalizeCheck(config, observed, priorCurrent, context, blockers, observations);
 }
 
-function publishCheckedCandidate(config: ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, observed: PrObservation, observations?: PublicationObservations) {
+function publishCheckedCandidate(config: ReadinessConfig, number: number, completedJobs: Map<string, CiJob[]>, observed: PrObservation, observations?: PublicationObservations) {
   const publication = publishWithJobs(config, number, completedJobs, observed.pull.head.sha, undefined, observations, undefined, observed);
   const after = publication[readbackFacts];
   if (observations) observations.candidate = after;

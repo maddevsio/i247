@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -9,7 +10,7 @@ import { stringify } from 'yaml';
 import { scheduleInstallation, schedulePair } from '../fixtures/schedule-fixture.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
-import { capture779Predecessor, snapshot779Exit, retire779Guards } from '../../src/schedules/issue-779-handoff.js';
+import { capture779Predecessor, snapshot779Exit, retire779Guards, stoppedSchema } from '../../src/schedules/issue-779-handoff.js';
 import { runScheduleCli } from '../../src/schedules/schedule-cli.js';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
@@ -39,8 +40,8 @@ async function legacyBoundary() {
     process.on('message', () => {}); process.send('ready');`;
   const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code, JSON.stringify(s.config)], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
   const ended = once(child, 'exit'); await once(child, 'message');
-  const stop = async () => { child.kill('SIGTERM'); const [code, signal] = await ended;
-    expect([code, signal]).toEqual([0, null]); return { code: 0, signal: null, observedAt: new Date().toISOString(), provenance: 'Actual fixture parent observed EXIT 0' }; };
+  const stop = async () => { child.kill('SIGTERM'); const result: unknown[] = await ended;
+    expect(result).toEqual([0, null]); return { code: 0, signal: null, observedAt: new Date().toISOString(), provenance: 'Actual fixture parent observed EXIT 0' }; };
   onTestFinished(async () => { if (child.exitCode === null) await stop(); });
   seedLegacyFacts(s, child.pid!);
   const capture = capture779Predecessor(s.config, actor, child.pid!, 'Known fixture predecessor before STOP');
@@ -111,6 +112,7 @@ it('uses native receipt binds then one atomic guard-only handoff before a single
 
 it('aborts changed predecessor guards without a byte of state mutation or foreign guard removal', async () => {
   await changedRetirement(state => { state.guards['schedule-loop'].observedAt = '2026-11-17T00:00:00Z'; }, 'guard CAS changed');
+  await changedRetirement(state => { state.guards['schedule-loop'].source = 'conflicting guard'; }, 'legacy guard identity changed');
 });
 
 it('requires actual bound EXIT, native retirement and an already absent lock before any write', async () => {
@@ -143,7 +145,9 @@ it('captures only a verified legacy writer with an available unchanged operator 
 
 it('refuses unbound configuration provenance and mixed predecessor instance receipts', async () => {
   const s = await legacyBoundary();
-  const original = readFileSync(s.stateFile), unbound = JSON.parse(String(original)); unbound.installation.config = null;
+  const original = readFileSync(s.stateFile);
+  const unbound = installationFields.parse(JSON.parse(String(original)));
+  unbound.installation.config = null;
   writeFileSync(s.stateFile, JSON.stringify(unbound)); const bytes = readFileSync(s.stateFile);
   expect(() => capture779Predecessor(s.config, actor, s.capture.pid, 'Observed')).toThrow('expected string');
   expect(readFileSync(s.stateFile)).toEqual(bytes); writeFileSync(s.stateFile, original);
@@ -193,9 +197,12 @@ it('runs the documented manual transport, including a symlinked release entry, w
   await invokeArtifact([entry, 'capture', s.file, actorFile, String(s.capture.pid), 'Actual fixture operator', captureFile]);
   writeFileSync(exitFile, JSON.stringify(await s.exit()));
   await invokeArtifact([entry, 'snapshot', s.file, actorFile, captureFile, exitFile, stoppedFile]);
-  const stopped = JSON.parse(readFileSync(stoppedFile, 'utf8')); await bindRetired(s, stopped);
+  const stopped = stoppedSchema.parse(JSON.parse(readFileSync(stoppedFile, 'utf8')));
+  await bindRetired(s, stopped);
   const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   await invokeArtifact([entry, 'retire', s.file, actorFile, stoppedFile]);
   expect(JSON.parse(String(stdout.mock.calls[0][0])) as unknown).toHaveProperty('retired', ['schedule-loop', `process:${s.capture.pid}`]);
   expect(Object.keys(s.store.read()!.guards)).toEqual(['foreign']);
 });
+
+const installationFields = z.looseObject({ installation: z.record(z.string(), z.unknown()) });

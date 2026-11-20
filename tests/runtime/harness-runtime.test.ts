@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { mkdirSync, writeFileSync, readlinkSync, existsSync, rmSync, symlinkSync } from 'node:fs';
 
@@ -59,7 +60,7 @@ it.each(['flat-current', 'flat-release'])('updates across catalog layouts: %s', 
     if (layout === 'flat-current') {
       flatten(first);
       const filename = join(first, 'src/commands.json');
-      const commands: { name: string }[] = JSON.parse(actualFs.readFileSync(filename, 'utf8'));
+      const commands = commandDefinitions.parse(JSON.parse(actualFs.readFileSync(filename, 'utf8')));
       actualFs.writeFileSync(filename, JSON.stringify(commands.map(command => ({ ...command, inputs: '--project id' }))));
     }
     context.scenarioState.candidate = context.passed;
@@ -376,3 +377,5 @@ it('infers custom runtime roots from wrapper and direct release launchers', () =
     expect(runtimeRoot()).not.toBe(temp.path);
   } finally { temp.remove(); }
 });
+
+const commandDefinitions = z.array(z.looseObject({ name: z.string() }));

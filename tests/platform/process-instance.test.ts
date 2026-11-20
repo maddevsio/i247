@@ -1,3 +1,5 @@
+import { readJsonMapping } from '../fixtures/input/json-mapping.js';
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import * as os from 'node:os';
@@ -14,7 +16,7 @@ const boot = '00000000-0000-4000-8000-000000000000';
 
 it('observes the actual current process without sending a signal', () => {
   const signal = vi.spyOn(process, 'kill');
-  expect(processInstance(process.pid)).toEqual({ state: 'running', identity: expect.stringMatching(/^[a-f0-9-]+:\d+$/) });
+  expect(processInstance(process.pid)).toEqual({ state: 'running', identity: asymmetric.stringMatching(/^[a-f0-9-]+:\d+$/) });
   expect(processInstance(2147483647)).toEqual({ state: 'unknown' });
   expect(signal).not.toHaveBeenCalled();
 });
@@ -46,7 +48,7 @@ it('preserves a verified live owner when only its PID stat becomes hidden', asyn
   const path = s.config.root + '/.state/schedule.lock/owner.json';
   const identity = processInstance(process.ppid);
   if (identity.state !== 'running') throw new Error('Expected visible live parent process');
-  const owner = JSON.parse(readFileSync(path, 'utf8'));
+  const owner = readJsonMapping(readFileSync(path, 'utf8'));
   writeFileSync(path, JSON.stringify({ ...owner, pid: process.ppid, instance: identity.identity }));
   expect(schedulerOwnership(s.config, true)).toMatchObject({ kind: 'reused', pid: process.ppid, instance: identity.identity });
   const metadata = readFileSync(path, 'utf8'), state = s.store.read(), signal = vi.spyOn(process, 'kill');
@@ -69,7 +71,7 @@ it('allows fresh Darwin self identity without procfs and keeps external live ide
   vi.spyOn(os, 'platform').mockReturnValue('darwin');
   const fs = vi.mocked(readFileSync).mockClear(), signal = vi.spyOn(process, 'kill');
   const self = processInstance(process.pid);
-  expect(self).toEqual({ state: 'running', identity: expect.stringMatching(/^self:/) });
+  expect(self).toEqual({ state: 'running', identity: asymmetric.stringMatching(/^self:/) });
   expect(processInstance(process.pid)).toEqual(self);
   expect(fs).not.toHaveBeenCalled();
   const probe = vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: '112233\n', stderr: '' } as ReturnType<typeof spawnSync>);

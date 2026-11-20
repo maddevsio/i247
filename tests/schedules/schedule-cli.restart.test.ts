@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +19,7 @@ function foreground(args: string[]) {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
     await exited;
   });
-  return { pid: child.pid, async report() {
+  return { pid: child.pid, async report(): Promise<unknown> {
     const report = [];
     for await (const line of lines) {
       report.push(line);
@@ -63,7 +64,7 @@ it('excludes a second foreground writer, then restarts the same CLI after Ctrl+C
   expect(stopped.guards).toEqual({});
   const [firstReceipt] = Object.values(before.schedules!);
   expect(Object.values(stopped.schedules!)).toEqual([{ ...firstReceipt, enabled: false, nextRunAt: null,
-    source: 'Actual foreground i247 schedule loop shutdown', observedAt: expect.any(String) }]);
+    source: 'Actual foreground i247 schedule loop shutdown', observedAt: asymmetric.any(String) }]);
 
   const replacement = foreground(args);
   expect(await replacement.report()).toMatchObject({ messages: [] });
@@ -87,7 +88,7 @@ it('releases a standalone pass receipt so the next CLI can send one unchanged ow
   });
   writeFileSync(s.file, JSON.stringify(s.config));
   registerBinding(s.config, 'owner', 'owner-actual', 'Fixture host readback');
-  const run = (...flags: string[]) => JSON.parse(execFileSync(process.execPath,
+  const run = (...flags: string[]): unknown => JSON.parse(execFileSync(process.execPath,
     ['--import', 'tsx', 'src/main.ts', 'schedule', 'run', '--config', s.file, '--format', 'json', '--quiet', ...flags],
     { encoding: 'utf8', timeout: 10000 }));
   expect(run()).toMatchObject({ messages: [{ role: 'owner', status: 'sent' }] });

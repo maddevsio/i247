@@ -12,7 +12,7 @@ export const githubGraphqlInputSchema = z.object({
   variables: z.record(z.string(), z.string()).default({}),
 });
 
-export function readGithubInput<T extends z.ZodType>(options: unknown, schema: T): z.output<T> {
+export function readGithubInput<T extends z.ZodType>(options: unknown, schema: T): z.infer<T> {
   const { input } = stdinSchema.parse(options);
   return schema.parse(JSON.parse(input));
 }

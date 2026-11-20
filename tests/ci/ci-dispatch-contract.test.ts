@@ -18,9 +18,9 @@ it.each(['on: { workflow_dispatch: null }', 'on: { workflow_dispatch: { inputs: 
   vi.spyOn(config, 'loadConfig').mockReturnValue(configuration());
   const output = vi.fn<(text: string) => void>();
   await runCli(['ci-status', '--config', 'fixture', '--sha', evidence.candidate_sha, '--ref', 'bootstrap', '--format', 'json'], output);
-  const result = JSON.parse(output.mock.calls[0][0]).next;
-  expect(result).toMatchObject({ state: 'bootstrap-required', command: "gh workflow run 'check.yml' --repo 'maddevsio/i247' --ref 'bootstrap'" });
-  expect(result.next).toContain('target main has no candidate-dispatch contract');
+  const result: unknown = JSON.parse(output.mock.calls[0][0]);
+  expect(result).toMatchObject({ next: { state: 'bootstrap-required', command: "gh workflow run 'check.yml' --repo 'maddevsio/i247' --ref 'bootstrap'" } });
+  expect(result).toHaveProperty('next.next', expect.stringContaining('target main has no candidate-dispatch contract'));
   expect(api.ciApi).toHaveBeenCalledWith('repos/maddevsio/i247/contents/.github/workflows/check.yml?ref=main');
 });
 it('requires all sent inputs, including merge identity and candidate lane', () => {

@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { assign, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it } from 'vitest';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
@@ -21,8 +22,8 @@ it.each(['legacy', 'verb'])('assigns purpose scopes independently of %s primary 
   expect(verbState.f.state().decisionAssignments[1].scope).toEqual(['ACCEPTANCE']);
   review('changes');
   const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
-  expect(ownerTaskStatus.projectTaskStatus(settings, 8).decisions).toContainEqual(expect.objectContaining({ scope: 'REVIEW', decision: expect.objectContaining({ verdict: 'failed' }) }));
-  expect(ownerPrStatus.prStatus(settings, observePr(settings, 17)).rows).toContainEqual(expect.objectContaining({ id: 'REVIEW', status: expect.stringContaining('failed') }));
+  expect(ownerTaskStatus.projectTaskStatus(settings, 8).decisions).toContainEqual(expect.objectContaining({ scope: 'REVIEW', decision: asymmetric.objectContaining({ verdict: 'failed' }) }));
+  expect(ownerPrStatus.prStatus(settings, observePr(settings, 17)).rows).toContainEqual(expect.objectContaining({ id: 'REVIEW', status: asymmetric.stringContaining('failed') }));
 });
 
 

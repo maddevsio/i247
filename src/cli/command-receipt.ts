@@ -1,8 +1,12 @@
+import { isoHourMinute, millisecondsPerSecond, secondsPerMinute } from '../model/time-units.js';
 import { storedCommand } from './command-storage.js';
 import { AdmissionBusy } from '../model/verb-refusal.js';
 import { createHash } from 'node:crypto';
 import type { Actor } from '../config/authorization.js';
 import type { BodyState } from '../publication/github-body.js';
+
+const staleCommandMinutes = 30;
+const staleCommandMs = staleCommandMinutes * secondsPerMinute * millisecondsPerSecond;
 
 type Receipt = BodyState['requests'][number];
 
@@ -28,6 +32,6 @@ export function refuseUnfinishedCommand(state: BodyState | null, actor: Actor) {
   });
   if (!unfinished) return;
   const command = storedCommand(state!, unfinished);
-  const stale = Date.now() - Date.parse(command.startedAt) >= 30 * 60 * 1000;
-  throw new AdmissionBusy(`wait for ${command.alias} ${command.verb} ${unfinished.id} to finish since ${command.startedAt.slice(11, 16)}${stale ? `; stale: ${command.recovery}` : ''}`);
+  const stale = Date.now() - Date.parse(command.startedAt) >= staleCommandMs;
+  throw new AdmissionBusy(`wait for ${command.alias} ${command.verb} ${unfinished.id} to finish since ${isoHourMinute(command.startedAt)}${stale ? `; stale: ${command.recovery}` : ''}`);
 }

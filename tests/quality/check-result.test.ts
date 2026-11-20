@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { expect, it } from 'vitest';
 import { checkBrief, checkMarkdown, parseCheckResult } from '../../src/quality/check-result.js';
 import { checkFixture, checkStage } from '../fixtures/check-fixture.js';
@@ -18,7 +19,7 @@ it('renders one coherent result for agents and humans including stats and fenced
   report.pr = '';
   report.stages[1] = { ...checkStage('install', 'failed'), duration_ms: null, diagnostic: '<bad> & | `code`\ntry again' };
   report.stages[2].status = 'skipped'; report.stages[3].status = 'unknown';
-  expect(checkBrief(report)).toMatchObject({ status: 'failure', identity: 'feature · aaaaaaa', failed_stage: 'install', next: expect.stringContaining('Fix install') });
+  expect(checkBrief(report)).toMatchObject({ status: 'failure', identity: 'feature · aaaaaaa', failed_stage: 'install', next: asymmetric.stringContaining('Fix install') });
   expect(checkMarkdown(checkBrief(report))).toContain('Failed stage: install.\n\n```\n<bad> & | `code`\ntry again\n```\n');
   report.stages = [checkStage('install')];
   expect(checkBrief(report).status).toBe('unknown');

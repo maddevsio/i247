@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { editing, execution, template, localizedEditing } from '../fixtures/task-edit-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
@@ -28,7 +29,7 @@ it('preserves existing receipts and evidence while recording task-edit across re
   const body = githubBodySchema.parse(JSON.parse(s.output[0])).body;
   const completed = bodyState.readBodyState(body, state.issue)!;
   const edit = completed.requests.at(-1)!;
-  expect(edit.command).toMatchObject({ verb: 'task-edit', issue: 8, role: 'coordinator', sessionId: 'root', exit: 0, finishedAt: expect.any(String) });
+  expect(edit.command).toMatchObject({ verb: 'task-edit', issue: 8, role: 'coordinator', sessionId: 'root', exit: 0, finishedAt: asymmetric.any(String) });
   expect(edit.command!.recovery).toBeUndefined();
   expect(body).toBe(`${execution}\n\n${body.slice(managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.start, managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.end)}\n\n${template}`);
   expect({ ...completed, version: state.version, updatedAt: state.updatedAt, requests: completed.requests.slice(0, -1) }).toEqual(state);
@@ -45,7 +46,7 @@ it('dry runs validate references without writes and print the entire resulting b
   await s.run(['--dry-run']);
   await s.run(['--dry-run', '--format', 'json']);
   expect(s.output[0]).toContain('validated (dry run) #8');
-  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: expect.stringContaining('task-reconcile --config') });
+  expect(JSON.parse(s.output[1])).toMatchObject({ issue: 8, dryRun: true, next: asymmetric.stringContaining('task-reconcile --config') });
   expect(s.output[0]).toContain(githubBodySchema.parse(JSON.parse(s.output[1])).body);
   expect(s.f.calls.every(call => !call.patch)).toBe(true);
 });
@@ -181,7 +182,7 @@ it('validates inline task requirements without a prose file', async () => {
   const s = editing();
   const base = s.args.filter((_, index) => index !== s.args.indexOf('--input-file') && index !== s.args.indexOf('--input-file') + 1);
   await s.run(['--text', template, '--dry-run', '--format', 'json'], base);
-  expect(JSON.parse(s.output[0])).toMatchObject({ issue: 8, dryRun: true, body: expect.stringContaining('**AC-01**') });
+  expect(JSON.parse(s.output[0])).toMatchObject({ issue: 8, dryRun: true, body: asymmetric.stringContaining('**AC-01**') });
 });
 
 it('binds task editing and backlog admission to capabilities after all roles are renamed', async () => {

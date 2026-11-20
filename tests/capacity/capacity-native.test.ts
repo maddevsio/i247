@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import * as processes from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
@@ -28,7 +29,7 @@ it('collects both subscriptions without Fleet, retaining credits and separate wi
     { method: 'account/read', id: 3, params: { refreshToken: false } },
   ]);
   expect(ownerNativeQuotaFixture.nativeState.child.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL');
-  expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledWith('https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1', expect.objectContaining({ headers: expect.objectContaining({ authorization: 'Bearer PRIVATE_TOKEN' }) }), expect.any(Function));
+  expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledWith('https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1', expect.objectContaining({ headers: asymmetric.objectContaining({ authorization: 'Bearer PRIVATE_TOKEN' }) }), expect.any(Function));
   expect(readFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, 'utf8')).toBe(original);
 });
 

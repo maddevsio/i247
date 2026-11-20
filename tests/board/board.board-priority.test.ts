@@ -51,8 +51,10 @@ it('orders ready tasks by configured priority, dependency readiness and age in b
   for (const format of ['json', 'text']) {
     const output: string[] = [];
     await ownerCli.runCli(['briefing', '--config', fixtureFile.path, '--role', 'coordinator', '--format', format, ...(format === 'text' ? ['--section', 'all'] : [])], value => output.push(value));
-    if (format === 'json') expect(JSON.parse(output[0]).board.tasks.map((task: { issue: number }) => task.issue)).toEqual([4, 5, 7, 3, 2, 1, 6]);
-    else expect(output[0]).toContain(ownerOutputBoard.renderBoard(board));
+    if (format === 'json') {
+      const tasks = [4, 5, 7, 3, 2, 1, 6].map(issue => ({ issue }));
+      expect(JSON.parse(output[0])).toMatchObject({ board: { tasks } });
+    } else expect(output[0]).toContain(ownerOutputBoard.renderBoard(board));
   }
 });
 

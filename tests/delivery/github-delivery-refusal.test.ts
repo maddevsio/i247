@@ -1,3 +1,4 @@
+import { readDeliverySnapshotResponse } from '../fixtures/input/delivery-snapshot-response.js';
 import { data, fixtureFile, prepareDeliveryCandidate, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -17,7 +18,7 @@ it.each(['snapshot', 'rest'].flatMap(source => ['repo', '', 'repo, workflow', nu
   const start = vi.mocked(child.execFileSync).mock.calls.length;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (args?.[1] === 'graphql') {
-      const result = JSON.parse(transport(command, args, options) as string);
+      const result = readDeliverySnapshotResponse(String(transport(command, args, options)));
       if (result.data.repository.pullRequest) result.data.repository.pullRequest.files.nodes = [{ path: scopes === 'rename' ? 'archived/check.yml' : '.github/workflows/check.yml', changeType: scopes === 'rename' ? 'RENAMED' : 'MODIFIED' }];
       const headers = source === 'snapshot' ? `HTTP/2 200\r\n${scopes === null ? 'Content-Type: application/json' : 'X-OAuth-Scopes: ' + scopes}\r\n\r\n` : '';
       return headers + JSON.stringify(result);

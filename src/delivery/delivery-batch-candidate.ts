@@ -1,3 +1,4 @@
+import { requireGithubIdentity } from '../github/response-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { resolve } from 'node:path';
@@ -12,6 +13,7 @@ import type { QueueCandidate } from './delivery-queue-selection.js';
 
 type BatchMember = QueueCandidate & { head: string; merge: string; baseRef: string };
 const oid = commitShaSchema;
+const batchRefResponse = z.object({ object: z.object({ sha: oid }) });
 
 export type BatchCandidate = { base: string; ref: string; merge: string; members: BatchMember[] };
 
@@ -52,8 +54,8 @@ export function publishBatch(context: QueueContext, batch: BatchCandidate) {
   if (retained && retained.object.sha !== batch.merge) throw new VerbRefusal('Batch ref changed; reconcile before retry');
   if (!retained) native.githubExec('git', ['push', `--force-with-lease=${target}:`, `https://github.com/${context.settings.repository}.git`, `${batch.merge}:${target}`],
     { cwd: context.project.root, encoding: 'utf8', timeout: context.project.delivery.queue.gitTimeoutMs });
-  const branch = z.object({ object: z.object({ sha: z.literal(batch.merge) }) });
-  branch.parse(github(`${context.root}/git/ref/heads/${batch.ref}`));
+  const branch = batchRefResponse.parse(github(`${context.root}/git/ref/heads/${batch.ref}`));
+  requireGithubIdentity('batch merge SHA', branch.object.sha, batch.merge);
 }
 
 export function removeBatch(context: QueueContext, batch: BatchCandidate) {

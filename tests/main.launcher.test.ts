@@ -67,7 +67,7 @@ it('refuses failed and unavailable commands and malformed saved stamps', () => {
   const path = join(temp.path, 'stamp');
   expect(savedStamp(path)).toBeNull();
   fs.writeFileSync(path, 'bad');
-  expect(() => savedStamp(path)).toThrow();
+  expect(() => { savedStamp(path); }).toThrow();
   for (const result of [{ status: 1 }, { status: null, error: new Error('failed') }]) {
     vi.mocked(child.spawnSync).mockReturnValue(result as ReturnType<typeof child.spawnSync>);
     expect(() => run(temp.path, 'git', ['status'])).toThrow('Launcher command failed');
@@ -238,7 +238,7 @@ it('rebuilds after a revision bump inside a minimal-PATH loop pass using absolut
     expect(commands.filter(args => args.includes('--outDir'))).toEqual([
       [process.execPath, 'node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json', '--outDir', join(temp.path, '.i247-build-output')],
     ]);
-    expect(savedStamp(join(temp.path, 'dist/.build-stamp.json')).sha).toBe(revision);
+    expect(savedStamp(join(temp.path, 'dist/.build-stamp.json'))).toHaveProperty('sha', revision);
   } finally { vi.useRealTimers(); vi.unstubAllEnvs(); directory.remove(); }
 });
 

@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -38,7 +39,7 @@ it.each(['image/png', 'image/jpeg', 'image/other'])('saves bounded %s bytes with
     expect(first.files[0].source).toContain('body #8, author');
     expect(readFileSync(first.files[0].path, 'utf8')).toBe('image bytes');
     expect(first.files[0].path).not.toBe(second.files[0].path);
-    expect(fetcher.mock.calls[0][1]).toMatchObject({ signal: expect.any(AbortSignal) });
+    expect(fetcher.mock.calls[0][1]).toMatchObject({ signal: asymmetric.any(AbortSignal) });
     expect(readdirSync(temp.path)).toHaveLength(2);
   } finally { temp.remove(); }
 });

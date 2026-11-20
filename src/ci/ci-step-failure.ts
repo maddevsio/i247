@@ -1,6 +1,13 @@
+import { stripAnsiColor } from '../quality/ansi-color.js';
 import { githubSpawn } from '../github/github-process.js';
 import type { ciSnapshot } from './ci.js';
 import { commandAccounting } from '../github/github-accounting.js';
+
+const logPrefixColumnCount = 2;
+const precedingContextLines = 2;
+const followingContextLines = 3;
+const diagnosticLineLimit = 30;
+const diagnosticLineCharacterLimit = 500;
 
 const tails = new WeakMap<object, Map<string, string | null>>();
 
@@ -31,15 +38,15 @@ function readStepTail(evidence: ReturnType<typeof ciSnapshot>, failed: NonNullab
     { encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'] });
   if (result.error || result.status !== 0) return null;
   const lines = result.stdout.split('\n').filter(line => line.includes(`\t${failed.step.name}\t`));
-  const content = lines.map(line => line.split('\t').slice(2).join('\t').replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), ''));
+  const content = lines.map(line => stripAnsiColor(line.split('\t').slice(logPrefixColumnCount).join('\t')));
   const selected = new Set<number>();
   content.forEach((line, index) => {
     if (/Error|error:|FAILED|✘/.test(line)) {
-      for (let i = Math.max(0, index - 2); i <= Math.min(content.length - 1, index + 3); i++) selected.add(i);
+      for (let i = Math.max(0, index - precedingContextLines); i <= Math.min(content.length - 1, index + followingContextLines); i++) selected.add(i);
     }
   });
   const indices = selected.size ? [...selected].sort((a, b) => a - b) : content.map((_, index) => index);
-  const tail = indices.slice(-30).map(index => content[index].slice(0, 500)).join('\n').trim();
+  const tail = indices.slice(-diagnosticLineLimit).map(index => content[index].slice(0, diagnosticLineCharacterLimit)).join('\n').trim();
   return `${tail || 'Diagnostic unavailable'}\nJob: ${failed.job.html_url}`;
 }
 

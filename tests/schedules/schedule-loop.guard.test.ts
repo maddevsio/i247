@@ -1,3 +1,4 @@
+import { readJsonMapping } from '../fixtures/input/json-mapping.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -62,7 +63,7 @@ it('reuses an old-revision survivor after a profile-only edit without accepting 
     const ownerPath = s.config.root + '/.state/schedule.lock/owner.json';
     const owner = readFileSync(ownerPath, 'utf8'), timers = vi.getTimerCount(), duplicateReport = vi.fn();
     expect(await loopSchedules(requested, 'consumer', duplicateReport)).toEqual({ status: 'reused', pid: process.pid,
-      processIdentity: { instance: JSON.parse(owner).instance, installation: before!.installation.id, backend: 'i247', verified: true },
+      processIdentity: { instance: readJsonMapping(owner).instance, installation: before!.installation.id, backend: 'i247', verified: true },
       configuration: { recordedLoopAcceptedRevision: accepted, desiredRevision: desiredRevision(requested), acceptanceBinding: 'unbound', adoption: 'pending', consumption: 'unknown' } });
     expect(duplicateReport).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(timers);

@@ -1,7 +1,7 @@
 import * as observation from '../../src/pr/pr-observation.js';
 import { expect, it, vi } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { briefingRules } from '../../src/bootstrap/briefing-rules.js';
 import { renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -33,7 +33,7 @@ it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets ever
     expect(output.indexOf('next:')).toBeLessThan(output.indexOf('scheduling:'));
     expect(output.indexOf('next:')).toBeLessThan(output.indexOf('sections:'));
     expect(output).not.toMatch(/acceptance/i);
-    if (JSON.parse(source).decisionGuidance) {
+    if (readStartupBriefing(source).decisionGuidance) {
       expect(first).toContain('git switch --detach <sha>');
       expect(first).toContain('Run targeted tests only; reuse exact-SHA CI.');
     }
@@ -70,30 +70,30 @@ it('keeps the default supervisor brief pointing at the closed-loop guidance', ()
 });
 
 it('bounds untrusted long fields and large rule collections with detail pointers', () => {
-  const context = JSON.parse(startupContext(configuration(), 'implementer', 'example'));
-  context.next = 'я'.repeat(1000);
-  context.nextCommand = 'я'.repeat(1000);
-  context.runtime = 'x'.repeat(1000);
-  context.project.context.entry = 'x'.repeat(1000);
-  context.operatingRules = Array.from({ length: 100 }, (_, i) => ({ id: i, state: 'active', text: 'rule '.repeat(50) }));
-  context.validation.extra = null;
-  context.adrs = [{ id: 'working', title: 'Working decision' }];
-  context.sensorAlerts = [{ id: 'board', thresholds: [{ path: 'tasks', value: 1, above: 0 }], data: {} }];
+  const original = readStartupBriefing(startupContext(configuration(), 'implementer', 'example'));
+  const context = {
+    ...original,
+    next: 'я'.repeat(1000),
+    nextCommand: 'я'.repeat(1000),
+    runtime: 'x'.repeat(1000),
+    project: { ...original.project, context: { ...original.project.context, entry: 'x'.repeat(1000) } },
+    operatingRules: Array.from({ length: 100 }, (_, i) => ({ id: i, state: 'active', text: 'rule '.repeat(50) })),
+    validation: { ...original.validation, extra: null },
+    adrs: [{ id: 'working', title: 'Working decision' }],
+    sensorAlerts: [{ id: 'board', thresholds: [{ path: 'tasks', value: 1, above: 0 }], data: {} }],
+  };
   const output = renderBriefing(JSON.stringify(context), ['x'.repeat(1000)]);
   budget(output);
   expect(output).toContain('rule: see --section all');
   expect(output).toContain("next: see --section next for the configured task-status command");
   expect(output).toContain('operatingRules:');
   expect(renderBriefing(startupContext(configuration(), 'reviewer', 'example'))).toContain('decisionGuidance:');
-  context.operatingRules = [];
-  for (const value of [null, undefined, '']) {
-    context.runtime = value;
-    context.artifactGuidance = 'Line one.\nLine two.';
-    budget(renderBriefing(JSON.stringify(context)));
+  const compact = { ...context, operatingRules: [] };
+  for (const runtime of [null, undefined, '']) {
+    budget(renderBriefing(JSON.stringify({ ...compact, runtime, artifactGuidance: 'Line one.\nLine two.' })));
   }
-  delete context.nextCommand;
-  context.next = 'i247 task-status --issue 8';
-  expect(renderBriefing(JSON.stringify(context))).toContain('next: i247 task-status --issue 8');
+  const commandOnly = { ...compact, runtime: '', artifactGuidance: 'Line one.\nLine two.', nextCommand: undefined, next: 'i247 task-status --issue 8' };
+  expect(renderBriefing(JSON.stringify(commandOnly))).toContain('next: i247 task-status --issue 8');
 });
 
 it('keeps JSON complete and serves indexed sections without changing startup data', async () => {
@@ -102,7 +102,7 @@ it('keeps JSON complete and serves indexed sections without changing startup dat
   const output: string[] = [];
   const run = async (...extra: string[]) => { await runCli([...args, ...extra], value => output.push(value)); return output.pop()!; };
   const source = await run('--format', 'json');
-  const context = JSON.parse(source);
+  const context = readStartupBriefing(source);
   expect(context).toMatchObject(JSON.parse(startupContext(readTrackedConfig(fixture.path), 'implementer', 'example', fixture.path)));
   expect(context).not.toHaveProperty('workingRules');
   budget(await run());

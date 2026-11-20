@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readWorkflow } from '../../src/config/workflow.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { actors } from '../fixtures/fixture.js';
@@ -58,7 +59,7 @@ it('maps resolved current-head outcomes to one state, preserving unrelated label
   expect(label().state).toBe('in-progress');
   rows.at(-1)!.requiredForDelivery = false; expect(label().state).toBe('ready-to-deliver');
   facts.pull.labels = [{ name: 'bug' }, { name: 'state:in-review' }, { name: 'state:needs-update' }];
-  expect(label()).toMatchObject({ drift: true, labels: ['bug', 'state:ready-to-deliver'], fix: expect.stringContaining('pr-status-update') });
+  expect(label()).toMatchObject({ drift: true, labels: ['bug', 'state:ready-to-deliver'], fix: asymmetric.stringContaining('pr-status-update') });
   facts.pull.labels = [{ name: 'bug' }, { name: 'state:ready-to-deliver' }];
   expect(label().drift).toBe(false);
   delete config.stateLabels; expect(stateLabels.prStateLabel(config, facts, rows)).toBeUndefined();

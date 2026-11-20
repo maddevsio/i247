@@ -14,7 +14,7 @@ import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 
 type Snapshot = CapacitySnapshot & { detail?: string };
 
-const cacheSchema = z.object({ key: z.string(), stored_at: z.number(), snapshot: capacityResultSchema });
+export const capacityCacheSchema = z.object({ key: z.string(), stored_at: z.number(), snapshot: capacityResultSchema });
 
 function unknown(source: CapacitySnapshot['source'], reason: CapacitySnapshot['reason']): CapacitySnapshot {
   return { source, status: 'unknown', reason, observed_at: null, freshness: 'unknown', cached: false, products: [] };
@@ -66,7 +66,7 @@ async function subscriptionCapacity(config: FactoryConfig, policy: Policy): Prom
   const key = createHash('sha256').update(JSON.stringify([source.command, source.cwd])).digest('hex');
   const now = Date.now();
   try {
-    const cache = cacheSchema.parse(JSON.parse(readFileSync(source.cacheFile, 'utf8')));
+    const cache = capacityCacheSchema.parse(JSON.parse(readFileSync(source.cacheFile, 'utf8')));
     if (cache.snapshot.status === 'available' && cache.key === key && now >= cache.stored_at && now - cache.stored_at < policy.capacityReuseMs) {
       return current({ ...cache.snapshot, cached: true }, now, policy.capacityFreshMs);
     }

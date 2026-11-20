@@ -65,7 +65,7 @@ it('enforces another configured decision outcome when declared as a review prere
   run('task-impl', { pr: 17, summary: 'Local quick passed' });
   const config = readinessForIssue({ ...settings, workflow: readWorkflow(project, project) }, 8);
   expect(() => requireEarlierDecisions(config, verbState.f.state(), 'review', data.candidateSha)).toThrow('Earlier decision');
-  expect(candidateStatus({ settings, project })).toMatchObject({ stage: 'ci', next: expect.not.stringContaining('review (reviewer)') });
+  expect(candidateStatus({ settings, project })).toMatchObject({ stage: 'ci', next: expect.not.stringContaining('review (reviewer)') as unknown });
   project.workflow!.stages.review.requires = ['SCOPE', 'CI', 'ACCEPTANCE'];
   settings.delivery = { ...settings.delivery, freshness: 'merge-result' };
   const green = { ...data.nativeCiEvidence(), identity: 'merge-result' as const, pr: '17' };

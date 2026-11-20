@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { renderCi } from '../../src/ci/render-ci-status.js';
 import { spawnSync } from 'node:child_process';
 import { expect, it, vi, afterEach, beforeEach } from 'vitest';
@@ -44,7 +45,7 @@ it('adds an immediate brief without changing native evidence or trusting stale/a
   report.stages[4].status = 'failed'; report.stages[4].diagnostic = 'Expected 2, received 1';
   evidence.status = 'failure';
   expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), read)).toMatchObject({ status: 'failure', failed_stage: 'tests', diagnostic: 'Expected 2, received 1' });
-  expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), () => null)).toMatchObject({ status: 'failure', failed_stage: 'Required gate', diagnostic: expect.stringContaining('Diagnostic unavailable') });
+  expect(ciActionableBrief(evidence, ci.ciNext(evidence, 'feature'), () => null)).toMatchObject({ status: 'failure', failed_stage: 'Required gate', diagnostic: asymmetric.stringContaining('Diagnostic unavailable') });
   const cases = [
     ['pending', 'pending'],
     ['cancelled', 'failure'],
@@ -83,7 +84,7 @@ it('preserves the Playwright error and job URL identically in JSON and unabridge
   expect(brief.diagnostic).toContain('Host system is missing dependencies to run browsers');
   expect(brief.diagnostic).toContain(evidence.jobs[0].html_url);
   expect(brief.diagnostic).not.toMatch(/cleanup|unrelated/);
-  expect(renderCi({ ...evidence, brief, next })).toContain(JSON.parse(JSON.stringify(brief)).diagnostic);
+  expect(renderCi({ ...evidence, brief, next })).toContain(brief.diagnostic);
 });
 
 it('preserves structured diagnostics and avoids job-log reads for a report or healthy pending run', () => {

@@ -50,5 +50,5 @@ function requestErrors(verb: string, args: string[]): string[] {
 }
 
 function flagNames(tokens: string[]): string[] {
-  return tokens.map(token => token.replace(/^\[|\]$/g, '')).filter(token => token.startsWith('--')).map(token => token.split('=')[0].slice(2));
+  return tokens.map(token => token.replace(/^\[|\]$/g, '')).filter(token => token.startsWith('--')).map(token => token.split('=')[0].slice('--'.length));
 }

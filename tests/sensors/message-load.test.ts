@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import transcript from '../fixtures/sensors/message-load.json' with { type: 'json' };
 import { afterEach, expect, it, vi } from 'vitest';
@@ -74,15 +75,15 @@ it('reports observed zero and rejects malformed activity', () => {
 
 it('reads the configured coordinator thread and keeps missing or failed sources unknown', () => {
   expect(messageLoadIncoming(undefined, 'coordinator', intents)).toMatchObject({ source: 'coordinator', inbound: null,
-    reason: expect.stringContaining('scheduling.command') });
+    reason: asymmetric.stringContaining('scheduling.command') });
   expect(messageLoadIncoming('/path/t3', undefined, intents)).toMatchObject({ source: null, duplicateFyi: null });
   read().mockReturnValue(JSON.stringify({ thread: { threadId: 'coordinator' }, messages: [{ role: 'user', text: 'hello' }] }));
   expect(messageLoadIncoming('/path/t3', 'coordinator', intents)).toMatchObject({ source: 'coordinator', inbound: 1, noIntent: 1, perHour: null });
   expect(read()).toHaveBeenCalledWith('/path/t3', ['thread', 'show', 'coordinator', '--json', '--messages', '100'], expect.objectContaining({ timeout: 30000 }));
   read().mockReturnValue(JSON.stringify({ thread: { threadId: 'other' }, messages: [] }));
-  expect(messageLoadIncoming('/path/t3', 'coordinator', intents)).toMatchObject({ inbound: null, reason: expect.stringContaining('different thread') });
+  expect(messageLoadIncoming('/path/t3', 'coordinator', intents)).toMatchObject({ inbound: null, reason: asymmetric.stringContaining('different thread') });
   read().mockReturnValue('bad json');
-  expect(messageLoadIncoming('/path/t3', 'coordinator', intents)).toMatchObject({ inbound: null, reason: expect.stringContaining('unavailable') });
+  expect(messageLoadIncoming('/path/t3', 'coordinator', intents)).toMatchObject({ inbound: null, reason: asymmetric.stringContaining('unavailable') });
   read().mockImplementation(() => { throw new Error('private diagnostic'); });
   expect(messageLoadIncoming('/path/t3', 'coordinator', intents).reason).not.toContain('private');
 });
@@ -102,7 +103,7 @@ it('uses the scheduling thread and configured intents with threshold alerts', as
   expect(renderSense(report)).toBe('message-load: inbound 13 (13/h); no-intent 5; act 1, ask 1, fyi 4, ack 1, declined 1; duplicate fyi 2 · act-now=yes\n');
   expect((await sense(config, 'example', 'message-load', 'reviewer')).sensors).toEqual([]);
   delete config.scheduling;
-  expect((await sense(config, 'example', 'message-load', 'supervisor')).sensors[0].data).toMatchObject({ inbound: null, reason: expect.stringContaining('scheduling.command') });
+  expect((await sense(config, 'example', 'message-load', 'supervisor')).sensors[0].data).toMatchObject({ inbound: null, reason: asymmetric.stringContaining('scheduling.command') });
 });
 
 it('renders unknown rates and unavailable data without inventing counts', async () => {

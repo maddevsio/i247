@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as scenario from '../fixtures/task-status-fixture.js';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
@@ -149,7 +150,7 @@ it('projects one stalled observation with advice and total age while keeping dis
   expect(observed.stalled).toMatchObject({ ageHours: 1, totalAgeHours: 2, ageBaseline: 'triage', advice: rule, reaction: { outcome: 'unknown' } });
   config.stalled.advice.enabled = false;
   const disabled = projectTaskStatus(config, 8, Date.parse('2026-11-10T22:00:00Z'));
-  expect(disabled.stalled).toMatchObject({ advice: null, totalAgeHours: 2, line: expect.stringContaining('stalled') });
+  expect(disabled.stalled).toMatchObject({ advice: null, totalAgeHours: 2, line: asymmetric.stringContaining('stalled') });
   expect(disabled.owner).toBe(observed.owner);
   expect(disabled.advisory).toEqual(observed.advisory);
 });

@@ -1,3 +1,4 @@
+import type { SendDriver } from '../../src/schedules/schedule-driver.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
@@ -9,7 +10,7 @@ vi.mock('node:child_process', { spy: true });
 it('renders an unavailable cause and stays quiet on reason-only drift', async () => {
   const { config, directory } = scheduleFixture('changed');
   const read = vi.mocked(execFileSync);
-  const send = vi.fn();
+  const send = vi.fn<SendDriver['send']>();
   const store = scheduleStore(config.root);
   const pass = (time: number) => runSchedules(config, config.id, false, { now: () => time, driver: { send } });
   try {

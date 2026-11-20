@@ -12,7 +12,7 @@ it.each([['review', 'x'], ['decide', 'x'], ['review', '"'], ['decide', '"'], ['r
   expect(verbState.f.state().decisions.at(-1)!.reason).toBe(notes.slice(0, 500));
   expect(verbState.f.state().decisions.at(-1)!.evidence).toContain(verbState.comments.at(-1)!.html_url);
   expect(verbState.comments.at(-1)!.body).toContain(notes);
-  expect(JSON.parse(verbState.f.state().requests.find(r => r.id === result.requestId)!.operation!).reason).toHaveLength(500);
+  expect(JSON.parse(verbState.f.state().requests.find(r => r.id === result.requestId)!.operation!)).toHaveProperty('reason.length', 500);
   expect(JSON.stringify(verbState.f.state())).not.toContain(notes);
   expect(Buffer.byteLength(verbState.f.issues.get(8)!.body, 'utf8')).toBeLessThan(65536);
   expect(run(command, fields, data.actors.reviewer).requestId).toBe(result.requestId);

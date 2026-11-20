@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
@@ -34,7 +35,7 @@ it('admits exactly one scheduler after confirmed exit and lock release', async (
     const owners = children.filter(row => row.message.kind === 'owned');
     expect(owners).toHaveLength(1);
     expect(schedulerOwnership(s.config, true)).toEqual({ kind: 'reused', pid: owners[0].message.pid,
-      instance: expect.any(String), installation: s.store.read()!.installation.id, backend: 'i247' });
+      instance: asymmetric.any(String), installation: s.store.read()!.installation.id, backend: 'i247' });
     for (const row of children.filter(row => row.message.kind !== 'owned')) {
       expect(['reused', 'refused']).toContain(row.message.kind);
       if (row.message.kind === 'refused') expect(row.message.detail).toContain('admission busy');

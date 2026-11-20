@@ -53,7 +53,7 @@ function nativeReview(facts: PrObservation) {
   return { verdict: 'pending' as const, status: '⏳ pending — cycle freshness unverified', owner, refs };
 }
 
-function verifiedNativeCi(config: ReadinessConfig, facts: PrObservation, verifiedCi: NonNullable<Parameters<typeof nativeCi>[2]>) {
+function verifiedNativeCi(config: ReadinessConfig, facts: PrObservation, verifiedCi: ReturnType<typeof ciSnapshot>) {
   const head = facts.pull.head.sha;
   if (!currentCiIdentity(config, facts, verifiedCi)) return { verdict: 'unknown' as const, status: '❔ unknown — current merge-result CI required', owner: 'GitHub Actions', refs: [] as string[] };
   const verdicts = {

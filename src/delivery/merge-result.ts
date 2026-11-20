@@ -7,9 +7,11 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 
 const sha = commitShaSchema;
 export type MergePair = { pr: number; base: string; head: string };
+const mergeRefShaLength = 12;
+
 export function mergeResultRef(pair: MergePair) {
   githubNumberSchema.parse(pair.pr); sha.parse(pair.base); sha.parse(pair.head);
-  return `refs/i247/merge-result/pr-${pair.pr}/${pair.base.slice(0, 12)}/${pair.head.slice(0, 12)}`;
+  return `refs/i247/merge-result/pr-${pair.pr}/${pair.base.slice(0, mergeRefShaLength)}/${pair.head.slice(0, mergeRefShaLength)}`;
 }
 
 /** Git-only preparation: the forge supplies transport and observations, never task identity. */

@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -38,7 +39,7 @@ it('links verified starts to existing task-specific host placement receipts with
   const placement = { kind: 'delegate' as const, role: actor.role, parentRole: 'coordinator', parentThreadId: 'parent', task: '749' };
   registerBinding(s.config, key, actor.sessionId, 'Actual delegate host receipt', placement);
   const before = s.store.read();
-  expect(recordStartedSession(s.config, actor, '749', 'verified-readback')).toMatchObject({ status: 'registered', key, authority: expect.stringContaining('External verified assignment') });
+  expect(recordStartedSession(s.config, actor, '749', 'verified-readback')).toMatchObject({ status: 'registered', key, authority: asymmetric.stringContaining('External verified assignment') });
   expect(s.store.read()?.bindings[key]).toMatchObject({ placement, source: 'task-start:749:verified-readback' });
   expect(s.store.read()?.pending).toEqual(before?.pending);
   expect(s.store.read()?.stop).toEqual(before?.stop);

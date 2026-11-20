@@ -1,14 +1,18 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { z } from 'zod';
 import { stringify } from 'yaml';
 import { authorize } from '../../src/config/authorization.js';
 import { loadConfig, withConfigSnapshot } from '../../src/config/config-file.js';
 import { writeDesired } from '../../src/config/desired-config.js';
 import { coreStore } from '../../src/config/state/core-store.js';
+import { resetReceipt } from '../fixtures/configuration/state-installation.js';
 import { operationalScenario } from '../fixtures/operational-config-fixture.js';
 import { requireSessionPlacement, sessionBindingKey } from '../../src/config/state/bindings.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
+
+const configConsumers = z.object({ consumers: z.array(z.object({ status: z.string() })) });
 
 function consumer() {
   const s = operationalScenario();
@@ -16,21 +20,22 @@ function consumer() {
   s.config.context = {}; delete s.config.operational; delete s.config.supervisor; delete s.config.deliveryAuthority;
   for (const role of Object.values(s.config.roles)) role.context = [];
   writeFileSync(s.file, stringify(s.config));
-  const run = (...args: string[]) => {
+  const run = (...args: string[]): unknown => {
     let output = '';
     runSynchronousCli([...args, '--config', s.file, '--format', 'json'], text => { output += text; });
     return JSON.parse(output);
   };
   const operator = ['--role', 'coordinator', '--session', 'observed-operator'];
   const mutate = (...args: string[]) => run('state', ...args, ...operator);
-  expect(run('state', 'status').operational.status).toBe('unknown');
+  expect(run('state', 'status')).toHaveProperty('operational.status', 'unknown');
   expect(() => run('state', 'status', '--project', 'other')).toThrow("Unknown option '--project'");
   expect(() => mutate('initialize')).toThrow('acknowledge-unknown:consumer');
   mutate('initialize', '--value', 'acknowledge-unknown:consumer');
   const store = coreStore(loadConfig(s.file));
-  expect(mutate('initialize', '--value', 'acknowledge-unknown:consumer').initialized).toBe(false);
+  expect(mutate('initialize', '--value', 'acknowledge-unknown:consumer')).toHaveProperty('initialized', false);
   mutate('bind', '--key', 'coordinator', '--value', 'actual-consumer-thread', '--text', 'Observed T3 readback');
-  expect(run('state', 'status').bindings).toContainEqual(expect.objectContaining({ key: 'coordinator', threadId: 'actual-consumer-thread', provenance: 'runtime-registered', liveness: 'unknown' }));
+  const binding: unknown = expect.objectContaining({ key: 'coordinator', threadId: 'actual-consumer-thread', provenance: 'runtime-registered', liveness: 'unknown' });
+  expect(run('state', 'status')).toHaveProperty('bindings', expect.arrayContaining([binding]));
   return { s, run, operator, mutate, store };
 }
 type Consumer = ReturnType<typeof consumer>;
@@ -42,12 +47,12 @@ function verifyDesired({ s, run, operator }: Consumer) {
     expect(loadConfig(s.file).ci.runners).toBe(before.ci.runners);
   });
   expect(loadConfig(s.file).ci.runners).toBe(2);
-  expect(run('config', 'status').consumers.every((row: { status: string }) => row.status === 'unknown')).toBe(true);
+  expect(configConsumers.parse(run('config', 'status')).consumers.every(row => row.status === 'unknown')).toBe(true);
   expect(run('config', 'apply', '--key', 'ci.runners', ...operator)).toMatchObject({ applicationStatus: 'ready-for-next-invocation', restartRequired: false });
-  expect(run('config', 'status').consumers[0].status).toBe('accepted');
+  expect(run('config', 'status')).toHaveProperty(['consumers', '0', 'status'], 'accepted');
   expect(run('config', 'apply', '--key', 'scheduling.alias', ...operator)).toMatchObject({ applicationStatus: 'pending', restartRequired: true });
   expect(run('config', 'apply', '--key', 'profiles.default.model', ...operator)).toMatchObject({ applicationStatus: 'unknown', sessionReplacementRequired: true });
-  expect(run('config', 'apply', '--key', 'invented.setting', ...operator).applicationStatus).toBe('unknown');
+  expect(run('config', 'apply', '--key', 'invented.setting', ...operator)).toHaveProperty('applicationStatus', 'unknown');
   for (const key of ['id', 'state.directory']) expect(run('config', 'apply', '--key', key, ...operator)).toMatchObject({ migrationRequired: true, applicationStatus: 'pending' });
 
  }
@@ -69,7 +74,7 @@ function verifyStoppedBoundary({ s, mutate, store }: Consumer) {
   mutate('reconcile', '--key', 'loan', '--value', 'handed-off', '--text', 'Accepted new owner handoff receipt');
   mutate('reconcile', '--value', 'external-obligations-reconciled', '--text', 'Observed external obligations at stopped boundary');
   const unknown = join(store.directory, 'unknown.txt'); writeFileSync(unknown, 'preserve');
-  expect(mutate('clean').selected).toEqual([]);
+  expect(mutate('clean')).toHaveProperty('selected', []);
   mutate('clean', '--apply'); expect(readFileSync(unknown, 'utf8')).toBe('preserve');
   expect(() => mutate('reset', '--key', 'all', '--value', 'destroy:consumer:all', '--apply')).toThrow('inventory');
   rmSync(unknown);
@@ -78,14 +83,14 @@ function verifyStoppedBoundary({ s, mutate, store }: Consumer) {
 function verifyRecovery({ s, run, mutate, store }: Consumer) {
   expect(mutate('reset', '--key', 'all')).toMatchObject({ applied: false, stop: { active: true }, pending: [] });
   const desired = readFileSync(s.file, 'utf8');
-  const reset = mutate('reset', '--key', 'all', '--value', 'destroy:consumer:all', '--apply');
+  const reset = resetReceipt.parse(mutate('reset', '--key', 'all', '--value', 'destroy:consumer:all', '--apply'));
   expect(readFileSync(s.file, 'utf8')).toBe(desired);
   expect(store.read()).toMatchObject({ lifecycle: 'uninitialized', bindings: {}, stop: { active: true } });
   expect(run('state', 'restore', '--value', reset.snapshot)).toMatchObject({ applied: false, files: ['state.json'] });
   mutate('restore', '--value', reset.snapshot, '--apply');
   expect(store.read()?.bindings.coordinator.status).toBe('stale');
-  expect(run('config', 'status').consumers[0].status).toBe('unknown');
-  expect(run('state', 'status').operational).toMatchObject({ recovery: { hold: true, status: 'unknown' }, stop: { active: true } });
+  expect(run('config', 'status')).toHaveProperty(['consumers', '0', 'status'], 'unknown');
+  expect(run('state', 'status')).toMatchObject({ operational: { recovery: { hold: true, status: 'unknown' }, stop: { active: true } } });
   mutate('resume', '--value', 'owner-resume:consumer', '--text', 'Explicit OWNER resume after reviewed recovery');
   expect(store.read()?.stop?.active).toBe(false);
 }
@@ -101,7 +106,9 @@ it('adopts finite budget changes on the next invocation and permits desired repa
   const { s, run, operator, store } = consumer();
   run('config', 'set', '--key', 'state.maxAreaBytes', '--value', '1', ...operator);
   expect(loadConfig(s.file).state.maxAreaBytes).toBe(1);
-  expect(run('config', 'status')).toMatchObject({ stateStatus: expect.stringContaining('unavailable'), consumers: expect.arrayContaining([expect.objectContaining({ status: 'unknown' })]) });
+  const status = run('config', 'status');
+  expect(status).toHaveProperty('stateStatus', expect.stringContaining('unavailable'));
+  expect(status).toHaveProperty('consumers', expect.arrayContaining([expect.objectContaining({ status: 'unknown' })]));
   const original = readFileSync(join(store.directory, 'state.json'), 'utf8');
   run('config', 'set', '--key', 'state.maxAreaBytes', '--value', '100000', ...operator);
   expect(readFileSync(join(store.directory, 'state.json'), 'utf8')).toBe(original);

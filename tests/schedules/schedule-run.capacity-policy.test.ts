@@ -87,7 +87,7 @@ it('delivers a new quota decision to both configured roles when a nonzero thresh
       await pass(at);
       const messages = send.mock.calls.slice(before).map(([message]) => message.message);
       expect(messages).toHaveLength(expected.length);
-      expect(messages).toEqual(expected.map(text => expect.stringContaining(text)));
+      expected.forEach((text, index) => { expect(messages[index]).toContain(text); });
     }
   } finally { vi.restoreAllMocks(); directory.remove(); }
 });

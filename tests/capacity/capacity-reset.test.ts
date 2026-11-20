@@ -42,7 +42,7 @@ check.it.each(['nothingToReset', 'noCredit', 'alreadyRedeemed'])('records provid
 
 check.it('retries unknown effects explicitly with the same key, and excludes concurrent writers', async () => {
   let concurrent: Promise<unknown>;
-  beforeWrite = () => { concurrent = consume().catch(error => error); };
+  beforeWrite = () => { concurrent = consume().catch((error: unknown) => error); };
   outcome = {};
   await check.expect(consume()).rejects.toThrow('outcome unknown');
   check.expect(String(await concurrent!)).toContain('Reset writer busy');

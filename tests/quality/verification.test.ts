@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
@@ -53,7 +54,7 @@ it('isolates verification to the selected project root and target',()=>{
   }
  }
  vi.mocked(spawnSync).mockClear();
- expect(verificationOwner.runVerification(settings,actors.implementer,{...input(),checkout:'/other'})).toMatchObject({passed:false,error:expect.stringContaining('does not match')});
+ expect(verificationOwner.runVerification(settings,actors.implementer,{...input(),checkout:'/other'})).toMatchObject({passed:false,error:asymmetric.stringContaining('does not match')});
  expect(spawnSync).not.toHaveBeenCalled();
 });
 it('rejects foreign checkout, dirty or moving revisions and failed git inspection',()=>{

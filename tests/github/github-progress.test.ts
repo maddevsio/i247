@@ -5,7 +5,7 @@ import { commandPhase, withPhaseProgress } from '../../src/platform/command-prog
 
 it('wires actual command counters into phase summaries and preserves unknown points', async () => {
   expect(githubProgressCounters()).toEqual({ calls: null, writes: null, points: null });
-  const write = vi.fn();
+  const write = vi.fn<(message: string) => void>();
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   await withGithubCommand(() => withPhaseProgress('deliver', () => {
     countGithubCall('gh', ['api', 'user']);

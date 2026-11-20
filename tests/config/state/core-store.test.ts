@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { reconcileExternal, resolveObligation } from '../../../src/state/state-reconciliation.js';
 import { registerGuard } from '../../../src/state/state-guards.js';
 import { restoreState } from '../../../src/state/state-recovery.js';
@@ -168,14 +169,15 @@ it('keeps one-file stores writable and preserves originals when the next core re
 it('does not infer OWNER resume when an older or incomplete recovery record omits its hold', () => {
   const { store } = installation(); store.initialize();
   const path = join(store.directory, 'state.json');
-  const record = JSON.parse(readFileSync(path, 'utf8')); delete record.recovery.hold;
+  const record = stateWithRecovery.parse(JSON.parse(readFileSync(path, 'utf8')));
+  delete record.recovery.hold;
   writeFileSync(path, JSON.stringify(record));
   expect(store.read()?.recovery.hold).toBe(true);
 });
 
 it.each(['bindings', 'guards', 'handovers', 'resolutions'])('rejects malformed %s metadata the parser would otherwise silently discard', field => {
   const { store } = installation(); store.initialize();
-  const path = join(store.directory, 'state.json'), record = JSON.parse(readFileSync(path, 'utf8'));
+  const path = join(store.directory, 'state.json'), record = stateFields.parse(JSON.parse(readFileSync(path, 'utf8')));
   record[field] = JSON.parse('{"__proto__":{}}');
   record.stop = { active: true, source: 'OWNER STOP retained in original' };
   const original = JSON.stringify(record); writeFileSync(path, original);
@@ -183,3 +185,6 @@ it.each(['bindings', 'guards', 'handovers', 'resolutions'])('rejects malformed %
   expect(() => store.update((state, save) => save(state!))).toThrow('Invalid managed state schema');
   expect(readFileSync(path, 'utf8')).toBe(original);
 });
+
+const stateFields = z.record(z.string(), z.unknown());
+const stateWithRecovery = z.looseObject({ recovery: stateFields });

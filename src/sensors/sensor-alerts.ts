@@ -5,7 +5,7 @@ import type { SensorConfig } from '../config/sensor-config.js';
 import { scheduleThread } from '../schedules/schedule-routing.js';
 
 type ThresholdAlert = Awaited<ReturnType<typeof sensorAlerts>>[number];
-type BriefingAlert = ThresholdAlert | { id: string; status: 'pending/slow' | 'unavailable'; reason: string; next: string };
+export type BriefingAlert = ThresholdAlert | { id: string; status: 'pending/slow' | 'unavailable'; reason: string; next: string };
 
 /** Status surfaces observe only explicitly configured thresholds, and show crossings only. */
 export async function sensorAlerts(config: FactoryConfig, project: string, role?: string) {

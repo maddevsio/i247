@@ -53,7 +53,7 @@ it('names selected remedies and explains skipped earlier remedies in text and JS
   expect(throttleLines(evaluate()).join('\n')).not.toContain('spendCredits=true');
   bucket.remedy.credits = false;
   const reset = evaluate();
-  expect(JSON.parse(JSON.stringify(reset)).reasons[0]).toMatchObject({ selectedRemedy: 'reset', skippedRemedies: ['credits: no fresh available credits'] });
+  expect(JSON.parse(JSON.stringify(reset))).toHaveProperty('reasons.0', expect.objectContaining({ selectedRemedy: 'reset', skippedRemedies: ['credits: no fresh available credits'] }));
   expect(throttleLines(reset)).toContain('remedy: codex/300 selected reset; skipped credits: no fresh available credits');
   bucket.remedy.usable = false;
   expect(throttleLines(evaluate())).toContain('remedy: codex/300 selected narrow; skipped credits: no fresh available credits; skipped reset: unavailable, reserved or window budget exhausted');

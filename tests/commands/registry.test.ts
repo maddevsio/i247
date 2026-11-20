@@ -22,7 +22,7 @@ load: async () => context => context.output({greeting:context.values.enthusiasti
     const help = invoke('--help');
     expect(help.status, help.stderr).toBe(0);
     expect(help.stdout).toContain('--greeting value');
-    expect(JSON.parse(invoke('--schema').stdout).input.required).toContain('greeting');
+    expect(JSON.parse(invoke('--schema').stdout)).toHaveProperty('input.required', expect.arrayContaining(['greeting']));
     const result = invoke('--greeting', 'hello', '--format', 'json');
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({ greeting: 'hello' });

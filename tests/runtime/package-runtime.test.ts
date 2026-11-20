@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -120,7 +121,7 @@ it('preserves A when its installed launcher upgrades to B and B repeats the upda
   chmodSync(executable, 0o644);
   expect(launch(stable, ['--version']).error).toMatchObject({ code: 'EACCES' });
   const brokenRepeat = launch(process.execPath, [stable, ...nextArgs]);
-  expect(brokenRepeat).toMatchObject({ status: 2, stdout: '', stderr: expect.stringContaining('Package launcher could not execute') });
+  expect(brokenRepeat).toMatchObject({ status: 2, stdout: '', stderr: asymmetric.stringContaining('Package launcher could not execute') });
   expect(() => runCli(nextArgs, output)).toThrow('Package launcher could not execute');
   expect(readlinkSync(join(root, 'current'))).toBe(active);
   expect(readlinkSync(join(root, 'previous'))).toBe(initial);
@@ -142,7 +143,7 @@ it('refuses a pinned non-executable launcher and preserves the working runtime',
   const archive = fixturePackage(nextSha, '0.1.0', 'i247', builtEntry, 0o644);
   const args = updateArgs(archive, nextSha, undefined, ['--format', 'json']);
   expect(launch(join(root, 'bin/i247'), args)).toMatchObject({
-    status: 2, stdout: '', stderr: expect.stringContaining('Package launcher could not execute'),
+    status: 2, stdout: '', stderr: asymmetric.stringContaining('Package launcher could not execute'),
   });
   expect(() => runCli(args, output)).toThrow('Package launcher could not execute');
   expect(readlinkSync(join(root, 'current'))).toBe(current);

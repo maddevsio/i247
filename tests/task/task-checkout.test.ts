@@ -40,6 +40,13 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); directory.remove(); });
 
+it('refuses an incomplete Git worktree record before binding ownership', () => {
+  const transport = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) =>
+    args?.includes('list') ? `worktree ${own}\0\0` : transport(command, args, options));
+  expect(start).toThrow('Incomplete Git worktree record');
+});
+
 it('releases a predecessor on confirmed successor assignment, binds its branch and refuses stale writes', () => {
   checkout.releaseTaskCheckouts('maddevsio/i247', 8, f.state());
   start();

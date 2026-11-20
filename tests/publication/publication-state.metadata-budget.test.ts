@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as publication from '../../src/publication/publication-state.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import { createHash } from 'node:crypto';
@@ -56,7 +57,7 @@ it('repairs a 71 KB live-shaped issue on its very next write and preserves prote
   expect(f.state().assignment!.id).toBe('owned-work');
   expect(f.state().decisions).toHaveLength(4);
   expect(f.state().requests.length).toBeLessThan(30);
-  expect(f.state().requests.at(-1)!.command).toMatchObject({ assignmentId: 'owned-work', finishedAt: expect.any(String), exit: 0 });
+  expect(f.state().requests.at(-1)!.command).toMatchObject({ assignmentId: 'owned-work', finishedAt: asymmetric.any(String), exit: 0 });
   expect(f.state().requests.at(-1)!.command).not.toHaveProperty('sessionId');
   expect(projectTaskStatus(f.config.githubReadiness!, 8).commands.at(-1)!.sessionId).toBe(actors.implementer.sessionId);
 });

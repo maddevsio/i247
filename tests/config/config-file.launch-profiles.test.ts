@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/config-file.js';
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { resolve } from 'node:path';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
 
@@ -23,7 +23,7 @@ it('resolves every candidate role and ordered alternative to the exact requested
   expect(Object.keys(config.roles)).toEqual(Object.keys(roles));
   for (const [role, profile] of Object.entries(roles)) {
     expect(config.roles[role].profile).toBe(profile);
-    const context = JSON.parse(startupContext(config, role, config.id, path, undefined, false));
+    const context = readStartupBriefing(startupContext(config, role, config.id, path, undefined, false));
     expect(context.profile).toEqual({ id: profile, ...profiles[profile] });
     for (const launch of context.launch) {
       expect(launch).toMatchObject({ profile: roles[launch.role], ...profiles[roles[launch.role]] });

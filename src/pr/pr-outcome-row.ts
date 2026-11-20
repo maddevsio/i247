@@ -1,3 +1,4 @@
+import { abbreviateCommitSha } from '../model/git-identity.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { decisionCarryover } from '../config/decision-carryover.js';
 import { decisionsFor, resolvedDecision } from '../publication/decisions.js';
@@ -37,7 +38,7 @@ function scopedResult(native: ReturnType<typeof nativeResult>, outcome: ReturnTy
   const icons = { passed: '✅ passed', failed: '❌ failed', pending: '⏳ pending', blocked: '⛔ blocked', unknown: '❔ unknown' };
   if (outcome) return { verdict: outcome.verdict, status: `${icons[outcome.verdict]} — worker result: ${outcome.summary}`, owner: `${metadata!.progress!.role} / ${metadata!.assignment!.owner}`, refs: outcome.evidence };
   if (!decision || native.verdict === 'blocked') return native;
-  return { verdict: decision.verdict, status: `${icons[decision.verdict]} — ${decision.reason}${resolved!.carriedFrom ? `; ${purpose} ✅ (carried from ${resolved!.carriedFrom.slice(0, 7)})` : ''}`,
+  return { verdict: decision.verdict, status: `${icons[decision.verdict]} — ${decision.reason}${resolved!.carriedFrom ? `; ${purpose} ✅ (carried from ${abbreviateCommitSha(resolved!.carriedFrom)})` : ''}`,
     owner: `${decision.role} / ${decision.sessionId}`, refs: [`https://github.com/${config.repository}/issues/${config.issue}`, ...decision.evidence] };
 
 }

@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { assign, data, mergeCalls, recoverDelivery, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as child from 'node:child_process';
@@ -88,7 +89,7 @@ it('recovers an uncertain comment POST by reading back and writes CHANGES canoni
   expect(verbState.f.state().decisions).toHaveLength(1);
   verbState.uncertain = '';
   review('changes');
-  expect(verbState.f.state().requests.find(r => r.id === started.id)!.command).toMatchObject({ startedAt: started.command!.startedAt, finishedAt: expect.any(String), exit: 0 });
+  expect(verbState.f.state().requests.find(r => r.id === started.id)!.command).toMatchObject({ startedAt: started.command!.startedAt, finishedAt: asymmetric.any(String), exit: 0 });
   expect(verbState.comments).toHaveLength(1);
   expect(verbState.comments[0].body).toContain(`Review: CHANGES @ ${data.candidateSha}`);
   expect(verbState.f.state().decisions[0].verdict).toBe('failed');

@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -26,7 +27,7 @@ it.each(['SIGINT', 'SIGTERM'] as const)('keeps final interruption evidence after
   const artifact = join(temporary.path, 'test-progress.json');
   const finalArtifact = readFileSync(artifact, 'utf8');
   const finalSummary = readFileSync(summary, 'utf8');
-  expect(JSON.parse(finalArtifact)).toMatchObject({ final: true, line: expect.stringContaining('interrupted · running: tests/hung.test.ts') });
+  expect(JSON.parse(finalArtifact)).toMatchObject({ final: true, line: asymmetric.stringContaining('interrupted · running: tests/hung.test.ts') });
   const writes = stdout.mock.calls.length;
   reporter.onTestModuleEnd!(hung);
   // A heartbeat already queued before timer cleanup must also respect completion.
@@ -62,7 +63,7 @@ it.each(['discovery', 'patch'])('awaited completion does not wait for a 300ms %s
   expect(failed).not.toHaveBeenCalled();
   const artifact = join(temporary.path, 'test-progress.json');
   const finalArtifact = readFileSync(artifact, 'utf8');
-  expect(JSON.parse(finalArtifact)).toMatchObject({ final: true, line: expect.stringContaining('passed · running: none') });
+  expect(JSON.parse(finalArtifact)).toMatchObject({ final: true, line: asymmetric.stringContaining('passed · running: none') });
   await vi.advanceTimersByTimeAsync(299);
   expect(failed).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);

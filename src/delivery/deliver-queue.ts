@@ -1,3 +1,4 @@
+import { defaultDeliveryBatchMax } from '../config/delivery-config.js';
 import * as queueCiOwner from '../ci/queue-ci.js';
 import type { Actor } from '../config/authorization.js';
 import { ciSnapshot } from '../ci/ci.js';
@@ -25,7 +26,7 @@ export function deliverQueue(config: FactoryConfig, projectId: string, actor: Ac
   const { candidates, entries } = queueSelection.queueCandidates(context);
   return (async () => {
     const selected = candidates.slice(0, limit);
-    if (settings.delivery.freshness === 'merge-result' && (context.project.delivery?.batch?.max ?? 3) > 1) {
+    if (settings.delivery.freshness === 'merge-result' && (context.project.delivery?.batch?.max ?? defaultDeliveryBatchMax) > 1) {
       const unique = selected.filter((item, index) => selected.findIndex(peer => peer.pr === item.pr) === index);
       const repeated = selected.filter(item => !unique.includes(item));
       await deliverBatchQueue(context, unique, entries, items => deliverSerial(context, items, entries));

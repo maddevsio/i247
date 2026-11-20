@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
@@ -7,7 +7,7 @@ it('renders every JSON policy in full on its own line for every configured role'
   const config = configuration();
   for (const role of Object.keys(config.roles)) {
     const source = startupContext(config, role, 'example');
-    const status = JSON.parse(source);
+    const status = readStartupBriefing(source);
     const lines = renderBriefing(source).trim().split('\n');
     expect(status.policies.length).toBeGreaterThan(0);
     for (const policy of status.policies) {
@@ -15,7 +15,7 @@ it('renders every JSON policy in full on its own line for every configured role'
     }
     if (role === 'coordinator') {
       expect(status.coordinationPolicy).not.toBeNull();
-      for (const [key, value] of Object.entries(status.coordinationPolicy)) {
+      for (const [key, value] of Object.entries(status.coordinationPolicy ?? {})) {
         for (const policy of Array.isArray(value) ? value : [value]) {
           expect(lines.filter(line => line === `coordinationPolicy.${key}: ${policy}`)).toHaveLength(1);
         }

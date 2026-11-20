@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { assignment, body, comment, digest, now, observations, progress, relation, requirements, root, settings, status } from '../fixtures/task-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -20,7 +21,7 @@ import * as projection from '../../src/task/task-status.js';
     observations.currentBody = 'header not authoritative\n'+body;
     expect(status().requirements).toContain('Matched');
     observations.currentBody += 'New requirements\n';
-    expect(status()).toMatchObject({ next: expect.stringContaining('i247 task-reconcile'), phase: '⛔ blocked — requirements changed', owner: 'github-pilot-worker', trigger: 'New matching owner/cycle requirements-reconcile record' });
+    expect(status()).toMatchObject({ next: asymmetric.stringContaining('i247 task-reconcile'), phase: '⛔ blocked — requirements changed', owner: 'github-pilot-worker', trigger: 'New matching owner/cycle requirements-reconcile record' });
     expect(status().reason).toContain(digest(issueRequirements(observations.currentBody)));
     const snapshot = issueRequirements(observations.currentBody);
     observations.records.push(comment(3, { ...relation, kind: 'requirements-reconcile', requestId: 'explicit-reconciliation', requirements: { ...requirements, hash: digest(snapshot), snapshot } }));
@@ -52,7 +53,7 @@ import * as projection from '../../src/task/task-status.js';
     observations.records.push(comment(2, { ...relation, kind: 'binding-receipt', requestId: 'actual-binding', threadId: 'actual', link: 't3-thread://v2/environment/thread' }), comment(3, progress()));
     const result = projection.projectTaskStatus(settings(), 8);
     expect(result).toMatchObject({ owner: 'github-pilot-worker', thread: 't3-thread://v2/environment/thread',
-      sourceTimestamp: now, reason: expect.stringContaining('independent reviewer'), trigger: 'Candidate gate and independent review reply',
+      sourceTimestamp: now, reason: asymmetric.stringContaining('independent reviewer'), trigger: 'Candidate gate and independent review reply',
       progress: { revision: 'a'.repeat(40), timestamp: now } });
     expect(vi.mocked(execFileSync).mock.calls.every(call => !call[1]!.includes('PATCH'))).toBe(true);
     // Same SHA in a different cycle and foreign owner never supplies current progress.

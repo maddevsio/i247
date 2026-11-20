@@ -54,7 +54,7 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
       configuration: { recordedLoopAcceptedRevision: 'A' as string | null, desiredRevision: 'B', acceptanceBinding: 'unbound' as const,
         adoption: 'pending' as 'pending' | 'unknown', consumption: 'unknown' as const } };
     loop.mockResolvedValue(result);
-    const reused = vi.fn();
+    const reused = vi.fn<(text: string) => void>();
     await runCli(['schedule', 'loop', '--config', path], reused);
     expect(reused).toHaveBeenLastCalledWith('Reusing verified i247 scheduler PID 112233; instance boot:42; installation installation; backend i247; no second loop started\n'
       + 'recorded loop acceptance (unbound): A\ndesired revision: B\nadoption: pending; configuration consumption by this process: unknown\n');

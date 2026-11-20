@@ -1,3 +1,4 @@
+import { prettyJson } from '../output/json.js';
 import { resolvePolicies } from '../config/policy-resolve.js';
 import { decisionGuidance, policyGuidance, startupValidation, taskHandoffs, workflowGuidance } from './bootstrap-guidance.js';
 import { startupInputs, startupProject, type StartupInputs } from './bootstrap-project.js';
@@ -26,12 +27,12 @@ type StartupBriefing = ReturnType<typeof startupFields> & {
 export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath?: string, alias?: string, observe = true): string {
   const context = startupInputs(config, roleId, projectId, configPath);
   const { role, selected } = context;
-  const output = JSON.stringify(startupFields(context, observe, alias),
-    (key, value: unknown) => typeof value === 'string' && key !== 'command' ? selected(value) : value, 2);
+  const output = prettyJson(startupFields(context, observe, alias),
+    (key, value: unknown) => typeof value === 'string' && key !== 'command' ? selected(value) : value);
   const guidance = JSON.parse(output) as ReturnType<typeof startupFields>;
 
   // Apply command selectors only to harness guidance, never configured launch payloads.
-  return JSON.stringify({
+  return prettyJson({
     ...guidance,
     profile: { id: role.profile, ...config.profiles[role.profile] },
     executionTopology: {
@@ -39,7 +40,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       actors: config.topology.actors, current: config.topology.actors[roleId],
     },
     launch: launchProfiles(config, roleId),
-  }, null, 2) + '\n';
+  }) + '\n';
 }
 
 function startupFields(context: StartupInputs, observe: boolean, alias?: string) {

@@ -1,6 +1,11 @@
+import { mergeParentCount } from '../model/git-identity.ts';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { managedSection } from '../cli/markdown-structure.ts';
+
+const pushLookupBudgetMs = 10_000;
+const pushLookupMaxCalls = 8;
+const pushLookupCallTimeoutMs = 3_000;
 
 type Execute = (command: string, args: string[], timeoutMs: number) => { status: number | null; stdout: string };
 type Verification = { pr: number; head: string; expectedBase: string; testedMerge: string; mergeCommit: string;
@@ -18,12 +23,12 @@ export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (com
   if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REF_NAME !== 'main') return null;
   try {
     // Bound the whole historical search, not just each individual gh invocation.
-    const deadline = performance.now() + 10000;
+    const deadline = performance.now() + pushLookupBudgetMs;
     let calls = 0;
     const run = (command: string, args: string[]) => {
       const remaining = Math.floor(deadline - performance.now());
-      if (++calls > 8 || remaining <= 0) throw new Error('Main push lookup budget exhausted');
-      const result = execute(command, args, Math.min(3000, remaining));
+      if (++calls > pushLookupMaxCalls || remaining <= 0) throw new Error('Main push lookup budget exhausted');
+      const result = execute(command, args, Math.min(pushLookupCallTimeoutMs, remaining));
       if (result.status !== 0 || performance.now() >= deadline) throw new Error('Main push evidence unavailable');
       return result.stdout.trim();
     };
@@ -72,7 +77,7 @@ function batchPrefix(api: Api, root: string, merge: string, tree: string): boole
     const commit = api(`${root}/commits/${merge}`) as {
       sha: string; commit: { message: string; tree: { sha: string } }; parents: { sha: string }[] };
     if (commit.sha !== merge || !/^i247 merge-result PR #[1-9][0-9]*\n?$/.test(commit.commit.message)
-      || commit.parents.length !== 2) return false;
+      || commit.parents.length !== mergeParentCount) return false;
     if (prefix && commit.commit.tree.sha === tree) return true;
     merge = commit.parents[0].sha;
     prefix = true;

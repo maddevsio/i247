@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
-import { operationalScenario } from '../fixtures/operational-config-fixture.js';
+import { operationalScenario, readOperationalValues } from '../fixtures/operational-config-fixture.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { runCli } from '../../src/cli/cli.js';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
@@ -16,8 +16,8 @@ it('loads missing tracked bindings from the file driver and reports sources with
   expect(loadConfig(s.file).scheduling!.threads.coordinator).toBe('replacement');
   const output: string[] = [];
   await runCli(['config', 'show', '--config', s.file, '--format', 'json'], text => output.push(text));
-  const rows = JSON.parse(output[0]).values;
-  expect(rows.some((row: { key: string }) => row.key === 'supervisor.threadId')).toBe(false);
+  const rows = readOperationalValues(output[0]);
+  expect(rows.some(row => row.key === 'supervisor.threadId')).toBe(false);
   expect(JSON.parse(output[0]) as unknown).toHaveProperty(['legacyOverlay', 'status'], 'migration-required');
-  expect(rows.some((row: { key: string }) => row.key === 'deliveryAuthority.threadId' || row.key === 'tasks.maxActive')).toBe(false);
+  expect(rows.some(row => row.key === 'deliveryAuthority.threadId' || row.key === 'tasks.maxActive')).toBe(false);
 });

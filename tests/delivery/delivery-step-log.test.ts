@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -15,7 +16,7 @@ it('appends one JSON line per step and reads only valid measurements', () => {
     expect(path).toBe(join(temp.path, '.state', 'logs', 'delivery.jsonl'));
     const lines = readFileSync(path, 'utf8').trim().split('\n');
     expect(lines).toHaveLength(2);
-    expect(JSON.parse(lines[0])).toMatchObject({ pr: 17, issue: 17, sha: 'a'.repeat(40), step: 'start', at: expect.any(String) });
+    expect(JSON.parse(lines[0])).toMatchObject({ pr: 17, issue: 17, sha: 'a'.repeat(40), step: 'start', at: asymmetric.any(String) });
     expect(deliverySteps(config)).toHaveLength(2);
 
     writeFileSync(path, [lines[0], '', 'not json', JSON.stringify({ at: 'not-a-time', pr: 1, issue: 1, sha: 'a', step: 'x' }), lines[1], ''].join('\n'));

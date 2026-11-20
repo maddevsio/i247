@@ -1,3 +1,4 @@
+import { fixtureCpus } from './cpu-fixture.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import { sensorAlerts, withSensorAlerts } from '../../src/sensors/sensor-alerts.js';
@@ -16,7 +17,7 @@ it.each(['linux', 'darwin', 'win32'] as const)('preserves zero load on Linux and
   config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 10 }] }) };
   const read = vi.spyOn(os, 'loadavg').mockReturnValue([0, 0, 0]);
   vi.spyOn(os, 'platform').mockReturnValue(platform);
-  vi.spyOn(os, 'cpus').mockReturnValue(Array(8).fill({}));
+  vi.spyOn(os, 'cpus').mockReturnValue(fixtureCpus(8));
   const report = await sense(config, 'example', 'host-load');
   expect(read).toHaveBeenCalledOnce();
   expect(renderSense(report).split('; disk ')[0] + '\n').toBe(`host load ${platform !== 'win32' ? '0.0' : 'unknown'} (5m) / 8 CPU; CPU: unknown\n`);
@@ -47,7 +48,7 @@ it('uses one structured CPU observation for thresholds and both audiences', asyn
   const config = configuration();
   config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'cpuPercent', above: 50 }, { path: 'load5', above: 15 }] }) };
   vi.spyOn(os, 'loadavg').mockReturnValue([99, 10, 99]);
-  vi.spyOn(os, 'cpus').mockReturnValue(Array(4).fill({}));
+  vi.spyOn(os, 'cpus').mockReturnValue(fixtureCpus(4));
   vi.spyOn(os, 'platform').mockReturnValue('darwin');
   const read = vi.spyOn(cpu, 'hostCpu').mockReturnValue({ cpuPercent: 75, cpuIntervalMs: 3000 });
   const report = await sense(config, 'example', 'host-load');

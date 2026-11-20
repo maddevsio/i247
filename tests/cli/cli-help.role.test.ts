@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
@@ -10,6 +11,9 @@ import { loadConfig } from '../../src/config/config-file.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
 
 const file = scopedConfigFile();
+const names = z.array(z.string());
+const roleHelpFixture = z.object({ role: z.string(), includes: names, excludes: names });
+const helpOutput = z.object({ commands: z.array(z.object({ name: z.string() })) });
 
 it.each(['task-assign', 'task-release'] as const)('exposes %s only with transport and matching operation permission regardless of role name', command => {
   const config = loadConfig(file.path);
@@ -32,12 +36,12 @@ it.each(['task-assign', 'task-release'] as const)('exposes %s only with transpor
 });
 
 it.each(['implementer', 'reviewer', 'supervisor', 'coordinator'])('focuses help for the %s fixture and exposes the full catalog on request', async role => {
-  const fixture = JSON.parse(readFileSync(new URL(`../fixtures/role-help/${role}.json`, import.meta.url), 'utf8'));
+  const fixture = roleHelpFixture.parse(JSON.parse(readFileSync(new URL(`../fixtures/role-help/${role}.json`, import.meta.url), 'utf8')));
   const args = ['help', '--config', file.path, '--role', fixture.role];
   const output: string[] = [];
   await runCli(args, text => output.push(text));
   await runCli([...args, '--format', 'json'], text => output.push(text));
-  const names = JSON.parse(output[1]).commands.map((entry: { name: string }) => entry.name);
+  const names = helpOutput.parse(JSON.parse(output[1])).commands.map(entry => entry.name);
   for (const name of fixture.includes) {
     expect(names).toContain(name);
     expect(output[0]).toContain(`i247 ${name} `);

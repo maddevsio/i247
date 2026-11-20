@@ -7,7 +7,9 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 const named = z.object({ id: z.string().min(1), name: z.string().min(1) });
 const field = z.object({ __typename: z.string(), id: z.string().optional(), name: z.string().optional(), options: z.array(named).optional() });
 const issueType = named.extend({ isEnabled: z.boolean() });
-const schema = z.object({ organization: z.object({ issueFields: nativeConnection(field), issueTypes: nativeConnection(issueType) }), rateLimit: nativeCost });
+const organizationCatalog = z.object({ issueFields: nativeConnection(field), issueTypes: nativeConnection(issueType) });
+const schema = z.object({ organization: organizationCatalog, rateLimit: nativeCost });
+const catalogPage = schema.extend({ organization: z.object({}).catchall(z.unknown()) });
 
 export const nativeCatalogSelection = 'organization(login:$owner){issueFields(first:10){nodes{__typename ... on IssueFieldSingleSelect{id name options{id name}}} pageInfo{hasNextPage endCursor}} issueTypes(first:10){nodes{id name isEnabled} pageInfo{hasNextPage endCursor}}}';
 
@@ -17,8 +19,8 @@ export function nativeCatalog(repository: string, observed?: unknown) {
   const result = schema.safeParse(observed ?? githubGraphqlRequest(query, { owner: repository.split('/')[0] }));
   if (!result.success) throw new VerbRefusal('Native issue fields/types unavailable; ask the organization admin');
   const { issueFields, issueTypes } = result.data.organization;
-  const allFields = catalogPages(repository, 'issueFields', '__typename ... on IssueFieldSingleSelect{id name options{id name}}', field, issueFields);
-  const allTypes = catalogPages(repository, 'issueTypes', 'id name isEnabled', issueType, issueTypes);
+  const allFields = catalogPages(repository, 'issueFields', '__typename ... on IssueFieldSingleSelect{id name options{id name}}', organizationCatalog.shape.issueFields, issueFields);
+  const allTypes = catalogPages(repository, 'issueTypes', 'id name isEnabled', organizationCatalog.shape.issueTypes, issueTypes);
   const fields = allFields.filter(item => item.name === 'Priority');
   if (fields.length !== 1 || fields[0].__typename !== 'IssueFieldSingleSelect' || !fields[0].id || !fields[0].options) throw new VerbRefusal('Native single-select Priority field missing or ambiguous; ask the organization admin');
   return { field: { id: fields[0].id, options: fields[0].options }, types: allTypes.filter(type => type.isEnabled) };
@@ -38,12 +40,16 @@ function uniqueNative(items: z.infer<typeof named>[], name: string, kind: string
   return matches[0].id;
 }
 
-function catalogPages<T extends z.ZodType>(repository: string, key: string, selection: string, node: T, initial: z.infer<ReturnType<typeof nativeConnection<T>>>) {
+function catalogPages<T>(repository: string, key: string, selection: string,
+  connection: z.ZodType<{ nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } }>,
+  initial: z.infer<typeof connection>) {
   return githubGraphqlPages(cursor => {
     if (cursor === null) return initial;
     const query = `query($owner:String!,$cursor:String!){organization(login:$owner){${key}(first:10,after:$cursor){nodes{${selection}} pageInfo{hasNextPage endCursor}}} rateLimit{cost remaining resetAt}}`;
-    const result = z.object({ organization: z.object({ [key]: nativeConnection(node) }), rateLimit: nativeCost }).safeParse(githubGraphqlRequest(query, { owner: repository.split('/')[0], cursor }));
+    const response = catalogPage.safeParse(githubGraphqlRequest(query, { owner: repository.split('/')[0], cursor }));
+    if (!response.success) throw new VerbRefusal('Native issue fields/types unavailable; ask the organization admin');
+    const result = connection.safeParse(response.data.organization[key]);
     if (!result.success) throw new VerbRefusal('Native issue fields/types unavailable; ask the organization admin');
-    return result.data.organization[key];
+    return result.data;
   });
 }

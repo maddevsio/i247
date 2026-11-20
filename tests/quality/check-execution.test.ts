@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -10,13 +11,16 @@ vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 
 it('persists before execution and after each exit, marking unexecuted work skipped', () => {
   const result = { ...checkFixture(), stages: [] };
-  const persist = vi.fn((value) => JSON.parse(JSON.stringify(value)));
+  const snapshots: Parameters<typeof executeStages>[0]['stages'][] = [];
+  const persist = vi.fn<Parameters<typeof executeStages>[2]>(value => {
+    snapshots.push(structuredClone(value.stages));
+  });
   let clock = 0;
   const execute = vi.fn().mockReturnValueOnce({ status: 0 }).mockReturnValueOnce({ status: 1, stdout: 'context', stderr: 'precise failure' });
   expect(executeStages(result, ['lint', 'tests', 'build'].map(command), persist, execute, () => clock += 10)).toBe(false);
   expect(execute).toHaveBeenCalledTimes(2);
-  expect(persist.mock.results[0].value.stages[0].status).toBe('unknown');
-  expect(result.stages).toMatchObject([{ status: 'passed', duration_ms: 10 }, { status: 'failed', diagnostic: expect.stringContaining('precise failure') }, { status: 'skipped' }]);
+  expect(snapshots[0][0].status).toBe('unknown');
+  expect(result.stages).toMatchObject([{ status: 'passed', duration_ms: 10 }, { status: 'failed', diagnostic: asymmetric.stringContaining('precise failure') }, { status: 'skipped' }]);
   expect(boundedDiagnostic('x'.repeat(2000))).toHaveLength(1200);
   expect(boundedDiagnostic('\x1b[31m  ')).toBe('Diagnostic unavailable');
   const empty = { ...checkFixture(), stages: [] };

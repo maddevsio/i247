@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
 import { add, edit, queueState, run, runWithTimers, staleCi, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
@@ -34,8 +35,8 @@ it('reports pending publications with exact owner retry JSON and continues', asy
   edit(1, state => { state.requests[0].publication!.status = 'pending'; });
   edit(2, state => { state.requests[1].publication!.status = 'pending'; state.requests[1].tool = 'github.decision'; });
   expect(await run()).toMatchObject({ delivered: 1, entries: [
-    { next: expect.stringContaining('task-update --role implementer --session builder') },
-    { next: expect.stringMatching(/task-decision --role reviewer --session reviewer.*"requestId":"reviewer","action":"retry"/) },
+    { next: asymmetric.stringContaining('task-update --role implementer --session builder') },
+    { next: asymmetric.stringMatching(/task-decision --role reviewer --session reviewer.*"requestId":"reviewer","action":"retry"/) },
     { status: 'delivered' },
   ] });
 });
@@ -102,7 +103,7 @@ it('appends ordered step evidence for a dispatched single delivery', async () =>
 it('records a dropped step without claiming a merge', async () => {
   add(1); queueState.pulls.get(1)!.draft = true;
   await withQueueRoot(async () => {
-    expect(await run()).toMatchObject({ entries: [{ status: 'skipped', next: expect.any(String) }] });
+    expect(await run()).toMatchObject({ entries: [{ status: 'skipped', next: asymmetric.any(String) }] });
     expect(loggedSteps()).toEqual(['start', 'dropped']);
   });
 });
@@ -120,7 +121,7 @@ it('reports an uncertain single observation as dropped without claiming delivery
   add(1);
   vi.mocked(ci.ciSnapshot).mockImplementation(() => { throw new Error('boom'); });
   await withQueueRoot(async () => {
-    expect(await run()).toMatchObject({ delivered: 0, skipped: 1, entries: [{ next: expect.stringContaining('uncertain') }] });
+    expect(await run()).toMatchObject({ delivered: 0, skipped: 1, entries: [{ next: asymmetric.stringContaining('uncertain') }] });
     expect(deliverySteps(queueState.config).map(step => step.step)).toEqual(['start', 'dropped']);
   });
 });

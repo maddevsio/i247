@@ -1,10 +1,10 @@
+import { taskMetadataText as text } from '../model/task-metadata-text.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import * as decisionNotes from '../config/decision-notes.js';
 import { checkpointFactsSchema, progressSchema, triageAction } from '../publication/github-body.js';
 
-export const text = z.string().trim().min(1).max(4096);
 
 export const sha = commitShaSchema;
 
@@ -12,7 +12,9 @@ const base = { projectId: text, issue: githubNumberSchema, expectedVersion: z.in
 
 export const retryInput = z.strictObject({ projectId: text, issue: githubNumberSchema, requestId: text, action: z.literal('retry') });
 
-const scope = z.array(text).min(1).max(30).refine(v => new Set(v).size === v.length, 'Duplicate scope');
+const assignmentScopeLimit = 30;
+const acceptanceEvidenceLimit = 20;
+const scope = z.array(text).min(1).max(assignmentScopeLimit).refine(v => new Set(v).size === v.length, 'Duplicate scope');
 
 export const githubUpdateInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('reconcile') }),
@@ -29,7 +31,7 @@ export const githubUpdateInput = z.discriminatedUnion('action', [retryInput,
 
 export const githubDecisionInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('record'), assignmentId: text, purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), pr: githubNumberSchema,
-    sha, workCycle: z.int().positive(), scope, verdict: z.enum(['passed', 'failed', 'blocked']), evidence: z.array(z.url()).min(1).max(20), reason: decisionNotes.decisionNotesSchema }),
+    sha, workCycle: z.int().positive(), scope, verdict: z.enum(['passed', 'failed', 'blocked']), evidence: z.array(z.url()).min(1).max(acceptanceEvidenceLimit), reason: decisionNotes.decisionNotesSchema }),
   z.strictObject({ ...base, action: z.literal('revoke'), decisionId: text }),
   z.strictObject({ ...base, action: z.literal('link-comment'), decisionId: text, reference: z.url() }),
 ]);

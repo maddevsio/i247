@@ -11,6 +11,6 @@ it('classifies the owning observation area through real state status without cre
     installation: setup.store.read()!.installation.id, expiresAt: 0, subjects: {} }), { mode: 0o600 });
   let output = '';
   await runCli(['state', 'status', '--config', setup.file, '--format', 'json'], text => { output += text; });
-  expect(JSON.parse(output).files).toContainEqual(expect.objectContaining({
-    path: 'thread-observation/latest.json', area: 'thread-observation', kind: 'thread-observation', eligible: true }));
+  expect(JSON.parse(output)).toHaveProperty('files', expect.arrayContaining([expect.objectContaining({
+    path: 'thread-observation/latest.json', area: 'thread-observation', kind: 'thread-observation', eligible: true })]));
 });

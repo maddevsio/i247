@@ -73,7 +73,7 @@ it('bounds one shared built-in process while the inline reader preserves raw sha
     capacity: sensorConfigSchema.parse({}),
     'thread-observation': sensorConfigSchema.parse({}),
   };
-  const input = vi.fn();
+  const input = vi.fn<(payload: string) => void>();
   const child = vi.mocked(execFile).mockImplementationOnce((...args: unknown[]) => {
     expect(args[2]).toMatchObject({ timeout: 75 });
     const reply = args[3] as (error: Error, out: string, diagnostics: string) => void;

@@ -19,7 +19,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); temp.remove(); });
 const record = (run = 17) => recordDisplacedRun(config, candidateSha, run);
 const retry = () => retryDisplacedRuns(config, candidateSha);
-const receipt = () => JSON.parse(fs.readFileSync(join(directory, `${candidateSha}-17.ci-retry`), 'utf8'));
+const receipt = (): unknown => JSON.parse(fs.readFileSync(join(directory, `${candidateSha}-17.ci-retry`), 'utf8'));
 
 it('records before displacement and retries each cancelled run once after runner admission', () => {
   let status = 'queued', conclusion = 'success';
@@ -28,10 +28,10 @@ it('records before displacement and retries each cancelled run once after runner
   fs.writeFileSync(join(directory, 'unrelated'), '');
   fs.writeFileSync(join(directory, `${'f'.repeat(40)}-1.ci-retry`), '');
   expect(receipt()).toEqual({ run: 17, phase: 'displaced' });
-  retry(); expect(receipt().phase).toBe('displaced');
-  status = 'completed'; retry(); expect(receipt().phase).toBe('displaced');
+  retry(); expect(receipt()).toHaveProperty('phase', 'displaced');
+  status = 'completed'; retry(); expect(receipt()).toHaveProperty('phase', 'displaced');
   conclusion = 'cancelled'; retry(); retry();
-  expect(receipt().phase).toBe('retry-uncertain');
+  expect(receipt()).toHaveProperty('phase', 'retry-uncertain');
   expect(vi.mocked(execFileSync).mock.calls.filter(call => String(call[1]![1]).endsWith('/rerun'))).toHaveLength(1);
 });
 
@@ -43,7 +43,7 @@ it('retains an uncertain retry request without sending it twice', () => {
   });
   expect(retry).toThrow('transport uncertain');
   expect(retry).not.toThrow();
-  expect(receipt().phase).toBe('retry-uncertain');
+  expect(receipt()).toHaveProperty('phase', 'retry-uncertain');
 });
 
 it('moves queued-batch retry ownership while preserving an existing uncertain request', () => {
@@ -63,5 +63,5 @@ it.each(['record', 'carry'])('refuses disk failure before losing retry evidence:
   vi.spyOn(fs, 'writeFileSync').mockImplementation(() => { throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); });
   const write = action === 'record' ? () => record(18) : () => carryDisplacedRuns(config, candidateSha, 'e'.repeat(40));
   expect(write).toThrow('disk full');
-  expect(receipt().phase).toBe('displaced');
+  expect(receipt()).toHaveProperty('phase', 'displaced');
 });

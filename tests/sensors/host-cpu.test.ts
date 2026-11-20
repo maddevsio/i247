@@ -1,3 +1,4 @@
+import { readJsonMapping } from '../fixtures/input/json-mapping.js';
 import os from 'node:os';
 import { readFileSync, writeFileSync } from 'node:fs';
 import fs from 'node:fs';
@@ -39,7 +40,7 @@ it.each([
 it.each(['host', 'platform'])('rejects a changed %s identity', field => {
   hostCpu([cpu()]);
   const path = join(directory.path, 'i247', 'host-cpu.json');
-  const previous = JSON.parse(readFileSync(path, 'utf8'));
+  const previous = readJsonMapping(readFileSync(path, 'utf8'));
   previous[field] = 'other';
   writeFileSync(path, JSON.stringify(previous));
   vi.mocked(os.uptime).mockReturnValue(11);

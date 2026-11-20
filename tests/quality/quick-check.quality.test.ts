@@ -20,7 +20,7 @@ const healthDashboardSchema = z.object({
 });
 const cloneConfigurationSchema = z.record(z.string(), z.unknown());
 
-function readReport<T extends z.ZodType>(path: string, schema: T): z.output<T> {
+function readReport<T extends z.ZodType>(path: string, schema: T): z.infer<T> {
   return schema.parse(JSON.parse(readFileSync(path, 'utf8')));
 }
 

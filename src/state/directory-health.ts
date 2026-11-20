@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readFileSync, type Stats } from 'node:fs';
+import { constants, lstatSync, readdirSync, readFileSync, type Stats } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
 import { coreStore } from '../config/state/core-store.js';
@@ -23,7 +23,7 @@ function inspectFile(config: FactoryConfig, path: string, local: string, info: S
   const entry = { path: local, bytes: info.size, kind: metadataName ?? 'unknown', eligible: false, area: area?.name ?? (metadataName ?? 'unknown') };
   if (!info.isFile()) entry.kind = info.isSymbolicLink() ? 'symlink' : 'invalid-type';
   else if (area) Object.assign(entry, inspectAreaFile(config, path, local, info, area, now, withinBudget, violations));
-  if (metadata || area) if (info.mode & 0o077) violations.push(`Owned data is not private: ${local}`);
+  if (metadata || area) if (info.mode & (constants.S_IRWXG | constants.S_IRWXO)) violations.push(`Owned data is not private: ${local}`);
   if (['unknown', 'malformed', 'invalid-type', 'symlink'].includes(entry.kind)) violations.push(`${entry.kind}: ${local}`);
   return entry;
 }
@@ -38,7 +38,7 @@ function inspectDirectory(local: string, info: Stats, areas: OwnedArea[], snapsh
   if (local === 'writer.lock' && !snapshot) { violations.push('Writer active or unknown'); return false; }
   const owned = areas.some(area => local === area.name || local.startsWith(`${area.name}/`) || area.name.startsWith(`${local}/`));
   if (!owned) violations.push(`Unknown directory: ${local}`);
-  else if (info.mode & 0o077) violations.push(`Owned directory is not private: ${local}`);
+  else if (info.mode & (constants.S_IRWXG | constants.S_IRWXO)) violations.push(`Owned directory is not private: ${local}`);
   return true;
 }
 
@@ -66,7 +66,7 @@ export function directoryInventory(config: FactoryConfig, directory: string, are
   };
   const info = lstatSync(directory, { throwIfNoEntry: false });
   if (info?.isDirectory()) {
-    if (info.mode & 0o077) violations.push('Managed directory is not private (0700 required)');
+    if (info.mode & (constants.S_IRWXG | constants.S_IRWXO)) violations.push('Managed directory is not private (0700 required)');
     walk(directory);
   } else if (info) violations.push('Managed path is not a directory');
   const totalBytes = Object.values(bytes).reduce((total, value) => total + value, 0);

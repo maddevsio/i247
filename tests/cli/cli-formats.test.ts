@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { expect, it, vi } from 'vitest';
 import { commandFields } from '../../src/cli/command-schema.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -22,10 +23,10 @@ it('omits the retired report from help and schema and uses the ordinary unknown-
   expect((await run('help')).stdout).not.toContain('owner-report');
   const help = await run('help', '--format', 'json');
   expect(help.exit).toBe(0);
-  expect(JSON.parse(help.stdout).commands).not.toContainEqual(expect.objectContaining({ name: 'owner-report' }));
+  expect(JSON.parse(help.stdout)).toHaveProperty('commands', expect.not.arrayContaining([expect.objectContaining({ name: 'owner-report' })]));
   for (const flags of [[], ['--schema'], ['--help']]) {
     const unknown = await run('unknown-verb', ...flags);
-    expect(unknown).toMatchObject({ exit: 2, stdout: '', stderr: expect.stringContaining('refused: Unknown command') });
+    expect(unknown).toMatchObject({ exit: 2, stdout: '', stderr: asymmetric.stringContaining('refused: Unknown command') });
     expect(await run('owner-report', ...flags)).toEqual(unknown);
   }
 });

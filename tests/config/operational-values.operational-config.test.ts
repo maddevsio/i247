@@ -11,8 +11,11 @@ import * as configFile from '../../src/config/config-file.js';
 import { githubExec } from '../../src/github/github-process.js';
 import * as fs from 'node:fs';
 import * as yaml from 'yaml';
+import { z } from 'zod';
 import * as store from '../../src/config/operational-store.js';
 import { runCli } from '../../src/cli/cli.js';
+
+const trackedDelivery = z.looseObject({ delivery: z.looseObject({}) });
 
 afterEach(() => { vi.restoreAllMocks(); });
 const scenario = operationalFixture.operationalScenario;
@@ -39,7 +42,7 @@ it('sets atomically, survives a fresh load and shows effective values with sourc
   const output: string[] = [];
   const run = (args: string[]) => runCli(['config', '--config', s.file, ...args], text => output.push(text));
   await run(['show', '--format', 'json']);
-  expect(JSON.parse(output.pop()!).values.every((row: { source: string }) => row.source === 'desired-config')).toBe(true);
+  expect(operationalFixture.readOperationalValues(output.pop()!).every(row => row.source === 'desired-config')).toBe(true);
   await run(['set', '--role', 'coordinator', '--session', 'actual', '--key', 'ci.runners', '--value', '3']);
   expect(configFile.loadConfig(s.file).ci.runners).toBe(3);
   expect(fs.readdirSync(s.temp.path).sort()).toEqual(['config.yaml']);
@@ -48,7 +51,7 @@ it('sets atomically, survives a fresh load and shows effective values with sourc
   const request = join(s.temp.path, 'request.json');
   fs.writeFileSync(request, JSON.stringify({ command: 'show' }));
   await runCli(['config', '--config', s.file, '--input', request, '--format', 'json'], text => output.push(text));
-  expect(JSON.parse(output.pop()!).values.find((row: { key: string }) => row.key === 'ci.runners').source).toBe('desired-config');
+  expect(operationalFixture.readOperationalValues(output.pop()!).find(row => row.key === 'ci.runners')?.source).toBe('desired-config');
 });
 
 it('refuses invalid requests without changing the file store', () => {
@@ -117,7 +120,7 @@ it('sets and refuses through the GitHub CLI driver before any mutation, with JSO
     expect(vi.mocked(githubExec).mock.calls.every(call => !call[1].includes('--method'))).toBe(true);
   }
   await run('ci.runners', '7');
-  expect(JSON.parse(output.pop()!).values.find((row: { key: string }) => row.key === 'ci.runners')).toEqual({ key: 'ci.runners', value: 7, source: 'desired-config' });
+  expect(operationalFixture.readOperationalValues(output.pop()!).find(row => row.key === 'ci.runners')).toEqual({ key: 'ci.runners', value: 7, source: 'desired-config' });
   vi.mocked(githubExec).mockReturnValue('{"name":"I247_CI_RUNNERS","value":"7"}');
   expect(configFile.loadConfig(s.file).ci.runners).toBe(7);
   vi.mocked(githubExec).mockImplementation(() => { throw new Error('legacy transport unavailable'); });
@@ -203,11 +206,11 @@ it('updates both operational routing keys and reports tracked and file sources t
   ], text => { output = text; });
   const keys = ['supervisor.threadId', 'deliveryAuthority.threadId'];
   await invoke('show');
-  for (const key of keys) expect(JSON.parse(output).values).toContainEqual(expect.objectContaining({ key, source: 'desired-config' }));
+  for (const key of keys) expect(operationalFixture.readOperationalValues(output)).toContainEqual(expect.objectContaining({ key, source: 'desired-config' }));
   for (const key of keys) {
     await invoke('set', ['--role', 'supervisor', '--session', 'actual', '--key', key, '--value', 'mcp:launch:next-supervisor']);
     await invoke('show');
-    expect(JSON.parse(output).values).toContainEqual({ key, value: 'mcp:launch:next-supervisor', source: 'desired-config' });
+    expect(operationalFixture.readOperationalValues(output)).toContainEqual({ key, value: 'mcp:launch:next-supervisor', source: 'desired-config' });
   }
   expect(fs.readFileSync(s.file, 'utf8')).not.toBe(tracked);
   const effective = configFile.loadConfig(s.file);
@@ -235,7 +238,7 @@ it('persists supervisor policy overrides and refreshes the rendered briefing wit
 
 it('switches delivery strategy and cap through desired configuration without a PR', async () => {
   const s = operationalFixture.desiredScenario();
-  const tracked = yaml.parse(fs.readFileSync(s.file, 'utf8'));
+  const tracked = trackedDelivery.parse(yaml.parse(fs.readFileSync(s.file, 'utf8')));
   tracked.delivery = { ...tracked.delivery, batch: { max: 3 } };
   fs.writeFileSync(s.file, yaml.stringify(tracked));
   s.config.state.directory = join(s.temp.path, 'managed');

@@ -14,7 +14,7 @@ it('renders common and only applicable role rules in JSON and every text format'
   renameRoles(config, { coordinator: 'dispatcher' });
   for (const role of Object.keys(config.roles)) {
     const source = bootstrap.startupContext(config, role, 'example');
-    const status = JSON.parse(source);
+    const status = bootstrap.readStartupBriefing(source);
     const kind = role === 'dispatcher' ? 'coordinator' : role;
     const expected = catalog.filter(rule => rule.appliesTo === 'all' || rule.appliesTo === kind);
     expect(status.communicationRules).toEqual(expected);
@@ -86,7 +86,7 @@ it('installs bounded silent send recovery in every role briefing and format', ()
   const config = configuration();
   for (const role of Object.keys(config.roles)) {
     const source = bootstrap.startupContext(config, role, 'example');
-    const hook = JSON.parse(source).communicationWorkaround;
+    const hook = bootstrap.readStartupBriefing(source).communicationWorkaround;
     for (const phrase of ['stable clientRequestId on every initial t3_thread_send',
       'If the original send had no clientRequestId, never retry it; report delivery unknown',
       'send that had a clientRequestId', 'retry once silently', 'identical arguments and clientRequestId',
@@ -104,7 +104,7 @@ it('derives urgent task message guidance from priority flags for every role and 
     { name: 'expedite', urgentMessages: true, rank: 50 }, { name: 'incident', urgentMessages: true, rank: 100 }];
   for (const role of Object.keys(config.roles)) {
     const source = bootstrap.startupContext(validatedConfig(config), role, 'example');
-    const queue = JSON.parse(source).policies.find((line: string) => line.startsWith('steer-only-urgent:'));
+    const queue = bootstrap.readStartupBriefing(source).policies.find(line => line.startsWith('steer-only-urgent:'))!;
     expect(queue).toContain('steer only for act on urgent tasks (incident, expedite)');
     expect(rendered(source).split(queue)).toHaveLength(2);
   }

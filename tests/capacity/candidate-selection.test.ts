@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { selectCandidate } from '../../src/capacity/candidate-selection.js';
 import * as runtime from '../../src/throttle/throttle-runtime.js';
@@ -46,7 +47,7 @@ it('reports exhausted and unknown candidates without treating reset or missing p
   expect(select()?.candidate).toEqual(first);
   snapshot.products[0].quota.pools[0].windows[0].remaining_percent = 9;
   snapshot.products[1].quota.pools[0].windows[0].remaining_percent = 0;
-  expect(select()).toMatchObject({ candidate: null, notice: expect.stringContaining('assignment proceeds') });
+  expect(select()).toMatchObject({ candidate: null, notice: asymmetric.stringContaining('assignment proceeds') });
   snapshot.products[0].quota.pools[0].windows[0].resets_at = null;
   expect(select()?.reasons[0]).toContain('unknown reset');
   snapshot.products[0].quota.freshness = 'last_known';
@@ -113,7 +114,7 @@ it('checks OpenCode monthly quota, unknown windows and reset recovery across ano
   const quota = snapshot.products[1].quota;
   const monthly: typeof quota.pools[number]['windows'][number] = { ...quota.pools[0].windows[0], window_minutes: null, remaining_percent: 0 };
   quota.pools.push({ windows: [monthly] });
-  expect(select()).toMatchObject({ candidate: null, reasons: expect.arrayContaining([`opencode/monthly below 20% until ${throttleReset}`]) });
+  expect(select()).toMatchObject({ candidate: null, reasons: asymmetric.arrayContaining([`opencode/monthly below 20% until ${throttleReset}`]) });
   monthly.remaining_percent = null;
   expect(select()?.reasons[1]).toBe('opencode quota unknown; not selected');
   monthly.remaining_percent = 0;

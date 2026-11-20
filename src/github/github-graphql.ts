@@ -1,3 +1,4 @@
+import { githubReadTimeoutMs, githubRichResponseByteLimit } from './transport-limits.js';
 import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { graphqlBudget, prepareGraphqlQuery } from './github-query-budget.js';
@@ -24,7 +25,7 @@ export function githubGraphqlRequest(query: string, variables: Record<string, st
 function executeGraphql(query: string, variables: Record<string, string>) {
   try {
     return githubExec('gh', ['api', 'graphql', '--include', '--method', 'POST', '--input', '-'], {
-      encoding: 'utf8', input: JSON.stringify({ query, variables }), timeout: 30000, maxBuffer: 16 * 1024 * 1024,
+      encoding: 'utf8', input: JSON.stringify({ query, variables }), timeout: githubReadTimeoutMs, maxBuffer: githubRichResponseByteLimit,
     });
   } catch (error) {
     recordGraphqlCost(undefined);

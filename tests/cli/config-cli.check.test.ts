@@ -34,11 +34,13 @@ it.each([
     fs.writeFileSync(file, yaml.stringify(config));
     const output: string[] = [];
     await cli.runCli(['config', 'check', '--config', file, '--format', 'json'], text => output.push(text));
-    const result = JSON.parse(output.join(''));
+    const result: unknown = JSON.parse(output.join(''));
     expect(process.exitCode).toBe(2);
-    expect(result.valid).toBe(false);
-    expect(result.problems[0]).toMatchObject({ path, problem: expect.any(String), expected: expect.any(String), example: expect.anything() });
-    expect(result.problems[0].expected.length).toBeGreaterThan(0);
+    expect(result).toHaveProperty('valid', false);
+    expect(result).toHaveProperty('problems.0.path', path);
+    expect(result).toHaveProperty('problems.0.problem', expect.any(String));
+    expect(result).toHaveProperty('problems.0.expected', expect.stringMatching(/./s));
+    expect(result).toHaveProperty('problems.0.example', expect.anything());
     output.length = 0;
     await cli.runCli(['config', 'check', '--config', file], text => output.push(text));
     expect(output.join('')).toContain(`${path}:`);

@@ -2,18 +2,22 @@ import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 import { configProblem } from './config-diagnostics.js';
 
+const observationTimeoutLimitMs = 1_200_000;
+const routingLimit = 128;
+const defaultWaitingMinutes = 20;
+
 const role = z.string().regex(/^[a-z][a-z0-9_-]*$/);
-const observationTimeout = z.int().positive().max(1200000);
-const route = { enabled: z.boolean().default(true), recipients: z.array(role).min(1).max(128) };
+const observationTimeout = z.int().positive().max(observationTimeoutLimitMs);
+const route = { enabled: z.boolean().default(true), recipients: z.array(role).min(1).max(routingLimit) };
 const teamAdvice = z.strictObject({
   desiredProductive: z.int().nonnegative().meta({ operational: true }),
-  workerRoles: z.array(role).min(1).max(128),
+  workerRoles: z.array(role).min(1).max(routingLimit),
   routes: z.array(z.discriminatedUnion('condition', [
     z.strictObject({ ...route, condition: z.literal('confirmed-opportunity'), advice: z.literal('action-or-reason') }),
     z.strictObject({ ...route, condition: z.literal('uncertain-opportunity'), advice: z.literal('check-applicability') }),
     z.strictObject({ ...route, condition: z.literal('planning-need'), advice: z.literal('plan-independent-work') }),
     z.strictObject({ ...route, condition: z.literal('persistent-unhandled-opportunity'), advice: z.literal('escalate-unhandled') }),
-  ])).max(128).meta({ operational: true }),
+  ])).max(routingLimit).meta({ operational: true }),
 });
 
 export const sensorConfigSchema = z.strictObject({
@@ -24,7 +28,7 @@ export const sensorConfigSchema = z.strictObject({
   briefing: z.strictObject({
     timeoutMs: observationTimeout.meta({ operational: true }).describe('Independent observation deadline for briefing.'),
   }).optional().describe('Select this sensor explicitly for briefing.'),
-  waitingMinutes: z.number().nonnegative().default(20).meta({ operational: true }).describe('Flow waiting age in minutes; missing timestamps remain unknown.'),
+  waitingMinutes: z.number().nonnegative().default(defaultWaitingMinutes).meta({ operational: true }).describe('Flow waiting age in minutes; missing timestamps remain unknown.'),
   windowDays: z.number().positive().optional().meta({ operational: true }).describe('Delivery-waste observation window in days (default 1).'),
   topN: z.int().positive().optional().meta({ operational: true }).describe('Maximum ranked files from the conflicts sensor. If omitted, all ranked files are shown.'),
   historyDays: z.int().positive().optional().meta({ operational: true }).describe('Conflicts sensor history window in whole days (default 1).'),

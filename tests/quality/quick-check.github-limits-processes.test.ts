@@ -1,9 +1,12 @@
+import { z } from 'zod';
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+
+const publicationEvent = z.object({ event: z.enum(['start', 'end']), pid: z.int(), at: z.number() });
 
 it('serializes concurrent independent publishers and spaces starts after process exit', async () => {
   const directory = temporaryDirectory('github-publishers-');
@@ -26,7 +29,7 @@ withGithubRequest({transport:'GraphQL', mutation:true, opaque:false, quotaFree:f
       child.on('close', code => code === 0 ? done() : fail(new Error(stderr)));
     });
     await Promise.all([publish(), publish()]);
-    const rows = readFileSync(events, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+    const rows = readFileSync(events, 'utf8').trim().split('\n').map(line => publicationEvent.parse(JSON.parse(line)));
     expect(rows.map(row => row.event)).toEqual(['start', 'end', 'start', 'end']);
     expect(rows[2].pid).not.toBe(rows[0].pid);
     expect(rows[2].at - rows[1].at).toBeGreaterThanOrEqual(1000);

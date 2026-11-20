@@ -1,13 +1,18 @@
+import { percentScale } from '../model/percent.js';
+import { millisecondsPerSecond } from '../model/time-units.js';
 import os from 'node:os';
 import fs from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { storagePath } from '../platform/storage-path.js';
 
+const idleCounterIndex = 3;
+const ownerReadWrite = 0o600;
+
 const counter = z.number().nonnegative();
 const sampleSchema = z.object({
   host: z.string(), platform: z.string(), uptimeMs: counter,
-  counters: z.array(z.object({ model: z.string(), times: z.array(counter).length(5) })).min(1),
+  counters: z.array(z.object({ model: z.string(), times: z.tuple([counter, counter, counter, counter, counter]) })).min(1),
 });
 type Sample = z.infer<typeof sampleSchema>;
 
@@ -27,16 +32,16 @@ function utilization(previous: Sample, current: Sample) {
       const delta = value - before.times[field];
       if (delta < 0) return null;
       total += delta;
-      if (field === 3) idle += delta;
+      if (field === idleCounterIndex) idle += delta;
     }
   }
-  return total > 0 ? 100 * (total - idle) / total : null;
+  return total > 0 ? percentScale * (total - idle) / total : null;
 }
 
 /** Exclusive creation establishes ownership before cleanup of this one write artifact. */
 function publishSample(path: string, current: Sample) {
   const temporary = `${path}.${process.pid}.tmp`;
-  const descriptor = fs.openSync(temporary, 'wx', 0o600);
+  const descriptor = fs.openSync(temporary, 'wx', ownerReadWrite);
   try {
     try { fs.writeFileSync(descriptor, JSON.stringify(current)); }
     finally { fs.closeSync(descriptor); }
@@ -49,7 +54,7 @@ function publishSample(path: string, current: Sample) {
 /** One previous OS counter snapshot survives the existing short-lived sensor processes. */
 export function hostCpu(cpus: os.CpuInfo[]) {
   const unknown = { cpuPercent: null, cpuIntervalMs: null };
-  const parsed = sampleSchema.safeParse({ host: os.hostname(), platform: os.platform(), uptimeMs: os.uptime() * 1000,
+  const parsed = sampleSchema.safeParse({ host: os.hostname(), platform: os.platform(), uptimeMs: os.uptime() * millisecondsPerSecond,
     counters: cpus.map(cpu => ({ model: cpu.model, times: cpu.times && [cpu.times.user, cpu.times.nice, cpu.times.sys, cpu.times.idle, cpu.times.irq] })) });
   if (!parsed.success) return unknown;
   const current = parsed.data;

@@ -29,7 +29,8 @@ export type Policy = z.infer<typeof policySchema>;
 
 export function validatePolicy(policy: Policy, path = 'policy'): Policy {
   if (policy.ciWaitInitialMs > policy.ciWaitMaxMs) configProblem(`${path}.ciWaitInitialMs`, 'CI initial interval must not exceed maximum', `An interval at most ${policy.ciWaitMaxMs} ms`, policy.ciWaitMaxMs);
-  if (new Set([policy.taskReadyLabel, policy.taskWaitingLabel, policy.taskBacklogLabel].map(name => name.toLowerCase())).size !== 3) configProblem(path, 'Task labels must differ', 'Distinct task labels (case-insensitive)', { taskReadyLabel: 'ready', taskWaitingLabel: 'waiting', taskBacklogLabel: 'backlog' });
+  const stateLabels = [policy.taskReadyLabel, policy.taskWaitingLabel, policy.taskBacklogLabel];
+  if (new Set(stateLabels.map(name => name.toLowerCase())).size !== stateLabels.length) configProblem(path, 'Task labels must differ', 'Distinct task labels (case-insensitive)', { taskReadyLabel: 'ready', taskWaitingLabel: 'waiting', taskBacklogLabel: 'backlog' });
   return policy;
 }
 

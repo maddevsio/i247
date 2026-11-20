@@ -1,3 +1,4 @@
+import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { expect, it, vi } from 'vitest';
 import { removeCoreBeforeAdmission, stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { acceptConfiguration, adoptionReport } from '../../../src/config/state/config-adoption.js';
@@ -18,7 +19,7 @@ it('reports missing consumer facts honestly when a core disappears at the accept
   s.store.initialize();
   await removeCoreBeforeAdmission(s.store.directory);
   acceptConfiguration(s.config, 'cli');
-  expect(adoptionReport(s.config)).toMatchObject({ stateStatus: 'missing', consumers: expect.arrayContaining([expect.objectContaining({ consumer: 'cli', accepted: null, status: 'unknown' })]) });
+  expect(adoptionReport(s.config)).toMatchObject({ stateStatus: 'missing', consumers: asymmetric.arrayContaining([asymmetric.objectContaining({ consumer: 'cli', accepted: null, status: 'unknown' })]) });
 });
 
 it('adopts removal of the old sensor and its overlay without changing retained settings or installation state', () => {
@@ -102,7 +103,7 @@ it('reports each affected task instance using current placement while keeping re
   expect(report.consumers.slice(0, 2).every(row => row.status === 'pending')).toBe(true);
   expect(report.sessionTransitions.filter(row => row.action === 'reconcile-placement').map(row => row.threadId)).toEqual(['worker-a', 'worker-b']);
   expect(report.sessionTransitions.find(row => row.threadId === 'worker-a')).toMatchObject({ role: 'implementer',
-    observedPlacement: { parentRole: 'coordinator', task: '749' }, desiredPlacement: { parent: 'supervisor' }, reason: expect.stringContaining('Parent for implementer must be supervisor') });
+    observedPlacement: { parentRole: 'coordinator', task: '749' }, desiredPlacement: { parent: 'supervisor' }, reason: asymmetric.stringContaining('Parent for implementer must be supervisor') });
   expect(s.store.read()).toEqual(before);
 });
 
@@ -124,11 +125,11 @@ it('keeps stale, unclassified and maintenance observations unknown and preserves
   s.store.update((state, save) => { state!.bindings.supervisor = { threadId: 'observed-without-placement', source: 'Host observation', observedAt: new Date().toISOString(), status: 'registered' }; save(state!); });
   expect(adoptionReport(s.config).sessionTransitions.find(row => row.role === null)).toMatchObject({ action: 'observe-session', desiredPlacement: null });
   expect(adoptionReport(s.config).sessionTransitions.find(row => row.key === 'coordinator')?.action).toBe('observe-session');
-  expect(adoptionReport(s.config).sessionTransitions.find(row => row.threadId === 'worker-a')).toMatchObject({ action: 'observe-session', reason: expect.stringContaining('unobserved') });
+  expect(adoptionReport(s.config).sessionTransitions.find(row => row.threadId === 'worker-a')).toMatchObject({ action: 'observe-session', reason: asymmetric.stringContaining('unobserved') });
   s.store.update((state, save) => { state!.maintenance = { selection: 'bindings', snapshot: 'observed-snapshot', phase: 'snapshot', files: [] }; save(state!); });
   expect(adoptionReport(s.config)).toMatchObject({ stateStatus: 'maintenance-pending' });
   expect(adoptionReport(s.config).sessionTransitions.every(row => row.action === 'observe-session')).toBe(true);
   const path = join(s.store.directory, 'state.json'); writeFileSync(path, '{corrupt');
-  expect(adoptionReport(s.config)).toMatchObject({ stateStatus: expect.stringContaining('unavailable'), sessionTransitions: [] });
+  expect(adoptionReport(s.config)).toMatchObject({ stateStatus: asymmetric.stringContaining('unavailable'), sessionTransitions: [] });
   expect(readFileSync(path, 'utf8')).toBe('{corrupt');
 });

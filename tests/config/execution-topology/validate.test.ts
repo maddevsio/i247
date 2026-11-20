@@ -1,3 +1,4 @@
+import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { expect, it } from 'vitest';
 import { validateExecutionTopology, type ExecutionRole, type ExecutionTopologyInput } from '../../../src/config/execution-topology/validate.js';
 
@@ -63,7 +64,7 @@ it.each([
   const result = validateExecutionTopology({ ...input, actors: { ...input.actors, [id]: actor } });
   expect(result.valid).toBe(false);
   if (result.valid) throw new Error('Expected invalid graph');
-  expect(result.diagnostics).toContainEqual({ path, problem, correction: expect.any(String) });
+  expect(result.diagnostics).toContainEqual({ path, problem, correction: asymmetric.any(String) });
   expect(result.diagnostics.every(row => row.correction.length > 0)).toBe(true);
 });
 
@@ -71,8 +72,8 @@ it.each([
   ['entrypoint', undefined, 'Missing entrypoint actor selector'],
   ['entrypoint', 'outsider', 'Unknown entrypoint actor outsider'],
 ] as const)('rejects %s selector %s', (field, selected, problem) => {
-  expect(validateExecutionTopology({ ...topology(), [field]: selected })).toMatchObject({ valid: false, diagnostics: expect.arrayContaining([
-    { path: field, problem, correction: expect.any(String) },
+  expect(validateExecutionTopology({ ...topology(), [field]: selected })).toMatchObject({ valid: false, diagnostics: asymmetric.arrayContaining([
+    { path: field, problem, correction: asymmetric.any(String) },
   ]) });
 });
 
@@ -80,9 +81,9 @@ it('rejects a configured role without placement and a parent without placement',
   const input = topology();
   const { planner: omitted, ...actors } = input.actors;
   expect(omitted.placement).toBe('standalone');
-  expect(validateExecutionTopology({ ...input, actors })).toMatchObject({ valid: false, diagnostics: expect.arrayContaining([
-    expect.objectContaining({ path: 'actors.planner', problem: 'Missing placement for configured role planner' }),
-    expect.objectContaining({ path: 'actors.builder.parent', problem: 'Unknown parent role planner' }),
+  expect(validateExecutionTopology({ ...input, actors })).toMatchObject({ valid: false, diagnostics: asymmetric.arrayContaining([
+    asymmetric.objectContaining({ path: 'actors.planner', problem: 'Missing placement for configured role planner' }),
+    asymmetric.objectContaining({ path: 'actors.builder.parent', problem: 'Unknown parent role planner' }),
   ]) });
 });
 
@@ -99,8 +100,8 @@ it('reports a self cycle and a multi-actor cycle once each, including a chain en
   expect(result.valid).toBe(false);
   if (result.valid) throw new Error('Expected invalid graph');
   expect(result.diagnostics.filter(row => row.problem.startsWith('Parent cycle:'))).toEqual([
-    { path: 'actors.reviewer.parent', problem: 'Parent cycle: reviewer -> planner -> reviewer', correction: expect.any(String) },
-    { path: 'actors.auditor.parent', problem: 'Parent cycle: auditor -> auditor', correction: expect.any(String) },
+    { path: 'actors.reviewer.parent', problem: 'Parent cycle: reviewer -> planner -> reviewer', correction: asymmetric.any(String) },
+    { path: 'actors.auditor.parent', problem: 'Parent cycle: auditor -> auditor', correction: asymmetric.any(String) },
   ]);
 });
 

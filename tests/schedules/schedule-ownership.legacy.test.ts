@@ -1,3 +1,4 @@
+import { readJsonMapping } from '../fixtures/input/json-mapping.js';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { schedulerOwnership } from '../../src/schedules/schedule-ownership.js';
@@ -38,7 +39,7 @@ it('retains unmanaged scheduler exclusion without inventing initialized installa
   try {
     schedulerOwnership(s.config);
     const path = s.config.root + '/.state/schedule.lock/owner.json';
-    const previous = JSON.parse(readFileSync(path, 'utf8'));
+    const previous = readJsonMapping(readFileSync(path, 'utf8'));
     previous.pid = 112233; writeFileSync(path, JSON.stringify(previous));
     const actual = processes.processInstance;
     vi.spyOn(processes, 'processInstance').mockImplementation(pid => pid === 112233 ? { state: 'dead' } : actual(pid));

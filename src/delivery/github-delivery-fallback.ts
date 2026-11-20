@@ -1,3 +1,5 @@
+import { deliveryHeadResponse } from './delivery-pull-schema.js';
+import { requireGithubIdentity } from '../github/response-identity.js';
 import { boardCi, BoardCiObservationError } from '../board/board-ci.js';
 import { CiApiError } from '../ci/ci-api.js';
 import { z } from 'zod';
@@ -9,8 +11,8 @@ import type { PublicationObservations } from '../pr/pr-publication-types.js';
 export function legacyDeliverySnapshot(settings: observation.ReadinessConfig, pr: number, knownCi?: PublicationObservations['ci']) {
   observation.verifyBodyWriter(settings);
   const facts = observation.observePr(settings, pr);
-  const head = z.object({ head: z.object({ sha: z.literal(facts.pull.head.sha), ref: z.string(), repo: z.object({ full_name: z.string() }) }) })
-    .parse(observation.github(`repos/${settings.repository}/pulls/${pr}`)).head;
+  const { head } = deliveryHeadResponse.parse(observation.github(`repos/${settings.repository}/pulls/${pr}`));
+  requireGithubIdentity('candidate head SHA', head.sha, facts.pull.head.sha);
   const ci = settings.outcomes.some(row => row.source === 'ci') && !(facts.pull.merged && settings.delivery.freshness === 'merge-result') ? knownCi?.get(head.sha) ?? ciSnapshot(settings, { sha: head.sha, ...(settings.delivery.freshness !== 'head-contains-base' ? { pr: String(pr) } : {}) }) : null;
   return { facts, head, ci, issueBody: undefined, workflowSafe: false };
 }

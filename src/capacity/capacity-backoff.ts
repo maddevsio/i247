@@ -1,3 +1,4 @@
+import { millisecondsPerSecond } from '../model/time-units.js';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -30,12 +31,14 @@ export function providerBackoff(provider: string, identity: string, delay?: numb
 }
 
 /** Use all valid signals conservatively; a missing signal means a one-minute cooldown. */
+const fallbackProviderDelayMs = 60_000;
+
 export function providerDelay(headers: Record<string, string | string[] | undefined>, now = Date.now()): number {
   const retry = String(headers['retry-after'] ?? '');
   let seconds = NaN;
-  if (/^\d+(?:\.\d+)?$/.test(retry)) seconds = Number(retry) * 1000;
+  if (/^\d+(?:\.\d+)?$/.test(retry)) seconds = Number(retry) * millisecondsPerSecond;
   else if (retry.includes(':')) seconds = Date.parse(retry) - now;
-  const reset = Number(headers['x-ratelimit-reset']) * 1000 - now;
+  const reset = Number(headers['x-ratelimit-reset']) * millisecondsPerSecond - now;
   const valid = [seconds, reset].filter(value => Number.isFinite(value) && value > 0);
-  return valid.length ? Math.max(...valid) : 60000;
+  return valid.length ? Math.max(...valid) : fallbackProviderDelayMs;
 }

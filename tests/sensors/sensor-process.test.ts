@@ -9,7 +9,7 @@ import { configuration } from '../fixtures/config-fixture.js';
 vi.mock('node:child_process', () => ({ execFile: vi.fn(), spawn: vi.fn() }));
 
 it('bounds the real process boundary, supplies config over stdin and parses observations', async () => {
-  const end = vi.fn();
+  const end = vi.fn<(payload: string) => void>();
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
     expect(args[2]).toMatchObject({ timeout: 10000, maxBuffer: 1048576 });

@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,10 +30,10 @@ console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:12,createdAt
     expect(report.sensors[0].data).toMatchObject({ turnsPerHour: 6, source: 'coordinator', window: 'lifetime', runCount: 12 });
     expect(renderSense(report)).toBe('coordinator-turn-rate: 6 turns/h (lifetime) · act-now=no\n');
     delete config.scheduling.threads.coordinator;
-    expect((await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data).toMatchObject({ turnsPerHour: null, source: null, reason: expect.stringContaining('scheduling.command') });
+    expect((await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data).toMatchObject({ turnsPerHour: null, source: null, reason: asymmetric.stringContaining('scheduling.command') });
     config.scheduling.threads.coordinator = 'coordinator';
     config.scheduling.command = [join(directory, 'missing-t3')];
-    expect((await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data).toMatchObject({ turnsPerHour: null, source: 'coordinator', reason: expect.stringContaining('unavailable') });
+    expect((await sense(config, 'example', 'coordinator-turn-rate')).sensors[0].data).toMatchObject({ turnsPerHour: null, source: 'coordinator', reason: asymmetric.stringContaining('unavailable') });
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
@@ -59,6 +60,6 @@ console.log(JSON.stringify({thread:{threadId:'coordinator',runCount:${runCount},
     expect(await read()).toMatchObject({ turnsPerHour: 6, window: 'lifetime' });
     vi.stubEnv('PATH', directory);
     rmSync(join(bin, 't3'));
-    expect(await read()).toMatchObject({ turnsPerHour: null, reason: expect.stringContaining('unavailable') });
+    expect(await read()).toMatchObject({ turnsPerHour: null, reason: asymmetric.stringContaining('unavailable') });
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

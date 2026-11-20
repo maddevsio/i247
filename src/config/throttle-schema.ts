@@ -1,6 +1,7 @@
+import { percentScale } from '../model/percent.js';
 import { z } from 'zod';
 
-const percentage = z.number().min(0).max(100);
+const percentage = z.number().min(0).max(percentScale);
 const level = z.strictObject({
   id: z.string().regex(/^[a-z][a-z0-9_-]*$/).describe("Stable identifier."),
   belowPercent: percentage.describe("Remaining quota percentage that enters this level."),
@@ -29,7 +30,7 @@ export const throttleSchema = z.strictObject({
 export type ThrottleConfig = z.infer<typeof throttleSchema>;
 export type ThrottleLevel = z.infer<typeof level>;
 
-export const throttleReasonSchema = z.object({
+const throttleReasonSchema = z.object({
   key: z.string(), bucket: z.string(), rule: z.string(), strategy: z.enum(['notify', 'narrow', 'stop', 'reset']),
   selectedRemedy: z.string().optional(), skippedRemedies: z.array(z.string()).optional(),
   bankedResets: z.int().nonnegative().nullable().optional(),
@@ -39,6 +40,7 @@ export const throttleReasonSchema = z.object({
   binding: z.string().nullable(),
   affectedRoles: z.array(z.string()).optional(),
 });
+export const throttleReasonsSchema = z.array(throttleReasonSchema);
 export type ThrottleReason = z.infer<typeof throttleReasonSchema>;
 export type ThrottleStatus = {
   mode: 'normal' | 'narrow' | 'stop'; maxImplementers: number | null;

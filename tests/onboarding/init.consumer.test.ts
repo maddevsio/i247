@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { expect, it, vi } from 'vitest';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -49,7 +50,7 @@ function checkBootstrap(config: ReturnType<typeof readTrackedConfig>) {
   expect(Object.keys(config.topology.actors)).toEqual(Object.keys(config.roles));
   expect(Object.keys(config.profiles)).toEqual(['supervisor', 'coordinator', 'default', 'decision', 'gpt-6-1-sol-high']);
   expect(config.roles.implementer).toMatchObject({ profile: 'default', candidates: ['gpt-6-1-sol-high'] });
-  expect(config.githubReadiness?.decisions).toEqual({ review: expect.objectContaining({ carryOverOnBaseMerge: false }) });
+  expect(config.githubReadiness?.decisions).toEqual({ review: asymmetric.objectContaining({ carryOverOnBaseMerge: false }) });
   expect(config.delivery.freshness).toBe('merge-result');
   expect(model?.stages.delivery.requires.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW']);
   expect(model?.stages).not.toHaveProperty('acceptance');

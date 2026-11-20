@@ -1,3 +1,6 @@
+const escapedCharacterLength = 2;
+const commentEnd = '-->';
+
 /** Mask comments without changing offsets or interpreting comment markers in fenced code. */
 export function maskComments(body: string): string {
   let comment = false;
@@ -21,15 +24,15 @@ export function maskComments(body: string): string {
 function maskCommentLine(line: string, comment: boolean) {
   let masked = '';
   for (let i = 0; i < line.length;) {
-    if (!comment && line[i] === '\\' && i + 1 < line.length) { masked += line.slice(i, i + 2); i += 2; continue; }
+    if (!comment && line[i] === '\\' && i + 1 < line.length) { masked += line.slice(i, i + escapedCharacterLength); i += escapedCharacterLength; continue; }
     if (!comment && line[i] === '`') {
       const closing = inlineCodeEnd(line, i);
       if (closing !== null) { masked += line.slice(i, closing); i = closing; continue; }
     }
     if (!comment && line.startsWith('<!--', i)) comment = true;
     if (comment) {
-      const end = line.indexOf('-->', i);
-      const length = end < 0 ? line.length - i : end + 3 - i;
+      const end = line.indexOf(commentEnd, i);
+      const length = end < 0 ? line.length - i : end + commentEnd.length - i;
       masked += ' '.repeat(length); i += length;
       if (end >= 0) comment = false;
     } else masked += line[i++];

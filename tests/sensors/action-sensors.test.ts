@@ -1,3 +1,4 @@
+import { fixtureCpus } from './cpu-fixture.js';
 import fs from 'node:fs';
 import { afterEach, assert, expect, it, vi } from 'vitest';
 import { runContext } from '../../src/cli/cli-dispatch.js';
@@ -30,7 +31,7 @@ it('keeps detailed opted-in task-assign facts and scheduled host threshold obser
   vi.spyOn(admission, 'admitCliWriter').mockImplementation(() => {});
   const action = vi.spyOn(verbs, 'runVerbCommand').mockImplementation(() => {});
   const load = vi.spyOn(os, 'loadavg').mockReturnValue([20, 15.1, 12]);
-  vi.spyOn(os, 'cpus').mockReturnValue(Array(8).fill({}));
+  vi.spyOn(os, 'cpus').mockReturnValue(fixtureCpus(8));
   vi.spyOn(os, 'platform').mockReturnValue('linux');
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const context = cliInput(['task-assign', '--config', 'fixture'], vi.fn());

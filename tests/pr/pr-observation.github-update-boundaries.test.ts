@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { expect, it } from 'vitest';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
@@ -32,7 +33,7 @@ for (const failure of failures) {
   if (failure === 'no-binding') entries.splice(1, 1);
   for (const entry of entries) {
     const json = /```json\n([\s\S]*?)\n```/.exec(entry.body)!;
-    const value = JSON.parse(json[1]);
+    const value = priorPublication.parse(JSON.parse(json[1]));
     if (value.kind === 'binding-receipt' && failure === 'wrong-session') value.threadId = 'foreign';
     if (value.kind === 'binding-receipt' && failure === 'wrong-cycle') value.workCycle = 2;
     if (value.kind === 'assignment' && failure === 'wrong-role') value.role = 'reviewer';
@@ -109,7 +110,8 @@ for (const verdict of ['failed', 'blocked']) {
   const screen = projectTaskStatus(ownerGithubUpdateFixture.settings(), 8);
   const state = ownerGithubUpdateFixture.updateState.f.state(); state.progress = { sha: ownerGithubUpdateFixture.candidateSha, at: ownerGithubUpdateFixture.bodyTime, reason: 'Handoff', next: 'Observe', trigger: 'Event', evidence: [], slices: [] }; ownerGithubUpdateFixture.updateState.f.setState(state);
   expect(screen.requirementsCurrent).toBe(true);
-  expect(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8).decisions).toEqual(expect.arrayContaining([expect.objectContaining({ decision: expect.objectContaining({ verdict: verdict }) })]));
+  const verdicts = projectTaskStatus(ownerGithubUpdateFixture.settings(), 8).decisions.map(({ decision }) => decision?.verdict);
+  expect(verdicts).toContain(verdict);
 }
 const mutators = [
   (s: ReturnType<typeof ownerGithubUpdateFixture.canonicalState>) => { s.decisionAssignments[0].active = false; },
@@ -189,3 +191,5 @@ expect(() => ownerGithubUpdateFixture.decide(ownerGithubUpdateFixture.decision('
 expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.endpoint.endsWith('/pulls/17'))).toBe(true);
 expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.patch)).toBe(false);
 });
+
+const priorPublication = z.record(z.string(), z.unknown());

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { expect, it, vi } from 'vitest';
 import * as briefingCli from '../../src/cli/cli.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -7,6 +8,7 @@ import * as adr from '../../src/adr/adr-project.js';
 import { join } from 'node:path';
 import { scopedConfigFile } from '../fixtures/scoped-config.js';
 
+const promptSchema = z.object({ briefing: z.unknown(), task: z.unknown(), instruction: z.string() });
 const fixture = scopedConfigFile();
 const args = ['briefing', '--config', fixture.path, '--role', 'implementer'];
 
@@ -15,7 +17,7 @@ it('preserves the exact full briefing in the dry-run prompt and adds the fixed i
   let promptJson = '';
   await briefingCli.runCli([...args, '--format', 'json'], text => { briefingJson = text; });
   await briefingCli.runCli([...args, '--dry-run', '--format', 'json'], text => { promptJson = text; });
-  const prompt = JSON.parse(promptJson);
+  const prompt = promptSchema.parse(JSON.parse(promptJson));
   expect(prompt.briefing).toEqual(JSON.parse(briefingJson));
   expect(prompt.task).toBeNull();
   expect(prompt.instruction).toContain('Do not act. Reply only with a checklist:');
@@ -34,7 +36,7 @@ it('includes live task stage and prerequisites using the existing briefing obser
   try {
     let result = '';
     await briefingCli.runCli([...args, '--dry-run', '--issue', '8', '--format', 'json'], text => { result = text; });
-    expect(JSON.parse(result).task).toMatchObject({ stage: 'build', next: 'assigned owner' });
+    expect(JSON.parse(result)).toMatchObject({ task: { stage: 'build', next: 'assigned owner' } });
     expect(status).toHaveBeenCalledOnce();
   } finally { status.mockRestore(); matched.mockRestore(); }
 });

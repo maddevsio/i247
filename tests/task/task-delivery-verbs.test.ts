@@ -106,7 +106,7 @@ it('records delivery before deferring a pending dependent and recovers on explic
 
 it('recovers missing delivery records after merge and uncertain record writes', () => {
   deliveryCandidate(); verbState.f.pull.merged = true; verbState.f.issues.get(8)!.state = 'closed';
-  const status = () => {
+  const status = (): unknown => {
     const output: string[] = [];
     runSynchronousCli(['task-status', '--config', fixtureFile.path, '--issue', '8', '--format', 'json'], value => output.push(value));
     return JSON.parse(output[0]);
@@ -114,9 +114,10 @@ it('recovers missing delivery records after merge and uncertain record writes', 
   const original = readFileSync(fixtureFile.path, 'utf8');
   writeFileSync(fixtureFile.path, JSON.stringify({ ...loadConfig(fixtureFile.path), workflow: deliveryWorkflowFixture() }));
   try {
-    expect(status().phase).toBe('Delivered (record pending)');
-    expect(status().next).toContain('--issue 8 --pr 17');
-    expect(status().next).toContain(`i247 deliver --config '${fixtureFile.path}' --role coordinator`);
+    const result = status();
+    expect(result).toHaveProperty('phase', 'Delivered (record pending)');
+    expect(result).toHaveProperty('next', expect.stringContaining('--issue 8 --pr 17'));
+    expect(result).toHaveProperty('next', expect.stringContaining(`i247 deliver --config '${fixtureFile.path}' --role coordinator`));
   } finally {
     writeFileSync(fixtureFile.path, original);
   }
@@ -124,7 +125,7 @@ it('recovers missing delivery records after merge and uncertain record writes', 
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Record outage');
   verbState.f.hook();
   run('deliver', { pr: 17 }, data.actors.coordinator);
-  expect(status().phase).toBe('Delivered — merge and closure recorded');
+  expect(status()).toHaveProperty('phase', 'Delivered — merge and closure recorded');
   expect(mergeCalls()).toHaveLength(0);
 });
 

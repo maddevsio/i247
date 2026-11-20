@@ -1,6 +1,12 @@
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 
 // Respond only to recorded gh requests; the executable client never forwards.
+/**
+ * @param {string} root
+ * @param {string[]} args
+ * @param {string} input
+ * @returns {{ stdout?: string, stderr?: string, exit: number }}
+ */
 export function transportResponse(root, args, input) {
   const request = { args, input };
   appendFileSync(`${root}/requests.jsonl`, JSON.stringify(request) + '\n');

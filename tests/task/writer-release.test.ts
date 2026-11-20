@@ -1,4 +1,4 @@
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import * as queue from '../../src/delivery/deliver-queue.js';
 import * as processes from 'node:child_process';
@@ -116,7 +116,7 @@ it('briefs an existing primary launcher until an activated verified runtime has 
   }) as ReturnType<typeof processes.spawnSync>);
   const check = (expected: string) => {
     const source = startupContext(configuration(), 'implementer', 'example');
-    const context = JSON.parse(source);
+    const context = readStartupBriefing(source);
     expect(trustedLauncher()).toBe(expected);
     expect(fs.existsSync(expected)).toBe(true);
     expect(context.runtime).toContain("'i247'");

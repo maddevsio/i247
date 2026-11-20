@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { add, edit, queueState, root, run } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
@@ -8,7 +9,7 @@ it('skips behind-main and stale decisions with named owners without stalling', a
   queueState.pulls.get(1)!.head.sha = 'c'.repeat(40);
   add(2);
   expect(await run()).toMatchObject({ skipped: 1, delivered: 1, entries: [
-    { next: expect.stringMatching(/--role reviewer --session reviewer.*--verdict approve/) },
+    { next: asymmetric.stringMatching(/--role reviewer --session reviewer.*--verdict approve/) },
     { status: 'delivered' },
   ] });
 });

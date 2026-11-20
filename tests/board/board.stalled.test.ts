@@ -105,7 +105,7 @@ it('delivers stalled thresholds through renamed audiences with team advice off a
   boardState.issues = [issue(1, state)];
   const start = Date.parse(bodyTime) + 2 * 3600000;
   vi.useFakeTimers().setSystemTime(start);
-  const send = vi.fn();
+  const send = vi.fn<(message: DigestMessage) => void>();
   const pass = (at: number) => {
     vi.setSystemTime(at);
     return runSchedules(config, 'example', false, { driver: { send }, now: () => at });

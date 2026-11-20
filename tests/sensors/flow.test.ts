@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { withDeliveryMarker } from '../../src/delivery/delivery-marker.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -67,7 +68,7 @@ it('delivers ready issue IDs to the coordinator on the existing threshold schedu
     expect(messages.messages[0].message).toContain('4/4 runner slots idle (board)');
     expect(send).toHaveBeenCalledOnce();
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ role: 'coordinator', threadId: 'thread-c',
-      message: expect.stringContaining('1 ready unassigned (#2); 3 implementer slots free; Check write conflicts before assignment.') }));
+      message: asymmetric.stringContaining('1 ready unassigned (#2); 3 implementer slots free; Check write conflicts before assignment.') }));
     expect((await schedules.runSchedules(config, 'example', false, { driver: { send }, now: () => 10000 })).messages).toEqual([]);
     boardState.issues = []; boardState.pulls = [];
     expect((await schedules.runSchedules(config, 'example', false, { driver: { send }, now: () => 20000 })).messages).toEqual([]);

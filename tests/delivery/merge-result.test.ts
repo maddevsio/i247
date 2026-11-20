@@ -12,8 +12,8 @@ it('prepares a deterministic clean tuple and persists full evidence before publi
   const temp = temporaryDirectory('merge-result-');
   try {
     vi.mocked(execFileSync).mockImplementation((_command, args) => args?.[0] === 'merge-tree' ? tree : merge);
-    const publish = vi.fn((ref, sha) => {
-      const plan = JSON.parse(fs.readFileSync(temp.path + '/' + fs.readdirSync(temp.path)[0], 'utf8'));
+    const publish = vi.fn<Parameters<typeof prepareMergeResult>[2]>((ref, sha) => {
+      const plan: unknown = JSON.parse(fs.readFileSync(temp.path + '/' + fs.readdirSync(temp.path)[0], 'utf8'));
       expect(plan).toEqual({ ...pair, ref, merge: sha, tree });
     });
     const options = { root: temp.path, directory: temp.path, remote: 'https://forge.invalid/repo.git', timeout: 123 };

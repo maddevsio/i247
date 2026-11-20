@@ -27,8 +27,10 @@ const proseCases = [
   ['task-update', {}, 'input-file'],
   ['task-decision', {}, 'input-file'],
 ] as const;
+const emittedProseSchemas = new Map<string, z.ZodType>();
+for (const [command] of proseCases) emittedProseSchemas.set(command, z.fromJSONSchema(schemas.schemaDocument(command).input));
 it.each(proseCases)('requires text or file content for %s in both contracts', (command, payload, file) => {
-  const schema = z.fromJSONSchema(schemas.schemaDocument(command).input);
+  const schema = emittedProseSchemas.get(command)!;
   const runtime = schemas.commandSchema(command);
   for (const content of [{}, { [file]: 'notes.md' }, { text: 'Evidence' }, { [file]: 'notes.md', text: 'Evidence' }]) {
     const valid = command === 'task-edit' || Object.keys(content).length > 0;

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { scenario, source } from '../fixtures/task-new-fixture.js';
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
@@ -13,7 +15,7 @@ it('recovers an issue created before an uncertain POST response by the existing 
     if (args!.includes('--paginate')) return [{ title: 'Other', body: '' }, { title: 'New task', body: '', html_url: 'https://github.com/maddevsio/i247/issues/91' }, ...(created ? [created] : [])].map(issue => JSON.stringify(issue)).join('\n') + '\n';
     const result = transport(cmd, args, options);
     if ((args!.includes('POST') && !args!.includes('graphql'))) {
-      created = { ...JSON.parse(String(result)), title: 'New task' };
+      created = { ...createdIssue.parse(JSON.parse(String(result))), title: 'New task' };
       throw new Error('POST response lost');
     }
     return result;
@@ -25,7 +27,7 @@ it('recovers an issue created before an uncertain POST response by the existing 
   const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
   const finished = readBodyState(readGithubInput(patch[2], githubBodySchema).body, created!.html_url)!;
   expect(finished.issue).toBe(created!.html_url);
-  expect(finished.requests[0]).toMatchObject({ digest, command: { issue: 90, exit: 0, finishedAt: expect.any(String) } });
+  expect(finished.requests[0]).toMatchObject({ digest, command: { issue: 90, exit: 0, finishedAt: asymmetric.any(String) } });
   expect(JSON.parse(s.output[0]) as unknown).toHaveProperty('issue', 90);
 });
 
@@ -37,7 +39,7 @@ it('returns the same issue when completion PATCH persisted but its response was 
   s.gh.mockImplementation((cmd, args, options) => {
     if (args!.includes('--paginate')) return created ? JSON.stringify(created) : '';
     const result = transport(cmd, args, options);
-    if ((args!.includes('POST') && !args!.includes('graphql'))) created = { ...JSON.parse(String(result)), title: 'New task' };
+    if ((args!.includes('POST') && !args!.includes('graphql'))) created = { ...createdIssue.parse(JSON.parse(String(result))), title: 'New task' };
     if (args!.includes('PATCH')) {
       created!.body = readGithubInput(options, githubBodySchema).body;
       throw new Error('Completion response lost');
@@ -45,7 +47,7 @@ it('returns the same issue when completion PATCH persisted but its response was 
     return result;
   });
   expect(() => s.run()).toThrow('Completion response lost');
-  expect(readBodyState(String(created!.body), String(created!.html_url))!.requests[0].command).toMatchObject({ issue: 90, finishedAt: expect.any(String), exit: 0 });
+  expect(readBodyState(String(created!.body), String(created!.html_url))!.requests[0].command).toMatchObject({ issue: 90, finishedAt: asymmetric.any(String), exit: 0 });
   await s.run();
   expect(JSON.parse(s.output[0]) as unknown).toHaveProperty('issue', 90);
   expect(s.gh.mock.calls.filter(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))).toHaveLength(1);
@@ -116,3 +118,5 @@ it('creates backlog without a priority label and accepts explicit ready priority
   s.own({ state: 'ready', priority: 'medium', 'dry-run': true });
   expect(JSON.parse(s.output[1]) as unknown).toHaveProperty('label', 'ready');
 });
+
+const createdIssue = z.looseObject({ number: z.int(), html_url: z.string(), body: z.string() });

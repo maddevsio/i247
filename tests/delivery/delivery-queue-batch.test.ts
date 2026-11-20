@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { join } from 'node:path';
 import { setConfigSource } from '../../src/config/config-source.js';
 import { expect, it, vi } from 'vitest';
@@ -20,7 +21,7 @@ it('tests three ordered merges with one candidate CI and records run and positio
     expect(transport.runs).toHaveLength(1); expect(transport.refs.size).toBe(0);
     for (const number of [1, 2, 3]) {
       const issue = queueState.issues.get(number)!;
-      expect(readBodyState(issue.body, issue.html_url)!.deliveryVerification!.batch).toMatchObject({ position: number, run: expect.stringContaining('https:') });
+      expect(readBodyState(issue.body, issue.html_url)!.deliveryVerification!.batch).toMatchObject({ position: number, run: asymmetric.stringContaining('https:') });
     }
   });
 });
@@ -101,7 +102,7 @@ it('propagates rate limits and reports uncertain preparation failures', async ()
     await expect(run()).rejects.toThrow('quota');
     transport.hooks.onCommit = () => { throw new Error('disk unavailable'); };
     expect(await run()).toMatchObject({ delivered: 0, skipped: 2, entries: [
-      { next: expect.stringContaining('uncertain') }, { next: expect.stringContaining('uncertain') },
+      { next: asymmetric.stringContaining('uncertain') }, { next: asymmetric.stringContaining('uncertain') },
     ] });
   });
 });
@@ -161,7 +162,7 @@ it('logs batch members, dispatch, green and per-member merges', async () => {
   await withQueueRoot(async () => {
     expect((await run()).delivered).toBe(2);
     const steps = deliverySteps(queueState.config);
-    expect(steps.find(step => step.step === 'batch-composed')).toMatchObject({ pr: 1, issue: 1, members: [1, 2], sha: expect.any(String) });
+    expect(steps.find(step => step.step === 'batch-composed')).toMatchObject({ pr: 1, issue: 1, members: [1, 2], sha: asymmetric.any(String) });
     expect(steps.filter(step => step.step === 'candidate-dispatched')).toHaveLength(1);
     expect(steps.filter(step => step.step === 'candidate-green').map(step => step.pr)).toEqual([1, 2]);
     expect(steps.filter(step => step.step === 'merged').map(step => step.pr)).toEqual([1, 2]);

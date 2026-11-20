@@ -37,9 +37,9 @@ it.each([
     release();
   });
   try {
-    const [code] = await once(child, 'close');
+    const event: unknown[] = await once(child, 'close');
     expect(waited, stderr).toBe(true);
-    expect(code, stderr).toBe(scenario.fail ? 1 : 0);
+    expect(event[0], stderr).toBe(scenario.fail ? 1 : 0);
     expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('install\n');
     expect(stdout).toBe(scenario.fail ? '' : 'started\n');
     if (scenario.fail) {

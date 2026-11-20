@@ -1,10 +1,11 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runCiPhase } from '../../src/ci/ci-runner.js';
 import { runCiPlan } from '../../src/ci/ci-plan-runner.js';
-import type { CheckResult } from '../../src/quality/check-result.js';
+import { parseCheckResult } from '../../src/quality/check-result.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
@@ -18,7 +19,11 @@ const env = { RUNNER_TEMP: temporary.path, GITHUB_STEP_SUMMARY: join(temporary.p
   GITHUB_SHA: base, GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1', EXPECTED_MERGE: merge,
   EXPECTED_BASE: base, EXPECTED_SHA: head, CANDIDATE_PR: '17', CANDIDATE_REF: 'feature', CANDIDATE_SHORT_SHA: head.slice(0, 7) };
 const path = join(temporary.path, 'ci-result.json');
-const report = (): CheckResult => JSON.parse(readFileSync(path, 'utf8'));
+function report() {
+  const result = parseCheckResult(JSON.parse(readFileSync(path, 'utf8')), { sha: merge, run: '42', attempt: '1' });
+  if (!result) throw new Error('Invalid CI merge-plan report');
+  return result;
+}
 
 function planConfigChange() {
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
@@ -53,7 +58,7 @@ it('runs offline schema validation and retains its result on the exact merge att
   expect(spawnSync).not.toHaveBeenCalled();
   expect(runCiPhase('summary', env)).toBe(true);
   expect(report()).toMatchObject({ sha: merge, pr: '17', run: '42', attempt: '1' });
-  expect(report().stages).toContainEqual(expect.objectContaining({ name: 'plan', metrics: expect.objectContaining({ pr: '17', head, base, merge }) }));
+  expect(report().stages).toContainEqual(expect.objectContaining({ name: 'plan', metrics: asymmetric.objectContaining({ pr: '17', head, base, merge }) }));
 });
 
 it('propagates configuration failure through the command and merge verification', () => {

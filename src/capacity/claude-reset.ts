@@ -8,11 +8,14 @@ import { quotaToken, readQuotaJson, readQuotaUsage } from './capacity-io.js';
 import { postClaudeReset } from './claude-reset-io.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
+const credentialExpiryMarginMs = 30_000;
+const clearedWindowLimit = 8;
+
 const credentialSchema = z.object({ claudeAiOauth: z.object({ accessToken: quotaToken, expiresAt: z.number() }) });
 const organisationSchema = z.object({ oauthAccount: z.object({ organizationUuid: z.uuid() }) });
 const responseSchema = z.strictObject({ result: z.enum(['reset', 'already_used', 'not_limited', 'cooldown', 'ineligible', 'unavailable']),
   reason: z.enum(['config_off', 'tier', 'seat', 'mobile', 'surface', 'cli_version', 'no_grant', 'tenure', 'other_experiment', 'unavailable', 'unknown', 'paused', 'expired', 'unknown_grant', 'not_next_grant', 'grant_id_required', 'not_limited', 'already_used', 'cooldown', 'stamp_indeterminate', 'reset_unconfirmed']).nullable().optional(), resets_left: z.int().nonnegative().nullable().optional(),
-  cleared: z.array(z.enum(['five_hour', 'seven_day', 'seven_day_overage_included', 'seven_day_opus', 'seven_day_sonnet', 'seven_day_cowork', 'seven_day_omelette', 'seven_day_oauth_apps'])).max(8).optional(),
+  cleared: z.array(z.enum(['five_hour', 'seven_day', 'seven_day_overage_included', 'seven_day_opus', 'seven_day_sonnet', 'seven_day_cowork', 'seven_day_omelette', 'seven_day_oauth_apps'])).max(clearedWindowLimit).optional(),
   weekly_resets_at: z.iso.datetime({ offset: true }).nullable().optional(), cooldown_until: z.iso.datetime({ offset: true }).nullable().optional() });
 
 const grantIdSchema = z.string().regex(/^[a-z0-9_-]{1,40}$/);
@@ -25,7 +28,7 @@ export async function readClaudeReset() {
   const credentialPath = paths.join(directory, '.credentials.json');
   const accountPath = configured && paths.isAbsolute(configured) ? paths.join(configured, '.claude.json') : paths.join(system.homedir(), '.claude.json');
   const credential = credentialSchema.parse(readQuotaJson(credentialPath)).claudeAiOauth;
-  if (credential.expiresAt <= Date.now() + 30000) throw new VerbRefusal('Claude reset credentials unavailable');
+  if (credential.expiresAt <= Date.now() + credentialExpiryMarginMs) throw new VerbRefusal('Claude reset credentials unavailable');
   const organisation = organisationSchema.parse(readQuotaJson(accountPath)).oauthAccount.organizationUuid;
   const raw = await readQuotaUsage('claude', credential.accessToken);
   const quota = claudeUsage(raw);

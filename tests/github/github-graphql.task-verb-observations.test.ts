@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { nativeCiResponse } from '../fixtures/ci-evidence.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
 import { assign, configured, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
@@ -115,7 +116,7 @@ it('finishes a persisted decision start with exit 2 when publication refuses', (
   });
   expect(() => review()).toThrow('Body budget refused');
   const receipt = verbState.f.state().requests.findLast(r => r.command?.verb === 'review')!;
-  expect(receipt.command).toMatchObject({ finishedAt: expect.any(String), exit: 2 });
+  expect(receipt.command).toMatchObject({ finishedAt: asymmetric.any(String), exit: 2 });
 });
 
 

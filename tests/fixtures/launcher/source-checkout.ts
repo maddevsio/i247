@@ -11,7 +11,7 @@ export function packageLauncherScenario() {
 
 export function sourceLauncherScenario() {
   const temp = packageLauncherScenario();
-  for (const name of ['platform/command-progress-context', 'platform/command-progress-wait', 'platform/command-progress', 'runtime/cli-command', 'runtime/progress-process', 'runtime/progress-process-main', 'runtime/install-dependencies', 'runtime/install-dependencies-main', 'platform/node-lock']) {
+  for (const name of ['platform/command-progress-context', 'platform/command-progress-wait', 'platform/command-progress', 'runtime/cli-command', 'runtime/progress-process', 'runtime/progress-process-main', 'runtime/install-dependencies', 'runtime/install-dependencies-main', 'platform/node-lock', 'model/time-units']) {
     mkdirSync(join(temp.path, 'src', name.split('/')[0]), { recursive: true });
     copyFileSync(`src/${name}.ts`, join(temp.path, `src/${name}.ts`));
   }

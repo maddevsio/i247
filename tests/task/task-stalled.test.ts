@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { expect, it } from 'vitest';
 import { canonicalState, bodyTime } from '../fixtures/github-fixture.js';
 import { stalledSignal, stalledReactionLine, recordTriage, triageNotification } from '../../src/task/task-stalled.js';
@@ -30,7 +31,7 @@ it('counts published own returns separately and ignores pending/failed publicati
   decision(state, 'unpublished', 'failed'); state.requests.at(-1)!.publication!.status = 'pending';
   decision(state, 'error', 'failed'); state.requests.at(-1)!.publication!.error = 'uncertain';
   decision(state, 'old', 'failed', '2026-11-09T20:00:00Z');
-  expect(stalledSignal(state, limits, Date.parse(after))).toMatchObject({ ownReturns: 2, externalReturns: 0, ageHours: 2, line: expect.stringContaining('2 returns') });
+  expect(stalledSignal(state, limits, Date.parse(after))).toMatchObject({ ownReturns: 2, externalReturns: 0, ageHours: 2, line: asymmetric.stringContaining('2 returns') });
   expect(stalledSignal(state, undefined, Date.parse(after))!.line).toBeNull();
 });
 it('counts passed decisions requiring re-check on another head, excluding answers to own returns', () => {
@@ -74,7 +75,7 @@ it('adds advice to the same detector facts while retaining total age after triag
   const snapshot = structuredClone(state);
   const now = Date.parse(after) + 6 * 3600000;
   expect(stalledSignal(state, policy, now)).toMatchObject({ ageHours: 6, totalAgeHours: 8, since: after, ageBaseline: 'triage', advice: { level: 1 } });
-  expect(stalledSignal(state, { ...policy, advice: { enabled: false } }, now)).toMatchObject({ ageHours: 6, totalAgeHours: 8, advice: null, line: expect.stringContaining('stalled') });
+  expect(stalledSignal(state, { ...policy, advice: { enabled: false } }, now)).toMatchObject({ ageHours: 6, totalAgeHours: 8, advice: null, line: asymmetric.stringContaining('stalled') });
   expect(stalledSignal(state, policy, Date.parse(after))!.advice).toBeNull();
   expect(state).toEqual(snapshot);
   state.triage!.assignmentId = 'previous-assignment';
@@ -143,5 +144,5 @@ it('counts the published review and acceptance rechecks in the #563 history once
   decision(state, 'acceptance-recheck', 'passed', after, merged);
   state.decisions.at(-1)!.purpose = 'acceptance';
   state.decisions.at(-1)!.role = 'acceptor';
-  expect(stalledSignal(state, limits, Date.parse(after))).toMatchObject({ externalReturns: 2, line: expect.stringContaining('2 external') });
+  expect(stalledSignal(state, limits, Date.parse(after))).toMatchObject({ externalReturns: 2, line: asymmetric.stringContaining('2 external') });
 });

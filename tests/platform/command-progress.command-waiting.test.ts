@@ -6,7 +6,7 @@ afterEach(() => { vi.useRealTimers(); });
 it('reports wait owner and age, emits heartbeats and clears them when the phase ends', () => {
   vi.useFakeTimers();
   let now = 0;
-  const write = vi.fn();
+  const write = vi.fn<(message: string) => void>();
   withPhaseProgress('worker', () => {
     commandWaiting({ what: 'writer lock', owner: 'reviewer-8', ageMs: 3000 });
     expect(write).toHaveBeenLastCalledWith('worker: waiting on writer lock; owner reviewer-8; age 3.0s; waited 0.0s\n');
@@ -25,7 +25,7 @@ it('reports wait owner and age, emits heartbeats and clears them when the phase 
 
 it('replaces waits, permits explicit resume and leaves outside calls inert', () => {
   vi.useFakeTimers();
-  const write = vi.fn();
+  const write = vi.fn<(message: string) => void>();
   commandWaiting({ what: 'outside' }); commandHeartbeat();
   withPhaseProgress('worker', () => {
     commandHeartbeat();
@@ -44,7 +44,7 @@ it('replaces waits, permits explicit resume and leaves outside calls inert', () 
 it.each([false, true])('retains asynchronous waits and cleans up on rejection=%s', async reject => {
   vi.useFakeTimers();
   let now = 0;
-  const write = vi.fn();
+  const write = vi.fn<(message: string) => void>();
   let settle: (value: string) => void;
   let fail: (error: Error) => void;
   const pending = new Promise<string>((resolve, rejection) => { settle = resolve; fail = rejection; });

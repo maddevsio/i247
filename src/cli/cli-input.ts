@@ -1,3 +1,4 @@
+import { jsonIndentation } from '../output/json.js';
 import { discoverConfig } from '../config/config-discovery.js';
 import { validateCliFormat } from './cli-formats.js';
 import { cliOptions } from './command-schema.js';
@@ -26,7 +27,7 @@ export function cliInput(args: string[], write: (text: string) => void, validate
     positionals.splice(0, 1, 'github-call', command === 'task-update' ? 'github.update' : 'github.decision');
   }
   if (values.wait && command !== 'ci-status') throw new VerbRefusal('--wait requires ci-status');
-  const output = (result: unknown, render: () => string, spaces: number | undefined = 2) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
+  const output = (result: unknown, render: () => string, spaces: number | undefined = jsonIndentation) => write(values.format === 'json' ? `${JSON.stringify(result, null, spaces)}\n` : render());
   return { values, explicitConfig, positionals, command: positionals[0], name: positionals[1], write, output };
 }
 export type CliContext = ReturnType<typeof cliInput>;

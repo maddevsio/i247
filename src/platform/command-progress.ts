@@ -1,3 +1,4 @@
+import { millisecondsPerSecond } from '../model/time-units.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { performance } from 'node:perf_hooks';
 
@@ -35,7 +36,7 @@ function endPhase(reporter: Reporter, failed: boolean) {
   const phase = reporter.phase;
   if (!phase) return;
   delete reporter.phase;
-  reporter.write(`${reporter.command}: ${phase.name} ${((reporter.clock() - phase.started) / 1000).toFixed(1)}s${failed ? ' failed' : ''}; ${totals(phase.counters, reporter.counters())}\n`);
+  reporter.write(`${reporter.command}: ${phase.name} ${((reporter.clock() - phase.started) / millisecondsPerSecond).toFixed(1)}s${failed ? ' failed' : ''}; ${totals(phase.counters, reporter.counters())}\n`);
 }
 
 /** Starting the next phase closes the preceding one; no payloads or credentials are printed. */
@@ -49,7 +50,7 @@ export function commandPhase(name: string) {
 
 function finish(reporter: Reporter, failed: boolean) {
   endPhase(reporter, failed);
-  reporter.write(`${reporter.command}: total ${((reporter.clock() - reporter.started) / 1000).toFixed(1)}s${failed ? ' failed' : ''}; ${totals(reporter.initial, reporter.counters())}\n`);
+  reporter.write(`${reporter.command}: total ${((reporter.clock() - reporter.started) / millisecondsPerSecond).toFixed(1)}s${failed ? ' failed' : ''}; ${totals(reporter.initial, reporter.counters())}\n`);
 }
 
 /** Retain the reporter through async waits and release heartbeat timers.

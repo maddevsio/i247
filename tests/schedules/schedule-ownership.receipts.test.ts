@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { schedulerOwnership } from '../../src/schedules/schedule-ownership.js';
 import { recordRunnerObservation } from '../../src/schedules/schedule-observations.js';
@@ -30,7 +31,7 @@ it('retires dead receipts even after a clean exit removed the lock, preserving e
   const after = s.store.read()!;
   expect(after).toMatchObject({ stop: before.stop, pending: before.pending, bindings: before.bindings });
   expect(after.schedules![s.key]).toEqual({ ...before.schedules![s.key], enabled: false, nextRunAt: null,
-    source: 'Verified historical scheduler instance gone during recovery', observedAt: expect.any(String) });
+    source: 'Verified historical scheduler instance gone during recovery', observedAt: asymmetric.any(String) });
   expect(after.schedules!.foreign).toEqual(before.schedules!.foreign);
   expect(after.guards['schedule-loop']).toBeUndefined();
 });
@@ -72,6 +73,6 @@ it('retires only the standalone pass receipts matched to its own lease before un
   owner.release();
   const after = s.store.read()!;
   expect(after.schedules).toEqual({ ...before, [key]: { ...before[key], enabled: false, nextRunAt: null,
-    observedAt: expect.any(String), source: 'Actual foreground i247 schedule pass release' } });
+    observedAt: asymmetric.any(String), source: 'Actual foreground i247 schedule pass release' } });
   expect(after.guards).toEqual({});
 });

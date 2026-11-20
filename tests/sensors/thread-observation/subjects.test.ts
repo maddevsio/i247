@@ -1,3 +1,4 @@
+import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -73,7 +74,7 @@ it('reports missing or unreadable task-instance receipts without using global wo
   expect(report.sensors[0].data).toMatchObject({ subjects: [{ subjectRole: 'observer', status: 'unknown', binding: { threadId: null } }] });
   setup.store.initialize();
   writeFileSync(join(setup.config.state.directory!, 'state.json'), '{');
-  expect(observationSubjects(setup.config)).toMatchObject([{ role: 'observer', binding: { stateStatus: expect.stringContaining('unavailable') } }]);
+  expect(observationSubjects(setup.config)).toMatchObject([{ role: 'observer', binding: { stateStatus: asymmetric.stringContaining('unavailable') } }]);
 });
 
 it('selects opt-in worker task instances and shows actionable observations only to their actual parent', async () => {
@@ -95,7 +96,7 @@ pendingRequestCount:1,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`)
   const parentView = await read('planner');
   expect(parentView.subjects.some(subject => subject.key === key)).toBe(true);
   const workerOnly = { ...parentView, subjects: parentView.subjects.filter(subject => subject.key === key) };
-  expect(threadObservationForAudience(workerOnly, 'observer')).toMatchObject({ subjects: [], brief: expect.stringContaining('no actionable') });
+  expect(threadObservationForAudience(workerOnly, 'observer')).toMatchObject({ subjects: [], brief: asymmetric.stringContaining('no actionable') });
   expect((await read('observer')).subjects.some(subject => subject.key === key)).toBe(false);
   expect((await read()).subjects.some(subject => subject.key === key)).toBe(false);
   writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'completed',

@@ -2,7 +2,7 @@ import type { projectBoard } from '../../board/board.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { requireSessionPlacement, resolveBinding, sessionBindingKey } from '../../config/state/bindings.js';
 
-type Board = Pick<ReturnType<typeof projectBoard>, 'tasks'>;
+export type WorkerBoard = Pick<ReturnType<typeof projectBoard>, 'tasks'>;
 
 export function eligibleWorkerRoles(config: FactoryConfig) {
   return (config.sensors?.['thread-observation']?.threadObservation?.workerRoles ?? []).filter(role =>
@@ -11,7 +11,7 @@ export function eligibleWorkerRoles(config: FactoryConfig) {
 }
 
 /** Only current primary assignments from the caller's board establish a worker roster. */
-export function currentWorkerRoster(config: FactoryConfig, board: Board | null, deadline: number) {
+export function currentWorkerRoster(config: FactoryConfig, board: WorkerBoard | null, deadline: number) {
   const roles = eligibleWorkerRoles(config);
   let complete = Array.isArray(board?.tasks);
   const seen = new Set<string>();

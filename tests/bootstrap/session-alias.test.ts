@@ -1,3 +1,4 @@
+import type { SendDriver } from '../../src/schedules/schedule-driver.js';
 import { expect, it, vi } from 'vitest';
 import { sessionAlias } from '../../src/bootstrap/session-alias.js';
 import { notify } from '../../src/notifications/notify.js';
@@ -19,7 +20,7 @@ it('renders the trusted assignment cycle/replacement tag and configured name thr
   config.roles.coordinator.human = 'inform';
   const assigned = issue(8, 'coordinator');
   vi.mocked(observation.githubPages).mockReturnValue([assigned.row()]);
-  const driver = { send: vi.fn() };
+  const driver = { send: vi.fn<SendDriver['send']>() };
   await notify(config, 'example', 'coordinator', 'trusted-session', 'Attention', driver);
   expect(driver.send.mock.calls[0][0].message).toBe('coordinator-8-c2-3 Attention');
   vi.mocked(observation.githubPages).mockReturnValue([]);

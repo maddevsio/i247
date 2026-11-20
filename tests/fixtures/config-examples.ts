@@ -1,14 +1,21 @@
+import { z } from 'zod';
 import { parse, stringify } from 'yaml';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
+
+const mapping = z.record(z.string(), z.unknown());
+const bootstrapTemplate = z.looseObject({
+  delivery: mapping,
+  githubReadiness: z.looseObject({ ciSource: mapping }),
+});
 
 /** Two independent configs and roots exercise the one-config/one-project contract. */
 export function twoTargetConfigFile() {
   const temp = temporaryDirectory('example-targets-');
   const paths: Record<string, string> = {};
   mkdirSync(join(temp.path, 'examples'));
-  const baseline = parse(readFileSync('i247.bootstrap.yaml', 'utf8'));
+  const baseline = bootstrapTemplate.parse(parse(readFileSync('i247.bootstrap.yaml', 'utf8')));
   for (const id of ['alpha', 'beta']) {
     const config = structuredClone(baseline);
     config.id = id; config.root = `../targets/${id}`;

@@ -112,7 +112,7 @@ it.each(['review', 'decide', 'task-impl'])('keeps a failed %s invocation bound t
   verbState.f.pull.head.sha = data.candidateSha;
   const output: string[] = [];
   await ownerCli.runCli(argv, value => output.push(value));
-  expect(JSON.parse(output[0]).result).toMatchObject({ status: 'published' });
+  expect(JSON.parse(output[0])).toHaveProperty('result.status', 'published');
   directory.remove();
 });
 

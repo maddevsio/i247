@@ -17,6 +17,9 @@ import { taskHeadings } from '../config/task-headings.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { adoptLabelsPublication, ensureLabel } from '../task-fields/labels-write.js';
 
+const maximumTitleLength = 256;
+const firstPrintableAscii = 32;
+
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export const runTaskNew: TaskCommand = (values, positionals, write) => {
   const { config, role, project, readiness, title, repository, body, label, payload, intent, requestedState } = prepareCreation(values, positionals);
@@ -76,7 +79,7 @@ function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string
   const { config, role, project, readiness } = issueWriter(values, 'task.create');
   const priority = requestedState === 'backlog' && values.priority === undefined ? null : requestedPriority(project.priorities, values.priority ?? '');
   const title = String(values.title).trim();
-  if (!title || title.length > 256 || Array.from(title).some(character => character.charCodeAt(0) < 32)) throw new VerbRefusal('Title must be non-empty, single-line and at most 256 characters');
+  if (!title || title.length > maximumTitleLength || Array.from(title).some(character => character.charCodeAt(0) < firstPrintableAscii)) throw new VerbRefusal(`Title must be non-empty, single-line and at most ${maximumTitleLength} characters`);
   const locale = taskHeadings(project.githubReadiness!);
   const repository = readiness.repository;
   const body = creationBody(project, values, repository, locale);

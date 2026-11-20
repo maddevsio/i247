@@ -1,3 +1,4 @@
+import { prettyJson } from '../output/json.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { renderSensorAlerts } from '../sensors/sensor-alerts.js';
 import { readStartupBriefing } from './bootstrap.js';
@@ -38,5 +39,5 @@ export function renderBriefingSection(source: string, section: string): string {
   if (section === 'all') return renderBriefingDetails(source);
   const context = JSON.parse(source) as Record<string, unknown>;
   if (!Object.hasOwn(context, section)) throw new VerbRefusal(`Unknown briefing section: ${section}`);
-  return JSON.stringify(context[section], null, 2) + '\n';
+  return prettyJson(context[section]) + '\n';
 }

@@ -5,6 +5,8 @@ import { retirePublications } from '../publication/publication-state.js';
 import { issueRequirements } from './task-observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
+const receiptDigestLength = 12;
+
 import type { CandidateContext } from './task-verb-candidate.js';
 import { hash } from './task-verb-input.js';
 
@@ -32,7 +34,7 @@ export function verbReceipt(context: CandidateContext) {
   const candidate = state?.requests.findLast(r => r.id.startsWith(prefix));
   const retained = retainedRequest(context, candidate);
   refuseSupersededRequest(context, retained);
-  const requestId = retained?.id ?? prefix + hash(state?.version ?? 0).slice(0, 12);
+  const requestId = retained?.id ?? prefix + hash(state?.version ?? 0).slice(0, receiptDigestLength);
   const common = { projectId: input.projectId, issue: input.issue, requestId, expectedVersion: state?.version ?? 0 };
   return { ...context, retained, requestId, common };
 }

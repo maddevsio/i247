@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import '../fixtures/onboarding/startup-mocks.js';
 import { startupFactory } from '../../src/onboarding/startup-factory.js';
 import { runStart } from '../../src/onboarding/start.js';
@@ -74,7 +75,7 @@ function ready() {
 
 it('requires observed default-branch bootstrap files and an OWNER merge', () => {
   withStartupFixture(fixture => {
-    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'bootstrap', checked: expect.stringContaining('OWNER') });
+    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'bootstrap', checked: asymmetric.stringContaining('OWNER') });
     ready();
     const original = vi.mocked(probe).getMockImplementation()!;
     vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[1]?.includes('Makefile') ? undefined : original(cmd, args, cwd));
@@ -135,7 +136,7 @@ it('requires readable setup and a recent successful scheduler pass before done',
     files.writeFileSync(path, JSON.stringify({ [key]: receipt }));
     expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
     observedScheduler(fixture, true);
-    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', next: 'i247 schedule status selector', checked: expect.stringContaining('Last execution or delivery failed') });
+    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', next: 'i247 schedule status selector', checked: asymmetric.stringContaining('Last execution or delivery failed') });
     vi.advanceTimersByTime(300001);
     expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule status selector');
     files.writeFileSync(path, JSON.stringify({ [key]: { ...receipt, at: Date.now(), failed: false } }));
@@ -182,7 +183,7 @@ it('reuses idle standalone sessions, requests the next standalone and never laun
     expect(startupFactory(fixture.config, 'selector').hostAction?.role).toBe('planner');
     registerBinding(fixture.config, 'planner', 'planner-thread', 'Host receipt');
     const before = coreStore(fixture.config).read();
-    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'scheduling', checked: expect.stringContaining('idle sessions') });
+    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'scheduling', checked: asymmetric.stringContaining('idle sessions') });
     expect(startupFactory(fixture.config, 'selector')).not.toHaveProperty('hostAction');
     expect(coreStore(fixture.config).read()).toEqual(before);
     expect(vi.mocked(probe).mock.calls.filter(([, args]) => args[0] === 'thread').map(([, args]) => args[2])).toEqual([
@@ -193,7 +194,7 @@ it('reuses idle standalone sessions, requests the next standalone and never laun
 
 it.each([undefined, 'invalid', '{}', JSON.stringify({ thread: { threadId: 'observed-thread', runCount: 0 } }), JSON.stringify({ thread: { threadId: 'other', runCount: 1, archived: false } })])('preserves unreadable or unknown recorded sessions (%s)', response => {
   withObservedGraph(response, fixture => {
-    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'thread-observation', next: expect.stringContaining("thread show 'observed-thread'") });
+    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'thread-observation', next: asymmetric.stringContaining("thread show 'observed-thread'") });
     expect(startupFactory(fixture.config, 'selector')).not.toHaveProperty('hostAction');
   });
 });
@@ -244,7 +245,7 @@ it('continues from the canonical standalone graph to existing scheduler receipts
       expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
       instance.mockReturnValue({ state: 'unknown' });
       expect(startupFactory(fixture.config, 'selector')).toMatchObject({ next: 'i247 schedule status selector',
-        checked: expect.stringContaining('establishes no automatic T3 reconnect hook') });
+        checked: asymmetric.stringContaining('establishes no automatic T3 reconnect hook') });
       expect(coreStore(fixture.config).read()).toEqual(before);
       instance.mockReturnValue({ state: 'running', identity: 'foreign-reused-pid' });
       expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
@@ -256,7 +257,7 @@ it('continues from the canonical standalone graph to existing scheduler receipts
       });
       const withHistory = coreStore(fixture.config).read();
       expect(startupFactory(fixture.config, 'selector')).toMatchObject({ next: 'i247 schedule loop selector',
-        checked: expect.stringContaining('unavailable') });
+        checked: asymmetric.stringContaining('unavailable') });
       expect(coreStore(fixture.config).read()).toEqual(withHistory);
       coreStore(fixture.config).update((state, save) => {
         for (const receipt of Object.values(state!.schedules!)) delete receipt.processInstance;
@@ -272,6 +273,6 @@ it('does not report declared T3 wakeups as installed timers without actual obser
   withBoundGraph(() => ({ wakeup: { backend: 't3', owner: 'planner', audience: ['observer'],
     timing: { kind: 'interval', intervalSeconds: 60 }, contents: { kind: 'prompt', prompt: 'Observe approved work.' } },
   }), fixture => {
-    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', checked: expect.stringContaining('not an installed timer') });
+    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', checked: asymmetric.stringContaining('not an installed timer') });
   });
 });

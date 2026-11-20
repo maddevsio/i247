@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { args, assign, data, fixtureFile, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -19,7 +20,7 @@ it('dispatches meaning-only CLI verbs with one next line and machine JSON', asyn
   expect(ownerTaskCheckout.bindTaskCheckout).toHaveBeenLastCalledWith('maddevsio/i247', 8, verbState.f.state().assignment!.id, data.actors.implementer, '/worker/worktree', undefined);
   expect(output[0]).toMatch(/^next: [^\n]+\n$/);
   await ownerCli.runCli([...args, '--format', 'json', 'task-start'], value => output.push(value));
-  expect(JSON.parse(output[1])).toMatchObject({ command: 'task-start', requestId: expect.stringContaining('verb-') });
+  expect(JSON.parse(output[1])).toMatchObject({ command: 'task-start', requestId: asymmetric.stringContaining('verb-') });
 });
 
 

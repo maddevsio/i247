@@ -1,3 +1,4 @@
+import { prettyJson } from '../output/json.js';
 import { briefingMode } from '../bootstrap/briefing-mode.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -31,9 +32,11 @@ function advisedBoard(config: FactoryConfig, project: string) {
     capacity: undefined, runtime: null, core: undefined });
 }
 
+const helpPositionals = 2;
+
 export function showCommandHelp(context: CliContext) {
   const { values, positionals, name, output } = context;
-  if (!values.config || !values.project || !values.role || positionals.length !== 2) throw new VerbRefusal('command-help requires config, project, role and command');
+  if (!values.config || !values.project || !values.role || positionals.length !== helpPositionals) throw new VerbRefusal('command-help requires config, project, role and command');
   const config = loadConfig(values.config);
   assertProject(config, values.project!);
   const result = commands.commandHelp(config, values.role, name!, values.project, values.config);
@@ -63,9 +66,9 @@ export function showBriefing(invocation: CliContext) {
   const config = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);
   if (values['check-plan']) return checkBriefingPlan(invocation, config);
   const { context, task } = briefingContext(config, invocation, mode);
-  const render = (alerts: Parameters<Parameters<typeof sensors.withBriefingSensorAlerts>[4]>[0]) => {
+  const render = (alerts: sensors.BriefingAlert[]) => {
     context.sensorAlerts = alerts;
-    const source = JSON.stringify(context, null, 2) + '\n';
+    const source = prettyJson(context) + '\n';
     const rules = briefingRules(config, values.role!, values.project!, explicitConfig);
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
     if (mode.section) return write(renderBriefingSection(source, mode.section));

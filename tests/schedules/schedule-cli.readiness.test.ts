@@ -1,3 +1,4 @@
+import { readJsonMapping } from '../fixtures/input/json-mapping.js';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
@@ -56,7 +57,7 @@ it('shares launch and unknown-owner hints with schedule status, sense and the co
   try {
     for (const args of commands) expect(await run(...args)).not.toMatch(/Start it with|Inspect the lock owner/);
     const ownerFile = lock + '/owner.json';
-    const owner = JSON.parse(readFileSync(ownerFile, 'utf8'));
+    const owner = readJsonMapping(readFileSync(ownerFile, 'utf8'));
     writeFileSync(ownerFile, JSON.stringify({ ...owner, instance: 'different-process-instance' }));
     expect(await run('schedule', 'status')).toContain('Inspect the lock owner');
   } finally { lease.release(); }

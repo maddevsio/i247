@@ -88,13 +88,13 @@ async function seedCacheProject(scratch: string) {
 
   // Execute the shipped dependency-free install adapter inside the isolated consumer.
   await files.mkdir(paths.join(project, 'src'));
-  for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality', 'platform', 'model']) await files.mkdir(paths.join(project, 'src', directory));
+  for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality', 'platform', 'model', 'output']) await files.mkdir(paths.join(project, 'src', directory));
 
-  for (const name of ['ci/ci-runner-main', 'ci/ci-runner', 'ci/ci-identity', 'ci/ci-merge-identity', 'ci/ci-plan', 'ci/ci-plan-paths', 'ci/ci-plan-evidence', 'quality/check-result', 'quality/check-result-parse', 'quality/check-markdown', 'quality/check-execution']) {
+  for (const name of ['ci/ci-runner-main', 'ci/ci-runner', 'ci/ci-identity', 'ci/ci-merge-identity', 'ci/ci-plan', 'ci/ci-plan-paths', 'ci/ci-plan-evidence', 'quality/check-result', 'quality/check-result-parse', 'quality/check-markdown', 'quality/check-execution', 'quality/ansi-color', 'model/git-identity', 'output/json']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
 
-  for (const name of ['platform/command-progress-context', 'platform/command-progress-wait', 'platform/command-progress', 'platform/progress-wait', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'platform/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'model/verb-refusal', 'platform/node-lock']) {
+  for (const name of ['platform/command-progress-context', 'platform/command-progress-wait', 'platform/command-progress', 'platform/progress-wait', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'platform/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'model/verb-refusal', 'model/time-units', 'model/byte-units', 'github/transport-limits', 'platform/node-lock']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
   await files.copyFile('Makefile', paths.join(project, 'Makefile'));
@@ -110,7 +110,8 @@ async function seedCacheProject(scratch: string) {
 
   await files.writeFile(paths.join(bin, 'gh'), '#!/bin/sh\nif [ "$1" = --version ]; then echo gh version 2.45.0; fi\n', { mode: 0o755 });
 
-  const check = JSON.parse(await files.readFile('package.json', 'utf8')).scripts.check as string;
+  const { default: repositoryPackage } = await import('../../package.json', { with: { type: 'json' } });
+  const check = repositoryPackage.scripts.check;
 
   await files.writeFile(paths.join(staging, 'package/package.json'), JSON.stringify({ name: 'cache-probe', version: '1.0.0', main: 'index.js' }));
 
@@ -160,7 +161,10 @@ async function createCacheScenario() {
   const select = async () => {
     await files.writeFile(env.GITHUB_OUTPUT, '');
     await shell(command('Select untrusted local npm content'));
-    scenarioState.selected = Object.fromEntries((await files.readFile(env.GITHUB_OUTPUT, 'utf8')).trim().split('\n').map(line => line.split('=')));
+    scenarioState.selected = Object.fromEntries((await files.readFile(env.GITHUB_OUTPUT, 'utf8')).trim().split('\n').map(line => {
+      const [key, value] = line.split('=');
+      return [key, value] as const;
+    }));
     return scenarioState.selected.hint;
   };
 
@@ -189,8 +193,8 @@ async function verifyFailedInstall(scenario: Awaited<ReturnType<typeof createCac
   manifest.dependencies['cache-probe'] = '2.0.0';
   await writeManifest();
   await expect(shell(command('Install locked dependencies'), { CACHE_ROOT: scenarioState.selected!.root, CACHE_KEY: scenarioState.selected!.key, LOCK_HASH: scenarioState.selected!.lock })).rejects.toMatchObject({ code: 2 });
-  const failed = JSON.parse(await files.readFile(paths.join(scratch, 'ci-result.json'), 'utf8'));
-  expect(failed.stages).toMatchObject([{ name: 'install', status: 'failed' }]);
+  const failed: unknown = JSON.parse(await files.readFile(paths.join(scratch, 'ci-result.json'), 'utf8'));
+  expect(failed).toMatchObject({ stages: [{ name: 'install', status: 'failed' }] });
   await expect(files.readFile(paths.join(scenarioState.selected!.root, 'install-complete'))).rejects.toMatchObject({ code: 'ENOENT' });
   await expect(files.readFile(paths.join(project, '.state/dependencies-installed.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   expect(await select()).toBe('false');

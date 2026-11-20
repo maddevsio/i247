@@ -5,7 +5,9 @@ import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { quotaHistory } from './capacity-history.js';
 import { quotaReset, quotaToken, readQuotaJson, readQuotaUsage } from './capacity-io.js';
-import { failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './capacity-quota.js';
+import { fullQuotaPercent, failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './capacity-quota.js';
+
+const quotaWindowMinutes = { rolling: 300, weekly: 10_080, monthly: null };
 
 const authKey = z.object({ type: z.enum(['api', 'key']), key: quotaToken });
 const usageWindow = z.object({ status: z.enum(['ok', 'rate-limited']), percent: z.number(), resetsAt: quotaReset });
@@ -55,10 +57,10 @@ export async function collectOpenCode(historyMs = defaultPolicy.capacityHistoryM
     const key = await keyFromStore();
     const quota = await quotaHistory('opencode', key, async () => {
       const input = usageSchema.parse(await readQuotaUsage('opencode', key));
-      const windows = (['rolling', 'weekly', 'monthly'] as const).map((name, index) => {
+      const windows = (['rolling', 'weekly', 'monthly'] as const).map(name => {
         const value = input.usage[name];
         if (value.resetsAt == null) throw new QuotaFailure('invalid_response');
-        return quotaWindow([300, 10080, null][index], value.status === 'rate-limited' ? 100 : value.percent, value.resetsAt);
+        return quotaWindow(quotaWindowMinutes[name], value.status === 'rate-limited' ? fullQuotaPercent : value.percent, value.resetsAt);
       });
       return observedQuota('opencode.zen_go_usage', [{ windows }], null);
     }, keyFromStore, historyMs);

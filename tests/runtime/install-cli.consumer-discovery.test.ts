@@ -68,7 +68,7 @@ it.each(['runtime', 'user'])('selects the external project through the %s launch
     expect(refused.status).toBe(2);
     expect(refused.stderr).toContain("Unknown option '--project'");
     expect(run(['briefing', '--help'], nested).stdout).not.toContain('--project');
-    expect(JSON.parse(run(['briefing', '--schema'], nested).stdout).input.properties).not.toHaveProperty('project');
+    expect(JSON.parse(run(['briefing', '--schema'], nested).stdout)).not.toHaveProperty('input.properties.project');
     const explicit = run(['config', 'check', '--config', join(root, 'i247.yaml')], external.path);
     expect(explicit.status, explicit.stderr).toBe(0);
     expect(explicit.stdout).toContain(join(root, 'i247.yaml'));
@@ -100,7 +100,7 @@ function switchReviewGuidance(root: string, run: (args: string[], cwd: string) =
   expect(guidance()).toContain('Independent review requires the current result and green CI');
 }
 
-async function selectedAction(cwd: string, config: string) {
+async function selectedAction(cwd: string, config: string): Promise<unknown> {
   const previous = process.cwd();
   let output = '';
   try {

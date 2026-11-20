@@ -1,3 +1,4 @@
+import { millisecondsPerMinute } from '../model/time-units.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { github } from '../pr/pr-observation.js';
@@ -20,7 +21,7 @@ export function ciOccupancy(config: FactoryConfig, statuses = ['queued', 'in_pro
     const runs = runsSchema.parse(github(`${root}/workflows/${source.workflow}/runs?status=${status}&per_page=100`));
     if (runs.total_count !== runs.workflow_runs.length) process.stderr.write(`CI occupancy note: count/list mismatch for ${status} (reported ${runs.total_count}, received ${runs.workflow_runs.length}); using received runs\n`);
     for (const run of runs.workflow_runs) {
-      const age = (now - Date.parse(run.created_at ?? '')) / 60000;
+      const age = (now - Date.parse(run.created_at ?? '')) / millisecondsPerMinute;
       if (status === 'queued' && run.status === 'queued' && age > project.ci.staleQueuedMinutes) {
         const jobs = jobsSchema.parse(github(`${root}/runs/${run.id}/jobs?per_page=1`));
         if (jobs.total_count === 0 && jobs.jobs.length === 0) {

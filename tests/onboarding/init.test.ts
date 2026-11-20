@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import * as fs from 'node:fs';
@@ -41,7 +42,7 @@ it('renders the standard topology with detected facts and valid root-relative co
     for (const role of ['supervisor', 'coordinator']) {
       expect(config.scheduling?.schedules?.[`${role}-tick`]).toMatchObject({
         backend: 't3', owner: role, audience: [role], timing: { kind: 'interval', intervalSeconds: 300 },
-        contents: { kind: 'prompt', prompt: expect.stringContaining(`one i247 ${role} pass for team/project`) },
+        contents: { kind: 'prompt', prompt: asymmetric.stringContaining(`one i247 ${role} pass for team/project`) },
       });
     }
     expect(config.scheduling?.schedules?.flow).toMatchObject({ backend: 'i247', contents: { kind: 'sensors' } });
@@ -51,7 +52,7 @@ it('renders the standard topology with detected facts and valid root-relative co
     expect(config.workflow!.entry!.roles).toEqual(['coordinator']);
     expect(config.topology.entrypoint).toBe('supervisor');
     expect(config.topology.actors.implementer).toEqual({ placement: 'delegate', parent: 'coordinator' });
-    expect(parse(result.text).topology).toMatchObject({ entrypoint: 'supervisor' });
+    expect(parse(result.text)).toHaveProperty('topology.entrypoint', 'supervisor');
   } finally { directory.remove(); }
 });
 
@@ -60,7 +61,7 @@ it('derives a valid project ID with absent readme/language and the first discove
   try {
     vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'team/1.App', defaultBranchRef: { name: 'main' }, primaryLanguage: null }));
     expect(renderInitialConfig(directory.path).id).toBe('project-app');
-    expect(parse(renderInitialConfig(directory.path).text).context).toEqual({});
+    expect(parse(renderInitialConfig(directory.path).text)).toHaveProperty('context', {});
   } finally { directory.remove(); }
 });
 
@@ -80,7 +81,7 @@ it('uses explicit check defaults when CI still needs bootstrapping', () => {
     const original = vi.mocked(probe).getMockImplementation()!;
     for (const workflows of [[], [{ path: '.github/workflows/absent.yml' }]]) {
       vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[1]?.includes('actions/workflows') ? JSON.stringify({ workflows }) : original(cmd, args, cwd));
-      expect(parse(renderInitialConfig(directory.path).text).githubReadiness.requiredChecks.length).toBeGreaterThan(0);
+      expect(parse(renderInitialConfig(directory.path).text)).toHaveProperty('githubReadiness.requiredChecks', expect.arrayContaining([expect.any(String)]));
     }
   } finally { directory.remove(); }
 });

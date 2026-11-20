@@ -11,13 +11,14 @@ let f: ReturnType<typeof githubFixture>;
 const merge = 'c'.repeat(40), commit = 'e'.repeat(40);
 let parent: string;
 let unavailable: boolean;
+let observedSha: string | undefined;
 const settings = () => readinessForIssue(f.config.githubReadiness!, 8);
 const pull = () => ({ ...f.pull, merged: true, mergeCommit: commit });
 const prepare = () => verification.prepareDeliveryMerge(settings(), 17, head);
 const verify = () => verification.verifyDeliveryMerge(settings(), 17, pull());
 const writes = () => f.calls.filter(call => call.patch).length;
 beforeEach(() => {
-  f = githubFixture(); parent = head; unavailable = false;
+  f = githubFixture(); parent = head; unavailable = false; observedSha = undefined;
   f.pull.base.sha = head;
   f.config.githubReadiness!.delivery = { freshness: 'merge-result' };
   f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', pr: '17', tested_sha: merge, base_sha: head });
@@ -26,7 +27,7 @@ beforeEach(() => {
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (String(args?.[1]).includes('/commits/')) {
       if (unavailable) throw new Error('parent read unavailable');
-      return JSON.stringify(githubCommitResponse(String(args![1]).split('/').at(-1)!, [parent], head));
+      return JSON.stringify(githubCommitResponse(observedSha ?? String(args![1]).split('/').at(-1)!, [parent], head));
     }
     return transport(command, args, options);
   });
@@ -92,6 +93,12 @@ it('reports unavailable/missing commit parents and preserves uncertainty across 
   expect(verification.verifyDeliveryMerge(settings(), 17, different).status).toBe('matched');
   expect(verification.verifyDeliveryMerge(settings(), 17, { ...pull(), mergeCommit: undefined })).toMatchObject({ status: 'unknown', mergeCommit: null, actualParent: null });
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('commit unknown'));
+});
+
+it('treats a commit response for a different SHA as unverified', () => {
+  prepare();
+  observedSha = merge;
+  expect(verify()).toMatchObject({ status: 'unknown', expectedBase: head, actualParent: null });
 });
 
 it('keeps legacy freshness free of new delivery evidence writes', () => {

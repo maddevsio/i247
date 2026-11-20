@@ -40,7 +40,7 @@ it('generates help and schema vocabulary from the runtime definition', async () 
   await runCli(['ci-status', '--help'], output);
   expect(output.mock.calls.at(-1)![0]).toContain('--mode ' + ciModeSchema.options.join('|'));
   await runCli(['ci-dispatch', '--schema'], output);
-  expect(JSON.parse(output.mock.calls.at(-1)![0]).input.properties).not.toHaveProperty('mode');
+  expect(JSON.parse(output.mock.calls.at(-1)![0])).not.toHaveProperty('input.properties.mode');
 });
 
 it.each(['merge', 'unknown'])('rejects %s before any GitHub call with the allowed identities', mode => {

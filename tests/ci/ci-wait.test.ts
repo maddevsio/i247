@@ -39,7 +39,7 @@ it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and
   vi.setSystemTime(new Date(run.created_at));
   vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
   github('queued', null);
-  const progress = vi.fn();
+  const progress = vi.fn<(message: string) => void>();
   const waiting = waitForCi(waitConfig(), { project: 'example', sha: candidateSha }, progress, { discover: true });
   await vi.advanceTimersByTimeAsync(15000);
   expect(progress).toHaveBeenCalledWith(expect.stringContaining('CI queued 15s'));
@@ -62,7 +62,9 @@ it('bounds queued waits to 30 minutes with capped backoff and timeout evidence',
   const waiting = runCli(['--config', fixtureFile.path, '--format', 'json', 'ci-status', '--sha', candidateSha, '--wait'], write);
   await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
   await waiting;
-  expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'unavailable', reason: 'wait_timeout', brief: { diagnostic: expect.stringContaining('wait_timeout') } });
+  const result: unknown = JSON.parse(write.mock.calls[0][0]);
+  expect(result).toMatchObject({ status: 'unavailable', reason: 'wait_timeout' });
+  expect(result).toHaveProperty('brief.diagnostic', expect.stringContaining('wait_timeout'));
   expect(process.exitCode).toBe(2);
   expect(Date.now()).toBe(Date.parse(run.created_at) + 1800000);
   const intervals = delays.mock.calls.map(call => call[1]);
@@ -181,7 +183,7 @@ it('reports each observed attempt once when the same run is rerun', async () => 
   const evidence = nativeCiEvidence();
   const initial = { ...evidence, status: 'pending' as const, run: { ...evidence.run, status: 'in_progress', run_attempt: 1 } };
   const snapshot = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(initial);
-  const progress = vi.fn();
+  const progress = vi.fn<(message: string) => void>();
   const waiting = waitForCi(waitConfig(), { project: 'example', sha: candidateSha }, progress, { intervalMs: 10 });
   await vi.advanceTimersByTimeAsync(10);
   const rerun = { ...initial, run: { ...initial.run, run_attempt: 2 } };

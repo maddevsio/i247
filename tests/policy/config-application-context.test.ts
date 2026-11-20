@@ -32,7 +32,7 @@ it('repairs a missed announcement for a renamed explicit delivery owner without 
   expect(context.text).not.toContain('maddevsio');
   expect(applicationState.applicationStore(s.config).read()!.latestConsumedRevision).toBe(initial.revision);
   s.persist();
-  const send = vi.fn(); vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send });
+  const send = vi.fn<ReturnType<typeof driver.t3CliDriver>['send']>(); vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send });
   s.apply();
   expect(send.mock.calls[0][0].threadId).toBe('consumer-session');
   // Trusted configured role, not a default installation role.

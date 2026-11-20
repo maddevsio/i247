@@ -30,8 +30,12 @@ it('observes native identity, directions and priority without parsing the body o
 it('paginates overflowing relations independently with small bounds', () => {
   const issue = nativeFixture();
   issue.blocking.pageInfo = { hasNextPage: true, endCursor: 'relations' };
+  issue.subIssues.pageInfo = { hasNextPage: true, endCursor: 'children' };
   issue.issueFieldValues.pageInfo = { hasNextPage: true, endCursor: 'fields' };
   const process = nativeProcess(query => {
+    if (query.includes('subIssues(') && query.includes('node(id:')) {
+      return { node: { subIssues: { nodes: [nativeFixture(4)], pageInfo: nativePage } }, rateLimit: nativeRate };
+    }
     if (query.includes('node(id:')) return { node: query.includes('blocking(')
       ? { blocking: { nodes: [nativeFixture(3)], pageInfo: nativePage } }
       : { issueFieldValues: { nodes: [{ __typename: 'IssueFieldDateValue' }], pageInfo: nativePage } }, rateLimit: nativeRate };
@@ -40,7 +44,8 @@ it('paginates overflowing relations independently with small bounds', () => {
   const result = readNativeIssue('org/repo', 1);
   expect(result.blocking.nodes[0].number).toBe(3);
   expect(nativePriority(result)).toBeNull();
-  expect(process.calls).toHaveLength(3);
+  expect(result.subIssues.nodes[0].number).toBe(4);
+  expect(process.calls).toHaveLength(4);
 });
 
 it('refuses cursor stalls, malformed values, incomplete observations and partial failures', () => {
@@ -102,18 +107,21 @@ it('paginates organization fields and types completely and refuses malformed sub
   const response = catalogResponse();
   response.organization.issueFields.pageInfo = { hasNextPage: true, endCursor: 'fields' };
   response.organization.issueTypes.pageInfo = { hasNextPage: true, endCursor: 'types' };
-  let malformed = false;
+  let malformed: 'envelope' | 'connection' | undefined;
   const process = nativeProcess((_query, variables) => {
     if (!variables.cursor) return response;
-    if (malformed) return { organization: null, rateLimit: nativeRate };
+    if (malformed === 'envelope') return { organization: null, rateLimit: nativeRate };
+    if (malformed === 'connection') return { organization: {}, rateLimit: nativeRate };
     return { organization: variables.cursor === 'fields'
       ? { issueFields: { nodes: [{ __typename: 'IssueFieldText' }], pageInfo: nativePage } }
       : { issueTypes: { nodes: [{ id: 'feature', name: 'Feature', isEnabled: true }], pageInfo: nativePage } }, rateLimit: nativeRate };
   });
   expect(nativeType(nativeCatalog('org/repo'), 'Feature')).toBe('feature');
   expect(process.calls).toHaveLength(3);
-  malformed = true;
-  expect(() => nativeCatalog('org/repo')).toThrow('fields/types unavailable');
+  for (const failure of ['envelope', 'connection'] as const) {
+    malformed = failure;
+    expect(() => nativeCatalog('org/repo')).toThrow('fields/types unavailable');
+  }
 });
 
 it('rejects duplicate native relations and unavailable single-select field identity', () => {

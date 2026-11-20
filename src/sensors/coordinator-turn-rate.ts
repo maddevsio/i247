@@ -1,3 +1,4 @@
+import { millisecondsPerHour } from '../model/time-units.js';
 import { readT3Thread } from '../runtime/t3-thread.js';
 import { z } from 'zod';
 
@@ -14,7 +15,7 @@ export function coordinatorTurnRate(cli?: string | string[], thread?: string) {
     if (activity.thread.threadId !== thread) throw new Error('T3 thread identity mismatch');
     const until = Date.now();
     const since = activity.thread.createdAt;
-    if (since && Date.parse(since) < until) return { turnsPerHour: activity.thread.runCount * 3600000 / (until - Date.parse(since)),
+    if (since && Date.parse(since) < until) return { turnsPerHour: activity.thread.runCount * millisecondsPerHour / (until - Date.parse(since)),
       source: thread, window: 'lifetime', since, until: new Date(until).toISOString(), runCount: activity.thread.runCount,
       reason: 'Lifetime run average since thread creation, not a recent activity rate; T3 CLI omits message timestamps.' };
     return { ...unknown, runCount: activity.thread.runCount, sampledAssistantMessages: activity.messages.filter(message => message.role === 'assistant').length,

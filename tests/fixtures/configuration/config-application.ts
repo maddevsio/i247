@@ -37,7 +37,7 @@ export function applicationScenario() {
   coreStore(s.config).initialize();
   resumeOwnerStop(s.config, `owner-resume:${s.config.id}`, 'OWNER fixture instruction permits controlled consumer work');
   persist();
-  function apply(): z.output<typeof configurationApplySchema>;
+  function apply(): z.infer<typeof configurationApplySchema>;
   function apply(extra: string[]): unknown;
   function apply(extra: string[] = []): unknown {
     let result = '';

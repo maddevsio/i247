@@ -1,3 +1,4 @@
+import { requireGithubIdentity } from '../github/response-identity.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { ensureLabel } from '../task-fields/labels-write.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
@@ -11,11 +12,17 @@ import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 
 const issueSchema = z.object({ number: githubNumberSchema, body: z.string().nullable(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
 
+function observeIssue(repository: string, number: number) {
+  const issue = issueSchema.parse(github(`repos/${repository}/issues/${number}`));
+  requireGithubIdentity('issue number', issue.number, number);
+  return issue;
+}
+
 /** Label intent is persisted as ready before waiting is removed; explicit retries read native facts. */
 export function readyTask(settings: ReadinessConfig, number: number) {
   const policy = settings.policy ?? defaultPolicy;
   const endpoint = `repos/${settings.repository}/issues/${number}`;
-  const observe = () => issueSchema.extend({ number: z.literal(number) }).parse(github(endpoint));
+  const observe = () => observeIssue(settings.repository, number);
   const issue = observe();
   if (issue.labels.some(l => taskLabelEqual(l.name, policy.taskBacklogLabel))) throw new VerbRefusal('Only supervisor may leave backlog with task-edit --state auto');
   const metadata = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${number}`);
@@ -44,7 +51,7 @@ export function readyDependents(settings: ReadinessConfig) {
   try {
     const native = taskFieldsDriver(settings).readIssue(settings.repository, settings.issue);
     const dependents = native.blocking.nodes.filter(issue => issue.state === 'OPEN' && taskFieldsDriver(settings).inRepository(settings.repository, issue));
-    issues = dependents.map(issue => issueSchema.extend({ number: z.literal(issue.number) }).parse(github(`repos/${settings.repository}/issues/${issue.number}`)));
+    issues = dependents.map(issue => observeIssue(settings.repository, issue.number));
   } catch (error) {
     return { promoted: [], deferred: [], discoveryError: promotionError(error) };
   }

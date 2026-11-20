@@ -1,3 +1,5 @@
+export const secondaryMutationPoints = 5;
+
 export type GithubRequest = { transport: 'REST' | 'GraphQL'; mutation: boolean; opaque: boolean; quotaFree: boolean };
 
 /** Describe the actual CLI boundary; opaque CLI internals are never declared free. */

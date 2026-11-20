@@ -1,3 +1,4 @@
+import { mergeParentCount } from '../model/git-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { ciIdentityTitle } from '../ci/ci-identity.js';
 import { z } from 'zod';
@@ -68,5 +69,5 @@ function verifiedTuple(refs: unknown, tested: unknown, pair: { pr: number; head:
     .find(ref => ref.ref === mergeResultRef(pair));
   if (retained?.object.sha !== pair.merge) return false;
   const value = mergeParentsSchema.parse(tested);
-  return value.sha === pair.merge && value.parents.length === 2 && value.parents[0].sha === pair.base && value.parents[1].sha === pair.head;
+  return value.sha === pair.merge && value.parents.length === mergeParentCount && value.parents[0].sha === pair.base && value.parents[1].sha === pair.head;
 }

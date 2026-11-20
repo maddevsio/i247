@@ -1,3 +1,5 @@
+import { githubNumberSchema } from '../model/github-number.js';
+import { requireGithubIdentity } from '../github/response-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
@@ -7,6 +9,11 @@ import { readBodyState } from '../publication/github-body.js';
 import { github, readinessForIssue } from '../pr/pr-observation.js';
 import { taskCheckout } from './task-checkout.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+
+const localBranchPrefix = 'refs/heads/';
+
+const cleanupIssue = z.object({ number: githubNumberSchema, state: z.string(), body: z.string(), html_url: z.string() });
+const cleanupPull = z.object({ number: githubNumberSchema, merged: z.boolean(), head: z.object({ sha: commitShaSchema }) });
 
 /** Cleanup uses an ownership-bound checkout receipt and an explicitly retryable plan. */
 export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: string, issue: number, checkout?: string) {
@@ -26,13 +33,15 @@ function cleanupCandidate(config: FactoryConfig, actor: Actor, projectId: string
   const contract = (config.id === projectId) ? config.githubReadiness : undefined;
   if (!contract) throw new VerbRefusal('Project has no GitHub BODY contract');
   const settings = readinessForIssue(contract, issue);
-  const task = z.object({ number: z.literal(issue), state: z.string(), body: z.string(), html_url: z.string() }).parse(github(`repos/${settings.repository}/issues/${issue}`));
+  const task = cleanupIssue.parse(github(`repos/${settings.repository}/issues/${issue}`));
+  requireGithubIdentity('issue number', task.number, issue);
   const state = readBodyState(task.body, task.html_url);
   const assignment = [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.role === actor.role && a.sessionId === actor.sessionId);
   if (!assignment) throw new VerbRefusal('Cleanup requires your own task assignment');
   const pr = state!.requests.findLast(r => r.publication?.status === 'published')?.publication?.pr;
   if (task.state !== 'closed' || !pr) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
-  const pull = z.object({ number: z.literal(pr), merged: z.boolean(), head: z.object({ sha: commitShaSchema }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
+  const pull = cleanupPull.parse(github(`repos/${settings.repository}/pulls/${pr}`));
+  requireGithubIdentity('pull request number', pull.number, pr);
   if (!pull.merged) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
   return { settings, assignment, pr, pull };
 }
@@ -94,9 +103,9 @@ function removeOwnedCheckout(owned: OwnedCleanup, candidate: CleanupCandidate, l
   const remaining = refs();
   if (remaining) {
     if (remaining !== sha) throw new VerbRefusal('Local branch changed after removal; cleanup refused');
-    git('-C', main, 'branch', '-D', '--', record.branch!.slice(11));
+    git('-C', main, 'branch', '-D', '--', record.branch!.slice(localBranchPrefix.length));
     if (refs()) throw new Error('Branch deletion readback failed; retry task-cleanup');
-    removed.push(record.branch!.slice(11));
+    removed.push(record.branch!.slice(localBranchPrefix.length));
   }
   record.plan.done = true;
   context.save(record);

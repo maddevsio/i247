@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
 vi.mock('../../src/task/writer-release.js', () => ({ requireReleasedWriter: vi.fn() }));
@@ -7,7 +8,7 @@ import * as paths from 'node:path';
 import * as yaml from 'yaml';
 import * as cli from '../../src/cli/cli.js';
 import { githubExec } from '../../src/github/github-process.js';
-import { desiredScenario, operationalScenario } from '../fixtures/operational-config-fixture.js';
+import { desiredScenario, operationalScenario, readOperationalValues } from '../fixtures/operational-config-fixture.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -39,7 +40,7 @@ it('removes one desired field, restores its default and repeats without another 
   }
   expect(vi.mocked(fs.renameSync)).toHaveBeenCalledTimes(1);
   expect(vi.mocked(githubExec)).not.toHaveBeenCalled();
-  expect(yaml.parse(fs.readFileSync(s.file, 'utf8')).ci).not.toHaveProperty('runners');
+  expect(yaml.parse(fs.readFileSync(s.file, 'utf8'))).not.toHaveProperty('ci.runners');
 });
 
 it('unsets desired values through JSON without creating a legacy overlay', async () => {
@@ -48,7 +49,7 @@ it('unsets desired values through JSON without creating a legacy overlay', async
   fs.writeFileSync(request, JSON.stringify({ command: 'unset', key: 'ci.runners' }));
   let result = '';
   await cli.runCli(['config', '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--input', request, '--format', 'json'], text => { result = text; });
-  expect(JSON.parse(result).values).toContainEqual({ key: 'ci.runners', value: 1, source: 'desired-config' });
+  expect(readOperationalValues(result)).toContainEqual({ key: 'ci.runners', value: 1, source: 'desired-config' });
   expect(fs.existsSync(s.overlay)).toBe(false);
 });
 
@@ -77,7 +78,7 @@ it('preserves desired configuration on rename failure and cleans temporary files
 
 function showDelivery(delivery: Record<string, unknown>, format?: string) {
   const s = setup();
-  const config = yaml.parse(fs.readFileSync(s.file, 'utf8'));
+  const config = configMapping.parse(yaml.parse(fs.readFileSync(s.file, 'utf8')));
   config.delivery = delivery;
   fs.writeFileSync(s.file, yaml.stringify(config));
   let output = '';
@@ -108,3 +109,5 @@ it('reports adoption in text and refuses desired edits until legacy values are m
   expect(() => cli.runCli(['config', 'unset', '--config', legacy.file, ...s.flags], () => {})).toThrow('Legacy immediate operational overlay');
   expect(fs.readFileSync(legacy.file, 'utf8')).toBe(before);
 });
+
+const configMapping = z.record(z.string(), z.unknown());

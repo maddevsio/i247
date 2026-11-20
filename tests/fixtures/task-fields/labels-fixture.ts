@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { afterEach, vi } from 'vitest';
@@ -6,7 +7,9 @@ import { temporaryDirectory } from '../temp-directory.js';
 import { newTaskState } from '../../../src/task/task-metadata.js';
 import { replaceBodyState } from '../../../src/publication/github-body.js';
 import { boardGraphql } from '../board-graphql-fixture.js';
+import { githubGraphqlInputSchema } from '../input/github-request.js';
 import { runSynchronousCli } from '../input/synchronous-cli.js';
+const requestBody = z.record(z.string(), z.unknown());
 const source = `## Problem / goal
 
 Labels task.
@@ -57,14 +60,15 @@ export function labelsFixture() {
     if (command === 'git') return 'a'.repeat(40);
     const endpoint = args!.find(arg => arg.startsWith('repos/') || arg === 'user' || arg === 'graphql')!;
     const method = args!.includes('--method') ? args![args!.indexOf('--method') + 1] : 'GET';
-    const input = options?.input ? JSON.parse(String(options.input)) : {};
+    const input = options?.input ? requestBody.parse(JSON.parse(String(options.input))) : {};
     calls.push({ endpoint, method, input });
     const override = controls.before?.(endpoint, method, input);
     if (override !== undefined) return override;
     if (endpoint === 'user') return JSON.stringify({ login: project.githubReadiness!.bodyWriter });
     if (endpoint === 'graphql') {
-      if (/issueType|issueField|organization\(/.test(input.query)) throw new Error('Native fields requested by labels driver');
-      return JSON.stringify({ data: boardGraphql([...issues.values()], [], input.query) });
+      const { query } = githubGraphqlInputSchema.parse(input);
+      if (/issueType|issueField|organization\(/.test(query)) throw new Error('Native fields requested by labels driver');
+      return JSON.stringify({ data: boardGraphql([...issues.values()], [], query) });
     }
     const collection = collectionResponse(endpoint, method, args!, input, issues, labels, add);
     if (collection !== undefined) return collection;
@@ -74,7 +78,7 @@ export function labelsFixture() {
     mutateIssue(endpoint, method, args!, input, issue);
     return JSON.stringify(issue);
   });
-  const command = (verb: string, values: Record<string, string> = {}) => {
+  const command = (verb: string, values: Record<string, string> = {}): unknown => {
     const output: string[] = [];
     const flags = { config: path, format: 'json', ...values };
     runSynchronousCli([verb, ...Object.entries(flags).flatMap(([key, value]) => [`--${key}`, value])], text => output.push(text));

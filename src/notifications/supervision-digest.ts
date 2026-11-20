@@ -2,6 +2,8 @@ import type { DigestMessage } from '../schedules/schedule-driver.js';
 import { rendererCopy, roleAdviceCopy } from '../locales/renderer-copy.js';
 import { quotaAdvice } from './quota-advice.js';
 
+const unknownReasonLimit = 160;
+
 type Report = NonNullable<DigestMessage['digest']>;
 type Sensor = Report['sensors'][number];
 type Threshold = { path: string; above: number };
@@ -54,7 +56,7 @@ function sensorAdvice(sensor: Sensor, report: Report, display: { language: strin
   const thresholds = thresholdLines(sensor, configured, ru);
   if ('reason' in sensor) {
     if (sensor.id !== 'capacity' && !configured.length) return [];
-    const reason = sensor.reason.replace(/\s+/g, ' ').trim().slice(0, 160);
+    const reason = sensor.reason.replace(/\s+/g, ' ').trim().slice(0, unknownReasonLimit);
     return [`${sensor.id} · ${text.missing}: ${reason}. ${text.decide}`];
   }
   if (sensor.id === 'capacity') return [...capacityAdvice(sensor, report.project, display), ...thresholds];

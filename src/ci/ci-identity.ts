@@ -1,9 +1,10 @@
+import { abbreviateCommitSha } from '../model/git-identity.ts';
 import { verifyMergeCheckout } from './ci-merge-identity.ts';
 import { githubNativeSpawn as spawnSync } from '../github/github-native.ts';
 
 export function candidateTitle(sha: string, ref: string, pr = '') {
   if (!/^[a-f0-9]{40}$/.test(sha) || !ref || /[\r\n]/.test(ref) || pr !== '' && !/^[1-9][0-9]*$/.test(pr)) throw new Error('Invalid candidate title identity');
-  return { candidate_short_sha: sha.slice(0, 7), candidate_ref: ref, candidate_pr: pr };
+  return { candidate_short_sha: abbreviateCommitSha(sha), candidate_ref: ref, candidate_pr: pr };
 }
 
 /** The ordered batch members travel as one dispatch input and appear in the run name. */
@@ -64,7 +65,7 @@ function verifyMergeCandidate(env: NodeJS.ProcessEnv, gitSha: string, readPr: ty
 function mergeCandidateTitle(env: NodeJS.ProcessEnv) {
   const { EXPECTED_MERGE: merge, EXPECTED_SHA: head, EXPECTED_BASE: base, CANDIDATE_PR: pr } = env;
   const generated = candidateTitle(head!, env.CANDIDATE_REF!, pr);
-  if ((env.MERGE_SHORT_SHA || env.BASE_SHORT_SHA) && (env.MERGE_SHORT_SHA !== merge!.slice(0, 7) || env.BASE_SHORT_SHA !== base!.slice(0, 7))) throw new Error('Merge candidate title mismatch');
+  if ((env.MERGE_SHORT_SHA || env.BASE_SHORT_SHA) && (env.MERGE_SHORT_SHA !== abbreviateCommitSha(merge!) || env.BASE_SHORT_SHA !== abbreviateCommitSha(base!))) throw new Error('Merge candidate title mismatch');
   if (!pr || env.CANDIDATE_SHORT_SHA !== generated.candidate_short_sha) throw new Error('Merge candidate title mismatch');
   return generated;
 }

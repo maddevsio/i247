@@ -1,9 +1,13 @@
+import { z } from 'zod';
+import { capacityResultSchema } from '../../src/capacity/capacity-schema.js';
 import { quotaSandbox, resetQuotaSandbox } from '../fixtures/quota-fixture.js';
 import { chmodSync, renameSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { quotaHistory } from '../../src/capacity/capacity-history.js';
 import { observedQuota, quotaWindow, QuotaFailure, failedQuota } from '../../src/capacity/capacity-quota.js';
+
+const quotaHistoryRecord = z.object({ binding: z.string(), entry: capacityResultSchema.shape.products.element });
 
 let directory: string;
 let path: string;
@@ -37,14 +41,14 @@ it('keeps a first failure unknown and does not confuse providers or credentials'
   expect(await quotaHistory('claude', 'one', failure)).toMatchObject({ freshness: null, observed_at: null, reason: 'provider_rate_limited' });
   await quotaHistory('claude', 'one', collect);
   expect((await quotaHistory('claude', 'two', failure)).observed_at).toBeNull();
-  const saved = JSON.parse(readFileSync(path, 'utf8'));
+  const saved = quotaHistoryRecord.parse(JSON.parse(readFileSync(path, 'utf8')));
   saved.entry.product = 'codex'; writeFileSync(path, JSON.stringify(saved));
   expect((await quotaHistory('claude', 'one', failure)).observed_at).toBeNull();
 });
 
 it.each(['future', 'old', 'absent', 'failed', 'corrupt'])('refuses %s successful-history records', async kind => {
   await quotaHistory('claude', 'one', collect);
-  const saved = JSON.parse(readFileSync(path, 'utf8'));
+  const saved = quotaHistoryRecord.parse(JSON.parse(readFileSync(path, 'utf8')));
   if (kind === 'future') vi.setSystemTime(now - 1);
   if (kind === 'old') vi.setSystemTime(now + 3600001);
   if (kind === 'absent') saved.entry.quota.observed_at = null;

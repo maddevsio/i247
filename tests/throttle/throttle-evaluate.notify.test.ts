@@ -46,7 +46,7 @@ it('persists notices across observations without blocking admission or reducing 
       const snapshot = await throttleCapacity(scenario.config, 'example');
       expect(renderCapacity(snapshot)).toContain('notice: codex/300 19% < 20%');
       expect(renderCapacity(snapshot)).not.toContain('throttled: codex');
-      expect(JSON.parse(JSON.stringify(snapshot)).throttling.example.reasons[0]).toMatchObject({ strategy: 'notify', cap: null });
+      expect(JSON.parse(JSON.stringify(snapshot))).toHaveProperty('throttling.example.reasons.0', expect.objectContaining({ strategy: 'notify', cap: null }));
     });
     await withThrottle(scenario.config, 'example', () => {
       expect(requireThrottle(scenario.config, 'example')?.reasons).toHaveLength(1);

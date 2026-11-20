@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { refreshOtherPrStateLabels } from '../../src/pr/pr-base-labels.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 import { bulkLabels, labelSettings } from '../fixtures/pr-label-fixture.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());
@@ -11,7 +12,8 @@ function fixture(count = 5) {
   vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
   const execute = vi.mocked(execFileSync).mockReset().mockImplementation((_cmd, args, options) => {
     expect(args).toEqual(['api', 'graphql', '--include', '--method', 'POST', '--input', '-']);
-    const input = JSON.parse(String(options!.input)); requests.push(input);
+    const input = readGithubInput(options, githubGraphqlInputSchema);
+    requests.push(input);
     return JSON.stringify({ data: input.query.startsWith('query') ? data : {} });
   });
   return { config, data, requests, execute, refresh: () => refreshOtherPrStateLabels(config, 17, 'main') };

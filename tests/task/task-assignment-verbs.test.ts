@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
 import { prStatus } from '../../src/pr/pr-status.js';
@@ -98,7 +99,7 @@ it('blocks primary assignment before writes for backlog, waiting and missing rea
   for (const labels of [['backlog', 'ready'], ['waiting', 'ready'], []]) {
     verbState.f.issues.get(8)!.labels = labels.map(name => ({ name }));
     expect(() => assign('implementer', 'new-worker')).toThrow(/backlog|waiting|ready label required/);
-    expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.githubReadiness!, 8).advisory.admission).toMatchObject({ state: 'no', next: expect.stringMatching(/supervisor|coordinator/) });
+    expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.githubReadiness!, 8).advisory.admission).toMatchObject({ state: 'no', next: asymmetric.stringMatching(/supervisor|coordinator/) });
   }
   expect(verbState.f.calls.some(c => c.patch)).toBe(false);
   verbState.f.issues.get(8)!.labels = [{ name: 'backlog' }];
@@ -130,8 +131,8 @@ it('includes selected launch hints and explicit notices while completing assignm
   const runtime = await import('../../src/throttle/throttle-runtime.js');
   const candidate = { provider: 'opencode' as const, model: 'opencode-go/deepseek-v4.1-flash' };
   const launch = vi.spyOn(runtime, 'candidateLaunch').mockReturnValue({ candidate, reasons: ['codex below threshold until reset'], notice: null });
-  expect(assign()).toMatchObject({ launch: { requestedProfile: verbState.f.config.roles.reviewer.profile, candidate, reason: expect.stringContaining('codex below threshold until reset') },
-    next: expect.stringContaining(`capacity advisory selected ${JSON.stringify(candidate)}`) });
+  expect(assign()).toMatchObject({ launch: { requestedProfile: verbState.f.config.roles.reviewer.profile, candidate, reason: asymmetric.stringContaining('codex below threshold until reset') },
+    next: asymmetric.stringContaining(`capacity advisory selected ${JSON.stringify(candidate)}`) });
   launch.mockReturnValue({ candidate: null, reasons: [], notice: 'No candidate has verified quota; assignment proceeds' });
   expect(assign().next).toContain('No candidate has verified quota; assignment proceeds');
 });

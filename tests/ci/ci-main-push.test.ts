@@ -1,4 +1,5 @@
-import { parse } from 'yaml';
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
+import { readCheckWorkflowSteps } from './check-workflow-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -142,8 +143,8 @@ it.each([
   ['riscv64', '', ''],
 ])('selects the pinned actionlint release for %s or refuses before downloading', async (arch, platform, checksum) => {
   const { spawnSync: spawnShell } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
-  const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
-  const script = workflow.jobs.check.steps.find((step: { name?: string }) => step.name === 'Validate candidate workflows').run;
+  const script = readCheckWorkflowSteps().find(step => step.name === 'Validate candidate workflows')?.run;
+  if (!script) throw new Error('Missing workflow validation command');
   const result = spawnShell('bash', ['-c', `
     uname() { test "$1" = -m; echo '${arch}'; }
     mktemp() { echo /controlled/actionlint; }
@@ -181,7 +182,7 @@ it('bounds the empty-input intermediate batch search and publishes full-CI fallb
     expect(readFileSync(output, 'utf8')).toBe('shortpass=false\n');
     expect(execute).toHaveBeenCalledTimes(8);
     expect(spawnSync).toHaveBeenCalledWith('gh', expect.any(Array), expect.objectContaining({
-      timeout: expect.any(Number), killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: asymmetric.any(Number), killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
     }));
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import type { ciSnapshot } from '../../src/ci/ci.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -64,7 +65,7 @@ it('waits for the existing current pending run and suggests explicit retries onl
   for (const conclusion of ['failure', 'cancelled']) {
     wire.run.conclusion = conclusion;
     wire.jobs[0].conclusion = conclusion;
-    expect(observe()).toMatchObject({ ready: false, ci: { state: conclusion === 'cancelled' ? 'cancelled' : 'manual-retry', command: expect.stringContaining('i247 ci-dispatch'), inspect: expect.stringContaining('--log-failed') } });
+    expect(observe()).toMatchObject({ ready: false, ci: { state: conclusion === 'cancelled' ? 'cancelled' : 'manual-retry', command: asymmetric.stringContaining('i247 ci-dispatch'), inspect: asymmetric.stringContaining('--log-failed') } });
   }
   onlyCiReads();
 });

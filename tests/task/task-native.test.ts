@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { expect, it, vi } from 'vitest';
 import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -54,7 +55,8 @@ it('persists native plans, verifies retries and refuses changed intent or corrup
     const path = `${directory}/${readdirSync(directory).find(name => name.endsWith('.json'))!}`;
     const release = acquireLock(path + '.lock.d')!;
     try { expect(() => publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session')).toThrow('publication busy'); } finally { release(); }
-    const saved = JSON.parse(readFileSync(path, 'utf8')); saved.manifest.repository = 'different/repo';
+    const saved = nativeFieldCache.parse(JSON.parse(readFileSync(path, 'utf8')));
+    saved.manifest.repository = 'different/repo';
     writeFileSync(path, JSON.stringify(saved));
     expect(() => publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session')).toThrow('digest mismatch');
   } finally { temp.remove(); }
@@ -131,3 +133,5 @@ it('reuses the persisted native publication journal across the own-repository re
     expect(process.calls.filter(call => call.query.startsWith('mutation'))).toHaveLength(1);
   } finally { temp.remove(); }
 });
+
+const nativeFieldCache = z.looseObject({ manifest: z.record(z.string(), z.unknown()) });

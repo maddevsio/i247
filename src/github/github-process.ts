@@ -1,3 +1,4 @@
+import { millisecondsPerSecond } from '../model/time-units.js';
 import { progressWait } from '../platform/progress-wait.js';
 import { commandAccounting } from './github-accounting.js';
 export { withGithubCommand } from './github-accounting.js';
@@ -8,6 +9,13 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import type { ExecFileSyncOptionsWithStringEncoding, SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { githubNativeExec as execFileSync, githubNativeSpawn as spawnSync, githubNativeDownload } from './github-native.js';
 import { z } from 'zod';
+
+const isoHourStart = 11;
+const isoMinuteEnd = 16;
+const viewerArgCount = 2;
+const readRetryStepMs = 10_000;
+const lastReadRetryAttempt = 2;
+const uncertainWriteDelayMs = 30_000;
 
 const quotaEnvelope = z.object({ resources: z.record(z.string(), z.unknown()) });
 const quotaWindow = z.object({ remaining: z.int().nonnegative(), limit: z.int().positive(), reset: z.int().nonnegative() });
@@ -21,7 +29,7 @@ export function githubQuota(resource = 'core') {
     if (result.error || result.status !== 0) return null;
     const envelope = quotaEnvelope.parse(JSON.parse(result.stdout));
     const core = quotaWindow.parse(envelope.resources[resource]);
-    return { remaining: core.remaining, limit: core.limit, resets_at: new Date(core.reset * 1000).toISOString() };
+    return { remaining: core.remaining, limit: core.limit, resets_at: new Date(core.reset * millisecondsPerSecond).toISOString() };
   } catch { return null; }
 }
 
@@ -43,13 +51,13 @@ export function rethrowGithubRateLimit(error: unknown) {
 function checkRateLimit(stderr: unknown) {
   if (!/\b(?:403|429)\b/.test(String(stderr)) || !/rate.?limit/i.test(String(stderr))) return;
   const core = githubCore();
-  throw new GithubRateLimit(`GitHub rate limit: ${core?.remaining ?? 'unknown'} left, resets ${core?.resets_at.slice(11, 16) ?? 'unknown'}`);
+  throw new GithubRateLimit(`GitHub rate limit: ${core?.remaining ?? 'unknown'} left, resets ${core?.resets_at.slice(isoHourStart, isoMinuteEnd) ?? 'unknown'}`);
 }
 
 /** Keep subprocess failures private until the CLI renders a sanitized refusal. */
 export function githubExec(command: string, args: readonly string[], options: ExecFileSyncOptionsWithStringEncoding): string {
   const counts = commandAccounting();
-  const viewer = command === 'gh' && args.length === 2 && args[0] === 'api' && args[1] === 'user';
+  const viewer = command === 'gh' && args.length === viewerArgCount && args[0] === 'api' && args[1] === 'user';
   if (viewer && counts?.viewer !== undefined) return counts.viewer;
   const request = githubRequest(args, String(options.input ?? ''));
   const read = command === 'gh' && args[0] === 'api' && !request.mutation;
@@ -74,10 +82,10 @@ function retryRead(error: unknown, read: boolean, attempt: number, github: boole
   if (request.transport !== 'GraphQL') checkRateLimit((error as { stderr?: unknown }).stderr);
   const observation = githubRefusal(error, request, true);
   if (!github || !observation.transient) throw error;
-  const backoff = 10000 * (attempt + 1);
-  const delay = refusalDelay(observation.header, read ? backoff : 30000, Date.now());
-  if (!read || attempt === 2 || delay > backoff) throw new GithubTransient(`GitHub temporarily unavailable; retry the same command after ${Math.ceil(delay / 1000)}s (observe the outcome before repeating a write)`);
-  progressWait(delay, `GitHub retry/backoff retry-after ${delay / 1000}s`);
+  const backoff = readRetryStepMs * (attempt + 1);
+  const delay = refusalDelay(observation.header, read ? backoff : uncertainWriteDelayMs, Date.now());
+  if (!read || attempt === lastReadRetryAttempt || delay > backoff) throw new GithubTransient(`GitHub temporarily unavailable; retry the same command after ${Math.ceil(delay / millisecondsPerSecond)}s (observe the outcome before repeating a write)`);
+  progressWait(delay, `GitHub retry/backoff retry-after ${delay / millisecondsPerSecond}s`);
 }
 
 /** Binary attachments carry no GitHub API credentials or inferred core cost. */

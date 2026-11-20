@@ -1,3 +1,4 @@
+import { githubBodySchema, readGithubInput } from '../fixtures/input/github-request.js';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
 import { localHandovers } from '../../src/state/local-handovers.js';
 import { join } from 'node:path';
@@ -35,7 +36,7 @@ it('routes read and record for every configured role with trusted startup identi
   config.githubReadiness!.testFixture = true;
   coreStore(config).initialize();
   const comments: { body: string }[] = [];
-  vi.spyOn(process, 'githubExec').mockImplementation((_command, _args, options) => { comments.push(JSON.parse(String(options.input))); return '{}'; });
+  vi.spyOn(process, 'githubExec').mockImplementation((_command, _args, options) => { comments.push(readGithubInput(options, githubBodySchema)); return '{}'; });
   vi.spyOn(observation, 'githubPages').mockImplementation((endpoint, schema) => endpoint.includes('/comments') ? comments.map(comment => schema.parse(comment)) : []);
   const write = vi.fn<(text: string) => void>();
   const args = ['--config', path, '--role', 'implementer', '--session', 'worker'];
@@ -46,7 +47,7 @@ it('routes read and record for every configured role with trusted startup identi
     await runCli(['handover', 'read', ...args], write);
     expect(write.mock.calls[1][0]).toContain('Key facts; decisions');
     await runCli(['handover', ...args, '--format', 'json'], write);
-    expect(JSON.parse(write.mock.calls[2][0]).records).toHaveLength(1);
+    expect(JSON.parse(write.mock.calls[2][0])).toMatchObject({ records: [expect.any(Object) as unknown] });
     await runCli(['handover', 'record', ...args, '--text', 'replacement'], write);
     expect(write.mock.calls[3][0]).toContain('handover recorded');
     expect(() => runCli(['handover', 'record', ...args], write)).toThrow('requires --text');
@@ -96,11 +97,12 @@ it.each([
   const path = join(s.store.directory, 'state.json'), before = readFileSync(path, 'utf8');
   let output = '';
   await runCli(['handover', 'read', '--config', s.file, '--role', 'coordinator', '--session', 'actual', '--format', 'json'], text => { output += text; });
-  const result = JSON.parse(output);
+  const result: unknown = JSON.parse(output);
+  const maintenance: unknown = Object.values(operation)[0];
   expect(result).toMatchObject({ checkpointState: 'unknown', records: [], installationState: {
-    stop: { active: true, source: 'OWNER STOP' }, pending: s.store.read()!.pending, maintenance: Object.values(operation)[0],
+    stop: { active: true, source: 'OWNER STOP' }, pending: s.store.read()!.pending, maintenance,
   } });
-  expect(result.checkpointReason).toContain('installation maintenance pending');
+  expect(result).toHaveProperty('checkpointReason', expect.stringContaining('installation maintenance pending'));
   expect(readFileSync(path, 'utf8')).toBe(before);
   expect(Object.values(s.store.read()!.handovers)).toEqual([{ ...checkpoint, source: 'handover record:actual' }]);
 });

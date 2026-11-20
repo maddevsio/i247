@@ -1,3 +1,4 @@
+import { percentScale } from '../model/percent.js';
 import type { threadObservationSensor } from '../sensors/thread-observation/sensor.js';
 import { rendererCopy } from '../locales/renderer-copy.js';
 
@@ -31,7 +32,7 @@ function subjectLine(subject: Subject, threshold: number | null | undefined, cop
   const facts = subject.observation;
   const queue = facts?.queue;
   const ratio = facts?.context.fillRatio;
-  const context = typeof ratio === 'number' ? ` · ${copy.context} ${Math.round(ratio * 100)}%` : '';
+  const context = typeof ratio === 'number' ? ` · ${copy.context} ${Math.round(ratio * percentScale)}%` : '';
   const label = subject.issue === undefined ? subject.subjectRole : `${subject.subjectRole} #${subject.issue}`;
   return `${label} · ${executionLabel(queue?.runtime ?? null, copy)}${context} · ${queueLabel(queue, threshold, copy)}`;
 }

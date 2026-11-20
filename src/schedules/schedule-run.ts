@@ -1,3 +1,4 @@
+import { millisecondsPerSecond } from '../model/time-units.js';
 import { retainThreadObservations } from '../sensors/thread-observation/retention.js';
 import { coreStore } from '../config/state/core-store.js';
 import { rendererCopy } from '../locales/renderer-copy.js';
@@ -11,7 +12,7 @@ import { projectedThrottle } from '../throttle/throttle-runtime.js';
 import { scheduleThread, scheduleDriver } from './schedule-routing.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { sense, senseSnapshots } from '../sensors/sense.js';
+import { sense, senseSnapshots, type AcquiredSense } from '../sensors/sense.js';
 import { type SendDriver, type DigestMessage } from './schedule-driver.js';
 import { scheduleComparison } from './schedule-comparison.js';
 import { scheduleStore, type ScheduleState } from './schedule-store.js';
@@ -29,7 +30,6 @@ type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
 type Schedule = Extract<NonNullable<FactoryConfig['scheduling']>['schedules'][string], { backend: 'i247' }>;
 type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; sendOwnerNow?: boolean; observations: ScheduleAcquisitions };
-type Cycle = Extract<NonNullable<Parameters<typeof sense>[4]>, { report: unknown }>;
 
 function currentAudienceThread(config: FactoryConfig, id: string, role: string) {
   const binding = resolveBinding(config, role);
@@ -39,11 +39,11 @@ function currentAudienceThread(config: FactoryConfig, id: string, role: string) 
   return threadId;
 }
 
-function acquiredCycle(config: FactoryConfig, report: Report, context: AudienceContext): Cycle {
+function acquiredCycle(config: FactoryConfig, report: Report, context: AudienceContext): AcquiredSense {
   return { report, snapshots: senseSnapshots(config, report, context.core, context.now) };
 }
 
-function scheduledAdvice(config: FactoryConfig, report: Report, cycle: Cycle, previous: ScheduleState[string] | undefined, role: string) {
+function scheduledAdvice(config: FactoryConfig, report: Report, cycle: AcquiredSense, previous: ScheduleState[string] | undefined, role: string) {
   const settings = teamAdviceSettings(config);
   if (!settings || !report.teamAdvice) return { report, memory: undefined, freshAdvice: false };
   const result = scheduledTeamAdvice({ ...cycle.snapshots, config, settings }, report.teamAdvice, previous, role);
@@ -89,7 +89,7 @@ function audienceDigest(config: FactoryConfig, role: string, report: Report, det
 }
 
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
-  context: AudienceContext, cycle: Cycle) {
+  context: AudienceContext, cycle: AcquiredSense) {
   const { state, store, now, dryRun, driver } = context;
   const threadId = currentAudienceThread(config, id, role);
   const key = audienceKey(id, settings, role, threadId);
@@ -132,7 +132,7 @@ function recordPass(config: FactoryConfig, id: string, settings: Schedule, conte
   const attempted = attempts.some(value => value?.at === now);
   const timing = settings.timing;
   const next = timing.kind === 'once' ? timing.at
-    : new Date(Math.min(...attempts.map(value => (value?.at ?? now) + timing.intervalSeconds * 1000))).toISOString();
+    : new Date(Math.min(...attempts.map(value => (value?.at ?? now) + timing.intervalSeconds * millisecondsPerSecond))).toISOString();
   const at = new Date(now).toISOString();
   recordRunnerObservation(config, id, settings, { now, enabled: !completed && !sendOwnerNow, nextRunAt: completed || sendOwnerNow ? null : next,
     lastAttempt: failed || attempted ? { at, result: failed ? 'failed' : 'success' } : undefined,
@@ -201,7 +201,7 @@ async function dispatchPreparedDeclarations(config: FactoryConfig, project: stri
 
 function scheduleDue(settings: Schedule, previous: ScheduleState[string] | undefined, now: number, sendOwnerNow?: boolean) {
   if (sendOwnerNow) return true;
-  if (settings.timing.kind === 'interval') return !previous || now - previous.at >= settings.timing.intervalSeconds * 1000;
+  if (settings.timing.kind === 'interval') return !previous || now - previous.at >= settings.timing.intervalSeconds * millisecondsPerSecond;
   return now >= Date.parse(settings.timing.at) && (!previous || previous.failed);
 }
 

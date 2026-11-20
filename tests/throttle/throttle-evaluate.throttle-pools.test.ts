@@ -1,3 +1,4 @@
+import { throttleReasonsSchema } from '../../src/config/throttle-schema.js';
 import { expect, it } from 'vitest';
 import { evaluateThrottle } from '../../src/throttle/throttle-evaluate.js';
 import { throttleBuckets } from '../../src/throttle/throttle-observation.js';
@@ -20,7 +21,7 @@ it('retains stop across anonymous pool selection changes until fresh recovery or
   let state = initial;
   expect(state).toMatchObject({ mode: 'stop', reasons: [{ reset: laterReset }, {}, {}] });
   snapshot.products[0].quota.pools[0].windows[0].remaining_percent = 7;
-  state = evaluateThrottle(observe(), JSON.parse(JSON.stringify(state.reasons)), throttleNow);
+  state = evaluateThrottle(observe(), throttleReasonsSchema.parse(JSON.parse(JSON.stringify(state.reasons))), throttleNow);
   expect(state.mode).toBe('stop');
   snapshot.products[0].quota.pools.reverse();
   expect(evaluateThrottle(observe(), state.reasons, throttleNow).mode).toBe('stop');
@@ -32,7 +33,7 @@ it('retains stop across anonymous pool selection changes until fresh recovery or
 it('does not establish recovery when a previously low anonymous pool becomes unknown', () => {
   const { windows, observe, initial } = matchingPools(50);
   windows[0].remaining_percent = null;
-  const state = evaluateThrottle(observe(), JSON.parse(JSON.stringify(initial.reasons)), throttleNow);
+  const state = evaluateThrottle(observe(), throttleReasonsSchema.parse(JSON.parse(JSON.stringify(initial.reasons))), throttleNow);
   expect(state).toMatchObject({ mode: 'stop', unknown: ['codex/300'], reasons: [{ freshness: 'last_known' }, {}, {}] });
   windows[0].remaining_percent = 50;
   expect(evaluateThrottle(observe(), state.reasons, throttleNow).mode).toBe('normal');

@@ -1,3 +1,4 @@
+import { millisecondsPerSecond } from '../model/time-units.ts';
 import type { GithubRequest } from './github-request.ts';
 
 /** Interpret response envelopes/headers, never issue-body prose or credential text. */
@@ -19,11 +20,11 @@ export function githubRefusal(value: unknown, request: GithubRequest, failed: bo
 export function refusalDelay(header: string, backoff: number, now: number) {
   const retry = /retry-after:\s*([^\r\n]+)/i.exec(header)?.[1];
   if (retry) {
-    const delay = /^\d+$/.test(retry) ? Number(retry) * 1000 : Date.parse(retry) - now;
-    if (Number.isFinite(delay)) return Math.max(1000, delay);
+    const delay = /^\d+$/.test(retry) ? Number(retry) * millisecondsPerSecond : Date.parse(retry) - now;
+    if (Number.isFinite(delay)) return Math.max(millisecondsPerSecond, delay);
   }
   const reset = /x-ratelimit-reset:\s*(\d+)/i.exec(header)?.[1];
-  if (/x-ratelimit-remaining:\s*0\b/i.test(header) && reset) return Math.max(1000, Number(reset) * 1000 - now);
+  if (/x-ratelimit-remaining:\s*0\b/i.test(header) && reset) return Math.max(millisecondsPerSecond, Number(reset) * millisecondsPerSecond - now);
   return backoff;
 }
 

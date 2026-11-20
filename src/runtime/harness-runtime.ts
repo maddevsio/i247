@@ -1,3 +1,4 @@
+import { bytesPerMebibyte } from '../model/byte-units.js';
 import { cliCommand, nodeEnvironment } from './cli-command.js';
 import { commandPhase, commandWaiting, progressQuiet } from '../platform/command-progress.js';
 import { fileURLToPath } from 'node:url';
@@ -9,13 +10,17 @@ import { spawnSync } from 'node:child_process';
 import { loadConfig } from '../config/config-file.js';
 import { runtimeSmoke } from './harness-runtime-smoke.js';
 
+const runtimeCommandTimeoutMs = 1_200_000;
+const runtimeOutputMebibytes = 16;
+const runtimeCommandByteLimit = runtimeOutputMebibytes * bytesPerMebibyte;
+
 /** All external execution is bounded here; callers may replace the process boundary. */
 export function runtimeCommand(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): string {
   const npm = command === 'npm';
   const resolved = cliCommand([command, ...args]);
   const executable = npm ? process.execPath : resolved[0];
   const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', progressEntry(), command, ...args] : resolved.slice(1);
-  const result = spawnSync(executable, parameters, { cwd, env: { ...nodeEnvironment(env), I247_QUIET_PROGRESS: progressQuiet() ? '1' : '0' }, ...(npm ? { stdio: ['ignore', 'pipe', 'inherit'] as const } : {}), encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024 });
+  const result = spawnSync(executable, parameters, { cwd, env: { ...nodeEnvironment(env), I247_QUIET_PROGRESS: progressQuiet() ? '1' : '0' }, ...(npm ? { stdio: ['ignore', 'pipe', 'inherit'] as const } : {}), encoding: 'utf8', timeout: runtimeCommandTimeoutMs, maxBuffer: runtimeCommandByteLimit });
   if (result.error || result.status !== 0) throw new Error(`Runtime command failed: ${command} ${args[0]}`);
   return result.stdout;
 }

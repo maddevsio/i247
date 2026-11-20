@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as checkout from '../../src/task/task-checkout.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -87,6 +88,16 @@ it('refuses open issues, unmerged PRs, absent publication and foreign canonical 
   delete f.config.githubReadiness; expect(() => run()).toThrow('BODY contract');
   expect(removedCalls()).toHaveLength(0);
 });
+it('rejects a response for another issue or pull request before removing work', () => {
+  const issue = f.issues.get(8)!;
+  issue.number = 9;
+  expect(() => run()).toThrow('GitHub response identity mismatch: issue number');
+  issue.number = 8;
+  f.pull.number = 18;
+  expect(() => run()).toThrow('GitHub response identity mismatch: pull request number');
+  expect(removedCalls()).toHaveLength(0);
+});
+
 it.each(['reviewer', 'acceptor'])('cleans only the separately bound %s checkout', role => {
   const actor = { role, sessionId: role };
   assignDecision(actor);
@@ -96,7 +107,7 @@ it.each(['reviewer', 'acceptor'])('cleans only the separately bound %s checkout'
 });
 it('refuses unique local commits and unknown ancestry before any destructive operation or plan', () => {
   unique = '1'; expect(() => run()).toThrow('not proven preserved');
-  expect(JSON.parse(fs.readFileSync(file(), 'utf8')).plan).toBeNull();
+  expect(readCheckout()).toHaveProperty('plan', null);
   unique = '0'; failure = 'ancestry'; expect(() => run()).toThrow('not proven preserved');
   expect(removedCalls()).toHaveLength(0); expect(trees).toHaveLength(2); expect(refs).toBe(candidateSha);
 });
@@ -121,7 +132,7 @@ it('protects main, detached, unlisted, dirty, changed, reused and externally che
 });
 it('rejects invalid binding identities, repositories and rebinding after a plan is persisted', () => {
   remote = 'git@github.com:foreign/repo.git'; expect(() => run()).toThrow('repository'); remote = 'git@github.com:maddevsio/i247.git';
-  changeRecord({ identity: { ...JSON.parse(fs.readFileSync(file(), 'utf8')).identity, sessionId: 'foreign' } }); expect(() => run()).toThrow('identity mismatch');
+  changeRecord({ identity: { ...readCheckout().identity, sessionId: 'foreign' } }); expect(() => run()).toThrow('identity mismatch');
   fs.rmSync(file());
   vi.mocked(process.cwd).mockReturnValue(main); expect(() => bind()).toThrow('linked worktree');
   vi.mocked(process.cwd).mockReturnValue(directory.path); expect(() => bind()).toThrow('linked worktree');
@@ -134,7 +145,9 @@ it('rejects invalid binding identities, repositories and rebinding after a plan 
 it.each(['remove', 'after-remove', 'branch', 'after-branch', 'branch-readback', 'remove-readback'])('recovers %s failure after restart from main using only the bound plan', failurePoint => {
   failure = failurePoint; expect(() => run()).toThrow(/uncertain|readback/);
   vi.mocked(process.cwd).mockReturnValue(main); failure = '';
-  expect(run()).toMatchObject({ command: 'task-cleanup', removed: expect.any(Array) });
+  const result = run();
+  expect(result.command).toBe('task-cleanup');
+  expect(result.removed).toBeInstanceOf(Array);
   expect(refs).toBe(''); expect(trees).toHaveLength(1);
   expect(run()).toMatchObject({ removed: [] });
 });
@@ -176,7 +189,7 @@ it('reports the remaining branch deletion as JSON after a restarted partial clea
 });
 
 it('refuses a recreated path even with the same branch and SHA, and missing worktree directories', () => {
-  const token = JSON.parse(fs.readFileSync(file(), 'utf8')).token;
+  const token = readCheckout().token;
   changeRecord({ token: 'previous-directory-instance' });
   expect(() => run()).toThrow('directory was replaced'); expect(() => bind()).toThrow('already bound');
   expect(removedCalls()).toHaveLength(0);
@@ -252,7 +265,8 @@ it.each(['review', 'decide'])('publishes %s from a detached linked checkout at t
   publish();
   expect(f.state().decisions).toEqual(expect.arrayContaining([expect.objectContaining({ sha: candidateSha })]));
   expect(f.state().requests.some(r => r.publication?.status === 'published')).toBe(true);
-  expect(f.comments.get(17)).toEqual(expect.arrayContaining([expect.objectContaining({ body: expect.stringContaining('@ ' + candidateSha) })]));
+  expect(f.comments.get(17)?.some(comment => typeof comment === 'object' && comment !== null && 'body' in comment
+    && typeof comment.body === 'string' && comment.body.includes('@ ' + candidateSha))).toBe(true);
   expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toMatchObject({ branch: null, path: own });
 });
 
@@ -270,7 +284,7 @@ function cleanupGit(args: NonNullable<Parameters<typeof execFileSync>[1]>) {
 
 function removeWorktree() {
 
-  expect(JSON.parse(fs.readFileSync(file(), 'utf8')).plan).toMatchObject({ sha: candidateSha, head: candidateSha, pr: 17, done: false });
+  expect(readCheckout()).toMatchObject({ plan: { sha: candidateSha, head: candidateSha, pr: 17, done: false } });
   if (failure === 'remove') throw new Error('remove uncertain');
   if (failure !== 'remove-readback') { trees = trees.filter(w => w.path !== own); fs.rmSync(own, { recursive: true }); }
   if (failure === 'after-remove') throw new Error('remove outcome uncertain');
@@ -296,3 +310,9 @@ it('selects submission authority by capability for a renamed worker', () => {
   fs.rmSync(file()); bind(actor);
   expect(run(actor)).toMatchObject({ removed: [own, 'feature/task'] });
 });
+
+const checkoutOutput = z.looseObject({ identity: z.record(z.string(), z.unknown()), token: z.string() });
+
+function readCheckout() {
+  return checkoutOutput.parse(JSON.parse(fs.readFileSync(file(), 'utf8')));
+}

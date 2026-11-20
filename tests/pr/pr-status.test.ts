@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import * as ownerPrStatusFixture from '../fixtures/pr-status-fixture.js';
 import { execFileSync } from 'node:child_process';
@@ -9,7 +10,7 @@ import * as ownerPrStatus from '../../src/pr/pr-status.js';
   it('keeps all configured outcomes, unknown cycle/decisions, exact head and self-explanatory native statuses', () => {
     const result = ownerPrStatusFixture.status();
     expect(result.rows.map(r => r.id)).toEqual(ownerPrStatusFixture.example().outcomes.map(r => r.id));
-    expect(result).toMatchObject({ head: ownerPrStatusFixture.candidateSha, cycle: 'unknown', readiness: expect.stringContaining('incomplete') });
+    expect(result).toMatchObject({ head: ownerPrStatusFixture.candidateSha, cycle: 'unknown', readiness: asymmetric.stringContaining('incomplete') });
     expect(result.rows[1]).toMatchObject({ status: '✅ passed — native CI at this SHA', sha: ownerPrStatusFixture.candidateSha });
     expect(result.rows[2].status).toContain('independent review missing');
     expect(result.rows[3].refs).toEqual([]);
@@ -172,7 +173,7 @@ it.each(['## Supervisor cleanup', ' ## Cleanup', '  ## Cleanup', '   ## Cleanup'
   const writes = ownerPrStatusFixture.prState.writes.length;
   expect(() => ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toThrow('move it to Notes or an issue comment');
   expect(ownerPrStatus.prCheck(ownerPrStatusFixture.example(), 16)).toMatchObject({ published: false,
-    blockers: [{ next: expect.stringContaining('move it to Notes or an issue comment') }] });
+    blockers: [{ next: asymmetric.stringContaining('move it to Notes or an issue comment') }] });
   expect(ownerPrStatusFixture.prState.current.body).toBe(original + extra);
   expect(ownerPrStatusFixture.prState.writes).toHaveLength(writes);
   ownerPrStatusFixture.prState.current.body = original;

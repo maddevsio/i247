@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { job, reply, run, observe } from '../fixtures/ci-fixture.js';
 import * as childProcess from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -67,7 +68,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
 {
   it('preserves run/job/source identity and terminal evidence', () => {
     expect(observe()).toMatchObject({ status: 'success', candidate_sha: head, tested_sha: head, identity: 'head',
-      source: 'github-actions/gh-api', run, jobs: [job], observed_at: expect.any(String) });
+      source: 'github-actions/gh-api', run, jobs: [job], observed_at: asymmetric.any(String) });
     expect(childProcess.spawnSync).toHaveBeenNthCalledWith(1, 'gh', ['api', '--hostname', 'github.com', 'repos/maddevsio/i247/actions/runs/42', '--include'], expect.objectContaining({ timeout: 30000, maxBuffer: 2 * 1048576, stdio: ['ignore', 'pipe', 'pipe'] }));
     expect(vi.mocked(childProcess.spawnSync).mock.calls[1][1]).toContain('repos/maddevsio/i247/actions/runs/42/attempts/1/jobs?per_page=100');
   });
@@ -240,7 +241,7 @@ it('reads later run and job pages before deciding exact-head CI', () => {
   const jobs = Array.from({ length: 100 }, (_, index) => ({ ...job, id: 1000 + index, name: 'optional' }));
   reply({ total_count: 101, workflow_runs: runs }, { total_count: 101, workflow_runs: [run] },
     run, { total_count: 101, jobs }, { total_count: 101, jobs: [job] });
-  expect(ciSnapshot(config(), { project: 'example', sha: head })).toMatchObject({ status: 'success', jobs: expect.arrayContaining([job]) });
+  expect(ciSnapshot(config(), { project: 'example', sha: head })).toMatchObject({ status: 'success', jobs: asymmetric.arrayContaining([job]) });
   const endpoints = vi.mocked(childProcess.spawnSync).mock.calls.map(call => call[1]![3]);
   expect(endpoints).toContain(`repos/maddevsio/i247/actions/workflows/check.yml/runs?head_sha=${head}&per_page=100&page=2`);
   expect(endpoints).toContain('repos/maddevsio/i247/actions/runs/42/attempts/1/jobs?per_page=100&page=2');

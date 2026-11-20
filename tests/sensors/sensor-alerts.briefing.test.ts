@@ -15,7 +15,7 @@ it('bounds an explicitly selected briefing sensor and names the next available r
   const write = vi.fn<(text: string) => void>();
   const briefing = (section = 'sensorAlerts') => showBriefing(cliInput(['briefing', '--config', path,
     '--role', 'implementer', '--section', section], write));
-  const alerts = () => JSON.parse(write.mock.lastCall![0]);
+  const alerts = (): unknown => JSON.parse(write.mock.lastCall![0]);
   const sensor = sensorConfigSchema.parse({ command: ['controlled-reading'], timeoutMs: 9000,
     thresholds: [{ path: 'load', above: 1 }], briefing: { timeoutMs: 100 } });
   try {
@@ -43,8 +43,8 @@ it('bounds an explicitly selected briefing sensor and names the next available r
     await briefing();
     expect(read.mock.calls.at(-1)![0].sensors?.reading.timeoutMs).toBe(75);
     expect(loadConfig(path).sensors?.reading.timeoutMs).toBe(9000);
-    expect(alerts()[0]).toMatchObject({ reason: 'Observation exceeded its 75 ms deadline',
-      next: 'Configured destination for digest is implementer (observed-thread).' });
+    expect(alerts()).toHaveProperty('0', expect.objectContaining({ reason: 'Observation exceeded its 75 ms deadline',
+      next: 'Configured destination for digest is implementer (observed-thread).' }));
     await briefing('all');
     expect(write.mock.lastCall![0]).toContain('NOT OBSERVED · reading: Observation exceeded its 75 ms deadline. Configured destination for digest is implementer (observed-thread).');
 

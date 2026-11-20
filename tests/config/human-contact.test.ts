@@ -2,7 +2,7 @@ import { readTrackedConfig as fixture } from '../../src/config/tracked-config.js
 import { expect, it } from 'vitest';
 import { parseConfig } from '../../src/config/config.js';
 import { resolveHumanContact } from '../../src/config/human-contact.js';
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import * as briefingOutput from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
@@ -11,7 +11,7 @@ it.each(['i247.yaml', 'i247.bootstrap.yaml', 'tests/fixtures/workflow-no-accepto
   const [projectId, project] = [[config.id, config] as const][0];
   for (const [roleId, role] of Object.entries(config.roles)) {
     const source = startupContext(config, roleId, projectId, file, undefined, false);
-    const context = JSON.parse(source);
+    const context = readStartupBriefing(source);
     expect(context.workflowEntry).toEqual(config.workflow?.entry ?? null);
     expect(context.executionTopology.entrypoint).toBe(config.topology.entrypoint);
     expect(context.humanContact).toBe(role.human);
@@ -36,7 +36,7 @@ it('keeps omitted entry explicit and defaults contact to none', () => {
   const config = configuration();
   delete config.roles.implementer.human;
   expect(resolveHumanContact(config, 'implementer')).toBe('none');
-  const context = JSON.parse(startupContext(config, 'implementer', 'example'));
+  const context = readStartupBriefing(startupContext(config, 'implementer', 'example'));
   expect(context.workflowEntry).toBeNull();
   expect(context.humanContact).toBe('none');
 });
@@ -44,10 +44,10 @@ it('keeps omitted entry explicit and defaults contact to none', () => {
 it.each(['inform', 'ask', 'none'] as const)('uses %s contact guidance independently of role permissions', human => {
   const config = configuration();
   config.roles.supervisor.human = human;
-  const supervisor = JSON.parse(startupContext(config, 'supervisor', 'example'));
+  const supervisor = readStartupBriefing(startupContext(config, 'supervisor', 'example'));
   expect(supervisor.communication).toContain(({ ask: 'Discuss product', inform: 'without waiting', none: 'never ask the user' })[human]);
   config.roles.implementer.human = human;
-  const worker = JSON.parse(startupContext(config, 'implementer', 'example'));
+  const worker = readStartupBriefing(startupContext(config, 'implementer', 'example'));
   expect(worker.communication).toContain(({ ask: 'may ask the user', inform: 'cannot ask', none: 'never ask the user' })[human]);
 });
 
@@ -74,10 +74,10 @@ it.each(['none', 'inform', 'ask'] as const)('keeps the complete supervisor brief
   config.roles.supervisor.human = human;
   delete config.supervision;
   const source = startupContext(config, 'supervisor', 'i247');
-  const context = JSON.parse(source);
+  const context = readStartupBriefing(source);
   const text = briefingOutput.renderBriefingDetails(source);
   const questions = human === 'ask' ? 'discuss product/technical questions with the owner' : 'route product/technical questions through the coordinator';
-  expect(context.supervision.duties).toContain(questions);
+  expect(context.supervision?.duties).toContain(questions);
   expect(context.next).toContain(questions);
   for (const output of [source, text]) {
     expect(output).toContain(questions);

@@ -1,3 +1,4 @@
+import { prettyJson } from '../output/json.js';
 import { selectInstallation } from './cli-installation.js';
 import { withConfigSnapshot } from '../config/config-file.js';
 import { runContext } from './cli-dispatch.js';
@@ -15,7 +16,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
     else context.write(help.cliHelp(context.command, context.values));
     return;
   }
-  if (context.values.schema) { context.write(JSON.stringify(schemaDocument(context.command, context.values), null, 2) + '\n'); return; }
+  if (context.values.schema) { context.write(prettyJson(schemaDocument(context.command, context.values)) + '\n'); return; }
   return withConfigSnapshot(() => {
     selectInstallation(context);
     return cliProgress.withCliProgress(context, () => withThrottleCommand(context, () => runContext(context)));

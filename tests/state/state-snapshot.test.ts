@@ -1,3 +1,4 @@
+import { readJsonMapping } from '../fixtures/input/json-mapping.js';
 import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -16,7 +17,7 @@ function snapshot() {
 
 it.each(['unknown-file', 'incomplete-manifest', 'foreign-identity'])('refuses %s without changing active state', condition => {
   const s = snapshot(), before = readFileSync(join(s.store.directory, 'state.json'), 'utf8');
-  const manifest = JSON.parse(readFileSync(s.manifest, 'utf8'));
+  const manifest = readJsonMapping(readFileSync(s.manifest, 'utf8'));
   if (condition === 'unknown-file') writeFileSync(join(s.directory, 'unknown'), 'preserve', { mode: 0o600 });
   else {
     if (condition === 'incomplete-manifest') manifest.files = [];

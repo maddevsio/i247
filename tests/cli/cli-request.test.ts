@@ -112,7 +112,7 @@ it('routes discovery and an explicit override to independent config authority an
   }
   const nested = join(alpha.temp.path, 'nested');
   fs.mkdirSync(nested);
-  const run = async (...args: string[]) => {
+  const run = async (...args: string[]): Promise<unknown> => {
     let output = '';
     await runCli([...args, '--format', 'json'], text => { output += text; });
     return JSON.parse(output);
@@ -124,7 +124,7 @@ it('routes discovery and an explicit override to independent config authority an
   try {
     process.chdir(nested);
     for (const [id, selectors] of [['alpha', alphaArgs], ['beta', betaArgs]] as const) {
-      expect((await run('config', 'show', ...selectors)).project).toBe(id);
+      expect(await run('config', 'show', ...selectors)).toHaveProperty('project', id);
       expect(await run('state', 'initialize', ...selectors, '--role', 'supervisor', '--session', 'operator', '--value', `acknowledge-unknown:${id}`)).toHaveProperty('initialized', true);
     }
     await run(...bind, '--role', 'coordinator', ...alphaArgs);

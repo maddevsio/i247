@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
@@ -112,5 +113,5 @@ it('starts Codex from HOME with minimal PATH without requiring a shell', async (
   mkdirSync(home + '/.local/bin', { recursive: true });
   writeFileSync(home + '/.local/bin/codex', '', { mode: 0o755 });
   expect((await ownerCapacityCodex.collectCodex()).quota.status).toBe('available');
-  expect(processes.spawn).toHaveBeenCalledWith(home + '/.local/bin/codex', ['app-server', '--listen', 'stdio://'], expect.objectContaining({ env: expect.objectContaining({ PATH: expect.stringContaining(home + '/minimal') }) }));
+  expect(processes.spawn).toHaveBeenCalledWith(home + '/.local/bin/codex', ['app-server', '--listen', 'stdio://'], expect.objectContaining({ env: asymmetric.objectContaining({ PATH: asymmetric.stringContaining(home + '/minimal') }) }));
 });

@@ -1,3 +1,4 @@
+import { prettyJson } from '../output/json.js';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
@@ -11,7 +12,7 @@ export function saveNativePlan<T extends z.ZodType>(path: string, manifest: z.in
   const normalized = schema.parse(manifest);
   mkdirSync(dirname(path), { recursive: true });
   const expected = digest(normalized);
-  try { writeFileSync(path, JSON.stringify({ manifest: normalized, digest: expected }, null, 2) + '\n', { flag: 'wx', mode: 0o600, flush: true }); }
+  try { writeFileSync(path, prettyJson({ manifest: normalized, digest: expected }) + '\n', { flag: 'wx', mode: 0o600, flush: true }); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     loadNativePlan(path, expected, schema);

@@ -15,7 +15,7 @@ function linuxInstance(pid: number): ProcessInstance {
   try { stat = readFileSync(`/proc/${pid}/stat`, 'utf8'); }
   // hidepid=2 also returns ENOENT for live processes; missing visibility is not death.
   catch { return { state: 'unknown' }; }
-  const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+  const fields = stat.slice(stat.lastIndexOf(')') + ') '.length).split(' ');
   if (['Z', 'X'].includes(fields[0])) return { state: 'dead' };
   if (!/^\d+$/.test(fields[19])) return { state: 'unknown' };
   return { state: 'running', identity: `${boot}:${fields[19]}` };

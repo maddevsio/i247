@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -6,6 +7,8 @@ import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('node:fs', async original => ({ ...await original<typeof fs>(), linkSync: vi.fn() }));
+const persistedPlan = z.object({ pr: z.int(), merge: z.string() });
+
 const actualFs = await vi.importActual<typeof fs>('node:fs');
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const original = 'a'.repeat(40), base = 'b'.repeat(40), merge = 'c'.repeat(40), tree = 'd'.repeat(40);
@@ -36,7 +39,7 @@ afterEach(() => { vi.restoreAllMocks(); temp.remove(); });
 
 it('prepares factory objects without a checkout and persists a complete bound plan before exact lease push', () => {
   expect(run()).toBe(merge);
-  const plan = JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + plans()[0], 'utf8'));
+  const plan: unknown = JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + plans()[0], 'utf8'));
   expect(plan).toEqual({ version: 1, repository: 'maddevsio/project-24-7', pr: 17, head: original, base, ref: 'feature', merge });
   expect(fs.readdirSync(temp.path + '/.state/delivery-queue')).toEqual(plans());
   expect(gitCalls('push')[0][1]).toEqual(['push', `--force-with-lease=refs/heads/feature:${original}`, `https://github.com/${repository}.git`, `${merge}:refs/heads/feature`]);
@@ -83,6 +86,15 @@ it('uses an already published immutable plan after a competing creator and refus
   remote = original; expect(run).toThrow('not writable');
   expect(fs.readdirSync(temp.path + '/.state/failure')).toEqual([]);
 });
+it('refuses a published plan whose identity changed before readback', () => {
+  vi.mocked(fs.linkSync).mockImplementation((source, target) => {
+    actualFs.linkSync(source, target);
+    fs.writeFileSync(target, JSON.stringify({ version: 1, repository, pr: 17, head: original, base, ref: 'different', merge }));
+  });
+  expect(run).toThrow('retained merge plan identity changed');
+  expect(gitCalls('push')).toHaveLength(0);
+});
+
 it('rejects malformed tree output without publishing a plan or pushing', () => {
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => args?.[0] === 'merge-tree' ? 'invalid-tree' : transport(command, args, options));
@@ -122,7 +134,10 @@ function gitResponse(args: Parameters<typeof execFileSync>[1]) {
     return problem === 'parents' ? base : `${original} ${base}`;
   }
   if (op === 'push') {
-    const persisted = plans().map(name => JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + name, 'utf8'))).find(plan => plan.pr === 17);
+    const persisted = plans().map(name => {
+      const contents = fs.readFileSync(temp.path + '/.state/delivery-queue/' + name, 'utf8');
+      return persistedPlan.safeParse(JSON.parse(contents)).data;
+    }).find(plan => plan?.pr === 17);
     expect(persisted).toMatchObject({ merge });
     remote = merge;
     if (problem === 'uncertain') throw new Error('Push outcome unknown');

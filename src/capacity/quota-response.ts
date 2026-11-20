@@ -1,19 +1,22 @@
 import type { ClientRequest, IncomingMessage } from 'node:http';
 import { QuotaFailure } from './capacity-quota.js';
 
+const maximumResponseBytes = 65_536;
+const httpStatus = { ok: 200, unauthorized: 401, forbidden: 403, tooManyRequests: 429 };
+
 /** Bounded JSON transport shared by fixed usage and explicit reset endpoints. */
 export function quotaResponse(response: IncomingMessage, request: () => ClientRequest, resolve: (value: unknown) => void, reject: (error: unknown) => void) {
   const chunks: Buffer[] = [];
   let bytes = 0;
   response.on('data', (chunk: Buffer) => {
     bytes += chunk.length;
-    if (bytes > 65536) request().destroy(new QuotaFailure('output_limit'));
+    if (bytes > maximumResponseBytes) request().destroy(new QuotaFailure('output_limit'));
     else chunks.push(chunk);
   });
   response.on('error', () => request().destroy(new QuotaFailure('network_error')));
   response.on('end', () => {
     const status = response.statusCode;
-    if (status !== 200) {
+    if (status !== httpStatus.ok) {
       reject(new QuotaFailure(quotaFailureReason(status)));
       return;
     }
@@ -24,9 +27,9 @@ export function quotaResponse(response: IncomingMessage, request: () => ClientRe
 
 function quotaFailureReason(status: number | undefined) {
   switch (status) {
-    case 401: return 'provider_unauthorized';
-    case 403: return 'provider_forbidden';
-    case 429: return 'provider_rate_limited';
+    case httpStatus.unauthorized: return 'provider_unauthorized';
+    case httpStatus.forbidden: return 'provider_forbidden';
+    case httpStatus.tooManyRequests: return 'provider_rate_limited';
     case undefined:
     default: return 'provider_error';
   }

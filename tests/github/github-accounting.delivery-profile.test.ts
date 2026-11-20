@@ -1,3 +1,4 @@
+import { readDeliverySnapshotResponse } from '../fixtures/input/delivery-snapshot-response.js';
 import { data, prepareDeliveryCandidate, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { githubDelivery } from '../../src/delivery/github-delivery.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
@@ -53,8 +54,10 @@ it('profiles workflow delivery readiness independently of CI waiting and merge e
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (args?.[1] === 'graphql') {
-      const response = JSON.parse(String(transport(command, args, options)));
-      response.data.repository.pullRequest.files.nodes = [{ path: '.github/workflows/check.yml', changeType: 'MODIFIED' }];
+      const response = readDeliverySnapshotResponse(String(transport(command, args, options)));
+      const pull = response.data.repository.pullRequest;
+      if (!pull) throw new Error('Missing pull request in delivery snapshot fixture');
+      pull.files.nodes = [{ path: '.github/workflows/check.yml', changeType: 'MODIFIED' }];
       return 'HTTP/2 200\r\nX-OAuth-Scopes: repo, workflow\r\n\r\n' + JSON.stringify(response);
     }
     if (String(args?.[1]).includes('/files?')) return JSON.stringify([{ filename: '.github/workflows/check.yml' }]);

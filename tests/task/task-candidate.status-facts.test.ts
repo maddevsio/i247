@@ -102,7 +102,7 @@ it('routes closed merged candidate reporting and exact-head record retry to the 
 it('keeps observed delivery facts while diagnosing missing, ambiguous and unauthorized configured routes', () => {
   const c = candidate();
   c.status.nativeState = 'closed'; f.pull.merged = true;
-  expect(c.project()).toMatchObject({ phase: 'Delivered (record pending)', next: expect.stringContaining('Missing workflow delivery route') });
+  expect(c.project()).toMatchObject({ phase: 'Delivered (record pending)', next: expect.stringContaining('Missing workflow delivery route') as unknown });
   deliveryRoute(c, ['shipper', 'coordinator']);
   expect(c.project().next).toContain('Ambiguous workflow delivery route: shipper, coordinator');
   deliveryRoute(c);
@@ -115,7 +115,7 @@ it('keeps observed delivery facts while diagnosing missing, ambiguous and unauth
 });
 it('shows ready and deliver only with current result, CI and all required decisions', () => {
   const c = candidate();
-  expect(c.project()).toMatchObject({ phase: expect.stringContaining('ready'), next: expect.stringContaining('deliver') });
+  expect(c.project()).toMatchObject({ phase: expect.stringContaining('ready') as unknown, next: expect.stringContaining('deliver') as unknown });
   const result = c.project();
   expect(result.summary).toBe('result ✅ verified aaaaaaa · CI ✅ · review ✅ · acceptance ✅');
   const taskText = renderTask(result, { project: 'example', config: 'i247.yaml' }, result.ci);
@@ -171,7 +171,7 @@ it('requires merging the current base before delivery when the candidate is behi
   Object.assign(f.pull, { base: { sha: 'c'.repeat(40) } });
   const original = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 2 }) : original(...args));
-  expect(c.project()).toMatchObject({ phase: expect.stringContaining('behind main'), next: expect.stringContaining('merge origin/main') });
+  expect(c.project()).toMatchObject({ phase: expect.stringContaining('behind main') as unknown, next: expect.stringContaining('merge origin/main') as unknown });
   vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 0 }) : original(...args));
   expect(c.project().phase).toContain('ready');
   delete (f.pull as { base?: unknown }).base;
@@ -245,7 +245,8 @@ it.each(currentBaseCases)('routes approved $mode candidate using strict $observa
     if (endpoint.endsWith('/runs/42')) return run;
     throw new Error(endpoint);
   });
-  const retained = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17', allowPreviousBase: true }); expect(retained).toMatchObject({ status: green ? 'success' : 'pending', base_sha: previousSha, run: { id: 42 }, jobs: expect.arrayContaining(jobs) });
+  const retained = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17', allowPreviousBase: true }); expect(retained).toMatchObject({ status: green ? 'success' : 'pending', base_sha: previousSha, run: { id: 42 } });
+  expect(retained.jobs).toEqual(expect.arrayContaining(jobs));
   const approval = structuredClone(c.status.decisions); if (mode === 'rollback') reviewRoute(c, false);
   expect(c.status.decisions).toEqual(approval);
   const strict = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17' });

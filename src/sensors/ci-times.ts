@@ -5,6 +5,9 @@ import { readCheckArtifact, readCiArtifact } from '../ci/ci-brief.js';
 import { runSchema } from '../ci/ci-evidence.js';
 import type { FactoryConfig } from '../config/config.js';
 
+const slowTestLimit = 10;
+const slowStepLimit = 3;
+
 const successfulRunsSchema = z.object({ workflow_runs: z.array(runSchema) });
 const runJobsSchema = z.object({ jobs: z.array(z.object({ steps: z.array(z.object({ name: z.string() })).default([]) })) });
 
@@ -38,9 +41,9 @@ function fullRun(repository: string, run: z.infer<typeof runSchema>, sha: string
   if (!report?.stages.some(stage => stage.name === 'tests' && stage.status === 'passed')) return null;
   const tests = readCiArtifact(repository, identity.run, `check-${identity.run}-${identity.attempt}`, '_temp/test-progress.json', value => filesSchema.parse(value));
   const steps = report.stages.map(stage => ({ name: stage.name, durationMs: stage.duration_ms }));
-  const slowestTests = tests?.files.sort((a, b) => b.duration_ms - a.duration_ms || a.file.localeCompare(b.file)).slice(0, 10) ?? null;
+  const slowestTests = tests?.files.sort((a, b) => b.duration_ms - a.duration_ms || a.file.localeCompare(b.file)).slice(0, slowTestLimit) ?? null;
   const durations = steps.flatMap(step => step.durationMs === null ? [] : [step.durationMs]);
-  const topSteps = steps.filter(step => step.durationMs !== null).sort((a, b) => b.durationMs! - a.durationMs! || a.name.localeCompare(b.name)).slice(0, 3);
+  const topSteps = steps.filter(step => step.durationMs !== null).sort((a, b) => b.durationMs! - a.durationMs! || a.name.localeCompare(b.name)).slice(0, slowStepLimit);
   return { medianStepMs: median(durations), medianTestMs: median(slowestTests?.map(test => test.duration_ms) ?? []), run: { ...identity, url: run.html_url }, steps, topSteps, slowestTests,
     maxStepMs: durations.length ? Math.max(...durations) : null, maxTestMs: slowestTests?.[0]?.duration_ms ?? null };
 }

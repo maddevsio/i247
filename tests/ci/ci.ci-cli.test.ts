@@ -13,7 +13,9 @@ const fixtureFile = scopedConfigFile();
 it('suggests explicit exact-ref/SHA commands without executing them and distinguishes cancellation from source failure', () => {
   for (const conclusion of ['failure', 'cancelled']) {
     const result = observe({ conclusion }, [{ ...job, conclusion }]);
-    expect(ciNext(result, 'feature', '4')).toMatchObject({ state: conclusion === 'cancelled' ? 'cancelled' : 'manual-retry', command: `i247 ci-dispatch --pr '4' --sha '${head}' --ref 'feature'`, inspect: expect.stringContaining('--log-failed') });
+    const next = ciNext(result, 'feature', '4');
+    expect(next).toMatchObject({ state: conclusion === 'cancelled' ? 'cancelled' : 'manual-retry', command: `i247 ci-dispatch --pr '4' --sha '${head}' --ref 'feature'` });
+    expect(next.inspect).toContain('--log-failed');
   }
   reply({ total_count: 0, workflow_runs: [] });
   const missing = ciSnapshot(config(), { project: 'example', sha: head });
@@ -39,9 +41,9 @@ it('binds optional PR context to exact HEAD and generates its dispatch identity 
   const write = vi.fn<(text: string) => void>();
   reply({ ...pull, state: 'open' }, { total_count: 0, workflow_runs: [] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
   await cli.runCli(['--format', 'json', '--config', fixtureFile.path, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
-  const observed = JSON.parse(write.mock.calls[0][0]);
-  expect(observed.brief.identity).toBe('PR #4 · aaaaaaa');
-  expect(observed.next.command).toContain("--pr '4'");
+  const observed: unknown = JSON.parse(write.mock.calls[0][0]);
+  expect(observed).toHaveProperty('brief.identity', 'PR #4 · aaaaaaa');
+  expect(observed).toHaveProperty('next.command', expect.stringContaining("--pr '4'"));
 });
 
 
@@ -53,7 +55,7 @@ it('exposes a DB-free JSON CLI and rejects invalid invocation', async () => {
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'success' });
   reply({ total_count: 0, workflow_runs: [] });
   await cli.runCli(['--format', 'json', '--config', fixtureFile.path, 'ci-status', '--sha', head, '--ref', 'feature'], write);
-  expect(JSON.parse(write.mock.calls.at(-1)![0]).next).toMatchObject({ state: 'needs-ci', ref: 'feature', sha: head });
+  expect(JSON.parse(write.mock.calls.at(-1)![0])).toMatchObject({ next: { state: 'needs-ci', ref: 'feature', sha: head } });
   for (const args of [['ci-status'], ['--config', fixtureFile.path, '--summary', 'unused', 'ci-status'],
     ['--config', fixtureFile.path, 'ci-status', 'extra']]) {
     expect(() => cli.runCli(args, write)).toThrow('ci-status requires');
@@ -80,9 +82,9 @@ it('isolates identical PR and SHA observations across both configured targets', 
     vi.mocked(childProcess.spawnSync).mockClear();
     reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { total_count: 0, workflow_runs: [] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
     await cli.runCli(['--format', 'json', '--config', targets.paths[project], 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
-    const observed = JSON.parse(write.mock.calls.at(-1)![0]);
+    const observed: unknown = JSON.parse(write.mock.calls.at(-1)![0]);
     expect(observed).toMatchObject({ repository: `example/${project}`, workflow: `${project}.yml`, candidate_sha: head, pr: '4', status: 'no-run' });
-    expect(observed.next.command).toContain(`--config '${targets.paths[project]}'`);
+    expect(observed).toHaveProperty('next.command', expect.stringContaining(`--config '${targets.paths[project]}'`));
     expect(vi.mocked(childProcess.spawnSync).mock.calls.every(call => call[1]?.some(value => value.includes(`repos/example/${project}/`)))).toBe(true);
   }
 });

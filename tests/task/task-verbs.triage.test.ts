@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
@@ -32,7 +33,7 @@ it('records triage through flags and JSON, preserves it on restart and retries w
   fs.writeFileSync(input, JSON.stringify({ config: 'fixture', issue: '8', action: 'split', reason: 'Narrow scope', format: 'json' }));
   await runCli(['task-triage', '--role', 'coordinator', '--session', 'director', '--input', input], value => json.push(value));
   temp.remove();
-  expect(JSON.parse(json.join(''))).toMatchObject({ command: 'task-triage', next: expect.stringContaining('split: Narrow scope') });
+  expect(JSON.parse(json.join(''))).toMatchObject({ command: 'task-triage', next: asymmetric.stringContaining('split: Narrow scope') });
   const override = run('task-triage', { action: 'keep', reason: 'Deliver this scope' }, data.actors.coordinator);
   expect(override.requestId).not.toBe(retried.requestId);
   expect(verbState.f.state().triage!.action).toBe('keep');
@@ -103,7 +104,7 @@ it('records useful triage after two elapsed hours and renders unknown reaction w
     expect(status.stalled).toMatchObject({ ageHours: 0, totalAgeHours: 2, ageBaseline: 'triage', reaction: { outcome: 'unknown', proof: null } });
     expect(renderTask(status, { project: 'example', config: 'fixture' })).toContain('stalled_reaction: Triage keep: Finish the remaining user outcome with candidate proof; next proof: unknown; outcome: unknown');
     vi.setSystemTime(assigned + 3 * 3600000);
-    expect(projectTaskStatus(settings, 8).stalled).toMatchObject({ ageHours: 1, totalAgeHours: 3, line: expect.stringContaining('total age 3.0h; baseline age 1.0h since triage') });
+    expect(projectTaskStatus(settings, 8).stalled).toMatchObject({ ageHours: 1, totalAgeHours: 3, line: asymmetric.stringContaining('total age 3.0h; baseline age 1.0h since triage') });
   } finally { vi.useRealTimers(); }
 });
 

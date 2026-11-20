@@ -1,3 +1,4 @@
+import { persistedLimits } from '../config/state/state-schema.js';
 import { readGuardEvidence } from './state-guard-evidence.js';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -25,7 +26,7 @@ export function restoreState(config: FactoryConfig, source?: string, apply = fal
   let current;
   try { current = store.read(); } catch { /* The explicit restore path preserves unreadable originals. */ }
   if (!current?.restoration && current?.migration.some(record => record.source === `restore:${directory}` && record.digest === digest)) return { alreadyRestored: true, source };
-  imported.migration = [...imported.migration.slice(-127), { source: `restore:${directory}`, digest, importedAt: new Date().toISOString() }];
+  imported.migration = [...imported.migration.slice(1 - persistedLimits.migrationHistoryLimit), { source: `restore:${directory}`, digest, importedAt: new Date().toISOString() }];
   imported.recovery = { status: 'unknown', source: `Restored snapshot ${source}; newer external obligations unknown`, at: null, hold: true };
   imported.configuration.accepted = {};
   if (imported.application) imported.application.latestConsumedRevision = null;

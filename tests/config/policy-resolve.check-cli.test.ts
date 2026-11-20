@@ -27,7 +27,7 @@ it('config check refuses a conflicting registered claim and wrong parameter orde
     writeFileSync(file, stringify(config));
     output.length = 0;
     await runCli(['config', 'check', '--config', file, '--format', 'json'], text => output.push(text));
-    expect(JSON.parse(output.join('')).problems[0].problem).toContain('bundle-small-tasks: minBundle must be <= maxBundle');
+    expect(JSON.parse(output.join(''))).toHaveProperty('problems.0.problem', expect.stringContaining('bundle-small-tasks: minBundle must be <= maxBundle'));
   } finally {
     if (policyRegistry.at(-1)?.id === 'conflicting-rule') policyRegistry.pop();
     process.exitCode = previous;

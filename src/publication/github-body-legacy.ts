@@ -1,9 +1,9 @@
+import { taskMetadataText as text } from '../model/task-metadata-text.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { z } from 'zod';
 import { type Actor } from '../config/authorization.js';
 import { type BodyState } from './github-body.js';
 import { requirements } from './github-requirements.js';
-import { text } from '../task/github-update-input.js';
 import { type ReadinessConfig } from '../pr/pr-observation.js';
 import { observeTask } from '../task/task-observation.js';
 

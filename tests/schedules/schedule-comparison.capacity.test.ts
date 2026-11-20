@@ -38,3 +38,16 @@ it('compares a command-backed capacity failure as unavailable without reading nu
   Object.assign(sensor, { reason: 'command exited with code 2 on a later attempt' });
   expect(scheduleComparison(report, previous, 2000, 60000).data).toBe(failed.data);
 });
+
+it('preserves unavailable reset times and compares known resets at minute precision', () => {
+  const report = digestFixture().digest!;
+  const reason = { key: 'codex/300', strategy: 'stop', reset: null as string | null };
+  Object.assign(report.sensors[0].data as CapacitySnapshot, { throttling: { [report.project]: { reasons: [reason] } } });
+  const compare = () => scheduleComparison(report, undefined, 0, 60000).data;
+  expect(compare()).toContain('["codex/300","stop",null,null,null,null,null]');
+  reason.reset = '2026-11-20T15:45:01Z';
+  const first = compare();
+  expect(first).toContain('2026-11-20T15:45');
+  reason.reset = '2026-11-20T15:45:59Z';
+  expect(compare()).toBe(first);
+});

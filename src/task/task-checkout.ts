@@ -28,7 +28,11 @@ export function taskCheckout(identity: Identity, checkout = process.cwd()) {
   if (![`https://github.com/${identity.repository}.git`, `https://github.com/${identity.repository}`, `git@github.com:${identity.repository}.git`].map(repositoryAlias).includes(repositoryAlias(remote))) throw new VerbRefusal('Checkout repository does not match task');
   const trees = () => git('worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(block => {
     const fields = block.split('\0');
-    return { path: fields.find(f => f.startsWith('worktree '))!.slice(9), branch: fields.find(f => f.startsWith('branch '))?.slice(7), sha: fields.find(f => f.startsWith('HEAD '))!.slice(5) };
+    const field = (prefix: string) => fields.find(value => value.startsWith(prefix))?.slice(prefix.length);
+    const path = field('worktree ');
+    const sha = field('HEAD ');
+    if (path === undefined || sha === undefined) throw new VerbRefusal('Incomplete Git worktree record');
+    return { path, branch: field('branch '), sha };
   });
   const file = join(common, 'factory-checkouts', createHash('sha256').update(JSON.stringify(identity)).digest('hex') + '.json');
   const record = fs.existsSync(file) ? recordSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))) : null;

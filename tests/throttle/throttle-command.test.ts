@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { capacityResultSchema } from '../../src/capacity/capacity-schema.js';
+import { throttleReasonsSchema } from '../../src/config/throttle-schema.js';
 import { localInventory } from '../../src/findings/local-service.js';
 import { renderBriefing } from '../../src/bootstrap/render-briefing-compact.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
@@ -9,6 +12,15 @@ import { runCli } from '../../src/cli/cli.js';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import { withThrottleCommand } from '../../src/throttle/throttle-command.js';
 import { throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
+
+const throttleStatus = z.object({
+  mode: z.enum(['normal', 'narrow', 'stop']), maxImplementers: z.int().nullable(),
+  reasons: throttleReasonsSchema, unknown: z.array(z.string()),
+});
+const capacityOutput = capacityResultSchema.extend({
+  detail: z.string().optional(),
+  throttling: z.record(z.string(), throttleStatus),
+});
 
 let scenario: ReturnType<typeof throttleScenario>;
 let path: string;
@@ -35,13 +47,17 @@ it.each([[40, 'normal', 0, false], [19, 'narrow', 1, false], [4, 'stop', 3, fals
     for (const format of command === 'capacity' ? ['json'] : ['json', 'text']) {
       await runCli([command, '--config', path, ...selector, '--format', format, ...liveTextDetails(command, format)], value => output.push(value));
     }
-    const status = JSON.parse(output[0]);
-    if (command === 'capacity') output.push(renderCapacity(status));
-    let state;
-    if (command === 'briefing') state = status.board.throttling;
-    else if (command === 'capacity') state = status.throttling.example;
-    else state = status.throttling;
-    expect(state.mode).toBe(mode); expect(state.reasons).toHaveLength(reasonCount);
+    const status: unknown = JSON.parse(output[0]);
+    const observed = { mode, reasons: Array.from({ length: reasonCount }, () => expect.any(Object) as unknown) };
+    if (command === 'capacity') {
+      const capacity = capacityOutput.parse(status);
+      output.push(renderCapacity(capacity));
+      expect(capacity).toMatchObject({ throttling: { example: observed } });
+    } else if (command === 'briefing') {
+      expect(status).toMatchObject({ board: { throttling: observed } });
+    } else {
+      expect(status).toMatchObject({ throttling: observed });
+    }
     expect(output[1]).toContain(mode === 'normal' ? 'throttle: normal (not throttled)' : `throttle: ${mode}`);
     if (mode !== 'normal') expect(output[1]).toContain('until 2026-11-13T01:00:00Z');
     if (unknown) expect(output[1]).toContain('throttle quota unknown: codex/300');
@@ -67,7 +83,7 @@ it('keeps the disabled CLI synchronous, avoids quota collection for specialist b
   expect(() => runCli(['board'], vi.fn())).toThrow('board requires');
   for (const selectors of [[], ['--role', 'coordinator'], ['--session', 'reader']]) {
     expect(() => runCli(['capacity', '--config', path, ...selectors], vi.fn())).toThrow('capacity requires');
-    expect(() => withThrottleCommand(cliInput(['capacity', '--config', path, ...selectors], vi.fn()), vi.fn())).toThrow('capacity requires role and session');
+    expect(() => withThrottleCommand(cliInput(['capacity', '--config', path, ...selectors], vi.fn()), vi.fn<() => void>())).toThrow('capacity requires role and session');
   }
   expect(scenario.collect).not.toHaveBeenCalled();
   scenario.collect.mockClear();

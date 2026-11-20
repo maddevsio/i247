@@ -1,3 +1,4 @@
+import { abbreviateCommitSha } from '../model/git-identity.ts';
 /** Dependency-free result shared by pre-install CI, Make and Actions. */
 export type CheckStage = {
   name: string; status: 'passed' | 'failed' | 'skipped' | 'unknown';
@@ -23,7 +24,7 @@ export function checkBrief(result: CheckResult): CheckBrief {
   const status = failed ? 'failure' : successOrUnknown;
   const nextWithoutFailure = succeeded ? 'Reuse this verified result; no new CI request needed.' : 'Reconcile missing or unexecuted stages; no passing result is established.';
   return { status, sha: result.sha, run: result.run, attempt: result.attempt,
-    identity: `${result.pr ? `PR #${result.pr}` : result.ref} · ${result.sha.slice(0, 7)}`,
+    identity: `${result.pr ? `PR #${result.pr}` : result.ref} · ${abbreviateCommitSha(result.sha)}`,
     failed_stage: failed?.name ?? null, diagnostic: failed ? failed.diagnostic ?? 'Diagnostic unavailable' : 'No failure observed',
     next: failed ? `Fix ${failed.name}, run make check locally, then explicitly retry the current candidate if authorized.`
       : nextWithoutFailure,

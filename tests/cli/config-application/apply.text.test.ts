@@ -1,3 +1,4 @@
+import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { adoptionReport } from '../../../src/config/state/config-adoption.js';
@@ -17,7 +18,7 @@ it('prints config health and adoption at the CLI boundary and retains the JSON a
   ] as const) {
     if (corrupt) writeFileSync(path, '{broken');
     const text = await status('text');
-    expect(text).toMatchObject({ exit: 0, stdout: expect.stringContaining(`Config status: installation state ${state}\n`) });
+    expect(text).toMatchObject({ exit: 0, stdout: asymmetric.stringContaining(`Config status: installation state ${state}\n`) });
     expect(text.stdout).toContain('cli: unknown · next-invocation');
     const json = await status('json');
     expect(json.exit).toBe(0);
@@ -27,7 +28,7 @@ it('prints config health and adoption at the CLI boundary and retains the JSON a
 
   writeFileSync(s.file, readFileSync(s.file, 'utf8').replace(/^id: example$/m, 'id: 123'));
   const refusal = await status('text');
-  expect(refusal).toMatchObject({ exit: 2, stdout: '', stderr: expect.stringContaining('refused: id:') });
+  expect(refusal).toMatchObject({ exit: 2, stdout: '', stderr: asymmetric.stringContaining('refused: id:') });
   expect(await status('json')).toEqual(refusal);
 });
 
@@ -42,7 +43,7 @@ it('reports all non-delivery config apply outcomes and keeps the structured resu
     ['state.maxAreaBytes', 'ready-for-next-invocation', 'New CLI invocations load validated desired configuration.'],
   ]) {
     const result = await apply(key, 'text');
-    expect(result).toMatchObject({ exit: 0, stdout: expect.stringContaining(`Config apply: ${key} · ${status}\n`) });
+    expect(result).toMatchObject({ exit: 0, stdout: asymmetric.stringContaining(`Config apply: ${key} · ${status}\n`) });
     expect(result.stdout).toContain(detail);
     expect(result.stdout).not.toContain('fake-t3');
     const json = await apply(key, 'json');

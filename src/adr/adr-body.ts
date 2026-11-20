@@ -1,3 +1,5 @@
+const lineLengthLimit = 160;
+const checklistHeadings = new Set(['Decision', 'Consequences']);
 const headings = ['Context', 'Decision', 'Why', 'Consequences'];
 
 export function validateAdrBody(body: string, offset: number) {
@@ -14,11 +16,11 @@ export function validateAdrBody(body: string, offset: number) {
       continue;
     }
     if (section < 0) throw new Error(`${location}: expected Context heading`);
-    if (line.length > 160) throw new Error(`${location}: line exceeds 160 characters`);
-    const checklist = section === 1 || section === 3;
+    if (line.length > lineLengthLimit) throw new Error(`${location}: line exceeds ${lineLengthLimit} characters`);
+    const checklist = checklistHeadings.has(headings[section]);
     const pattern = checklist ? /^- [^—\r\n]*[^\s—][^—\r\n]* — \S.*$/ : /^- \S.*$/;
     if (!pattern.test(line)) throw new Error(`${location}: ${checklist ? 'expected Item — state checklist' : 'expected bullet line'}`);
     populated = true;
   }
-  if (section !== 3 || !populated) throw new Error(`${offset}: missing or empty required section`);
+  if (section !== headings.length - 1 || !populated) throw new Error(`${offset}: missing or empty required section`);
 }

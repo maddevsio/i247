@@ -1,6 +1,7 @@
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
 import { editing, interruptRequirementsPatch, template } from '../fixtures/task-edit-fixture.js';
+import { githubBodySchema } from '../fixtures/input/github-request.js';
 import { readBodyState } from '../../src/publication/github-body.js';
 
 it('normalizes a malformed external issue and reuses its durable receipt after interruption', async () => {
@@ -16,8 +17,8 @@ it('normalizes a malformed external issue and reuses its durable receipt after i
   expect(started.requests[0].command!.finishedAt).toBeNull();
   s.f.hook();
   await s.run(['--format', 'json']);
-  const result = JSON.parse(s.output.at(-1)!);
-  const completed = readBodyState(result.body, started.issue)!;
+  const result: unknown = JSON.parse(s.output.at(-1)!);
+  const completed = readBodyState(githubBodySchema.parse(result).body, started.issue)!;
   expect(result).toMatchObject({ labels: ['custom', 'ready'], next: 'Coordinator may assign task #8' });
   expect(completed.requests).toHaveLength(1);
   expect(completed.requests[0]).toMatchObject({ id: started.requests[0].id, command: { exit: 0 } });

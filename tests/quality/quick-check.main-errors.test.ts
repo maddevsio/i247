@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -53,7 +54,7 @@ it.each(['read', 'write', 'history'] as const)('reports the metadata %s cap with
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   await import('../../src/main.js');
   const diagnostics = { history: 'refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
-   , read: 'refused: Production metadata exceeds 65536-byte cap\n', write: expect.stringMatching(/^refused: Metadata body exceeds 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/) };
+   , read: 'refused: Production metadata exceeds 65536-byte cap\n', write: asymmetric.stringMatching(/^refused: Metadata body exceeds 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/) };
   expect(stderr.mock.calls).toEqual([[diagnostics[mode]], ['github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n']]);
   expect(process.exitCode).toBe(2);
 });

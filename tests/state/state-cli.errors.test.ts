@@ -2,14 +2,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { expect, it, onTestFinished } from 'vitest';
-import { stoppedInstallation } from '../fixtures/configuration/state-installation.js';
+import { resetReceipt, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { runStateCli } from '../../src/state/state-cli.js';
 
 function operator() {
   const s = stoppedInstallation(); s.config.githubReadiness!.testFixture = true;
   writeFileSync(s.file, stringify(s.config));
-  const invoke = (command: string, flags: string[] = [], writer = true) => {
+  const invoke = (command: string, flags: string[] = [], writer = true): unknown => {
     let output = '';
     const context = cliInput(['state', command, '--config', s.file, '--format', 'json',
       ...(writer ? ['--role', 'coordinator', '--session', 'actual-operator'] : []), ...flags], text => { output += text; });
@@ -58,18 +58,19 @@ it.each([
 it('exposes actual health failures, export and explicit guarded snapshot restore through the command surface', () => {
   const s = operator(), baseline = s.store.read()!;
   const prior = process.exitCode; onTestFinished(() => { process.exitCode = prior; });
-  expect(s.invoke('check', [], false).valid).toBe(true);
+  expect(s.invoke('check', [], false)).toHaveProperty('valid', true);
   const exported = join(s.temp.path, 'export.json');
-  expect(s.invoke('export', ['--value', exported]).exported).toBe(exported);
+  expect(s.invoke('export', ['--value', exported])).toHaveProperty('exported', exported);
   expect(readFileSync(exported, 'utf8')).toBe(readFileSync(join(s.store.directory, 'state.json'), 'utf8'));
   expect(() => s.invoke('export', ['--value', exported])).toThrow();
-  const reset = s.invoke('reset', ['--key', 'all', '--value', 'destroy:consumer:all', '--apply']);
+  const reset = resetReceipt.parse(s.invoke('reset', ['--key', 'all', '--value', 'destroy:consumer:all', '--apply']));
   writeFileSync(join(s.store.directory, 'state.json'), '{broken');
-  expect(s.invoke('check', [], false).valid).toBe(false); expect(process.exitCode).toBe(2);
+  expect(s.invoke('check', [], false)).toHaveProperty('valid', false);
+  expect(process.exitCode).toBe(2);
   const evidence = join(s.temp.path, 'guard-observation.json');
   writeFileSync(evidence, JSON.stringify({ schemaVersion: 1, project: s.config.id, installation: baseline.installation.id,
     complete: true, source: 'Observed complete stopped inventory', observedAt: new Date().toISOString(), guards: baseline.guards }));
-  expect(s.invoke('restore', ['--value', reset.snapshot, '--apply', '--text', evidence]).restored).toBe('core');
+  expect(s.invoke('restore', ['--value', reset.snapshot, '--apply', '--text', evidence])).toHaveProperty('restored', 'core');
   expect(s.store.read()?.recovery.hold).toBe(true);
   expect(s.invoke('relocate', ['--value', join(s.temp.path, 'target')], false)).toMatchObject({ applied: false });
 });

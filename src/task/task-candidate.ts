@@ -1,3 +1,4 @@
+import { abbreviateCommitSha } from '../model/git-identity.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import * as decisionOwnership from './task-decision-assignees.js';
@@ -20,12 +21,12 @@ type Status = ReturnType<typeof projectTaskStatus>;
 export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> | null) {
   return [`result ${resultSummary(status.progress?.revision, ci)}`,
     `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
-    ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${d.carriedFrom.slice(0, 7)})` : ''}`)].join(' · ');
+    ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${abbreviateCommitSha(d.carriedFrom)})` : ''}`)].join(' · ');
 }
 
 function resultSummary(revision: string | undefined, ci: Parameters<typeof taskSummary>[1]): string {
   if (!revision) return '❔ missing';
-  const short = revision.slice(0, 7);
+  const short = abbreviateCommitSha(revision);
   if (ci?.status === 'success' && ci.candidate_sha === revision) return `✅ verified ${short}`;
   const requirement = ci?.status === 'success' ? 'current-head result required' : 'exact-head CI required';
   return `❔ reported ${short} (${requirement})`;

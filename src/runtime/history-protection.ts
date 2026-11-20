@@ -11,7 +11,9 @@ const revision = commitShaSchema;
 const pullRevisionSchema = z.object({ head: z.object({ sha: revision }), base: z.object({ sha: revision }).optional() });
 
 /** Observe native heads once and reuse the same decision selector as readiness. */
-export function historyProtection(settings: HistorySettings, state: BodyState, observed?: { number: number; head: { sha: string }; base?: { sha: string } }): HistoryProtection {
+export type ObservedHistoryPull = { number: number; head: { sha: string }; base?: { sha: string } };
+
+export function historyProtection(settings: HistorySettings, state: BodyState, observed?: ObservedHistoryPull): HistoryProtection {
   const heads = new Map<number, string>();
   const carried = new Set<string>();
   for (const pr of new Set(state.decisions.map(decision => decision.pr))) {

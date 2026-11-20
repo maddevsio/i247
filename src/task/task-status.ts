@@ -1,3 +1,4 @@
+import { isoHourMinute } from '../model/time-units.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { workflowResult } from '../publication/workflow-admission.js';
 import { stalledSignal } from './task-stalled.js';
@@ -83,7 +84,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
     commands: (metadata?.requests ?? []).flatMap(receipt => {
       const command = receipt.command;
       if (!command) return [];
-      const who = `${command.alias} ${command.verb} since ${command.startedAt.slice(11, 16)}`;
+      const who = `${command.alias} ${command.verb} since ${isoHourMinute(command.startedAt)}`;
       return [{ requestId: receipt.id, ...commandStorage.storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
     }),
     ...canonicalTaskState(metadata), decisions, publication,

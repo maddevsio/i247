@@ -1,3 +1,4 @@
+import { throttleReasonsSchema } from '../../src/config/throttle-schema.js';
 import { expect, it } from 'vitest';
 import { evaluateThrottle } from '../../src/throttle/throttle-evaluate.js';
 import { throttleBucket, throttleNow, throttleReset } from '../fixtures/throttle-fixture.js';
@@ -14,7 +15,7 @@ it('enters strictly below arbitrary levels, composes narrow caps and makes stop 
 it('retains hysteresis across restarts and recovers stop to narrow before normal', () => {
   let reasons = evaluateThrottle([throttleBucket(4)], [], throttleNow).reasons;
   const evaluate = (remaining: number) => {
-    const status = evaluateThrottle([throttleBucket(remaining)], JSON.parse(JSON.stringify(reasons)), throttleNow);
+    const status = evaluateThrottle([throttleBucket(remaining)], throttleReasonsSchema.parse(JSON.parse(JSON.stringify(reasons))), throttleNow);
     reasons = status.reasons;
     return status;
   };

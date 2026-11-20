@@ -179,8 +179,8 @@ it('names redispatch after a failed merge regenerates the merge commit and retai
   vi.mocked(api.ciApi).mockImplementation(endpoint => endpoint.endsWith('/commits/' + c.regenerated)
     ? { sha: c.regenerated, parents: [{ sha: c.f.pull.base.sha }, { sha: c.head }] } : observe(endpoint));
   const status = await cliJson(c, 'task-status');
-  expect(status.ci.status).toBe('no-run');
-  expect(status.next).toContain('CI operator:');
+  expect(status).toHaveProperty('ci.status', 'no-run');
+  expect(status).toHaveProperty('next', expect.stringContaining('CI operator:'));
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('ci-dispatch');
   c.observed.display_title = mergeResultTitle('17', c.regenerated, c.head, c.f.pull.base.sha, false);
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
@@ -258,7 +258,7 @@ it('direct deliver rejects draft candidates and failed CI without merging', asyn
   expect(mergeCalls()).toHaveLength(0);
 });
 
-async function cliJson(c: ReturnType<typeof candidate>, command: string, flags: string[] = []) {
+async function cliJson(c: ReturnType<typeof candidate>, command: string, flags: string[] = []): Promise<unknown> {
   const { runCli } = await import('../../src/cli/cli.js');
   const { writeFileSync } = await import('node:fs');
   writeFileSync(fixtureFile.path, JSON.stringify(c.f.config));

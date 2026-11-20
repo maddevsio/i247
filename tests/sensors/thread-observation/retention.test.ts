@@ -1,3 +1,4 @@
+import { readJsonMapping } from '../../fixtures/input/json-mapping.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -31,7 +32,7 @@ it('preserves latest data on budgets/foreign identity and never changes pending 
   expect(() => retainThreadObservations(setup.config, report)).toThrow('budget');
   expect(readFileSync(path, 'utf8')).toBe(original);
   setup.config.state.maxAreaBytes *= 2;
-  const foreign = JSON.parse(original); foreign.project = 'foreign'; writeFileSync(path, JSON.stringify(foreign));
+  const foreign = readJsonMapping(original); foreign.project = 'foreign'; writeFileSync(path, JSON.stringify(foreign));
   expect(() => retainThreadObservations(setup.config, report)).toThrow('installation mismatch');
   writeFileSync(path, original);
   setup.store.update((state, save) => { state!.stop = { active: true, source: 'OWNER stop' }; save(state!); });

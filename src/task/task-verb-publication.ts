@@ -10,6 +10,8 @@ import { publishReviewComment } from '../cli/verb-publication.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { assignmentHandoff } from './task-assignment-verbs.js';
 
+const refusalExitCode = 2;
+
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';
 
@@ -68,7 +70,7 @@ function finishRefusedVerb(context: ReceiptContext, error: unknown) {
   if (!(error instanceof VerbRefusal) || /^(Publication pending:|Canonical write failed or uncertain:)/.test(error.message)) return;
   const latest = readBodyState(issueBodySchema.parse(github(endpoint)).body, issue.html_url);
   for (const receipt of latest?.requests ?? []) {
-    if ((receipt.id === requestId || receipt.id === `comment-${requestId}`) && receipt.command?.finishedAt === null) finishGithubCommand(settings, receipt.id, 2);
+    if ((receipt.id === requestId || receipt.id === `comment-${requestId}`) && receipt.command?.finishedAt === null) finishGithubCommand(settings, receipt.id, refusalExitCode);
   }
 }
 

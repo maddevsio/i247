@@ -24,7 +24,7 @@ it('rejects reentry, separates issues and releases after failure', () => {
 
 it('refuses unavailable cache without running the operation', () => {
   vi.spyOn(fs, 'mkdirSync').mockImplementation(() => { throw new Error('private'); });
-  const operation = vi.fn();
+  const operation = vi.fn<() => void>();
   expect(() => withIssueWriter('owner/repo', 8, operation)).toThrow('Writer lock unavailable');
   expect(operation).not.toHaveBeenCalled();
 });
@@ -48,7 +48,7 @@ it('bounds a busy external writer wait without running the operation', async () 
   let now = 0;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   const pause = vi.spyOn(Atomics, 'wait').mockImplementation(() => { now += 60000; return 'timed-out'; });
-  const operation = vi.fn();
+  const operation = vi.fn<() => void>();
   expect(() => withIssueWriter('owner/repo', 8, operation)).toThrow('after 120s');
   expect(pause).toHaveBeenCalledTimes(2);
   expect(operation).not.toHaveBeenCalled();

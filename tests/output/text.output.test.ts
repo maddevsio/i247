@@ -45,12 +45,16 @@ it('renders missing, stale, exhausted and credit observations without inventing 
   expect(output).not.toContain('null');
 });
 
+const helpCases: { result: ReturnType<typeof commandHelp>; input: z.ZodType }[] = [];
+for (const [command, role] of [['task-update', 'implementer'], ['task-decision', 'reviewer']]) {
+  const result = commandHelp(configuration(), role, command, 'example', 'i247.yaml');
+  helpCases.push({ result, input: z.fromJSONSchema(result.schema.input) });
+}
+
 it('keeps schemas in JSON and summarizes operation parameters in text', () => {
-  for (const command of ['task-update', 'task-decision']) {
-    const result = commandHelp(configuration(), command === 'task-update' ? 'implementer' : 'reviewer', command, 'example', 'i247.yaml');
+  for (const { result, input } of helpCases) {
     const rendered = helpOutput.renderHelp(result);
     expect(rendered.split('\n').find(line => line.startsWith('parameters:'))).toBe('parameters: config, input-file, quiet, format, text');
-    const input = z.fromJSONSchema(result.schema.input);
     const request = { 'input-file': 'request.json' };
     for (const quiet of [undefined, false, true]) {
       expect(input.safeParse(quiet === undefined ? request : { ...request, quiet }).success).toBe(true);
@@ -148,12 +152,13 @@ it('renders deterministic aliases for canonical, historical and reviewer identit
 
 it('keeps identity aliases stable across briefing, Make defaults and verb text aliases', async () => {
   const config = configuration();
-  const context = JSON.parse((await import('../../src/bootstrap/bootstrap.js')).startupContext(config, 'coordinator', 'example'));
+  const { startupContext, readStartupBriefing } = await import('../../src/bootstrap/bootstrap.js');
+  const context = readStartupBriefing(startupContext(config, 'coordinator', 'example'));
   expect(context.threadTitles).toContain('--issue N --next-alias <role>');
   const briefing = (await import('../../src/bootstrap/render-briefing.js')).renderBriefingDetails(JSON.stringify(context));
   for (const field of ['language: en', 'artifacts: Write issues', 'taskTemplate: https://github.com/maddevsio/i247/blob/main/.github/ISSUE_TEMPLATE/task.md', 'thread_titles:', 'i247 task-assign', 'taskCreation: Create tasks only with', 'i247 task-new']) expect(briefing).toContain(field);
   for (const field of ['validation.local:', 'validation.ci:', 'validation.failure:']) expect(briefing).not.toContain(field);
-  expect(context.commands.map((c: {command:string}) => c.command)).toEqual(expect.arrayContaining(['i247 task-assign', 'i247 task-release', 'i247 deliver']));
+  expect(context.commands.map(command => command.command)).toEqual(expect.arrayContaining(['i247 task-assign', 'i247 task-release', 'i247 deliver']));
   const outputs: string[] = [];
   const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-start'];
   for (const format of ['text', 'brief', 'markdown']) await cli.runCli([...args, '--format', format], value => outputs.push(value));

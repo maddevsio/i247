@@ -5,7 +5,7 @@ import { configuration } from '../fixtures/fixture.js';
 import { checkConsistency, effectiveUnits, resolvePolicies } from '../../src/config/policy-resolve.js';
 import { policyRegistry } from '../../src/config/policy-registry.js';
 import { parseConfig } from '../../src/config/config.js';
-import { startupContext } from '../../src/bootstrap/bootstrap.js';
+import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 
 const policyFlagSchema = z.boolean();
 
@@ -97,7 +97,7 @@ it('preserves decision reuse guidance and submitting-worker push guidance in bot
   for (const role of ['reviewer', 'acceptor', 'implementer']) {
     const source = startupContext(config, role, 'example');
     const compact = renderBriefing(source, briefingRules(config, role, 'example', 'config.yaml'));
-    const line = JSON.parse(source).policies.find((value: string) => value.startsWith('ci-dispatch-before-wait:'));
+    const line = readStartupBriefing(source).policies.find(value => value.startsWith('ci-dispatch-before-wait:'))!;
     expect(compact).toContain(line);
     if (role === 'implementer') expect(line).toContain('Push; follow ci-status prerequisites and dispatch once');
     else {

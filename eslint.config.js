@@ -3,24 +3,21 @@ import unicorn from 'eslint-plugin-unicorn';
 import zod from 'eslint-plugin-zod';
 import tseslint from 'typescript-eslint';
 
-const typedRules = Object.fromEntries([
-  'no-unsafe-argument',
-  'no-unsafe-call',
-  'no-unsafe-return',
-  'no-unsafe-assignment',
-  'no-unsafe-member-access',
-].map(rule => [`@typescript-eslint/${rule}`, 'error']));
-
 const zodRules = Object.fromEntries([
   'no-any-schema',
   'no-coerce-boolean',
   'no-conflicting-checks',
   'no-duplicate-schema-methods',
   'no-empty-custom-schema',
+  'no-native-enum',
   'no-number-schema-with-finite',
   'no-number-schema-with-int',
   'no-number-schema-with-safe',
+  'no-number-schema-with-step',
+  'no-promise-schema',
   'no-reshape-on-refined-object',
+  'no-schema-with-is-nullable',
+  'no-schema-with-is-optional',
   'no-throw-in-refine',
   'no-transform-in-record-key',
   'prefer-top-level-string-formats',
@@ -44,6 +41,11 @@ export default tseslint.config(
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-unsafe-argument': 'error',
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-call': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/only-throw-error': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
@@ -52,22 +54,12 @@ export default tseslint.config(
       'unicorn/no-declarations-before-early-exit': 'error',
       'no-nested-ternary': 'error',
       ...zodRules,
+      'zod/no-function-scoped-schema': 'error',
+      'zod/consistent-schema-output-type-style': ['error', { style: 'infer' }],
     },
   },
   {
     files: ['src/**/*.ts'],
-    rules: {
-      ...typedRules,
-    },
-  },
-  {
-    files: ['src/adr/**/*.ts', 'src/bootstrap/**/*.ts', 'src/onboarding/**/*.ts', 'src/preflight/**/*.ts',
-      'src/findings/**/*.ts', 'src/output/**/*.ts', 'src/quality/**/*.ts', 'src/runtime/**/*.ts', 'src/state/**/*.ts', 'src/throttle/**/*.ts'],
-    plugins: { zod },
-    rules: { 'zod/no-function-scoped-schema': 'error' },
-  },
-  {
-    files: ['src/output/**/*.ts'],
     rules: {
       '@typescript-eslint/no-magic-numbers': ['error', { ignore: [-1, 0, 1], ignoreEnums: true, ignoreArrayIndexes: true }],
     },

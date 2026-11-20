@@ -58,7 +58,7 @@ it('does not let a stale in-flight success clear a newer cooldown', () => {
 it('refuses shared concurrency, uncertain write leases and cooldown before effects including quota observation', () => {
   vi.spyOn(Date, 'now').mockReturnValue(1000000);
   changeGithubLimits(state => { state.slots = Array.from({ length: 100 }, (_, i) => ({ id: String(i), pid: process.pid, until: 2000000, mutation: false })); });
-  const action = vi.fn();
+  const action = vi.fn<() => void>();
   expect(() => withGithubRequest(read, 1000, action)).toThrow('concurrency');
   expect(action).not.toHaveBeenCalled();
   changeGithubLimits(state => { state.slots = [{ id: 'uncertain', pid: 99999999, until: 2000000, mutation: true }]; });
@@ -98,8 +98,10 @@ it('uses a credential-free default cache path and refuses corrupt or inaccessibl
   delete process.env.XDG_CACHE_HOME;
   expect(githubLimitsDirectory()).toBe(join(homedir(), '.cache/i247/github-requests'));
   process.env.XDG_CACHE_HOME = original;
-  changeGithubLimits(state => { state.nextMutationAt = 1; });
-  const valid = JSON.parse(fs.readFileSync(statePath(), 'utf8'));
+  const valid = changeGithubLimits(state => {
+    state.nextMutationAt = 1;
+    return structuredClone(state);
+  });
   const invalid = [null, { ...valid, version: 2 }, { ...valid, backoff: -1 }, { ...valid, retryAfter: 'later' }, { ...valid, slots: null },
     ...[{ id: 1 }, { pid: -1 }, { until: -1 }, { mutation: 'yes' }].map(changes => ({ ...valid, slots: [{ id: 'id', pid: 1, until: 0, mutation: false, ...changes }] })),
     { ...valid, history: null }, ...[{ at: -1 }, { graphql: 1 }, { mutation: 1 }].map(changes => ({ ...valid, history: [{ at: 0, graphql: false, mutation: false, ...changes }] }))];

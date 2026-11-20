@@ -38,7 +38,7 @@ it('explains command-owned headers and body-only NOTES in decision briefing and 
   for (const command of ['review', 'decide']) {
     expect(() => commandHelp(config, 'implementer', command, 'example', 'i247.yaml')).toThrow('Command unavailable');
   }
-  expect(JSON.parse(bootstrapOwner.startupContext(config, 'implementer', 'example')).decisionGuidance).toBeNull();
+  expect(bootstrapOwner.readStartupBriefing(bootstrapOwner.startupContext(config, 'implementer', 'example')).decisionGuidance).toBeNull();
 });
 
 it('directs every specialist to download and inspect task-status attachments immediately', () => {
@@ -66,15 +66,17 @@ it('briefs implementers and code reviewers on the enforced structure limits', ()
 
 it('exposes CLI help/schema and rejects retired runtime or malformed startup', async () => {
   const output:string[]=[];  const write=(value:string)=>output.push(value);
-  await runCli(['--format', 'json', 'help'],write);  const help=output.pop();  expect(JSON.parse(help!).commands.some((entry: { name: string }) => entry.name === 'task-decision')).toBe(true);
+  await runCli(['--format', 'json', 'help'], write);
+  const help: unknown = JSON.parse(output.pop()!);
+  expect(help).toHaveProperty('commands', expect.arrayContaining([expect.objectContaining({ name: 'task-decision' })]));
   const args=['--config', fixtureFile.path,'--role','reviewer',];
   await runCli(['--format', 'json', ...args,'briefing'],write);  expect(JSON.parse(output.pop()!) as unknown).toHaveProperty('role', 'reviewer');
-  await runCli(['--format', 'json', ...args,'command-help','task-decision'],write);  expect(JSON.parse(output.pop()!).schema).toBeDefined();
+  await runCli(['--format', 'json', ...args,'command-help','task-decision'],write);  expect(JSON.parse(output.pop()!) as unknown).toHaveProperty('schema');
   expect(()=>runCli(['--format', 'json', '--config', fixtureFile.path,'--role','reviewer','--project','missing','command-help','task-decision'],write)).toThrow("Unknown option '--project'");
   expect(()=>commandHelp(configuration(),'reviewer','task-decision','missing','config.yaml')).toThrow('Unknown project');
-  const handoff=JSON.parse(bootstrapOwner.startupContext(configuration(),'reviewer','example','alternate config.yaml'));
+  const handoff = bootstrapOwner.readStartupBriefing(bootstrapOwner.startupContext(configuration(),'reviewer','example','alternate config.yaml'));
   expect(handoff.next).toContain(`--config '${process.cwd()}/alternate config.yaml'`);
-  expect(handoff.prReadiness.start).toContain(`--config '${process.cwd()}/alternate config.yaml'`);
+  expect(handoff.prReadiness?.start).toContain(`--config '${process.cwd()}/alternate config.yaml'`);
   expect(commandHelp(configuration(),'reviewer','task-decision','example','alternate config.yaml').command).toContain(`--config '${process.cwd()}/alternate config.yaml'`);
   for (const flag of ['--config','--role']) {
     const missing=args.slice();missing.splice(missing.indexOf(flag),2);

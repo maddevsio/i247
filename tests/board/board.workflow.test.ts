@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -154,22 +155,22 @@ it.each(['sequential', 'parallel', 'rollback'])('routes current CI ownership for
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'stale', reason: 'merge_result_base_stale' });
   expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'lead', action: 'Run guarded deliver (refreshes base CI)' });
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'no-run', reason: 'no_matching_run', run: null });
-  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('ci-dispatch') });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: asymmetric.stringContaining('ci-dispatch') });
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'pending', reason: 'not_terminal' });
-  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('do not dispatch a duplicate') });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: asymmetric.stringContaining('do not dispatch a duplicate') });
   for (const status of ['failure', 'cancelled'] as const) {
     vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status, reason: 'job_failed' });
-    expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('--log-failed') });
+    expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: asymmetric.stringContaining('--log-failed') });
   }
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'failure', reason: 'pr_conflicts' });
-  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: expect.stringContaining('Resolve the base integration') });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'CI operator', action: asymmetric.stringContaining('Resolve the base integration') });
   if (!(mode === 'parallel')) {
     return;
   }
 
   boardState.issues = [issue(1, owned(1, 1))];
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...snapshot, status: 'failure', reason: 'job_failed' });
-  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'lead', action: expect.stringMatching(/inspect current CI failure.*Obtain independent review/) });
+  expect(projectBoard(boardState.config, 'example').tasks[0].next).toEqual({ actor: 'lead', action: asymmetric.stringMatching(/inspect current CI failure.*Obtain independent review/) });
 });
 
 it('keeps a null checkpoint record and its row out of active stages', async () => {

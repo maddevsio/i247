@@ -15,6 +15,7 @@ const variantSchema = z.object({
   });
 const listDictionarySchema = z.record(z.string(), z.array(z.number()));
 const rootSchema = z.string();
+const opaqueSchema = z.unknown().refine(value => typeof value === 'string', 'Expected text');
 
 it('derives repair examples from schema types, defaults, literals, enums and unions', () => {
   const result = exampleSchema.safeParse({ defaulted: 0, literal: 0, choice: 0, union: false, flag: 0, count: 'x', integer: 'x', array: 0, object: 0 });
@@ -31,6 +32,12 @@ it('locates array and dictionary members and root errors', () => {
   const root = rootSchema.safeParse(0);
   if (root.success) throw new Error('Expected invalid input');
   expect(schemaConfigError(root.error, rootSchema).problems[0].path).toBe('$');
+});
+
+it('provides a generic example when a refinement has no JSON Schema type', () => {
+  const result = opaqueSchema.safeParse(false);
+  if (result.success) throw new Error('Expected invalid input');
+  expect(schemaConfigError(result.error, opaqueSchema).problems[0]).toMatchObject({ path: '$', example: 'example' });
 });
 
 it('formats dictionary shapes and fields inside discriminated variants', () => {

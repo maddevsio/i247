@@ -7,6 +7,8 @@ import { requirementsText } from '../cli/markdown-source.js';
 import { readBodyState, requirementsSchema, type BodyState } from '../publication/github-body.js';
 import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
 
+const progressSliceLimit = 5;
+
 const reference = z.url();
 const base = { schemaVersion: z.literal(1), requestId: z.string().min(1), owner: z.string().min(1), workCycle: z.int().positive() };
 const related = { ...base, assignmentRequestId: z.string().min(1) };
@@ -17,7 +19,7 @@ const recordSchema = z.discriminatedUnion('kind', [
   z.object({ ...related, kind: z.literal('requirements-reconcile'), requirements: requirementsSchema }),
   z.object({ ...related, kind: z.literal('binding-receipt'), threadId: z.string().min(1), link: z.string().startsWith('t3-thread://') }),
   z.object({ ...related, kind: z.literal('worker-progress'), revision: commitShaSchema, requirementsHash: sha256DigestSchema.optional(), ...next,
-    evidence: z.array(reference), slices: z.array(slice).max(5).refine(values => new Set(values.map(v => v.issue)).size === values.length, 'Duplicate progress slice') }),
+    evidence: z.array(reference), slices: z.array(slice).max(progressSliceLimit).refine(values => new Set(values.map(v => v.issue)).size === values.length, 'Duplicate progress slice') }),
 ]);
 const imageFields = { body_html: z.string().nullable().optional(), created_at: z.string().optional(), user: z.object({ login: z.string() }).optional() };
 const commentSchema = z.object({ ...imageFields, id: z.number(), body: z.string(), html_url: reference,

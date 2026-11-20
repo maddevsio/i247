@@ -42,8 +42,8 @@ it.each([false, true])('concurrent launchers share one completed build (interrup
   const first = launch();
   const retries: ReturnType<typeof launch>[] = [];
   try {
-    const [ready] = await once(first.child.stderr, 'data');
-    expect(String(ready)).toContain('compiler ready');
+    const event: unknown[] = await once(first.child.stderr, 'data');
+    expect(String(event[0])).toContain('compiler ready');
     if (interrupted) {
       const exit = once(first.child, 'exit');
       first.child.kill('SIGKILL');

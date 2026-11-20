@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import '../fixtures/onboarding/startup-mocks.js';
 import { expect, it, vi } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,10 +11,13 @@ import { probe } from '../../src/onboarding/process.js';
 import { startupProbe, startupFixture } from '../fixtures/onboarding/startup.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
+const yamlMapping = z.record(z.string(), z.unknown());
+const startupReport = z.object({ checked: z.array(z.string()).or(z.string()), next: z.string(), step: z.string().optional() });
+
 it('distinguishes effective overlay failure from valid tracked config through both CLI commands', async () => {
   const fixture = startupFixture(), external = temporaryDirectory('overlay-');
   const overlay = join(external.path, 'broken.yaml');
-  const config = parse(readFileSync(fixture.path, 'utf8'));
+  const config = yamlMapping.parse(parse(readFileSync(fixture.path, 'utf8')));
   config.operational = { driver: 'file', path: relative(fixture.root, overlay) };
   writeFileSync(fixture.path, stringify(config)); writeFileSync(overlay, '[]');
   vi.mocked(probe).mockImplementation(startupProbe('main'));
@@ -27,7 +31,7 @@ it('distinguishes effective overlay failure from valid tracked config through bo
     for (const command of ['hello', 'diagnostics']) {
       let output = '';
       await runCli([command, '--config', fixture.path, '--format', 'json'], text => { output += text; });
-      const result = JSON.parse(output);
+      const result = startupReport.parse(JSON.parse(output));
       expect(result.checked).toContain('Effective configuration');
       expect(result.checked).toContain(overlay);
       expect(result.checked).toContain('repair the YAML mapping');
@@ -36,30 +40,30 @@ it('distinguishes effective overlay failure from valid tracked config through bo
     writeFileSync(overlay, '{}');
     let repaired = '';
     await runCli(['diagnostics', '--config', fixture.path, '--format', 'json'], text => { repaired += text; });
-    expect(JSON.parse(repaired).step).not.toBe('config-check');
+    expect(startupReport.parse(JSON.parse(repaired)).step).not.toBe('config-check');
   } finally { fixture.remove(); external.remove(); vi.resetAllMocks(); }
 });
 
 it('directs an unavailable non-file store to its configuration and permissions', async () => {
   const fixture = startupFixture();
-  const config = parse(readFileSync(fixture.path, 'utf8'));
+  const config = yamlMapping.parse(parse(readFileSync(fixture.path, 'utf8')));
   config.operational = { driver: 'github-variables' };
   writeFileSync(fixture.path, stringify(config));
   const load = vi.spyOn(configFile, 'loadConfig').mockImplementation(() => { throw new Error('store unavailable'); });
   try {
     let output = '';
     await runCli(['hello', '--config', fixture.path, '--format', 'json'], text => { output += text; });
-    expect(JSON.parse(output).checked).toContain('Inspect the effective configuration and any operational store permissions');
+    expect(startupReport.parse(JSON.parse(output)).checked).toContain('Inspect the effective configuration and any operational store permissions');
     delete config.operational; writeFileSync(fixture.path, stringify(config));
     output = '';
     await runCli(['hello', '--config', fixture.path, '--format', 'json'], text => { output += text; });
-    expect(JSON.parse(output).checked).toContain('Inspect the effective configuration and any operational store permissions');
+    expect(startupReport.parse(JSON.parse(output)).checked).toContain('Inspect the effective configuration and any operational store permissions');
   } finally { load.mockRestore(); fixture.remove(); }
 });
 
 it('keeps copied bootstrap configurations independent of a sibling overlay', () => {
   const parent = temporaryDirectory('bootstrap-siblings-');
-  const template = parse(readFileSync('i247.bootstrap.yaml', 'utf8'));
+  const template = yamlMapping.parse(parse(readFileSync('i247.bootstrap.yaml', 'utf8')));
   const roots = ['alpha', 'beta'].map(id => ({ id, root: join(parent.path, id) }));
   try {
     mkdirSync(join(parent.path, '.state'));

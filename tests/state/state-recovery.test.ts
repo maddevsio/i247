@@ -1,3 +1,4 @@
+import { readJsonMapping } from '../fixtures/input/json-mapping.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -175,7 +176,7 @@ it('keeps the current explicit OWNER resume and pending facts when restoring a d
 
 it('does not mistake an old import receipt for successful regeneration of subsequently lost bindings', () => {
   const s = observedRecovery(), binding = { threadId: 'actual', source: 'Actual T3 readback', observedAt: new Date().toISOString(), status: 'registered' };
-  const records = JSON.parse(readFileSync(s.source, 'utf8')); records.bindings = { audience: binding };
+  const records = readJsonMapping(readFileSync(s.source, 'utf8')); records.bindings = { audience: binding };
   writeFileSync(s.source, JSON.stringify(records)); importStateRecords(s.config, s.source, true);
   writeFileSync(s.path, JSON.stringify({ ...s.store.read()!, bindings: false }));
   expect(() => importStateRecords(s.config, s.source, true)).toThrow('receipt predates lost state');

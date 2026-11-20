@@ -1,3 +1,4 @@
+import { millisecondsPerHour } from '../model/time-units.js';
 import { threadObservationAreas } from '../sensors/thread-observation/retention.js';
 import { randomUUID } from 'node:crypto';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -7,6 +8,10 @@ import { queryLocalFindings } from './local-query.js';
 import type { LocalFinding, LocalObservation } from './local-records.js';
 import { directoryHealth } from '../state/directory-health.js';
 import { findingAreas } from './local-areas.js';
+
+const defaultStaleHours = 24;
+const defaultRecentHours = 24;
+const closureQuietHours = 24;
 
 type Values = Record<string, string | boolean | undefined>;
 const states: LocalFinding['status'][] = ['open', 'fixing', 'verifying', 'closed'];
@@ -20,8 +25,8 @@ export function localInventory(config: FactoryConfig, now: number, values: Value
       ...queryLocalFindings(records.findings, records.observations, now, {
         entity: values.entity as 'finding' | 'observation' | undefined,
         status: values.status as LocalFinding['status'] | undefined, class: values.class as string | undefined,
-        source: values.source as string | undefined, minAgeMs: values['min-age-hours'] === undefined ? undefined : Number(values['min-age-hours']) * 3600000,
-        staleAfterMs: Number(values['stale-hours'] ?? 24) * 3600000, recentWithinMs: Number(values['recent-hours'] ?? 24) * 3600000,
+        source: values.source as string | undefined, minAgeMs: values['min-age-hours'] === undefined ? undefined : Number(values['min-age-hours']) * millisecondsPerHour,
+        staleAfterMs: Number(values['stale-hours'] ?? defaultStaleHours) * millisecondsPerHour, recentWithinMs: Number(values['recent-hours'] ?? defaultRecentHours) * millisecondsPerHour,
       }) };
   } catch (error) {
     return { status: 'unknown' as const, reason: String(error), health, items: [], observations: [], counts: null };
@@ -40,7 +45,7 @@ function links(value: string | boolean | undefined) {
 function transition(record: LocalFinding, status: LocalFinding['status'], evidence: string, at: string) {
   const next = states[states.indexOf(record.status) + 1];
   if (status !== next && !(status === 'verifying' && record.status === 'verifying')) throw new VerbRefusal(`Invalid finding status transition ${record.status} → ${status}; next allowed: ${next ?? 'occurrence to reopen'}`);
-  if (status === 'closed' && (!record.verification || Date.parse(at) - Date.parse(record.verification.at) < 86400000)) throw new VerbRefusal('Closure requires runtime verification evidence and 24 hours without recurrence');
+  if (status === 'closed' && (!record.verification || Date.parse(at) - Date.parse(record.verification.at) < closureQuietHours * millisecondsPerHour)) throw new VerbRefusal('Closure requires runtime verification evidence and 24 hours without recurrence');
   record.status = status;
   if (status === 'verifying') record.verification = { at, evidence };
 }

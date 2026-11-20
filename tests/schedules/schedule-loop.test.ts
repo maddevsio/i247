@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { writeFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
@@ -20,7 +21,7 @@ it('runs immediately and on the default tick, retaining exclusion until SIGINT w
     await vi.advanceTimersByTimeAsync(0);
     expect(report).toHaveBeenCalledTimes(1);
     await expect(loopSchedules(config, 'example', report)).resolves.toEqual({ status: 'reused', pid: process.pid,
-      processIdentity: { instance: expect.any(String), installation: config.root, backend: 'i247', verified: true },
+      processIdentity: { instance: asymmetric.any(String), installation: config.root, backend: 'i247', verified: true },
       configuration: { recordedLoopAcceptedRevision: null, desiredRevision: desiredRevision(config), acceptanceBinding: 'unbound', adoption: 'unknown', consumption: 'unknown' } });
     await expect(runSchedules(config, 'example')).rejects.toThrow('Schedule overlap');
     await vi.advanceTimersByTimeAsync(59999);

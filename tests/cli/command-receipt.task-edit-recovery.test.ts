@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as edits from '../fixtures/task-edit-fixture.js';
 import * as files from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -61,7 +62,7 @@ it('replays an interrupted edit from a different installation directory using it
     const completed = s.f.state().requests.at(-1)!;
     expect(completed.id).toBe(started.id);
     expect(completed.command!.startedAt).toBe(started.command!.startedAt);
-    expect(completed.command).toMatchObject({ exit: 0, finishedAt: expect.any(String) });
+    expect(completed.command).toMatchObject({ exit: 0, finishedAt: asymmetric.any(String) });
     expect(s.f.state().requests).toHaveLength(1);
     expect(s.f.issues.get(8)!.body).toContain('New requirements.');
     expect(s.f.calls.some(call => call.endpoint.startsWith('repos/example/beta/'))).toBe(false);
@@ -137,7 +138,7 @@ it('resumes an unfinished task-edit receipt saved before transition identities w
   s.f.setState(state);
   await s.run();
   expect(s.f.state().requests).toHaveLength(1);
-  expect(s.f.state().requests[0]).toMatchObject({ id: legacy.id, command: { startedAt: '2026-11-11T14:00:00.000Z', finishedAt: expect.any(String), exit: 0 } });
+  expect(s.f.state().requests[0]).toMatchObject({ id: legacy.id, command: { startedAt: '2026-11-11T14:00:00.000Z', finishedAt: asymmetric.any(String), exit: 0 } });
 });
 
 
@@ -169,5 +170,5 @@ it('prunes for the requested edit before saving the start receipt', async () => 
   const started = bodyState.readBodyState(saved[0], state.issue)!;
   expect(started.requests.length).toBeLessThan(21);
   expect(started.requests.at(-1)!.command).toMatchObject({ finishedAt: null, exit: null });
-  expect(s.f.state().requests.at(-1)!.command).toMatchObject({ finishedAt: expect.any(String), exit: 0 });
+  expect(s.f.state().requests.at(-1)!.command).toMatchObject({ finishedAt: asymmetric.any(String), exit: 0 });
 });

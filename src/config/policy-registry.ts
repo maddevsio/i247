@@ -4,7 +4,8 @@ import { rankedPriorities } from './task-priority.js';
 import { deliveryExecution, deliveryStrategySchema } from './delivery-config.js';
 import type { Unit } from './policy-unit.js';
 
-const count = z.int().min(2);
+const minimumPolicyCount = 2;
+const count = z.int().min(minimumPolicyCount);
 const both = (verbs?: string[]): Unit['deliver'] => [{ point: 'briefing' }, { point: 'turn', verbs }];
 /** Definitions are plain objects; owning config fields remain the only value source. */
 export const policyRegistry: Unit[] = [

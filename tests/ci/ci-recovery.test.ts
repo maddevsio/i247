@@ -29,12 +29,19 @@ function refused(f: ReturnType<typeof fixture>, result: ReturnType<typeof ciSnap
   expect(() => dispatchCi(f.config, 'example', 17, head, 'feature', result)).toThrow(reason);
 }
 
+function dispatchGuidance(result: ReturnType<typeof ciSnapshot>, state: 'needs-ci' | 'cancelled') {
+  const guidance = ciNext(result, 'feature', '17');
+  expect(guidance.state).toBe(state);
+  expect(guidance.command).toContain('ci-dispatch');
+  return guidance;
+}
+
 it('preserves the legacy stale observation without a main-merge admission refusal', () => {
   const f = fixture();
   const result = f.observe();
   expect(result).toMatchObject({ status: 'stale', reason: 'head_behind_main' });
-  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'needs-ci', command: expect.stringContaining('ci-dispatch') });
-  expect(JSON.stringify(ciNext(result, 'feature', '17'))).not.toContain('git merge');
+  const guidance = dispatchGuidance(result, 'needs-ci');
+  expect(JSON.stringify(guidance)).not.toContain('git merge');
   expect(dispatchCi(f.config, 'example', 17, head, 'feature', result)).toBe(result);
   f.current();
   expect(f.observe()).toMatchObject({ status: 'cancelled', reason: 'cancellation_cause_unknown' });
@@ -44,7 +51,8 @@ it('keeps clean behind heads eligible for merge-result CI and explains unknown c
   const f = fixture('merge-result');
   const result = f.observe();
   expect(result).toMatchObject({ status: 'cancelled', reason: 'cancellation_cause_unknown' });
-  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'cancelled', command: expect.stringContaining('ci-dispatch'), next: expect.stringContaining('cause unknown') });
+  const guidance = dispatchGuidance(result, 'cancelled');
+  expect(guidance.next).toContain('cause unknown');
   expect(f.read.mock.calls.some(([endpoint]) => endpoint.includes('/compare/'))).toBe(false);
 });
 
@@ -54,7 +62,9 @@ it('identifies newer runs on the same ref without retrying a displaced SHA', () 
   f.runs.push({ ...f.run, id: 43, head_sha: base });
   const result = f.observe();
   expect(result).toMatchObject({ status: 'stale', reason: 'superseded_by_newer_run', superseding_run: { id: 43 } });
-  expect(ciNext(result, 'feature', '17')).toMatchObject({ state: 'superseded', command: null, inspect: expect.stringContaining('43') });
+  const guidance = ciNext(result, 'feature', '17');
+  expect(guidance).toMatchObject({ state: 'superseded', command: null });
+  expect(guidance.inspect).toContain('43');
   expect(dispatchCi(f.config, 'example', 17, head, 'feature', result)).toBe(result);
 });
 
@@ -85,7 +95,9 @@ it('uses the configured local gate in failure, missing-run and integration guida
   f.config.ci.localCheck = 'quick';
   const behind = f.observe();
   expect(ciNext({ ...behind, reason: 'pr_conflicts' }, 'feature', '17').next).toMatch(/dispatch once.*green exact-SHA CI.*task-impl.*narrow independent re-check/);
-  expect(ciNext({ ...behind, reason: 'pr_conflicts' }, 'feature', '17')).toMatchObject({ command: 'git fetch origin && git merge origin/main', next: expect.stringContaining('make quick locally') });
+  const conflicts = ciNext({ ...behind, reason: 'pr_conflicts' }, 'feature', '17');
+  expect(conflicts).toMatchObject({ command: 'git fetch origin && git merge origin/main' });
+  expect(conflicts.next).toContain('make quick locally');
   expect(ciNext({ ...behind, status: 'failure', reason: 'unsuccessful_conclusion' }, 'feature', '17').next).toContain('make quick locally');
   expect(ciNext({ ...behind, status: 'no-run', reason: 'no_matching_run' }, 'feature', '17').next).toContain('make quick locally');
 });

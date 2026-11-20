@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { expect, it } from 'vitest';
 import { stalledAdvice } from '../../src/task/stalled-advice.js';
 import { stalledAdviceSchema } from '../../src/config/config.js';
@@ -32,8 +33,8 @@ it('keeps disabled, inactive and unmatched advice quiet without overriding detec
 
 it('provides one concise default action from the existing cause thresholds', () => {
   expect(stalledAdvice(counts, true, limits)).toMatchObject({ level: 0, metric: 'ageHours', at: 6 });
-  expect(stalledAdvice({ ...counts, ownReturns: 3, externalReturns: 3 }, true, limits, {})).toMatchObject({ metric: 'ownReturns', action: expect.stringContaining('recurring defect') });
-  expect(stalledAdvice({ ...counts, externalReturns: 3 }, true, limits)).toMatchObject({ metric: 'externalReturns', action: expect.stringContaining('ownership conflict') });
+  expect(stalledAdvice({ ...counts, ownReturns: 3, externalReturns: 3 }, true, limits, {})).toMatchObject({ metric: 'ownReturns', action: asymmetric.stringContaining('recurring defect') });
+  expect(stalledAdvice({ ...counts, externalReturns: 3 }, true, limits)).toMatchObject({ metric: 'externalReturns', action: asymmetric.stringContaining('ownership conflict') });
 });
 
 it('validates compact rules with clear ambiguity and threshold errors', () => {

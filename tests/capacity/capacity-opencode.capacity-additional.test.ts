@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as https from 'node:https';
 import { DatabaseSync } from 'node:sqlite';
 import * as fs from 'node:fs';
@@ -133,7 +134,7 @@ it('reads Kimi OAuth without writing credentials, preserves current windows and 
   ] }] });
   expect(fs.readFileSync(kimiPath)).toEqual(original);
   expect(JSON.stringify(result)).not.toContain('PRIVATE');
-  expect(https.get).toHaveBeenCalledWith('https://api.kimi.com/coding/v1/usages', expect.objectContaining({ headers: expect.objectContaining({ authorization: 'Bearer PRIVATE_KIMI' }) }), expect.any(Function));
+  expect(https.get).toHaveBeenCalledWith('https://api.kimi.com/coding/v1/usages', expect.objectContaining({ headers: asymmetric.objectContaining({ authorization: 'Bearer PRIVATE_KIMI' }) }), expect.any(Function));
   http.reply.status = 503;
   expect((await collectKimi()).quota.freshness).toBe('last_known');
 });

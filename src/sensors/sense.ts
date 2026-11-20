@@ -1,3 +1,4 @@
+import type { WorkerBoard } from './thread-observation/current-roster.js';
 import { threadObservationForAudience } from './thread-observation/sensor.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
@@ -17,7 +18,7 @@ import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 const commandOutput = z.record(z.string(), z.json());
 type AdviceSnapshots = Omit<Parameters<typeof evaluateTeamAdvice>[0], 'config' | 'settings'>;
 type AdviceResult = ReturnType<typeof evaluateTeamAdvice>;
-type Acquisition = { shared: true; inline?: true; bounded?: never; workerBoard?: Parameters<typeof threadObservationSensor>[2] }
+type Acquisition = { shared: true; inline?: true; bounded?: never; workerBoard?: WorkerBoard | null }
   | { bounded: true; shared?: never; inline?: never }
   | { inline: true; shared?: never; bounded?: never };
 
@@ -135,7 +136,8 @@ function forAudience(config: FactoryConfig, report: AcquiredReport, role?: strin
   return { ...report, sensors };
 }
 
-type SenseOptions = { report: AcquiredReport; snapshots: AdviceSnapshots } | Acquisition;
+export type AcquiredSense = { report: AcquiredReport; snapshots: AdviceSnapshots };
+type SenseOptions = AcquiredSense | Acquisition;
 
 function splitOptions(options?: SenseOptions) {
   if (!options) return {};

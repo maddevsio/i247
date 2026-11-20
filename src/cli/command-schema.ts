@@ -1,3 +1,5 @@
+import { adrCommandOptions } from './command-adr-schema.js';
+import { configCommandOptions } from './command-config-schema.js';
 import { ciModeSchema } from '../ci/ci-evidence.js';
 import { outputFormats } from './cli-formats.js';
 import { verdictSchema } from './command-verdicts.js';
@@ -13,17 +15,28 @@ import { markdownEncoding } from './markdown-input.js';
 const booleans = new Set(['quiet', 'wait', 'dry-run', 'retry']);
 const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
 
+const flag = z.boolean();
+const text = z.string().min(1);
+const optionalText = text.optional();
+const identity = z.string().regex(/\S/, 'trusted identity must be non-empty');
+const configCommands = z.enum(['show', 'status', 'set', 'unset', 'apply', 'reference', 'check', 'labels']);
+const adrCommands = z.enum(['list', 'show', 'new', 'supersede', 'check']);
+const optionalAdrId = z.string().regex(/^[0-9]{4}$/).optional();
+const formatSchema = z.enum(outputFormats(''));
+const configFormatSchema = z.enum(outputFormats('config'));
+
+
 function fieldSchema(name: string, command: string): z.ZodType {
-  if (booleans.has(name)) return z.boolean();
+  if (booleans.has(name)) return flag;
   if (integers.has(name)) return positiveSelector;
-  if (['role', 'session'].includes(name)) return z.string().regex(/\S/, 'trusted identity must be non-empty');
+  if (['role', 'session'].includes(name)) return identity;
   if (name === 'verdict' && ['review', 'decide'].includes(command)) return verdictSchema(command, {})!;
-  if (name === 'format') return z.enum(outputFormats(command));
+  if (name === 'format') return command === 'config' ? configFormatSchema : formatSchema;
   if (name === 'mode') return ciModeSchema;
-  return z.string().min(1);
+  return text;
 }
 
-function makeSchema(entry: typeof metadata[number]) {
+function commandShape(entry: typeof metadata[number]) {
   const shape: Record<string, z.ZodType> = {};
   let optional = false;
   for (const token of entry.inputs.split(/\s+/)) {
@@ -33,34 +46,68 @@ function makeSchema(entry: typeof metadata[number]) {
     }
     if (token.includes(']')) optional = false;
   }
-  shape.config = z.string().min(1).optional();
-  shape.quiet = z.boolean().optional();
+  shape.config = optionalText;
+  shape.quiet = flag.optional();
   shape.format = fieldSchema('format', entry.name).optional();
-  if (['task-start', 'task-impl', 'review', 'decide', 'task-cleanup'].includes(entry.name)) shape.checkout = z.string().min(1).optional();
-  if (entry.name === 'config') shape.command = z.enum(['show', 'status', 'set', 'unset', 'apply', 'reference', 'check', 'labels']);
+  if (['task-start', 'task-impl', 'review', 'decide', 'task-cleanup'].includes(entry.name)) shape.checkout = optionalText;
+  if (entry.name === 'config') shape.command = configCommands;
   if (entry.name === 'adr') {
-    shape.command = z.enum(['list', 'show', 'new', 'supersede', 'check']);
-    shape.id = z.string().regex(/^[0-9]{4}$/).optional();
-    shape['replacement-id'] = z.string().regex(/^[0-9]{4}$/).optional();
+    shape.command = adrCommands;
+    shape.id = optionalAdrId;
+    shape['replacement-id'] = optionalAdrId;
   }
-  if (entry.name === 'command-help') shape.command = z.string().min(1);
+  if (entry.name === 'command-help') shape.command = text;
   if (['task-new', 'task-edit', 'finding', 'review', 'decide', 'task-update', 'task-decision'].includes(entry.name)) {
     const file = ['review', 'decide'].includes(entry.name) ? 'notes' : 'input-file';
-    shape[file] = z.string().min(1).optional();
-    shape.text = z.string().min(1).optional();
+    shape[file] = optionalText;
+    shape.text = optionalText;
   }
-  return z.strictObject({ ...shape, ...entry.fields }).describe(entry.description);
+  return { ...shape, ...entry.fields };
 }
 
-const definitions = Object.fromEntries(metadata.map(entry => [entry.name, makeSchema(entry)]));
+type CommandDefinition = z.ZodObject<Record<string, z.ZodType>>;
+
+const definitions: Record<string, CommandDefinition> = {};
+const documentationDefinitions: Record<string, CommandDefinition> = {};
+for (const entry of metadata) {
+  const shape = commandShape(entry);
+  definitions[entry.name] = z.strictObject(shape).describe(entry.description);
+  const documented = Object.fromEntries(Object.entries(shape).filter(([name]) => name !== 'role' && name !== 'session'));
+  documentationDefinitions[entry.name] = z.strictObject(documented);
+}
+const adrSchema = z.discriminatedUnion('command', adrCommandOptions(definitions.adr));
+const configSchema = z.discriminatedUnion('command', configCommandOptions(definitions.config));
+const documentedConfigSchema = z.discriminatedUnion('command', configCommandOptions(documentationDefinitions.config));
+const documentationInputs = {
+  ...Object.fromEntries(metadata.map(({ name }) => [name, constrainCommand(name, documentationDefinitions[name])])),
+  adr: adrSchema,
+  config: documentedConfigSchema,
+} as Record<string, z.ZodType>;
+
 // Task edits defer state admission to the owner to report the observed current state on omission.
-export const commandSchemas = Object.fromEntries(metadata.map(entry => [entry.name, entry.name === 'task-edit' ? definitions[entry.name].partial({ state: true }) : constrainCommand(entry.name, definitions[entry.name])]));
+export const commandSchemas = {
+  ...Object.fromEntries(metadata.map(({ name }) => [name, constrainCommand(name, definitions[name])])),
+  'task-edit': definitions['task-edit'].partial({ state: true }),
+  adr: adrSchema,
+  config: configSchema,
+} as Record<string, z.ZodType>;
+
+const selectedVerdictInputs = new WeakMap<z.ZodObject, { verdict: z.ZodType; input: z.ZodType }>();
+
+function withSelectedVerdict(command: string, definition: z.ZodObject, verdict: z.ZodType) {
+  const previous = selectedVerdictInputs.get(definition);
+  if (previous?.verdict === verdict) return previous.input;
+  const input = constrainCommand(command, definition.extend({ verdict }));
+  selectedVerdictInputs.set(definition, { verdict, input });
+  return input;
+}
 
 export function commandSchema(command: string, selectors: Record<string, unknown> = {}) {
   const schema = commandSchemas[command];
   if (!Object.hasOwn(commandSchemas, command)) throw new VerbRefusal('Unknown command; use i247 help');
   const verdict = verdictSchema(command, selectors);
-  return verdict ? constrainCommand(command, definitions[command].extend({ verdict })) : schema;
+  const definition = definitions[command];
+  return verdict && verdict !== definition.shape.verdict ? withSelectedVerdict(command, definition, verdict) : schema;
 }
 
 export function commandFields(command: string) {
@@ -70,10 +117,17 @@ export function commandFields(command: string) {
 
 /** The output contract permits additive facts, including preserved future metadata. */
 export function schemaDocument(command: string, selectors: Record<string, unknown> = {}, factory?: FactoryConfig) {
-  const shape = Object.fromEntries(Object.entries(commandFields(command)).filter(([key]) => !['role', 'session'].includes(key)));
+  if (!Object.hasOwn(documentationDefinitions, command)) throw new VerbRefusal('Unknown command; use i247 help');
   const verdict = verdictSchema(command, selectors, factory);
-  if (verdict) shape.verdict = verdict;
-  return { encodings: { json: {}, markdown: markdownEncoding(command) }, input: z.toJSONSchema(constrainCommand(command, z.strictObject(shape))), output: z.toJSONSchema(commandOutputSchema(command)) };
+  const definition = documentationDefinitions[command];
+  const input = verdict && verdict !== definition.shape.verdict
+    ? withSelectedVerdict(command, definition, verdict)
+    : documentationInputs[command];
+  return {
+    encodings: { json: {}, markdown: markdownEncoding(command) },
+    input: z.toJSONSchema(input),
+    output: z.toJSONSchema(commandOutputSchema(command)),
+  };
 }
 
 export function schemaFlags(command: string) {

@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import type { CiRun, CiJob } from '../../src/ci/ci-evidence.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as api from '../../src/ci/ci-api.js';
@@ -45,7 +46,7 @@ it('retains a full-tuple green for the unchanged head while delivery still requi
   expect(ciNext(f.observe(), 'feature', '17')).toMatchObject({ state: 'verified-green', command: null });
   const strict = ciSnapshot(f.config, { ...f.request, allowPreviousBase: false });
   expect(strict).toMatchObject({ status: 'stale', reason: 'merge_result_base_stale' });
-  expect(ciNext(strict, 'feature', '17')).toMatchObject({ command: null, next: expect.stringContaining('deliver refreshes base CI') });
+  expect(ciNext(strict, 'feature', '17')).toMatchObject({ command: null, next: asymmetric.stringContaining('deliver refreshes base CI') });
   f.run.display_title = mergeResultTitle('17', merge, head, base, false);
   expect(f.observe().status).toBe('success');
 });
@@ -63,7 +64,7 @@ it('makes public CI guidance current while an explicit run remains inspectable',
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
   vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
   const write = vi.fn<(text: string) => void>();
-  const invoke = (...args: string[]) => {
+  const invoke = (...args: string[]): unknown => {
     expect(showCliCi(cliInput(['ci-status', '--config', 'fixture', '--format', 'json', '--sha', head, '--pr', '17', '--ref', 'feature', ...args], write))).toBeUndefined();
     return JSON.parse(write.mock.calls.at(-1)![0]);
   };
@@ -87,7 +88,7 @@ it('makes public CI guidance current while an explicit run remains inspectable',
     if (endpoint.includes('/contents/')) return { content: readFileSync('.github/workflows/check.yml').toString('base64') };
     return prior(endpoint);
   });
-  expect(invoke()).toMatchObject({ status: 'no-run', tested_sha: generated, next: { state: 'needs-ci', command: expect.stringContaining("--pr '17'") } });
+  expect(invoke()).toMatchObject({ status: 'no-run', tested_sha: generated, next: { state: 'needs-ci', command: asymmetric.stringContaining("--pr '17'") } });
 });
 
 it.each([false, true])('follows the emitted wait through base movement, replacing a failed run: %s', async retry => {
@@ -260,7 +261,7 @@ it('retains merge evidence whose required job is on the second page', () => {
   f.read.mockImplementation(endpoint => endpoint.includes('/jobs?')
     ? { total_count: 101, jobs: endpoint.endsWith('page=2') ? f.jobs : optional }
     : boundary(endpoint));
-  expect(f.observe()).toMatchObject({ status: 'success', jobs: expect.arrayContaining(f.jobs) });
+  expect(f.observe()).toMatchObject({ status: 'success', jobs: asymmetric.arrayContaining(f.jobs) });
   expect(f.read).toHaveBeenCalledWith(expect.stringContaining('/jobs?per_page=100&page=2'));
 });
 

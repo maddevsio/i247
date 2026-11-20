@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as test from 'vitest';
 import { currentThrottle, throttleCapacity, throttleQueueLimit, withThrottle } from '../../src/throttle/throttle-runtime.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
@@ -16,7 +17,7 @@ test.it('coordination-provider narrow leaves other implementers and CI lanes unc
   snapshot.products[0].product = 'claude';
   await withThrottle(config, 'example', async () => {
     test.expect(currentThrottle(config, 'example')).toMatchObject({ mode: 'normal', maxImplementers: null,
-      reasons: test.expect.arrayContaining([test.expect.objectContaining({ affectedRoles: [], cap: null })]) });
+      reasons: asymmetric.arrayContaining([asymmetric.objectContaining({ affectedRoles: [], cap: null })]) });
     test.expect(throttleQueueLimit(config, 'example', 8)).toBe(8);
     test.expect(renderCapacity(await throttleCapacity(config, 'example'))).toContain('roles: none');
   });
@@ -26,7 +27,7 @@ test.it('implementer-provider narrow caps its roles, leaves CI alone and follows
   const { config } = scenario;
   await withThrottle(config, 'example', () => {
     test.expect(currentThrottle(config, 'example')).toMatchObject({ mode: 'narrow', maxImplementers: 1,
-      reasons: test.expect.arrayContaining([test.expect.objectContaining({ affectedRoles: ['implementer'] })]) });
+      reasons: asymmetric.arrayContaining([asymmetric.objectContaining({ affectedRoles: ['implementer'] })]) });
     test.expect(throttleQueueLimit(config, 'example', 8)).toBe(8);
     config.profiles.default.provider = 'opencode';
     test.expect(currentThrottle(config, 'example')).toBeUndefined();
@@ -46,6 +47,6 @@ test.it('reports stop roles and retains their last-known restriction when quota 
   });
   snapshot.products[0].quota.pools = [];
   await withThrottle(config, 'example', () => {
-    test.expect(currentThrottle(config, 'example')).toMatchObject({ mode: 'stop', reasons: test.expect.arrayContaining([test.expect.objectContaining({ freshness: 'last_known' })]), unknown: ['codex/300'] });
+    test.expect(currentThrottle(config, 'example')).toMatchObject({ mode: 'stop', reasons: asymmetric.arrayContaining([asymmetric.objectContaining({ freshness: 'last_known' })]), unknown: ['codex/300'] });
   });
 });

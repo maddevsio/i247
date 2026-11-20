@@ -11,6 +11,8 @@ import { createHash } from 'node:crypto';
 import type { ScheduleState } from '../schedules/schedule-store.js';
 import { teamStatusLine } from '../locales/renderer-copy.js';
 
+const uncertainIssueLimit = 3;
+
 type Task = ReturnType<typeof projectTaskFacts>;
 type Board = ReturnType<typeof projectBoard>;
 type Runtime = ReturnType<typeof projectThreadObservation>;
@@ -135,7 +137,7 @@ function opportunityAdvice(input: Input, assigned: number, team: ReturnType<type
   const candidates = input.board!.tasks.filter(row => !row.assignment?.active && !admissionRefusal(row.labels, input.config.policy))
     .map(row => ({ issue: row.issue, state: candidateEvidence(row, input, capacity, assigned, targetKnown).state }));
   const confirmed = candidates.filter(candidate => candidate.state === 'confirmed').slice(0, 1).map(candidate => candidate.issue);
-  const uncertain = candidates.filter(candidate => candidate.state === 'uncertain').slice(0, 3).map(candidate => candidate.issue);
+  const uncertain = candidates.filter(candidate => candidate.state === 'uncertain').slice(0, uncertainIssueLimit).map(candidate => candidate.issue);
   const unconfirmedCondition = uncertain.length ? 'uncertain-opportunity' : 'planning-need';
   const condition: Condition = confirmed.length ? 'confirmed-opportunity' : unconfirmedCondition;
   const issues = confirmed.length ? confirmed : uncertain;

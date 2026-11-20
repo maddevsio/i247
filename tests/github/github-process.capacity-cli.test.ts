@@ -50,9 +50,12 @@ it('preserves v2 recovery observations through CLI JSON and cached restart witho
   const output: string[] = [];
   for (let invocation = 0; invocation < 2; invocation++) {
     await cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader', '--format', 'json'], value => output.push(value));
-    const snapshot = JSON.parse(output[invocation]);
-    expect(snapshot.products[0].quota).toMatchObject({ resets: { available_count: 2, expires_at: ['2026-11-30T20:30:14Z'] }, pools: [{ credits: { balance: 35921.130636 } }] });
-    expect(snapshot.cached).toBe(invocation === 1);
+    const snapshot: unknown = JSON.parse(output[invocation]);
+    expect(snapshot).toHaveProperty('products.0.quota.resets.available_count', 2);
+    expect(snapshot).toHaveProperty('products.0.quota.resets.expires_at', ['2026-11-30T20:30:14Z']);
+    expect(snapshot).toHaveProperty('products.0.quota.pools.length', 1);
+    expect(snapshot).toHaveProperty('products.0.quota.pools.0.credits.balance', 35921.130636);
+    expect(snapshot).toHaveProperty('cached', invocation === 1);
     expect(output[invocation]).not.toContain('PRIVATE');
   }
   expect(execute).toHaveBeenCalledOnce();

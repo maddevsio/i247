@@ -3,7 +3,7 @@ import { parse } from 'yaml';
 import { readFileSync } from 'node:fs';
 import { configExampleErrors, defaultBlock } from '../../src/documentation/config-examples.ts';
 
-const baseline = parse(readFileSync('i247.bootstrap.yaml', 'utf8'));
+const baseline: unknown = parse(readFileSync('i247.bootstrap.yaml', 'utf8'));
 it('validates complete and nested fragments with the production schema', () => {
   expect(configExampleErrors('ci: { runners: 2 }', baseline)).toEqual([]);
   expect(configExampleErrors('ci: { runners: 0 }', baseline)[0]).toContain('runners');

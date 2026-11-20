@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { onTestFinished, vi } from 'vitest';
@@ -8,6 +9,8 @@ import type { CoreState } from '../../../src/config/state/state-schema.js';
 import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { configuration } from '../config-fixture.js';
 import { temporaryDirectory } from '../temp-directory.js';
+
+export const resetReceipt = z.object({ snapshot: z.string() });
 
 /** Real isolated single-project file and core store, with no external installation state. */
 export function stateInstallation(id = 'consumer', filename = 'config.yaml') {

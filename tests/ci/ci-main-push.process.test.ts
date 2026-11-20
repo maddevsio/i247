@@ -3,15 +3,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
-import { parse } from 'yaml';
+import { readCheckWorkflowSteps } from './check-workflow-fixture.js';
 
 it('runs the workflow short-pass command before install/build and exposes process failures', () => {
   const directory = mkdtempSync(join(tmpdir(), 'main-push-source-'));
   try {
     cpSync('src', join(directory, 'src'), { recursive: true });
     writeFileSync(join(directory, 'package.json'), '{"type":"module"}');
-    const workflow = parse(readFileSync('.github/workflows/check.yml', 'utf8'));
-    const step = workflow.jobs.check.steps.find((item: { id?: string }) => item.id === 'delivered');
+    const step = readCheckWorkflowSteps().find(item => item.id === 'delivered');
+    if (!step?.run) throw new Error('Missing delivery short-pass command');
     expect(step['continue-on-error']).toBeUndefined();
     const sha = 'a'.repeat(40), tree = 'b'.repeat(40), head = 'c'.repeat(40), base = 'd'.repeat(40);
     const output = join(directory, 'output'), summary = join(directory, 'summary');

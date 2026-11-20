@@ -1,3 +1,4 @@
+import { readJsonMapping } from '../fixtures/input/json-mapping.js';
 import { actors, updateState } from '../fixtures/github-update-fixture.js';
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
@@ -18,7 +19,7 @@ it.each([false, true])('reads pre-rename metadata and resumes an old receipt (in
   expect(mutation.updateGithubTask(f.config, actors.implementer, input)).toMatchObject({ changed: false });
   const state = f.state();
   const receipt = state.requests.find(r => r.id === input.requestId)!;
-  const legacy = { ...JSON.parse(receipt.operation!), projectId: 'sample' };
+  const legacy = { ...readJsonMapping(receipt.operation!), projectId: 'sample' };
   receipt.operation = JSON.stringify(legacy);
   receipt.digest = createHash('sha256').update(JSON.stringify({ actor: actors.implementer, input: legacy })).digest('hex');
   f.setState(state);

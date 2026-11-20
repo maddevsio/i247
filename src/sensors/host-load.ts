@@ -1,3 +1,5 @@
+import { percentScale } from '../model/percent.js';
+import { bytesPerGigabyte } from '../model/byte-units.js';
 import os from 'node:os';
 import { z } from 'zod';
 import { hostCpu } from './host-cpu.js';
@@ -7,7 +9,7 @@ import { rendererCopy } from '../locales/renderer-copy.js';
 
 /** Kernel-maintained five-minute load, sampled once per observation. */
 export const hostLoadSensor = {
-  schema: z.object({ load5: z.number().nullable(), cpus: z.number(), cpuPercent: z.number().min(0).max(100).nullable(), cpuIntervalMs: z.number().positive().nullable(), disk: hostDiskSchema.optional() }),
+  schema: z.object({ load5: z.number().nullable(), cpus: z.number(), cpuPercent: z.number().min(0).max(percentScale).nullable(), cpuIntervalMs: z.number().positive().nullable(), disk: hostDiskSchema.optional() }),
   read: (config?: FactoryConfig, project?: string) => {
     const load = os.loadavg();
     const cpus = os.cpus();
@@ -31,8 +33,8 @@ type HostCopy = ReturnType<typeof rendererCopy>['host'];
 
 function humanDisk(data: HostLoad['disk'], copy: HostCopy, number: (value: number | null) => string) {
   if (!data) return `${copy.diskFree} ${copy.unknown}`;
-  const available = data.availableBytes === null ? null : data.availableBytes / 1e9;
-  const total = data.totalBytes === null ? null : data.totalBytes / 1e9;
+  const available = data.availableBytes === null ? null : data.availableBytes / bytesPerGigabyte;
+  const total = data.totalBytes === null ? null : data.totalBytes / bytesPerGigabyte;
   const percent = data.availablePercent === null ? copy.unknown : `${number(data.availablePercent)}%`;
   return `${copy.diskFree} ${copy.diskSpace(number(available), number(total))} (${percent})`;
 }

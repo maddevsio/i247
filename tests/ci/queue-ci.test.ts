@@ -1,3 +1,4 @@
+import { readJsonMapping } from '../fixtures/input/json-mapping.js';
 import * as contract from '../../src/ci/ci-dispatch-contract.js';
 import * as artifacts from '../../src/publication/github-merge-result.js';
 import { withQuietProgress } from '../../src/platform/command-progress.js';
@@ -34,8 +35,7 @@ beforeEach(() => {
   vi.mocked(execFileSync).mockReset().mockImplementation(command => {
     if (command === 'flock') return '';
     expect(intents().length).toBeGreaterThan(0);
-    const intent = JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8'));
-    expect(intent).toMatchObject({ sha: candidateSha, pr: 17, ref: 'feature' });
+    expect(JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8'))).toMatchObject({ sha: candidateSha, pr: 17, ref: 'feature' });
     return '';
   });
 });
@@ -211,7 +211,7 @@ it('gives each terminated attempt one recovery request', () => {
 it('retains legacy uncertainty and refuses corrupted binding or phase before external writes', () => {
   const f = setup(); f.dispatch();
   const path = f.intent();
-  const { phase, ...binding } = JSON.parse(fs.readFileSync(path, 'utf8'));
+  const { phase, ...binding } = readJsonMapping(fs.readFileSync(path, 'utf8'));
   expect(phase).toBe('workflow-request-uncertain');
   fs.writeFileSync(path, JSON.stringify(binding));
   f.dispatch();
@@ -243,8 +243,7 @@ it('persists merge/base binding across restarts and dispatches only CI after bas
   dispatchCi(config, 'example', 17, candidateSha, 'feature', initial);
   expect(requests()).toHaveLength(1);
   expect(requests()[0][1]).toEqual(expect.arrayContaining(['--field', `expected_merge=${merge}`, `expected_base=${base}`, '--field', `merge_short_sha=${merge.slice(0, 7)}`, '--field', `base_short_sha=${base.slice(0, 7)}`]));
-  const intent = JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8'));
-  expect(intent).toMatchObject({ merge, base, sha: candidateSha, phase: 'workflow-request-uncertain' });
+  expect(JSON.parse(fs.readFileSync(temp.path + '/.state/delivery-queue/' + intents()[0], 'utf8'))).toMatchObject({ merge, base, sha: candidateSha, phase: 'workflow-request-uncertain' });
   dispatchCi(config, 'example', 17, candidateSha, 'feature', initial);
   expect(requests()).toHaveLength(1);
   vi.mocked(execFileSync).mockReturnValue('');

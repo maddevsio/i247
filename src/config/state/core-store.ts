@@ -1,7 +1,7 @@
 import { InvalidCoreRecord, preserveRecoveryEvidence, readCoreRecord } from './core-record.js';
 import { selectedConfigSource } from '../config-source.js';
 import { requireStopped, requireStoppedWriters } from './state-admission.js';
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { FactoryConfig } from '../config.js';
@@ -69,7 +69,7 @@ function locked<T>(env: Environment, operation: (save: Save) => T): T {
   stateLocation(env.config, true);
   safePath(env.directory);
   mkdirSync(env.directory, { recursive: true, mode: 0o700 });
-  if (lstatSync(env.directory).mode & 0o077) throw new VerbRefusal('Managed directory must be private (0700); inspect the selected dedicated directory before correcting permissions');
+  if (lstatSync(env.directory).mode & (constants.S_IRWXG | constants.S_IRWXO)) throw new VerbRefusal('Managed directory must be private (0700); inspect the selected dedicated directory before correcting permissions');
   const release = acquireLock(join(env.directory, 'writer.lock'));
   if (!release) throw new VerbRefusal('Managed state writer active or unknown; retry after its owner finishes');
   const temporary = join(env.directory, `${randomUUID()}.tmp`);
@@ -82,7 +82,7 @@ function locked<T>(env: Environment, operation: (save: Save) => T): T {
     const contents = JSON.stringify(validated) + '\n';
     if (Buffer.byteLength(contents) > Math.min(env.config.state.maxAreaBytes, env.config.state.maxBytes)) throw new VerbRefusal('Core state area byte budget exceeded; reconcile bounded records before writing');
     safePath(env.path);
-    writeFileSync(temporary, contents, { mode: 0o600, flag: 'wx' });
+    writeFileSync(temporary, contents, { mode: (constants.S_IRUSR | constants.S_IWUSR), flag: 'wx' });
     renameSync(temporary, env.path);
   };
   try { return operation(save); }
@@ -100,7 +100,7 @@ function preserveRecoveryOriginals(env: Environment, resuming: boolean, staged: 
   });
   if (sizes.reduce((sum, size) => sum + size, 0) > env.config.state.maxBytes) throw new VerbRefusal('Recovery originals exceed bounded snapshot budget; preserve/export before retry');
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  if (lstatSync(directory).mode & 0o077) throw new VerbRefusal('Recovery originals must be private');
+  if (lstatSync(directory).mode & (constants.S_IRWXG | constants.S_IRWXO)) throw new VerbRefusal('Recovery originals must be private');
   if (readdirSync(directory).some(name => !names.includes(name) && name !== 'copy.pending' && !(resuming && name === 'state.json'))) throw new VerbRefusal('Prior recovery originals exist; preserve/export before another recovery');
   for (const name of names) {
     const source = safePath(join(env.directory, name)), target = safePath(join(directory, name));
@@ -109,7 +109,7 @@ function preserveRecoveryOriginals(env: Environment, resuming: boolean, staged: 
       continue;
     }
     const temporary = safePath(join(directory, 'copy.pending'));
-    copyFileSync(source, temporary); chmodSync(temporary, 0o600); renameSync(temporary, target);
+    copyFileSync(source, temporary); chmodSync(temporary, (constants.S_IRUSR | constants.S_IWUSR)); renameSync(temporary, target);
   }
   return directory;
 }

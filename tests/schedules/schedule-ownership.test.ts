@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -8,6 +9,8 @@ import { recordRunnerObservation } from '../../src/schedules/schedule-observatio
 import { scheduleInstallation, schedulePair } from '../fixtures/schedule-fixture.js';
 import { acquireLock } from '../../src/platform/node-lock.js';
 
+const ownerFile = z.looseObject({ instance: z.string(), pid: z.int() });
+
 afterEach(() => vi.restoreAllMocks());
 
 it('reuses a verified installation/backend survivor without another lease or state changes', () => {
@@ -17,7 +20,7 @@ it('reuses a verified installation/backend survivor without another lease or sta
   const path = join(s.config.root, '.state/schedule.lock/owner.json');
   const before = readFileSync(path, 'utf8'), core = s.store.read();
   expect(schedulerOwnership(s.config, true)).toEqual({ kind: 'reused', pid: process.pid,
-    instance: JSON.parse(before).instance, installation: core!.installation.id, backend: 'i247' });
+    instance: ownerFile.parse(JSON.parse(before)).instance, installation: core!.installation.id, backend: 'i247' });
   expect(() => schedulerOwnership(s.config)).toThrow('already active');
   expect(readFileSync(path, 'utf8')).toBe(before);
   expect(s.store.read()).toEqual(core);
@@ -29,7 +32,7 @@ it('recovers a conclusively dead owner while retaining STOP, bindings, obligatio
   const s = scheduleInstallation([{ id: 'return', source: 'OWNER', obligation: 'Return loan' }]);
   schedulerOwnership(s.config, true);
   const path = join(s.config.root, '.state/schedule.lock/owner.json');
-  const owner = JSON.parse(readFileSync(path, 'utf8')); owner.pid = 112233;
+  const owner = ownerFile.parse(JSON.parse(readFileSync(path, 'utf8'))); owner.pid = 112233;
   writeFileSync(path, JSON.stringify(owner));
   const memory = scheduleStore(s.config.root);
   memory.save({ digest: { at: 20, data: 'already delivered', active: true, failed: false } });
@@ -53,8 +56,9 @@ it('recovers a conclusively dead owner while retaining STOP, bindings, obligatio
   expect(recovered.kind).toBe('owned');
   expect(s.store.read()).toMatchObject({ stop: before!.stop, bindings: before!.bindings, pending: before!.pending });
   expect(s.store.read()!.guards['schedule-loop']).toBeUndefined();
+  const observedAt: unknown = expect.any(String);
   expect(s.store.read()!.schedules).toEqual({ old: { ...before!.schedules!.old, enabled: false, nextRunAt: null,
-    observedAt: expect.any(String), source: 'Verified previous scheduler instance gone during recovery' }, foreign: before!.schedules!.foreign });
+    observedAt, source: 'Verified previous scheduler instance gone during recovery' }, foreign: before!.schedules!.foreign });
   expect(memory.read()).toEqual({ digest: { at: 20, data: 'already delivered', active: true, failed: false } });
   if (recovered.kind === 'owned') recovered.release();
 });
@@ -62,7 +66,7 @@ it('recovers a conclusively dead owner while retaining STOP, bindings, obligatio
 it('does not signal a reused PID and refuses foreign or ambiguous ownership', () => {
   const s = scheduleInstallation(); schedulerOwnership(s.config);
   const path = join(s.config.root, '.state/schedule.lock/owner.json');
-  const owner = JSON.parse(readFileSync(path, 'utf8')); owner.pid = 112233;
+  const owner = ownerFile.parse(JSON.parse(readFileSync(path, 'utf8'))); owner.pid = 112233;
   writeFileSync(path, JSON.stringify(owner));
   const signal = vi.spyOn(process, 'kill');
   const actual = instances.processInstance;
@@ -70,7 +74,7 @@ it('does not signal a reused PID and refuses foreign or ambiguous ownership', ()
   const recovered = schedulerOwnership(s.config); recovered.release();
   expect(signal).not.toHaveBeenCalled();
   schedulerOwnership(s.config);
-  const current = JSON.parse(readFileSync(path, 'utf8'));
+  const current = ownerFile.parse(JSON.parse(readFileSync(path, 'utf8')));
   writeFileSync(path, JSON.stringify({ ...current, installation: 'foreign' }));
   expect(() => schedulerOwnership(s.config, true)).toThrow('foreign installation/backend');
   writeFileSync(path, JSON.stringify({ ...current, pid: 112233 }));
@@ -85,7 +89,7 @@ it('serializes recovery admission and preserves a successor owner on an obsolete
   const release = acquireLock(join(s.config.root, '.state/schedule.recovery.lock'))!;
   expect(() => schedulerOwnership(s.config, true)).toThrow('admission busy'); release();
   const path = join(s.config.root, '.state/schedule.lock/owner.json');
-  const current = JSON.parse(readFileSync(path, 'utf8'));
+  const current = ownerFile.parse(JSON.parse(readFileSync(path, 'utf8')));
   writeFileSync(path, JSON.stringify({ ...current, token: '00000000-0000-4000-8000-000000000000' }));
   expect(() => owner.register()).toThrow('ownership changed');
   owner.release();
@@ -96,7 +100,7 @@ it('refuses takeover before retiring a live instance sharing the old owner PID, 
   const s = scheduleInstallation(), first = schedulerOwnership(s.config, true);
   if (first.kind !== 'owned') throw new Error('Expected original owner');
   const path = s.config.root + '/.state/schedule.lock/owner.json';
-  const original = JSON.parse(readFileSync(path, 'utf8'));
+  const original = ownerFile.parse(JSON.parse(readFileSync(path, 'utf8')));
   const declaration = schedulePair('coordinator', ['supervisor'], 'changed').digest;
   if (declaration.backend !== 'i247') throw new Error('Expected sensor schedule');
   recordRunnerObservation(s.config, 'digest', declaration, { now: Date.now(), enabled: true, nextRunAt: null });

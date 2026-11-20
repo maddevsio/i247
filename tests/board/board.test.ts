@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
 import { expect, it, vi } from 'vitest';
@@ -140,7 +141,7 @@ it('shows merge-result strategy and directs only missing freshness CI to its ope
   vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', status: 'no-run', run: null });
   const board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].readiness?.strategy).toBe('merge-result');
-  expect(board.tasks[0].next).toMatchObject({ actor: 'CI operator', action: expect.stringContaining('ci-dispatch') });
+  expect(board.tasks[0].next).toMatchObject({ actor: 'CI operator', action: asymmetric.stringContaining('ci-dispatch') });
 });
 
 it('keeps retained head green available for decisions and leaves fresh CI to guarded delivery', () => {
@@ -154,7 +155,7 @@ it('keeps retained head green available for decisions and leaves fresh CI to gua
   const board = projectBoard(boardState.config, 'example');
   expect(board.tasks.find(task => task.issue === 1)!.next.action).toContain('Obtain independent review');
   expect(board.tasks.find(task => task.issue === 2)!.next).toEqual({ actor: 'coordinator', action: 'Run guarded deliver' });
-  expect(ci.ciSnapshot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ sha: expect.any(String), pr: expect.any(String) }));
+  expect(ci.ciSnapshot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ sha: asymmetric.any(String), pr: asymmetric.any(String) }));
 });
 
 it('gives an adoption command for an existing issue with no native type or metadata', () => {
@@ -215,7 +216,7 @@ it('renders the canonical local query with stable IDs while retaining historical
 it('uses the acquired CLI board facts for named uncertain advice without additional GitHub requests', async () => {
   const file = scopedConfigFile();
   boardState.issues = [issue(1)];
-  const read = async () => {
+  const read = async (): Promise<unknown> => {
     writeFileSync(file.path, JSON.stringify(boardState.config));
     const output: string[] = [];
     await runCli(['board', '--config', file.path, '--format', 'json'], text => output.push(text));
@@ -229,6 +230,6 @@ it('uses the acquired CLI board facts for named uncertain advice without additio
   ] } }) };
   const advised = await read();
   expect(boardState.calls).toEqual(budget);
-  expect(advised.tasks[0].facts.advisory.conflicts.state).toBe('unknown');
-  expect(advised.teamAdvice.advice).toMatchObject([{ kind: 'check-applicability', issues: [1], role: 'coordinator' }]);
+  expect(advised).toHaveProperty('tasks.0.facts.advisory.conflicts.state', 'unknown');
+  expect(advised).toMatchObject({ teamAdvice: { advice: [{ kind: 'check-applicability', issues: [1], role: 'coordinator' }] } });
 });

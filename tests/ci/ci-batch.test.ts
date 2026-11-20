@@ -88,7 +88,7 @@ it.each(['shared-pr', 'invalid-title'] as const)('validates dispatch identity be
     } else {
       expect((await batchOwner.batchCi(context, batch)).status).toBe('success');
       expect(transport.runs).toHaveLength(1);
-      expect(JSON.parse(fs.readFileSync(marker, 'utf8')).members).toHaveLength(2);
+      expect(JSON.parse(fs.readFileSync(marker, 'utf8'))).toHaveProperty('members.length', 2);
     }
   });
 });

@@ -1,7 +1,9 @@
 import { GithubTransient } from '../github/github-process.js';
 
 /** Bounded in-process recovery for observation-only CI reads; writes retain their own receipts. */
-const RETRY_DELAYS_MS = [10000, 20000];
+const firstRetryDelayMs = 10_000;
+const secondRetryDelayMs = 20_000;
+const RETRY_DELAYS_MS = [firstRetryDelayMs, secondRetryDelayMs];
 
 export type CiRetry = (reason: string) => void;
 

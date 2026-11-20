@@ -111,14 +111,14 @@ it('keeps a threshold on the fourth ranked file active when only three files are
   const write = vi.fn<(text: string) => void>();
   save(settings);
   await runCli([...cliArgs, '--format', 'json'], write);
-  expect(JSON.parse(write.mock.lastCall![0]).sensors[0]).toMatchObject({ actNow: true, thresholds: [{ ...thresholds[0], value: 1 }] });
+  expect(JSON.parse(write.mock.lastCall![0])).toHaveProperty('sensors.0', expect.objectContaining({ actNow: true, thresholds: [{ ...thresholds[0], value: 1 }] }));
   expect((await runSchedules(loadConfig(path), 'example', true, { now: () => now })).messages).toHaveLength(2);
 
   save({ ...settings, topN: 3 });
   await runCli([...cliArgs, '--format', 'json'], write);
-  const capped = JSON.parse(write.mock.lastCall![0]).sensors[0];
-  expect(capped).toMatchObject({ actNow: true, thresholds: [{ ...thresholds[0], value: 1 }] });
-  expect(capped.data.files).toHaveLength(3);
+  const capped: unknown = JSON.parse(write.mock.lastCall![0]);
+  expect(capped).toHaveProperty('sensors.0', expect.objectContaining({ actNow: true, thresholds: [{ ...thresholds[0], value: 1 }] }));
+  expect(capped).toHaveProperty('sensors.0.data.files.length', 3);
   await runCli(cliArgs, write);
   expect(write.mock.lastCall![0]).toBe(`Conflicts over 7 days · top 3: ${topThree} · act-now=yes\n`);
   const scheduled = await runSchedules(loadConfig(path), 'example', true, { now: () => now });

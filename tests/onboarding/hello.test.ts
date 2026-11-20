@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -5,6 +6,8 @@ import { commandCatalog } from '../../src/cli/command-catalog.js';
 import { runCli } from '../../src/cli/cli.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { startupFixture } from '../fixtures/onboarding/startup.js';
+
+const helloPlan = z.object({ next: z.string(), steps: z.array(z.string()) });
 
 it('guides setup for missing, invalid and valid configurations without writes', async () => {
   const fixture = startupFixture();
@@ -36,7 +39,7 @@ it('guides setup for missing, invalid and valid configurations without writes', 
     for (const [path, next] of [[join(fixture.root, 'missing.yaml'), 'i247 init'], [invalid, 'i247 config check'], [fixture.path, 'i247 diagnostics']]) {
       let result = '';
       await runCli(['hello', '--config', path, '--format', 'json'], text => { result += text; });
-      const plan = JSON.parse(result);
+      const plan = helloPlan.parse(JSON.parse(result));
       expect(plan.next).toContain(next);
       expect(plan.steps.join(' ')).toMatch(/build and test.*CI.*profiles.*OWNER.*bootstrap PR/s);
       expect(plan.steps.join(' ')).toContain('contextSourcePath');

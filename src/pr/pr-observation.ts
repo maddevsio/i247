@@ -1,3 +1,4 @@
+import { githubReadTimeoutMs, githubRichResponseByteLimit } from '../github/transport-limits.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { integrationFields } from './pr-integration.js';
@@ -42,8 +43,8 @@ export function github(endpoint: string, body?: { body: string; labels?: string[
   if (full) args.push('-H', 'Accept: application/vnd.github.full+json');
   if (body) { assertBodyBudget(body.body, githubBodyByteLimit); args.push('--method', 'PATCH', '--input', '-'); }
   try {
-    return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', timeout: 30000,
-      maxBuffer: 16 * 1024 * 1024, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));
+    return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', timeout: githubReadTimeoutMs,
+      maxBuffer: githubRichResponseByteLimit, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOBUFS') {
       throw new VerbRefusal('GitHub response exceeds the 16 MiB request limit; observation incomplete. Narrow the query before retrying.', { cause: error });
@@ -52,14 +53,19 @@ export function github(endpoint: string, body?: { body: string; labels?: string[
   }
 }
 
+const githubPageSize = 100;
+const githubPageLimit = 10;
+
 export function githubPages<T>(endpoint: string, schema: z.ZodType<T>, full = false): T[] {
   const result: T[] = [];
-  for (let page = 1; page <= 10; page++) {
-    const entries = z.array(schema).parse(github(`${endpoint}${endpoint.includes('?') ? '&' : '?'}per_page=100&page=${page}`, undefined, full));
+  const entriesSchema = schema.array();
+  const querySeparator = endpoint.includes('?') ? '&' : '?';
+  for (let page = 1; page <= githubPageLimit; page++) {
+    const entries = entriesSchema.parse(github(`${endpoint}${querySeparator}per_page=${githubPageSize}&page=${page}`, undefined, full));
     result.push(...entries);
-    if (entries.length < 100) return result;
+    if (entries.length < githubPageSize) return result;
   }
-  throw new Error('GitHub observation exceeds 1000 records; unknown, no publication');
+  throw new Error(`GitHub observation exceeds ${githubPageSize * githubPageLimit} records; unknown, no publication`);
 }
 
 /** Observe the default branch at decision time, never the PR snapshot's base SHA. */

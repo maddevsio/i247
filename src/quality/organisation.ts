@@ -20,7 +20,7 @@ export function organisationErrors(root: string, policy: OrganisationPolicy): st
     if (dirname(path) === '.' && !policy.entryPoints.includes(path)) errors.push(`Top-level domain file: src/${path}`);
   }
   for (const path of tests.filter(path => path.endsWith('.test.ts'))) {
-    const owner = path.slice(0, -8).split('.')[0] + '.ts';
+    const owner = path.slice(0, -'.test.ts'.length).split('.')[0] + '.ts';
     if (!source.includes(owner)) errors.push(`Orphan test: tests/${path} (expected src/${owner})`);
   }
   for (const path of [...source.map(path => `src/${path}`), ...tests.map(path => `tests/${path}`)]) {
