@@ -21,8 +21,9 @@ export function prStateLabel(config: ReadinessConfig, facts: PrObservation, rows
     else if (integration?.next.startsWith('merge origin/')) state = 'needs-update';
     else {
       const incomplete = firstIncompleteCriterion(config, rows);
-      state = incomplete?.source === 'review' ? 'in-review' : incomplete?.source === 'decision' ? 'in-acceptance'
-        : !incomplete && passed(rows.filter(row => row.requiredForDelivery)) && !integration && knownBase(config, facts) ? 'ready-to-deliver' : 'in-progress';
+      if (incomplete?.source === 'review') state = 'in-review';
+      else if (incomplete?.source === 'decision') state = 'in-acceptance';
+      else if (!incomplete && passed(rows.filter(row => row.requiredForDelivery)) && !integration && knownBase(config, facts)) state = 'ready-to-deliver';
     }
   }
   return desiredPrStateLabel(config, facts.pull.number, facts.pull.labels, state);
