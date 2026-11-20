@@ -1,3 +1,7 @@
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { runCli } from '../../src/cli/cli.js';
+import { shellCommands } from '../../src/documentation/shell.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 import * as bootstrapOwner from '../../src/bootstrap/bootstrap.js';
@@ -19,4 +23,36 @@ it('routes generated status and delivery handoffs to each selected repository', 
       }
     }
   } finally { transport.remove(); }
+}, 60000);
+
+
+it('replays an explicit Alpha briefing generated in Alpha without using Beta discovery', () => {
+  const original = process.cwd();
+  const binary = resolve('bin/i247');
+  const base = resolve(dirname(targetConfigs.alpha), '..');
+  const alpha = join(base, 'alpha');
+  const beta = join(base, 'beta');
+  const selected = join(alpha, 'i247.yaml');
+  mkdirSync(alpha); mkdirSync(beta);
+  copyFileSync(targetConfigs.alpha, selected);
+  copyFileSync(targetConfigs.beta, join(beta, 'i247.yaml'));
+  const request = join(alpha, 'request.json');
+  writeFileSync(request, JSON.stringify({ config: 'i247.yaml', issue: '8', section: 'nextCommand' }));
+  const transport = handoffTransport();
+  try {
+    for (const selectors of [
+      ['--config', 'i247.yaml', '--issue', '8', '--section', 'nextCommand'],
+      ['--input', request],
+    ]) {
+      process.chdir(alpha);
+      let output = '';
+      runCli(['briefing', '--role', 'reviewer', ...selectors], text => { output += text; });
+      const [command] = shellCommands(JSON.parse(output));
+      expect(command.slice(0, 3)).toEqual(['i247', '--config', selected]);
+      transport.reset();
+      expect(() => execFileSync(binary, command.slice(1), { cwd: beta, env: transport.env, stdio: 'pipe', timeout: 15000 })).toThrow();
+      expect(transport.calls()).toContain('repos/example/alpha/issues/8');
+      expect(transport.calls()).not.toContain('repos/example/beta/');
+    }
+  } finally { process.chdir(original); transport.remove(); }
 }, 60000);

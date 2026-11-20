@@ -5,7 +5,7 @@ import { startupInputs } from './bootstrap-project.js';
 import { resultPublication } from './workflow-guidance.js';
 
 /** Text-only additions use the same resolved capabilities and limits as the verbs. */
-export function briefingRules(config: FactoryConfig, role: string, project: string, path: string): string[] {
+export function briefingRules(config: FactoryConfig, role: string, project: string, path?: string): string[] {
   const context = startupInputs(config, role, project, path);
   const rules: string[] = [];
   if (context.decision) rules.push('Before the decision: git switch --detach <sha> in your worker worktree.');

@@ -1,4 +1,3 @@
-import { discoverConfig } from '../config/config-discovery.js';
 import { resolveHumanContact } from '../config/human-contact.js';
 import { resolve } from 'node:path';
 import { quote } from '../onboarding/process.js';
@@ -7,7 +6,7 @@ import * as decisionPolicy from '../publication/decisions.js';
 import { operatingRules } from './operating-rules.js';
 import * as policy from '../config/policy.js';
 
-export function startupInputs(config: FactoryConfig, roleId: string, projectId: string, configPath: string) {
+export function startupInputs(config: FactoryConfig, roleId: string, projectId: string, configPath?: string) {
 
   if (!Object.hasOwn(config.roles, roleId)) throw new Error(`Unknown role: ${roleId}`);
 
@@ -18,14 +17,13 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
   const project = config;
 
   const launcher = 'i247';
-  const path = resolve(configPath);
-  const selector = path === resolve(discoverConfig() ?? 'i247.yaml') ? '' : ` --config ${quote(path)}`;
+  const selector = configPath ? ` --config ${quote(resolve(configPath))}` : '';
   const trusted = quote(launcher) + selector;
 
   const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-impl|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, (_match, verb: string) => `${quote(launcher)} ${verb}${selector}`);
 
   const decision = project.githubReadiness ? Object.entries(decisionPolicy.decisionsFor(project.githubReadiness)).find(([, p]) => p.roles.includes(roleId)) : undefined;
-  return { config, roleId, projectId, configPath, role, project, trusted, selector, selected, decision: decision?.[1], decisionVerb: decision?.[0] === 'review' ? 'review' : 'decide' };
+  return { config, roleId, projectId, role, project, trusted, selector, selected, decision: decision?.[1], decisionVerb: decision?.[0] === 'review' ? 'review' : 'decide' };
 }
 export type StartupInputs = ReturnType<typeof startupInputs>;
 
