@@ -1,3 +1,4 @@
+import { githubBodyInputSchema, githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 import * as priority from '../../src/ci/ci-priority.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import * as boardCi from '../../src/board/board-ci.js';
@@ -110,7 +111,7 @@ beforeEach(() => {
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
   vi.spyOn(boardCi, 'boardCi').mockImplementation(() => ci.ciSnapshot(queueState.config.githubReadiness!, { sha: queueState.pulls.get(queueState.currentPr)!.head.sha }));
   vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
-    if (args?.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: request.query.includes('files(first:100)') ? queueSnapshot(request.query) : queueState.native.respond(request.query, request.variables) }); }
+    if (args?.includes('graphql')) { const request = readGithubInput(options, githubGraphqlInputSchema); return JSON.stringify({ data: request.query.includes('files(first:100)') ? queueSnapshot(request.query) : queueState.native.respond(request.query, request.variables) }); }
     if (_command === 'git') return gitResponse(args);
     if (args?.[0] === 'workflow') { queueState.dispatches.push(String(args.find(value => value.startsWith('expected_sha=')))); return ''; }
     if (args?.[0] === 'pr') return mergeResponse(args);
@@ -192,7 +193,7 @@ function entityResponse(endpoint: string, args: ExecArgs, options: ExecOptions) 
 
   const number = Number(endpoint.split('/').at(-1));
   const entry = endpoint.includes('/pulls/') ? queueState.pulls.get(number)! : queueState.issues.get(number)!;
-  if (args?.includes('PATCH')) { entry.body = JSON.parse(String((options as { input: string }).input)).body; if (queueState.failure === 'carry-publication') throw new Error('publication outcome uncertain'); }
+  if (args?.includes('PATCH')) { entry.body = readGithubInput(options, githubBodyInputSchema).body; if (queueState.failure === 'carry-publication') throw new Error('publication outcome uncertain'); }
   return entry;
 }
 

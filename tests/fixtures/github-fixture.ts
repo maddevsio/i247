@@ -14,6 +14,8 @@ import { readBodyState, replaceBodyState, type BodyState } from '../../src/publi
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
 import { applyWorkerUpdate } from '../../src/task/github-update-progress.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { githubBodyInputSchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
+
 
 export const bodyTime = '2026-11-10T20:00:00Z';
 export const canonicalText = '## Outcome and problem\n\nA bounded, verifiable result.\n';
@@ -105,7 +107,7 @@ function installFixtureTransport(context: FixtureTransport) {
     if (command === 'git') return candidateSha;
     if (args?.[1] === 'graphql') {
       context.calls.push({ endpoint: 'graphql', patch: false }); context.controls.hook?.('graphql', false);
-      const request = JSON.parse(String((options as { input: string }).input));
+      const request = readGithubInput(options, githubGraphqlInputSchema);
       if (request.query.includes('commits(last:1)')) {
         const data = snapshotFixture(context);
         return JSON.stringify({ data });
@@ -131,12 +133,12 @@ function fixtureResponse(context: FixtureTransport, args: readonly string[], opt
   if (endpoint.includes('/check-runs')) return JSON.stringify({ total_count: checks.length, check_runs: checks });
   if (endpoint.includes('/reviews')) return JSON.stringify(reviews);
   if (args!.includes('PUT') && endpoint.endsWith('/issues/17/labels')) {
-    pull.labels = JSON.parse(String((options as { input: string }).input)).labels.map((name: string) => ({ name }));
+    pull.labels = readGithubInput(options, githubLabelsInputSchema).labels.map(name => ({ name }));
     return JSON.stringify(pull.labels);
   }
   const match = /\/issues\/(\d+)/.exec(endpoint);
   if (match) return issueResponse(context, Number(match[1]), endpoint, args, options, patch);
-  if (patch) { pull.body = JSON.parse(String((options as { input: string }).input)).body; controls.afterWrite?.(endpoint); }
+  if (patch) { pull.body = readGithubInput(options, githubBodyInputSchema).body; controls.afterWrite?.(endpoint); }
   return JSON.stringify(pull);
 }
 
@@ -145,10 +147,10 @@ function issueResponse(context: FixtureTransport, number: number, endpoint: stri
 
   if (endpoint.includes('/comments')) return issueComments(context, number, args, options);
   const entry = issues.get(number)!;
-  if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = JSON.parse(String((options as { input: string }).input)).labels.map((name: string) => ({ name }));
+  if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = readGithubInput(options, githubLabelsInputSchema).labels.map(name => ({ name }));
   if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
   if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
-  if (patch) { const payload = JSON.parse(String((options as { input: string }).input)); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map((name: string) => ({ name })); controls.afterWrite?.(endpoint); }
+  if (patch) { const payload = readGithubInput(options, githubIssuePatchSchema); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map(name => ({ name })); controls.afterWrite?.(endpoint); }
   return JSON.stringify(entry);
 
 }
@@ -158,7 +160,7 @@ function issueComments(context: FixtureTransport, number: number, args: readonly
 
   const entries = comments.get(number) ?? [];
   if (args!.includes('POST')) {
-    const submitted = JSON.parse(String((options as { input: string }).input)).body;
+    const submitted = readGithubInput(options, githubBodyInputSchema).body;
     entries.push({ body: submitted, user: { login: 'blitz-1306' }, html_url: `${pull.html_url}#issuecomment-${entries.length + 1}` });
     comments.set(number, entries);
   }

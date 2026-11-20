@@ -1,3 +1,4 @@
+import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 import { writeFileSync } from 'node:fs';
 import { configuration } from './fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
@@ -27,7 +28,7 @@ export function nativeProcess(respond: (query: string, variables: Record<string,
   const calls: { query: string; variables: Record<string, string> }[] = [];
   const execute = vi.mocked(execFileSync).mockReset().mockImplementation((_command, args, options) => {
     if (!args?.includes('graphql')) throw new Error('Unexpected non-GraphQL request');
-    const request = JSON.parse(String((options as { input: string }).input));
+    const request = readGithubInput(options, githubGraphqlInputSchema);
     calls.push(request);
     return JSON.stringify({ data: respond(request.query, request.variables) });
   });
