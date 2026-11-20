@@ -81,6 +81,11 @@ function requireDelegateReceipt(record: CoreState['bindings'][string] | undefine
   if (placement.kind !== 'delegate' || placement.role !== actor.role || placement.task !== task) throw new VerbRefusal('Recorded placement belongs to another role or task; reconcile the actual host receipt before admission');
 }
 
+/** Check the parent of an observed delegate before suggesting an explicit bind. */
+export function checkBindingPlacement(config: FactoryConfig, placement: BindingPlacement) {
+  validatePlacement(config, placement, coreStore(config).read()?.bindings ?? {});
+}
+
 function validatePlacement(config: FactoryConfig, placement: BindingPlacement, bindings: CoreState['bindings']) {
   const expected = Object.hasOwn(config.topology.actors, placement.role) ? config.topology.actors[placement.role] : undefined;
   if (!expected || expected.placement !== placement.kind) throw new VerbRefusal(`Placement for ${placement.role} conflicts with the configured graph; reconcile this session explicitly, preserving active work`);

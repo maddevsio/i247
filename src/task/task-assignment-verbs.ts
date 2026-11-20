@@ -4,6 +4,8 @@ import { requireWorkflowRole } from '../publication/workflow-admission.js';
 import { requireDecisionAssignment } from './github-decision-assignment.js';
 import type { VerbContext } from './task-verb-context.js';
 import { githubGraphqlQuota } from '../github/github-graphql.js';
+import { currentTaskExecution, delegateStart } from './delegate-start.js';
+import type { BodyState } from '../publication/github-body.js';
 
 import { nextAssignmentAlias } from '../bootstrap/agent-alias.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -64,7 +66,7 @@ export function releaseOperation(context: ReceiptContext, input: Extract<OwnedVe
 
 /** Completed identical assignments need neither a new receipt nor publication. */
 export function alreadyAssigned(context: VerbContext) {
-  const { input, state, policies, settings } = context;
+  const { config, input, state, policies, settings } = context;
   if (input.command !== 'task-assign' || !state?.assignment?.active) return;
   const purpose = assignmentPurpose(policies, input);
   if (!purpose) requireWorkflowRole(settings, input.targetRole);
@@ -80,7 +82,15 @@ export function alreadyAssigned(context: VerbContext) {
   const alias = assignment.owner;
   return { command: input.command, requestId: assignment.id, alias,
     result: { status: 'already assigned', changed: false, assignment },
-    next: `already assigned; Title the assigned thread: ${alias}` };
+    ...assignmentHandoff(config, state, input, alias, true) };
+}
+
+export function assignmentHandoff(config: FactoryConfig, state: BodyState, input: AssignmentInput, alias: string, existing = false) {
+  const primary = state.assignment;
+  const title = `${existing ? 'already assigned; ' : ''}Title the assigned thread: ${alias}`;
+  const start = primary?.active && primary.owner === alias ? delegateStart(config, primary, input.issue, currentTaskExecution(state)) : undefined;
+  if (!start) return { next: title };
+  return { start, next: `${start.phase} · ${start.reason} ${start.next}` };
 }
 
 function assignmentLabelDrift(context: VerbContext, purpose: string | undefined) {

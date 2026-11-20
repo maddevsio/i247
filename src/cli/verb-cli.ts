@@ -16,7 +16,8 @@ export function runVerbCommand(command: string, values: Record<string, string | 
       try { recordStartedSession(config, actor, values.issue!, result.requestId); }
       catch { process.stderr.write('Session registry unavailable; assignment publication succeeded. Observe state status and explicitly register the actual session.\n'); }
     }
-    write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
+    const commandLine = result.start?.nextCommand;
+    write(values.format === 'json' ? JSON.stringify(result) + '\n' : `${commandLine ? `placement command: ${commandLine}\n` : ''}next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
   };
   if (command === 'deliver' && config.delivery.freshness !== 'head-contains-base') return deliverWithCi(config, actor, input).then(output);
   output(runTaskVerb(config, actor, input, message => { if (!progressQuiet()) process.stderr.write(message); }, undefined, values.checkout));
