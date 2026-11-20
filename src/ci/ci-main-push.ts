@@ -46,6 +46,8 @@ function greenMerges(api: Api, root: string, repository: string, tree: string): 
     if (run.conclusion !== 'success' || !/^(PR #[1-9][0-9]* · merge |i247\/batch\/)/.test(run.display_title)) continue;
     const jobs = api(`${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`) as { jobs: Job[] };
     for (const job of jobs.jobs.filter(job => job.name === 'check' && job.conclusion === 'success')) {
+      // Selective candidate checks do not represent a full main-push pass.
+      if (!job.steps.some(step => step.name === 'Run conformance matrix' && step.conclusion === 'success')) continue;
       for (const step of job.steps) {
         const claim = candidateClaim(run, step.name);
         if (step.conclusion !== 'success' || !claim) continue;

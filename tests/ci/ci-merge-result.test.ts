@@ -12,6 +12,8 @@ import { runIdentityRefusal } from '../../src/ci/ci-run-verdict.js';
 import { requestSchema, type CiJob, type CiRun } from '../../src/ci/ci-evidence.js';
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 
+import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
+
 const merge = 'c'.repeat(40);
 function fixture() {
   const config = configuration();
@@ -23,7 +25,7 @@ function fixture() {
   const run: CiRun = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base, false) };
   const runs = [run];
   const branch = { commit: { sha: base } };
-  const jobs: CiJob[] = native.jobs;
+  const jobs: CiJob[] = native.jobs.map(job => ({ ...job, steps: mergeCheckSteps() }));
   vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
     if (endpoint.includes('/contents/.github/workflows/')) return { content: readFileSync('.github/workflows/check.yml').toString('base64') };
     if (endpoint.includes('/git/matching-refs/')) return [];
@@ -102,7 +104,7 @@ it('resolves a current factory merge by full parents while native PR metadata re
     return boundary(endpoint);
   });
   f.run.display_title = mergeResultTitle('17', generated, head, current);
-  f.jobs[0].steps = [{ name: `Verify candidate identity · ${mergeResultTitle('17', generated, head, current, false)}`, status: 'completed', conclusion: 'success' }];
+  f.jobs[0].steps = [{ name: `Verify candidate identity · ${mergeResultTitle('17', generated, head, current, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()];
   expect(f.observe()).toMatchObject({ status: 'success', base_sha: current, tested_sha: generated, candidate_sha: head });
   for (const invalid of [[base, head], [current, base], [current]]) {
     parents = invalid;
@@ -138,7 +140,7 @@ it('binds short titles to full dispatch inputs exposed by the native identity st
   f.run.display_title = mergeResultTitle('17', merge, head, base);
   expect(f.run.display_title).toBe('PR #17 · merge ccccccc · head aaaaaaa · base bbbbbbb · Checks');
   const bind = (pr: string, m: string, h: string, b: string) => {
-    f.jobs[0].steps = [{ name: `Verify candidate identity · ${mergeResultTitle(pr, m, h, b, false)}`, status: 'completed', conclusion: 'success' }];
+    f.jobs[0].steps = [{ name: `Verify candidate identity · ${mergeResultTitle(pr, m, h, b, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()];
   };
   bind('17', merge, head, base);
   expect(f.observe().status).toBe('success');
@@ -154,7 +156,7 @@ it('binds short titles to full dispatch inputs exposed by the native identity st
   f.jobs[0].status = 'queued';
   f.run.conclusion = null;
   expect(f.observe('42').status).toBe('pending');
-  f.jobs[0].steps = [{ name: 'Checkout', status: 'completed', conclusion: 'success' }];
+  f.jobs[0].steps = [{ name: 'Checkout', status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()];
   expect(f.observe('42').status).toBe('pending');
   bind('17', merge.slice(0, 39) + 'd', head, base);
   expect(f.observe('42')).toMatchObject({ status: 'stale', reason: 'merge_result_identity_mismatch' });

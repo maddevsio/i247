@@ -168,3 +168,28 @@ it('uses fresh successful fallback evidence without borrowing cached readiness C
   f.f.ciSpy.mockReturnValue(evidence);
   expect(verifyDeliveryFreshness(f.settings(), 17, f.f.pull.head.sha)).toEqual({ base: f.f.pull.base.sha, merge: retainedMerge });
 });
+
+it.each(['missing', 'skipped', 'pending', 'duplicate'])('rejects a green job with %s check summary evidence', failure => {
+  const fixture = prepareConcurrent();
+  const jobs = JSON.parse(fixture.replies[2].stdout);
+  const steps = jobs.jobs[0].steps as { name: string; status: string; conclusion: string }[];
+  const index = steps.findIndex(step => step.name === 'Generated check summary');
+  const summary = steps[index];
+  if (failure === 'missing') steps.splice(index, 1);
+  if (failure === 'skipped') summary.conclusion = 'skipped';
+  if (failure === 'pending') summary.status = 'in_progress';
+  if (failure === 'duplicate') steps.push(summary);
+  fixture.replies[2].stdout = JSON.stringify(jobs);
+  fixture.snapshot();
+  expect(fixture.f.ciSpy).toHaveBeenCalled();
+});
+
+it.each([false, true])('refuses green jobs without plan evidence in the factory workflow (short title=%s)', short => {
+  const fixture = prepareConcurrent(false, short);
+  const jobs = JSON.parse(fixture.replies[2].stdout);
+  if (short) jobs.jobs[0].steps.splice(1);
+  else delete jobs.jobs[0].steps;
+  fixture.replies[2].stdout = JSON.stringify(jobs);
+  fixture.snapshot();
+  expect(fixture.f.ciSpy).toHaveBeenCalled();
+});

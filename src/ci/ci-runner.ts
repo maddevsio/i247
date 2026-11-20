@@ -5,6 +5,8 @@ import { checkBrief, checkMarkdown, parseCheckResult } from '../quality/check-re
 import type { CheckResult } from '../quality/check-result.ts';
 import { executeStages, collectMetrics, persistCheck, boundedDiagnostic } from '../quality/check-execution.ts';
 import { markdownCodeBlock } from '../quality/check-markdown.ts';
+import { configurationPaths } from './ci-plan-paths.ts';
+import { verifiedMergePlan } from './ci-plan-evidence.ts';
 import { verifyCandidate } from './ci-identity.ts';
 
 /** Phase adapter keeps cache/install policy in the workflow; all phases share one report. */
@@ -21,7 +23,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
   }
   const persist = (value: CheckResult) => persistCheck(reportPath, value);
   if (phase === 'identity') return verifyCiIdentity(result, env, persist);
-  if (plannedSkip(result, phase)) return true;
+  if (plannedSkip(result, phase) && phase !== 'organisation') return true;
   if (phase === 'health-summary') return summarizeHealth(result, env);
   if (phase === 'smoke') {
     const stage = smokeEvidence(result, directory);
@@ -30,7 +32,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     return stage.status === 'passed';
   }
   if (phase === 'summary') return summarizeCheck(result, script(), env, persist);
-  const commands = phaseCommands(phase, script(), directory, result.expected_stages.includes('conformance'))
+  const commands = phaseCommands(phase, script(), directory, result.expected_stages)
     .filter(command => !plannedSkip(result, command.name));
   return executeStages(result, commands, persist, (command, args) => observeCommand(command, args, env));
 }
@@ -38,18 +40,27 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
 function summarizeCheck(result: CheckResult, script: string, env: NodeJS.ProcessEnv, persist: (value: CheckResult) => void) {
   const workflow = [...readFileSync('.github/workflows/check.yml', 'utf8').matchAll(/\bmake ci-check PHASE=([a-z-]+)/g)]
     .map(match => match[1]).filter(name => !['summary', 'health-summary'].includes(name));
-  const expected = ['identity', 'plan', 'install', ...gateCommands(script), 'smoke', 'launcher', 'conformance'];
-  if (JSON.stringify(workflow) !== JSON.stringify(expected)) throw new Error('Workflow gate stages do not match CI summary stages');
+  const gates = gateCommands(script);
+  const phases = ['identity', 'plan', 'install', ...gates, 'smoke', 'launcher', 'conformance'];
+  if (JSON.stringify(workflow) !== JSON.stringify(phases)) throw new Error('Workflow gate stages do not match CI summary stages');
+  const expected = ['identity', 'plan', 'install', 'configuration', ...gates, 'smoke', 'launcher', 'conformance'];
+  const reportMatchesWorkflow = JSON.stringify(result.expected_stages) === JSON.stringify(expected);
   result.expected_stages = expected;
   for (const name of result.expected_stages) {
     if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
   }
   result.stages.sort((a, b) => expected.indexOf(a.name) - expected.indexOf(b.name));
   if (result.stages.some(stage => !expected.includes(stage.name))) throw new Error('Unexpected CI summary stage');
+  const verified = !env.EXPECTED_MERGE || reportMatchesWorkflow && verifiedMergePlan(result, env, expected);
+  if (!verified && !result.stages.some(stage => stage.status === 'failed')) {
+    const plan = result.stages.find(stage => stage.name === 'plan')!;
+    plan.status = 'failed';
+    plan.diagnostic = 'Required check plan evidence is incomplete or incompatible with the exact merge';
+  }
   collectMetrics(result, env.RUNNER_TEMP!);
   persist(result);
   appendFileSync(env.GITHUB_STEP_SUMMARY!, ciSummary(result, env));
-  return true;
+  return verified;
 }
 
 function smokeEvidence(result: CheckResult, directory: string): CheckResult['stages'][number] {
@@ -135,17 +146,24 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
   return diagnostic === null;
 }
 
-function phaseCommands(phase: string, script: string, directory: string, conformance: boolean) {
+function phaseCommands(phase: string, script: string, directory: string, expected: string[]) {
   const gates = gateCommands(script);
-  if (!['install', 'gates', 'launcher', ...gates, ...(conformance ? ['conformance'] : [])].includes(phase)) throw new Error('Unknown CI phase');
+  if (!['gates', 'launcher', ...expected.filter(name => !['identity', 'plan'].includes(name))].includes(phase)) throw new Error('Unknown CI phase');
   if (phase === 'launcher') return [{ name: phase, command: process.execPath, args: ['tests/fixtures/launcher/package-smoke.mjs'] }];
   if (phase === 'conformance') return [{ name: phase, command: 'npm', args: ['run', 'conformance'] }];
   if (phase === 'gates' || phase === gates[0]) {
     for (const path of ['coverage/coverage-summary.json', 'dist/code-quality/duplicates/jscpd-report.json', 'dist/code-quality/deadcode/basta-report.json']) rmSync(path, { force: true });
   }
-  return phase === 'install' ? [{ name: 'install', command: 'npm', args: ['ci'] }] : gates.filter(name => phase === 'gates' || name === phase).map(name => ({
+  if (phase === 'install') return [{ name: 'install', command: 'npm', args: ['ci'] }];
+  const commands = gates.filter(name => phase === 'gates' || name === phase).map(name => ({
     name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=./src/test-progress/reporter.ts', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
   }));
+  // The workflow starts from main and executes this adapter from the tested merge.
+  if ((phase === 'organisation' || phase === 'gates') && expected.includes('configuration')) {
+    commands.unshift({ name: 'configuration', command: process.execPath, args: ['--import', 'tsx', '--input-type=module', '-e',
+      `import { readTrackedConfig } from './src/config/tracked-config.ts'; for (const file of process.argv.slice(1)) readTrackedConfig(file);`, ...configurationPaths] });
+  }
+  return commands;
 }
 
 function plannedSkip(result: CheckResult, name: string): boolean {

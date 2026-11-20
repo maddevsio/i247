@@ -90,7 +90,7 @@ async function seedCacheProject(scratch: string) {
   await files.mkdir(paths.join(project, 'src'));
   for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality', 'platform', 'model']) await files.mkdir(paths.join(project, 'src', directory));
 
-  for (const name of ['ci/ci-runner-main', 'ci/ci-runner', 'ci/ci-identity', 'ci/ci-merge-identity', 'quality/check-result', 'quality/check-result-parse', 'quality/check-markdown', 'quality/check-execution']) {
+  for (const name of ['ci/ci-runner-main', 'ci/ci-runner', 'ci/ci-identity', 'ci/ci-merge-identity', 'ci/ci-plan', 'ci/ci-plan-paths', 'ci/ci-plan-evidence', 'quality/check-result', 'quality/check-result-parse', 'quality/check-markdown', 'quality/check-execution']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
 

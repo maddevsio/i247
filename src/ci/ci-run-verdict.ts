@@ -1,5 +1,6 @@
 import { mergeResultTitle } from './ci-merge-result.js';
 import type { CiEvidence, CiInput, CiJob, CiRun } from './ci-evidence.js';
+import { repositoryAlias } from '../github/repository-alias.js';
 import { ciResult } from './ci-evidence.js';
 
 export function runIdentityRefusal(run: CiRun, runId: string, testedSha: string, workflow: string, input: CiInput, base: string | null = null) {
@@ -20,8 +21,22 @@ export function requiredJobResult(evidence: CiEvidence, run: CiRun, collection: 
   if (jobs.some(job => job.conclusion === 'timed_out')) return finish('failure', 'timed_out');
   if (jobs.some(job => job.conclusion === 'cancelled')) return finish('cancelled', 'cancelled');
   if (jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
+  if (factoryMergePlanRequired(evidence) && !jobs.some(job => job.name === 'check' && mergePlanStepsPassed(job.steps ?? []))) return finish('unavailable', 'incompatible_check_plan');
   return finish('success', 'all_jobs_succeeded');
  }
+
+function factoryMergePlanRequired(evidence: CiEvidence) {
+  return evidence.identity === 'merge-result' && evidence.workflow === 'check.yml'
+    && repositoryAlias(String(evidence.repository)).toLowerCase() === 'maddevsio/i247';
+}
+
+/** The factory summary verifies the plan before Actions can certify the job. */
+function mergePlanStepsPassed(steps: NonNullable<CiJob['steps']>) {
+  return ['Plan required checks', 'Check repository structure', 'Generated check summary'].every(name => {
+    const matches = steps.filter(step => step.name === name);
+    return matches.length === 1 && matches[0].status === 'completed' && matches[0].conclusion === 'success';
+  });
+}
 
 function matchesMergeRun(run: CiRun, input: CiInput, tested: string, base: string | null) {
   return base !== null && run.event === 'workflow_dispatch' && [true, false].some(short => run.display_title === mergeResultTitle(input.pr, tested, input.sha, base, short));

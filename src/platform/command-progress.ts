@@ -47,12 +47,6 @@ export function commandPhase(name: string) {
   reporter.write(`${reporter.command}: ${name} started\n`);
 }
 
-/** Explicit completion permits work between phases without attributing it to the prior phase. */
-export function commandPhaseEnd() {
-  const reporter = reporters.getStore();
-  if (reporter) endPhase(reporter, false);
-}
-
 function finish(reporter: Reporter, failed: boolean) {
   endPhase(reporter, failed);
   reporter.write(`${reporter.command}: total ${((reporter.clock() - reporter.started) / 1000).toFixed(1)}s${failed ? ' failed' : ''}; ${totals(reporter.initial, reporter.counters())}\n`);

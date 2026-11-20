@@ -1,5 +1,5 @@
 import { workflowResult } from '../publication/workflow-admission.js';
-import { stalledSignal, stalledReactionLine } from './task-stalled.js';
+import { stalledSignal } from './task-stalled.js';
 import * as commandStorage from '../cli/command-storage.js';
 import { unmanagedIssueText, requirementsText as issueRequirements } from '../cli/markdown-source.js';
 import { repositoryAlias } from '../github/repository-alias.js';
@@ -87,29 +87,6 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
     }),
     ...canonicalTaskState(metadata), decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) })) };
-}
-
-/** Compact view; the full source-rich projection stays in JSON and collapsed details. */
-export function taskStatusMarkdown(status: ReturnType<typeof projectTaskStatus>): string {
-  const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
-  const short = (value: string) => escape(value.length > 140 ? value.slice(0, 137) + '...' : value);
-  const refs = [...new Set([...status.sourceRefs, ...(status.progress?.refs ?? [])])];
-  const lines = [`# Issue #${status.issue} — ${status.phase}`, '',
-    `**Next:** ${short(status.next)}`, `**Owner:** ${escape(status.owner)}; cycle: ${status.cycle ?? 'unknown'}.`,
-    `**Advisory:** ${status.advisory.admission.state} (${status.advisory.admission.reason}); overdue: ${status.advisory.overdue.state} (${status.advisory.overdue.reason}); ${short(status.advisory.admission.next)}`,
-    `**Depends:** ${status.dependencies.items.map(item => `#${item.number} ${item.satisfied ? '✅' : '❌'} ${item.state}`).join(' · ') || '—'}`,
-    ...(status.stalled?.line ? [status.stalled.line] : []),
-    ...(status.stalled?.reaction ? [escape(stalledReactionLine(status.stalled.reaction))] : []),
-    ...status.commands.map(command => escape(command.summary)),
-    `**Wait:** ${short(status.reason)}`, `**Trigger:** ${short(status.trigger)}`,
-    ...(status.advisory.wait.detail ? [`**Owner wait:** ${short(status.advisory.wait.detail)}; **Next:** ${short(status.advisory.wait.next)}`] : []),
-    `**Decisions:** ${status.decisions.map(d => `${d.scope}/${d.purpose}: ${d.decision ? d.decision.verdict === 'passed' ? `✅ passed${d.carriedFrom ? ` (carried from ${d.carriedFrom.slice(0, 7)})` : ''}` : d.decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked' : '❔ unknown'}`).join('; ') || '❔ unknown'}`,
-    ...status.decisions.flatMap(d => d.recheck ? [`Re-check ${d.purpose}: ${escape(d.recheck)}`] : []),
-    `GitHub source: ${status.sourceTimestamp ?? 'unknown — no canonical progress'}. Owner reports are historical declarations, not current native T3/alarm facts.`, ''];
-  lines.push('', `Sources: ${refs.map((ref, i) => `[${i + 1}](${ref})`).join(' ')}`, '',
-    '<details><summary>Full details and timestamped historical owner reports</summary>', '',
-    '```json', JSON.stringify(status, null, 2), '```', '</details>');
-  return lines.join('\n');
 }
 
 type TaskRecord = TaskObservation['records'][number];

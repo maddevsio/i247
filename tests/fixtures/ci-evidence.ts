@@ -21,3 +21,9 @@ export function queuedCiEvidence() {
   return { ...evidence, status: 'pending' as const, run: { ...evidence.run, status: 'queued', conclusion: null },
     jobs: evidence.jobs.map(job => ({ ...job, status: 'queued', conclusion: null, started_at: null })) };
 }
+
+/** Native steps proving the selected merge checks passed. */
+export function mergeCheckSteps() {
+  return ['Plan required checks', 'Check repository structure', 'Generated check summary']
+    .map(name => ({ name, status: 'completed', conclusion: 'success' }));
+}

@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
 import { prCheck, prStatus, readinessMarkdown } from '../../src/pr/pr-status.js';
-import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
 import { callTool, createGithubTools } from '../../src/tools/tools.js';
 
 it('accepts the next result with thirty completed requests and retains the current receipt', () => {
@@ -133,7 +133,6 @@ it('recovers two pending publications oldest first without mutual refusal', () =
   const status = projectTaskStatus(ownerGithubUpdateFixture.settings(), 8);
   expect(status.next).toContain('may retry now: z-oldest');
   expect(status.next).not.toContain(younger.requestId);
-  expect(taskStatusMarkdown(status).split('<details>')[0]).toContain('may retry now: z-oldest');
   expect(retry(oldest.requestId)).toMatchObject({ status: 'published' });
   expect(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8).next).toContain('may retry now: a-younger');
   expect(retry(younger.requestId)).toMatchObject({ status: 'published' });

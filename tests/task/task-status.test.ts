@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { replaceBodyState } from '../../src/publication/github-body.js';
 import { taskBrief } from '../../src/task/task-brief.js';
 import { issueRequirements } from '../../src/task/task-observation.js';
-import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';
 
   it('does not treat legacy reports as current after reconciliation without a matching hash', () => {
@@ -120,7 +120,6 @@ import * as githubFixtures from '../fixtures/github-fixture.js';
     const result = projectTaskStatus(config, 8);
     expect(result).toMatchObject({ source: 'managed-body', owner: 'worker', thread: '❔ unknown — no binding receipt', requirementsCurrent: true });
     expect(result.decisions).toEqual([]);
-    expect(taskStatusMarkdown(result)).toContain('**Decisions:** ❔ unknown');
   });
 
 it('recognizes quick-check task requirements without changing historical assignment contracts', () => {
@@ -148,8 +147,6 @@ it('projects one stalled observation with advice and total age while keeping dis
   const observed = projectTaskStatus(config, 8, Date.parse('2026-11-10T22:00:00Z'));
   expect(observed).toHaveProperty('stalled');
   expect(observed.stalled).toMatchObject({ ageHours: 1, totalAgeHours: 2, ageBaseline: 'triage', advice: rule, reaction: { outcome: 'unknown' } });
-  expect(taskStatusMarkdown(observed)).toContain('total age 2.0h; baseline age 1.0h since triage — Identify the remaining outcome.');
-  expect(taskStatusMarkdown(observed)).toContain('outcome: unknown');
   config.stalled.advice.enabled = false;
   const disabled = projectTaskStatus(config, 8, Date.parse('2026-11-10T22:00:00Z'));
   expect(disabled.stalled).toMatchObject({ advice: null, totalAgeHours: 2, line: expect.stringContaining('stalled') });

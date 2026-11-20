@@ -2,7 +2,7 @@ import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js'
 import { expect, it } from 'vitest';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import { prCheck, prStatus, publishReadiness, readinessMarkdown } from '../../src/pr/pr-status.js';
-import { projectTaskStatus, taskStatusMarkdown } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
 
 function legacyRecords() {
 const fields = { schemaVersion: 1, owner: 'legacy-worker', workCycle: 1 };
@@ -103,7 +103,7 @@ for (const verdict of ['failed', 'blocked']) {
   const screen = projectTaskStatus(ownerGithubUpdateFixture.settings(), 8);
   const state = ownerGithubUpdateFixture.updateState.f.state(); state.progress = { sha: ownerGithubUpdateFixture.candidateSha, at: ownerGithubUpdateFixture.bodyTime, reason: 'Handoff', next: 'Observe', trigger: 'Event', evidence: [], slices: [] }; ownerGithubUpdateFixture.updateState.f.setState(state);
   expect(screen.requirementsCurrent).toBe(true);
-  expect(taskStatusMarkdown(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8))).toContain(verdict === 'failed' ? '❌ failed' : '⛔ blocked');
+  expect(projectTaskStatus(ownerGithubUpdateFixture.settings(), 8).decisions).toEqual(expect.arrayContaining([expect.objectContaining({ decision: expect.objectContaining({ verdict: verdict }) })]));
 }
 const mutators = [
   (s: ReturnType<typeof ownerGithubUpdateFixture.canonicalState>) => { s.decisionAssignments[0].active = false; },
