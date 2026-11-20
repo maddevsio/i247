@@ -27,7 +27,7 @@ it.each([
   }));
   vi.spyOn(verbs, 'runVerbCommand').mockImplementation((_command, _values, _positionals, write) => { write('{"unchanged":true}\n'); });
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const stdout = vi.fn();
+  const stdout = vi.fn<(text: string) => void>();
   const meaning = command === 'deliver' ? ['--pr', '17'] : ['--target-role', 'implementer', '--target-session', 'worker'];
   const pending = runCli([command, '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', ...meaning, '--config', '/controlled/config.json', '--format', 'json', ...(quiet ? ['--quiet'] : [])], stdout);
   const result = rejected ? expect(pending).rejects.toBe(failure) : expect(pending).resolves.toBeUndefined();

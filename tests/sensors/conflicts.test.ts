@@ -82,7 +82,7 @@ it('shows the seven-day top three from public SENSE in the role or project langu
     config.language = role ? 'en' : 'ru';
     save({ historyDays: 7, topN: 3 });
     const selector = role ? ['--role', role] : [];
-    const write = vi.fn();
+    const write = vi.fn<(text: string) => void>();
     await runCli(['sense', '--config', path, '--sensor', 'conflicts', '--quiet', ...selector], write);
     expect(write.mock.lastCall?.[0]).toBe(`${heading}: ${topThree} · act-now=no\n`);
   }
@@ -108,7 +108,7 @@ it('keeps a threshold on the fourth ranked file active when only three files are
   const thresholds = [{ path: 'files.3.count', above: 0 }];
   const settings = { historyDays: 7, thresholds };
   const cliArgs = ['sense', '--config', path, '--sensor', 'conflicts', '--quiet'];
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   save(settings);
   await runCli([...cliArgs, '--format', 'json'], write);
   expect(JSON.parse(write.mock.lastCall![0]).sensors[0]).toMatchObject({ actNow: true, thresholds: [{ ...thresholds[0], value: 1 }] });
@@ -172,7 +172,7 @@ it('renders an empty default window and keeps command overrides readable', async
   writeFileSync(path, JSON.stringify({ ...config, sensors: { conflicts: {
     command: [process.execPath, '-p', 'JSON.stringify({size: 1})'],
   } } }));
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   await showSense(cliInput(['sense', '--config', path, '--sensor', 'conflicts', '--role', 'reviewer'], write));
   expect(write.mock.lastCall?.[0]).toBe('conflicts: size=1 · act-now=no\n');
 });

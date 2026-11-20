@@ -6,7 +6,7 @@ import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 afterEach(() => { vi.restoreAllMocks(); });
 
 function run(...args: string[]) {
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   runSynchronousCli(['config', 'reference', ...args], write);
   expect(write).toHaveBeenCalledOnce();
   return String(write.mock.calls[0][0]);
@@ -41,7 +41,7 @@ it.each([['--format', 'json'], ['--key', 'ci.runners'], ['--value', '3'], ['--ro
 
 it('rejects removed HTML reference output through flags and JSON requests', () => {
   const request = jsonFileFixture({ command: 'reference', format: 'html' });
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   try {
     expect(() => run('--format', 'html')).toThrow('Output format must be');
     expect(() => runCli(['config', '--input', request.path], write)).toThrow('schema-valid');

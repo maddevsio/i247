@@ -27,14 +27,14 @@ it.each(ciModeSchema.options)('observes advertised %s identity through flags and
     const payload = { config: config.path, sha: head, pr: '4', run: '42', mode };
     writeFileSync(requestPath, JSON.stringify(payload));
     const args = json ? ['--input', requestPath] : Object.entries(payload).flatMap(([key, value]) => ['--' + key, value]);
-    const output = vi.fn();
+    const output = vi.fn<(text: string) => void>();
     await runCli(['ci-status', '--format', 'json', ...args], output);
     expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ status: 'success', identity: mode, tested_sha: tested });
   }
 });
 
 it('generates help and schema vocabulary from the runtime definition', async () => {
-  const output = vi.fn();
+  const output = vi.fn<(text: string) => void>();
   await runCli(['ci-status', '--schema'], output);
   expect(JSON.parse(output.mock.calls[0][0]) as unknown).toHaveProperty(['input', 'properties', 'mode', 'enum'], ciModeSchema.options);
   await runCli(['ci-status', '--help'], output);

@@ -5,7 +5,7 @@ import { jsonFileFixture } from '../fixtures/input/json-file.js';
 import { mainOutput } from '../fixtures/input/main-output.js';
 
 it('rejects standalone HTML formats in flags and JSON requests before output', () => {
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   for (const command of ['capacity', 'board', 'github-inventory']) {
     expect(commandFields(command).format.safeParse('html').success).toBe(false);
     expect(() => runCli([command, '--format', 'html'], write)).toThrow('Output format must be');

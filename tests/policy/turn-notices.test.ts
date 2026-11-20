@@ -16,7 +16,7 @@ it('prints current matching policy notices on stderr and preserves stdout', () =
   config.workflow = deliveryWorkflowFixture();
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const stdout = vi.fn();
+  const stdout = vi.fn<(text: string) => void>();
   for (const args of [[], ['--config', 'fixture'], ['--config', 'fixture', '--role', 'coordinator']]) {
     policyNotices(cliInput(['briefing', ...args], stdout));
   }

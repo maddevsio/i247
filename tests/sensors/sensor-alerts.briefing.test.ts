@@ -12,7 +12,7 @@ import { operationalScenario } from '../fixtures/operational-config-fixture.js';
 it('bounds an explicitly selected briefing sensor and names the next available read', async () => {
   const { config, file: path, store } = operationalScenario();
   const read = vi.spyOn(observation, 'sensorProcess');
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   const briefing = (section = 'sensorAlerts') => showBriefing(cliInput(['briefing', '--config', path,
     '--role', 'implementer', '--section', section], write));
   const alerts = () => JSON.parse(write.mock.lastCall![0]);

@@ -67,7 +67,7 @@ it('retains checkout ownership across repository rename and old origin URLs', ()
 });
 it('binds ownership durably, deletes only delivered work and supports CLI JSON and completed retries', async () => {
   bind();
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   const args = ['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', 'task-cleanup'];
   await assertBudget('cleanup delivered checkout', () => runCli([...args, '--format', 'json'], write));
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
@@ -170,7 +170,7 @@ it('reserves a branch across paths while allowing unrelated owned checkouts', ()
 it('reports the remaining branch deletion as JSON after a restarted partial cleanup', async () => {
   failure = 'branch'; expect(() => run()).toThrow('uncertain'); failure = '';
   vi.mocked(process.cwd).mockReturnValue(main);
-  const output = vi.fn();
+  const output = vi.fn<(text: string) => void>();
   await runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', '--format', 'json', 'task-cleanup'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ command: 'task-cleanup', removed: ['feature/task'] });
 });
@@ -199,7 +199,7 @@ it('binds an explicit linked checkout from main and preserves binding refusals',
   explicit(own);
   expect(() => explicit(own, 99)).toThrow('another task/session');
   expect(() => run()).toThrow('does not match');
-  const output = vi.fn();
+  const output = vi.fn<(text: string) => void>();
   await runCli(['--config', fixtureFile.path, '--role', 'implementer', '--session', 'builder', '--issue', '8', '--checkout', own, '--format', 'json', 'task-cleanup'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ removed: [own, 'feature/task'] });
 });

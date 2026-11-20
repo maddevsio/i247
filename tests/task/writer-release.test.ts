@@ -92,7 +92,7 @@ it('blocks every publishing CLI route before GitHub access and leaves reads avai
       expect(() => runCli([command, ...fields, '--config', path, '--role', 'coordinator', '--session', 'probe'], () => {})).toThrow('Live writes require');
     }
     expect(delivery).not.toHaveBeenCalled();
-    const write = vi.fn();
+    const write = vi.fn<(text: string) => void>();
     await runCli(['briefing', '--config', path, '--role', 'implementer'], write);
     expect(write).toHaveBeenCalled();
     config.githubReadiness = undefined;
@@ -194,7 +194,7 @@ it('allows sequential desired target edits only on a verified writer while retai
     for (const role of ['supervisor', 'coordinator']) await set(role);
     const current = readTrackedConfig(file);
     expect(Object.keys(current.scheduling!.schedules)).toEqual(['supervisor-tick', 'coordinator-tick']);
-    const output = vi.fn(), receipt = paths.join(temp.path, 'receipt.json');
+    const output = vi.fn<(text: string) => void>(), receipt = paths.join(temp.path, 'receipt.json');
     await runCli(['config', 'apply', ...flags, '--key', 'scheduling', '--format', 'json'], output);
     expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ component: 'schedule loop', applicationStatus: 'pending', restartRequired: true });
     const core = coreStore(current); core.initialize();

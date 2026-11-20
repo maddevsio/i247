@@ -118,7 +118,7 @@ it('direct publication uses verified workflow evidence even when a named check c
 
 it.each(['markdown', 'json'])('read-only %s status rejects foreign workflow green and unavailable CI', format => {
   const render = () => {
-    const write = vi.fn();
+    const write = vi.fn<(text: string) => void>();
     vi.spyOn(configFile, 'loadConfig').mockReturnValueOnce(f.config);
     expect(runGithubCommand('pr-status', { config: 'fixture.yaml', project: 'example', pr: '17', issue: '8', format }, ['pr-status'], write)).toBeUndefined();
     return String(write.mock.calls[0][0]);

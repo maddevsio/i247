@@ -57,7 +57,7 @@ it('bounds queued waits to 30 minutes with capped backoff and timeout evidence',
   vi.setSystemTime(new Date(run.created_at));
   github('queued', null);
   const delays = vi.spyOn(globalThis, 'setTimeout');
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const waiting = runCli(['--config', fixtureFile.path, '--format', 'json', 'ci-status', '--sha', candidateSha, '--wait'], write);
   await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
@@ -75,7 +75,7 @@ it.each(['success', 'failure', 'cancelled', 'unavailable', 'stale'])('prints nor
   github('completed', status);
   if (status === 'unavailable') vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof childProcess.spawnSync>);
   if (status === 'stale') vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ ...run, id: 99 }) } as ReturnType<typeof childProcess.spawnSync>);
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   await runCli(['--config', fixtureFile.path, 'ci-status', '--sha', candidateSha, '--run', '42', '--wait'], write);
   expect(write.mock.calls[0][0]).toContain(`CI ${status}`);
   expect(process.exitCode).toBe(status === 'success' ? undefined : 2);
@@ -168,7 +168,7 @@ it('exits an undispatched CLI wait with one dispatch hint and no polling', async
   vi.useFakeTimers();
   vi.mocked(childProcess.spawnSync).mockReturnValue({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   await runCli(['--config', fixtureFile.path, 'ci-status', '--sha', candidateSha, '--wait'], write);
   expect(write.mock.calls[0][0]).toContain('CI no-run');
   expect(stderr.mock.calls.filter(([message]) => String(message).includes('no candidate run for this head; dispatch with ci-dispatch'))).toHaveLength(1);
@@ -197,7 +197,7 @@ it('reports each observed attempt once when the same run is rerun', async () => 
 it('shows attempt 2 after a failed first attempt in ordinary status output', async () => {
   const evidence = nativeCiEvidence();
   const snapshot = vi.spyOn(ci, 'ciSnapshot').mockReturnValue({ ...evidence, status: 'failure', run: { ...evidence.run, conclusion: 'failure' } });
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   const args = ['--config', fixtureFile.path, 'ci-status', '--sha', candidateSha];
   await runCli(args, write);
   expect(write.mock.calls[0][0]).toContain('attempt 1');

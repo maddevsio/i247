@@ -56,7 +56,7 @@ it('routes CLI text and JSON with strict startup selectors', async () => {
     const path = temp.path + '/config.yaml'; writeFileSync(path, stringify(config));
     vi.mocked(observation.githubPages).mockReturnValue([]);
     const args = ['handover', '--config', path, '--role', 'coordinator', '--session', 'bound'];
-    const write = vi.fn();
+    const write = vi.fn<(text: string) => void>();
     await runCli(args, write); expect(write.mock.calls[0][0]).toContain('handover · example');
     await runCli([...args, '--format', 'json'], write); expect(JSON.parse(write.mock.calls[1][0]) as unknown).toHaveProperty('tasks', []);
     expect(write.mock.calls[0][0]).toContain('i247 board');

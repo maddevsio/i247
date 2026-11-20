@@ -12,7 +12,7 @@ it('passes trusted selectors to the owner and renders text and JSON', async () =
   try {
     const { runCli } = await import('../../src/cli/cli.js');
     for (const format of ['text', 'json']) {
-      const write = vi.fn();
+      const write = vi.fn<(text: string) => void>();
       await runCli(['notify', '--config', 'fixture', '--role', 'supervisor', '--session', 'actual-session', '--to', 'owner', '--text', 'Attention', '--format', format], write);
       expect(notify).toHaveBeenLastCalledWith(config, 'example', 'supervisor', 'actual-session', 'Attention');
       expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"status": "sent"' : 'sent · owner');

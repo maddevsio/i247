@@ -8,7 +8,7 @@ it.each(['harness-install', 'harness-update', 'harness-rollback'])('%s keeps JSO
   vi.spyOn(runtime, 'updateRuntime').mockImplementation((_action, _root, _config, _ref, _run, log) => log!('Runtime verified'));
   const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const output = vi.fn();
+  const output = vi.fn<(text: string) => void>();
   for (const format of ['text', 'json']) {
     runCliRuntime(cliInput([command, '--config', 'config.json', '--runtime', '/tmp/runtime', '--format', format], output));
   }
@@ -23,7 +23,7 @@ it('uses the default runtime and ref and refuses failed activations without JSON
     throw new Error('activation failed');
   });
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const output = vi.fn();
+  const output = vi.fn<(text: string) => void>();
   expect(() => runCliRuntime(cliInput(['harness-install', '--config', 'config.json', '--format', 'json'], output))).toThrow('activation failed');
   expect(runtime.updateRuntime).toHaveBeenCalledWith('harness-install', '/tmp/default-runtime', 'config.json', 'origin/main', undefined, expect.any(Function));
   expect(output).not.toHaveBeenCalled();

@@ -152,7 +152,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
     expect(result).toMatchObject({ status: 'failure', reason: 'timed_out' });
     expect(ciNext(result, 'feature', '4')).toMatchObject({ state: 'manual-retry', command: `i247 ci-dispatch --pr '4' --sha '${head}' --ref 'feature'` });
   }
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   for (const format of ['json', 'text']) {
     reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { ...run, conclusion: 'timed_out' }, { total_count: 1, jobs: [{ ...job, conclusion: 'timed_out' }] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
     await runCli(['--format', format, '--config', fixtureFile.path, 'ci-status', '--sha', head, '--run', '42', '--pr', '4', '--ref', 'feature'], write);

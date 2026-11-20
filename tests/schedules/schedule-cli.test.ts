@@ -31,7 +31,7 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
   writeFileSync(request, JSON.stringify({ command: 'run', 'dry-run': true }));
   try {
     for (const format of ['text', 'json']) {
-      const write = vi.fn();
+      const write = vi.fn<(text: string) => void>();
       await runCli(['schedule', 'run', '--config', path, '--dry-run', '--format', format], write);
       expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"status": "dry-run"' : 'dry-run · implementer');
     }
@@ -79,7 +79,7 @@ it('shows an actionable manual T3 plan and binds an actual receipt through the o
       contents: { kind: 'prompt', prompt: 'Inspect current obligations.' } },
   } });
   writeFileSync(s.file, JSON.stringify(s.config));
-  const args = ['--config', s.file], output = vi.fn();
+  const args = ['--config', s.file], output = vi.fn<(text: string) => void>();
   await runCli(['schedule', 'status', ...args], output);
   expect(output.mock.lastCall![0]).toContain('installation: unknown; desired revision: unknown');
   s.store.initialize();

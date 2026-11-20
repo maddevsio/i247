@@ -62,7 +62,7 @@ it('makes public CI guidance current while an explicit run remains inspectable',
   const f = fixture();
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
   vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   const invoke = (...args: string[]) => {
     expect(showCliCi(cliInput(['ci-status', '--config', 'fixture', '--format', 'json', '--sha', head, '--pr', '17', '--ref', 'feature', ...args], write))).toBeUndefined();
     return JSON.parse(write.mock.calls.at(-1)![0]);
@@ -112,7 +112,7 @@ it.each([false, true])('follows the emitted wait through base movement, replacin
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
   vi.spyOn(occupancy, 'ciOccupancyReport').mockReturnValue({});
   vi.spyOn(queue, 'dispatchCi').mockReturnValue({ ...f.observe(), status: retry ? 'failure' : 'no-run', run: retry ? previous : null, tested_sha: generated, base_sha: moved });
-  const output = vi.fn();
+  const output = vi.fn<(text: string) => void>();
   await dispatchCliCi(cliInput(['ci-dispatch', '--config', 'fixture', '--pr', '17', '--sha', head, '--ref', 'feature'], output));
   const command = shellCommands(output.mock.calls[0][0].split('next: ')[1])[0].slice(1);
   expect(command).toEqual(expect.arrayContaining(['--expected-merge', generated, '--expected-base', moved]));

@@ -70,7 +70,7 @@ it('enforces coordinator identity and exposes task-ready CLI JSON and text', asy
   expect(() => ownerTaskVerbs.runTaskVerb(data.configuration(), data.actors.implementer, input)).toThrow(ownerVerbRefusal.VerbRefusal);
   expect(ownerTaskVerbs.runTaskVerb(data.configuration(), data.actors.coordinator, input)).toMatchObject({ command: 'task-ready', result: { issue: 8 } });
   for (const format of ['json', 'text']) {
-    const write = vi.fn();
+    const write = vi.fn<(text: string) => void>();
     await ownerCli.runCli(['task-ready', '--config', fixtureFile.path, '--role', 'coordinator', '--session', 'coordinator', '--issue', '8', '--format', format], write);
     expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"changed":false' : 'Ready: #8');
   }
@@ -81,7 +81,7 @@ it.each([false, true])('streams decision progress immediately with quiet=%s and 
     progress!('review: recording decision\n');
     return { alias: 'reviewer-8', next: 'Wait for acceptance' } as ReturnType<typeof ownerTaskVerbs.runTaskVerb>;
   });
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   await ownerCli.runCli([...args, ...(quiet ? ['--quiet'] : []), 'task-start'], write);
   expect(write).toHaveBeenCalledWith('next: reviewer-8: Wait for acceptance\n');
   if (quiet) expect(stderr).not.toHaveBeenCalled();
@@ -106,7 +106,7 @@ it.each(['body', 'startup'] as const)('preserves Markdown result text and quiet 
     progress!('recording result\n');
     return { alias: 'worker', next: 'Wait for review' } as ReturnType<typeof ownerTaskVerbs.runTaskVerb>;
   });
-  const output = vi.fn();
+  const output = vi.fn<(text: string) => void>();
   try {
     await ownerCli.runCli(['task-impl', '--config', fixtureFile.path, '--role', data.actors.implementer.role, '--session', data.actors.implementer.sessionId,
       '--input', inputFile, '--format', 'json', ...(mode === 'startup' ? ['--quiet'] : [])], output);

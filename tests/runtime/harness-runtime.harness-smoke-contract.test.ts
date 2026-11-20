@@ -30,7 +30,7 @@ it('passes generated smoke argv through the owning CLI parser and real capacity 
     const path = paths.join(temp.path, 'config.yaml');
     config.harnessSmoke = [{ project: 'example', config: 'config.yaml', issue: 8, pr: 17 }];
     files.writeFileSync(path, stringify(config));
-    const output = vi.fn();
+    const output = vi.fn<(text: string) => void>();
     runtimeInstaller.updateRuntime('harness-install', paths.join(temp.path, 'runtime'), path, 'HEAD', (command, args) => {
       if (args[0] === 'rev-parse') return 'a'.repeat(40);
       if (args[0] === 'clone') {

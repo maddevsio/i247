@@ -78,7 +78,7 @@ it.each(['pr-status-update', 'pr-check', 'task-deliver'])('refuses %s before pub
   const state = githubCliState.f.state();
   state.requests.push(commandReceipts.commandReceipt(fixture.actors.reviewer, { verb: 'review', issue: 8, pr: 17, head: fixture.candidateSha, alias: 'reviewer-8', recovery: 'Repeat review' }, {}, state.updatedAt));
   githubCliState.f.setState(state);
-  const output = vi.fn();
+  const output = vi.fn<(text: string) => void>();
   expect(() => cli.runCli([...startup(), '--pr', '17', '--issue', '8', ...(command === 'pr-status-update' ? [] : ['--sha', fixture.candidateSha]), command], output)).toThrow('wait for reviewer-8 review');
   expect(output).not.toHaveBeenCalled();
   expect(githubCliState.f.calls.some(c => c.patch)).toBe(false);

@@ -78,7 +78,7 @@ it('integrates count, full+json reads, immediate downloads and JSON without sign
     githubCliState.f.comments.set(8, [{ ...recorded.comments[0], body: '', html_url: 'https://github.com/example/repo/issues/8#issuecomment-1' }]);
     const config = join(githubCliState.dir, 'config.yaml'); fs.writeFileSync(config, stringify(githubCliState.f.config));
     const args = ['--config', config, '--issue', '8', 'task-status'];
-    const output = vi.fn();
+    const output = vi.fn<(text: string) => void>();
     await runCli(args, output);
     expect(output.mock.calls[0][0]).toContain('attachments: 2');
     expect(vi.mocked(execFileSync).mock.calls.filter(call => String(call[1]?.[1]).includes('/issues/8')).every(call => call[1]?.includes('Accept: application/vnd.github.full+json'))).toBe(true);

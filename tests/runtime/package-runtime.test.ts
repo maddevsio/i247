@@ -18,7 +18,7 @@ let temp: ReturnType<typeof temporaryDirectory>;
 let root: string;
 let config: string;
 const log = vi.fn();
-const output = vi.fn();
+const output = vi.fn<(text: string) => void>();
 const firstSha = 'a'.repeat(40);
 const nextSha = 'b'.repeat(40);
 

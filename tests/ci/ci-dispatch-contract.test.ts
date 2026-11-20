@@ -16,7 +16,7 @@ it.each(['on: { workflow_dispatch: null }', 'on: { workflow_dispatch: { inputs: 
   workflow(source);
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue({ ...evidence, status: 'no-run' });
   vi.spyOn(config, 'loadConfig').mockReturnValue(configuration());
-  const output = vi.fn();
+  const output = vi.fn<(text: string) => void>();
   await runCli(['ci-status', '--config', 'fixture', '--sha', evidence.candidate_sha, '--ref', 'bootstrap', '--format', 'json'], output);
   const result = JSON.parse(output.mock.calls[0][0]).next;
   expect(result).toMatchObject({ state: 'bootstrap-required', command: "gh workflow run 'check.yml' --repo 'maddevsio/i247' --ref 'bootstrap'" });

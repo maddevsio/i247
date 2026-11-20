@@ -33,7 +33,7 @@ it('runs a GitHub-only immutable-role tool command without a Store or actor fiel
 
 
 it('rejects retired project selectors and mismatched operation identities before GitHub calls', () => {
-  const output = vi.fn();
+  const output = vi.fn<(text: string) => void>();
   const file = request({ projectId: 'other', issue: 8, requestId: 'mismatch', expectedVersion: 1, action: 'reconcile' });
   expect(() => cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output)).toThrow('must match');
   expect(() => cli.runCli(['--format', 'json', ...startup(), '--project', 'other', '--input-file', file, 'github-call', 'github.update'], output)).toThrow("Unknown option '--project'");

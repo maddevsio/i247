@@ -20,7 +20,7 @@ it('accepts CLI selectors and renders text and JSON through the registered comma
   files.writeFileSync(path, JSON.stringify(config));
   try {
     for (const format of ['text', 'json']) {
-      const write = vi.fn();
+      const write = vi.fn<(text: string) => void>();
       await runCli(['sense', '--config', path, '--sensor', 'custom', '--format', format], write);
       expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"actNow": false' : 'custom: value=2 · act-now=no');
     }
@@ -43,7 +43,7 @@ it('bounds a targeted built-in read from the public sense command', async () => 
   });
   const host = vi.spyOn(builtinSensors['host-load'], 'read');
   try {
-    const write = vi.fn();
+    const write = vi.fn<(text: string) => void>();
     await showSense(selectedCliInput(['sense', '--config', path,
       '--role', 'supervisor', '--sensor', 'host-load', '--format', 'json'], write));
     expect(JSON.parse(write.mock.lastCall![0]).sensors).toMatchObject([{
@@ -66,7 +66,7 @@ it('shows board threshold crossings and skips unselected board acquisition in br
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
   const board = vi.spyOn(boardOwner, 'projectBoard').mockReturnValue({ version: 1, kind: 'board', project: 'example', repository: 'fixture/repo', openPrs: 0, tasks: [], actionable: [], findings: [], findingState: localInventory(config, Date.now()) });
   try {
-    const write = vi.fn();
+    const write = vi.fn<(text: string) => void>();
     await showBoard(selectedCliInput(['board', '--config', 'fixture'], write));
     expect(write.mock.calls.at(-1)![0]).not.toContain('ACT NOW');
     config.sensors.board.thresholds[0].above = -1;

@@ -28,7 +28,7 @@ test.each([
   vi.spyOn(admission, 'admitCliWriter').mockImplementation(() => undefined);
   vi.spyOn(throttle, 'withThrottleCommand').mockImplementation((_context, operation) => operation());
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const stdout = vi.fn();
+  const stdout = vi.fn<(text: string) => void>();
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(configuration());
   const common = ['--config', '/controlled/config.json'];
   const identity = ['--role', 'coordinator', '--session', 'coordinator'];
@@ -67,7 +67,7 @@ test.each(['body', 'startup', 'false'] as const)('preserves quiet progress and J
     context.output({ unchanged: true }, () => 'same\n');
   });
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  const stdout = vi.fn();
+  const stdout = vi.fn<(text: string) => void>();
   try {
     await runCli(['board', '--input', path, ...(mode === 'startup' ? ['--quiet'] : [])], stdout);
     expect(stdout).toHaveBeenCalledWith('{\n  "unchanged": true\n}\n');

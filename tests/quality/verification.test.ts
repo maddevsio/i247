@@ -83,7 +83,7 @@ it('CLI verify returns JSON result and fails clearly without SQLite persistence'
  expect(()=>verifyCliRevision(cliInput(['verify',],vi.fn()))).toThrow('verify requires config, role, session, project, revision, check and checkout');
  const args=['--config', fixtureFile.path,'--role','implementer','--session','builder','--revision',candidateSha,'--check','quality','--checkout',process.cwd(),'verify'];
  vi.mocked(realpathSync).mockReturnValue('/checkout');
- const output=vi.fn();await runCli(['--format','json',...args],output);expect(JSON.parse(output.mock.calls[0][0]) as unknown).toHaveProperty('passed', true);
+ const output=vi.fn<(text: string) => void>();await runCli(['--format','json',...args],output);expect(JSON.parse(output.mock.calls[0][0]) as unknown).toHaveProperty('passed', true);
  await runCli(args,output);expect(output.mock.calls.at(-1)![0]).toContain('verify ✅ passed');
  vi.mocked(spawnSync).mockImplementation(()=>{throw new Error('failed');});
  expect(()=>runCli(['--format','json',...args],output)).toThrow('Verification failed');

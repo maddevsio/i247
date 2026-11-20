@@ -4,7 +4,7 @@ import { runCli } from '../../src/cli/cli.js';
 import inventory from '../../src/github/github-inventory.json' with { type: 'json' };
 
 it('prints the same reviewed fixtures in text and JSON without contacting GitHub', async () => {
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   await runCli(['github-inventory', '--format', 'json'], write);
   expect(JSON.parse(write.mock.calls[0][0])).toEqual(inventory);
   await runCli(['github-inventory'], write);

@@ -37,7 +37,7 @@ it('routes read and record for every configured role with trusted startup identi
   const comments: { body: string }[] = [];
   vi.spyOn(process, 'githubExec').mockImplementation((_command, _args, options) => { comments.push(JSON.parse(String(options.input))); return '{}'; });
   vi.spyOn(observation, 'githubPages').mockImplementation((endpoint, schema) => endpoint.includes('/comments') ? comments.map(comment => schema.parse(comment)) : []);
-  const write = vi.fn();
+  const write = vi.fn<(text: string) => void>();
   const args = ['--config', path, '--role', 'implementer', '--session', 'worker'];
   try {
     writeFileSync(path, stringify(config));
