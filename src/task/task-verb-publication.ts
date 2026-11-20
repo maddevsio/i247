@@ -8,6 +8,7 @@ import { github, verifyBodyWriter } from '../pr/pr-observation.js';
 import { prStatus, type PublicationObservations } from '../pr/pr-status.js';
 import { publishReviewComment } from '../cli/verb-publication.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { assignmentHandoff } from './task-assignment-verbs.js';
 
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';
@@ -42,10 +43,14 @@ function completedVerb(context: ReceiptContext, result: ReturnType<typeof update
   const { decision, settings, requestId, input, endpoint, issue, state, coordinator, actor, assignment } = context;
   if (decision) finishGithubCommand(settings, requestId, 0, observations);
   const assignedState = input.command === 'task-assign' ? readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)! : state!;
-  if (input.command === 'task-assign') releaseTaskCheckouts(settings.repository, input.issue, assignedState);
-  const alias = input.command === 'task-assign' ? [assignedState.assignment, ...assignedState.decisionAssignments].find(a => a?.active && a.role === input.targetRole)!.owner : coordinator ? roleAlias(context.config, actor.role) : assignment!.owner;
+  if (input.command === 'task-assign') {
+    releaseTaskCheckouts(settings.repository, input.issue, assignedState);
+    const alias = [assignedState.assignment, ...assignedState.decisionAssignments].find(a => a?.active && a.role === input.targetRole)!.owner;
+    return { command: input.command, requestId, alias, result, ...assignmentHandoff(context.config, assignedState, input, alias) };
+  }
+  const alias = coordinator ? roleAlias(context.config, actor.role) : assignment!.owner;
   if (input.command === 'task-triage') return { command: input.command, requestId, alias, result, next: triageNotification(input.issue, readBodyState(observations.issue!.body, issue.html_url)!.triage!) };
-  return { command: input.command, requestId, alias, result, next: input.command === 'task-assign' ? `Title the assigned thread: ${alias}` : (input.command === 'review' || input.command === 'decide') ? publishedDecisionNext(context, observations) : 'Read task-status for the current owner and next action' };
+  return { command: input.command, requestId, alias, result, next: (input.command === 'review' || input.command === 'decide') ? publishedDecisionNext(context, observations) : 'Read task-status for the current owner and next action' };
 }
 
 /** Select the following step from final published decisions, rather than an intermediate hint. */

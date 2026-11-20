@@ -5,6 +5,14 @@ Read the configured intake, then `i247 task-status --project i247 --issue N --fo
 Create tasks only through `i247 task-new`; see [creation inputs](interfaces.md#creating-tasks).
 Reconcile intake, owners and merged/closed PRs; specialists implement, analyse, review and accept.
 Assign bounded work with inputs, outputs, resources, owner, checkpoint and next trigger.
+For a delegate, record the actual child session, parent thread and issue from the T3
+launch. Register that task placement with `i247 state bind`, then assign the actual
+child using `i247 task-assign`. If already assigned and start-blocked, follow
+`i247 task-status` to observe or register the missing placement. The assigned
+worker publishes `i247 task-start` after both prerequisites are confirmed.
+Assignment output shows the configured role profile and the advisory selection
+from the ordered capacity candidates. Read the actual execution profile from
+the T3 launch receipt.
 Keep one writer per conflicting resource, including PR bodies; release before replacement.
 Read durable owner references before sending. Never revive stopped or superseded workers.
 Use supported publishers; route missing commands to an owner, without manual body edits.

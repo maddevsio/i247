@@ -9,6 +9,7 @@ import { observeCi, prStatus } from '../pr/pr-status.js';
 import { downloadAttachments } from '../task/task-attachments.js';
 import { taskCandidate } from '../task/task-candidate.js';
 import { projectTaskStatus } from '../task/task-status.js';
+import { taskStatusStart } from '../task/delegate-start.js';
 
 import type { GithubCliContext } from './github-cli-context.js';
 
@@ -25,7 +26,9 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
     write(values.format === 'json' ? `${JSON.stringify({ alias })}\n` : `${alias}\n`);
     return;
   }
-  const status = { ...taskCandidate(settings, observed, config), adrs: matchedAdrs(config, observed.labels) };
+  const candidate = taskCandidate(settings, observed, config);
+  const start = taskStatusStart(config, candidate);
+  const status = { ...candidate, ...(start ? { ...start, executionPhase: start.phase } : {}), adrs: matchedAdrs(config, observed.labels) };
   status.next = status.next.replace('--project <project>', `--project ${values.project}`);
   const finish = (attachments: Awaited<ReturnType<typeof downloadAttachments>>) => {
     write(values.format === 'json' ? `${JSON.stringify({ ...status, attachments }, null, 2)}\n` : taskOutput.renderTask(status, { project: values.project!, config: values.config!, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci).replace('\nnext:', () => `\nattachments: ${attachments.count}\n${attachments.files.map(file => `${file.path} · ${file.source}\n`).join('')}next:`));

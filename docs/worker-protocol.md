@@ -26,6 +26,10 @@ Write issues, PRs, review comments, commits and docs in the project's configured
 3. Use the [meaning-only write commands](task-verbs.md) to record starts, results,
    independent reviews, assignments, releases and guarded delivery. That guide is
    the command reference, including trusted identity, aliases and retry behavior.
+   For a delegate, the configured parent registers the actual child, parent and
+   task placement with `i247 state bind`. Wait for confirmed assignment and
+   placement, then run `i247 task-start` yourself with your assigned session
+   and worktree before implementing.
    These are owner reports, not independent acceptance; missing facts stay unknown.
 4. Implement, run the configured local gate (`make quick` for `ci.localCheck: quick`, otherwise `make check`) locally in the project root, push
    and open a PR to main with `Closes #N`. CI runs `make check`

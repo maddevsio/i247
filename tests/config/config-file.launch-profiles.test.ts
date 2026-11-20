@@ -18,7 +18,7 @@ it('resolves every candidate role and ordered alternative to the exact requested
   expect(config.profiles).toEqual(profiles);
   const roles: Record<string, string> = {
     supervisor: 'gpt-6-2-sol-low-priority', coordinator: 'gpt-6-2-sol-low-priority',
-    implementer: 'gpt-6-1-terra-high-default', reviewer: 'gpt-6-2-sol-medium-default', acceptor: 'gpt-6-2-sol-medium-default',
+    implementer: 'gpt-6-2-sol-medium-default', reviewer: 'gpt-6-2-sol-medium-default', acceptor: 'gpt-6-2-sol-medium-default',
   };
   expect(Object.keys(config.roles)).toEqual(Object.keys(roles));
   for (const [role, profile] of Object.entries(roles)) {

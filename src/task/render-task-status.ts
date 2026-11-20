@@ -14,8 +14,8 @@ function stalledFields(stalled: ReturnType<typeof projectTaskStatus>['stalled'])
   };
 }
 
-export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stage?: string; adrs?: { id: string; title: string }[] }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
-  const threadId = status.threadId;
+export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stage?: string; adrs?: { id: string; title: string }[]; nextCommand?: string | null }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
+  const { threadId, nextCommand } = status;
   const assignees = decisionAssignees(status);
   const identities: Parameters<typeof aliasText>[0] = [...status.assignmentHistory.map(entry => entry.assignment), ...status.decisionAssignments, ...(status.assignment ? [status.assignment] : [])];
   if (status.ownerRole && status.cycle) identities.push({ role: status.ownerRole, workCycle: status.cycle, owner: status.owner, sessionId: status.threadId ?? '' });
@@ -39,6 +39,6 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stag
     recheck: status.decisions.flatMap(d => d.recheck ? [`${d.purpose}: ${d.recheck}`] : []),
     decisions: status.decisions.filter(d => d.decision).map(d => `${d.scope} ${d.decision!.reason}`),
     advisory: Object.entries(status.advisory).filter(([, a]) => a.state !== 'unknown').map(([kind, a]) => `${kind}: ${a.state} (${a.reason})`), publication: status.publication,
-  }, brief.next);
+  }, brief.next, nextCommand ? [`placement command: ${nextCommand}`] : []);
   return context.environmentId && threadId ? rendered.replace('\nnext:', `\nthread: t3-thread://v2/${context.environmentId}/${encodeURIComponent(threadId)}\nnext:`) : rendered;
 }

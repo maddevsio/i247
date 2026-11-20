@@ -73,7 +73,7 @@ roles:
           why: Follow the assigned implementation and verification route.
         }
     language: en
-    profile: gpt-6-1-terra-high-default
+    profile: gpt-6-2-sol-medium-default
     candidates:
       - deepseek-v4-1-flash
       - deepseek-v4-pro

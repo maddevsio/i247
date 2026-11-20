@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { readT3Thread } from './t3-thread.js';
+import { readT3Thread } from '../runtime/t3-thread.js';
 
 /** Configured closed intent names, as rendered by the message-header policy. */
 export type MessageIntents = { act: string; ask: string; fyi: string; ack: string; declined: string };
