@@ -1,7 +1,8 @@
+import { githubNumberSchema } from '../model/github-number.js';
 import { z } from 'zod';
 import { githubConnection } from '../github/github-graphql-pagination.js';
 
-export const nativeReference = z.object({ id: z.string().min(1), number: z.number().int().positive(), url: z.url(), state: z.enum(['OPEN', 'CLOSED']) });
+export const nativeReference = z.object({ id: z.string().min(1), number: githubNumberSchema, url: z.url(), state: z.enum(['OPEN', 'CLOSED']) });
 export const nativeConnection = githubConnection;
 const named = z.object({ id: z.string().min(1), name: z.string().min(1) });
 export const nativeFieldValue = z.object({ __typename: z.string(), field: named.optional(), optionId: z.string().nullable().optional(), value: z.string().optional() }).refine(value => value.__typename !== 'IssueFieldSingleSelectValue' || value.field !== undefined, 'Native single-select field identity unavailable');

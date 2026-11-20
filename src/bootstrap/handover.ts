@@ -1,3 +1,4 @@
+import { githubNumberSchema } from '../model/github-number.js';
 import { invocationConfigFlag } from '../config/config-source.js';
 import { stateContext } from '../config/state/state-context.js';
 import { z } from 'zod';
@@ -9,7 +10,7 @@ import { projectTaskStatus } from '../task/task-status.js';
 import { operatingRules } from './operating-rules.js';
 
 /** Rebuild the inventory from recorded facts, without private conversational state. */
-const inventoryIssueSchema = z.object({ number: z.number().int().positive(), pull_request: z.unknown().optional() });
+const inventoryIssueSchema = z.object({ number: githubNumberSchema, pull_request: z.unknown().optional() });
 
 export function handover(config: FactoryConfig, projectId: string, role: string, session: string, inventory = false) {
   if (!Object.hasOwn(config.roles, role) || !session.trim()) throw new Error('handover requires a configured role and session');

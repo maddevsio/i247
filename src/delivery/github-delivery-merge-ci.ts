@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { ciIdentityTitle } from '../ci/ci-identity.js';
 import { z } from 'zod';
 import { boardSuiteFields } from '../board/board-query.js';
@@ -12,7 +13,7 @@ import type { ReadinessConfig } from '../pr/pr-observation.js';
 export const mergeCiFields = boardSuiteFields.replace('workflowRun{', 'workflowRun{displayTitle ')
   .replace('nodes{name status', 'nodes{steps(first:1,number:5){pageInfo{hasNextPage} nodes{name}} name status');
 
-const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const sha = commitShaSchema;
 const retainedRefsSchema = z.array(z.object({ ref: z.string(), object: z.object({ sha }) }));
 const mergeParentsSchema = z.object({ sha, parents: z.array(z.object({ sha })) });
 

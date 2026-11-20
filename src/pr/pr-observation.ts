@@ -1,3 +1,5 @@
+import { commitShaSchema } from '../model/commit-sha.js';
+import { githubNumberSchema } from '../model/github-number.js';
 import { integrationFields } from './pr-integration.js';
 import { deliveryStages } from '../config/workflow.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -18,9 +20,9 @@ export function readinessForIssue(config: ProjectReadiness, issue: number): Read
   return { ...config, ...config.taskDefaults, outcomes: config.taskDefaults.outcomes.map(row => required.includes(row.id) ? { ...row, requiredForDelivery: true } : row), issue };
 }
 
-const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const sha = commitShaSchema;
 const url = z.url().startsWith('https://github.com/');
-export const pullSchema = z.object({ labels: z.array(z.object({ name: z.string() })).default([]), ...integrationFields, draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: z.number().int().positive(), body: z.string().nullable(),
+export const pullSchema = z.object({ labels: z.array(z.object({ name: z.string() })).default([]), ...integrationFields, draft: z.boolean(), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: sha.nullable(), number: githubNumberSchema, body: z.string().nullable(),
   base: z.object({ sha, ref: z.string().optional() }).optional(), html_url: url, head: z.object({ sha, ref: z.string().optional() }), user: z.object({ login: z.string().min(1) }) });
 const checkSchema = z.object({ id: z.number(), name: z.string(), head_sha: sha,
   status: z.string(), conclusion: z.string().nullable(), html_url: url, app: z.object({ slug: z.string() }) });

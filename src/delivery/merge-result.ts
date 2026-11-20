@@ -1,15 +1,14 @@
+import { commitShaSchema } from '../model/commit-sha.js';
+import { githubNumberSchema } from '../model/github-number.js';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-const pullNumberSchema = z.number().int().positive();
-
-const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const sha = commitShaSchema;
 export type MergePair = { pr: number; base: string; head: string };
 export function mergeResultRef(pair: MergePair) {
-  pullNumberSchema.parse(pair.pr); sha.parse(pair.base); sha.parse(pair.head);
+  githubNumberSchema.parse(pair.pr); sha.parse(pair.base); sha.parse(pair.head);
   return `refs/i247/merge-result/pr-${pair.pr}/${pair.base.slice(0, 12)}/${pair.head.slice(0, 12)}`;
 }
 

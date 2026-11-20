@@ -1,3 +1,4 @@
+import { githubNumberSchema } from '../model/github-number.js';
 import { imageAttachments } from './task-attachments.js';
 import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
@@ -19,7 +20,7 @@ const recordSchema = z.discriminatedUnion('kind', [
 const imageFields = { body_html: z.string().nullable().optional(), created_at: z.string().optional(), user: z.object({ login: z.string() }).optional() };
 const commentSchema = z.object({ ...imageFields, id: z.number(), body: z.string(), html_url: reference,
   created_at: z.iso.datetime(), user: z.object({ login: z.string() }) });
-export const issueSchema = z.object({ ...imageFields, number: z.number().int().positive(), title: z.string(), body: z.string().nullable(),
+export const issueSchema = z.object({ ...imageFields, number: githubNumberSchema, title: z.string(), body: z.string().nullable(),
   html_url: reference, updated_at: z.iso.datetime(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
 
 export { requirementsText as issueRequirements };

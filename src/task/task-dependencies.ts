@@ -1,3 +1,4 @@
+import { githubNumberSchema } from '../model/github-number.js';
 import { ensureLabel } from '../task-fields/labels-write.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
@@ -8,7 +9,7 @@ import { githubExec as execFileSync } from '../github/github-process.js';
 import { z } from 'zod';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 
-const issueSchema = z.object({ number: z.number().int().positive(), body: z.string().nullable(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
+const issueSchema = z.object({ number: githubNumberSchema, body: z.string().nullable(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
 
 /** Label intent is persisted as ready before waiting is removed; explicit retries read native facts. */
 export function readyTask(settings: ReadinessConfig, number: number) {

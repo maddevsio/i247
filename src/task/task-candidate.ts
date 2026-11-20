@@ -1,3 +1,4 @@
+import { githubNumberSchema } from '../model/github-number.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import * as decisionOwnership from './task-decision-assignees.js';
 import { decisionStage, deliveryStages, deliveryStageRoles, firstIncompleteWorkflowStage, observedWorkflowStage, reviewEvidenceRequired, workflowStages } from '../config/workflow.js';
@@ -279,4 +280,4 @@ function projectUnreportedCandidate(config: ReadinessConfig, evidence: Candidate
   evidence.projected.next = policy ? decisionOwnership.awaitingDecision(evidence.projected, row.id) ?? `Obtain independent ${purpose} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})` : row.next;
 }
 
-const candidatePullSchema = z.object({ ...integrationFields, number: z.number().int().positive(), head: z.object({ sha: commitShaSchema }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: commitShaSchema, ref: z.string().optional() }).optional() });
+const candidatePullSchema = z.object({ ...integrationFields, number: githubNumberSchema, head: z.object({ sha: commitShaSchema }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: commitShaSchema, ref: z.string().optional() }).optional() });
