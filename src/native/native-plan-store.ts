@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { digest } from '../publication/github-requirements.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
+const savedManifestSchema = z.object({ manifest: z.unknown(), digest: z.string() });
+
 /** Immutable, schema-validated intent is persisted before any native mutation. */
 export function saveNativePlan<T extends z.ZodType>(path: string, manifest: z.input<T>, schema: T) {
   const normalized = schema.parse(manifest);
@@ -18,7 +20,7 @@ export function saveNativePlan<T extends z.ZodType>(path: string, manifest: z.in
 }
 
 export function loadNativePlan<T extends z.ZodType>(path: string, expectedDigest: string, schema: T) {
-  const plan = z.object({ manifest: z.unknown(), digest: z.string() }).parse(JSON.parse(readFileSync(path, 'utf8')));
+  const plan = savedManifestSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
   const manifest = schema.parse(plan.manifest);
   if (plan.digest !== expectedDigest || digest(manifest) !== expectedDigest) throw new VerbRefusal('Native plan digest mismatch; use the approved dry-run digest');
   return manifest;

@@ -7,6 +7,9 @@ import { githubExec } from '../github/github-process.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
+const artifactPullSchema = z.object({ state: z.enum(['open', 'closed']), head: z.object({ sha }), base: z.object({ ref: z.string() }) });
+const artifactBaseSchema = z.object({ commit: z.object({ sha }) });
+
 const artifact = z.object({ ref: z.string(), object: z.object({ sha }) });
 export function githubMergeArtifacts(repository: string, read = github) {
   return z.array(artifact).parse(read(`repos/${repository}/git/matching-refs/i247/merge-result/`));
@@ -31,8 +34,8 @@ export function cleanupGithubMerges(repository: string, keep?: MergePair) {
   for (const item of githubMergeArtifacts(repository)) {
     const match = /^refs\/i247\/merge-result\/pr-([1-9][0-9]*)\/[a-f0-9]{12}\/[a-f0-9]{12}$/.exec(item.ref);
     if (!match) throw new VerbRefusal('Invalid factory merge-result ref; reconcile before cleanup');
-    const pull = z.object({ state: z.enum(['open', 'closed']), head: z.object({ sha }), base: z.object({ ref: z.string() }) }).parse(github(`repos/${repository}/pulls/${match[1]}`));
-    const base = z.object({ commit: z.object({ sha }) }).parse(github(`repos/${repository}/branches/${encodeURIComponent(pull.base.ref)}`));
+    const pull = artifactPullSchema.parse(github(`repos/${repository}/pulls/${match[1]}`));
+    const base = artifactBaseSchema.parse(github(`repos/${repository}/branches/${encodeURIComponent(pull.base.ref)}`));
     const current = mergeResultRef({ pr: Number(match[1]), head: pull.head.sha, base: base.commit.sha });
     if (pull.state === 'open' && (item.ref === current || keep && item.ref === mergeResultRef(keep))) continue;
     try {

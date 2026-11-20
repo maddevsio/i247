@@ -6,6 +6,8 @@ import { githubGraphqlRequest } from '../github/github-graphql.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { assertNativeIdentity } from './native-read.js';
 
+const priorityPageSchema = z.object({ node: z.object({ issueFieldValues: nativeConnection(nativeFieldValue) }), rateLimit: nativeCost });
+
 const schema = nativeReference.extend({ issueFieldValues: nativeConnection(nativeFieldValue) });
 const fields = `id number url state issueFieldValues(first:5){nodes{${nativeValueSelection}} pageInfo{hasNextPage endCursor}}`;
 export type NativePriorityIssue = z.infer<typeof schema>;
@@ -30,7 +32,7 @@ function completePriority(repository: string, number: number, issue: NativePrior
   const nodes = githubGraphqlPages(cursor => {
     if (cursor === null) return issue.issueFieldValues;
     const query = `query($id:ID!,$cursor:String!){node(id:$id){... on Issue{issueFieldValues(first:5,after:$cursor){nodes{${nativeValueSelection}} pageInfo{hasNextPage endCursor}}}} rateLimit{cost remaining resetAt}}`;
-    const response = z.object({ node: z.object({ issueFieldValues: nativeConnection(nativeFieldValue) }), rateLimit: nativeCost }).parse(githubGraphqlRequest(query, { id: issue.id, cursor }));
+    const response = priorityPageSchema.parse(githubGraphqlRequest(query, { id: issue.id, cursor }));
     return response.node.issueFieldValues;
   });
   return { ...issue, issueFieldValues: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } };

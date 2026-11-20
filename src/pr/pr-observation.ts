@@ -27,6 +27,13 @@ const checkSchema = z.object({ id: z.number(), name: z.string(), head_sha: sha,
 const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(),
   user: z.object({ login: z.string() }), html_url: url });
 
+const repositoryDefaultSchema = z.object({ default_branch: z.string().min(1) });
+const baseBranchSchema = z.object({ commit: z.object({ sha }) });
+const headComparisonSchema = z.object({ behind_by: z.number().int().nonnegative() });
+const checkRunsSchema = z.object({ total_count: z.number().int().nonnegative(), check_runs: z.array(checkSchema) });
+const observedIssueSchema = z.object({ body: z.string().nullable(), html_url: url });
+const currentUserSchema = z.object({ login: z.string() });
+
 /** Bounded GitHub transport. No shell interpolation, local production store or cached success. */
 export function github(endpoint: string, body?: { body: string; labels?: string[] }, full = false): unknown {
   const args = ['api', endpoint];
@@ -56,9 +63,9 @@ export function githubPages<T>(endpoint: string, schema: z.ZodType<T>, full = fa
 /** Observe the default branch at decision time, never the PR snapshot's base SHA. */
 export function liveBaseComparison(config: Pick<ReadinessConfig, 'repository'>, head: string) {
   const root = `repos/${config.repository}`;
-  const repository = z.object({ default_branch: z.string().min(1) }).parse(github(root));
-  const base = z.object({ commit: z.object({ sha }) }).parse(github(`${root}/branches/${encodeURIComponent(repository.default_branch)}`));
-  const comparison = z.object({ behind_by: z.number().int().nonnegative() }).parse(github(`${root}/compare/${base.commit.sha}...${head}`));
+  const repository = repositoryDefaultSchema.parse(github(root));
+  const base = baseBranchSchema.parse(github(`${root}/branches/${encodeURIComponent(repository.default_branch)}`));
+  const comparison = headComparisonSchema.parse(github(`${root}/compare/${base.commit.sha}...${head}`));
   return { ref: repository.default_branch, sha: base.commit.sha, behind: comparison.behind_by };
 }
 
@@ -78,11 +85,11 @@ export function observePr(config: ReadinessConfig, number: number, observedIssue
   const base = `repos/${config.repository}`;
   const pull = observePull(config, number);
   // Check runs endpoint wraps each page; request a bounded page and reject truncation.
-  const checks = z.object({ total_count: z.number().int().nonnegative(), check_runs: z.array(checkSchema) })
+  const checks = checkRunsSchema
     .parse(github(`${base}/commits/${pull.head.sha}/check-runs?per_page=100&filter=latest`));
   if (checks.total_count !== checks.check_runs.length) throw new Error('Incomplete CI observation; unknown, no publication');
   const reviews = githubPages(`${base}/pulls/${number}/reviews`, reviewSchema);
-  const issue = observedIssue ?? z.object({ body: z.string().nullable(), html_url: url }).parse(github(`${base}/issues/${config.issue}`));
+  const issue = observedIssue ?? observedIssueSchema.parse(github(`${base}/issues/${config.issue}`));
   const body = issue.body ?? '';
   let metadata: BodyState | null = readBodyState(body, issue.html_url, config.taskSections);
   if (metadata && createHash('sha256').update(requirementsText(body, config.taskSections)).digest('hex') !== metadata.requirements.hash) metadata = null;
@@ -94,6 +101,6 @@ export type PrObservation = ReturnType<typeof observePr>;
 
 /** Authenticated account guard is a writer convention, not T3 runtime-role authentication. */
 export function verifyBodyWriter(config: ReadinessConfig): void {
-  const user = z.object({ login: z.string() }).parse(github('user'));
+  const user = currentUserSchema.parse(github('user'));
   if (user.login !== config.bodyWriter) throw new Error('Authenticated account is not the configured sole body writer');
 }

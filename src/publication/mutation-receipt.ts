@@ -8,6 +8,8 @@ import type { BodyState } from './github-body.js';
 import type { Update, Decision } from '../task/github-update-input.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 
+const decisionHeadSchema = z.object({ head: z.object({ sha }) });
+
 export function mutationPublication(input: Update | Decision, state: BodyState, settings: ReadinessConfig): BodyState['requests'][number]['publication'] {
   let publication: BodyState['requests'][number]['publication'] = null;
   if (input.action === 'record' || input.action === 'progress') publication = { pr: input.pr, sha: input.action === 'record' ? input.sha : input.progress.sha, workCycle: input.workCycle, status: 'pending', error: null };
@@ -17,7 +19,7 @@ export function mutationPublication(input: Update | Decision, state: BodyState, 
   }
   if (input.action === 'revoke' || input.action === 'rework') {
     const pr = input.action === 'revoke' ? state.decisions.find(d => d.id === input.decisionId)!.pr : input.pr;
-    const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
+    const head = decisionHeadSchema.parse(github(`repos/${settings.repository}/pulls/${pr}`));
     publication = { pr, sha: head.head.sha, workCycle: state.assignment!.workCycle, status: 'pending', error: null };
   }  return publication;
 }
