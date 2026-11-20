@@ -18,10 +18,17 @@ type Status = ReturnType<typeof projectTaskStatus>;
 
 /** One summary shared by task status and coordinator restart inventory. */
 export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> | null) {
-  const revision = status.progress?.revision;
-  return [`result ${revision ? ci?.status === 'success' && ci.candidate_sha === revision ? '✅ verified ' + revision.slice(0, 7) : '❔ reported ' + revision.slice(0, 7) + (ci?.status === 'success' ? ' (current-head result required)' : ' (exact-head CI required)') : '❔ missing'}`,
+  return [`result ${resultSummary(status.progress?.revision, ci)}`,
     `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
     ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${d.carriedFrom.slice(0, 7)})` : ''}`)].join(' · ');
+}
+
+function resultSummary(revision: string | undefined, ci: Parameters<typeof taskSummary>[1]): string {
+  if (!revision) return '❔ missing';
+  const short = revision.slice(0, 7);
+  if (ci?.status === 'success' && ci.candidate_sha === revision) return `✅ verified ${short}`;
+  const requirement = ci?.status === 'success' ? 'current-head result required' : 'exact-head CI required';
+  return `❔ reported ${short} (${requirement})`;
 }
 
 /** Replace historical worker instructions only when current candidate evidence permits it. */
@@ -70,7 +77,8 @@ function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateE
   projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
   projected.reason = 'GitHub reports the candidate merged and the issue closed.';
   const route = deliveryOwner(config, factory);
-  projected.next = typeof route !== 'string' ? route.diagnostic : recorded ? `Report verified delivery to the ${route}` : `Retry: i247 deliver --config <config> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
+  if (typeof route !== 'string') projected.next = route.diagnostic;
+  else projected.next = recorded ? `Report verified delivery to the ${route}` : `Retry: i247 deliver --config <config> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
   projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
 }
 
@@ -170,8 +178,10 @@ function projectCandidateCi(config: ReadinessConfig, evidence: CandidateEvidence
     projected.next = 'Observe existing exact-candidate CI; do not dispatch a duplicate; retain task-impl, review and acceptance';
   } else if (ci?.status === 'failure' || ci?.status === 'cancelled') {
     projected.next = 'CI operator: inspect CI failure and correct the candidate before retrying';
+  } else if (config.delivery.freshness === 'head-contains-base') {
+    projected.next = 'Obtain green CI for this exact head, then verify the recorded decisions';
   } else {
-    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: follow ci-status to dispatch current merge-result CI if suggested; retain task-impl, review and acceptance';
+    projected.next = ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: follow ci-status to dispatch current merge-result CI if suggested; retain task-impl, review and acceptance';
   }
 }
 
