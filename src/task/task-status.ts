@@ -15,6 +15,7 @@ import { admissionRefusal } from './task-state.js';
 import * as taskTemplate from './task-template.js';
 import { evaluateAdvisory } from '../bootstrap/advisory.js';
 import { supersedePublications } from '../publication/publication-state.js';
+import { currentTaskExecution } from './delegate-start.js';
 
 /** Project canonical ownership and worker declarations; never infer acceptance or running from labels. */
 function executionStatus(facts: TaskObservation) {
@@ -73,7 +74,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const pull = publicationPr ? observePull(publicationPr) : null;
   const decisions = decisionRows(config, parent, metadata, pull);
   const { publication, screen } = publicationScreen(metadata, parent);
-  const execution = taskExecution(metadata);
+  const execution = currentTaskExecution(metadata);
   const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution);
   const diagnostic = taskDiagnostic(config, observation, parent, advisory, nativeType);
 
@@ -172,11 +173,7 @@ function publicationScreen(metadata: TaskMetadata, parent: TaskParent) {
   return { publication, screen };
 }
 
-function taskExecution(metadata: TaskMetadata) {
-  return  metadata?.assignment?.active && metadata.execution?.assignmentId === metadata.assignment.id && metadata.execution.workCycle === metadata.assignment.workCycle ? metadata.execution : null;
-}
-
-function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation: TaskObservation, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, now: number, execution: ReturnType<typeof taskExecution>) {
+function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation: TaskObservation, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, now: number, execution: ReturnType<typeof currentTaskExecution>) {
   const advisory = evaluateAdvisory({ reference: observation.issue.html_url, assignmentId: metadata?.assignment?.active ? metadata.assignment.id : null, owner: metadata?.assignment?.active ? metadata.assignment.owner : null,
     execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
   // Native dependency admission is known independently of runtime resource/capacity advice.

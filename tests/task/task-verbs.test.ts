@@ -175,7 +175,7 @@ it('derives stable aliases, advances aliases with the cycle and derives configur
   verbState.f.config.t3 = { environmentId: 'test-env' };
   run('task-release', { targetRole: 'implementer' }, data.actors.coordinator);
   const second = assign('implementer', data.actors.implementer.sessionId);
-  expect(second).toMatchObject({ alias: 'implementer-8-c2', next: 'Title the assigned thread: implementer-8-c2' });
+  expect(second).toMatchObject({ alias: 'implementer-8-c2', start: { state: 'blocked' } });
   expect(assign('implementer', data.actors.implementer.sessionId)).toMatchObject({ alias: 'implementer-8-c2', requestId: second.requestId });
   expect(verbState.f.state().binding?.link).toBe('t3-thread://v2/test-env/builder');
   expect(run('task-start')).toMatchObject({ alias: 'implementer-8-c2' });

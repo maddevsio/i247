@@ -1,4 +1,4 @@
-import { readT3Thread } from './t3-thread.js';
+import { readT3Thread } from '../runtime/t3-thread.js';
 import { z } from 'zod';
 
 /** Lifetime run average; the CLI does not expose a timestamped recent-run window. */
