@@ -1,10 +1,12 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { loadConfig } from '../../src/config/config-file.js';
 import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { resolve } from 'node:path';
-vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
+import * as github from '../../src/github/github-process.js';
 
 it('resolves every candidate role and ordered alternative to the exact requested launch profile', () => {
+  const transport = vi.spyOn(github, 'githubExec').mockImplementation(() => { throw new Error('Unexpected GitHub access'); });
+  onTestFinished(() => transport.mockRestore());
   const path = resolve('i247.yaml');
   const config = loadConfig(path);
   const profiles: typeof config.profiles = {
