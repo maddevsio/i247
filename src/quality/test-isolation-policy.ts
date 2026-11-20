@@ -1,11 +1,13 @@
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+export const testRoots = ['tests', 'lint-plugins'];
+
 const conformanceFile = /^tests\/cli\/cli\.conformance(?:-.*)?\.test\.ts$/;
 const isolationMarker = /\.(?:non-isolated|isolated)(?=\.)/g;
 const isolationSuffix = /\.(?:non-isolated|isolated)\.test\.ts$/;
 
-export function validateTestIsolation(root: string, testRoots: readonly string[]): void {
+export function validateTestIsolation(root: string): void {
   const errors: string[] = [];
   for (const directory of testRoots) {
     const entries = readdirSync(join(root, directory), { recursive: true, withFileTypes: true });

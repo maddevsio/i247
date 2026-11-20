@@ -1,14 +1,13 @@
 import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
-import { validateTestIsolation } from './src/quality/test-isolation-policy.js';
+import { testRoots, validateTestIsolation } from './src/quality/test-isolation-policy.js';
 
-const testRoots = ['tests', 'lint-plugins'];
 const nonIsolatedTests = testRoots.map(root => `${root}/**/*.non-isolated.test.ts`);
 const isolatedTests = testRoots.map(root => `${root}/**/*.isolated.test.ts`);
 const conformanceTests = ['tests/cli/cli.conformance.test.ts', 'tests/cli/cli.conformance-*.test.ts'];
 
 export default defineConfig(() => {
-  validateTestIsolation(process.cwd(), testRoots);
+  validateTestIsolation(process.cwd());
   const override = process.env.VITEST_MAX_WORKERS;
   const maxWorkers = override
     ? Number.parseInt(override)

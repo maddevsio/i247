@@ -7,6 +7,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 function testTree(paths: string[]) {
   const directory = temporaryDirectory('test-isolation-policy-');
   onTestFinished(directory.remove);
+  mkdirSync(join(directory.path, 'lint-plugins'));
   for (const path of paths) {
     const file = join(directory.path, path);
     mkdirSync(dirname(file), { recursive: true });
@@ -20,7 +21,7 @@ it('allows explicitly classified tests and the dedicated conformance files', () 
     'tests/cli/cli.conformance.test.ts', 'tests/cli/cli.conformance-fixtures.test.ts',
     'tests/config/read.isolated.test.ts', 'lint-plugins/check.non-isolated.test.ts', 'tests/README.md',
   ]);
-  expect(() => validateTestIsolation(root, ['tests', 'lint-plugins'])).not.toThrow();
+  expect(() => validateTestIsolation(root)).not.toThrow();
 });
 
 it('reports missing, repeated, misplaced, and conflicting isolation markers', () => {
@@ -32,5 +33,5 @@ it('reports missing, repeated, misplaced, and conflicting isolation markers', ()
     'tests/config/unmarked.test.ts',
   ];
   const root = testTree(paths);
-  expect(() => validateTestIsolation(root, ['tests'])).toThrow(paths.sort().join('\n'));
+  expect(() => validateTestIsolation(root)).toThrow(paths.sort().join('\n'));
 });
