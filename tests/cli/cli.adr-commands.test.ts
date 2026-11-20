@@ -12,6 +12,11 @@ import { configuration } from '../fixtures/config-fixture.js';
 import { runAdrCli } from '../../src/adr/adr-cli.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
+import { z } from 'zod';
+import { adrSchema } from '../../src/adr/adr-schema.js';
+
+const createdAdrSchema = z.object({ id: adrSchema.shape.id, title: z.string() });
+const listedAdrsSchema = z.array(z.object({ ...createdAdrSchema.shape, status: adrSchema.shape.status }));
 
 function fixture() {
   const root = adrDirectory();
@@ -39,7 +44,7 @@ it('creates from the project template, lists, shows, supersedes and checks after
   expect(JSON.parse(call('list', '--tag', 'missing', '--format', 'json'))).toEqual([]);
   expect(call('list')).toContain('First decision');
   call('new', '--title', 'Replacement', '--tags', 'cli');
-  expect(JSON.parse(call('list', '--format', 'json')).map((row: { id: string }) => row.id)).toEqual(['first-decision', 'replacement']);
+  expect(listedAdrsSchema.parse(JSON.parse(call('list', '--format', 'json'))).map(row => row.id)).toEqual(['first-decision', 'replacement']);
   expect(call('supersede', 'first-decision', 'replacement')).toContain('replacement');
   expect(JSON.parse(assertBudget('local architecture decision catalog validation', () => call('check', '--format', 'json')))).toEqual({ valid: 2 });
   expect(JSON.parse(call('list', '--status', 'superseded', '--format', 'json'))).toHaveLength(1);
@@ -116,14 +121,14 @@ it('validates another repository issue URL in project ADRs and allocates ids acr
 it.each(['$&', '$`', "$'", '$$'])('preserves literal replacement sequence %s in ADR metadata', token => {
   const { root, call } = fixture();
   const title = `Handle ${token} substitution`;
-  const first = JSON.parse(call('new', '--title', title, '--tags', 'cli', '--format', 'json'));
+  const first = createdAdrSchema.parse(JSON.parse(call('new', '--title', title, '--tags', 'cli', '--format', 'json')));
   expect(first.title).toBe(title);
   expect(call('show', first.id)).toContain(title);
   const next = adrWriter.newAdr(root, `Replace ${token} substitution`, ['cli']);
   adrWriter.supersedeAdr(root, first.id, next.id);
   expect(validateAdrCatalog(root)).toBe(2);
-  const records = JSON.parse(call('list', '--format', 'json'));
-  expect(records.map((record: { title: string }) => record.title)).toEqual([title, next.title]);
+  const records = listedAdrsSchema.parse(JSON.parse(call('list', '--format', 'json')));
+  expect(records.map(record => record.title)).toEqual([title, next.title]);
   expect(records[0].status).toBe('superseded');
 });
 

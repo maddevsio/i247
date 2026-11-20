@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import * as tracked from '../../src/config/tracked-config.js';
 import * as operational from '../../src/config/operational-store.js';
 import * as snapshots from '../../src/config/config-file.js';
@@ -7,14 +7,14 @@ import { runCli } from '../../src/cli/cli.js';
 import { cliHelp, helpCatalog } from '../../src/cli/cli-help.js';
 import * as status from '../../src/task/task-status.js';
 import * as candidate from '../../src/task/task-candidate.js';
-import { scopedConfigFile } from '../fixtures/fixture.js';
+import { configuration, scopedConfigFile } from '../fixtures/fixture.js';
 
 const file = scopedConfigFile();
-const fixture = JSON.parse(readFileSync(file.path, 'utf8'));
+const fixture = configuration();
 const example = tracked.readTrackedConfig('i247.bootstrap.yaml');
 fixture.workflow = example.workflow;
-fixture.githubReadiness.decisions = example.githubReadiness!.decisions;
-delete fixture.githubReadiness.decisionRoles;
+fixture.githubReadiness!.decisions = example.githubReadiness!.decisions;
+delete fixture.githubReadiness!.decisionRoles;
 writeFileSync(file.path, JSON.stringify(fixture));
 const config = file.path;
 afterEach(() => vi.restoreAllMocks());
@@ -26,7 +26,10 @@ it('observes the current task stage for text and JSON help', () => snapshots.wit
   const args = ['help', '--config', config, '--issue', '547', '--role', 'implementer'];
   await runCli(args, text => output.push(text));
   await runCli([...args, '--format', 'json'], text => output.push(text));
-  expect(JSON.parse(output[1]).commands.map((row: { name: string }) => row.name)).toEqual(['task-start', 'task-impl']);
+  expect(JSON.parse(output[1]) as unknown).toHaveProperty('commands', [
+    expect.objectContaining({ name: 'task-start' }),
+    expect.objectContaining({ name: 'task-impl' }),
+  ]);
   expect(output[0]).toContain('i247 task-impl');
   expect(output[0]).not.toContain('i247 briefing ');
   projection.mockReturnValue({ stage: 'review' } as ReturnType<typeof candidate.taskCandidate>);
