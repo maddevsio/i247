@@ -3,7 +3,7 @@ import * as operational from '../../src/config/operational-values.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:child_process', async original => ({ ...await original<typeof import('node:child_process')>(), execFileSync: vi.fn() }));
 import * as childProcess from 'node:child_process';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { mockSharedSensorWorker } from '../fixtures/schedule-fixture.js';
@@ -32,10 +32,8 @@ it('dry-runs tracked i247 digest routes and alerts at the remaining act-now thre
   try {
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();
-    expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'supervisor', 'owner']);
-    const [health, quotas, ownerDigest] = quiet.messages.map(row => row.message);
-    expect(health).toContain('i247 · schedule-health\n');
-    expect(health).toContain('unknown');
+    expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'owner']);
+    const [quotas, ownerDigest] = quiet.messages.map(row => row.message);
     expect(quotas).toContain('automation] i247 · quotas');
     expect(quotas).not.toContain('Thread ');
     expect(quotas).not.toContain('Controlled standalone observation; context unknown');

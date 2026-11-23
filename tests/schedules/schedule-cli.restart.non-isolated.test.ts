@@ -1,12 +1,14 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { expect, it, onTestFinished } from 'vitest';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
+import { persistedLimits } from '../../src/config/state/state-schema.js';
+import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
 
 function foreground(args: string[]) {
@@ -26,9 +28,9 @@ function foreground(args: string[]) {
       if (line === '}') return JSON.parse(report.join('\n'));
     }
     throw new Error(stderr);
-  }, async finish(signal?: NodeJS.Signals, code = 0) {
+  }, async finish(signal?: NodeJS.Signals, code: number | null = 0) {
     if (signal) child.kill(signal);
-    expect(await exited, stderr).toEqual([code, null]);
+    expect(await exited, stderr).toEqual([code, code === null ? signal : null]);
     return stderr;
   } };
 }
@@ -45,21 +47,15 @@ it('excludes a second foreground writer, then restarts the same CLI after Ctrl+C
   writeFileSync(s.file, JSON.stringify(s.config));
   for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-actual`, 'Fixture host readback');
   const args = ['schedule', 'loop', '--config', s.file, '--format', 'json', '--quiet'];
-  const lock = s.config.root + '/.state/schedule.lock';
   const first = foreground(args);
   expect(await first.report()).toMatchObject({ messages: [{ status: 'sent' }] });
   const before = s.store.read()!, memory = scheduleStore(s.config.root).read();
   const competing = foreground(args);
-  if (process.platform === 'darwin') {
-    expect(await competing.finish(undefined, 2)).toContain('process instance/liveness unavailable');
-  } else {
-    expect(await competing.report()).toMatchObject({ status: 'reused', pid: first.pid });
-    await competing.finish();
-  }
+  expect(await competing.finish(undefined, 2)).toContain('already active');
   expect(s.store.read()).toEqual(before);
 
   await first.finish('SIGINT');
-  expect(existsSync(lock)).toBe(false);
+  expect(schedulerLockState(s.config)).toBe('free');
   const stopped = s.store.read()!;
   expect(stopped.guards).toEqual({});
   const [firstReceipt] = Object.values(before.schedules!);
@@ -72,7 +68,28 @@ it('excludes a second foreground writer, then restarts the same CLI after Ctrl+C
   expect(receipts).toEqual([...Object.values(stopped.schedules!), expect.objectContaining({ schedulerId: String(replacement.pid), enabled: true })]);
   expect(scheduleStore(s.config.root).read()).toEqual(memory);
   expect(readFileSync(delivered, 'utf8')).toBe('sent\n');
-  await replacement.finish('SIGINT');
+  await replacement.finish('SIGKILL', null);
+  expect(schedulerLockState(s.config)).toBe('free');
+  const killed = s.store.read()!;
+  expect(killed.guards['schedule-loop'].pid).toBe(replacement.pid);
+  const unknownPid = 999999999;
+  s.store.update((state, save) => {
+    const observedAt = new Date().toISOString();
+    state!.guards[`process:${unknownPid}`] = { pid: unknownPid, observedAt, source: 'Actual foreground schedule writer' };
+    state!.schedules!.historical = { ...firstReceipt, observedAt, schedulerId: String(unknownPid), processInstance: undefined };
+    const vacant = persistedLimits.scheduleReceiptLimit - Object.keys(state!.schedules!).length;
+    for (let index = 0; index < vacant; index++) {
+      state!.schedules![`history-${index}`] = { ...firstReceipt, schedulerId: String(unknownPid - index - 1),
+        observedAt: new Date(1000 + index).toISOString(), lastAttempt: undefined };
+    }
+    save(state!);
+  });
+  const afterKill = foreground(args);
+  expect(await afterKill.report()).toMatchObject({ messages: [] });
+  expect(s.store.read()!.schedules!.historical.schedulerId).toBe(String(unknownPid));
+  expect(s.store.read()!.schedules!['history-0']).toBeUndefined();
+  expect(s.store.read()!.guards[`process:${unknownPid}`]).toBeUndefined();
+  await afterKill.finish('SIGINT');
 }, 25000);
 
 it('releases a standalone pass receipt so the next CLI can send one unchanged owner digest', () => {
@@ -95,7 +112,7 @@ it('releases a standalone pass receipt so the next CLI can send one unchanged ow
   const [receipt] = Object.values(s.store.read()!.schedules!);
   expect(receipt).toMatchObject({ enabled: false, nextRunAt: null, source: 'Actual foreground i247 schedule pass release',
     lastAttempt: { result: 'success' } });
-  expect(existsSync(s.config.root + '/.state/schedule.lock')).toBe(false);
+  expect(schedulerLockState(s.config)).toBe('free');
   expect(run('--send-owner-now')).toMatchObject({ messages: [{ role: 'owner', status: 'sent' }] });
   expect(run()).toMatchObject({ messages: [] });
   const deliveries = readFileSync(delivered, 'utf8').trim().split('\n');

@@ -5,7 +5,7 @@ import { loopSchedules } from './schedule-loop.js';
 import { runSchedules } from './schedule-run.js';
 import { readFileSync } from 'node:fs';
 import { bindScheduleObservation, scheduleStatus } from './schedule-observations.js';
-import { renderScheduleHealth } from './schedule-health.js';
+import { renderScheduleHealth, renderSchedulerBlock } from './schedule-health.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import type { FactoryConfig } from '../config/config.js';
 
@@ -14,7 +14,8 @@ const schedulePositionals = 2;
 function renderStatus(result: ReturnType<typeof scheduleStatus>) {
   const plans = result.schedules.filter(row => row.desired.backend === 't3').map(row =>
     `${row.id}: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; expected ${row.expected}\nmodel input: ${row.procedure.modelInput}\n${row.procedure.steps.join('\n')}`);
-  return [`installation: ${result.installationId ?? 'unknown'}; desired revision: ${result.desiredRevision ?? 'unknown'}`, renderScheduleHealth(result), ...plans, result.hint].join('\n') + '\n';
+  const context = plans.length ? [`installation: ${result.installationId ?? 'unknown'}; desired revision: ${result.desiredRevision ?? 'unknown'}`] : [];
+  return [renderScheduleHealth(result), ...context, ...plans, ...(plans.length ? [result.hint] : [])].filter(Boolean).join('\n') + '\n';
 }
 
 function bindFromFile(config: FactoryConfig, values: CliContext['values']) {
@@ -29,6 +30,19 @@ function bindFromFile(config: FactoryConfig, values: CliContext['values']) {
 function runOptions(values: CliContext['values']) {
   if (values['tick-seconds'] !== undefined) throw new VerbRefusal('--tick-seconds requires schedule loop');
   return { sendOwnerNow: values['send-owner-now'] === true };
+}
+
+type PassResult = Awaited<ReturnType<typeof runSchedules>>;
+
+function reportPass(output: CliContext['output'], result: PassResult, block = '') {
+  output(result, () => block + result.messages.map(row => `${row.status} · ${row.role} · ${row.threadId}\n${row.message}\n`).join(''));
+}
+
+function runLoopCli(config: FactoryConfig, project: string, values: CliContext['values'], output: CliContext['output']) {
+  const brief = values.format !== 'json' && values['dry-run'] !== true ? schedulerBrief() : undefined;
+  const tick = values['tick-seconds'] === undefined ? undefined : Number(values['tick-seconds']);
+  return loopSchedules(config, project, (result, active) => reportPass(output, result, brief?.(active)),
+    tick, values['dry-run'] === true, values.config, brief && (active => output(null, () => brief(active))));
 }
 
 export async function runScheduleCli({ values, positionals, output }: CliContext) {
@@ -47,11 +61,16 @@ export async function runScheduleCli({ values, positionals, output }: CliContext
     output(result, () => renderStatus(result));
     return;
   }
-  const report = (result: Awaited<ReturnType<typeof runSchedules>>) => output(result, () => result.messages.map(row => `${row.status} · ${row.role} · ${row.threadId}\n${row.message}\n`).join(''));
-  if (positionals[1] === 'loop') {
-    const reused = await loopSchedules(config, values.project, report, values['tick-seconds'] === undefined ? undefined : Number(values['tick-seconds']), values['dry-run'] === true, values.config);
-    if (reused) output(reused, () => `Reusing verified i247 scheduler PID ${reused.pid}; instance ${reused.processIdentity.instance}; installation ${reused.processIdentity.installation}; backend ${reused.processIdentity.backend}; no second loop started\n`
-      + `recorded loop acceptance (unbound): ${reused.configuration.recordedLoopAcceptedRevision ?? 'unknown'}\ndesired revision: ${reused.configuration.desiredRevision}\nadoption: ${reused.configuration.adoption}; configuration consumption by this process: ${reused.configuration.consumption}\n`);
-  }
-  else report(await runSchedules(config, values.project, values['dry-run'] === true, runOptions(values)));
+  if (positionals[1] === 'loop') return runLoopCli(config, values.project, values, output);
+  reportPass(output, await runSchedules(config, values.project, values['dry-run'] === true, runOptions(values)));
+}
+
+function schedulerBrief() {
+  let previous = '';
+  return (active: FactoryConfig) => {
+    const block = renderSchedulerBlock(scheduleStatus(active));
+    const changed = block !== previous;
+    previous = block;
+    return changed && block ? block + '\n' : '';
+  };
 }

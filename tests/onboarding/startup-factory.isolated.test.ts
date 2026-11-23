@@ -15,7 +15,7 @@ import { coreStore } from '../../src/config/state/core-store.js';
 import { scheduleDeclarationSchema, schedulingSchema } from '../../src/config/schedule-config.js';
 import { parseConfig } from '../../src/config/config.js';
 import { recordRunnerObservation } from '../../src/schedules/schedule-observations.js';
-import * as processes from '../../src/platform/process-instance.js';
+import { schedulerOwnership } from '../../src/schedules/schedule-ownership.js';
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 function graph(fixture: ReturnType<typeof startupFixture>, entrypoint = 'observer') {
   const role = fixture.config.roles.dispatcher;
@@ -132,14 +132,17 @@ it('requires readable setup and a recent successful scheduler pass before done',
     const receipt = { at: 999999, data: 'digest', active: true, failed: true };
     files.writeFileSync(path, JSON.stringify({ [key]: receipt }));
     expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
-    observedScheduler(fixture, true);
-    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', next: 'i247 schedule status selector', checked: asymmetric.stringContaining('Last execution or delivery failed') });
-    vi.advanceTimersByTime(300001);
-    expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule status selector');
-    files.writeFileSync(path, JSON.stringify({ [key]: { ...receipt, at: Date.now(), failed: false } }));
-    expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
-    observedScheduler(fixture, false);
-    expect(startupFactory(fixture.config, 'selector').next).toBe('done');
+    const release = schedulerOwnership(fixture.config, true, false);
+    try {
+      observedScheduler(fixture, true);
+      expect(startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', next: 'i247 schedule status selector', checked: asymmetric.stringContaining('Execution or delivery failed') });
+      vi.advanceTimersByTime(300001);
+      expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule status selector');
+      files.writeFileSync(path, JSON.stringify({ [key]: { ...receipt, at: Date.now(), failed: false } }));
+      expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
+      observedScheduler(fixture, false);
+      expect(startupFactory(fixture.config, 'selector').next).toBe('done');
+    } finally { release(); }
   } finally { fixture.remove(); }
 });
 
@@ -234,34 +237,23 @@ it('continues from the canonical standalone graph to existing scheduler receipts
     expect(startupFactory(fixture.config, 'selector').step).toBe('schedules');
     // The pass timestamp can be captured before the wall clock advances during receipt construction.
     vi.spyOn(Date, 'now').mockReturnValueOnce(Date.now() - 1);
-    observedScheduler(fixture, false);
-    expect(startupFactory(fixture.config, 'selector').step).toBe('done');
-    const before = coreStore(fixture.config).read();
-    const instance = vi.spyOn(processes, 'processInstance').mockReturnValue({ state: 'dead' });
+    const release = schedulerOwnership(fixture.config, true, false);
     try {
-      expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
-      instance.mockReturnValue({ state: 'unknown' });
-      expect(startupFactory(fixture.config, 'selector')).toMatchObject({ next: 'i247 schedule status selector',
-        checked: asymmetric.stringContaining('establishes no automatic T3 reconnect hook') });
-      expect(coreStore(fixture.config).read()).toEqual(before);
-      instance.mockReturnValue({ state: 'running', identity: 'foreign-reused-pid' });
-      expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule loop selector');
-      coreStore(fixture.config).update((state, save) => {
-        const retired = { ...Object.values(state!.schedules!)[0], enabled: false, nextRunAt: null };
-        delete retired.processInstance;
-        state!.schedules!.retiredLegacy = retired;
-        save(state!);
-      });
-      const withHistory = coreStore(fixture.config).read();
-      expect(startupFactory(fixture.config, 'selector')).toMatchObject({ next: 'i247 schedule loop selector',
-        checked: asymmetric.stringContaining('unavailable') });
-      expect(coreStore(fixture.config).read()).toEqual(withHistory);
-      coreStore(fixture.config).update((state, save) => {
-        for (const receipt of Object.values(state!.schedules!)) delete receipt.processInstance;
-        save(state!);
-      });
-      expect(startupFactory(fixture.config, 'selector').next).toBe('i247 schedule status selector');
-    } finally { instance.mockRestore(); }
+      observedScheduler(fixture, false);
+      expect(startupFactory(fixture.config, 'selector').step).toBe('done');
+    } finally { release(); }
+    coreStore(fixture.config).update((state, save) => {
+      const receipt = Object.values(state!.schedules!)[0];
+      receipt.enabled = true;
+      receipt.schedulerId = '999999999';
+      delete receipt.processInstance;
+      save(state!);
+    });
+    const before = coreStore(fixture.config).read();
+    expect(startupFactory(fixture.config, 'selector')).toMatchObject({ next: 'i247 schedule loop selector',
+      checked: asymmetric.stringContaining('i247 Scheduler stopped') });
+    expect(coreStore(fixture.config).read()).toEqual(before);
+
   });
 });
 

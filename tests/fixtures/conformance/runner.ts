@@ -53,8 +53,9 @@ function launch(args: string[], root: string, input?: unknown) {
 
 function prepare(root: string, scenario: Scenario) {
   mkdirSync(join(root, 'bin'));
-  // Only the shell fixtures' core utilities are real; all other commands are recorded or absent.
   for (const tool of ['cat', 'dirname']) symlinkSync(`/usr/bin/${tool}`, join(root, 'bin', tool));
+  // The scheduler uses the real kernel lock inside this sandbox. Keep the rest of PATH isolated.
+  if (scenario.verb === 'schedule' && process.platform === 'linux') symlinkSync('/usr/bin/flock', join(root, 'bin', 'flock'));
   writeFileSync(join(root, 'bin/gh'), readFileSync('tests/fixtures/conformance/client', 'utf8'));
   chmodSync(join(root, 'bin/gh'), 0o755);
   writeFileSync(join(root, 'processes.jsonl'), '');

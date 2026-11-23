@@ -41,9 +41,9 @@ it('requires an enabled interval owner declaration and respects the live lease, 
   } });
   const send = vi.fn();
   const sendNow = () => runSchedules(config, config.id, false, { driver: { send }, sendOwnerNow: true });
-  const lease = schedulerOwnership(config);
+  const lease = schedulerOwnership(config, false, false);
   try { await expect(sendNow()).rejects.toThrow('already active'); }
-  finally { lease.release(); }
+  finally { lease(); }
   store.update((state, save) => {
     state!.recovery.hold = true;
     save(state!);

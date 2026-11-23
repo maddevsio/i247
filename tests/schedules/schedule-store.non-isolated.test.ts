@@ -15,7 +15,6 @@ it('refuses overlap, bad state, missing configuration and missing destinations',
     const store = scheduleStore(directory.path);
     store.lock();
     expect(() => store.lock()).toThrow('Schedule overlap');
-    await expect(runSchedules(config, 'example')).rejects.toThrow('overlap');
     store.release();
     files.writeFileSync(directory.path + '/.state/schedule.json', 'bad');
     await expect(runSchedules(config, 'example')).rejects.toThrow();

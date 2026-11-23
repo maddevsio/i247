@@ -37,7 +37,7 @@ it('records actual recurring process/revision/attempt receipts without treating 
     try {
       await runner.pass();
       const report = scheduleStatus(s.config, now);
-      expect(report).toMatchObject({ healthy: true, schedules: [{ status: 'active', observations: [{
+      expect(report).toMatchObject({ healthy: false, schedules: [{ status: 'active', observations: [{
         schedulerId: String(process.pid), acceptedRevision: report.schedules[0].expectedRevision,
         nextRunAt: new Date(now + 10000).toISOString(), lastAttempt: { result: 'success' },
       }] }] });
@@ -72,36 +72,45 @@ it('refuses an obsolete explicit pin before acquisition, preserving unknown live
   } finally { s.directory.remove(); }
 });
 
+function stoppedOneShot(s: ReturnType<typeof managedSchedule>, now: number) {
+  const declaration = s.config.scheduling!.schedules.quota, at = new Date(now).toISOString();
+  declaration.timing = { kind: 'once', at };
+  s.store.update((state, save) => {
+    state!.stop = { active: true, source: 'OWNER STOP' };
+    state!.pending = [{ id: 'return-loan', source: 'Actual outstanding loan', obligation: 'Return temporary allocation' }]; save(state!);
+  });
+  const actual = processInstance(process.pid);
+  if (actual.state !== 'running') throw new Error('Expected controlled current process');
+  const receipt: ScheduleObservation = {
+    processInstance: actual.identity,
+    installationId: s.store.read()!.installation.id, scheduleId: 'quota', backend: 'i247', schedulerId: String(process.pid),
+    observedAt: at, source: 'Actual current process/obligation receipt', availability: 'observed', enabled: true,
+    nextRunAt: at, ownerSession: 'thread-c', recipients: { supervisor: 'thread-s' },
+    acceptedRevision: desiredRevision(s.config), timing: declaration.timing, contents: declaration.contents, obligationId: 'return-loan',
+  };
+  return (change: Partial<ScheduleObservation>) => bindScheduleObservation(s.config, { role: 'coordinator', sessionId: 'thread-c' }, { ...receipt, ...change }, now);
+}
+
 it('permits only an explicitly bound pending one-shot under STOP and never reactivates its completed loan', async () => {
   const s = managedSchedule(), now = Date.parse('2026-11-17T17:00:00Z'), send = vi.fn();
-  const declaration = s.config.scheduling!.schedules.quota;
-  declaration.timing = { kind: 'once', at: new Date(now).toISOString() };
   const pass = (dryRun = false) => runSchedules(s.config, 'example', dryRun, { driver: { send }, now: () => now });
   try {
-    s.store.update((state, save) => {
-      state!.stop = { active: true, source: 'OWNER STOP' };
-      state!.pending = [{ id: 'return-loan', source: 'Actual outstanding loan', obligation: 'Return temporary allocation' }]; save(state!);
-    });
+    const bind = stoppedOneShot(s, now);
+    expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
+    const old = new Date(now - 25 * 60 * 1000).toISOString();
+    bind({ observedAt: old, lastAttempt: { at: old, result: 'failed' } });
+    expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
+    bind({ lastAttempt: { at: new Date(now + 1000).toISOString(), result: 'failed' } });
     expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
     expect(send).not.toHaveBeenCalled();
-    const actual = processInstance(process.pid);
-    if (actual.state !== 'running') throw new Error('Expected controlled current process');
-    const receipt: ScheduleObservation = {
-      processInstance: actual.identity,
-      installationId: s.store.read()!.installation.id, scheduleId: 'quota', backend: 'i247', schedulerId: String(process.pid),
-      observedAt: new Date(now).toISOString(), source: 'Actual current process/obligation receipt', availability: 'observed', enabled: true,
-      nextRunAt: new Date(now).toISOString(), ownerSession: 'thread-c', recipients: { supervisor: 'thread-s' },
-      acceptedRevision: desiredRevision(s.config), timing: declaration.timing, contents: declaration.contents, obligationId: 'return-loan',
-    };
-    const bind = (change: Partial<ScheduleObservation> = {}) => bindScheduleObservation(s.config, { role: 'coordinator', sessionId: 'thread-c' }, { ...receipt, ...change }, now);
     bind({ timing: { kind: 'interval', intervalSeconds: 120 } });
     expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
     bind({ nextRunAt: null });
     expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
     bind({ acceptedRevision: null });
-    expect(scheduleStatus(s.config, now).schedules[0].status).toBe('pending');
+    expect(scheduleStatus(s.config, now).schedules[0].status).toBe('unknown');
     expect(await pass()).toMatchObject({ stopped: { active: true }, messages: [] });
-    bind();
+    bind({ lastAttempt: { at: new Date(now).toISOString(), result: 'failed' } });
     const before = s.store.read();
     expect((await pass(true)).messages).toHaveLength(1);
     expect(s.store.read()).toEqual(before);
@@ -153,15 +162,8 @@ it('honors persisted STOP at new work and natural pass boundaries, then records 
     expect(resumeOwnerStop(config, 'owner-resume:example', 'Explicit OWNER resume reference')).toMatchObject({ processesRestarted: false, sessionsCreated: false });
     expect(store.read()?.stop).toMatchObject({ active: false, source: 'Explicit OWNER resume reference' });
     expect(await runSchedules(config, 'example', false, { driver: { send } })).toMatchObject({ messages: [] });
-    const claim = ownership.schedulerOwnership;
-    const admission = vi.spyOn(ownership, 'schedulerOwnership').mockImplementationOnce((selected, reuse, dryRun) => {
-      const lease = claim(selected, reuse ?? false, dryRun);
-      if (lease.kind !== 'owned') return lease;
-      return { ...lease, register() { writeFileSync(store.directory + '/state.json', 'invalid core'); lease.register(); } };
-    });
-    try { expect(() => scheduleRunner(config, 'example')).toThrow('Corrupt managed state'); }
-    finally { admission.mockRestore(); }
-    expect(() => scheduleRunner(config, 'example', true)).toThrow('Corrupt managed state');
-    expect(existsSync(config.root + '/.state/schedule.lock')).toBe(false);
+    writeFileSync(store.directory + '/state.json', 'invalid core');
+    expect(() => scheduleRunner(config, 'example')).toThrow('Corrupt managed state');
+    expect(ownership.schedulerLockState(config)).toBe('free');
   } finally { temp.remove(); }
 });

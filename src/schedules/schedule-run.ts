@@ -21,7 +21,7 @@ import type { CoreState } from '../config/state/state-schema.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { scheduledTeamAdvice } from '../sensors/team-advice.js';
 import { teamAdviceSettings } from '../config/sensor-config.js';
-import { schedulerOwnership, type SchedulerLease } from './schedule-ownership.js';
+import { schedulerOwnership } from './schedule-ownership.js';
 import { observeSchedule, type ScheduleAcquisitions } from './schedule-acquisition.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver; sendOwnerNow?: boolean }
@@ -132,7 +132,7 @@ function recordPass(config: FactoryConfig, id: string, settings: Schedule, conte
   const attempted = attempts.some(value => value?.at === now);
   const timing = settings.timing;
   const next = timing.kind === 'once' ? timing.at
-    : new Date(Math.min(...attempts.map(value => (value?.at ?? now) + timing.intervalSeconds * millisecondsPerSecond))).toISOString();
+    : new Date(Math.min(...attempts.map(value => value ? value.at + timing.intervalSeconds * millisecondsPerSecond : now))).toISOString();
   const at = new Date(now).toISOString();
   recordRunnerObservation(config, id, settings, { now, enabled: !completed && !sendOwnerNow, nextRunAt: completed || sendOwnerNow ? null : next,
     lastAttempt: failed || attempted ? { at, result: failed ? 'failed' : 'success' } : undefined,
@@ -230,15 +230,13 @@ function scheduleCandidates(work: [string, Schedule][], sendOwnerNow?: boolean) 
 }
 
 /** Own the existing lock across one pass or an entire foreground loop. */
-export function scheduleRunner(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}, ownership?: SchedulerLease) {
+export function scheduleRunner(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}, loop = false) {
   const target = config;
   runnerScheduling(config, project);
   const store = scheduleStore(target.root);
-  const lease = ownership ?? schedulerOwnership(config, false, dryRun);
-  try { if (!dryRun) lease.register(); }
-  catch (error) { lease.release(); throw error; }
+  const release = schedulerOwnership(config, loop, dryRun);
   return {
-    release: lease.release,
+    release,
     async pass(config = target) {
       const scheduling = runnerScheduling(config, project);
       const work = Object.entries(scheduling.schedules).filter((entry): entry is [string, Schedule] => entry[1].backend === 'i247' && entry[1].enabled);

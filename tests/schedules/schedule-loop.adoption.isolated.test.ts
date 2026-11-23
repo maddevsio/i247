@@ -1,5 +1,6 @@
+import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { EventEmitter, once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, renameSync, watch, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, renameSync, watch, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
@@ -57,12 +58,12 @@ it('adopts atomic YAML and overlay replacements under one lease and keeps the la
   }
   const first = nextPass(() => {});
   const running = loopSchedules(startup, 'consumer', result => report(result), 120, false, s.file);
-  const owner = join(startup.root, '.state', 'schedule.lock', 'owner.json');
+  const owner = join(startup.root, '.state', 'schedule-loop.lock');
   const receipt = () => s.store.read()!.configuration.accepted['schedule-loop'];
   try {
     expect((await first).messages).toEqual([]);
     expect(receipt()).toBe(desiredRevision(startup));
-    const token = readFileSync(owner, 'utf8');
+    const token = statSync(owner).ino;
 
     const directory = s.config.state.directory;
     s.config.state.directory = join(s.temp.path, 'other-managed-state');
@@ -92,7 +93,7 @@ it('adopts atomic YAML and overlay replacements under one lease and keeps the la
     const reading = scheduleStatus(loadConfig(s.file)).schedules[0];
     expect(reading.status).toBe('active');
     expect(reading.observations[0].acceptedRevision).toBe(reading.expectedRevision);
-    expect(readFileSync(owner, 'utf8')).toBe(token);
+    expect(statSync(owner).ino).toBe(token);
 
     const stopped = await nextPass(() => {
       s.store.update((state, save) => { state!.stop = { active: true, source: 'Controlled OWNER STOP' }; save(state!); });
@@ -101,7 +102,7 @@ it('adopts atomic YAML and overlay replacements under one lease and keeps the la
     expect(stopped).toMatchObject({ stopped: { active: true }, messages: [] });
     expect(desiredRevision(loadConfig(s.file))).not.toBe(adopted);
     expect(receipt()).toBe(adopted);
-    expect(readFileSync(owner, 'utf8')).toBe(token);
+    expect(statSync(owner).ino).toBe(token);
   } finally { process.emit('SIGTERM'); await running; }
 });
 
@@ -154,7 +155,7 @@ it('watches the original CLI selector and closes its watches and lease after a r
     expect(diagnostics).toHaveBeenCalledWith(expect.stringContaining('controlled output failure'));
     expect(s.store.read()!.configuration.accepted['schedule-loop']).toBe(desiredRevision(loadConfig(selector)));
     expect(desiredRevision(loadConfig(s.file))).not.toBe(desiredRevision(loadConfig(selector)));
-    expect(existsSync(join(s.config.root, '.state', 'schedule.lock'))).toBe(false);
+    expect(schedulerLockState(s.config)).toBe('free');
     expect(s.store.read()!.guards['schedule-loop']).toBeUndefined();
   } finally {
     process.emit('SIGTERM');

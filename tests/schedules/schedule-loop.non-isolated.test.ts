@@ -1,7 +1,6 @@
-import { asymmetric } from '../fixtures/assertions/asymmetric.js';
+import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import { writeFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { desiredRevision } from '../../src/config/state/config-adoption.js';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import * as sensing from '../../src/sensors/sense.js';
@@ -20,10 +19,8 @@ it('runs immediately and on the default tick, retaining exclusion until SIGINT w
   try {
     await vi.advanceTimersByTimeAsync(0);
     expect(report).toHaveBeenCalledTimes(1);
-    await expect(loopSchedules(config, 'example', report)).resolves.toEqual({ status: 'reused', pid: process.pid,
-      processIdentity: { instance: asymmetric.any(String), installation: config.root, backend: 'i247', verified: true },
-      configuration: { recordedLoopAcceptedRevision: null, desiredRevision: desiredRevision(config), acceptanceBinding: 'unbound', adoption: 'unknown', consumption: 'unknown' } });
-    await expect(runSchedules(config, 'example')).rejects.toThrow('Schedule overlap');
+    await expect(loopSchedules(config, 'example', report)).rejects.toThrow('already active');
+    await expect(runSchedules(config, 'example')).rejects.toThrow('already active');
     await vi.advanceTimersByTimeAsync(59999);
     expect(report).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
@@ -55,7 +52,7 @@ it('logs a failed pass and resumes on a configured tick without new state', asyn
     await vi.advanceTimersByTimeAsync(2000);
     expect(report).toHaveBeenCalledTimes(1);
   } finally { process.emit('SIGTERM'); await running; }
-  expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(false);
+  expect(schedulerLockState(config)).toBe('free');
   directory.remove();
 });
 
@@ -67,11 +64,11 @@ it('finishes an active pass before releasing the lock on SIGTERM', async () => {
   const report = vi.fn();
   const running = loopSchedules(config, 'example', report, 1);
   process.emit('SIGTERM');
-  expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(true);
+  expect(schedulerLockState(config)).toBe('held');
   finish(empty);
   await running;
   expect(report).toHaveBeenCalledTimes(1);
-  expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(false);
+  expect(schedulerLockState(config)).toBe('free');
   expect(vi.getTimerCount()).toBe(0);
   directory.remove();
 });
@@ -92,7 +89,7 @@ it('delivers from the npm prefix under minimal PATH with isolated HOME and sched
   const { config, directory, set } = scheduleFixture();
   vi.useFakeTimers();
   vi.stubEnv('HOME', directory.path);
-  vi.stubEnv('PATH', directory.path + '/minimal');
+  vi.stubEnv('PATH', directory.path + '/minimal:/usr/bin:/bin');
   vi.stubEnv('npm_config_prefix', directory.path + '/npm');
   mkdirSync(directory.path + '/npm/bin', { recursive: true });
   const output = directory.path + '/delivery.json';
@@ -104,7 +101,7 @@ it('delivers from the npm prefix under minimal PATH with isolated HOME and sched
     await loopSchedules(config, 'example', report, 1);
     expect(report).toHaveBeenCalledOnce();
     expect(JSON.parse(readFileSync(output, 'utf8'))).toEqual(['thread', 'send', 'thread-s', expect.stringContaining('load: value=5')]);
-    expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(false);
+    expect(schedulerLockState(config)).toBe('free');
   } finally { vi.unstubAllEnvs(); directory.remove(); }
 });
 
@@ -135,6 +132,6 @@ it('refuses a foreign project or absent scheduling before acquiring a loop', asy
     await expect(loopSchedules(config, 'foreign', vi.fn())).rejects.toThrow('configured project');
     delete config.scheduling;
     await expect(loopSchedules(config, 'example', vi.fn())).rejects.toThrow('scheduling');
-    expect(existsSync(directory.path + '/.state/schedule.lock')).toBe(false);
+    expect(schedulerLockState(config)).toBe('free');
   } finally { directory.remove(); }
 });

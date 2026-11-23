@@ -1,11 +1,10 @@
-import { readJsonMapping } from '../fixtures/input/json-mapping.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as os from 'node:os';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
+import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { resetState } from '../../src/state/state-maintenance.js';
 import { adoptionReport, desiredRevision } from '../../src/config/state/config-adoption.js';
@@ -40,7 +39,7 @@ it('registers its actual process at loop startup and releases the existing sched
   expect(s.store.read()?.guards[`process:${process.pid}`]).toBeUndefined();
 });
 
-it('reuses an old-revision survivor after a profile-only edit without accepting the new snapshot', async () => {
+it('refuses a second loop after an unrelated profile edit and keeps the running loop healthy', async () => {
   const s = stateInstallation(); s.store.initialize(); vi.useFakeTimers();
   s.config.scheduling = schedulingSchema.parse({ command: ['unused'], threads: {}, schedules: Object.fromEntries(
     ['flow', 'quotas', 'health', 'digest'].map(id => [id, { backend: 'i247', owner: 'coordinator', audience: ['supervisor'],
@@ -54,20 +53,14 @@ it('reuses an old-revision survivor after a profile-only edit without accepting 
     const accepted = desiredRevision(s.config), before = s.store.read();
     expect(before!.configuration.accepted['schedule-loop']).toBe(accepted);
     expect(Object.values(before!.schedules!)).toHaveLength(4);
-    expect(await loopSchedules(s.config, 'consumer', vi.fn())).toMatchObject({ configuration: {
-      recordedLoopAcceptedRevision: accepted, desiredRevision: accepted, acceptanceBinding: 'unbound', adoption: 'unknown', consumption: 'unknown' } });
     const requested = structuredClone(s.config);
     requested.profiles[requested.roles.implementer.profile].model = 'gpt-6.2-sol';
     expect(requested.scheduling).toEqual(s.config.scheduling);
     expect(desiredRevision(requested)).not.toBe(accepted);
-    const ownerPath = s.config.root + '/.state/schedule.lock/owner.json';
-    const owner = readFileSync(ownerPath, 'utf8'), timers = vi.getTimerCount(), duplicateReport = vi.fn();
-    expect(await loopSchedules(requested, 'consumer', duplicateReport)).toEqual({ status: 'reused', pid: process.pid,
-      processIdentity: { instance: readJsonMapping(owner).instance, installation: before!.installation.id, backend: 'i247', verified: true },
-      configuration: { recordedLoopAcceptedRevision: accepted, desiredRevision: desiredRevision(requested), acceptanceBinding: 'unbound', adoption: 'pending', consumption: 'unknown' } });
+    const timers = vi.getTimerCount(), duplicateReport = vi.fn();
+    await expect(loopSchedules(requested, 'consumer', duplicateReport)).rejects.toThrow('already active');
     expect(duplicateReport).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(timers);
-    expect(readFileSync(ownerPath, 'utf8')).toBe(owner);
     expect(s.store.read()).toEqual(before);
     expect(adoptionReport(requested).consumers.find(row => row.consumer === 'schedule-loop'))
       .toMatchObject({ accepted, status: 'pending', adoption: 'next-safe-pass' });
@@ -105,6 +98,7 @@ it('starts a fresh Darwin scheduler without requiring procfs', async () => {
   vi.spyOn(os, 'platform').mockReturnValue('darwin');
   await loopSchedules(s.config, 'consumer', () => {
     expect(s.store.read()!.guards['schedule-loop'].processInstance).toMatch(/^self:/);
+    expect(schedulerLockState(s.config)).toBe('held');
     process.emit('SIGTERM');
   });
   expect(s.store.read()!.guards).toEqual({});
