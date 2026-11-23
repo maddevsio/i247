@@ -49,21 +49,16 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
     expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), undefined, false, path);
     await runCli(['schedule', 'loop', '--config', path, '--tick-seconds', '2', '--dry-run'], vi.fn());
     expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), 2, true, path);
-    const result = { status: 'reused' as const, pid: 112233,
-      processIdentity: { instance: 'boot:42', installation: 'installation', backend: 'i247' as const, verified: true as const },
-      configuration: { recordedLoopAcceptedRevision: 'A' as string | null, desiredRevision: 'B', acceptanceBinding: 'unbound' as const,
-        adoption: 'pending' as 'pending' | 'unknown', consumption: 'unknown' as const } };
-    loop.mockResolvedValue(result);
-    const reused = vi.fn<(text: string) => void>();
-    await runCli(['schedule', 'loop', '--config', path], reused);
-    expect(reused).toHaveBeenLastCalledWith('Reusing verified i247 scheduler PID 112233; instance boot:42; installation installation; backend i247; no second loop started\n'
-      + 'recorded loop acceptance (unbound): A\ndesired revision: B\nadoption: pending; configuration consumption by this process: unknown\n');
-    result.configuration.recordedLoopAcceptedRevision = null; result.configuration.adoption = 'unknown';
-    await runCli(['schedule', 'loop', '--config', path], reused);
-    expect(reused.mock.calls.at(-1)![0]).toContain('recorded loop acceptance (unbound): unknown');
-    expect(reused.mock.calls.at(-1)![0]).toContain('adoption: unknown');
-    await runCli(['schedule', 'loop', '--config', path, '--format', 'json'], reused);
-    expect(JSON.parse(reused.mock.calls.at(-1)![0])).toEqual(result);
+    loop.mockImplementation(async (active, project, report, _tick, dryRun = false) => {
+      const pass = { version: 1, kind: 'schedule', project, dryRun, messages: [] };
+      report(pass, active);
+      report(pass, active);
+    });
+    const write = vi.fn<(text: string) => void>();
+    await runCli(['schedule', 'loop', '--config', path], write);
+    expect(write.mock.calls.flat().join('')).toBe('i247 Scheduler unavailable · inspect local lock and installation state\n');
+    await runCli(['schedule', 'loop', '--config', path, '--dry-run'], write);
+    expect(write.mock.calls.flat().filter(Boolean)).toHaveLength(1);
 
     for (const args of [['schedule'], ['schedule', 'bad', '--config', path], ['schedule', 'run', '--config', path]]) {
       await expect(runScheduleCli(cliInput(args, vi.fn()))).rejects.toThrow('requires config and project');
@@ -81,7 +76,7 @@ it('shows an actionable manual T3 plan and binds an actual receipt through the o
   writeFileSync(s.file, JSON.stringify(s.config));
   const args = ['--config', s.file], output = vi.fn<(text: string) => void>();
   await runCli(['schedule', 'status', ...args], output);
-  expect(output.mock.lastCall![0]).toContain('installation: unknown; desired revision: unknown');
+  expect(output.mock.lastCall![0]).toContain('reminder [t3] unknown');
   s.store.initialize();
   for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-actual`, 'Controlled host readback');
   s.store.update((state, save) => { state!.recovery.hold = false; save(state!); });

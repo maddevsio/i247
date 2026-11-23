@@ -102,10 +102,9 @@ it('uses native receipt binds then one atomic guard-only handoff before a single
   const expected = structuredClone(before); for (const key of Object.keys(s.capture.guards)) delete expected.guards[key];
   expect(retire779Guards(s.config, actor, stopped).retired).toEqual(['schedule-loop', `process:${s.capture.pid}`]);
   expect(s.store.read()).toEqual(expected);
-  let reuse: ReturnType<typeof loopSchedules> | undefined;
-  const report = vi.fn(() => { reuse = loopSchedules(s.config, s.config.id, vi.fn()); process.emit('SIGTERM'); });
+  const report = vi.fn(() => process.emit('SIGTERM'));
   await loopSchedules(s.config, s.config.id, report);
-  expect(await reuse).toMatchObject({ status: 'reused', pid: process.pid }); expect(report).toHaveBeenCalledTimes(1);
+  expect(report).toHaveBeenCalledTimes(1);
   expect(s.store.read()).toMatchObject({ stop: before.stop, pending: before.pending, schedules: before.schedules, guards: { foreign: before.guards.foreign } });
   expect(scheduleStore(s.config.root).read()).toEqual(memory); expect(existsSync(s.lock)).toBe(false);
 });

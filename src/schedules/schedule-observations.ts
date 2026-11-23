@@ -1,5 +1,5 @@
 import { coreStore } from '../config/state/core-store.js';
-import { scheduleObservationSchema, type CoreState, type ScheduleObservation } from '../config/state/state-schema.js';
+import { persistedLimits, scheduleObservationSchema, type CoreState, type ScheduleObservation } from '../config/state/state-schema.js';
 import { isDeepStrictEqual } from 'node:util';
 import { desiredRevision } from '../config/state/config-adoption.js';
 import { effectiveScheduleRevision } from './schedule-revision.js';
@@ -9,8 +9,9 @@ import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { completedOnce, scheduleInventory } from './schedule-inventory.js';
 import { scheduleHealth } from './schedule-health.js';
-import { runnerPassSource, schedulerReadiness } from './schedule-ownership.js';
+import { runnerPassSource, runningReceipts, schedulerLockState, schedulerWriter } from './schedule-ownership.js';
 import type { ScheduleDeclaration } from '../config/schedule-config.js';
+import { selectedConfigSource } from '../config/config-source.js';
 import { processInstance } from '../platform/process-instance.js';
 
 /** Register an observed task/process; this cannot create, enable, restart or cancel it. */
@@ -55,38 +56,78 @@ export function scheduleStatus(config: FactoryConfig, now = Date.now()) {
   let availability: 'observed' | 'unavailable' = 'observed';
   try { core = coreStore(config).read() ?? null; }
   catch { availability = 'unavailable'; }
-  const roles = new Set(Object.values(config.scheduling?.schedules ?? {}).flatMap(row => [row.owner, ...row.audience]));
-  const bindings = Object.fromEntries([...roles].map(role => [role, resolveBinding(config, role)]));
-  const current = core && { ...core, configuration: { ...core.configuration, desired: desiredRevision(config) } };
-  const inventory = scheduleInventory(config, config.scheduling?.schedules ?? {}, {
-    core: current, bindings, observations: Object.values(core?.schedules ?? {}).map(observeProcess), availability,
-  });
-  const enabled = !core?.stop?.active && inventory.schedules.some(row => row.desired.backend === 'i247' && row.desired.enabled && row.expected !== 'completed');
-  return { ...scheduleHealth(inventory, now), desiredRevision: inventory.revision, loop: schedulerReadiness(config, core, enabled),
+  const inventory = currentInventory(config, core, availability);
+  const builtin = core?.guards['schedule-loop'] || inventory.schedules.some(row => row.desired.backend === 'i247');
+  const lock = builtin ? schedulerLockState(config) : 'free';
+  const health = scheduleHealth(inventory, now, lock === 'held' ? schedulerWriter(core) : undefined);
+  const loop = schedulerReadiness(config, core, health, lock);
+  return { ...health, healthy: health.healthy && !loop.hint, desiredRevision: inventory.revision, loop,
     hint: 'Only actual backend readbacks establish scheduler state. No timer or process was created, enabled, restarted or cancelled.' };
 }
 
+function currentInventory(config: FactoryConfig, core: CoreState | null, availability: 'observed' | 'unavailable' = 'observed') {
+  const roles = new Set(Object.values(config.scheduling?.schedules ?? {}).flatMap(row => [row.owner, ...row.audience]));
+  const bindings = Object.fromEntries([...roles].map(role => [role, resolveBinding(config, role)]));
+  const current = core && { ...core, configuration: { ...core.configuration, desired: desiredRevision(config) } };
+  return scheduleInventory(config, config.scheduling?.schedules ?? {}, {
+    core: current, bindings, observations: Object.values(core?.schedules ?? {}), availability,
+  });
+}
 
-/** Instance observation invalidates PID reuse; it never refreshes cadence/consumption timestamps. */
-function observeProcess(receipt: ScheduleObservation): ScheduleObservation {
-  if (receipt.backend !== 'i247' || receipt.enabled !== true) return receipt;
-  const actual = processInstance(Number(receipt.schedulerId));
-  return actual.state === 'running' && actual.identity === receipt.processInstance ? receipt : { ...receipt, availability: 'unavailable', enabled: null };
+type LoopReadiness = { state: 'inactive' | 'owned' | 'missing' | 'unknown'; hint?: string; command?: string };
+
+function schedulerReadiness(config: FactoryConfig, core: CoreState | null, health: ReturnType<typeof scheduleHealth>,
+  lock: ReturnType<typeof schedulerLockState>): LoopReadiness {
+  const rows = health.schedules.filter(row => row.desired.backend === 'i247');
+  const guard = lock === 'held' ? core?.guards['schedule-loop'] : undefined;
+  if (!rows.length && !guard) return { state: 'inactive' };
+  if (lock === 'unknown' || !health.available || maintenancePending(core))
+    return { state: 'unknown', hint: 'i247 Scheduler unavailable · inspect local lock and installation state' };
+  if (core?.stop?.active) return { state: 'inactive', hint: 'i247 Scheduler paused by STOP · inspect pending obligations before resuming' };
+  if (core && guard) return runningCondition(rows, runningReceipts(core, guard));
+  return rows.some(row => row.desired.enabled && row.expected !== 'completed') ? stoppedScheduler(config, rows) : { state: 'inactive' };
+}
+
+function runningCondition(rows: ReturnType<typeof scheduleHealth>['schedules'], observations: ScheduleObservation[]): LoopReadiness {
+  const effective = new Map(rows.filter(row => row.desired.enabled).map(row => [row.id, row.expectedRevision]));
+  if (observations.some(receipt => effective.get(receipt.scheduleId) !== receipt.acceptedRevision))
+    return { state: 'owned', hint: 'i247 Scheduler is using old schedule settings · restart the scheduler if they persist after the next pass' };
+  if (rows.some(row => row.status === 'overdue' || row.status === 'stale'))
+    return { state: 'owned', hint: 'i247 Scheduler has overdue work · inspect the running loop and its last pass' };
+  return { state: 'owned' };
+}
+
+function maintenancePending(core: CoreState | null) {
+  return Boolean(core?.maintenance || core?.relocation || core?.restoration);
+}
+
+function stoppedScheduler(config: FactoryConfig, rows: ReturnType<typeof scheduleHealth>['schedules']) {
+  const last = rows.flatMap(row => row.observations.flatMap(value => value.lastAttempt?.at ?? [])).sort().at(-1);
+  const source = selectedConfigSource(config, 'invocation');
+  const command = `i247 schedule loop${source ? ` --config '${source.replaceAll("'", "'\\''")}'` : ''}`;
+  return { state: 'missing' as const, command, hint: `i247 Scheduler stopped${last ? ` · last run ${last}` : ''} · start with ${command}` };
 }
 
 /** STOP permits only an explicitly bound, current-process obligation; desired one-shots grant no exception. */
 export function pendingScheduleObligation(config: FactoryConfig, core: CoreState | undefined, id: string, now: number) {
   if (!core || core.lifecycle !== 'initialized' || core.recovery.hold) return;
-  const row = scheduleStatus(config, now).schedules.find(row => row.id === id);
-  if (!row?.mandatory || row.desired.timing.kind !== 'once') return;
   const instance = processInstance(process.pid);
+  if (instance.state !== 'running') return;
+  const writer = { pid: process.pid, processInstance: instance.identity };
+  const row = scheduleHealth(currentInventory(config, core), now, writer).schedules.find(row => row.id === id);
+  if (!row?.mandatory || row.desired.timing.kind !== 'once') return;
   const receipt = row.observations.find(value => value.schedulerId === String(process.pid) && value.backend === 'i247'
-    && instance.state === 'running' && value.processInstance === instance.identity);
-  if (!receipt || receipt.completedAt || receipt.enabled !== true || ![row.expectedRevision, desiredRevision(config)].includes(receipt.acceptedRevision ?? '')) return;
+    && value.processInstance === instance.identity);
+  if (!receipt || !eligibleObligation(receipt, [row.expectedRevision, desiredRevision(config)])) return;
   if (!isDeepStrictEqual(receipt.timing, row.desired.timing) || !isDeepStrictEqual(receipt.contents, row.desired.contents)) return;
   // Overdue obligations still need discharge; other unknown/drifting facts never grant STOP authority.
   if (!['active', 'overdue', 'failed'].includes(row.status)) return;
   return receipt.obligationId;
+}
+
+function eligibleObligation(receipt: ScheduleObservation, revisions: string[]) {
+  return receipt.availability === 'observed' && !receipt.completedAt && receipt.enabled === true
+    && revisions.includes(receipt.acceptedRevision ?? '');
 }
 
 /** Durable completion survives disposable digest-cache loss and process/session replacement. */
@@ -106,6 +147,8 @@ export function recordRunnerObservation(config: FactoryConfig, id: string, setti
     if (!state || state.lifecycle !== 'initialized') return;
     const key = JSON.stringify(['i247', id, String(process.pid), actual.identity]), previous = state.schedules?.[key];
     const sameTiming = previous && isDeepStrictEqual(previous.timing, settings.timing);
+    const lastAttempt = execution.lastAttempt ?? (sameTiming ? previous.lastAttempt : undefined)
+      ?? previousAttempt(state, id, settings, execution.now);
     const receipt: ScheduleObservation = {
       installationId: state.installation.id, scheduleId: id, backend: 'i247', schedulerId: String(process.pid),
       processInstance: actual.identity,
@@ -115,10 +158,29 @@ export function recordRunnerObservation(config: FactoryConfig, id: string, setti
         const thread = role === 'owner' ? 'owner' : resolveBinding(config, role).threadId;
         return thread ? [[role, thread]] : [];
       })), acceptedRevision: effectiveScheduleRevision(config, settings), timing: settings.timing, contents: settings.contents,
-      lastAttempt: execution.lastAttempt ?? (sameTiming ? previous.lastAttempt : undefined),
+      lastAttempt,
       completedAt: execution.completedAt ?? (sameTiming ? previous.completedAt : undefined), obligationId: previous?.obligationId,
     };
-    state.schedules = { ...state.schedules, [key]: scheduleObservationSchema.parse(receipt) };
+    const receipts = state.schedules ?? {};
+    if (!previous && Object.keys(receipts).length >= persistedLimits.scheduleReceiptLimit) recycleRunnerHistory(state, receipt);
+    state.schedules = { ...receipts, [key]: scheduleObservationSchema.parse(receipt) };
     save(state);
   });
+}
+
+function previousAttempt(state: CoreState, id: string, settings: ScheduleDeclaration, now: number) {
+  return Object.values(state.schedules ?? {}).filter(receipt => receipt.installationId === state.installation.id
+    && receipt.backend === 'i247' && receipt.scheduleId === id && isDeepStrictEqual(receipt.timing, settings.timing))
+    .map(receipt => receipt.lastAttempt).filter(attempt => attempt && Date.parse(attempt.at) <= now)
+    .sort((a, b) => Date.parse(b!.at) - Date.parse(a!.at))[0];
+}
+
+function recycleRunnerHistory(state: CoreState, current: ScheduleObservation) {
+  // Keep explicit bindings and one-shot completion evidence when a new process needs a receipt slot.
+  const retired = Object.entries(state.schedules!).filter(([, receipt]) => receipt.installationId === current.installationId
+    && receipt.backend === 'i247' && receipt.source.startsWith('Actual foreground i247 schedule')
+    && !receipt.obligationId && !receipt.completedAt
+    && (receipt.schedulerId !== current.schedulerId || receipt.processInstance !== current.processInstance))
+    .sort(([, a], [, b]) => Date.parse(a.observedAt) - Date.parse(b.observedAt))[0];
+  if (retired) delete state.schedules![retired[0]];
 }

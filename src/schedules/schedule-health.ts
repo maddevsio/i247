@@ -1,5 +1,7 @@
 import { millisecondsPerSecond } from '../model/time-units.js';
 import type { ScheduleInventory, ScheduleObservation } from './schedule-inventory.js';
+import type { CoreState } from '../config/state/state-schema.js';
+import { runnerPassSource } from './schedule-ownership.js';
 import { scheduleHealthLine } from '../locales/renderer-copy.js';
 
 type Row = ScheduleInventory['schedules'][number];
@@ -8,13 +10,57 @@ type Health = 'active' | 'disabled' | 'stopped' | 'completed' | 'unknown' | 'mis
 type Finding = { status: Health; action: boolean; reason: string };
 const finding = (status: Health, action: boolean, reason: string): Finding => ({ status, action, reason });
 
-/** One classification for JSON, human briefs and the later built-in sensor; no timer effects. */
-export function scheduleHealth(inventory: ScheduleInventory, now: number) {
-  const schedules = inventory.schedules.map(row => ({ ...row, ...classify(inventory, row, now) }));
+type Writer = Pick<CoreState['guards'][string], 'pid' | 'processInstance'>;
+
+function external(row: Row) { return row.desired.backend === 't3'; }
+
+/** Classify independent timer observations and the current built-in writer's outcomes. */
+export function scheduleHealth(inventory: ScheduleInventory, now: number, writer?: Writer) {
+  const schedules = inventory.schedules.map(row => ({ ...row,
+    ...(external(row) ? classify(inventory, row, now) : builtinHealth(row, now, writer)) }));
+  const actionable = schedules.filter(row => row.action).length;
   return { project: inventory.project, installationId: inventory.installationId, audience: inventory.audience, available: inventory.available, schedules,
     healthy: inventory.available && schedules.every(row => ['active', 'disabled', 'stopped', 'completed'].includes(row.status)),
-    actNow: schedules.some(row => row.action), actionable: schedules.filter(row => row.action).length,
-    unknown: schedules.filter(row => ['unknown', 'missing', 'stale', 'unavailable'].includes(row.status)).length };
+    actNow: actionable > 0, actionable,
+    unknown: schedules.filter(row => external(row) && ['unknown', 'missing', 'stale', 'unavailable'].includes(row.status)).length };
+}
+
+function latestReceipt(row: Row, writer?: Writer) {
+  return row.observations.filter(value => writer === undefined
+    || value.schedulerId === String(writer.pid) && value.processInstance === writer.processInstance)
+    .toSorted((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt))[0];
+}
+
+function builtinHealth(row: Row, now: number, writer?: Writer): Finding {
+  const current = writer && latestReceipt(row, writer);
+  if (current?.enabled && row.expected === 'disabled') return finding('pending', false, 'Loop still has this schedule enabled');
+  if (row.expected !== 'enabled') return finding(row.expected, false, 'Schedule is not expected to run');
+  const routing = obligationRouting(row, current);
+  if (routing) return { ...routing, action: false };
+  const failure = failedAttempt(current?.lastAttempt ? current : latestReceipt(row));
+  if (failure) return failure;
+  if (current?.enabled !== true || !Number.isFinite(now)) return finding('unknown', false, 'Waiting for an observation from the current scheduler');
+  if (current.source === runnerPassSource && current.acceptedRevision !== row.expectedRevision)
+    return finding('pending', false, 'Loop is using different effective schedule settings');
+  return currentRunHealth(row, current, now);
+}
+
+function obligationRouting(row: Row, observed?: ScheduleObservation) {
+  if (observed?.obligationId) return bindingHealth(row, observed, true);
+}
+
+function failedAttempt(observed?: ScheduleObservation) {
+  if (observed?.lastAttempt?.result !== 'failed') return;
+  return finding('failed', true, observed.nextRunAt ? `Execution or delivery failed · next due ${observed.nextRunAt}`
+    : 'Execution or delivery failed · inspect the last attempt');
+}
+
+function currentRunHealth(row: Row, current: ScheduleObservation, now: number): Finding {
+  const invalid = observationHealth(row, current, now);
+  if (invalid) return { ...invalid, action: false };
+  const next = nextRunHealth(row, current, now);
+  return next.status === 'active' ? finding('active', false, 'Current scheduler observed; next run is within the configured grace')
+    : { ...next, action: false };
 }
 
 function classify(inventory: ScheduleInventory, row: Row, now: number): Finding {
@@ -36,9 +82,7 @@ function classify(inventory: ScheduleInventory, row: Row, now: number): Finding 
 function observationHealth(row: Row, observed: ScheduleObservation, now: number): Finding | undefined {
   if (observed.availability !== 'observed') return finding('unavailable', false, 'Backend observation failed; retain actual bindings and retry observation');
   const age = now - Date.parse(observed.observedAt);
-  // A confirmed inactive process has no next run; elapsed time alone cannot reactivate that binding.
-  const retired = observed.backend === 'i247' && observed.enabled === false && observed.nextRunAt === null;
-  if (!Number.isFinite(age) || age < 0 || !retired && age > row.desired.observationMaxAgeSeconds * millisecondsPerSecond) return finding('stale', true, 'Observation is stale or its clock is unknown; reobserve before reconciliation');
+  if (!Number.isFinite(age) || age < 0 || age > row.desired.observationMaxAgeSeconds * millisecondsPerSecond) return finding('stale', true, 'Observation is stale or its clock is unknown; reobserve before reconciliation');
   if (!observed.schedulerId.trim()) return finding('unknown', true, 'Actual scheduler identity is missing');
   for (const at of [observed.completedAt, observed.lastAttempt?.at]) {
     if (at !== undefined && (!Number.isFinite(Date.parse(at)) || Date.parse(at) > Date.parse(observed.observedAt))) {
@@ -48,21 +92,25 @@ function observationHealth(row: Row, observed: ScheduleObservation, now: number)
 }
 
 function enabledHealth(inventory: ScheduleInventory, row: Row, observed: ScheduleObservation, now: number): Finding {
-  const bindings = [row.owner, ...row.recipients];
-  if (bindings.some(binding => binding.route === 'session' && (!binding.threadId || !binding.stateAvailable))) return finding('unknown', true, 'Current owner/recipient session is unresolved; observe and register it before delivery');
   const confirmed = observed.acceptedRevision === row.expectedRevision
     || Boolean(inventory.revision && observed.acceptedRevision === inventory.revision);
-  // A new desired recipient may be absent from a receipt for the previous revision.
+  const routing = bindingHealth(row, observed, confirmed);
+  if (routing) return routing;
+  if (observed.lastAttempt?.result === 'failed') return finding('failed', true, 'Last execution or delivery failed; inspect the actual receipt');
+  if (!confirmed || observed.enabled !== true) return finding('pending', true, 'Desired revision/enabled intent has not been confirmed by the backend');
+  if (!matchesDeclaration(row, observed)) return finding('pending', true, 'Observed cadence or contents differ from desired; explicit backend update and readback required');
+  return nextRunHealth(row, observed, now);
+}
+
+function bindingHealth(row: Row, observed: ScheduleObservation, confirmed: boolean) {
+  const bindings = [row.owner, ...row.recipients];
+  if (bindings.some(binding => binding.route === 'session' && (!binding.threadId || !binding.stateAvailable))) return finding('unknown', true, 'Current owner/recipient session is unresolved; observe and register it before delivery');
   const obsoleteRecipient = row.recipients.some(binding => (confirmed || Object.hasOwn(observed.recipients, binding.role))
     && observed.recipients[binding.role] !== (binding.route === 'notification' ? 'owner' : binding.threadId));
   if (bindings.some(binding => binding.mismatch || binding.stale)
     || observed.ownerSession !== row.owner.threadId || obsoleteRecipient) {
     return finding('obsolete-recipient', true, 'Observed owner or recipient differs from current pin/runtime binding; rebind explicitly');
   }
-  if (observed.lastAttempt?.result === 'failed') return finding('failed', true, 'Last execution or delivery failed; inspect the actual receipt');
-  if (!confirmed || observed.enabled !== true) return finding('pending', true, 'Desired revision/enabled intent has not been confirmed by the backend');
-  if (!matchesDeclaration(row, observed)) return finding('pending', true, 'Observed cadence or contents differ from desired; explicit backend update and readback required');
-  return nextRunHealth(row, observed, now);
 }
 
 function matchesDeclaration(row: Row, observed: ScheduleObservation) {
@@ -72,11 +120,7 @@ function matchesDeclaration(row: Row, observed: ScheduleObservation) {
   if (actual.kind === 'interval') {
     if (desired.kind !== 'interval' || actual.intervalSeconds !== desired.intervalSeconds) return false;
   } else if (desired.kind !== 'once' || Date.parse(actual.at) !== Date.parse(desired.at)) return false;
-  const contents = observed.contents;
-  if (row.desired.backend === 't3') return contents?.kind === 'prompt' && contents.prompt === row.procedure.modelInput;
-  const wanted = row.desired.contents;
-  return contents?.kind === 'sensors' && contents.condition === wanted.condition
-    && contents.sensors.length === wanted.sensors.length && contents.sensors.every((id, index) => id === wanted.sensors[index]);
+  return observed.contents?.kind === 'prompt' && observed.contents.prompt === row.procedure.modelInput;
 }
 
 function nextRunHealth(row: Row, observed: ScheduleObservation, now: number): Finding {
@@ -88,7 +132,7 @@ function nextRunHealth(row: Row, observed: ScheduleObservation, now: number): Fi
 }
 
 type HealthRow = ReturnType<typeof scheduleHealth>['schedules'][number];
-type RenderedHealth = ReturnType<typeof scheduleHealth> & { loop?: { hint?: string } };
+type RenderedHealth = ReturnType<typeof scheduleHealth> & { loop?: { state: string; hint?: string } };
 
 function sharedFinding(row: HealthRow, automatic: boolean) {
   return automatic
@@ -98,13 +142,22 @@ function sharedFinding(row: HealthRow, automatic: boolean) {
 /** Automatic prose lists matching observed findings once, without inferring another underlying cause. */
 export function renderScheduleHealth(health: RenderedHealth, automatic = false) {
   const groups = new Map<string, { ids: string[]; row: HealthRow }>();
-  for (const row of health.schedules) {
+  for (const row of health.schedules.filter(external)) {
     const key = sharedFinding(row, automatic), group = groups.get(key);
     if (group) group.ids.push(row.id);
     else groups.set(key, { ids: [row.id], row });
   }
   const lines = [...groups.values()].map(({ ids, row }) =>
     scheduleHealthLine(ids.join(', '), row.desired.backend, row.status, automatic ? row.reason.split('; ')[0] : row.reason));
-  if (health.loop?.hint) lines.unshift(health.loop.hint);
-  return lines.join('\n');
+  return [renderSchedulerBlock(health, automatic), ...lines].filter(Boolean).join('\n');
+}
+
+export function renderSchedulerBlock(health: RenderedHealth, automatic = false) {
+  const rows = health.schedules.filter(row => !external(row));
+  if (!health.loop || !rows.length && health.loop.state === 'inactive') return '';
+  const enabled = rows.filter(row => row.desired.enabled && row.expected !== 'completed').length;
+  const state = health.loop.state === 'owned' ? 'running' : 'idle';
+  const summary = `i247 Scheduler ${state} · ${enabled} schedule${enabled === 1 ? '' : 's'} enabled`;
+  const failures = rows.filter(row => row.status === 'failed').map(row => `${row.id} · ${row.reason}`);
+  return [(!automatic && health.loop.hint) || summary, ...failures].join('\n');
 }

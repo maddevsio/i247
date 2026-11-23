@@ -5,7 +5,7 @@ import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { bindScheduleObservation, pendingScheduleObligation, recordRunnerObservation, scheduleStatus } from '../../src/schedules/schedule-observations.js';
-import type { ScheduleObservation } from '../../src/config/state/state-schema.js';
+import { persistedLimits, type ScheduleObservation } from '../../src/config/state/state-schema.js';
 import { InvalidCoreRecord, preserveRecoveryEvidence, readCoreRecord } from '../../src/config/state/core-record.js';
 import { writeFileSync } from 'node:fs';
 import { notificationsSchema } from '../../src/config/notification-config.js';
@@ -26,6 +26,12 @@ function scenario(backend: 't3' | 'i247' = 't3') {
     timing: s.config.scheduling.schedules.wake.timing, contents: s.config.scheduling.schedules.wake.contents };
   const bind = (value: unknown = receipt) => bindScheduleObservation(s.config, { role: 'coordinator', sessionId: 'coordinator-thread' }, value, now);
   return { ...s, receipt, bind };
+}
+
+function builtinScenario() {
+  const s = scenario('i247'), settings = s.config.scheduling!.schedules.wake;
+  if (settings.backend !== 'i247') throw new Error('Expected a built-in schedule');
+  return { ...s, settings };
 }
 
 it('records only actual receipts, preserves obligations and exposes desired/accepted drift without effects', () => {
@@ -60,21 +66,22 @@ it('refuses foreign, stale and unauthorized observations without overwriting cur
   expect(s.store.read()).toEqual(before);
 });
 
-it('uses process instance evidence to invalidate running claims without refreshing consumption', () => {
+it('verifies process identity at explicit bind and uses the lock for running claims', () => {
   const s = scenario('i247');
   expect(() => s.bind({ ...s.receipt, schedulerId: '9007199254740992' })).toThrow('actual positive process PID');
   const probe = vi.spyOn(processes, 'processInstance').mockReturnValue({ state: 'running', identity: 'controlled-instance' }); onTestFinished(() => probe.mockRestore());
   expect(() => s.bind({ ...s.receipt, processInstance: undefined })).toThrow('actual process instance');
   s.bind();
   expect(probe).toHaveBeenCalledWith(112233);
-  expect(scheduleStatus(s.config, now).healthy).toBe(true);
-  expect(scheduleStatus(s.config, now + 901000).schedules[0].status).toBe('stale');
+  expect(scheduleStatus(s.config, now)).toMatchObject({ healthy: false, loop: { state: 'missing' } });
+  probe.mockClear();
   const original = s.store.read();
   probe.mockReturnValue({ state: 'running', identity: 'foreign-reused-pid' });
-  expect(scheduleStatus(s.config, now).schedules[0].status).toBe('unavailable');
+  expect(scheduleStatus(s.config, now).schedules[0].status).toBe('unknown');
+  expect(probe).not.toHaveBeenCalled();
   expect(() => s.bind()).toThrow('foreign');
   probe.mockReturnValue({ state: 'dead' });
-  expect(scheduleStatus(s.config, now).schedules[0].status).toBe('unavailable');
+  expect(scheduleStatus(s.config, now).schedules[0].status).toBe('unknown');
   expect(() => s.bind()).toThrow('process is absent');
   expect(s.store.read()).toEqual(original);
   expect(s.bind({ ...s.receipt, processInstance: undefined, availability: 'unavailable', enabled: null }).changed).toBe(true);
@@ -88,6 +95,36 @@ it('refuses scheduler binding and STOP authority for an uninitialized installati
   expect(pendingScheduleObligation(s.config, before, 'wake', now)).toBeUndefined();
   expect(pendingScheduleObligation(s.config, undefined, 'wake', now)).toBeUndefined();
   expect(s.store.read()).toEqual(before);
+});
+
+it('requires an actual current process for an explicitly pending one-shot under STOP', () => {
+  const s = scenario('i247');
+  const unavailable = vi.spyOn(processes, 'processInstance').mockReturnValue({ state: 'unknown' });
+  try { expect(pendingScheduleObligation(s.config, s.store.read(), 'wake', now)).toBeUndefined(); }
+  finally { unavailable.mockRestore(); }
+});
+
+it('recycles the oldest disposable receipt at capacity and keeps the latest actual attempt', () => {
+  const s = builtinScenario(), { settings } = s;
+  const old = { ...s.receipt, source: 'Actual foreground i247 schedule pass release', enabled: false, nextRunAt: null,
+    observedAt: '2026-11-17T16:00:00Z', lastAttempt: { result: 'failed' as const, at: '2026-11-17T16:00:00Z' } };
+  const newer = { ...old, schedulerId: String(process.pid), processInstance: 'previous-owner', observedAt: at, lastAttempt: { result: 'success' as const, at } };
+  s.store.update((state, save) => {
+    state!.schedules = Object.fromEntries(Array.from({ length: persistedLimits.scheduleReceiptLimit }, (_, index) =>
+      [`protected-${index}`, { ...old, schedulerId: String(500000000 + index), obligationId: `loan-${index}` }]));
+    save(state!);
+  });
+  const record = () => recordRunnerObservation(s.config, 'wake', settings, { now, enabled: true, nextRunAt: s.receipt.nextRunAt });
+  expect(record).toThrow('Schedule receipt bound exceeded');
+  s.store.update((state, save) => {
+    Object.assign(state!.schedules!, { 'protected-0': old, 'protected-1': newer });
+    save(state!);
+  });
+  record();
+  const after = s.store.read()!.schedules!;
+  expect(after['protected-0']).toBeUndefined();
+  expect(after['protected-2'].obligationId).toBe('loan-2');
+  expect(Object.values(after).find(receipt => receipt.enabled)?.lastAttempt).toEqual(newer.lastAttempt);
 });
 
 it('reports absent schedule declarations without creating scheduler receipts or backend work', () => {
@@ -112,8 +149,7 @@ it('retains valid scheduler evidence when another core section is corrupt withou
 });
 
 it('records unresolved owner/recipient facts as unknown while preserving the existing owner notification route', () => {
-  const s = scenario('i247'), settings = s.config.scheduling!.schedules.wake;
-  if (settings.backend !== 'i247') throw new Error('Expected sensor declaration');
+  const s = builtinScenario(), { settings } = s;
   settings.audience = ['owner', 'supervisor'];
   s.config.notifications = notificationsSchema.parse({ channels: { owner: { driver: 'telegram', tokenEnv: 'TOKEN_REF', chatIdEnv: 'CHAT_REF', events: ['schedule-digest'] } } });
   s.store.update((state, save) => { state!.bindings.coordinator.status = 'stale'; state!.bindings.supervisor.status = 'stale'; save(state!); });
