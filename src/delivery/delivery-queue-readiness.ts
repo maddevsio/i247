@@ -10,7 +10,6 @@ import type { QueueCandidate } from './delivery-queue-selection.js';
 
 export function requireQueueEvidence(context: Pick<QueueContext, 'config'>, item: Pick<QueueCandidate, 'issue' | 'pr'>, contract: ReadinessConfig, facts: ReturnType<typeof observePr>) {
   const selector = invocationConfigFlag(context.config);
-
   const current = prStatus(contract, facts);
   const blocked = current.rows.filter(row => row.requiredForDelivery && row.verdict !== 'passed' && !contract.outcomes.some(outcome => outcome.id === row.id && outcome.source === 'ci'));
   if (blocked.length) throw new VerbRefusal(blocked.map(row => {
@@ -20,10 +19,9 @@ export function requireQueueEvidence(context: Pick<QueueContext, 'config'>, item
 }
 
 export function requireQueueCi(context: Pick<QueueContext, 'config'>, item: Pick<QueueCandidate, 'issue' | 'pr'>, ci: ReturnType<typeof ciSnapshot>, facts: ReturnType<typeof observePr>, status: ReturnType<typeof prStatus>) {
+  if (ci.status === 'success') return;
   const selector = invocationConfigFlag(context.config);
-  if (ci.status !== 'success') {
-    const next = ciNext(ci, facts.pull.head.ref ?? '', String(item.pr), selectedConfigSource(context.config, 'invocation'));
-    throw new VerbRefusal(`${status.owner}: ${next.command ?? next.next}; i247 ci-status${selector} --sha ${facts.pull.head.sha} --pr ${item.pr} --ref ${facts.pull.head.ref ?? ""} --wait`);
-  }
+  const next = ciNext(ci, facts.pull.head.ref ?? '', String(item.pr), selectedConfigSource(context.config, 'invocation'));
+  throw new VerbRefusal(`${status.owner}: ${next.command ?? next.next}; i247 ci-status${selector} --sha ${facts.pull.head.sha} --pr ${item.pr} --ref ${facts.pull.head.ref ?? ""} --wait`);
 }
 

@@ -1,3 +1,4 @@
+import { percentScale } from '../model/percent.js';
 import { limitResetPlans } from '../capacity/capacity-reset-store.js';
 import { commandPhase, commandWaiting } from '../platform/command-progress.js';
 import { repositoryStorageKey } from '../github/repository-alias.js';
@@ -133,7 +134,7 @@ export function candidateLaunch(config: FactoryConfig, projectId: string, role: 
     prepareRemedies(config, snapshot, buckets);
     // Only effective restrictions bind candidate cooldowns until reset.
     for (const bucket of buckets) bucket.levels = bucket.levels.map(level => ({ ...level, recoverPercent: previous.some(reason => reason.key === bucket.key + '/' + level.id
-      && !reason.visibilityOnly && (reason.strategy === 'stop' || reason.strategy === 'narrow')) ? 101 : level.recoverPercent }));
+      && !reason.visibilityOnly && (reason.strategy === 'stop' || reason.strategy === 'narrow')) ? percentScale + 1 : level.recoverPercent }));
     const restrictions = evaluateThrottle(buckets, previous, Date.now()).reasons;
     saveThrottleState(path + '.candidates', identity, restrictions);
     return selectCandidate(config, role, snapshot, Date.now(), restrictions);

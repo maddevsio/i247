@@ -12,7 +12,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { selectedConfigSource } from '../config/config-source.js';
 
 const ownerSchema = z.strictObject({ installation: z.string(), root: z.string(), project: z.string(), backend: z.literal('i247'),
-  pid: z.number().int().positive(), instance: z.string().min(1), loop: z.boolean(), dryRun: z.boolean(), token: z.uuid() });
+  pid: z.int().positive(), instance: z.string().min(1), loop: z.boolean(), dryRun: z.boolean(), token: z.uuid() });
 type Owner = z.infer<typeof ownerSchema>;
 type Installation = Pick<Owner, 'installation' | 'root' | 'project' | 'backend'>;
 type Previous = { owner: Owner; alive: boolean; absent: boolean };

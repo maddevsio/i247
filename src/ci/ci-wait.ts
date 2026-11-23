@@ -1,8 +1,11 @@
+import { millisecondsPerSecond } from '../model/time-units.js';
 import { reportTestProgress } from './ci-test-progress.js';
 import { commandWaiting } from '../platform/command-progress.js';
 import { reportCiFailure } from './ci-step-failure.js';
 import { defaultPolicy, type Policy } from '../config/policy.js';
 import { ciSnapshot } from './ci.js';
+
+const pollBackoffFactor = 2;
 
 /** Bounded polling; delivery callers own the optional queued/start actions. */
 export async function waitForCi(
@@ -36,7 +39,7 @@ export async function waitForCi(
     try { await new Promise(resolve => setTimeout(resolve, Math.min(interval, remaining))); }
     finally { commandWaiting(null); }
     if (Date.now() >= deadline) continue;
-    interval = options.intervalMs ?? Math.min(interval * 2, policy.ciWaitMaxMs);
+    interval = options.intervalMs ?? Math.min(interval * pollBackoffFactor, policy.ciWaitMaxMs);
     snapshot = observe(ciSnapshot(config, selected));
   }
 }
@@ -82,7 +85,7 @@ function notifyStarted(snapshot: ReturnType<typeof ciSnapshot>, notify?: () => v
 
 function reportQueued(snapshot: ReturnType<typeof ciSnapshot>, progress: (message: string) => void, action?: (snapshot: ReturnType<typeof ciSnapshot>) => Promise<void>) {
   if (snapshot.run!.status !== 'queued') return;
-  const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(snapshot.run!.created_at)) / 1000));
+  const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(snapshot.run!.created_at)) / millisecondsPerSecond));
   progress(`CI queued ${seconds}s · ${snapshot.run!.html_url}\n`);
   return action?.(snapshot);
 }

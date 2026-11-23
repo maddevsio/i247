@@ -25,7 +25,8 @@ export function runAdrCli(context: CliContext) {
 function listText(records: Pick<Adr, 'id' | 'status' | 'title' | 'tags'>[]) {
   const rows = records.map(({ id, status, title, tags }) =>
     [id, status, title, `[${tags.join(', ')}]`].map(cell => cell.replaceAll(/[\r\n]+/g, ' ')));
-  const widths = [0, 1, 2].map(column => Math.max(0, ...rows.map(row => row[column].length)));
+  const alignedColumnCount = 3;
+  const widths = rows[0]?.slice(0, alignedColumnCount).map((_, column) => Math.max(0, ...rows.map(row => row[column].length))) ?? [];
   return rows.map(row => row.map((cell, column) => cell.padEnd(widths[column])).join('  ') + '\n').join('');
 }
 

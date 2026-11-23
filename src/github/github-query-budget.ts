@@ -1,3 +1,5 @@
+const connectionsPerPoint = 100;
+
 import { Kind, parse, type FieldNode, type IntValueNode, type OperationDefinitionNode, type SelectionSetNode } from 'graphql';
 export function graphqlBudget(query: string) {
   const document = parse(query);
@@ -5,7 +7,7 @@ export function graphqlBudget(query: string) {
   for (const definition of document.definitions) {
     countSelections((definition as OperationDefinitionNode).selectionSet, 1, counts);
   }
-  return { nodes: counts.nodes, cost: Math.max(1, Math.round(counts.connections / 100)) };
+  return { nodes: counts.nodes, cost: Math.max(1, Math.round(counts.connections / connectionsPerPoint)) };
 }
 
 function countSelections(set: SelectionSetNode, parents: number, counts: { nodes: number; connections: number }) {

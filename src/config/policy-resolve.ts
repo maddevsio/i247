@@ -16,7 +16,9 @@ export function effectiveUnits(project: FactoryConfig, prefix: string, registry 
       if (!definition || 'fromConfig' in definition) configProblem(`${prefix}.${unit.id}.params.${key}`, `Policy ${unit.id}: unknown or config-bound parameter ${key}`, 'An unbound declared parameter', Object.keys(unit.params).filter(k => 'default' in unit.params[k]));
     }
     const params = Object.fromEntries(Object.entries(unit.params).map(([key, definition]) => {
-      const value = 'fromConfig' in definition ? definition.fromConfig(project) : override?.params && Object.hasOwn(override.params, key) ? override.params[key] : definition.default;
+      let value: unknown;
+      if ('fromConfig' in definition) value = definition.fromConfig(project);
+      else value = override?.params && Object.hasOwn(override.params, key) ? override.params[key] : definition.default;
       const result = definition.schema.safeParse(value);
       if (!result.success) configProblem(`${prefix}.${unit.id}.params.${key}`, `Policy ${unit.id}: invalid parameter ${key}`, result.error.message, value);
       return [key, result.data];

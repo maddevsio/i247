@@ -4,7 +4,10 @@ import { assertProject } from '../config/project-identity.js';
 import { localInventory } from '../findings/local-service.js';
 import { localFindingSchema } from '../findings/local-records.js';
 
-const count = z.number().int().nonnegative();
+const titleLimit = 160;
+const topFindingLimit = 5;
+
+const count = z.int().nonnegative();
 
 /** One local observation through the canonical query; the existing registry owns scheduling/audiences. */
 export const localFindingsSensor = {
@@ -15,8 +18,8 @@ export const localFindingsSensor = {
     health: z.object({ valid: z.boolean(), complete: z.boolean(), initialized: z.boolean(),
       totalBytes: count, files: count, violations: z.array(z.string()), violationCount: count }).nullable(),
     top: z.array(localFindingSchema.pick({ id: true, status: true, title: true }).extend({
-      title: z.string().max(160), stale: z.boolean(), occurrences: count,
-    })).max(5),
+      title: z.string().max(titleLimit), stale: z.boolean(), occurrences: count,
+    })).max(topFindingLimit),
   }),
   read(config: FactoryConfig, project: string) {
     assertProject(config, project);
@@ -25,8 +28,8 @@ export const localFindingsSensor = {
     return { status: inventory.status, reason: inventory.reason, counts: inventory.counts,
       health: health === null ? null : { valid: health.valid, complete: health.complete, initialized: health.initialized,
         totalBytes: health.totalBytes, files: health.count, violations: health.violations, violationCount: health.violations.length },
-      top: inventory.items.filter(item => item.status !== 'closed').slice(0, 5).map(item => ({
-        id: item.id, status: item.status, title: item.title.replace(/\s+/g, ' ').slice(0, 160), stale: item.stale, occurrences: item.occurrences,
+      top: inventory.items.filter(item => item.status !== 'closed').slice(0, topFindingLimit).map(item => ({
+        id: item.id, status: item.status, title: item.title.replace(/\s+/g, ' ').slice(0, titleLimit), stale: item.stale, occurrences: item.occurrences,
       })) };
   },
 };

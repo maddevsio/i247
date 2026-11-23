@@ -1,15 +1,29 @@
 import { z } from 'zod';
 
-export function configCommandSchema(base: z.ZodObject) {
-  const standard = base.omit({ native: true }).extend({ format: z.enum(['text', 'json', 'brief', 'markdown']).optional() });
-  const reference = base.pick({ config: true, quiet: true }).extend({
-    command: z.literal('reference'),
-    format: z.enum(['text', 'brief', 'md', 'markdown']).optional(),
-  });
-  return z.discriminatedUnion('command', [
-    standard.extend({ command: z.literal('show') }), standard.extend({ command: z.literal('status') }), standard.extend({ command: z.literal('set') }),
-    standard.extend({ command: z.literal('apply') }), standard.extend({ command: z.literal('unset') }), standard.extend({ command: z.literal('labels') }), reference,
-    base.pick({ config: true, quiet: true }).extend({ command: z.literal('check'), native: z.boolean().optional(),
-      format: z.enum(['text', 'json', 'brief', 'markdown']).optional() }),
-  ]);
+const standardFormat = z.enum(['text', 'json', 'brief', 'markdown']).optional();
+const referenceOptions = {
+  command: z.literal('reference'),
+  format: z.enum(['text', 'brief', 'md', 'markdown']).optional(),
+};
+const checkOptions = { command: z.literal('check'), native: z.boolean().optional(), format: standardFormat };
+const show = { command: z.literal('show') };
+const status = { command: z.literal('status') };
+const set = { command: z.literal('set') };
+const apply = { command: z.literal('apply') };
+const unset = { command: z.literal('unset') };
+const labels = { command: z.literal('labels') };
+
+export function configCommandOptions(base: z.ZodObject) {
+  const standard = base.omit({ native: true }).extend({ format: standardFormat });
+  const selectedConfig = base.pick({ config: true, quiet: true });
+  return [
+    standard.extend(show),
+    standard.extend(status),
+    standard.extend(set),
+    standard.extend(apply),
+    standard.extend(unset),
+    standard.extend(labels),
+    selectedConfig.extend(referenceOptions),
+    selectedConfig.extend(checkOptions),
+  ] as const;
 }

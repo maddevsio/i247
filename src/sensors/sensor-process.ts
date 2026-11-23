@@ -1,5 +1,5 @@
+import type { WorkerBoard } from './thread-observation/current-roster.js';
 import { execFile, spawn } from 'node:child_process';
-import type { threadObservationSensor } from './thread-observation/sensor.js';
 import type { FactoryConfig } from '../config/config.js';
 import { defaultSensorTimeoutMs } from '../config/sensor-config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -36,10 +36,12 @@ function threadWorker(args: string[], input: string, timeout: number, reply: Wor
     stream.setEncoding('utf8').on('data', (chunk: string) => {
       if (failure) return;
       value += chunk;
-      if (Buffer.byteLength(value) > outputLimit) {
-        value = '';
-        stop(Object.assign(new Error('Sensor worker output limit exceeded'), { code: 'ENOBUFS' }));
+      if (Buffer.byteLength(value) <= outputLimit) {
+        return;
       }
+
+      value = '';
+      stop(Object.assign(new Error('Sensor worker output limit exceeded'), { code: 'ENOBUFS' }));
     });
     return () => value;
   });
@@ -53,7 +55,7 @@ function threadWorker(args: string[], input: string, timeout: number, reply: Wor
 }
 
 /** A process boundary lets the deadline interrupt synchronous GitHub and command readers too. */
-export function sensorProcess(config: FactoryConfig, project: string, sensor: string, rawShared?: true, workerBoard?: Parameters<typeof threadObservationSensor>[2]): Promise<unknown> {
+export function sensorProcess(config: FactoryConfig, project: string, sensor: string, rawShared?: true, workerBoard?: WorkerBoard | null): Promise<unknown> {
   const module = new URL('./sense.js', import.meta.url);
   const accounting = new URL('../github/github-accounting.js', import.meta.url);
   const refusal = new URL('../model/verb-refusal.js', import.meta.url);

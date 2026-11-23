@@ -1,5 +1,5 @@
 import { defaultSensorTimeoutMs } from '../../config/sensor-config.js';
-import { currentWorkerRoster } from './current-roster.js';
+import { currentWorkerRoster, type WorkerBoard } from './current-roster.js';
 import type { SensorConfig } from '../../config/sensor-config.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { assertProject } from '../../config/project-identity.js';
@@ -34,7 +34,7 @@ function formatSensorResult(data: ReturnType<typeof observeThread>): string {
   return `${data.status}: ${details}; ${routing}`;
 }
 
-export function threadObservationSensor(config: FactoryConfig, project: string, board?: Parameters<typeof currentWorkerRoster>[1]) {
+export function threadObservationSensor(config: FactoryConfig, project: string, board?: WorkerBoard | null) {
   assertProject(config, project);
   const settings = config.sensors?.['thread-observation'];
   const audience = observationAudience(config, settings?.audience ?? []);

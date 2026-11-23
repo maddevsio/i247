@@ -1,3 +1,4 @@
+import { githubGraphqlInputSchema, githubIssuePatchSchema, githubIssueWriteSchema, readGithubInput } from './input/github-request.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { vi } from 'vitest';
@@ -16,13 +17,13 @@ export function taskCommandScenario() {
     if (command === 'git') return 'a'.repeat(40);
     calls.push(args!.join(' '));
     if (args!.includes('graphql')) {
-      const { query } = JSON.parse(String((options as { input: string }).input));
+      const { query } = readGithubInput(options, githubGraphqlInputSchema);
       return JSON.stringify({ data: nativeResponse(query, native) });
     }
     if (args!.includes('--paginate')) return created ? JSON.stringify({ ...issue, title: 'Native task' }) : '';
     if (args![1] === 'user') return '{"login":"blitz-1306"}';
-    if (args!.includes('POST')) { const payload = JSON.parse(String((options as { input: string }).input)); issue.body = payload.body; issue.labels = payload.labels.map((name: string) => ({ name })); created = true; }
-    if (args!.includes('PATCH')) { const payload = JSON.parse(String((options as { input: string }).input)); issue.body = payload.body; if (payload.labels) issue.labels = payload.labels.map((name: string) => ({ name })); }
+    if (args!.includes('POST')) { const payload = readGithubInput(options, githubIssueWriteSchema); issue.body = payload.body; issue.labels = payload.labels.map(name => ({ name })); created = true; }
+    if (args!.includes('PATCH')) { const payload = readGithubInput(options, githubIssuePatchSchema); issue.body = payload.body; if (payload.labels) issue.labels = payload.labels.map(name => ({ name })); }
     return JSON.stringify(issue);
   });
   const values = { config: path, project: 'example', role: 'coordinator', session: 'coordinator-session', title: 'Native task', state: 'auto', priority: 'high', format: 'json', 'input-file': input };

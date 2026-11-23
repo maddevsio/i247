@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { repositoryAlias, repositoryStorageKey } from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +11,23 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Settings = FactoryConfig['delivery']['queue'];
 type Candidate = { root: string; repository: string; pr: number; head: string; base: string; ref: string; owner: string };
-const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const sha = commitShaSchema;
+const openPull = z.object({
+  number: z.number(),
+  state: z.literal('open'),
+  draft: z.literal(false),
+  merged: z.literal(false),
+  head: z.object({ sha, ref: z.string(), repo: z.object({ full_name: z.string().transform(repositoryAlias) }) }),
+});
+const queueBinding = z.object({
+  version: z.literal(1),
+  repository: z.string().transform(repositoryStorageKey),
+  pr: z.number(),
+  head: sha,
+  ref: z.string(),
+});
+const queuePlan = queueBinding.extend({ base: sha, merge: sha }).strict();
+
 
 /** Prepare objects without a checkout, durably retain the candidate before its leased push. */
 export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
@@ -20,18 +37,30 @@ export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
     timeout: settings.gitTimeoutMs, env: { ...process.env, GIT_AUTHOR_NAME: settings.commitAuthorName, GIT_AUTHOR_EMAIL: settings.commitAuthorEmail,
       GIT_COMMITTER_NAME: settings.commitAuthorName, GIT_COMMITTER_EMAIL: settings.commitAuthorEmail }, stdio: ['pipe', 'pipe', 'pipe'] });
   git(['check-ref-format', '--branch', ref]);
-  const observe = () => z.object({ number: z.literal(pr), state: z.literal('open'), draft: z.literal(false), merged: z.literal(false),
-    head: z.object({ sha, ref: z.literal(ref), repo: z.object({ full_name: z.string().transform(repositoryAlias).pipe(z.literal(repositoryAlias(repository))) }) }) }).parse(github(`repos/${repository}/pulls/${pr}`)).head.sha;
+  const observe = () => {
+    const pull = openPull.parse(github(`repos/${repository}/pulls/${pr}`));
+    if (pull.number !== pr || pull.head.ref !== ref || pull.head.repo.full_name !== repositoryAlias(repository)) {
+      throw new VerbRefusal(`${owner}: PR identity changed; rerun deliver-queue after checking the candidate`);
+    }
+    return pull.head.sha;
+  };
   const live = observe();
   const binding = { version: 1 as const, repository: repositoryStorageKey(repository), pr, head, base, ref };
   const directory = resolve(root, settings.stateDirectory);
-  const identitySchema = z.object({ version: z.literal(1), repository: z.string().transform(repositoryStorageKey).pipe(z.literal(repositoryStorageKey(repository))), pr: z.literal(pr), head: z.literal(head), ref: z.literal(ref) });
-  const schema = identitySchema.extend({ base: sha, merge: sha }).strict();
+  const matchesBinding = (record: z.infer<typeof queueBinding>) => record.repository === binding.repository
+    && record.pr === pr && record.head === head && record.ref === ref;
   // Discover legacy base-keyed plans too; main moving never retires a saved candidate.
-  const retained = existsSync(directory) ? readdirSync(directory).find(name => name.endsWith('.json')
-    && identitySchema.safeParse(JSON.parse(readFileSync(join(directory, name), 'utf8'))).success) : undefined;
+  const retained = existsSync(directory) ? readdirSync(directory).find(name => {
+    if (!name.endsWith('.json')) return false;
+    const record = queueBinding.safeParse(JSON.parse(readFileSync(join(directory, name), 'utf8')));
+    return record.success && matchesBinding(record.data);
+  }) : undefined;
   const path = join(directory, retained ?? createHash('sha256').update(JSON.stringify(binding)).digest('hex') + '.json');
-  const load = () => schema.parse(JSON.parse(readFileSync(path, 'utf8')));
+  const load = () => {
+    const plan = queuePlan.parse(JSON.parse(readFileSync(path, 'utf8')));
+    if (!matchesBinding(plan)) throw new VerbRefusal(`${owner}: retained merge plan identity changed; inspect ${path}`);
+    return plan;
+  };
   const saved = retained ? load() : null;
   git(['fetch', '--no-tags', '--no-write-fetch-head', `https://github.com/${repository}.git`, live, base, ...saved ? [saved.base] : []]);
   createAbsentPlan(candidate, git, live, directory, path, binding);
@@ -47,22 +76,21 @@ export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
 function createAbsentPlan(candidate: Candidate, git: (args: string[], input?: string) => string, live: string, directory: string, path: string,
   binding: { version: 1; repository: string; pr: number; head: string; base: string; ref: string }) {
   const { head, base, ref, owner, pr } = candidate;
-  if (!existsSync(path)) {
-    if (live !== head) throw new VerbRefusal(`${owner}: PR head changed before merge preparation; rerun deliver-queue against the current candidate`);
-    let tree: string;
-    try { tree = sha.parse(git(['merge-tree', '--write-tree', '--no-messages', head, base]).trim()); }
-    catch (error) {
-      if ((error as { status?: number }).status === 1) throw new VerbRefusal(`${owner}: merge conflict; git fetch origin; git switch ${ref}; git merge ${base}; resolve and publish task-impl before retrying deliver-queue`);
-      throw error;
-    }
-    const merge = sha.parse(git(['commit-tree', tree, '-p', head, '-p', base], `Factory clean base merge for PR #${pr}\n`).trim());
-    mkdirSync(directory, { recursive: true });
-    const temporary = mkdtempSync(join(directory, 'prepare-'));
-    try {
-      const staged = join(temporary, 'plan.json');
-      writeFileSync(staged, JSON.stringify({ ...binding, merge }), { mode: 0o600, flush: true });
-      try { linkSync(staged, path); }
-      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
-    } finally { rmSync(temporary, { recursive: true, force: true }); }
+  if (existsSync(path)) return;
+  if (live !== head) throw new VerbRefusal(`${owner}: PR head changed before merge preparation; rerun deliver-queue against the current candidate`);
+  let tree: string;
+  try { tree = sha.parse(git(['merge-tree', '--write-tree', '--no-messages', head, base]).trim()); }
+  catch (error) {
+    if ((error as { status?: number }).status === 1) throw new VerbRefusal(`${owner}: merge conflict; git fetch origin; git switch ${ref}; git merge ${base}; resolve and publish task-impl before retrying deliver-queue`);
+    throw error;
   }
+  const merge = sha.parse(git(['commit-tree', tree, '-p', head, '-p', base], `Factory clean base merge for PR #${pr}\n`).trim());
+  mkdirSync(directory, { recursive: true });
+  const temporary = mkdtempSync(join(directory, 'prepare-'));
+  try {
+    const staged = join(temporary, 'plan.json');
+    writeFileSync(staged, JSON.stringify({ ...binding, merge }), { mode: 0o600, flush: true });
+    try { linkSync(staged, path); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
+  } finally { rmSync(temporary, { recursive: true, force: true }); }
 }

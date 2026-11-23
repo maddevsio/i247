@@ -14,7 +14,7 @@ import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 
 type Snapshot = CapacitySnapshot & { detail?: string };
 
-const cacheSchema = z.object({ key: z.string(), stored_at: z.number(), snapshot: capacityResultSchema });
+export const capacityCacheSchema = z.object({ key: z.string(), stored_at: z.number(), snapshot: capacityResultSchema });
 
 function unknown(source: CapacitySnapshot['source'], reason: CapacitySnapshot['reason']): CapacitySnapshot {
   return { source, status: 'unknown', reason, observed_at: null, freshness: 'unknown', cached: false, products: [] };
@@ -36,7 +36,8 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>, freshMill
   }
   if (result.error || result.status !== 0) {
     const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
-    return unknown('command', code === 'ETIMEDOUT' ? 'timeout' : code === 'ENOBUFS' ? 'output_limit' : 'command_failed');
+    if (code === 'ETIMEDOUT') return unknown('command', 'timeout');
+    return unknown('command', code === 'ENOBUFS' ? 'output_limit' : 'command_failed');
   }
   try {
     const input = externalCapacitySchema.parse(JSON.parse(result.stdout));
@@ -65,7 +66,7 @@ async function subscriptionCapacity(config: FactoryConfig, policy: Policy): Prom
   const key = createHash('sha256').update(JSON.stringify([source.command, source.cwd])).digest('hex');
   const now = Date.now();
   try {
-    const cache = cacheSchema.parse(JSON.parse(readFileSync(source.cacheFile, 'utf8')));
+    const cache = capacityCacheSchema.parse(JSON.parse(readFileSync(source.cacheFile, 'utf8')));
     if (cache.snapshot.status === 'available' && cache.key === key && now >= cache.stored_at && now - cache.stored_at < policy.capacityReuseMs) {
       return current({ ...cache.snapshot, cached: true }, now, policy.capacityFreshMs);
     }

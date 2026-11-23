@@ -2,7 +2,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from './temp-directory.js';
 import { configuration } from './configuration.js';
-import { beforeEach } from 'vitest';
+import { beforeEach, onTestFinished } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { registerBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
@@ -28,4 +28,10 @@ export function fixtureConfigFile(options: { taskStartReceipt?: boolean } = {}) 
     });
   });
   return { path, remove: directory.remove };
+}
+
+export function testConfigFile() {
+  const fixture = fixtureConfigFile();
+  onTestFinished(fixture.remove);
+  return fixture;
 }

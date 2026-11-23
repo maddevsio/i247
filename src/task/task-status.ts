@@ -1,3 +1,5 @@
+import { isoHourMinute } from '../model/time-units.js';
+import { commitShaSchema } from '../model/commit-sha.js';
 import { workflowResult } from '../publication/workflow-admission.js';
 import { stalledSignal } from './task-stalled.js';
 import * as commandStorage from '../cli/command-storage.js';
@@ -62,7 +64,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
   const native = taskFieldsDriver(config).readIssue(config.repository, number);
   return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
-    number => z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }).optional() }).parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType) };
+    number => statusPullSchema.parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType) };
 }
 
 /** Shared projection for single-task and project-wide observations. */
@@ -82,7 +84,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
     commands: (metadata?.requests ?? []).flatMap(receipt => {
       const command = receipt.command;
       if (!command) return [];
-      const who = `${command.alias} ${command.verb} since ${command.startedAt.slice(11, 16)}`;
+      const who = `${command.alias} ${command.verb} since ${isoHourMinute(command.startedAt)}`;
       return [{ requestId: receipt.id, ...commandStorage.storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
     }),
     ...canonicalTaskState(metadata), decisions, publication,
@@ -174,7 +176,8 @@ function taskDiagnostic(config: StatusConfig, observation: TaskObservation, pare
   const refusal = admissionRefusal(parent.labels, config.policy);
   if (diagnostic) advisory.admission = { state: 'no', reason: 'invalid_factory_task', references: [observation.issue.html_url], next: diagnostic };
   else if (refusal) {
-    diagnostic = refusal.startsWith('backlog') ? 'backlog — supervisor moves to ready with task-edit --state auto' : refusal.startsWith('ready') ? 'triage: label ready or backlog; coordinator verifies admission' : refusal;
+    if (refusal.startsWith('backlog')) diagnostic = 'backlog — supervisor moves to ready with task-edit --state auto';
+    else diagnostic = refusal.startsWith('ready') ? 'triage: label ready or backlog; coordinator verifies admission' : refusal;
     advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: diagnostic };
   }
 
@@ -186,3 +189,5 @@ function canonicalTaskState(metadata: TaskMetadata) {
     delivery: metadata?.delivery, executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? []
   };
 }
+
+const statusPullSchema = z.object({ head: z.object({ sha: commitShaSchema }), base: z.object({ sha: commitShaSchema }).optional() });

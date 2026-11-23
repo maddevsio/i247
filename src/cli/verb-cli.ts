@@ -24,7 +24,16 @@ export function runVerbCommand(command: string, values: Record<string, string | 
 }
 
 function commandFields(command: string) {
-  return command === 'task-triage' ? ['action', 'reason'] : command === 'task-assign' ? ['target-role', 'target-session'] : command === 'task-release' ? ['target-role'] : command === 'task-impl' ? ['pr', 'summary'] : ['review', 'decide'].includes(command) ? ['pr', 'verdict', 'notes'] : command === 'deliver' ? ['pr'] : [];
+  switch (command) {
+    case 'task-triage': return ['action', 'reason'];
+    case 'task-assign': return ['target-role', 'target-session'];
+    case 'task-release': return ['target-role'];
+    case 'task-impl': return ['pr', 'summary'];
+    case 'review':
+    case 'decide': return ['pr', 'verdict', 'notes'];
+    case 'deliver': return ['pr'];
+    default: return [];
+  }
 }
 
 function meaningInput(command: string, values: Record<string, string | undefined>, positionals: string[]) {
@@ -34,7 +43,11 @@ function meaningInput(command: string, values: Record<string, string | undefined
   const input: Record<string, unknown> = { command, projectId: values.project, issue: Number(values.issue!) };
   for (const field of fields) {
     const value = values[field]!;
-    input[field === 'target-role' ? 'targetRole' : field === 'target-session' ? 'targetSession' : field] = field === 'pr' ? Number(value) : field === 'notes' ? values.text ?? readFileSync(value, 'utf8') : value;
+    const targetField = field === 'target-role' ? 'targetRole' : field;
+    const key = field === 'target-session' ? 'targetSession' : targetField;
+    if (field === 'pr') input[key] = Number(value);
+    else if (field === 'notes') input[key] = values.text ?? readFileSync(value, 'utf8');
+    else input[key] = value;
   }
   optionalFields(command, input, values);
   return input;

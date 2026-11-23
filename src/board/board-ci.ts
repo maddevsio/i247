@@ -9,7 +9,7 @@ import type { ReadinessConfig } from '../pr/pr-observation.js';
 
 export class BoardCiObservationError extends Error {}
 
-const workflowRun = z.object({ url: z.string(), event: z.string(), runAttempt: z.number().int().positive(), createdAt: z.string(), updatedAt: z.string(), displayTitle: z.string().optional(), file: z.object({ path: z.string() }), workflow: z.object({ name: z.string() }) });
+const workflowRun = z.object({ url: z.string(), event: z.string(), runAttempt: z.int().positive(), createdAt: z.string(), updatedAt: z.string(), displayTitle: z.string().optional(), file: z.object({ path: z.string() }), workflow: z.object({ name: z.string() }) });
 const check = z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullable(), startedAt: z.string().nullable(), completedAt: z.string().nullable(), detailsUrl: z.string().nullable(), url: z.string() });
 const suite = z.object({ head: z.string().optional(), app: z.object({ slug: z.string() }).nullable(), status: z.string(), conclusion: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(), workflowRun: workflowRun.nullable(), checkRuns: boardConnection(check) });
 const commit = z.object({ oid: z.string(), checkSuites: boardConnection(suite) });
@@ -22,9 +22,11 @@ function candidateRun(row: Suite, sha: string) {
     status: row.status.toLowerCase(), conclusion: row.conclusion?.toLowerCase() ?? null, created_at: run.createdAt, updated_at: run.updatedAt, html_url: run.url });
 }
 
+const attemptJobsSchema = z.object({ total_count: z.number(), jobs: z.array(jobSchema) });
+
 /** CheckRun has no runAttempt: verify only job/attempt ownership with REST, not run discovery. */
 function attemptJobs(settings: Pick<ReadinessConfig, 'repository'>, run: z.infer<typeof runSchema>, sha: string, checks: z.infer<typeof check>[], knownJobs?: unknown) {
-  const collection = z.object({ total_count: z.number(), jobs: z.array(jobSchema) }).parse(knownJobs === undefined ? ciApi(`repos/${settings.repository}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`) : knownJobs);
+  const collection = attemptJobsSchema.parse(knownJobs === undefined ? ciApi(`repos/${settings.repository}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`) : knownJobs);
   if (collection.total_count !== collection.jobs.length) throw new BoardCiObservationError('Incomplete job attempt');
   if (collection.jobs.some(job => job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== sha)) throw new BoardCiObservationError('Job attempt identity mismatch');
   return collection.jobs.map(job => {

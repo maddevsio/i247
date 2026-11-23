@@ -8,6 +8,9 @@ import { join } from 'node:path';
 import { acquireLock } from '../platform/node-lock.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
+const writerAdmissionBudgetMs = 120_000;
+const writerRetryDelayMs = 250;
+
 const held = new Set<string>();
 
 /** Cooperating writers on one host share a directory lock across checkouts and processes. */
@@ -30,7 +33,7 @@ export function withIssueWriter<T>(repository: string, issue: number, operation:
 }
 
 function waitForWriter(directory: string, key: string, ownerFile: string, repository: string, issue: number) {
-  const deadline = performance.now() + 120000;
+  const deadline = performance.now() + writerAdmissionBudgetMs;
   let reported = false;
   try {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -39,7 +42,7 @@ function waitForWriter(directory: string, key: string, ownerFile: string, reposi
       if (release) return release;
       if (performance.now() >= deadline) throw new VerbRefusal(`Writer busy for ${repository}#${issue} after 120s; retry the same command`);
       if (!reported) { reportWriter(ownerFile, repository, issue); reported = true; }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, writerRetryDelayMs);
     }
   } catch (error) {
     if (error instanceof VerbRefusal) throw error;
@@ -51,7 +54,7 @@ function reportWriter(file: string, repository: string, issue: number) {
   let owner = 'unknown';
   let ageMs: number | undefined;
   try {
-    const record = JSON.parse(readFileSync(file, 'utf8'));
+    const record = JSON.parse(readFileSync(file, 'utf8')) as { owner?: unknown; startedAt?: unknown };
     if (typeof record.owner === 'string' && typeof record.startedAt === 'number') {
       owner = record.owner; ageMs = Math.max(0, Date.now() - record.startedAt);
     }

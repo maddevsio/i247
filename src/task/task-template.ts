@@ -3,6 +3,8 @@ import { defaultPolicy } from '../config/policy.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { markdownLines } from '../cli/markdown-source.js';
 
+const criterionNumberWidth = 2;
+
 export type TaskCommand = (values: Record<string, string | boolean | undefined>, positionals: string[], write: (text: string) => void) => void;
 
 export function references(value: string | undefined, field: string): number[] {
@@ -24,7 +26,7 @@ export function taskText(source: string, locale: { sections: string[] }, limit =
   const criteria = lines.filter(item => !item.code && item.offset > headings[3].offset && item.line.trim());
   if (criteria.length === 0) throw new VerbRefusal('Acceptance criteria must contain unchecked AC-NN checklist items');
   for (const [index, item] of criteria.entries()) {
-    const expected = `AC-${String(index + 1).padStart(2, '0')}`;
+    const expected = `AC-${String(index + 1).padStart(criterionNumberWidth, '0')}`;
     if (!new RegExp(`^- \\[ \\] \\*\\*${expected}\\*\\* — \\S.*$`).test(item.line)) throw new VerbRefusal(`Acceptance criterion ${index + 1}: expected unchecked **${expected}** with non-empty text; missing, duplicate or unordered AC code`);
   }
   const final = criteria.at(-1)!.line;

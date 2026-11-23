@@ -1,2 +1,3 @@
 import { progressProcess } from './progress-process.ts';
-process.exitCode = await progressProcess(process.argv[2], process.argv.slice(3));
+const [, , command, ...args] = process.argv;
+process.exitCode = await progressProcess(command, args);

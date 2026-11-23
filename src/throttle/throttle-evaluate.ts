@@ -27,7 +27,8 @@ export function evaluateThrottle(buckets: ThrottleBucket[], previous: ThrottleRe
   }
   const effective = reasons.filter(reason => !reason.visibilityOnly);
   const caps = effective.filter(reason => reason.cap !== null).map(reason => reason.cap!);
-  return { mode: effective.some(reason => reason.strategy === 'stop') ? 'stop' : caps.length ? 'narrow' : 'normal',
+  const limitedMode = caps.length ? 'narrow' : 'normal';
+  return { mode: effective.some(reason => reason.strategy === 'stop') ? 'stop' : limitedMode,
     maxImplementers: caps.length ? Math.min(...caps) : null, reasons, unknown };
 }
 

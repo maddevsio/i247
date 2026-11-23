@@ -3,6 +3,9 @@ import { realpathSync } from 'node:fs';
 import type { FactoryConfig } from '../config/config.js';
 import { authorize, type Actor } from '../config/authorization.js';
 
+const errorTextLimit = 1_024;
+const outputTextLimit = 8_192;
+
 interface VerificationResult {
   passed: boolean;
   command: string[];
@@ -48,7 +51,7 @@ export function runVerification(config: FactoryConfig, actor: Actor,
     }
     result.passed = !execution.error && execution.status === 0;
   } catch (error) {
-    result.error = String(error).slice(0, 1024);
+    result.error = String(error).slice(0, errorTextLimit);
   }
   return result;
 }
@@ -61,8 +64,8 @@ function executeVerification(result: VerificationResult, actual: string, timeout
     env: environment, timeout: timeoutMs, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
   result.exitCode = execution.status;
   result.signal = execution.signal;
-  result.stdout = (execution.stdout ?? '').slice(0, 8192);
-  result.stderr = (execution.stderr ?? '').slice(0, 8192);
-  result.error = execution.error ? execution.error.message.slice(0, 1024) : null;
+  result.stdout = (execution.stdout ?? '').slice(0, outputTextLimit);
+  result.stderr = (execution.stderr ?? '').slice(0, outputTextLimit);
+  result.error = execution.error ? execution.error.message.slice(0, errorTextLimit) : null;
   return execution;
 }

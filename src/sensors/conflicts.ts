@@ -7,7 +7,7 @@ export const conflictsSensor = {
   schema: z.object({
     since: z.string().regex(/^[1-9][0-9]*d$/),
     files: z.array(z.object({ file: z.string(), count: z.number() })),
-    topN: z.number().int().positive().optional(),
+    topN: z.int().positive().optional(),
   }),
   read(config: FactoryConfig) {
     const { historyDays = 1, topN } = config.sensors?.conflicts ?? {};

@@ -57,7 +57,10 @@ function mergeCiAction(ci: NonNullable<BoardFacts['ci']>, pull: NonNullable<Retu
 }
 
 function candidateAction(row: ReturnType<typeof readinessForIssue>['outcomes'][number], mark: string, task: Task, contract: ReturnType<typeof readinessForIssue>, readiness: NonNullable<ReturnType<typeof prStatus>>, implementer: string, ciPassed: boolean) {
-  if (row.source === 'result') return { actor: task.owner, next: contract.workflow ? row.next : ciPassed ? 'Publish task-impl (CI green)' : 'Complete candidate and publish task-impl after CI', actionable: true };
+  if (row.source === 'result') {
+    const next = ciPassed ? 'Publish task-impl (CI green)' : 'Complete candidate and publish task-impl after CI';
+    return { actor: task.owner, next: contract.workflow ? row.next : next, actionable: true };
+  }
   if (row.source === 'ci') return contract.delivery.freshness === 'head-contains-base'
     ? { actor: implementer, next: 'Inspect current-head CI', actionable: true }
     : { actor: 'CI operator', next: readiness.next, actionable: true };

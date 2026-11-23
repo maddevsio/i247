@@ -1,3 +1,4 @@
+import { mergeParentCount } from '../model/git-identity.js';
 import { execFileSync } from 'node:child_process';
 
 type Git = (args: string[], input?: string) => string;
@@ -19,7 +20,7 @@ export function decisionCarryover(candidate: Candidate, git: Git = (args, input)
     const resolutions: string[] = [];
     while (cursor !== approved) {
       const parents = git(['show', '-s', '--format=%P', cursor]).trim().split(/\s+/);
-      if (parents.length !== 2 || !parents.every(value => sha.test(value))) return { carry: false, reason: 'task commits changed' };
+      if (parents.length !== mergeParentCount || !parents.every(value => sha.test(value))) return { carry: false, reason: 'task commits changed' };
       if (git(['merge-base', parents[1]!, base]).trim() !== parents[1]) return { carry: false, reason: 'non-base merge' };
       if (git(['show', '--remerge-diff', '--format=', '--no-ext-diff', '--no-textconv', '--no-color', '--ignore-submodules=none', cursor]) !== '') resolutions.push(cursor);
       cursor = parents[0]!;

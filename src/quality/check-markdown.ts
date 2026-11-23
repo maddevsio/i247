@@ -1,4 +1,8 @@
+import { millisecondsPerSecond, secondsPerMinute } from '../model/time-units.ts';
 import type { CheckBrief } from './check-result.ts';
+
+const minimumFenceLength = 3;
+const millisecondsPerMinute = millisecondsPerSecond * secondsPerMinute;
 
 export function checkMarkdown(brief: CheckBrief) {
   const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replaceAll('`', '&#96;').replaceAll('\n', '<br>');
@@ -14,12 +18,12 @@ export function checkMarkdown(brief: CheckBrief) {
 
 /** Preserve tool output inside a fence that its contents cannot close. */
 export function markdownCodeBlock(text: string): string {
-  const fence = '`'.repeat(Math.max(3, ...Array.from(text.matchAll(/`+/g), match => match[0].length + 1)));
+  const fence = '`'.repeat(Math.max(minimumFenceLength, ...Array.from(text.matchAll(/`+/g), match => match[0].length + 1)));
   return [fence, text, fence].join('\n');
 }
 
 function duration(ms: number): string {
-  if (ms < 1000) return `${ms} ms`;
-  const human = ms < 60000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.floor(ms / 60000)}m ${Math.round(ms % 60000 / 1000)}s`;
+  if (ms < millisecondsPerSecond) return `${ms} ms`;
+  const human = ms < millisecondsPerMinute ? `${(ms / millisecondsPerSecond).toFixed(1)} s` : `${Math.floor(ms / millisecondsPerMinute)}m ${Math.round(ms % millisecondsPerMinute / millisecondsPerSecond)}s`;
   return `${human} (${ms} ms)`;
 }

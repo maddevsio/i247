@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 export const githubPage = z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable().default(null) });
-export const githubConnection = <T extends z.ZodType>(node: T) => z.object({ nodes: z.array(node), pageInfo: githubPage });
+const connectionPage = z.object({ pageInfo: githubPage });
+
+/** Specialize the shared cursor envelope when declaring each query schema. */
+export const githubConnection = <T extends z.ZodType>(node: T) => connectionPage.extend({ nodes: node.array() });
 export const githubCompleteConnection = <T extends z.ZodType>(node: T) => githubConnection(node).refine(connection => !connection.pageInfo.hasNextPage, 'Incomplete GraphQL connection');
 
 /** Reusable connection traversal; duplicate/null cursors must never look like a complete list. */

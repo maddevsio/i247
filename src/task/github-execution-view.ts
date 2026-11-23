@@ -35,7 +35,9 @@ function executionSection(before: IssueResponse, state: BodyState, settings: Rea
 }
 
 function executionNext(state: BodyState, currentRequirements: boolean, pending: ReturnType<typeof pendingPublications>) {
-  return pending.length ? `Retry the same operation: ${pending.map(r => r.id).join(', ')}` : currentRequirements ? state.progress?.next ?? 'Assigned owner supplies current scoped evidence' : 'Existing owner reconciles current MAIN requirements';
+  if (pending.length) return `Retry the same operation: ${pending.map(r => r.id).join(', ')}`;
+  if (!currentRequirements) return 'Existing owner reconciles current MAIN requirements';
+  return state.progress?.next ?? 'Assigned owner supplies current scoped evidence';
 }
 
 function decisionRows(state: BodyState, settings: ReadinessConfig, currentRequirements: boolean) {
@@ -43,8 +45,13 @@ function decisionRows(state: BodyState, settings: ReadinessConfig, currentRequir
   const lines = ['', '| Scope / role | Decision | SHA / cycle |', '| --- | --- | --- |'];
   for (const decision of state.decisions) {
     const effective = currentRequirements ? currentDecision(state, decision.purpose, decision.scope[0], decision.sha, decisionsFor(settings)[decision.purpose]?.roles) : null;
-    const status = effective?.id === decision.id ? decision.verdict === 'passed' ? '✅ passed' : decision.verdict === 'failed' ? '❌ failed' : '⛔ blocked' : '❔ unknown — stale, revoked or publication pending';
+    const status = effective?.id === decision.id ? decisionLabel(decision.verdict) : '❔ unknown — stale, revoked or publication pending';
     lines.push(`| ${cell(decision.scope.join(', '))} / ${cell(decision.role)} | ${status}: ${cell(decision.reason)} | ${decision.sha} / ${decision.workCycle} |`);
   }
   return lines;
+}
+
+function decisionLabel(verdict: BodyState['decisions'][number]['verdict']): string {
+  if (verdict === 'passed') return '✅ passed';
+  return verdict === 'failed' ? '❌ failed' : '⛔ blocked';
 }

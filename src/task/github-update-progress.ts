@@ -53,7 +53,7 @@ function resultUpdate(actor: Actor, input: Extract<Update, { action: 'progress' 
 
   if (assignment.workCycle !== input.workCycle) throw new VerbRefusal('Stale work cycle; next: Read task-status and reconcile the current assignment and PR head before retrying');
 
-  const head = z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
+  const head = progressHeadSchema.parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
 
   if (head.head.sha !== input.progress.sha) throw new VerbRefusal('Result SHA differs from actual PR head; next: Read task-status and reconcile the current assignment and PR head before retrying');
 
@@ -79,3 +79,5 @@ function checkpointProgress(input: Extract<Update, { action: 'checkpoint' | 'sta
           progress: input.action === 'checkpoint' ? input.progress ?? previous?.progress ?? null : null
   };
 }
+
+const progressHeadSchema = z.object({ head: z.object({ sha }) });

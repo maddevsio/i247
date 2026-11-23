@@ -1,5 +1,7 @@
+import { admissionLabel } from './task-edit-state.js';
 import { taskFieldsDriver, type TaskFieldsIntent } from '../task-fields/task-fields-driver.js';
 import { execFileSync } from 'node:child_process';
+import { z } from 'zod';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as requirements from '../publication/github-requirements.js';
@@ -31,13 +33,15 @@ export function taskNativeIntent(repository: string, values: Record<string, stri
   return intent;
 }
 
+const savedPlanSchema = z.object({ digest: z.string() });
+
 /** Reuse the durable native journal for task publication; never re-plan an uncertain write. */
 export function publishTaskNative(project: FactoryConfig, number: number, intent: TaskFieldsIntent, requestId: string, session: string) {
   const repository = project.githubReadiness!.repository;
   const path = join(project.root, '.state', 'native-metadata', requirements.digest({ repository: aliases.repositoryStorageKey(repository), requestId }) + '.json');
   let manifest;
   try {
-    const saved = JSON.parse(readFileSync(path, 'utf8'));
+    const saved = savedPlanSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
     manifest = taskFieldsDriver(project).loadPlan(path, saved.digest, taskFieldsDriver(project).planSchema);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -86,7 +90,7 @@ export function taskAdmissionLabels(project: FactoryConfig, number: number, labe
   taskFieldsDriver(project).requireIssueType(native);
   const policy = project.policy;
   const ready = native.blockedBy.nodes.every(issue => issue.state === 'CLOSED');
-  const desired = requestedState === 'backlog' ? policy.taskBacklogLabel : ready ? policy.taskReadyLabel : policy.taskWaitingLabel;
+  const desired = admissionLabel(policy, requestedState, ready);
   const managed = [policy.taskReadyLabel, policy.taskWaitingLabel, policy.taskBacklogLabel].map(name => name.toLowerCase());
   return [...labels.map(label => label.name).filter(name => !managed.includes(name.toLowerCase())), desired];
 }

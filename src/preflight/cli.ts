@@ -1,3 +1,4 @@
+import { prettyJson } from '../output/json.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { preflightExpectations } from './expectations.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -22,8 +23,9 @@ export function checkBriefingPlan(context: CliContext, config: FactoryConfig) {
 export function renderBriefingPlan(context: CliContext, config: FactoryConfig, source: string, task: unknown, rules: string[]) {
   const { values, output } = context;
   const expected = preflightExpectations(config, values.role!, values.project!, values.config!);
-  const result = { role: values.role, instruction, briefing: JSON.parse(source), rules, task: task ?? null, expected };
-  output(result, () => `${instruction}\n\n${source}\nRole rules:\n${rules.map(rule => `rule: ${rule}`).join('\n')}\nTask stage and prerequisites:\n${JSON.stringify(result.task, null, 2)}\nStage help and expected steps (conditional on assignment and task-status):\n${JSON.stringify(expected, null, 2)}\n\n${instruction}\n`);
+  const briefing: unknown = JSON.parse(source);
+  const result = { role: values.role, instruction, briefing, rules, task: task ?? null, expected };
+  output(result, () => `${instruction}\n\n${source}\nRole rules:\n${rules.map(rule => `rule: ${rule}`).join('\n')}\nTask stage and prerequisites:\n${prettyJson(result.task)}\nStage help and expected steps (conditional on assignment and task-status):\n${prettyJson(expected)}\n\n${instruction}\n`);
 }
 
 function readChecklist(path: string): string {

@@ -69,7 +69,10 @@ export function observedWorkflowStage(model: Workflow | undefined, passed: Param
   const delivery = deliveryStages(model);
   const first = firstIncompleteWorkflowStage(stages, passed);
   const eligible = first?.criterion.source === 'ci' ? stages.find(stage => 'decision' in stage.owner && stage.requires.every(row => passed(row, stage)) && stage.criteria.some(row => !passed(row, stage))) : undefined;
-  return (delivered ? terminals.length === 1 ? terminals[0] : undefined : eligible ?? (first ? observedPredecessor(stages, first, passed) : delivery.length === 1 ? delivery[0] : undefined))?.id;
+  if (delivered) return terminals.length === 1 ? terminals[0].id : undefined;
+  if (eligible) return eligible.id;
+  if (first) return observedPredecessor(stages, first, passed)?.id;
+  return delivery.length === 1 ? delivery[0].id : undefined;
 }
 
 function observedPredecessor(stages: ReturnType<typeof workflowStages>, first: NonNullable<ReturnType<typeof firstIncompleteWorkflowStage>>, passed: Parameters<typeof firstIncompleteWorkflowStage>[1]) {

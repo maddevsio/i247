@@ -48,3 +48,9 @@ export function scheduleFixture(condition = 'threshold') {
   set(2);
   return { config, directory, set };
 }
+
+export function testSchedule(condition?: string) {
+  const fixture = scheduleFixture(condition);
+  onTestFinished(fixture.directory.remove);
+  return fixture;
+}

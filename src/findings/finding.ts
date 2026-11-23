@@ -1,3 +1,4 @@
+import { prettyJson } from '../output/json.js';
 import { readFileSync } from 'node:fs';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
@@ -55,7 +56,7 @@ export function runFinding(values: Values, positionals: string[], write: (text: 
         if (inventory.status === 'unknown') throw new VerbRefusal(inventory.reason!);
         const record = [...inventory.items, ...inventory.observations].find(item => item.id === values.id);
         if (!record || values.entity && record.kind !== values.entity) throw new VerbRefusal('Unknown local entity ID');
-        result = record; rendered = JSON.stringify(record, null, 2) + '\n';
+        result = record; rendered = prettyJson(record) + '\n';
       }
     }
     write(values.format === 'json' ? JSON.stringify(result) + '\n' : rendered);

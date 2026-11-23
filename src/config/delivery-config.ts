@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-const deliveryBatchMaxSchema = z.number().int().positive().safe().default(3).describe('Maximum decided PRs per candidate CI; 1 retains serial delivery.');
+export const defaultDeliveryBatchMax = 3;
+
+const deliveryBatchMaxSchema = z.int().positive().default(defaultDeliveryBatchMax).describe('Maximum decided PRs per candidate CI; 1 retains serial delivery.');
 
 export const deliveryBatchSchema = z.strictObject({ max: deliveryBatchMaxSchema });
 export const operationalDeliveryBatchSchema = z.strictObject({ max: deliveryBatchMaxSchema.meta({ operational: true }) });
@@ -15,7 +17,7 @@ export type DeliveryStrategy = z.infer<typeof deliveryStrategySchema>;
 
 /** Resolve configured intent into the strategy and cap used by existing delivery guards. */
 export function deliveryExecution(delivery?: { strategy?: DeliveryStrategy; batch?: { max?: number } }) {
-  const configuredMax = delivery?.batch?.max ?? deliveryBatchSchema.parse({}).max;
+  const configuredMax = delivery?.batch?.max ?? defaultDeliveryBatchMax;
   const batchMax = delivery?.strategy === 'serial' ? 1 : configuredMax;
   return { strategy: (batchMax > 1 ? 'batch' : 'serial') as DeliveryStrategy, batchMax, configuredMax };
 }

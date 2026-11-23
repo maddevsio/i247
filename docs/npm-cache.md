@@ -4,7 +4,8 @@ The [untrusted npm cache decision](adr/active/untrusted-npm-content-cache.md)
 records authorization, trust limits and historical evidence from issue #18.
 The sections below describe the current implementation and its fixture tests.
 
-`setup-node@v4` still selects Node22; WASI remains selected for the gate. After
+`setup-node@v4` still selects Node22. The install step sets the WASI flag;
+checks load their bindings normally. After
 setup, the workflow derives an identity from OS, architecture, exact Node/npm
 versions and the SHA256 of the checked-in lockfile. A repository-ID/ref hash
 names the local directory under `~/.cache/i247/npm-content-v1/`.
@@ -45,7 +46,7 @@ command, requiring an explicit investigation/retry rather than hiding the error.
 
 ## Fixture verification
 
-`tests/quality/quick-check.npm-cache.test.ts` runs the shipped workflow shell scripts against a real
+`tests/quality/quick-check.npm-cache.non-isolated.test.ts` runs the shipped workflow shell scripts against a real
 loopback HTTP fixture registry and integrity-pinned tarball. It checks actual
 cold/warm installs, stale node_modules replacement, deleted/corrupt content
 refetch, partial index, restored archive, lock/architecture/ref changes and

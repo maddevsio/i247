@@ -1,3 +1,4 @@
+import { bytesPerMebibyte } from '../model/byte-units.js';
 import { githubDownload } from '../github/github-process.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -7,8 +8,10 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 type ImageSource = { body_html?: string | null; created_at?: string; user?: { login: string } };
 type Attachment = { url: string; source: string };
 const maxImages = 100;
-const maxBytes = 10 * 1024 * 1024;
-const totalBytes = 50 * 1024 * 1024;
+const maxAttachmentMebibytes = 10;
+const maxTotalMebibytes = 50;
+const maxBytes = maxAttachmentMebibytes * bytesPerMebibyte;
+const totalBytes = maxTotalMebibytes * bytesPerMebibyte;
 
 /** Keep signed URLs only in memory; sources, not bearer URLs, are reported. */
 export function imageAttachments(issue: ImageSource & { number: number }, comments: (ImageSource & { id: number })[]): Attachment[] {

@@ -5,10 +5,10 @@ import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { withIssueWriter } from '../publication/issue-writer.js';
-import { throttleReasonSchema, type ThrottleReason } from '../config/throttle-schema.js';
+import { throttleReasonsSchema, type ThrottleReason } from '../config/throttle-schema.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-const record = z.object({ digest: z.string(), reasons: z.array(throttleReasonSchema) });
+const record = z.object({ digest: z.string(), reasons: throttleReasonsSchema });
 
 /** A project key, independent of checkout paths, serializes cooperating admissions on this host. */
 export function withThrottleStore<T>(projectKey: string, operation: (path: string) => T): T {

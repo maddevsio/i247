@@ -1,13 +1,19 @@
+import { secondsPerMinute } from '../model/time-units.js';
 import { z } from 'zod';
 
-const text = z.string().trim().min(1).max(16000);
+const scheduleTextLimit = 16_000;
+const maximumIntervalSeconds = 31_536_000;
+const maximumReceiptAgeSeconds = 86_400;
+const defaultObservationAgeSeconds = 900;
+
+const text = z.string().trim().min(1).max(scheduleTextLimit);
 const role = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 const sensorWork = z.strictObject({
   sensors: z.array(text).min(1),
   condition: z.enum(['threshold', 'changed']),
 });
 const timing = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('interval'), intervalSeconds: z.number().int().positive().max(31536000) }),
+  z.strictObject({ kind: z.literal('interval'), intervalSeconds: z.int().positive().max(maximumIntervalSeconds) }),
   z.strictObject({ kind: z.literal('once'), at: z.iso.datetime() }),
 ]);
 const declaration = {
@@ -15,8 +21,8 @@ const declaration = {
   audience: z.array(role).min(1).refine(values => new Set(values).size === values.length, 'Duplicate schedule audience'),
   timing,
   enabled: z.boolean().default(true),
-  graceSeconds: z.number().int().nonnegative().max(86400).default(60),
-  observationMaxAgeSeconds: z.number().int().positive().max(86400).default(900),
+  graceSeconds: z.int().nonnegative().max(maximumReceiptAgeSeconds).default(secondsPerMinute),
+  observationMaxAgeSeconds: z.int().positive().max(maximumReceiptAgeSeconds).default(defaultObservationAgeSeconds),
 };
 
 /** Canonical declarations; the existing sensor runner is switched at its explicit integration boundary. */
@@ -26,7 +32,7 @@ export const scheduleDeclarationSchema = z.discriminatedUnion('backend', [
     z.strictObject({ kind: z.literal('context'), reference: role }),
   ]) }),
   z.strictObject({ ...declaration, backend: z.literal('i247'), contents: sensorWork.extend({ kind: z.literal('sensors') }) }),
-]).refine(value => value.backend !== 't3' || value.timing.kind !== 'interval' || value.timing.intervalSeconds >= 60,
+]).refine(value => value.backend !== 't3' || value.timing.kind !== 'interval' || value.timing.intervalSeconds >= secondsPerMinute,
   'T3 interval schedules require at least 60 seconds');
 export type ScheduleDeclaration = z.infer<typeof scheduleDeclarationSchema>;
 

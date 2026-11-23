@@ -1,3 +1,4 @@
+import { percentScale } from '../model/percent.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleBucket } from './throttle-evaluate.js';
 import type { ThrottleConfig } from '../config/throttle-schema.js';
@@ -34,7 +35,7 @@ export function providerBucket(name: string, provider: NonNullable<ThrottleConfi
 function githubBucket(name: string, levels: ThrottleBucket['levels'], quota: CapacitySnapshot['github'], now: number, recent: boolean, observedAt: number): ThrottleBucket {
   return { key: 'github/' + name, levels, visibilityOnly: false,
     fresh: recent && quota != null && quota.limit > 0 && Date.parse(quota.resets_at) > now,
-    remaining: quota && quota.limit > 0 ? Math.max(0, Math.min(100, quota.remaining / quota.limit * 100)) : null,
+    remaining: quota && quota.limit > 0 ? Math.max(0, Math.min(percentScale, quota.remaining / quota.limit * percentScale)) : null,
     reset: quota?.resets_at ?? null, observedAt: new Date(observedAt).toISOString() };
 }
 

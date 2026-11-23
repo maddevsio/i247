@@ -1,12 +1,13 @@
+import { prettyJson } from '../output/json.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { renderSensorAlerts } from '../sensors/sensor-alerts.js';
-import type { startupContext } from './bootstrap.js';
+import { readStartupBriefing } from './bootstrap.js';
 import { renderBoard } from '../board/render-board.js';
 import { facts, text } from '../output/text.js';
-export function renderBriefingDetails(source: ReturnType<typeof startupContext>): string {
-  const status = JSON.parse(source);
+export function renderBriefingDetails(source: string): string {
+  const status = readStartupBriefing(source);
   const alerts = renderSensorAlerts(status.sensorAlerts ?? []);
-  const context = Object.fromEntries(Object.entries(status.project.context).map(([key, path]) => [key, key === 'entry' ? `${path} (read first)` : key === 'directory' ? `${path} (further context on demand)` : path]));
+  const context = Object.fromEntries(Object.entries(status.project.context).map(([key, path]) => [key, describeContextPath(key, path)]));
   const roleContext = status.roleContext.map((entry: { path: string; section?: string; why: string }) => `${entry.path}${entry.section ? ' § ' + entry.section : ''} — ${entry.why}`);
   const adrs = (status.adrs ?? []).map((adr: { id: string; title: string }) => `ADR ${adr.id} — ${adr.title}`);
   const communication: string[] = [`Alias: ${status.alias}.`, ...status.communicationRules.map((rule: { text: string }) => rule.text)];
@@ -26,11 +27,17 @@ export function renderBriefingDetails(source: ReturnType<typeof startupContext>)
   }, status.next, [`decisionSequence: ${status.decisionSequence}`, ...policies, ...communication.map(rule => `communication_rules: ${rule}`), `communication_workaround: ${status.communicationWorkaround}`]) + alerts + (status.board ? renderBoard(status.board) : '');
 }
 
+function describeContextPath(key: string, path: string): string {
+  if (key === 'entry') return `${path} (read first)`;
+  if (key === 'directory') return `${path} (further context on demand)`;
+  return path;
+}
+
 export { renderBriefing } from './render-briefing-compact.js';
 
 export function renderBriefingSection(source: string, section: string): string {
   if (section === 'all') return renderBriefingDetails(source);
-  const context = JSON.parse(source);
+  const context = JSON.parse(source) as Record<string, unknown>;
   if (!Object.hasOwn(context, section)) throw new VerbRefusal(`Unknown briefing section: ${section}`);
-  return JSON.stringify(context[section], null, 2) + '\n';
+  return prettyJson(context[section]) + '\n';
 }

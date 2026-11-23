@@ -21,8 +21,9 @@ export function prStateLabel(config: ReadinessConfig, facts: PrObservation, rows
     else if (integration?.next.startsWith('merge origin/')) state = 'needs-update';
     else {
       const incomplete = firstIncompleteCriterion(config, rows);
-      state = incomplete?.source === 'review' ? 'in-review' : incomplete?.source === 'decision' ? 'in-acceptance'
-        : !incomplete && passed(rows.filter(row => row.requiredForDelivery)) && !integration && knownBase(config, facts) ? 'ready-to-deliver' : 'in-progress';
+      if (incomplete?.source === 'review') state = 'in-review';
+      else if (incomplete?.source === 'decision') state = 'in-acceptance';
+      else if (!incomplete && passed(rows.filter(row => row.requiredForDelivery)) && !integration && knownBase(config, facts)) state = 'ready-to-deliver';
     }
   }
   return desiredPrStateLabel(config, facts.pull.number, facts.pull.labels, state);
@@ -59,20 +60,21 @@ export function writePrStateLabel(config: ReadinessConfig, pr: number, label: Pi
   }
 }
 
+const issueStateLabelSchema = z.object({ body: z.string(), state: z.string(), labels: z.array(z.object({ name: z.string() })) });
+
 /** Canonical ownership is persisted first; retries repair labels and verify readback. */
 export function syncIssueStateLabel(settings: ReadinessConfig) {
   const label = settings.issueStateLabels?.['in-progress'];
   if (!label) return;
   const endpoint = `repos/${settings.repository}/issues/${settings.issue}`;
-  const schema = z.object({ body: z.string(), state: z.string(), labels: z.array(z.object({ name: z.string() })) });
-  const issue = schema.parse(github(endpoint));
+  const issue = issueStateLabelSchema.parse(github(endpoint));
   const active = issue.state === 'open' && readBodyState(issue.body, `https://github.com/${settings.repository}/issues/${settings.issue}`)?.assignment?.active === true;
   const names = issue.labels.map(item => item.name);
   const labels = names.filter(name => name !== label.name);
   if (active) labels.push(label.name);
   const drift = names.includes(label.name) !== active;
   writePrStateLabel(settings, settings.issue, { ...label, labels, drift });
-  if (drift && schema.parse(github(endpoint)).labels.some(item => item.name === label.name) !== active) {
+  if (drift && issueStateLabelSchema.parse(github(endpoint)).labels.some(item => item.name === label.name) !== active) {
     throw new Error('Issue state label readback mismatch; retry the same command');
   }
 }

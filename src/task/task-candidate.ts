@@ -1,3 +1,6 @@
+import { abbreviateCommitSha } from '../model/git-identity.js';
+import { githubNumberSchema } from '../model/github-number.js';
+import { commitShaSchema } from '../model/commit-sha.js';
 import * as decisionOwnership from './task-decision-assignees.js';
 import { decisionStage, deliveryStages, deliveryStageRoles, firstIncompleteWorkflowStage, observedWorkflowStage, reviewEvidenceRequired, workflowStages } from '../config/workflow.js';
 import { repositoryAlias } from '../github/repository-alias.js';
@@ -16,10 +19,17 @@ type Status = ReturnType<typeof projectTaskStatus>;
 
 /** One summary shared by task status and coordinator restart inventory. */
 export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> | null) {
-  const revision = status.progress?.revision;
-  return [`result ${revision ? ci?.status === 'success' && ci.candidate_sha === revision ? '✅ verified ' + revision.slice(0, 7) : '❔ reported ' + revision.slice(0, 7) + (ci?.status === 'success' ? ' (current-head result required)' : ' (exact-head CI required)') : '❔ missing'}`,
+  return [`result ${resultSummary(status.progress?.revision, ci)}`,
     `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
-    ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${d.carriedFrom.slice(0, 7)})` : ''}`)].join(' · ');
+    ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${abbreviateCommitSha(d.carriedFrom)})` : ''}`)].join(' · ');
+}
+
+function resultSummary(revision: string | undefined, ci: Parameters<typeof taskSummary>[1]): string {
+  if (!revision) return '❔ missing';
+  const short = abbreviateCommitSha(revision);
+  if (ci?.status === 'success' && ci.candidate_sha === revision) return `✅ verified ${short}`;
+  const requirement = ci?.status === 'success' ? 'current-head result required' : 'exact-head CI required';
+  return `❔ reported ${short} (${requirement})`;
 }
 
 /** Replace historical worker instructions only when current candidate evidence permits it. */
@@ -38,7 +48,7 @@ export function taskCandidate(config: ReadinessConfig, status: Status, factory: 
 function readCandidate(config: ReadinessConfig, status: Status) {
   const reference = status.progress?.refs.find(ref => new RegExp(`^https://github\\.com/${repositoryAlias(config.repository)}/pull/[1-9][0-9]*$`).test(repositoryAlias(ref)));
   const pr = status.candidatePr ?? (reference ? Number(reference.split('/').at(-1)) : null);
-  const candidate = pr ? z.object({ ...integrationFields, number: z.number().int().positive(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string().optional() }).optional() }).parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
+  const candidate = pr ? candidatePullSchema.parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
   return candidate;
 }
 
@@ -63,14 +73,14 @@ type CandidateEvidence = ReturnType<typeof observeCandidate>;
 
 function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
   const { status, candidate, projected } = evidence;
-  if (status.nativeState === 'closed' && candidate?.merged) {
-    const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
-    projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
-    projected.reason = 'GitHub reports the candidate merged and the issue closed.';
-    const route = deliveryOwner(config, factory);
-    projected.next = typeof route !== 'string' ? route.diagnostic : recorded ? `Report verified delivery to the ${route}` : `Retry: i247 deliver --config <config> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
-    projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
-  }
+  if (status.nativeState !== 'closed' || !candidate?.merged) return;
+  const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
+  projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
+  projected.reason = 'GitHub reports the candidate merged and the issue closed.';
+  const route = deliveryOwner(config, factory);
+  if (typeof route !== 'string') projected.next = route.diagnostic;
+  else projected.next = recorded ? `Report verified delivery to the ${route}` : `Retry: i247 deliver --config <config> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
+  projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
 }
 
 function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig, retainedReview: boolean) {
@@ -169,8 +179,10 @@ function projectCandidateCi(config: ReadinessConfig, evidence: CandidateEvidence
     projected.next = 'Observe existing exact-candidate CI; do not dispatch a duplicate; retain task-impl, review and acceptance';
   } else if (ci?.status === 'failure' || ci?.status === 'cancelled') {
     projected.next = 'CI operator: inspect CI failure and correct the candidate before retrying';
+  } else if (config.delivery.freshness === 'head-contains-base') {
+    projected.next = 'Obtain green CI for this exact head, then verify the recorded decisions';
   } else {
-    projected.next = config.delivery.freshness === 'head-contains-base' ? 'Obtain green CI for this exact head, then verify the recorded decisions' : ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: follow ci-status to dispatch current merge-result CI if suggested; retain task-impl, review and acceptance';
+    projected.next = ci?.reason === 'merge_result_base_stale' ? 'Guarded deliver obtains current-base CI only for its selected candidate; retain task-impl, review and acceptance' : 'CI operator: follow ci-status to dispatch current merge-result CI if suggested; retain task-impl, review and acceptance';
   }
 }
 
@@ -278,3 +290,5 @@ function projectUnreportedCandidate(config: ReadinessConfig, evidence: Candidate
   evidence.projected.phase = '⏳ pending — configured outcome required';
   evidence.projected.next = policy ? decisionOwnership.awaitingDecision(evidence.projected, row.id) ?? `Obtain independent ${purpose} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})` : row.next;
 }
+
+const candidatePullSchema = z.object({ ...integrationFields, number: githubNumberSchema, head: z.object({ sha: commitShaSchema }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: commitShaSchema, ref: z.string().optional() }).optional() });

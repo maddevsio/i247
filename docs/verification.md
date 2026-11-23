@@ -23,13 +23,13 @@ require their own assigned exact-revision/current-cycle decisions.
 `npm test` builds the current source before Vitest starts. The small process suite
 in `tests/main.test.ts` runs `dist/main.js` to check real exit codes, stdout,
 stderr and retry behavior without paying for a TypeScript loader on every case.
-`tests/config/tracked-config.main-input.test.ts` calls the same production `runMain` function for the
+`tests/config/tracked-config.main-input.non-isolated.test.ts` calls the same production `runMain` function for the
 parameter/config matrix, capturing process output and restoring process state.
 For direct `npx vitest` runs that include process tests, run `make build` first.
 
-Source launcher behavior remains covered in `tests/quality/quick-check.cli-launcher.test.ts` and
-`tests/quality/quick-check.bootstrap-launcher.test.ts`. Executable handoff checks live in
-`tests/quality/quick-check.bootstrap-handoffs.test.ts` and `tests/bootstrap/bootstrap.bootstrap-repositories.test.ts` so
+Source launcher behavior remains covered in `tests/quality/quick-check.cli-launcher.non-isolated.test.ts` and
+`tests/quality/quick-check.bootstrap-launcher.isolated.test.ts`. Executable handoff checks live in
+`tests/quality/quick-check.bootstrap-handoffs.non-isolated.test.ts` and `tests/bootstrap/bootstrap.bootstrap-repositories.non-isolated.test.ts` so
 Vitest can schedule them independently. Existing process and test timeouts and
 all quality thresholds are preserved.
 
@@ -61,7 +61,7 @@ it; Vitest parses the filters, so option values do not count as file filters.
 Project `ci.localCheck` selects `full` (`make check`) or `quick`
 (see [schema defaults](configuration.md#generated-schema-defaults))
 (`make quick`) before pushing. Exact-head CI must always pass full `make check`
-with unchanged coverage and quality gates. Quick runs organisation (including documentation drift), adr, typecheck, lint,
+with unchanged coverage and quality gates. Quick runs organisation (including documentation drift), adr, combined lint and type checking,
 duplicates, deadcode and healthgate before Vitest tests related to tracked and
 untracked changes since the merge base with origin/main. It builds the CLI before
 related tests, as npm test does, so process tests use current code. It disables coverage

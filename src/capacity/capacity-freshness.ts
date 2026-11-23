@@ -1,3 +1,4 @@
+import { millisecondsPerSecond } from '../model/time-units.js';
 import type { CapacitySnapshot } from './capacity-schema.js';
 
 function age(observed: string | null, now: number): number | null {
@@ -15,7 +16,7 @@ export function current(snapshot: CapacitySnapshot, now: number, freshMillisecon
 
 function currentQuota(quota: CapacitySnapshot['products'][number]['quota'], freshness: CapacitySnapshot['freshness'], now: number, freshMilliseconds: number) {
   const providerAge = age(quota.observed_at, now);
-  quota.age_seconds = providerAge === null ? null : Math.floor(providerAge / 1000);
+  quota.age_seconds = providerAge === null ? null : Math.floor(providerAge / millisecondsPerSecond);
   if (quota.status === 'unavailable' && (freshness === 'stale' || providerAge !== null && (providerAge < 0 || providerAge > freshMilliseconds))) quota.freshness = 'last_known';
   if (quota.status !== 'unavailable' && (freshness === 'stale' || providerAge === null || providerAge < 0
     || providerAge > freshMilliseconds || quota.freshness === 'last_known')) {

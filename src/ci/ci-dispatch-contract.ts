@@ -8,7 +8,7 @@ const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 export function dispatchContractGuidance(evidence: CiEvidence, ref: string, candidate = false) {
   if (!evidence.base_ref || !ref) return null;
   const { content } = ciApi(`repos/${evidence.repository}/contents/.github/workflows/${evidence.workflow}?ref=${encodeURIComponent(evidence.base_ref)}`) as { content: string };
-  const workflow = parse(Buffer.from(content, 'base64').toString('utf8'));
+  const workflow = parse(Buffer.from(content, 'base64').toString('utf8')) as { on?: { workflow_dispatch?: { inputs?: object } } } | null;
   const inputs = workflow?.on?.workflow_dispatch?.inputs ?? {};
   const required = ['expected_sha', 'candidate_short_sha', 'candidate_ref', 'candidate_pr',
     ...(evidence.identity === 'merge-result' ? ['expected_merge', 'expected_base', 'merge_short_sha', 'base_short_sha'] : []),

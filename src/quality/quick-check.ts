@@ -1,11 +1,11 @@
 import { checkDocumentation } from '../ci/ci-documentation.js';
 import { computeCiPlan, selectedPhase } from '../ci/ci-plan.js';
 import { spawnSync } from 'node:child_process';
-import { boundedDiagnostic } from './check-execution.js';
+import { boundedDiagnostic, checkProcessOptions } from './check-execution.js';
 
 /** Capture enough child output for a full local suite without changing the gate. */
 export function quickExecute(command: string, args: string[]) {
-  return spawnSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024, timeout: 1200000 });
+  return spawnSync(command, args, { ...checkProcessOptions, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
 /** Shared conservative phase plan; local code checks retain related tests without coverage. */
@@ -14,9 +14,9 @@ export function quickCheck(execute: typeof quickExecute = quickExecute, env = pr
   process.stdout.write(`CI plan: ${plan.reason}\n`);
   const files = plan.files;
   if (plan.selective) checkDocumentation(files);
-  const commands = ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate'].filter(name => selectedPhase(plan, name)).map(name => ['run', name]);
+  const commands = ['organisation', 'adr', 'lint', 'duplicates', 'deadcode', 'healthgate'].filter(name => selectedPhase(plan, name)).map(name => ['run', name]);
   if (!plan.selective) commands.push(['run', 'build'], files.length
-    ? ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', ...files, 'tests/quality/quick-check.npm-cache.test.ts']
+    ? ['exec', '--', 'vitest', 'related', '--run', '--coverage=false', '--passWithNoTests', ...files, 'tests/quality/quick-check.npm-cache.non-isolated.test.ts']
     : ['exec', '--', 'vitest', 'run', '--coverage=false']);
   for (const args of commands) {
     const result = execute('npm', args);

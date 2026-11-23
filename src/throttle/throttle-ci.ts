@@ -15,7 +15,8 @@ export function admitThrottleCi(config: FactoryConfig, projectId: string, pr: nu
     const ledger = readThrottleLedger(ledgerPath);
     ledger.ci = ledger.ci.filter(slot => {
       const observed = slot.pr === pr && slot.sha === sha ? initial : ciSnapshot(config, { project: projectId, sha: slot.sha, pr: String(slot.pr) });
-      return !(['success', 'failure', 'cancelled'].includes(observed.status) && observed.run && observed.run.id !== slot.run);
+      const terminal = ['success', 'failure', 'cancelled'].includes(observed.status);
+      return !terminal || !observed.run || observed.run.id === slot.run;
     });
     const own = ledger.ci.find(slot => slot.pr === pr && slot.sha === sha);
     const active = ciOccupancy(config).active;

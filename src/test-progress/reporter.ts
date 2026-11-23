@@ -1,5 +1,8 @@
+import { millisecondsPerSecond } from '../model/time-units.js';
 import type { Reporter, TestModule, TestCase, TestSpecification, TestRunEndReason } from 'vitest/node';
 import { CheckOutput } from './check-output.ts';
+
+const reporterHeartbeatMs = 15_000;
 
 /** Additional reporter: no scheduling, selection or test execution changes. */
 // Vitest constructs the default export; a function constructor may return a reporter object.
@@ -31,7 +34,7 @@ class ProgressState {
 
   start(specifications: readonly TestSpecification[]) {
     this.total = specifications.length;
-    this.timer = setInterval(() => this.emit('heartbeat'), 15000);
+    this.timer = setInterval(() => this.emit('heartbeat'), reporterHeartbeatMs);
     this.timer.unref();
     process.once('SIGINT', this.interrupted);
     process.once('SIGTERM', this.interrupted);
@@ -70,8 +73,8 @@ class ProgressState {
 
   private emit(event: string, final = false) {
     if (!final && this.finished) return;
-    const elapsed = Math.floor((Date.now() - this.started) / 1000);
-    const active = [...this.running].map(([file, start]) => `${file} (${Math.floor((Date.now() - start) / 1000)}s)`).join(', ');
+    const elapsed = Math.floor((Date.now() - this.started) / millisecondsPerSecond);
+    const active = [...this.running].map(([file, start]) => `${file} (${Math.floor((Date.now() - start) / millisecondsPerSecond)}s)`).join(', ');
     const line = `files ${this.files.length}/${this.total}, tests ${this.passed} passed, ${this.failed} failed, ${elapsed}s elapsed · ${event} · running: ${active || 'none'}`;
     process.stdout.write(`${line}\n`);
     void this.output.publish(line, this.files, final);

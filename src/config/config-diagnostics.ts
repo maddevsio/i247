@@ -41,11 +41,16 @@ function example(field: Field): unknown {
   if (field.enum) return field.enum[0];
   const variant = (field.anyOf ?? field.oneOf)?.[0];
   if (variant) return example(variant);
+  return exampleForType(field);
+}
+
+function exampleForType(field: Field): unknown {
   switch (field.type) {
     case 'number': case 'integer': return Math.max(1, field.minimum ?? 1);
     case 'boolean': return true;
     case 'array': return [example(field.items!)];
     case 'object': return Object.fromEntries(Object.entries(field.properties ?? {}).map(([key, child]) => [key, example(child)]));
+    case undefined:
     default: return 'example';
   }
 }

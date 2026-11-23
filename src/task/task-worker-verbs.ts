@@ -4,6 +4,8 @@ import { ciSnapshot } from '../ci/ci.js';
 import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 
+const acceptanceReasonLimit = 500;
+
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';
 import { taskHeadings } from '../config/task-headings.js';
@@ -31,6 +33,6 @@ export function workerOperation(context: ReceiptContext, input: Extract<OwnedVer
   if (input.command === 'task-impl') return resultOperation(context, input, observations);
   const scope = context.settings.outcomes.filter(row => assignment!.scope.includes(row.id) && (policy!.criterion ? row.id === policy!.criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))).map(row => row.id);
   return { ...common, action: 'record', assignmentId: assignment!.id, purpose: purpose!, pr: input.pr, sha: pull!.head.sha,
-        workCycle: assignment!.workCycle, scope: scope.length ? scope : assignment!.scope, verdict: input.verdict === policy!.verdicts.positive ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes.trim().slice(0, 500) };
+        workCycle: assignment!.workCycle, scope: scope.length ? scope : assignment!.scope, verdict: input.verdict === policy!.verdicts.positive ? 'passed' : 'failed', evidence: [pull!.html_url], reason: input.notes.trim().slice(0, acceptanceReasonLimit) };
 }
 

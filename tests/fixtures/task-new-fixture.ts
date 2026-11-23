@@ -1,3 +1,4 @@
+import { githubBodySchema, githubGraphqlInputSchema, githubIssueWriteSchema, readGithubInput } from './input/github-request.js';
 import { execFileSync } from 'node:child_process';
 import * as files from 'node:fs';
 import { afterEach, vi } from 'vitest';
@@ -38,11 +39,11 @@ export function scenario() {
   let labels: { name: string }[] = [];
   gh.mockImplementation((command, args, options) => {
     if (command === 'git') return 'a'.repeat(40);
-    if (args!.includes('graphql')) { const payload = JSON.parse(String((options as { input: string }).input)); return JSON.stringify({ data: native.respond(payload.query, payload.variables) }); }
+    if (args!.includes('graphql')) { const payload = readGithubInput(options, githubGraphqlInputSchema); return JSON.stringify({ data: native.respond(payload.query, payload.variables) }); }
     if (args!.includes('--paginate')) return '';
-    if (args!.includes('PATCH')) { const payload = JSON.parse(String((options as { input: string }).input)); savedBody = payload.body; labels = payload.labels.map((name: string) => ({ name })); return '{}'; }
+    if (args!.includes('PATCH')) { const payload = readGithubInput(options, githubIssueWriteSchema); savedBody = payload.body; labels = payload.labels.map(name => ({ name })); return '{}'; }
     if (String(args![1]).endsWith('/issues/90')) return JSON.stringify({ body: savedBody, labels });
-    if (args!.includes('POST')) { savedBody = JSON.parse(String((options as { input: string }).input)).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/i247/issues/90', body: savedBody }); }
+    if (args!.includes('POST')) { savedBody = readGithubInput(options, githubBodySchema).body; return JSON.stringify({ number: 90, html_url: 'https://github.com/maddevsio/i247/issues/90', body: savedBody }); }
     const number = Number(String(args![1]).split('/').at(-1));
     return JSON.stringify({ number, state: 'closed' });
   });

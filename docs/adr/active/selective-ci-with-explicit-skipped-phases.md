@@ -30,7 +30,7 @@ superseded_by: null
 - Integration — heads proven behind main skip conformance explicitly; delivery guards require current main and exact-head green CI.
 - Pushes — ordinary PR pushes do not dispatch the full matrix; explicit factory dispatch is the candidate verification boundary.
 - Documentation — check changed local links, organisation and ADRs.
-- Skips — omit typecheck, lint, coverage tests, build, dist smoke, full conformance, duplicates, dead code and healthgate on verified docs/ADR changes.
+- Skips — omit lint with type checking, coverage tests, build, dist smoke, full conformance, duplicates, dead code and healthgate on verified docs/ADR changes.
 - Finding — #376 and #148 row 8 show that green unit suites and per-verb smoke can miss semantic conformance conflicts.
 - Evidence — retain one required job, exact SHA/run/attempt identity and explicit skipped reasons.
 - Local — make quick shares the plan; its full path runs static gates and related tests without coverage.

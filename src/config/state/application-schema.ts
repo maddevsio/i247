@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const deliveryProjectionSchema = z.strictObject({
-  strategy: z.enum(['serial', 'batch']).nullable(), mode: z.enum(['serial', 'batch']), batchMax: z.number().int().positive(),
+  strategy: z.enum(['serial', 'batch']).nullable(), mode: z.enum(['serial', 'batch']), batchMax: z.int().positive(),
 });
 const snapshotSchema = z.strictObject({ revision: z.string(), projection: deliveryProjectionSchema });
 export const applicationStateSchema = z.strictObject({

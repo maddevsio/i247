@@ -1,16 +1,17 @@
+import { abbreviateCommitSha } from '../model/git-identity.ts';
 import { appendFileSync, existsSync, readFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { checkBrief, checkMarkdown, parseCheckResult } from '../quality/check-result.ts';
 import type { CheckResult } from '../quality/check-result.ts';
-import { executeStages, collectMetrics, persistCheck, boundedDiagnostic } from '../quality/check-execution.ts';
+import { executeStages, collectMetrics, persistCheck, boundedDiagnostic, checkProcessOptions } from '../quality/check-execution.ts';
 import { markdownCodeBlock } from '../quality/check-markdown.ts';
 import { configurationPaths } from './ci-plan-paths.ts';
 import { verifiedMergePlan } from './ci-plan-evidence.ts';
 import { verifyCandidate } from './ci-identity.ts';
 
 /** Phase adapter keeps cache/install policy in the workflow; all phases share one report. */
-export function runCiPhase(phase: string, env = process.env, script = () => JSON.parse(readFileSync('package.json', 'utf8')).scripts.check as string): boolean {
+export function runCiPhase(phase: string, env = process.env, script = () => (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: { check: string } }).scripts.check): boolean {
   const directory = env.RUNNER_TEMP!;
   mkdirSync(directory, { recursive: true });
   const reportPath = join(directory, 'ci-result.json');
@@ -32,6 +33,8 @@ export function runCiPhase(phase: string, env = process.env, script = () => JSON
     return stage.status === 'passed';
   }
   if (phase === 'summary') return summarizeCheck(result, script(), env, persist);
+  // A candidate can run on the previous main workflow, which still calls this phase.
+  if (phase === 'typecheck' && !result.expected_stages.includes(phase)) return true;
   const commands = phaseCommands(phase, script(), directory, result.expected_stages)
     .filter(command => !plannedSkip(result, command.name));
   return executeStages(result, commands, persist, (command, args) => observeCommand(command, args, env));
@@ -68,8 +71,8 @@ function smokeEvidence(result: CheckResult, directory: string): CheckResult['sta
     diagnostic: 'Passing built CLI smoke evidence missing from the current full test suite', metrics: {} } as const;
   if (!result.stages.some(stage => stage.name === 'tests' && stage.status === 'passed')) return failed;
   try {
-    const report = JSON.parse(readFileSync(join(directory, 'tests.json'), 'utf8'));
-    const suite = report.testResults.find((test: { name: string }) => test.name === resolve('tests/main.black-box-smoke.test.ts'));
+    const report = JSON.parse(readFileSync(join(directory, 'tests.json'), 'utf8')) as { testResults: Array<{ name: string; assertionResults?: Array<{ status: string }> }> };
+    const suite = report.testResults.find((test: { name: string }) => test.name === resolve('tests/main.black-box-smoke.isolated.test.ts'));
     const assertions = suite?.assertionResults;
     if (assertions?.length && assertions.every((test: { status: string }) => test.status === 'passed')) {
       return { ...failed, status: 'passed', diagnostic: 'Executed in the full test suite', metrics: { source: 'full test suite', tests: assertions.length } };
@@ -94,7 +97,7 @@ function observeCommand(command: string, args: string[], env: NodeJS.ProcessEnv)
     writeFileSync(log, '');
     commandEnv.I247_HEALTH_DIRECTORY = directory;
   }
-  const observed = spawnSync(command, args, { encoding: 'utf8', timeout: 1200000, maxBuffer: 16 * 1024 * 1024, env: commandEnv });
+  const observed = spawnSync(command, args, { ...checkProcessOptions, env: commandEnv });
   const output = `${observed.stdout ?? ''}${observed.stderr ?? ''}`;
   process.stdout.write(output);
   appendFileSync(join(env.RUNNER_TEMP!, 'check.log'), output);
@@ -147,6 +150,7 @@ function verifyCiIdentity(result: CheckResult, env: NodeJS.ProcessEnv, persist: 
 }
 
 function phaseCommands(phase: string, script: string, directory: string, expected: string[]) {
+  // oxlint-disable-next-line unicorn-js/no-declarations-before-early-exit -- Validate the gate script before dispatching any phase.
   const gates = gateCommands(script);
   if (!['gates', 'launcher', ...expected.filter(name => !['identity', 'plan'].includes(name))].includes(phase)) throw new Error('Unknown CI phase');
   if (phase === 'launcher') return [{ name: phase, command: process.execPath, args: ['tests/fixtures/launcher/package-smoke.mjs'] }];
@@ -172,7 +176,7 @@ function plannedSkip(result: CheckResult, name: string): boolean {
 
 function ciSummary(result: CheckResult, env: NodeJS.ProcessEnv): string {
   const brief = checkBrief(result);
-  if (env.CANDIDATE_BATCH) brief.identity = `Batch PR ${env.CANDIDATE_BATCH} · ${result.sha.slice(0, 7)}`;
+  if (env.CANDIDATE_BATCH) brief.identity = `Batch PR ${env.CANDIDATE_BATCH} · ${abbreviateCommitSha(result.sha)}`;
   return checkMarkdown(brief)
     + '\nDurations are measured stage execution times; — means unavailable. Unknown stages do not establish a passing result.\n';
 }

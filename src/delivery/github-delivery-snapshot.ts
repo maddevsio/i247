@@ -8,6 +8,8 @@ import * as graphql from '../github/github-graphql.js';
 import { decodeDeliverySnapshot } from './github-delivery-schema.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 
+const changedFilesSchema = z.object({ repository: z.object({ pullRequest: z.object({ files: z.object({ pageInfo: z.object({ hasNextPage: z.boolean() }), nodes: z.array(z.object({ path: z.string(), changeType: z.string() })) }) }) }) });
+
 const suiteFields = fields.boardSuiteFields.replace('workflowRun{', 'workflowRun{displayTitle ');
 
 /** One owned candidate query; large collections use the legacy complete readers. */
@@ -26,7 +28,7 @@ export function deliverySnapshotQuery(pr: number, number: number, mergeResult = 
 export function githubDeliverySnapshot(settings: ReadinessConfig, pr: number, knownCi?: PublicationObservations['ci']) {
   const [owner, name] = settings.repository.split('/');
   let workflowScopes: string | undefined;
-  const payload = graphql.githubGraphqlRequest(deliverySnapshotQuery(pr, settings.issue, settings.delivery.freshness === 'merge-result'), { owner, name }, headers => { workflowScopes = /^x-oauth-scopes:[ \t]*(.*)\r?$/im.exec(headers)?.[1]; });
+  const payload: unknown = graphql.githubGraphqlRequest(deliverySnapshotQuery(pr, settings.issue, settings.delivery.freshness === 'merge-result'), { owner, name }, headers => { workflowScopes = /^x-oauth-scopes:[ \t]*(.*)\r?$/im.exec(headers)?.[1]; });
   try { return { ...decodeSnapshot(settings, pr, payload, knownCi), workflowScopes }; }
   catch (error) {
     if (!incompleteDeliverySnapshot(error)) throw error;
@@ -37,7 +39,7 @@ export function githubDeliverySnapshot(settings: ReadinessConfig, pr: number, kn
 function decodeSnapshot(settings: ReadinessConfig, pr: number, payload: unknown, knownCi?: PublicationObservations['ci']) {
   const snapshot = decodeDeliverySnapshot(settings, pr, payload);
   const ci = settings.outcomes.some(row => row.source === 'ci') && !(snapshot.facts.pull.merged && settings.delivery.freshness === 'merge-result') ? knownCi?.get(snapshot.facts.pull.head.sha) ?? (settings.delivery.freshness === 'head-contains-base' ? deliveryCi(settings, snapshot.facts.pull.head.sha, snapshot.commit) : deliveryMergeCi(settings, pr, payload) ?? ciSnapshot(settings, { sha: snapshot.facts.pull.head.sha, pr: String(pr) })) : null;
-  const files = z.object({ repository: z.object({ pullRequest: z.object({ files: z.object({ pageInfo: z.object({ hasNextPage: z.boolean() }), nodes: z.array(z.object({ path: z.string(), changeType: z.string() })) }) }) }) }).parse(payload).repository.pullRequest.files;
+  const files = changedFilesSchema.parse(payload).repository.pullRequest.files;
   const complete = !files.pageInfo.hasNextPage && files.nodes.every(file => ['ADDED', 'MODIFIED', 'DELETED'].includes(file.changeType));
   const workflowChanged = complete ? files.nodes.some(file => file.path.startsWith('.github/workflows/')) : undefined;
   return { ...snapshot, ci, workflowSafe: workflowChanged === false, workflowChanged };

@@ -1,3 +1,4 @@
+import { millisecondsPerMinute } from '../model/time-units.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import * as deliveryMarker from '../delivery/delivery-marker.js';
@@ -19,7 +20,7 @@ export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(),
   const settings = project.sensors?.flow ?? sensorConfigSchema.parse({});
   const workflow = readWorkflow(config, project);
   const stages = workflow ? workflowStages(workflow) : [];
-  const old = (timestamp: string) => now - Date.parse(timestamp) > settings.waitingMinutes * 60000;
+  const old = (timestamp: string) => now - Date.parse(timestamp) > settings.waitingMinutes * millisecondsPerMinute;
   const greenPrs: number[] = [], decidedPrs: number[] = [], deliveringPrs: number[] = [];
   for (const task of board.tasks) {
     const waiting = waitingPull(task, stages, old);

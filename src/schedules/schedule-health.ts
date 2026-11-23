@@ -1,3 +1,4 @@
+import { millisecondsPerSecond } from '../model/time-units.js';
 import type { ScheduleInventory, ScheduleObservation } from './schedule-inventory.js';
 import { scheduleHealthLine } from '../locales/renderer-copy.js';
 
@@ -37,7 +38,7 @@ function observationHealth(row: Row, observed: ScheduleObservation, now: number)
   const age = now - Date.parse(observed.observedAt);
   // A confirmed inactive process has no next run; elapsed time alone cannot reactivate that binding.
   const retired = observed.backend === 'i247' && observed.enabled === false && observed.nextRunAt === null;
-  if (!Number.isFinite(age) || age < 0 || !retired && age > row.desired.observationMaxAgeSeconds * 1000) return finding('stale', true, 'Observation is stale or its clock is unknown; reobserve before reconciliation');
+  if (!Number.isFinite(age) || age < 0 || !retired && age > row.desired.observationMaxAgeSeconds * millisecondsPerSecond) return finding('stale', true, 'Observation is stale or its clock is unknown; reobserve before reconciliation');
   if (!observed.schedulerId.trim()) return finding('unknown', true, 'Actual scheduler identity is missing');
   for (const at of [observed.completedAt, observed.lastAttempt?.at]) {
     if (at !== undefined && (!Number.isFinite(Date.parse(at)) || Date.parse(at) > Date.parse(observed.observedAt))) {
@@ -65,8 +66,9 @@ function enabledHealth(inventory: ScheduleInventory, row: Row, observed: Schedul
 }
 
 function matchesDeclaration(row: Row, observed: ScheduleObservation) {
-  const desired = row.desired.timing, actual = observed.timing;
+  const actual = observed.timing;
   if (!actual) return false;
+  const desired = row.desired.timing;
   if (actual.kind === 'interval') {
     if (desired.kind !== 'interval' || actual.intervalSeconds !== desired.intervalSeconds) return false;
   } else if (desired.kind !== 'once' || Date.parse(actual.at) !== Date.parse(desired.at)) return false;
@@ -81,7 +83,7 @@ function nextRunHealth(row: Row, observed: ScheduleObservation, now: number): Fi
   if (observed.lastAttempt?.result === 'unknown') return finding('unknown', true, 'Last attempt outcome is unresolved; preserve its obligation');
   const next = observed.nextRunAt === null ? NaN : Date.parse(observed.nextRunAt);
   if (!Number.isFinite(next)) return finding('unknown', true, 'Next run is unknown; enabled intent does not establish a running scheduler');
-  if (now > next + row.desired.graceSeconds * 1000) return finding('overdue', true, 'Observed next run is overdue beyond the configured grace');
+  if (now > next + row.desired.graceSeconds * millisecondsPerSecond) return finding('overdue', true, 'Observed next run is overdue beyond the configured grace');
   return finding('active', false, 'Fresh backend observation matches desired revision, enabled intent and current recipients');
 }
 

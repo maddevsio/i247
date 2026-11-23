@@ -19,8 +19,8 @@ export function stageCommands(config: FactoryConfig, role: string, model: Workfl
   else if (delivery.length === 1 && stageId === delivery[0].id && stage.criteria.length === 0) add(['pr-status', 'deliver'], stage.output);
   else {
     for (const row of stage.criteria) {
-      const names = row.source === 'result' ? ['task-start', 'task-impl'] : row.source === 'ci' ? ['pr-status', 'ci-status'] : ['pr-status', 'decide'];
-      add(names, row.meaning);
+      const statusCommands = row.source === 'ci' ? ['pr-status', 'ci-status'] : ['pr-status', 'decide'];
+      add(row.source === 'result' ? ['task-start', 'task-impl'] : statusCommands, row.meaning);
     }
   }
   return available.filter(entry => commands.has(entry.command)).map(entry => ({ ...entry, description: commands.get(entry.command)! }));

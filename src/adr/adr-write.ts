@@ -1,7 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { stringify } from 'yaml';
-import { readAdrCatalog, validateAdrCatalog } from './adr-catalog.js';
+import { readAdrCatalog, readAdrTags, validateAdrCatalog } from './adr-catalog.js';
 import { parseAdr } from './adr-document.js';
 import type { Adr } from './adr-schema.js';
 
@@ -15,10 +15,10 @@ export function newAdr(root: string, title: string, tags: string[]) {
   if (!/^[a-z]/.test(id)) throw new Error('Title must start with an ASCII letter for the filename');
   if (records.some(record => record.id === id)) throw new Error('Decision slug already exists');
   const template = readFileSync(join(root, 'template.md'), 'utf8');
-  const record = { ...parseAdr(template), id, title, tags, date: new Date().toISOString().slice(0, 10) };
+  const record = { ...parseAdr(template), id, title, tags, date: new Date().toISOString().split('T')[0] };
   const source = replaceMetadata(template, record);
   parseAdr(source);
-  const vocabulary: string[] = JSON.parse(readFileSync(join(root, 'tags.json'), 'utf8'));
+  const vocabulary = readAdrTags(root);
   if (tags.some(tag => !vocabulary.includes(tag))) throw new Error('Unknown decision tag');
   const file = join(root, 'active', `${id}.md`);
   writeFileSync(file, source, { flag: 'wx' });

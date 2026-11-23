@@ -13,12 +13,15 @@ const structureGuidance = 'Structure limits: complexity 15; function 60 lines; d
 
 export function startupValidation(context: StartupInputs) {
   const { roleId, trusted, decision, decisionVerb, role, project } = context;
+  const workerRuntime = role.permissions.includes('work.submit')
+    ? `task-start --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>`
+    : `briefing --role ${roleId}`;
   return {
     validation: role.permissions.includes('supervision.read') ? { identity: `Factory writes require explicit trusted --role ${roleId} and --session <actual-T3-thread-id>; use the clean primary CLI or verified runtime.` } : { attachments: 'When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images (signed URLs expire in about five minutes).', identity: 'Compatibility publishers pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION; Pass explicit --role and --session selectors.', ...validationChecks(context),
       ...(role.permissions.includes('work.submit') ? { checkout: 'Run from your worktree; never edit the primary checkout.', structure: structureGuidance, acEvidence: acEvidenceGuidance(context) } : {}),
       ...(role.permissions.includes('task.assign') ? { stalled: 'Stalled tasks come with a board hint; follow it once per signal.', throttle: 'Report throttle state changes to the configured supervisor; do not wait for a reply before continuing permitted work.', action: 'Act on actionable events using only your permitted assignment and workflow commands; follow task-status prerequisites and actual assigned owners. Yield only when nothing is actionable; schedules are a fallback.' } : {}) },
     communication: communicationGuidance(context),
-    runtime: `${trusted} ${decision ? `${decisionVerb} --role ${roleId} --session <actual-T3-thread-id> --issue N --pr N --verdict ${decision.verdicts.positive} --notes /absolute/decision.txt --checkout <absolute-worker-worktree>` : role.permissions.includes('work.submit') ? `task-start --role ${roleId} --session <actual-T3-thread-id> --issue N --checkout <absolute-worker-worktree>` : `briefing --role ${roleId}`}`,
+    runtime: `${trusted} ${decision ? `${decisionVerb} --role ${roleId} --session <actual-T3-thread-id> --issue N --pr N --verdict ${decision.verdicts.positive} --notes /absolute/decision.txt --checkout <absolute-worker-worktree>` : workerRuntime}`,
     artifactGuidance: `Write issues, PRs, review comments, commits and docs in ${project.language}.`,
   };
 }
@@ -53,22 +56,26 @@ export function policyGuidance() {
 
 export function decisionGuidance(context: StartupInputs) {
   const { decision, decisionVerb, project } = context;
-  const route = decision ? `Use ${decisionVerb} for this decision; the command publishes ${decision.marker}: ${decision.verdicts.positive.toUpperCase()}|${decision.verdicts.negative.toUpperCase()} @ <sha>. Run targeted tests only; reuse exact-SHA CI.` : '';
   return {
-    decisionGuidance: decision ? decision.guidance === 'product' ? [
+    decisionGuidance: decision ? decisionInstructions(decision, decisionVerb, project.policy.decisionNotesCharacters) : null,
+    decisionSequence: workflowSequence(context),
+  };
+}
+function decisionInstructions(decision: NonNullable<StartupInputs['decision']>, decisionVerb: string, notesLimit: number) {
+  const route = `Use ${decisionVerb} for this decision; the command publishes ${decision.marker}: ${decision.verdicts.positive.toUpperCase()}|${decision.verdicts.negative.toUpperCase()} @ <sha>. Run targeted tests only; reuse exact-SHA CI.`;
+  return decision.guidance === 'product' ? [
       `${route} ${decisionNotesGuidance} Product acceptance: run the product from the exact PR head as a user through CLI, API or UI; do not review code. When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images.`,
       'Walk every AC-NN. NOTES must contain ## Checked: commands run and observed results per AC-NN.',
       ...(decision.humanHandoff ? ['NOTES must contain ## For a human: URL or command, manual steps and expected result.'] : []),
-      `Reject with ${decision.verdicts.negative}, naming the failing AC-NN and reproduction; otherwise use ${decision.verdicts.positive}. NOTES limit: ${project.policy.decisionNotesCharacters} characters.`,
-    ] : [`${route} ${decisionNotesGuidance} When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images. Review the exact PR head independently; record findings and revision-bound evidence in NOTES (limit: ${project.policy.decisionNotesCharacters} characters).`, structureGuidance] : null,
-    decisionSequence: workflowSequence(context),
-  };
+      `Reject with ${decision.verdicts.negative}, naming the failing AC-NN and reproduction; otherwise use ${decision.verdicts.positive}. NOTES limit: ${notesLimit} characters.`,
+    ] : [`${route} ${decisionNotesGuidance} When task-status shows attachments, rerun i247 task-status --issue N --attachments <your-worktree>/.state/attachments immediately and look at the images. Review the exact PR head independently; record findings and revision-bound evidence in NOTES (limit: ${notesLimit} characters).`, structureGuidance];
 }
 export function workflowGuidance(context: StartupInputs) {
   const { roleId, config, role, project, selector, decision } = context;
   const supervision = resolveSupervisorGuidance(config, roleId);
   const { entry, threadTitles } = executionInstructions(context);
   const nextCommand = startupNextCommand(context);
+  const workerNext = role.permissions.includes('task.assign') ? `On start or compaction run i247 handover read${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`;
   return {
     ...schedulingGuidance(context),
     handover: `Replacement: outgoing agent runs i247 handover record. Successor reads briefing, then i247 handover read. Pass --role ${roleId} --session <actual-T3-thread-id>${selector}; record --text <summary> with key facts, decisions in flight, observations, open questions and next triggers. Records are context, not authority.`,
@@ -88,7 +95,7 @@ export function workflowGuidance(context: StartupInputs) {
       featureFreeze: project.supervision?.featureFreeze ?? supervision.featureFreeze,
     } : null,
     nextCommand,
-    next: `${nextCommand}; ` + entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : role.permissions.includes('task.assign') ? `On start or compaction run i247 handover read${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`),
+    next: `${nextCommand}; ` + entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : workerNext),
     prReadiness: readinessHandoff(context),
     coordinationPolicy: role.permissions.includes('task.assign') && !role.permissions.includes('work.submit') && !decision ? coordinatorPolicy : null,
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
@@ -139,7 +146,9 @@ function executionInstructions({ config, roleId, selector }: StartupInputs) {
 
 function readinessHandoff(context: StartupInputs) {
   const { project, decision, role, roleId, decisionVerb } = context;
-  return project.githubReadiness ? { protocol: productDocumentationUrl('docs/worker-protocol.md'), start: 'i247 task-status --issue N', completion: decision ? `i247 ${decisionVerb} --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : role.permissions.includes('work.submit') ? 'i247 task-impl --role <role> --session <bound-session> --issue N --pr N --summary <verified-result>' : null, check: 'i247 pr-status --pr N --issue N', delivery: role.permissions.includes('delivery.execute') && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' } : null;
+  if (!project.githubReadiness) return null;
+  const workerCompletion = role.permissions.includes('work.submit') ? 'i247 task-impl --role <role> --session <bound-session> --issue N --pr N --summary <verified-result>' : null;
+  return { protocol: productDocumentationUrl('docs/worker-protocol.md'), start: 'i247 task-status --issue N', completion: decision ? `i247 ${decisionVerb} --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : workerCompletion, check: 'i247 pr-status --pr N --issue N', delivery: role.permissions.includes('delivery.execute') && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' };
 }
 
 function communicationGuidance({ roleId, role, config, project }: StartupInputs): string {
@@ -147,17 +156,23 @@ function communicationGuidance({ roleId, role, config, project }: StartupInputs)
   if (role.permissions.includes('supervision.read') && human !== 'none') return human === 'ask'
     ? 'Discuss product/technical questions directly with the human owner; relay owner decisions to the explicit workflow entry actors. Route routine work through the configured workflow.'
     : 'Inform the human owner without waiting for an answer; route questions and routine work through the explicit workflow entry actors.';
-  if (!role.permissions.includes('task.assign')) return `Questions go to your ${project.workflow?.entry?.roles.join(', ') || 'configured planning actor (workflow.entry.roles is missing)'} via t3_thread_send (thread named in your assignment); ${human === 'none' ? 'never ask the user' : human === 'inform' ? 'you may inform the user without waiting, but cannot ask' : 'you may ask the user and wait for an answer'}. Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.`;
+  if (!role.permissions.includes('task.assign')) return `Questions go to your ${project.workflow?.entry?.roles.join(', ') || 'configured planning actor (workflow.entry.roles is missing)'} via t3_thread_send (thread named in your assignment); ${humanContactGuidance(human)}. Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.`;
   const supervisor = resolveBinding(project, 'supervision');
   return supervisor.threadId
     ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${supervisor.threadId}.`
     : supervisor.recovery!;
 }
 
+function humanContactGuidance(human: ReturnType<typeof resolveHumanContact>): string {
+  if (human === 'none') return 'never ask the user';
+  return human === 'inform' ? 'you may inform the user without waiting, but cannot ask' : 'you may ask the user and wait for an answer';
+}
+
 function validationChecks(context: StartupInputs) {
   const { project, decision, role } = context;
   if (!decision && !role.permissions.includes('work.submit')) return {};
-  return { local: decision ? 'Run targeted tests only; reuse the exact-SHA CI make check result.' : project.ci.localCheck === 'quick' ? 'Run make quick in the project root locally before pushing; exact-SHA CI must pass make check. Report the local result for that SHA.' : 'Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.',
+  const workerCheck = project.ci.localCheck === 'quick' ? 'Run make quick in the project root locally before pushing; exact-SHA CI must pass make check. Report the local result for that SHA.' : 'Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.';
+  return { local: decision ? 'Run targeted tests only; reuse the exact-SHA CI make check result.' : workerCheck,
       ci: decision ? 'Reuse exact-SHA CI at its configured stage; follow task-status prerequisites for your decision.' : `Never cancel running PR checks by hand. ${resultPublication(context)} Observe with i247 ci-status --sha <full-head-sha> --ref <branch> --pr N. Add --wait for explicit synchronous waiting. Exact-SHA CI must pass make check. Status reads only observe, and configured job and step timeouts end stuck work. Read the ci-status brief before an explicit retry.`,
       failure: decision ? 'Report failing CI to the assigned implementation owner; resume the decision after current-SHA green.' : `Read ci-status brief, fix, run make ${project.ci.localCheck === 'quick' ? 'quick' : 'check'} in the project root and push.`, };
 }

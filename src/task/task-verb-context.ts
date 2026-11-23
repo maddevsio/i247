@@ -34,7 +34,8 @@ function verbProject(config: FactoryConfig, actor: Actor, input: ActiveVerbInput
   const settings = githubObservation.readinessForIssue({ ...contract, invocationConfigPath: selectedConfigSource(config, 'invocation'), workflow: readWorkflow(config, project), tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy, stalled: project.tasks.stall }, input.issue);
   const policies = decisionPolicy.decisionsFor(settings);
   const purposes = Object.keys(policies).filter(p => policies[p].roles.includes(actor.role));
-  const selected = input.command === 'review' ? 'review' : input.command === 'decide' ? input.purpose : undefined;
+  const decisionPurpose = input.command === 'decide' ? input.purpose : undefined;
+  const selected = input.command === 'review' ? 'review' : decisionPurpose;
   if (input.command === 'decide' && !selected && purposes.length > 1) throw new VerbRefusal('Role serves several decision purposes; select --purpose');
   const purpose = selected ? purposes.find(p => p === selected) : purposes[0];
   const policy = purpose ? policies[purpose] : undefined;
@@ -45,7 +46,7 @@ export function observeVerb(config: FactoryConfig, actor: Actor, input: ActiveVe
   const { decision, coordinator } = authorizeVerb(config, actor, input);
   const { settings, policies, purpose, policy } = verbProject(config, actor, input);
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const { labels, state: nativeState, ...issue } = z.object({ number: positive, state: z.string().optional(), body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })) }).parse(githubObservation.github(endpoint));
+  const { labels, state: nativeState, ...issue } = taskIssueSchema.parse(githubObservation.github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
   if (input.command === 'task-assign' && !Object.values(policies).some(p => p.roles.includes(input.targetRole))) {
     const refusal = admissionRefusal(labels.map(l => l.name), settings.policy);
@@ -59,3 +60,4 @@ export function observeVerb(config: FactoryConfig, actor: Actor, input: ActiveVe
 
 export type VerbContext = ReturnType<typeof observeVerb>;
 
+const taskIssueSchema = z.object({ number: positive, state: z.string().optional(), body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })) });

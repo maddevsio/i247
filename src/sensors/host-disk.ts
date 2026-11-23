@@ -1,10 +1,11 @@
+import { percentScale } from '../model/percent.js';
 import fs from 'node:fs';
 import { z } from 'zod';
 
-const bytes = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable();
+const bytes = z.int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable();
 export const hostDiskSchema = z.object({
   path: z.string(), observedAt: z.iso.datetime(),
-  availableBytes: bytes, totalBytes: bytes, availablePercent: z.number().min(0).max(100).nullable(),
+  availableBytes: bytes, totalBytes: bytes, availablePercent: z.number().min(0).max(percentScale).nullable(),
 });
 
 /** One filesystem stat, without walking files or inferring space reserved for other users. */
@@ -13,7 +14,7 @@ export function hostDisk(path: string) {
   try {
     const { bsize, blocks, bavail } = fs.statfsSync(path);
     if (!(bsize > 0 && blocks > 0 && bavail >= 0 && bavail <= blocks)) return unknown;
-    const measured = hostDiskSchema.safeParse({ ...unknown, availableBytes: bavail * bsize, totalBytes: blocks * bsize, availablePercent: 100 * bavail / blocks });
+    const measured = hostDiskSchema.safeParse({ ...unknown, availableBytes: bavail * bsize, totalBytes: blocks * bsize, availablePercent: percentScale * bavail / blocks });
     return measured.success ? measured.data : unknown;
   } catch { return unknown; }
 }

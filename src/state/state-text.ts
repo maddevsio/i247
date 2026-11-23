@@ -14,7 +14,7 @@ export function renderStateHealth(command: string, { valid, count, directory, vi
 function operationalStatus(operational: Health['operational']) {
   if (!operational.recovery) return [`Operational state: ${operational.status}`, operational.next];
   return [
-    `OWNER STOP: ${operational.stop === null ? 'unknown' : operational.stop.active ? 'active' : 'cleared'} · recovery: ${operational.recovery.status}${operational.recovery.hold ? ' (hold)' : ''}`,
+    `OWNER STOP: ${stopLabel(operational.stop?.active)} · recovery: ${operational.recovery.status}${operational.recovery.hold ? ' (hold)' : ''}`,
     `Pending obligations: ${operational.pending.length} · handovers: ${operational.handovers}`,
     ...operational.maintenance ? ['Maintenance pending. Resume the recorded operation before starting new work.'] : [],
   ];
@@ -30,4 +30,9 @@ export function renderStateRestore(row: ReturnType<typeof restoreState>) {
   if ('restoredFiles' in row) return [`State restore: applied · core and ${row.restoredFiles.length} additional files from ${row.source}`, row.next];
   if (row.files) return [`State restore: preview · ${row.source} · files: ${row.files.length}`, row.losses, row.required];
   return [`State restore: already restored · ${row.source}`];
+}
+
+function stopLabel(active: boolean | undefined): string {
+  if (active === undefined) return 'unknown';
+  return active ? 'active' : 'cleared';
 }

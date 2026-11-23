@@ -10,28 +10,32 @@ import { publishReviewComment } from '../cli/verb-publication.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { assignmentHandoff } from './task-assignment-verbs.js';
 
+const refusalExitCode = 2;
+
 import type { OwnedVerbInput } from './task-verb-input.js';
 import type { ReceiptContext } from './task-verb-receipt.js';
 
 function retryComment(context: ReceiptContext, observations: PublicationObservations) {
   const { retained, decision, state, requestId, config, actor, input } = context;
-  if (retained && decision && state?.requests.some(r => r.id === `comment-${requestId}` && r.publication?.status === 'pending')) {
-    recordGithubDecision(config, actor, { projectId: input.projectId, issue: input.issue, requestId: `comment-${requestId}`, action: 'retry' });
-    delete observations.issue;
-    delete observations.candidate;
+  if (!(retained && decision && state?.requests.some(r => r.id === `comment-${requestId}` && r.publication?.status === 'pending'))) {
+    return;
   }
+
+  recordGithubDecision(config, actor, { projectId: input.projectId, issue: input.issue, requestId: `comment-${requestId}`, action: 'retry' });
+  delete observations.issue;
+  delete observations.candidate;
 }
 
 function linkDecision(context: ReceiptContext, input: Extract<OwnedVerbInput, { command: 'review' | 'decide' }>, observations: PublicationObservations) {
   const { settings, endpoint, issue, policy, purpose, pull, requestId, config, actor, common } = context;
-  const recorded = readBodyState((observations.issue ?? z.object({ body: z.string() }).parse(github(endpoint))).body, issue.html_url);
+  const recorded = readBodyState((observations.issue ?? issueBodySchema.parse(github(endpoint))).body, issue.html_url);
   const coversPurpose = settings.outcomes.some(row => (policy!.criterion ? row.id === policy!.criterion : row.source === (purpose === 'review' ? 'review' : 'decision'))
     && currentDecision(recorded, purpose!, row.id, pull!.head.sha, policy!.roles)?.id === requestId);
   if (!coversPurpose) {
     throw new VerbRefusal(`Decision recorded no current-cycle ${purpose} criterion; release and reassign the decision scope`);
   }
   const reference = publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId, policy!.marker, observations);
-  const latest = readBodyState((observations.issue ?? z.object({ body: z.string() }).parse(github(endpoint))).body, issue.html_url)!;
+  const latest = readBodyState((observations.issue ?? issueBodySchema.parse(github(endpoint))).body, issue.html_url)!;
   const linkId = `comment-${requestId}`;
   return recordGithubDecision(config, actor, latest.requests.some(r => r.id === linkId)
     ? { projectId: input.projectId, issue: input.issue, requestId: linkId, action: 'retry' }
@@ -42,7 +46,7 @@ function linkDecision(context: ReceiptContext, input: Extract<OwnedVerbInput, { 
 function completedVerb(context: ReceiptContext, result: ReturnType<typeof updateGithubTask> | ReturnType<typeof recordGithubDecision>, observations: PublicationObservations) {
   const { decision, settings, requestId, input, endpoint, issue, state, coordinator, actor, assignment } = context;
   if (decision) finishGithubCommand(settings, requestId, 0, observations);
-  const assignedState = input.command === 'task-assign' ? readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url)! : state!;
+  const assignedState = input.command === 'task-assign' ? readBodyState(issueBodySchema.parse(github(endpoint)).body, issue.html_url)! : state!;
   if (input.command === 'task-assign') {
     releaseTaskCheckouts(settings.repository, input.issue, assignedState);
     const alias = [assignedState.assignment, ...assignedState.decisionAssignments].find(a => a?.active && a.role === input.targetRole)!.owner;
@@ -63,11 +67,10 @@ function publishedDecisionNext(context: ReceiptContext, observations: Publicatio
 
 function finishRefusedVerb(context: ReceiptContext, error: unknown) {
   const { endpoint, issue, requestId, settings } = context;
-  if (error instanceof VerbRefusal && !/^(Publication pending:|Canonical write failed or uncertain:)/.test(error.message)) {
-    const latest = readBodyState(z.object({ body: z.string() }).parse(github(endpoint)).body, issue.html_url);
-    for (const receipt of latest?.requests ?? []) {
-      if ((receipt.id === requestId || receipt.id === `comment-${requestId}`) && receipt.command?.finishedAt === null) finishGithubCommand(settings, receipt.id, 2);
-    }
+  if (!(error instanceof VerbRefusal) || /^(Publication pending:|Canonical write failed or uncertain:)/.test(error.message)) return;
+  const latest = readBodyState(issueBodySchema.parse(github(endpoint)).body, issue.html_url);
+  for (const receipt of latest?.requests ?? []) {
+    if ((receipt.id === requestId || receipt.id === `comment-${requestId}`) && receipt.command?.finishedAt === null) finishGithubCommand(settings, receipt.id, refusalExitCode);
   }
 }
 
@@ -75,7 +78,11 @@ export function prepareVerbPublication(context: ReceiptContext, observations: Pu
   const { candidateFacts, issue, decision, settings, input } = context;
   if (input.command === 'task-triage') observations.issue = issue;
   if (candidateFacts) Object.assign(observations, { candidate: candidateFacts, issue });
-  if (decision) { verifyBodyWriter(settings); observations.writerVerified = true; }
+  if (!decision) {
+    return;
+  }
+
+  verifyBodyWriter(settings); observations.writerVerified = true;
 }
 
 export function publishVerb(context: ReceiptContext, operation: unknown, observations: PublicationObservations) {
@@ -91,3 +98,4 @@ export function publishVerb(context: ReceiptContext, operation: unknown, observa
   }
 }
 
+const issueBodySchema = z.object({ body: z.string() });

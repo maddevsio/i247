@@ -1,6 +1,7 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { z } from 'zod';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import type { FactoryConfig } from '../../../src/config/config.js';
@@ -8,6 +9,8 @@ import type { CoreState } from '../../../src/config/state/state-schema.js';
 import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { configuration } from '../config-fixture.js';
 import { temporaryDirectory } from '../temp-directory.js';
+
+export const resetReceipt = z.object({ snapshot: z.string() });
 
 /** Real isolated single-project file and core store, with no external installation state. */
 export function stateInstallation(id = 'consumer', filename = 'config.yaml') {
@@ -24,6 +27,14 @@ export function stateInstallation(id = 'consumer', filename = 'config.yaml') {
 export function initializedInstallation() {
   const s = stateInstallation();
   s.store.initialize();
+  return s;
+}
+
+export function delegatedInstallation() {
+  const s = initializedInstallation();
+  s.config.topology.actors = Object.fromEntries(Object.keys(s.config.roles).map(role => [role,
+    role === 'implementer' ? { placement: 'delegate', parent: 'coordinator' } : { placement: 'standalone' },
+  ]));
   return s;
 }
 
@@ -61,4 +72,21 @@ export function seedStoppedObligations(config: FactoryConfig, pending: CoreState
     state!.pending = pending;
     save(state!);
   });
+}
+
+export function seedPendingObligation(store: ReturnType<typeof coreStore>, obligation: CoreState['pending'][number]) {
+  store.update((state, save) => {
+    state!.pending.push(obligation);
+    save(state!);
+  });
+}
+
+export function captureCoreFile(store: ReturnType<typeof coreStore>) {
+  const path = join(store.directory, 'state.json');
+  const original = readFileSync(path, 'utf8');
+  return () => expect(readFileSync(path, 'utf8')).toBe(original);
+}
+
+export function expectOwnerStop(store: ReturnType<typeof coreStore>) {
+  expect(store.read()?.stop).toEqual({ active: true, source: 'OWNER STOP' });
 }

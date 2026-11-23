@@ -7,7 +7,7 @@ const communicationSchema = z.strictObject({
     fyi: z.string().regex(/^[a-z]+$/).default('fyi'),
     ack: z.string().regex(/^[a-z]+$/).default('ack'),
     declined: z.string().regex(/^[a-z]+$/).default('declined'),
-  }).prefault({}).refine(value => new Set(Object.values(value)).size === 5, 'Intent names must be unique'),
+  }).prefault({}).refine(value => new Set(Object.values(value)).size === Object.keys(value).length, 'Intent names must be unique'),
 });
 
 export default communicationSchema;

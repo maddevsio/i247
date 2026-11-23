@@ -9,7 +9,7 @@ export function operationalRows(reference: string, project: Record<string, unkno
     const parts = path.split('.');
     const visit = (value: unknown, index: number, keys: string[]) => {
       if (index === parts.length) {
-        const effective = value === undefined && fallback !== '—' ? JSON.parse(fallback) : value;
+        const effective: unknown = value === undefined && fallback !== '—' ? JSON.parse(fallback) : value;
         if (effective !== undefined) rows.push({ key: keys.join('.'), value: effective, source: 'desired-config' });
         return;
       }

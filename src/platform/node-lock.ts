@@ -1,7 +1,12 @@
+import { progressHeartbeatMs } from './command-progress-wait.ts';
+import { millisecondsPerSecond } from '../model/time-units.ts';
 import { commandHeartbeat, commandWaiting } from './command-progress.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
+
+const maximumRetryDelayMs = 250;
+const retryGrowthFactor = 2;
 
 function raced(error: unknown): boolean {
   if (['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes((error as NodeJS.ErrnoException).code!)) return true;
@@ -19,7 +24,7 @@ function alive(pid: number): boolean {
 /** Negative PID selects a POSIX process group, including surviving children.
  * Atomic directory ownership; never expire a live process or recursively delete a successor. */
 export function acquireLock(directory: string, pid = process.pid, isAlive = alive): (() => void) | undefined {
-  const holder = `${pid}-${Date.now() - Math.floor(process.uptime() * 1000)}-${randomUUID()}`;
+  const holder = `${pid}-${Date.now() - Math.floor(process.uptime() * millisecondsPerSecond)}-${randomUUID()}`;
   const owner = join(directory, holder);
   try {
     mkdirSync(directory, { mode: 0o700 });
@@ -59,7 +64,7 @@ export function acquireLock(directory: string, pid = process.pid, isAlive = aliv
 export function waitForLock(directory: string, pid = process.pid): { release: () => void; waited: boolean } {
   let delay = 10;
   let waited = false;
-  let heartbeatAt = Date.now() + 10000;
+  let heartbeatAt = Date.now() + progressHeartbeatMs;
   for (;;) {
     const release = acquireLock(directory, pid);
     if (release) {
@@ -68,8 +73,8 @@ export function waitForLock(directory: string, pid = process.pid): { release: ()
     }
     if (!waited) commandWaiting({ what: `local lock ${directory}` });
     waited = true;
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
-    if (Date.now() >= heartbeatAt) { commandHeartbeat(); heartbeatAt = Date.now() + 10000; }
-    delay = Math.min(delay * 2, 250);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, delay);
+    if (Date.now() >= heartbeatAt) { commandHeartbeat(); heartbeatAt = Date.now() + progressHeartbeatMs; }
+    delay = Math.min(delay * retryGrowthFactor, maximumRetryDelayMs);
   }
 }

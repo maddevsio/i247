@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { bindTaskCheckout } from './task-checkout.js';
 
 import { z } from 'zod';
@@ -55,7 +56,7 @@ function ownedAssignment(context: VerbContext, input: OwnedVerbInput) {
 
 function candidatePull(context: VerbContext, input: OwnedVerbInput) {
   const { candidateFacts, settings } = context;
-  const pull = candidateFacts?.pull ?? ('pr' in input ? z.object({ number: positive, html_url: z.url(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null);
+  const pull = candidateFacts?.pull ?? ('pr' in input ? verbPullSchema.parse(github(`repos/${settings.repository}/pulls/${input.pr}`)) : null);
   if (pull && 'pr' in input && pull.number !== input.pr) throw new Error('GitHub returned another PR');
   return pull;
 }
@@ -65,3 +66,5 @@ function decisionAssignment({ state, actor, policy, purpose, settings }: VerbCon
   const scope = policy?.criterion || settings.outcomes.find(row => row.source === (purpose === 'review' ? 'review' : 'decision'))?.id;
   return owned?.find(a => a.scope.some(id => id === scope)) ?? owned?.[0];
 }
+
+const verbPullSchema = z.object({ number: positive, html_url: z.url(), head: z.object({ sha: commitShaSchema }) });

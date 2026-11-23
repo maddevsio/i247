@@ -21,7 +21,7 @@ superseded_by: null
 - Delivered tree — main pushes link the green merge-result run with the same tree; unknown or mismatched evidence runs full checks.
 - Local verification — projects.ci.localCheck defaults to full (make check); quick requires make quick before pushing.
 - Quick verification — static gates followed by tests related to changed files; full-suite coverage remains required in CI.
-- Gate order — adr, typecheck, lint, duplicates, deadcode, healthgate, tests, build. Failures stop before later gates.
+- Gate order — adr, lint with type checking, duplicates, deadcode, healthgate, tests, build. Failures stop before later gates.
 - Executable smoke — every mandatory check runs one successful built-binary invocation per verb and validates its response schema; target at most 30 seconds.
 - Full conformance — separate phase for recorded success/refusal/retry cases on main-push CI and before harness install/update.
 - Main failures — the owner of the last delivered change fixes a failed main conformance phase.

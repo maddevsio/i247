@@ -15,7 +15,8 @@ export function resolveBinding(config: FactoryConfig, key: string) {
   }
   catch { stateStatus = 'unavailable; preserve originals and restore/import explicitly'; }
   const threadId = pin ?? (registered?.status === 'registered' ? registered.threadId : undefined);
-  return { key, threadId, stateStatus, provenance: pin ? 'config-pin' : threadId ? 'runtime-registered' : 'unresolved',
+  const runtimeProvenance = threadId ? 'runtime-registered' : 'unresolved';
+  return { key, threadId, stateStatus, provenance: pin ? 'config-pin' : runtimeProvenance,
     mismatch: Boolean(pin && registered && pin !== registered.threadId), registered: registered ?? null,
     liveness: 'unknown', recovery: threadId ? null : `Observe an existing thread, then state bind --key ${key} --value <actual-thread-id>; no thread was created` };
 }

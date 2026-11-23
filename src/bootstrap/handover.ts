@@ -1,3 +1,4 @@
+import { githubNumberSchema } from '../model/github-number.js';
 import { invocationConfigFlag } from '../config/config-source.js';
 import { stateContext } from '../config/state/state-context.js';
 import { z } from 'zod';
@@ -9,13 +10,15 @@ import { projectTaskStatus } from '../task/task-status.js';
 import { operatingRules } from './operating-rules.js';
 
 /** Rebuild the inventory from recorded facts, without private conversational state. */
+const inventoryIssueSchema = z.object({ number: githubNumberSchema, pull_request: z.unknown().optional() });
+
 export function handover(config: FactoryConfig, projectId: string, role: string, session: string, inventory = false) {
   if (!Object.hasOwn(config.roles, role) || !session.trim()) throw new Error('handover requires a configured role and session');
   const project = (config.id === projectId) ? config : undefined;
   if (!project) throw new Error('handover project identity mismatch');
   if (inventory && !project.githubReadiness) throw new Error('handover task inventory requires project GitHub readiness');
   const readiness = { ...project.githubReadiness, root: project.root, policy: project.policy };
-  const issues = inventory ? githubPages(`repos/${project.githubReadiness!.repository}/issues?state=open`, z.object({ number: z.number().int().positive(), pull_request: z.unknown().optional() })) : [];
+  const issues = inventory ? githubPages(`repos/${project.githubReadiness!.repository}/issues?state=open`, inventoryIssueSchema) : [];
   const tasks = issues.filter(issue => issue.pull_request === undefined && issue.number !== project.handover?.issue).map(issue => {
     const status = taskCandidate(readinessForIssue({ ...readiness, ...project.githubReadiness! }, issue.number), projectTaskStatus({ ...readiness, ...project.githubReadiness! }, issue.number), config);
     return { ...status, candidate: status.pull, pendingPublications: status.publication.filter(publication => publication.status === 'pending') };

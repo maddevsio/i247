@@ -20,7 +20,7 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stag
   const identities: Parameters<typeof aliasText>[0] = [...status.assignmentHistory.map(entry => entry.assignment), ...status.decisionAssignments, ...(status.assignment ? [status.assignment] : [])];
   if (status.ownerRole && status.cycle) identities.push({ role: status.ownerRole, workCycle: status.cycle, owner: status.owner, sessionId: status.threadId ?? '' });
   const sanitize = aliasText(identities);
-  status = JSON.parse(JSON.stringify(status, (_key, value: unknown) => typeof value === 'string' ? sanitize(value) : value));
+  status = JSON.parse(JSON.stringify(status, (_key, value: unknown) => typeof value === 'string' ? sanitize(value) : value)) as typeof status;
   const summary = taskSummary(status, ci);
   if (status.phase === '⏳ pending — assigned; execution unverified' && status.execution?.startedAt) {
     status.phase = `⏳ in progress — started ${status.execution.startedAt}`;

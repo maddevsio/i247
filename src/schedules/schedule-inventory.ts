@@ -31,14 +31,20 @@ export function scheduleInventory(config: Config, declarations: unknown, context
       const completed = entry.timing.kind === 'once' && observations.some(value => isDeepStrictEqual(value.timing, entry.timing) && completedOnce(value, core!));
       const mandatory = entry.timing.kind === 'once' && observations.some(value => value.obligationId
         && core!.pending.some(pending => pending.id === value.obligationId));
-      const expected: 'unknown' | 'completed' | 'disabled' | 'stopped' | 'enabled' = !core || core.lifecycle !== 'initialized' || core.recovery.hold ? 'unknown'
-        : completed ? 'completed' : !entry.enabled ? 'disabled' : core.stop?.active && !mandatory ? 'stopped' : 'enabled';
+      const expected = expectedScheduleState(core, entry.enabled, completed, mandatory);
       return { id, desired: entry, expected, mandatory, expectedRevision: effectiveScheduleRevision(config, entry),
         owner: bindingFor(entry.owner, context.bindings),
         recipients: entry.audience.map(role => bindingFor(role, context.bindings, entry.backend === 'i247' && Object.keys(config.notifications?.channels ?? {}).length > 0)),
         observations: observations.map(value => publicObservation(value, entry.audience)), procedure: procedure(entry, config),
       };
     }) };
+}
+
+function expectedScheduleState(core: ScheduleInventoryContext['core'], enabled: boolean, completed: boolean, mandatory: boolean): 'unknown' | 'completed' | 'disabled' | 'stopped' | 'enabled' {
+  if (!core || core.lifecycle !== 'initialized' || core.recovery.hold) return 'unknown';
+  if (completed) return 'completed';
+  if (!enabled) return 'disabled';
+  return core.stop?.active && !mandatory ? 'stopped' : 'enabled';
 }
 
 function publicObservation(value: ScheduleObservation, audience: readonly string[]): ScheduleObservation {
