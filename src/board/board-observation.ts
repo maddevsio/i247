@@ -13,6 +13,13 @@ import type { FactoryConfig } from '../config/config.js';
 
 
 
+const legacyIssueSource = z.object({ number: z.number(), title: z.string(), body: z.string().nullable(), updatedAt: z.string(), labels: schema.boardLabels });
+const nativeIssueConnection = githubConnection(schema.boardIssueSource);
+const legacyIssueConnection = githubConnection(legacyIssueSource);
+const boardPullConnection = githubConnection(schema.boardPullSource);
+const boardPage = z.object({ repository: z.object({ issues: z.unknown(), pullRequests: boardPullConnection }) });
+const boardHeadsSchema = z.object({ repository: z.record(z.string(), z.unknown()) });
+
 /** Bulk issue/PR pages carry native metadata; only candidate heads get workflow evidence. */
 export function observeBoard(project: FactoryConfig) {
   commandPhase('board inventory');
@@ -20,19 +27,24 @@ export function observeBoard(project: FactoryConfig) {
   const [owner, name] = settings.repository.split('/');
   const fields = taskFieldsDriver(project);
   const issueFields = `${fields.issueSelection} title body updatedAt labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}}`;
-  const source = project.tasks.driver === 'native' ? schema.boardIssueSource : z.object({ number: z.number(), title: z.string(), body: z.string().nullable(), updatedAt: z.string(), labels: schema.boardLabels }).transform(row => ({ ...row, ...fields.readIssue(settings.repository, row.number) }));
-  const repositorySchema = z.object({ repository: z.object({ issues: githubConnection(source), pullRequests: githubConnection(schema.boardPullSource) }) });
+  const parseIssues = (value: unknown) => {
+    if (project.tasks.driver === 'native') return nativeIssueConnection.parse(value);
+    const page = legacyIssueConnection.parse(value);
+    const nodes = page.nodes.map(row => ({ ...row, ...fields.readIssue(settings.repository, row.number) }));
+    return { ...page, nodes };
+  };
   const selectedQuery = query.boardQuery.replace(taskFieldsDriver().catalogSelection, fields.catalogSelection).replaceAll(query.boardIssueFields, issueFields);
-  const payload = observeGraphql(selectedQuery, { owner, name });
-  const { repository } = repositorySchema.parse(payload);
+  const payload: unknown = observeGraphql(selectedQuery, { owner, name });
+  const { repository } = boardPage.parse(payload);
+  const firstIssues = parseIssues(repository.issues);
   const catalog = taskFieldsDriver(project).catalog(settings.repository, Object.hasOwn(payload as object, 'organization') ? payload : undefined);
   const rows = pagination.boardPages(settings.repository, 'issues',
-    `issues(first:100,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC},after:$cursor){nodes{${issueFields}} pageInfo{hasNextPage endCursor}}`, source, repository.issues);
+    `issues(first:100,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC},after:$cursor){nodes{${issueFields}} pageInfo{hasNextPage endCursor}}`, parseIssues, firstIssues);
   const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].filter(issue => issue.number !== project.handover?.issue).map(issue => {
     taskFieldsDriver(project).assertIdentity(settings.repository, issue.number, issue);
     return schema.boardIssue.parse({ ...issue, ...taskFieldsDriver(project).completeIssue(issue), labels: pagination.completeBoardLabels(issue.id, issue.labels) });
   });
-  const pulls = pagination.boardPages(settings.repository, 'pullRequests', `pullRequests(first:100,states:OPEN,after:$cursor){nodes{${query.boardPullFields}} pageInfo{hasNextPage endCursor}}`, schema.boardPullSource, repository.pullRequests)
+  const pulls = pagination.boardPages(settings.repository, 'pullRequests', `pullRequests(first:100,states:OPEN,after:$cursor){nodes{${query.boardPullFields}} pageInfo{hasNextPage endCursor}}`, boardPullConnection.parse, repository.pullRequests)
     .map(pull => schema.boardPull.parse({ ...pull, labels: pagination.completeBoardLabels(pull.id, pull.labels) }));
   commandPhase('board CI');
   const candidates = pulls.filter(pull => issues.some(issue => issue.state === 'open' && (aliases.repositoryUrls(issue.body ?? '').includes(aliases.repositoryAlias(pull.html_url))
@@ -43,7 +55,7 @@ export function observeBoard(project: FactoryConfig) {
     for (const [key, value] of boardMergeObservations(settings, candidates, project.id)) ciByHead.set(key, value);
   } else if (heads.length) {
     const fields = heads.map(sha => `head${sha}:object(oid:"${sha}"){...on Commit{${query.boardSuiteFields}}}`);
-    const data = z.object({ repository: z.record(z.string(), z.unknown()) }).parse(observeGraphql(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${fields.join(' ')}} rateLimit{cost remaining resetAt}}`, { owner, name })).repository;
+    const data = boardHeadsSchema.parse(observeGraphql(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${fields.join(' ')}} rateLimit{cost remaining resetAt}}`, { owner, name })).repository;
     for (const sha of heads) ciByHead.set(sha, observeBoardCi(settings, sha, data[`head${sha}`]));
   }
   commandPhase('board projection');

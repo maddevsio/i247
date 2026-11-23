@@ -2,10 +2,12 @@ import * as githubProcess from '../github/github-process.js';
 import { z } from 'zod';
 import { github } from '../pr/pr-observation.js';
 
+const branchSchema = z.object({ protected: z.boolean(), commit: z.object({ sha: z.string() }) });
+
 /** Absence is accepted only for GitHub's explicit HTTP 404 response. */
 function branch(repository: string, ref: string) {
   try {
-    return z.object({ protected: z.boolean(), commit: z.object({ sha: z.string() }) })
+    return branchSchema
       .parse(github(`repos/${repository}/branches/${encodeURIComponent(ref)}`));
   } catch (error) {
     if (error instanceof Error && 'stderr' in error && /\(HTTP 404\)/.test(String(error.stderr))) return null;

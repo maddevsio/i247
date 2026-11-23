@@ -17,3 +17,5 @@ export function githubCommandContext(values: Record<string, string | undefined>,
   return { config, settings };
 }
 export type GithubCliContext = ReturnType<typeof githubCommandContext>;
+
+export type GithubPrHandler = (context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) => void;

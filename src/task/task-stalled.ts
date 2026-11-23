@@ -1,3 +1,4 @@
+import { millisecondsPerHour } from '../model/time-units.js';
 import { z } from 'zod';
 import { currentResult, type BodyState, type triageAction, type triageSchema } from '../publication/github-body.js';
 import { stalledThresholds, type stalledAdviceSchema, type FactoryConfig } from '../config/config.js';
@@ -19,11 +20,11 @@ export function stalledSignal(state: BodyState | null, configured?: Thresholds, 
   const decisions = state.decisions.filter(d => Date.parse(d.at) >= Date.parse(assignment.at) && published(state, d.id));
   const ownReturns = decisions.filter(d => d.verdict === 'failed' && Date.parse(d.at) > Date.parse(baseline)).length;
   const externalReturns = decisions.filter(d => externalReturn(state, decisions, d, baseline)).length;
-  const ageHours = Math.max(0, (now - Date.parse(baseline)) / 3600000);
+  const ageHours = Math.max(0, (now - Date.parse(baseline)) / millisecondsPerHour);
   const counts = { ownReturns, externalReturns, ageHours };
   const limits = configured ?? stalledThresholds.parse({});
   const active = ownReturns >= limits.ownReturns || externalReturns >= limits.externalReturns || ageHours >= limits.afterHours;
-  const totalAgeHours = Math.max(0, (now - Date.parse(assignment.at)) / 3600000);
+  const totalAgeHours = Math.max(0, (now - Date.parse(assignment.at)) / millisecondsPerHour);
   const advice = stalledAdvice(counts, active, limits, configured?.advice);
   const ageBaseline = triage ? 'triage' as const : 'assignment' as const;
   return { ...counts, since: baseline, totalAgeHours, ageBaseline,

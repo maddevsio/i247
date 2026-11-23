@@ -1,3 +1,4 @@
+import { millisecondsPerHour, millisecondsPerSecond, secondsPerMinute } from '../model/time-units.js';
 import { z } from 'zod';
 import { readT3Thread } from '../runtime/t3-thread.js';
 
@@ -10,8 +11,9 @@ const publicationResult = /\b(publish|published|merge|merged|deliver|delivered|a
 const issueReference = /#([1-9][0-9]*)\b|\/issues\/([1-9][0-9]*)\b/g;
 const aliasIssueReference = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*-([1-9][0-9]*)(?:-[a-z0-9]+)*$/i;
 const header = /^([^·\n]+?)\s*·\s*([a-z]+)\s*:\s*([\s\S]*)$/;
-const duplicateWindowMs = 5 * 60 * 1000;
-const hourMs = 60 * 60 * 1000;
+const duplicateWindowMinutes = 5;
+const minuteMs = secondsPerMinute * millisecondsPerSecond;
+const duplicateWindowMs = duplicateWindowMinutes * minuteMs;
 
 const messageSchema = z.object({ role: z.string(), text: z.string(), at: z.iso.datetime().optional() });
 const activitySchema = z.object({ thread: z.object({ threadId: z.string() }), messages: z.array(messageSchema) });
@@ -80,7 +82,7 @@ export function messageLoad(value: unknown, intents: MessageIntents) {
   const inbound = activity.messages.filter(message => message.role === 'user');
   const timestamped = inbound.length > 0 && inbound.every(message => message.at !== undefined);
   const until = Date.now();
-  const since = timestamped ? until - hourMs : null;
+  const since = timestamped ? until - millisecondsPerHour : null;
   const sample = timestamped
     ? inbound.filter(message => Date.parse(message.at!) >= since! && Date.parse(message.at!) <= until)
     : inbound;

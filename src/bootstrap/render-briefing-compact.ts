@@ -1,17 +1,21 @@
 import { throttleLines } from '../throttle/throttle-output.js';
 import { renderSensorAlerts } from '../sensors/sensor-alerts.js';
-import type { startupContext } from './bootstrap.js';
+import { readStartupBriefing } from './bootstrap.js';
+
+const briefingLineByteLimit = 280;
+const briefingByteBudget = 3_000;
+const sensorAlertSummaryPartCount = 2;
 
 /** Bound UTF-8 output as well as line length; oversized details remain addressable. */
-export function renderBriefing(source: ReturnType<typeof startupContext>, workingRules: string[] = []): string {
-  const status = JSON.parse(source);
+export function renderBriefing(source: string, workingRules: string[] = []): string {
+  const status = readStartupBriefing(source);
   const lines: string[] = [];
   const add = (key: string, value: unknown) => {
     if (value === null || value === undefined || value === '') return;
     const line = `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`.replace(/[\r\n]+/g, ' ');
     const detail = `${key}: see --section ${key === 'rule' ? 'all' : key.split('.')[0]} (or --format json)`;
-    const item = Buffer.byteLength(line) <= 280 ? line : detail;
-    if (Buffer.byteLength(lines.join('\n')) + Buffer.byteLength(item) < 3000) lines.push(item);
+    const item = Buffer.byteLength(line) <= briefingLineByteLimit ? line : detail;
+    if (Buffer.byteLength(lines.join('\n')) + Buffer.byteLength(item) < briefingByteBudget) lines.push(item);
   };
   const sentences = (key: string, value: string) => {
     // Keep command paths, decimals and placeholders intact; split prose sentence boundaries.
@@ -21,7 +25,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
   add('identity', `Alias: ${status.alias}. Use --role ${status.role} --session <actual-T3-thread-id>; briefing grants no assignment.`);
   // Keep the next action before optional observations and context.
   const next = `next: ${status.nextCommand ?? status.next}`;
-  lines.push(Buffer.byteLength(next) <= 280 ? next : `next: see --section next for the configured task-status command.`);
+  lines.push(Buffer.byteLength(next) <= briefingLineByteLimit ? next : `next: see --section next for the configured task-status command.`);
   add('scheduleLoopHint', status.scheduleLoopHint);
   add('languages', status.communicationLanguages);
   workingRules.forEach(rule => add('rule', rule));
@@ -32,7 +36,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
   sentences('scheduling', status.scheduling.split('. ')[0] + '.');
   add('scheduling', 'Configured schedule details: see --section scheduling (or --format json).');
   addSupervisionGuidance(add, status.supervision);
-  for (const alert of status.sensorAlerts ?? []) add('sensorAlerts', renderSensorAlerts([alert]).split(' · ').slice(0, 2).join(' · '));
+  for (const alert of status.sensorAlerts ?? []) add('sensorAlerts', renderSensorAlerts([alert]).split(' · ').slice(0, sensorAlertSummaryPartCount).join(' · '));
   for (const line of throttleLines(status.board?.throttling)) add('board', line);
   for (const adr of status.adrs ?? []) add('adrs', `${adr.id} — ${adr.title}`);
   for (const [key, value] of Object.entries(status.validation)) {
@@ -51,7 +55,7 @@ export function renderBriefing(source: ReturnType<typeof startupContext>, workin
 type BriefingAdd = (key: string, value: unknown) => void;
 
 /** Keep supervision pointers optional and out of the main renderer's branching. */
-function addSupervisionGuidance(add: BriefingAdd, supervision: { closedLoop?: { checklist?: string }; findings?: { discovery?: string } } | undefined) {
+function addSupervisionGuidance(add: BriefingAdd, supervision: { closedLoop?: { checklist?: string }; findings?: { discovery?: string } } | null | undefined) {
   if (!supervision?.closedLoop) return;
   add('supervision.closedLoop', supervision.closedLoop.checklist);
   add('supervision.findings', supervision.findings?.discovery);

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-const text = z.string().trim().min(1).max(16000);
+const findingTextLimit = 16_000;
+const text = z.string().trim().min(1).max(findingTextLimit);
 const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/);
 const source = z.strictObject({ reference: text, text, recordedAt: z.iso.datetime().nullable() });
 const status = z.enum(['open', 'fixing', 'verifying', 'closed']);

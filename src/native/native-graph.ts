@@ -20,7 +20,7 @@ export function nativeGraph(initial: NativeIssue[], operations: NativeOperation[
     if (operation.to && ['parent', 'dependency'].includes(operation.kind) && !issues.has(operation.to)) throw new VerbRefusal('Native operation target is unknown');
   }
   for (const kind of ['parent', 'dependency'] as const) {
-    const edges = new Map([...issues.values()].map(issue => [issue.id, kind === 'parent' ? issue.parent ? [issue.parent.id] : [] : issue.blockedBy.nodes.map(value => value.id)]));
+    const edges = new Map([...issues.values()].map(issue => [issue.id, kind === 'parent' ? [issue.parent?.id].filter(id => id !== undefined) : issue.blockedBy.nodes.map(value => value.id)]));
     for (const operation of operations.filter(op => op.kind === kind)) {
       const retained = edges.get(operation.issue)!.filter(id => id !== operation.from);
       edges.set(operation.issue, operation.to === null ? retained : [...retained, operation.to]);

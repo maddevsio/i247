@@ -1,9 +1,18 @@
+import { z } from 'zod';
 import { onTestFinished } from 'vitest';
 import { join } from 'node:path';
 import * as fs from 'node:fs';
 import * as yaml from 'yaml';
 import { configuration } from './config-fixture.js';
 import * as temporary from './temp-directory.js';
+
+const operationalOutput = z.object({
+  values: z.array(z.looseObject({ key: z.string(), value: z.unknown(), source: z.string() })),
+});
+
+export function readOperationalValues(output: string) {
+  return operationalOutput.parse(JSON.parse(output)).values;
+}
 
 export function operationalScenario(driver: 'file' | 'github-variables' = 'file') {
   const temp = temporary.temporaryDirectory('operational-');

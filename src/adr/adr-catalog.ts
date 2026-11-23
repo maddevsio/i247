@@ -37,8 +37,14 @@ function validateLinks(records: (Adr & { file: string })[]) {
   }
 }
 
+const adrTagsSchema = z.array(z.string().min(1)).min(1);
+
+export function readAdrTags(root: string) {
+  return adrTagsSchema.parse(JSON.parse(readFileSync(join(root, 'tags.json'), 'utf8')));
+}
+
 export function readAdrCatalog(root: string) {
-  const tags = z.array(z.string().min(1)).min(1).parse(JSON.parse(readFileSync(join(root, 'tags.json'), 'utf8')));
+  const tags = readAdrTags(root);
   const records = ['active', 'archived'].flatMap(catalog => readCatalog(root, catalog, tags));
   validateLinks(records);
   const targets = new Map(records.map(record => [record.id, resolve(record.file)]));

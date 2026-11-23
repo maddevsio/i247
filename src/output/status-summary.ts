@@ -1,4 +1,9 @@
 /** A pending or blocked verdict never implies success or failure. */
 export function verdictText(verdict: string): string {
-  return verdict === 'passed' ? '✅' : verdict === 'failed' ? '❌' : verdict === 'unknown' ? '❔ missing' : `❔ ${verdict}`;
+  switch (verdict) {
+    case 'passed': return '✅';
+    case 'failed': return '❌';
+    case 'unknown': return '❔ missing';
+    default: return `❔ ${verdict}`;
+  }
 }

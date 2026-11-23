@@ -1,3 +1,4 @@
+import { millisecondsPerHour, millisecondsPerMinute, minutesPerHour } from '../model/time-units.js';
 import { z } from 'zod';
 import { boardStageCounts, projectBoard } from '../board/board.js';
 import { taskLabelEqual } from '../config/policy.js';
@@ -63,14 +64,14 @@ function taskAge(task: HumanTask, now: number | undefined) {
 }
 
 function elapsedWork(age: number, copy: HumanCopy) {
-  const hours = Math.floor(age / 3600000);
-  const minutes = Math.floor(age / 60000) % 60;
+  const hours = Math.floor(age / millisecondsPerHour);
+  const minutes = Math.floor(age / millisecondsPerMinute) % minutesPerHour;
   return copy.elapsed(hours, minutes);
 }
 
 function normLines(tasks: HumanTask[], copy: HumanCopy, now: number | undefined) {
   const rows = tasks.map(task => ({ task, age: taskAge(task, now) }));
-  const over = rows.filter(row => row.age !== null && row.age > 3600000);
+  const over = rows.filter(row => row.age !== null && row.age > millisecondsPerHour);
   const unknown = rows.filter(row => row.age === null).length;
   const within = rows.length - over.length - unknown;
   const status = over.length ? `${copy.over}: ${copy.ratio(over.length, rows.length)}` : `${copy.within}: ${copy.ratio(within, rows.length)}`;

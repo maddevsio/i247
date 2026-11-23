@@ -22,17 +22,18 @@ function checkpointTiming(input: Input, now: number) {
 function overdueStatus(input: Input, now: number) {
   const refs = [input.reference];
   const { due, age, stale } = checkpointTiming(input, now);
-  return due !== null && now >= due || stale
-    ? fact('yes', due !== null && now >= due ? 'checkpoint_due' : 'progress_stale', refs, 'Ask the owner for a substantive checkpoint')
-    : due === null || age === null || input.progressLimitMs === null
-      ? fact('unknown', 'timing_unknown', refs, 'Obtain checkpoint and configured progress limit')
-      : fact('no', 'within_limits', refs, 'Wait for the next checkpoint');
+  const checkpointDue = due !== null && now >= due;
+  if (checkpointDue || stale) return fact('yes', checkpointDue ? 'checkpoint_due' : 'progress_stale', refs, 'Ask the owner for a substantive checkpoint');
+  if (due === null || age === null || input.progressLimitMs === null) {
+    return fact('unknown', 'timing_unknown', refs, 'Obtain checkpoint and configured progress limit');
+  }
+  return fact('no', 'within_limits', refs, 'Wait for the next checkpoint');
 }
 
 function waitStatus(execution: Input['execution'], refs: string[]) {
-  return !execution ? fact('unknown', 'execution_unknown', refs, 'Obtain owner checkpoint')
-    : execution.wait ? fact('yes', 'explicit_wait', refs, execution.next ?? `Resolve wait: ${execution.wait}`)
-      : fact('no', 'no_explicit_wait', refs, execution.next ?? 'Obtain next checkpoint');
+  if (!execution) return fact('unknown', 'execution_unknown', refs, 'Obtain owner checkpoint');
+  if (execution.wait) return fact('yes', 'explicit_wait', refs, execution.next ?? `Resolve wait: ${execution.wait}`);
+  return fact('no', 'no_explicit_wait', refs, execution.next ?? 'Obtain next checkpoint');
 }
 
 function resourceMatches(input: Input) {
@@ -55,19 +56,21 @@ function conflictStatus(input: Input) {
 }
 
 function conflictObservation(matches: ReturnType<typeof resourceMatches>, unknownResources: boolean, refs: string[]) {
-  return matches.length ? fact('yes', 'resource_conflict', matches.map(match => match.reference), 'Coordinate the named resource with its owner')
-    : unknownResources ? fact('unknown', 'resources_unknown', refs, 'Obtain complete resource and active-owner facts')
-      : fact('no', 'resources_disjoint', refs, 'Resources do not conflict');
+  if (matches.length) return fact('yes', 'resource_conflict', matches.map(match => match.reference), 'Coordinate the named resource with its owner');
+  if (unknownResources) return fact('unknown', 'resources_unknown', refs, 'Obtain complete resource and active-owner facts');
+  return fact('no', 'resources_disjoint', refs, 'Resources do not conflict');
 }
 
 function admissionStatus(input: Input, conflicts: ReturnType<typeof conflictStatus>) {
   const refs = [input.reference];
   const blocked = input.dependencies?.items.filter(dependency => dependency.satisfied === false) ?? [];
   const unknownDependencies = !input.dependencies?.complete || input.dependencies.items.some(dependency => dependency.satisfied === null);
-  return blocked.length ? fact('no', 'dependency_blocked', blocked.map(dependency => dependency.reference), 'Resolve the named dependencies')
-    : conflicts.state === 'yes' ? fact('no', 'resource_conflict', conflicts.references, conflicts.next)
-      : !input.owner || unknownDependencies || conflicts.state === 'unknown' ? fact('unknown', 'admission_inputs_unknown', refs, 'Obtain ownership, dependencies and active resources')
-        : fact('yes', 'dependencies_and_resources_clear', refs, 'Work may be admitted subject to runtime capacity');
+  if (blocked.length) return fact('no', 'dependency_blocked', blocked.map(dependency => dependency.reference), 'Resolve the named dependencies');
+  if (conflicts.state === 'yes') return fact('no', 'resource_conflict', conflicts.references, conflicts.next);
+  if (!input.owner || unknownDependencies || conflicts.state === 'unknown') {
+    return fact('unknown', 'admission_inputs_unknown', refs, 'Obtain ownership, dependencies and active resources');
+  }
+  return fact('yes', 'dependencies_and_resources_clear', refs, 'Work may be admitted subject to runtime capacity');
 }
 
 /** Advice only: complete inputs and an injected clock are necessary for a positive admission. */

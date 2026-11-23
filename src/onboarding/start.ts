@@ -25,8 +25,8 @@ export function inspectStartup(path?: string): StartupStep {
   if (!inspection.config) return step('config-check', inspection.problem!, inspection.next!);
   const config = inspection.config;
   const project = config;
-  const selector = configCommandFlag(path).trimStart();
   if (!project.githubReadiness) return step('readiness', 'No repository CI/publication contract is configured; reconcile githubReadiness in i247.yaml.', `i247 config reference`);
+  const selector = configCommandFlag(path).trimStart();
   try {
     const driver = taskFieldsDriver(project.tasks.driver);
     const catalog = driver.catalog(project.githubReadiness.repository);

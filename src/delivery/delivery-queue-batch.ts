@@ -1,3 +1,4 @@
+import { defaultDeliveryBatchMax } from '../config/delivery-config.js';
 import { batchCi } from '../ci/ci-batch.js';
 import { ciNext, ciSnapshot } from '../ci/ci.js';
 import { runTaskVerb } from '../task/task-verbs.js';
@@ -27,7 +28,7 @@ function skipped(context: QueueContext, entries: Entries, items: QueueCandidate[
 }
 
 export async function deliverBatchQueue(context: QueueContext, items: QueueCandidate[], entries: Entries, serial: (items: QueueCandidate[]) => Promise<void>) {
-  const size = context.project.delivery?.batch?.max ?? 3;
+  const size = context.project.delivery?.batch?.max ?? defaultDeliveryBatchMax;
   let replaced: string | undefined;
   let replacement: BatchCandidate | undefined;
   for (let offset = 0; offset < items.length; offset += size) {

@@ -5,6 +5,7 @@ import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { dependencyHeader } from './dependency-fixture.js';
 import * as fixtureData from './fixture.js';
 import { canonicalState, githubFixture } from './github-fixture.js';
+import { githubBodySchema, readGithubInput } from './input/github-request.js';
 const { actors, candidateSha, fixtureConfigFile, previousSha } = fixtureData;
 export const verbState = {} as { f: ReturnType<typeof githubFixture>; comments: { html_url: string; body: string; user: { login: string } }[]; uncertain: string; readback: boolean; branchExists: boolean };
 
@@ -84,7 +85,7 @@ function decisionComments(args: Parameters<typeof child.execFileSync>[1], option
   if (args?.includes('POST')) {
     const inFlight = verbState.f.state().requests.findLast(receipt => receipt.command?.verb === 'review' || receipt.command?.verb === 'decide');
     if (inFlight) expect(inFlight.command).toMatchObject({ finishedAt: null, exit: null });
-    verbState.comments.push({ html_url: `https://github.com/maddevsio/i247/pull/17#issuecomment-${verbState.comments.length + 1}`, body: JSON.parse(String((options as { input: string }).input)).body, user: { login: 'blitz-1306' } });
+    verbState.comments.push({ html_url: `https://github.com/maddevsio/i247/pull/17#issuecomment-${verbState.comments.length + 1}`, body: readGithubInput(options, githubBodySchema).body, user: { login: 'blitz-1306' } });
     if (verbState.uncertain === 'comment') throw new Error('Comment outcome uncertain');
   }
   return JSON.stringify(verbState.readback ? verbState.comments : []);
@@ -102,4 +103,8 @@ export function prepareDeliveryCandidate() {
   run('task-impl', { pr: 17, summary: 'Done' });
   assign(); review();
   verbState.f.pull.draft = false;
+}
+
+export function expectCoordinatorDelivery() {
+  expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
 }

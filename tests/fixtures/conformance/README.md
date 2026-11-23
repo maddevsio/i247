@@ -1,6 +1,6 @@
 # i247 conformance scenarios
 
-`make check` runs `tests/main.black-box-smoke.test.ts`: one invocation per recorded success
+`make check` runs `tests/main.black-box-smoke.isolated.test.ts`: one invocation per recorded success
 scenario plus one help invocation compared with the discovered command catalog.
 New verbs own their behavior tests and need not extend unrelated recordings. It validates output
 against `verbs/<verb>.json` schema fields, recorded from the binary's `--schema`, and checks recorded

@@ -5,6 +5,9 @@ import { renderDecision, renderUpdate } from './render-cli.js';
 import { callTool, createGithubTools } from '../tools/tools.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
+const toolCallPositionals = 2;
+const toolInputByteLimit = 65_536;
+
 import type { CliContext } from './cli-input.js';
 
 export function callGithubTool(context: CliContext) {
@@ -12,7 +15,7 @@ export function callGithubTool(context: CliContext) {
   if (!values.config || !values.role || !values.session || !values.project) throw new VerbRefusal('GitHub process requires configured immutable startup role/session and project');
   const config = loadConfig(values.config);
   assertProject(config, values.project!);
-  if (positionals.length !== 2 || !(values['input-file'] || values.text)) throw new VerbRefusal('github-call requires tool and input-file');
+  if (positionals.length !== toolCallPositionals || !(values['input-file'] || values.text)) throw new VerbRefusal('github-call requires tool and input-file');
   const input = readToolInput(values['input-file'] ?? '<inline>', values.text);
   if (!input || typeof input !== 'object' || !('projectId' in input) || input.projectId !== values.project) throw new VerbRefusal('Input projectId must match selected project');
   const tools = createGithubTools(config, { role: values.role, sessionId: values.session });
@@ -24,7 +27,7 @@ export function callGithubTool(context: CliContext) {
 
 function readToolInput(file: string, inline?: string) {
   const source = inline ?? fs.readFileSync(file, 'utf8');
-  if (Buffer.byteLength(source) > 65536) throw new VerbRefusal('GitHub tool input exceeds 65536 bytes');
+  if (Buffer.byteLength(source) > toolInputByteLimit) throw new VerbRefusal(`GitHub tool input exceeds ${toolInputByteLimit} bytes`);
   let input: unknown;
   try { input = JSON.parse(source); }
   catch (error) {

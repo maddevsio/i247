@@ -1,5 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { githubRequest } from './github-request.ts';
+import { githubRequest, secondaryMutationPoints } from './github-request.ts';
+
+const operationLabelArgumentLimit = 3;
 
 const commands = new AsyncLocalStorage<{ calls: number; rest: number; graphql: number; writes: number; coreWrites: number; graphqlWrites: number; pendingCosts: number; points: number; unknown: boolean; coreCost: number; coreUnknown: boolean; estimatedPoints: number; secondaryCost: number; writeLog: { operation: string; outcome: string }[]; viewer?: string }>();
 
@@ -22,10 +24,10 @@ export function countGithubCall(command: string, args: readonly string[], input?
     if (request.opaque) counts.coreUnknown = true;
     else if (!request.quotaFree) counts.coreCost++;
   }
-  counts.secondaryCost += request.mutation ? 5 : 1;
+  counts.secondaryCost += request.mutation ? secondaryMutationPoints : 1;
   if (!request.mutation) return;
   counts.writes++;
-  const entry = { operation: args[0] === 'api' ? `${args[args.indexOf('--method') + 1]} ${args[1]}` : args.slice(0, 3).join(' '), outcome: 'attempted (outcome unknown)' };
+  const entry = { operation: args[0] === 'api' ? `${args[args.indexOf('--method') + 1]} ${args[1]}` : args.slice(0, operationLabelArgumentLimit).join(' '), outcome: 'attempted (outcome unknown)' };
   counts.writeLog.push(entry);
   return entry;
 }

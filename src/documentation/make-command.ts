@@ -20,14 +20,15 @@ export function makeCommandErrors(args: string[], targets: string[]): string[] {
 }
 
 function optionOperand(token: string, next: string | undefined): number | string {
-  const name = token.slice(2);
+  const name = token.slice('--'.length);
   if (token.startsWith('--')) {
     if (operands.has(name)) return next === undefined ? `Missing Make option operand: ${token}` : 1;
     return numeric.has(name) && /^\d+(?:\.\d+)?$/.test(next ?? '') ? 1 : 0;
   }
-  const required = /[CEfIoW]/.exec(token.slice(1));
+  const shortOptions = token.slice(1);
+  const required = /[CEfIoW]/.exec(shortOptions);
   if (required) {
-    if (required.index !== token.length - 2) return 0;
+    if (required.index !== shortOptions.length - 1) return 0;
     return next === undefined ? `Missing Make option operand: ${token}` : 1;
   }
   return /[jl]$/.test(token) && /^\d+(?:\.\d+)?$/.test(next ?? '') ? 1 : 0;

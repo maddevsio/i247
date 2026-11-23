@@ -1,3 +1,5 @@
+import { mergeParentCount } from '../model/git-identity.js';
+import { commitShaSchema } from '../model/commit-sha.js';
 import { ciIdentityTitle } from '../ci/ci-identity.js';
 import { z } from 'zod';
 import { boardSuiteFields } from '../board/board-query.js';
@@ -12,9 +14,12 @@ import type { ReadinessConfig } from '../pr/pr-observation.js';
 export const mergeCiFields = boardSuiteFields.replace('workflowRun{', 'workflowRun{displayTitle ')
   .replace('nodes{name status', 'nodes{steps(first:1,number:5){pageInfo{hasNextPage} nodes{name}} name status');
 
-const sha = z.string().regex(/^[a-f0-9]{40}$/);
+const sha = commitShaSchema;
+const retainedRefsSchema = z.array(z.object({ ref: z.string(), object: z.object({ sha }) }));
+const mergeParentsSchema = z.object({ sha, parents: z.array(z.object({ sha })) });
+
 const identityStep = z.object({ name: z.string(), steps: connection(z.object({ name: z.string() })).optional() }).passthrough();
-const suite = z.object({ checkRuns: connection(identityStep), app: z.object({ slug: z.string() }).nullable(), workflowRun: z.object({ displayTitle: z.string().transform(ciIdentityTitle), event: z.string(), runAttempt: z.number().int().positive(), url: z.string(), file: z.object({ path: z.string() }) }).passthrough().nullable() }).passthrough();
+const suite = z.object({ checkRuns: connection(identityStep), app: z.object({ slug: z.string() }).nullable(), workflowRun: z.object({ displayTitle: z.string().transform(ciIdentityTitle), event: z.string(), runAttempt: z.int().positive(), url: z.string(), file: z.object({ path: z.string() }) }).passthrough().nullable() }).passthrough();
 const commit = z.object({ oid: sha, checkSuites: connection(suite) });
 const repository = z.object({ repository: z.object({ defaultBranchRef: z.object({ name: z.string(), target: commit }),
   pullRequest: z.object({ state: z.string(), mergeable: z.string(), headRefOid: sha, baseRefName: z.string(), commits: connection(z.object({ commit })) }),
@@ -60,9 +65,9 @@ function mergeClaim(settings: ReadinessConfig, pr: number, head: string, base: s
 }
 
 function verifiedTuple(refs: unknown, tested: unknown, pair: { pr: number; head: string; base: string; merge: string }) {
-  const retained = z.array(z.object({ ref: z.string(), object: z.object({ sha }) })).parse(refs)
+  const retained = retainedRefsSchema.parse(refs)
     .find(ref => ref.ref === mergeResultRef(pair));
   if (retained?.object.sha !== pair.merge) return false;
-  const value = z.object({ sha, parents: z.array(z.object({ sha })) }).parse(tested);
-  return value.sha === pair.merge && value.parents.length === 2 && value.parents[0].sha === pair.base && value.parents[1].sha === pair.head;
+  const value = mergeParentsSchema.parse(tested);
+  return value.sha === pair.merge && value.parents.length === mergeParentCount && value.parents[0].sha === pair.base && value.parents[1].sha === pair.head;
 }

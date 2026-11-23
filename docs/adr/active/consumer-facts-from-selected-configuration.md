@@ -19,7 +19,7 @@ superseded_by: null
 - The evidence is targeted, not a certification of every consumer path.
 - The [principles](../../principles.md) require fixing the owning source rather than adding a second interface.
 - Amendment — extends [operating policy versus protocol constants](operating-policy-and-protocol.md) with selected-project facts.
-- Regression — [the consumer smoke](../../../tests/bootstrap/bootstrap.consumer-portability.test.ts) uses renamed roles and an unrelated repository.
+- Regression — [the consumer smoke](../../../tests/bootstrap/bootstrap.consumer-portability.non-isolated.test.ts) covers renamed roles and another repo.
 
 - Audit — `src/delivery/github-delivery-verification.ts` warning names issue #148; it must use the selected finding inventory.
 - Audit — `src/config/supervisor-guidance.ts` start, cold-start and finding commands name `supervisor`; they must use the configured role id.

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { z } from 'zod';
 import { afterAll, expect } from 'vitest';
-import { schemas as recordedSchemas } from './registry.js';
+import { recordedOutputSchema } from './registry.js';
 
 export type Scenario = {
   verb: string; name: string; kind: 'success' | 'refusal' | 'retry';
@@ -44,7 +44,8 @@ function launch(args: string[], root: string, input?: unknown) {
     const child = execFile(binary, args, processOptions(root), (error, stdout, stderr) => {
       timings.cli_wall_ms += Math.round(performance.now() - started);
       const exited = typeof error?.code === 'number';
-      done({ status: exited ? error.code as number : error ? null : 0, error: exited ? undefined : error ?? undefined, stdout, stderr });
+      const processStatus = error ? null : 0;
+      done({ status: exited ? error.code as number : processStatus, error: exited ? undefined : error ?? undefined, stdout, stderr });
     });
     child.stdin!.end(input === undefined ? '' : JSON.stringify(input));
   });
@@ -76,6 +77,12 @@ function prepare(root: string, scenario: Scenario) {
   for (const [name, target] of Object.entries(scenario.links ?? {})) symlinkSync(target, join(root, name));
 }
 
+const recordedRequest = z.object({ args: z.array(z.string()), input: z.string() });
+const emittedSchema = z.object({ output: z.union([z.boolean(), z.record(z.string(), z.unknown())]) });
+const operationalOutput = z.object({
+  values: z.array(z.object({ key: z.string(), value: z.unknown(), source: z.string() })),
+});
+
 export async function runScenario(scenario: Scenario, schema?: z.ZodType) {
   const { root, remove } = sandbox();
   let stop: (() => void) | undefined;
@@ -84,7 +91,7 @@ export async function runScenario(scenario: Scenario, schema?: z.ZodType) {
     stop = fixtureResponder(root, elapsed => { timings.fixture_calls++; timings.fixture_response_ms += Math.round(elapsed); });
     for (const expected of scenario.attempts ?? [scenario.expected]) await checkInvocation(scenario, expected, root, schema);
     const requests = readFileSync(join(root, 'requests.jsonl'), 'utf8').trim();
-    const actual = requests ? requests.split('\n').map(line => JSON.parse(line)) : [];
+    const actual = requests ? requests.split('\n').map(line => recordedRequest.parse(JSON.parse(line))) : [];
     expect(actual.map(request => request.args)).toEqual(scenario.transport.map(step => step.args));
     scenario.transport.forEach((step, index) => {
       if (step.input !== undefined) checkPayload(actual[index].input, step.input.replaceAll('$ROOT', root));
@@ -101,7 +108,8 @@ async function outputSchema(verb: string, root: string) {
   if (!schemas.has(verb)) {
     const result = await launch([verb, '--schema'], root);
     expect(result.status, result.stderr).toBe(0);
-    const declared = JSON.parse(result.stdout).output;
+    const declared = emittedSchema.parse(JSON.parse(result.stdout)).output;
+    // oxlint-disable-next-line zod/no-function-scoped-schema -- Compile the actual CLI output schema once per verb.
     schemas.set(verb, z.fromJSONSchema(declared));
   }
   return schemas.get(verb)!;
@@ -113,10 +121,9 @@ async function checkInvocation(scenario: Scenario, expected: Scenario['expected'
   if (expected.stderr) expect(result.stderr).toContain(expected.stderr);
   if (expected.stderr?.startsWith('refused:')) expect(result.stderr.match(/^refused: [^\r\n]+$/gm)).toHaveLength(1);
   if (result.stdout.trim()) {
-    const output = JSON.parse(result.stdout);
+    const output: unknown = JSON.parse(result.stdout);
     if (!schema) {
-      const recorded = recordedSchemas[scenario.verb as keyof typeof recordedSchemas] as Parameters<typeof z.fromJSONSchema>[0];
-      expect(z.fromJSONSchema(recorded).safeParse(output).success, result.stdout).toBe(true);
+      expect(recordedOutputSchema(scenario.verb).safeParse(output).success, result.stdout).toBe(true);
     }
     expect((schema ?? await outputSchema(scenario.verb, root)).safeParse(output).success, result.stdout).toBe(true);
     if (expected.output !== undefined) {
@@ -128,7 +135,7 @@ async function checkInvocation(scenario: Scenario, expected: Scenario['expected'
       const { config, overrides } = expected.operational;
       const fixture = readTrackedConfig(join(root, config));
       const byKey = (left: { key: string }, right: { key: string }) => left.key.localeCompare(right.key);
-      expect([...output.values].sort(byKey)).toEqual(operationalRows(reference.stdout, fixture, overrides).sort(byKey));
+      expect(operationalOutput.parse(output).values.sort(byKey)).toEqual(operationalRows(reference.stdout, fixture, overrides).sort(byKey));
     }
   } else expect(expected.exit).not.toBe(0);
 }

@@ -1,0 +1,41 @@
+import { readJsonMapping } from '../fixtures/input/json-mapping.js';
+import { actors, updateState } from '../fixtures/github-update-fixture.js';
+import { createHash } from 'node:crypto';
+import { expect, it } from 'vitest';
+import * as mutation from '../../src/task/github-update.js';
+import * as projection from '../../src/task/task-status.js';
+import { checkpointRequest } from '../fixtures/github-fixture.js';
+
+
+it.each([false, true])('reads pre-rename metadata and resumes an old receipt (interrupted initial write: %s)', pending => {
+  const f = updateState.f;
+  f.config.id = 'i247';
+  const input = { ...checkpointRequest(f.state(), 'before-rename'), projectId: 'i247' };
+  let fail = pending;
+  f.hook((endpoint, patch) => { if (fail && patch && endpoint.endsWith('/issues/8')) throw new Error('Interrupted write'); });
+  if (pending) expect(() => mutation.updateGithubTask(f.config, actors.implementer, input)).toThrow('Canonical write failed or uncertain');
+  fail = false;
+  mutation.updateGithubTask(f.config, actors.implementer, input);
+  expect(mutation.updateGithubTask(f.config, actors.implementer, input)).toMatchObject({ changed: false });
+  const state = f.state();
+  const receipt = state.requests.find(r => r.id === input.requestId)!;
+  const legacy = { ...readJsonMapping(receipt.operation!), projectId: 'sample' };
+  receipt.operation = JSON.stringify(legacy);
+  receipt.digest = createHash('sha256').update(JSON.stringify({ actor: actors.implementer, input: legacy })).digest('hex');
+  f.setState(state);
+  const settings = f.config.githubReadiness!;
+  expect(projection.projectTaskStatus(settings, 8).owner).toBe('worker');
+  const retry = { projectId: 'i247', issue: 8, requestId: input.requestId, action: 'retry' };
+  expect(mutation.updateGithubTask(f.config, actors.implementer, retry)).toMatchObject({ changed: false });
+  expect(() => mutation.updateGithubTask(f.config, actors.coordinator, retry)).toThrow('different actor or payload');
+  expect(() => mutation.updateGithubTask(f.config, actors.implementer, { ...input, progress: 'Altered' })).toThrow('different actor or payload');
+  const afterInput = { ...input, requestId: 'after-rename', expectedVersion: f.state().version };
+  mutation.updateGithubTask(f.config, actors.implementer, afterInput);
+  expect(JSON.parse(f.state().requests.find(r => r.id === 'after-rename')!.operation!) as unknown).toHaveProperty(['projectId'], 'i247');
+  const oldReceipt = f.state();
+  delete oldReceipt.requests.find(r => r.id === 'after-rename')!.operation;
+  f.setState(oldReceipt);
+  expect(mutation.updateGithubTask(f.config, actors.implementer, afterInput)).toMatchObject({ changed: true });
+  f.config.id = 'example';
+  expect(() => mutation.updateGithubTask(f.config, actors.implementer, { ...retry, projectId: 'example' })).toThrow('Project has no GitHub BODY contract');
+});

@@ -1,0 +1,21 @@
+import { afterEach, expect, it, vi } from 'vitest';
+
+afterEach(() => { vi.doUnmock('../../src/documentation/documentation.js'); vi.doUnmock('../../src/quality/organisation.js'); vi.resetModules(); });
+
+it('refuses located documentation drift and supports refresh', async () => {
+  vi.resetModules();
+  const organisation = vi.fn();
+  vi.doMock('../../src/quality/organisation.js', () => ({ runOrganisationCheck: organisation }));
+  const check = vi.fn().mockReturnValue(['guide.md:2: invalid']);
+  vi.doMock('../../src/documentation/documentation.js', () => ({ checkDocs: check }));
+  await expect(import('../../src/quality/organisation-main.ts')).rejects.toThrow('guide.md:2: invalid');
+  expect(check).toHaveBeenLastCalledWith(process.cwd(), false);
+  vi.resetModules(); check.mockReturnValue([]);
+  const original = process.argv;
+  process.argv = [...original, '--refresh'];
+  try {
+    await import('../../src/quality/organisation-main.ts');
+    expect(check).toHaveBeenLastCalledWith(process.cwd(), true);
+    expect(organisation).toHaveBeenCalledTimes(2);
+  } finally { process.argv = original; }
+});

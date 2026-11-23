@@ -9,7 +9,9 @@ export function publicationFacts(facts: PrObservation) {
 }
 
 export function pullDisposition(pull: PrObservation['pull']) {
-  return pull.merged ? `Merged PR scope at ${pull.merge_commit_sha ?? 'unknown merge SHA'}; merge does not grant issue acceptance` : pull.state === 'closed' ? 'Closed without merge' : pull.draft ? 'Draft — slice rework/verification pending' : 'Open — PR scope';
+  if (pull.merged) return `Merged PR scope at ${pull.merge_commit_sha ?? 'unknown merge SHA'}; merge does not grant issue acceptance`;
+  if (pull.state === 'closed') return 'Closed without merge';
+  return pull.draft ? 'Draft — slice rework/verification pending' : 'Open — PR scope';
 }
 
 export function publicationSummary(pending: ReturnType<typeof publicationFacts>['pending'], superseded: ReturnType<typeof publicationFacts>['superseded']) {

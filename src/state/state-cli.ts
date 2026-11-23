@@ -85,7 +85,7 @@ function stateOperation(config: FactoryConfig, command: string, values: Values, 
     ]),
     relocate: () => emit(relocateState(values.config!, value, apply, values.text, areas()), renderStateRelocation),
     import: () => emit(importStateRecords(config, values.value, apply), row => [
-      `State import: ${'alreadyImported' in row ? 'already imported' : row.applied ? 'applied' : 'preview'} · ${row.source}`,
+      `State import: ${'alreadyImported' in row ? 'already imported' : importMode(row.applied)} · ${row.source}`,
       `Observed records: ${row.bindings.length} bindings · ${row.handovers.length} handovers · ${row.pending.length} pending obligations`,
     ]),
     restore: () => emit(restoreState(config, values.value, apply, areas(), values.text), renderStateRestore),
@@ -109,4 +109,8 @@ export function runStateCli({ values, positionals, output }: CliContext) {
     requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config);
   }
   stateOperation(config, command, values, output);
+}
+
+function importMode(applied: boolean): string {
+  return applied ? 'applied' : 'preview';
 }

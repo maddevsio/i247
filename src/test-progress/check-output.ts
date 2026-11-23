@@ -1,6 +1,10 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+const checkWriteIntervalMs = 15_000;
+const checkRequestTimeoutMs = 3_000;
+const checkTitleLimit = 255;
+
 /** Best-effort telemetry never changes the test verdict or retries external writes. */
 export class CheckOutput {
   private controller = new AbortController();
@@ -24,7 +28,7 @@ export class CheckOutput {
       this.controller.abort();
       return;
     }
-    if (Date.now() - this.lastWrite < 15000) return this.pending;
+    if (Date.now() - this.lastWrite < checkWriteIntervalMs) return this.pending;
     this.lastWrite = Date.now();
     this.pending = this.pending.then(() => this.update(line)).catch(() => {
       if (!this.controller.signal.aborted) process.stderr.write('Test progress: Checks API unavailable; local progress retained\n');
@@ -38,7 +42,7 @@ export class CheckOutput {
       Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
     const call = async (url: string, method = 'GET', body?: string) => {
       this.controller.signal.throwIfAborted();
-      const signal = AbortSignal.any([this.controller.signal, AbortSignal.timeout(3000)]);
+      const signal = AbortSignal.any([this.controller.signal, AbortSignal.timeout(checkRequestTimeoutMs)]);
       const response = await this.request(url, { method, headers, body, signal });
       if (!response.ok) throw new Error('Checks API unavailable');
       return response;
@@ -51,6 +55,6 @@ export class CheckOutput {
       this.checkId = Number(job.check_run_url.split('/').at(-1));
     }
     this.lastWrite = Date.now();
-    await call(`${root}/check-runs/${this.checkId}`, 'PATCH', JSON.stringify({ output: { title: line.slice(0, 255), summary: line } }));
+    await call(`${root}/check-runs/${this.checkId}`, 'PATCH', JSON.stringify({ output: { title: line.slice(0, checkTitleLimit), summary: line } }));
   }
 }

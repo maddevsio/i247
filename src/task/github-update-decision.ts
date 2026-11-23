@@ -24,7 +24,7 @@ function changeDecision(config: FactoryConfig, actor: Actor, input: Extract<Deci
   if (!decision || decision.role !== actor.role || decision.sessionId !== actor.sessionId) throw new VerbRefusal('Own decision required for revocation; next: Read task-status and reconcile the owned decision assignment and PR head before retrying');
   authorize(config, actor, decisionPermission(settings, decision.purpose));
   if (input.action === 'link-comment') {
-    const head = observations?.candidate?.pull ?? z.object({ head: z.object({ sha }) }).parse(github(`repos/${settings.repository}/pulls/${decision.pr}`));
+    const head = observations?.candidate?.pull ?? reviewHeadSchema.parse(github(`repos/${settings.repository}/pulls/${decision.pr}`));
     if (currentDecision(state, decision.purpose, decision.scope[0], head.head.sha, decisionsFor(settings)[decision.purpose]?.roles.filter(role => role === actor.role))?.id !== decision.id) throw new VerbRefusal('Current owned decision required for comment evidence; next: Read task-status and reconcile the owned decision assignment and PR head before retrying');
     decision.evidence = [...new Set([...decision.evidence, input.reference])];
   } else decision.revokedAt = now;
@@ -44,10 +44,13 @@ function recordDecision(config: FactoryConfig, actor: Actor, input: Extract<Deci
   if (decisionsFor(settings)[input.purpose]?.kind === 'human') throw new VerbRefusal('Human decisions are reserved; next: Read task-status and reconcile the owned decision assignment and PR head before retrying');
   authorize(config, actor, decisionPermission(settings, input.purpose));
   const assigned = independentDecisionAssignment(settings, state, input, actor);
-  const head = observations?.candidate?.pull ?? z.object({ head: z.object({ sha }), base: z.object({ sha }).optional() }).parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
+  const head = observations?.candidate?.pull ?? decisionPullSchema.parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
   if (head.head.sha !== input.sha) throw new VerbRefusal('Decision SHA differs from actual PR head; next: Read task-status and reconcile the owned decision assignment and PR head before retrying');
   requireEarlierDecisions(settings, state, input.purpose, input.sha, head.base?.sha);
   if (settings.allowSharedDecisionAgent === false && state.decisions.some(d => d.sessionId === actor.sessionId && d.purpose !== input.purpose && d.sha === input.sha)) throw new VerbRefusal('Project requires separate agents for different decision purposes on the same candidate');
   state.decisions.push({ id: input.requestId, assignmentId: assigned.id, purpose: input.purpose, role: actor.role, sessionId: actor.sessionId,
     pr: input.pr, sha: input.sha, requirementsHash: state.requirements.hash, workCycle: input.workCycle, scope: input.scope, verdict: input.verdict, evidence: input.evidence, reason: input.reason, at: now, revokedAt: null });
 }
+
+const reviewHeadSchema = z.object({ head: z.object({ sha }) });
+const decisionPullSchema = z.object({ head: z.object({ sha }), base: z.object({ sha }).optional() });

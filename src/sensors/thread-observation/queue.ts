@@ -57,10 +57,11 @@ export function queueFacts(input: ObservationInput) {
   const valid = queue && queue.threadId === input.subject.threadId && fresh(queue.observedAt, input);
   const ids = valid ? [...new Set(queue.pages.flatMap(page => page.items.map(item => item.queuedRunId)))] : [];
   const complete = Boolean(valid && completePages(queue));
+  const visibleCountFidelity = complete ? 'observed-visible-list' : 'lower-bound';
   const ageMs = runtime ? oldestAge(input, ids, complete) : null;
   return { source: 'T3 MCP supplied snapshots', observedAt: valid ? queue.observedAt : null,
     freshness: valid ? 'fresh-by-age' : 'unknown', fidelity: valid ? 'observed' : 'unknown',
-    countFidelity: valid ? complete ? 'observed-visible-list' : 'lower-bound' : 'unknown',
+    countFidelity: valid ? visibleCountFidelity : 'unknown',
     visibleQueuedCount: valid ? ids.length : null, queuedCount: null, complete,
     oldestAgeMs: ageMs, ageMeaning: 'since run request; non-atomic visible-list join',
     runtime, recommendation: recommendation(input, ids, runtime?.activeRunId ?? null),

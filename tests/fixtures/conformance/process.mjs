@@ -2,6 +2,13 @@ import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs';
+/**
+ * @param {string} root
+ * @param {string} command
+ * @param {string[]} args
+ * @param {string} cwd
+ * @returns {{ stdout?: string, stderr?: string, exit: number }}
+ */
 export function processResponse(root, command, args, cwd) {
   const file = join(root, `${command}-steps.json`);
   const steps = JSON.parse(readFileSync(file, 'utf8'));

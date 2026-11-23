@@ -22,8 +22,8 @@ function i247Errors(args: string[], complete: boolean): string[] {
     // Use the CLI's option types to find the verb even when startup selectors precede it.
     const { positionals } = parseArgs({ args, options: cliOptions(), strict: false, allowPositionals: true });
     const verb = positionals[0];
-    const flags = flagNames(args);
     if (verb === '...' || verb?.startsWith('<')) return [];
+    const flags = flagNames(args);
     if (!verb || verb === 'help') {
       const errors = flags.filter(flag => !Object.hasOwn(cliOptions(), flag)).map(flag => `Unknown CLI flag: --${flag}`);
       if (!errors.length) parseArgs({ args, options: cliOptions(), allowPositionals: true });
@@ -50,5 +50,5 @@ function requestErrors(verb: string, args: string[]): string[] {
 }
 
 function flagNames(tokens: string[]): string[] {
-  return tokens.map(token => token.replace(/^\[|\]$/g, '')).filter(token => token.startsWith('--')).map(token => token.split('=')[0].slice(2));
+  return tokens.map(token => token.replace(/^\[|\]$/g, '')).filter(token => token.startsWith('--')).map(token => token.split('=')[0].slice('--'.length));
 }

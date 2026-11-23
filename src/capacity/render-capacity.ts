@@ -5,13 +5,28 @@ import { throttleLines } from '../throttle/throttle-output.js';
 import type { CapacitySnapshot } from './capacity-schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
 import { compactQuotaCopy, rendererCopy } from '../locales/renderer-copy.js';
+const isoMonthStart = 5;
+const isoDateEnd = 10;
+const isoHourStart = 11;
+const isoMinuteEnd = 16;
+const defaultReserve = 1_500;
+const minutesPerDay = 1_440;
+const minutesPerHour = 60;
+const creditsPerThousand = 1_000;
+const displayedResetExpiryLimit = 3;
+
+function renderGithubQuota(label: string, quota: CapacitySnapshot['github']) {
+  if (!quota) return `${label} unknown`;
+  const reset = quota.resets_at.slice(isoHourStart, isoMinuteEnd);
+  return `${label} ${quota.remaining}/${quota.limit} left · resets ${reset} UTC · ${quota.status ?? 'available'} · reserve ${quota.reserve ?? defaultReserve}`;
+}
+
 export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapshot>> & { ci_occupancy?: ReturnType<typeof ciOccupancyReport>; throttling?: Record<string, ThrottleStatus | undefined> }): string {
   const providers = status.products.map(({ product, quota }) => {
     // Each provider remains one physical line, even when it has multiple quota pools.
     return `${product} ${quota.status} · ${capacityQuotaDetails(quota).join(' · ')}`;
   });
-  providers.push(status.github ? `github ${status.github.remaining}/${status.github.limit} left · resets ${status.github.resets_at.slice(11, 16)} UTC · ${status.github.status ?? 'available'} · reserve ${status.github.reserve ?? 1500}` : 'github unknown');
-  providers.push(status.githubGraphql ? `github graphql ${status.githubGraphql.remaining}/${status.githubGraphql.limit} left · resets ${status.githubGraphql.resets_at.slice(11, 16)} UTC · ${status.githubGraphql.status ?? 'available'} · reserve ${status.githubGraphql.reserve ?? 1500}` : 'github graphql unknown');
+  providers.push(renderGithubQuota('github', status.github), renderGithubQuota('github graphql', status.githubGraphql));
   return text(`capacity ${status.status} · ${status.freshness}`, { ci_occupancy: status.ci_occupancy, reason: status.reason, detail: status.detail },
     'Use advisory observations with configured role candidates; unknown capacity stays unknown. --format json for full facts.')
     .replace('\nnext:', `\n${[...providers, ...Object.values(status.throttling ?? {}).flatMap(throttleLines)].join('\n')}\nnext:`);
@@ -28,10 +43,10 @@ function unknown(display: Display | undefined) {
   return quotaWords(display?.language).unknown;
 }
 
-function duration(minutes: number | null, window: string) {
+export function quotaWindowLabel(minutes: number | null, window: string) {
   if (minutes === null) return window;
-  if (minutes % 1440 === 0) return `${minutes / 1440}d`;
-  return minutes % 60 === 0 ? `${minutes / 60}h` : `${minutes}m`;
+  if (minutes % minutesPerDay === 0) return `${minutes / minutesPerDay}d`;
+  return minutes % minutesPerHour === 0 ? `${minutes / minutesPerHour}h` : `${minutes}m`;
 }
 
 export function resetTime(value: string | null, display: Display) {
@@ -47,7 +62,7 @@ function creditValue(credits: NonNullable<Quota['pools'][number]['credits']>, di
   if (credits.unlimited === true) return words.credit.unlimited;
   if (credits.balance != null) {
     const value = credits.balance;
-    return !display && value >= 1000 ? `${(value / 1000).toFixed(1)}K` : String(value);
+    return !display && value >= creditsPerThousand ? `${(value / creditsPerThousand).toFixed(1)}K` : String(value);
   }
   if (credits.has_credits === true) return words.credit.available;
   return credits.has_credits === false ? words.credit.none : words.unknown;
@@ -55,19 +70,19 @@ function creditValue(credits: NonNullable<Quota['pools'][number]['credits']>, di
 
 export function capacityWindowLine(window: Quota['pools'][number]['windows'][number], display: Display | undefined) {
   const words = quotaWords(display?.language);
-  const label = duration(window.window_minutes, words.window.label);
+  const label = quotaWindowLabel(window.window_minutes, words.window.label);
   if (display) {
     const remaining = window.remaining_percent === null ? unknown(display) : `${window.remaining_percent}%`;
     const state = window.state === 'expired_window' ? ` · ${words.window.expired}` : '';
     return `${label}: ${words.window.remaining} ${remaining} · ${words.window.reset} ${resetTime(window.resets_at, display)}${state}`;
   }
   const copy = compactQuotaCopy;
-  return `${label}: ${window.remaining_percent === null ? words.unknown : `${window.remaining_percent}% ${copy.left}`}${window.state === 'open' ? '' : `, ${window.state === 'exhausted' ? copy.exhausted : copy.expired}`}${window.resets_at === null ? '' : `, ${copy.resets} ${window.resets_at.slice(5, 16).replace('T', ' ')}Z`}`;
+  return `${label}: ${window.remaining_percent === null ? words.unknown : `${window.remaining_percent}% ${copy.left}`}${window.state === 'open' ? '' : `, ${window.state === 'exhausted' ? copy.exhausted : copy.expired}`}${window.resets_at === null ? '' : `, ${copy.resets} ${window.resets_at.slice(isoMonthStart, isoMinuteEnd).replace('T', ' ')}Z`}`;
 }
 
 function renderResets(resets: Quota['resets'], display: Display | undefined) {
   const label = display ? quotaWords(display.language).resets : compactQuotaCopy.resets;
-  const expiries = resets?.expires_at.slice(0, 3).map(value => display ? resetTime(value, display) : value.slice(5, 10)) ?? [];
+  const expiries = resets?.expires_at.slice(0, displayedResetExpiryLimit).map(value => display ? resetTime(value, display) : value.slice(isoMonthStart, isoDateEnd)) ?? [];
   return `${label}: ${resets?.available_count ?? unknown(display)}${expiries.length ? ` (${expiries.join(', ')})` : ''}`;
 }
 

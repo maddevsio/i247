@@ -65,11 +65,14 @@ function standaloneStep(config: FactoryConfig, role: string, selector: string, i
   };
 }
 
+const threadObservationSchema = z.object({ thread: z.object({ threadId: z.string(), runCount: z.int().nonnegative(), archived: z.boolean() }) });
+
 function observeThread(raw: string | undefined, thread: string) {
   if (!raw) return undefined;
   try {
-    const result = z.object({ thread: z.object({ threadId: z.literal(thread), runCount: z.number().int().nonnegative(), archived: z.boolean() }) }).safeParse(JSON.parse(raw));
-    return result.success ? result.data.thread : undefined;
+    const result = threadObservationSchema.safeParse(JSON.parse(raw));
+    if (!result.success || result.data.thread.threadId !== thread) return undefined;
+    return result.data.thread;
   } catch { return undefined; }
 }
 

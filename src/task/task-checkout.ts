@@ -1,3 +1,5 @@
+import { githubNumberSchema } from '../model/github-number.js';
+import { commitShaSchema } from '../model/commit-sha.js';
 import { repositoryAlias, repositoryStorageKey } from '../github/repository-alias.js';
 import * as fs from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -13,7 +15,7 @@ export const checkoutCommands = ['task-start', 'task-impl', 'review', 'decide', 
 const identitySchema = z.strictObject({ repository: z.string(), issue: z.number(), assignmentId: z.string(), role: z.string(), sessionId: z.string() });
 type Identity = z.infer<typeof identitySchema>;
 const recordSchema = z.strictObject({ identity: identitySchema, path: z.string(), token: z.string(), branch: z.string().startsWith('refs/heads/').nullable(),
-  plan: z.strictObject({ sha: z.string().regex(/^[a-f0-9]{40}$/), head: z.string().regex(/^[a-f0-9]{40}$/), pr: z.number().int().positive(), done: z.boolean() }).nullable() });
+  plan: z.strictObject({ sha: commitShaSchema, head: commitShaSchema, pr: githubNumberSchema, done: z.boolean() }).nullable() });
 
 /** All process paths come from the trusted checkout and Git's own worktree list. */
 export function taskCheckout(identity: Identity, checkout = process.cwd()) {
@@ -26,7 +28,11 @@ export function taskCheckout(identity: Identity, checkout = process.cwd()) {
   if (![`https://github.com/${identity.repository}.git`, `https://github.com/${identity.repository}`, `git@github.com:${identity.repository}.git`].map(repositoryAlias).includes(repositoryAlias(remote))) throw new VerbRefusal('Checkout repository does not match task');
   const trees = () => git('worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(block => {
     const fields = block.split('\0');
-    return { path: fields.find(f => f.startsWith('worktree '))!.slice(9), branch: fields.find(f => f.startsWith('branch '))?.slice(7), sha: fields.find(f => f.startsWith('HEAD '))!.slice(5) };
+    const field = (prefix: string) => fields.find(value => value.startsWith(prefix))?.slice(prefix.length);
+    const path = field('worktree ');
+    const sha = field('HEAD ');
+    if (path === undefined || sha === undefined) throw new VerbRefusal('Incomplete Git worktree record');
+    return { path, branch: field('branch '), sha };
   });
   const file = join(common, 'factory-checkouts', createHash('sha256').update(JSON.stringify(identity)).digest('hex') + '.json');
   const record = fs.existsSync(file) ? recordSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))) : null;

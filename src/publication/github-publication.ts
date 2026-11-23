@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import { writeIssue } from './github-body-write.js';
 import { readBodyState, type BodyState } from './github-body.js';
@@ -11,6 +12,9 @@ import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js'
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { confirmPrCheck, prCheck, prStatus, readbackFacts } from '../pr/pr-status.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+
+const receiptActionSchema = z.object({ action: z.string() });
+const livePullHeadSchema = z.object({ head: z.object({ sha: commitShaSchema }) });
 
 /** Only fixed diagnostic facts escape; process messages can contain request bodies or credentials. */
 export function publicationError(error: unknown): Error {
@@ -67,7 +71,8 @@ export function finishMutation(settings: ReadinessConfig, endpoint: string, requ
   if (settings.issueStateLabels) {
     const observed = readback ?? issueResponse.parse(github(endpoint));
     const receipt = readBodyState(observed.body, observed.html_url, settings.taskSections)!.requests.find(r => r.id === requestId)!;
-    if (['assign', 'release'].includes(JSON.parse(receipt.operation!).action)) syncIssueStateLabel(settings);
+    const operation = receiptActionSchema.parse(JSON.parse(receipt.operation!));
+    if (['assign', 'release'].includes(operation.action)) syncIssueStateLabel(settings);
   }
   if (!complete) return result;
   const version = finishGithubCommand(settings, requestId, 0, observations);
@@ -85,7 +90,7 @@ function publicationFailure(error: unknown, settings: ReadinessConfig, endpoint:
     const retained = readBodyState(latest.body, latest.html_url, settings.taskSections)!;
     const pending = retained.requests.find(r => r.id === requestId)!.publication!;
     if (retained.requests.find(r => r.id === requestId)!.tool === 'github.decision') {
-      const live = z.object({ head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) }).parse(github(`repos/${settings.repository}/pulls/${pending.pr}`));
+      const live = livePullHeadSchema.parse(github(`repos/${settings.repository}/pulls/${pending.pr}`));
       if (live.head.sha !== pending.sha) movedHead = live.head.sha;
     }
     pending.status = 'pending'; pending.error = reason;

@@ -27,8 +27,8 @@ export function cleanState(config: FactoryConfig, apply: boolean, areas: OwnedAr
 }
 
 export function resetState(config: FactoryConfig, selection: string, confirmation?: string, areas: OwnedArea[] = []) {
-  const store = coreStore(config);
   if (!['all', 'handovers', 'bindings'].includes(selection)) throw new VerbRefusal('Reset requires explicit selection: all, handovers or bindings');
+  const store = coreStore(config);
   const health = directoryHealth(config, areas);
   const state = store.read();
   if (!state) throw new VerbRefusal('State missing; restore snapshot or explicitly initialize with loss acknowledgement');

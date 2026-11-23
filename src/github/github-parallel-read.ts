@@ -1,3 +1,4 @@
+import { bytesPerMebibyte } from '../model/byte-units.js';
 import { z } from 'zod';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -5,7 +6,11 @@ import { withGithubRequest } from './github-limits.js';
 import { countGithubCall } from './github-accounting.js';
 import { githubRequest } from './github-request.js';
 
-const reply = z.object({ status: z.number().int().nonnegative(), stdout: z.string(), stderr: z.string() });
+const parallelReadTimeoutMs = 35_000;
+const parallelOutputMebibytes = 4;
+const parallelOutputByteLimit = parallelOutputMebibytes * bytesPerMebibyte;
+
+const reply = z.object({ status: z.int().nonnegative(), stdout: z.string(), stderr: z.string() });
 const repliesSchema = z.array(reply);
 type Reply = z.infer<typeof reply>;
 const args = (path: string) => ['api', '--hostname', 'github.com', path, '--include'];
@@ -16,11 +21,11 @@ export function parallelGithubReads(paths: string[]) {
     if (index === paths.length) {
       paths.forEach(path => countGithubCall('gh', args(path)));
       return repliesSchema.length(paths.length).parse(JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./github-parallel-main.js', import.meta.url))], {
-        input: JSON.stringify(paths), encoding: 'utf8', timeout: 35000, maxBuffer: 4 * 1024 * 1024,
+        input: JSON.stringify(paths), encoding: 'utf8', timeout: parallelReadTimeoutMs, maxBuffer: parallelOutputByteLimit,
       })));
     }
     const request = args(paths[index]);
-    return withGithubRequest(githubRequest(request), 35000, () => {
+    return withGithubRequest(githubRequest(request), parallelReadTimeoutMs, () => {
       const replies = admit(index + 1);
       return { ...replies[index], replies };
     }).replies;

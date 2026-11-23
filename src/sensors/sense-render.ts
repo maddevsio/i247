@@ -12,14 +12,27 @@ import type { threadObservationSensor } from './thread-observation/sensor.js';
 import { conflictsBrief } from './conflicts.js';
 import { conflictsSenseLine } from '../locales/renderer-copy.js';
 
+const reasonTextLimit = 160;
+const compactNumberLimit = 6;
+
 function localFindingsLine(data: ReturnType<typeof localFindingsSensor.read>, actNow: boolean | null) {
   const counts = data.counts;
   const summary = counts === null ? 'counts unknown' : `unresolved=${counts.unresolved} repeated=${counts.repeated} stale=${counts.stale} observations-recent=${counts.recentObservations} time-unknown=${counts.unknownObservationTimes}`;
-  const health = data.health === null ? 'health unknown' : data.health.valid ? 'health ok' : `health invalid (${data.health.violationCount} violations)`;
+  const health = findingsHealthLabel(data.health);
   const top = data.top.map(item => `${item.id}${item.stale ? ' stale' : ''}`).join(', ');
-  const reason = data.status === 'unknown' && data.reason ? `; ${data.reason.replace(/\s+/g, ' ').slice(0, 160)}` : '';
-  const action = actNow === true ? 'yes' : data.status === 'unknown' || actNow === null ? 'unknown' : 'no';
+  const reason = data.status === 'unknown' && data.reason ? `; ${data.reason.replace(/\s+/g, ' ').slice(0, reasonTextLimit)}` : '';
+  const action = actNowLabel(actNow === false && data.status === 'unknown' ? null : actNow);
   return `local-findings: ${data.status}; ${summary}; ${health}${top ? `; top: ${top}` : ''}${reason} · act-now=${action}\n`;
+}
+
+function findingsHealthLabel(health: ReturnType<typeof localFindingsSensor.read>['health']): string {
+  if (health === null) return 'health unknown';
+  return health.valid ? 'health ok' : `health invalid (${health.violationCount} violations)`;
+}
+
+function actNowLabel(value: boolean | null): 'unknown' | 'yes' | 'no' {
+  if (value === null) return 'unknown';
+  return value ? 'yes' : 'no';
 }
 
 function keyNumbers(data: unknown, prefix = ''): string[] {
@@ -35,13 +48,19 @@ function keyNumbers(data: unknown, prefix = ''): string[] {
 
 type SenseReport = Awaited<ReturnType<typeof import('./sense.js').sense>>;
 
+function numericSensorSummary(sensor: SenseReport['sensors'][number]) {
+  if (sensor.id === 'capacity') return capacityBrief(sensor.data as Parameters<typeof capacityBrief>[0]);
+  if (sensor.id === 'flow') return flowBrief(sensor.data as Parameters<typeof flowBrief>[0]);
+  return timingBrief(sensor.id, sensor.data!);
+}
+
 function numericSensorLine(sensor: SenseReport['sensors'][number], language: string) {
-  const actNow = sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no';
+  const actNow = actNowLabel(sensor.actNow);
   if (sensor.id === 'conflicts') {
     const brief = conflictsBrief(sensor.data, language);
     if (brief) return conflictsSenseLine(brief, actNow);
   }
-  return `${sensor.id}: ${(sensor.id === 'capacity' ? capacityBrief(sensor.data as Parameters<typeof capacityBrief>[0]) : sensor.id === 'flow' ? flowBrief(sensor.data as Parameters<typeof flowBrief>[0]) : timingBrief(sensor.id, sensor.data!)) ?? (keyNumbers(sensor.data).slice(0, 6).join(' ') || 'observed')} · act-now=${actNow}\n`;
+  return `${sensor.id}: ${numericSensorSummary(sensor) ?? (keyNumbers(sensor.data).slice(0, compactNumberLimit).join(' ') || 'observed')} · act-now=${actNow}\n`;
 }
 
 function threadDigestBrief(raw: unknown, actNow: boolean | null) {
@@ -61,14 +80,14 @@ function threadDigestBrief(raw: unknown, actNow: boolean | null) {
 export function renderSense(report: SenseReport, automatic = false, includeReason = true, language = 'en') {
   return report.sensors.map(sensor => {
     if (sensor.status !== 'observed') return `${sensor.id}: ${sensor.status}${includeReason && 'reason' in sensor
-      ? ` (${sensor.reason.replace(/\s+/g, ' ').trim().slice(0, 160)})` : ''} · act-now=${sensor.actNow === null ? 'unknown' : sensor.actNow ? 'yes' : 'no'}\n`;
+      ? ` (${sensor.reason.replace(/\s+/g, ' ').trim().slice(0, reasonTextLimit)})` : ''} · act-now=${actNowLabel(sensor.actNow)}\n`;
     if (sensor.id === 'thread-observation') {
       return automatic ? threadDigestBrief(sensor.data, sensor.actNow) : threadSensorBrief(sensor.data, sensor.actNow);
     }
     if (sensor.id === 'board') return `board: ${boardBrief(sensor.data as Parameters<typeof boardBrief>[0])} · act-now=${sensor.actNow ? 'yes' : 'no'}\n`;
     if (sensor.id === 'host-load') {
-      const data = sensor.data as Parameters<typeof hostLoadBrief>[0];
       if (automatic) return sensor.actNow === true ? 'Host: configured threshold crossed.\n' : '';
+      const data = sensor.data as Parameters<typeof hostLoadBrief>[0];
       return hostLoadBrief(data, sensor.thresholds) + '\n';
     }
     if (sensor.id === 'local-findings') return localFindingsLine(sensor.data as ReturnType<typeof localFindingsSensor.read>, sensor.actNow);

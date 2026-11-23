@@ -1,3 +1,4 @@
+import { githubNumberSchema } from '../model/github-number.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import * as observation from '../pr/pr-observation.js';
@@ -5,7 +6,7 @@ import * as bodyState from '../publication/github-body.js';
 import { alias } from './message-alias.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-const issueSchema = z.object({ number: z.number().int().positive(), html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() });
+const issueSchema = z.object({ number: githubNumberSchema, html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() });
 
 /** Resolve public labels from canonical assignments, never from message text or session spelling. */
 export function sessionAlias(config: FactoryConfig, role: string, session: string) {

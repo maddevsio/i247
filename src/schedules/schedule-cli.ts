@@ -9,6 +9,8 @@ import { renderScheduleHealth } from './schedule-health.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import type { FactoryConfig } from '../config/config.js';
 
+const schedulePositionals = 2;
+
 function renderStatus(result: ReturnType<typeof scheduleStatus>) {
   const plans = result.schedules.filter(row => row.desired.backend === 't3').map(row =>
     `${row.id}: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; expected ${row.expected}\nmodel input: ${row.procedure.modelInput}\n${row.procedure.steps.join('\n')}`);
@@ -30,7 +32,7 @@ function runOptions(values: CliContext['values']) {
 }
 
 export async function runScheduleCli({ values, positionals, output }: CliContext) {
-  if (!values.config || !values.project || positionals.length !== 2 || !['run', 'loop', 'status', 'bind'].includes(positionals[1])) throw new VerbRefusal('schedule run|loop|status|bind requires config and project');
+  if (!values.config || !values.project || positionals.length !== schedulePositionals || !['run', 'loop', 'status', 'bind'].includes(positionals[1])) throw new VerbRefusal('schedule run|loop|status|bind requires config and project');
   if (values['send-owner-now'] && positionals[1] !== 'run') throw new VerbRefusal('--send-owner-now requires schedule run');
   const config = loadConfig(values.config);
   if (positionals[1] === 'bind') {

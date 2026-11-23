@@ -1,3 +1,4 @@
+import { prettyJson } from '../output/json.js';
 import { briefingMode } from '../bootstrap/briefing-mode.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -10,7 +11,7 @@ import * as taskStatus from '../task/task-status.js';
 import { renderBriefingSection } from '../bootstrap/render-briefing.js';
 import * as boardOwner from '../board/board.js';
 import { throttleBoard } from '../throttle/throttle-board.js';
-import { startupContext } from '../bootstrap/bootstrap.js';
+import { readStartupBriefing, startupContext } from '../bootstrap/bootstrap.js';
 import * as commands from './command-catalog.js';
 import { loadConfig } from '../config/config-file.js';
 export { showHandover } from './cli-handover.js';
@@ -31,9 +32,11 @@ function advisedBoard(config: FactoryConfig, project: string) {
     capacity: undefined, runtime: null, core: undefined });
 }
 
+const helpPositionals = 2;
+
 export function showCommandHelp(context: CliContext) {
   const { values, positionals, name, output } = context;
-  if (!values.config || !values.project || !values.role || positionals.length !== 2) throw new VerbRefusal('command-help requires config, project, role and command');
+  if (!values.config || !values.project || !values.role || positionals.length !== helpPositionals) throw new VerbRefusal('command-help requires config, project, role and command');
   const config = loadConfig(values.config);
   assertProject(config, values.project!);
   const result = commands.commandHelp(config, values.role, name!, values.project, values.config);
@@ -63,9 +66,9 @@ export function showBriefing(invocation: CliContext) {
   const config = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);
   if (values['check-plan']) return checkBriefingPlan(invocation, config);
   const { context, task } = briefingContext(config, invocation, mode);
-  const render = (alerts: Parameters<Parameters<typeof sensors.withBriefingSensorAlerts>[4]>[0]) => {
+  const render = (alerts: sensors.BriefingAlert[]) => {
     context.sensorAlerts = alerts;
-    const source = JSON.stringify(context, null, 2) + '\n';
+    const source = prettyJson(context) + '\n';
     const rules = briefingRules(config, values.role!, values.project!, explicitConfig);
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
     if (mode.section) return write(renderBriefingSection(source, mode.section));
@@ -89,13 +92,13 @@ function briefingContext(config: FactoryConfig, { values, explicitConfig }: CliC
   const task = values.issue && mode.live
     ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
-  const context = JSON.parse(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete));
+  const context = readStartupBriefing(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete));
   if (values.issue) {
     context.nextCommand = context.nextCommand.replace('<approved-GitHub-task>', values.issue);
     context.next = context.next.replaceAll('<approved-GitHub-task>', values.issue);
   }
   context.configuration = configurationContext(config, values.project!, values.config!, values.role!);
-  if (assignment && context.validation.checkout) {
+  if (assignment && 'checkout' in context.validation && context.validation.checkout) {
     context.validation.checkout = briefingCheckout({ repository: config.githubReadiness!.repository, issue: Number(values.issue), assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId });
   }
   if ((mode.complete || mode.section === 'board') && config.roles[values.role!].permissions.includes('task.assign') && config.githubReadiness) {

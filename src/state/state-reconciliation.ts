@@ -1,3 +1,4 @@
+import { persistedLimits } from '../config/state/state-schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import { coreStore } from '../config/state/core-store.js';
 import { requireStoppedWriters } from '../config/state/state-admission.js';
@@ -19,7 +20,7 @@ export function resolveObligation(config: FactoryConfig, id: string, disposition
     state.resolutions ??= {};
     // Only completed evidence is bounded; unresolved obligations are never evicted.
     const keys = Object.keys(state.resolutions);
-    if (!Object.hasOwn(state.resolutions, receiptKey) && keys.length >= 128) delete state.resolutions[keys[0]];
+    if (!Object.hasOwn(state.resolutions, receiptKey) && keys.length >= persistedLimits.resolutionReceiptLimit) delete state.resolutions[keys[0]];
     state.resolutions[receiptKey] = resolution;
     state.pending = state.pending.filter(record => record.id !== id);
     state.recovery.status = 'unknown';

@@ -1,3 +1,4 @@
+import { prettyJson } from '../output/json.js';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,13 +18,13 @@ const captureSchema = z.strictObject({
   installation: coreStateSchema.shape.installation.extend({ config: z.string().min(1) }),
   actor: z.strictObject({ role: z.string().min(1), sessionId: z.string().min(1) }),
   provenance: z.string().trim().min(1), capturedAt: z.iso.datetime(),
-  pid: z.number().int().positive(), instance: z.string().min(1),
+  pid: z.int().positive(), instance: z.string().min(1),
   guards: coreStateSchema.shape.guards,
 });
-const exitSchema = z.strictObject({ pid: z.number().int().positive(), instance: z.string().min(1),
+const exitSchema = z.strictObject({ pid: z.int().positive(), instance: z.string().min(1),
   code: z.literal(0), signal: z.null(), observedAt: z.iso.datetime(), provenance: z.string().trim().min(1) });
 type Capture = z.infer<typeof captureSchema>;
-const stoppedSchema = z.strictObject({ capture: captureSchema, exit: exitSchema, receipts: coreStateSchema.shape.schedules.unwrap() });
+export const stoppedSchema = z.strictObject({ capture: captureSchema, exit: exitSchema, receipts: coreStateSchema.shape.schedules.unwrap() });
 
 function refuse(detail: string): never { throw new VerbRefusal(`Issue 779 handoff refused: ${detail}; no guards retired`); }
 
@@ -36,11 +37,14 @@ function operator(config: FactoryConfig, actor: Actor, state: CoreState | undefi
   return state;
 }
 
+const legacyGuardSchema = z.strictObject({ pid: z.number(), source: z.string(), observedAt: z.iso.datetime() });
+
 function legacyGuards(state: CoreState, pid: number) {
   const selected: CoreState['guards'] = {};
   for (const [key, source] of [['schedule-loop', 'Actual schedule loop startup'], [`process:${pid}`, 'Actual foreground schedule writer']]) {
-    const schema = z.strictObject({ pid: z.literal(pid), source: z.literal(source), observedAt: z.iso.datetime() });
-    selected[key] = schema.parse(state.guards[key]);
+    const guard = legacyGuardSchema.parse(state.guards[key]);
+    if (guard.pid !== pid || guard.source !== source) refuse('legacy guard identity changed');
+    selected[key] = guard;
   }
   return selected;
 }
@@ -105,13 +109,18 @@ export function retire779Guards(config: FactoryConfig, actor: Actor, stopped: un
 
 function runArtifact([stage, configFile, actorFile, ...args]: string[]) {
   if (!['capture', 'snapshot', 'retire'].includes(stage)) refuse('choose capture, snapshot or retire');
-  const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+  const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
   const config = loadConfig(configFile), actor = captureSchema.shape.actor.parse(read(actorFile));
-  const result = stage === 'capture' ? capture779Predecessor(config, actor, Number(args[0]), args[1])
-    : stage === 'snapshot' ? snapshot779Exit(config, actor, read(args[0]), read(args[1])) : retire779Guards(config, actor, read(args[0]));
-  const output = JSON.stringify(result, null, 2) + '\n';
+  let result;
+  switch (stage) {
+    case 'capture': result = capture779Predecessor(config, actor, Number(args[0]), args[1]); break;
+    case 'snapshot': result = snapshot779Exit(config, actor, read(args[0]), read(args[1])); break;
+    default: result = retire779Guards(config, actor, read(args[0]));
+  }
+  const output = prettyJson(result) + '\n';
   if (stage === 'retire') process.stdout.write(output);
   else writeFileSync(args[2], output, { mode: 0o600, flag: 'wx' });
 }
 
-if (existsSync(process.argv[1] ?? '') && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) runArtifact(process.argv.slice(2));
+const [, entrypoint, ...arguments_] = process.argv;
+if (entrypoint && existsSync(entrypoint) && realpathSync(entrypoint) === fileURLToPath(import.meta.url)) runArtifact(arguments_);

@@ -1,3 +1,4 @@
+import { millisecondsPerSecond } from '../model/time-units.js';
 import { storagePath } from '../platform/storage-path.js';
 import { defaultPolicy } from '../config/policy.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -44,7 +45,7 @@ function saveHistory(directory: string, temporary: string, path: string, binding
       fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
       for (const folder of [dirname(directory), directory]) {
         const info = fs.lstatSync(folder);
-        if (!info.isDirectory() || (info.mode & 0o077) !== 0) throw new Error('Nonprivate cache');
+        if (!info.isDirectory() || (info.mode & (fs.constants.S_IRWXG | fs.constants.S_IRWXO)) !== 0) throw new Error('Nonprivate cache');
       }
       const entry = capacityResultSchema.shape.products.element.parse({ product, quota });
       fs.writeFileSync(temporary, JSON.stringify({ binding, entry }), { mode: 0o600, flag: 'wx' });
@@ -68,7 +69,7 @@ function recoverHistory(error: unknown, path: string, binding: string, product: 
         const age = quota.observed_at === null ? -1 : Date.now() - Date.parse(quota.observed_at);
         if (saved.binding === binding && saved.entry.product === product && quota.status === 'available' && age >= 0 && age <= historyMs) {
           expireWindows(quota);
-          return { ...quota, status: 'unknown', reason, freshness: 'last_known', age_seconds: Math.floor(age / 1000) };
+          return { ...quota, status: 'unknown', reason, freshness: 'last_known', age_seconds: Math.floor(age / millisecondsPerSecond) };
         }
       } catch { /* Missing, corrupt or foreign history is never quota evidence. */ }
     }

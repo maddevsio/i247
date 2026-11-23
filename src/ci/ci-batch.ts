@@ -1,3 +1,4 @@
+import { abbreviateCommitSha } from '../model/git-identity.js';
 import { retryDisplacedRuns } from './ci-priority-retry.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as ci from './ci.js';
@@ -20,7 +21,7 @@ export async function batchCi(context: QueueContext, batch: BatchCandidate, whil
   if (initial.status === 'no-run') {
     if (!initial.workflow || !initial.repository) throw new VerbRefusal('Batch CI workflow is unavailable');
     const fields = { expected_sha: batch.merge, ...candidateTitle(batch.merge, batch.ref), ...batchPrs([...new Set(batch.members.map(member => member.pr))]),
-      base_short_sha: batch.base.slice(0, 7), runner_lane: 'candidate' };
+      base_short_sha: abbreviateCommitSha(batch.base), runner_lane: 'candidate' };
     for (const member of batch.members) {
       admitCiDispatch(config, projectId, member.pr, 'candidate');
       admitThrottleCi(config, projectId, member.pr, member.head, initial);

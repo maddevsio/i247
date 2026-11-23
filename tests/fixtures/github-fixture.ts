@@ -1,8 +1,9 @@
+import * as githubNative from '../../src/github/github-native.ts';
 import * as checkout from '../../src/task/task-checkout.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { vi, afterEach } from 'vitest';
+import { vi, afterEach, onTestFinished } from 'vitest';
 import { nativeGithubFixture } from './native-github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 const cleanupFixtures: (() => void)[] = [];
@@ -14,6 +15,8 @@ import { readBodyState, replaceBodyState, type BodyState } from '../../src/publi
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
 import { applyWorkerUpdate } from '../../src/task/github-update-progress.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
+
 
 export const bodyTime = '2026-11-10T20:00:00Z';
 export const canonicalText = '## Outcome and problem\n\nA bounded, verifiable result.\n';
@@ -26,12 +29,14 @@ export function canonicalState(number = 8): BodyState {
     progress: null, decisionAssignments: [], decisions: [], requirementsHistory: [], legacy: { disposition: 'historical-provenance-only', references: [] }, requests: [] };
 }
 
-export function githubFixture() {
+export function githubFixture(transport: 'module-mock' | 'test-spy' = 'module-mock') {
   vi.spyOn(checkout, 'releaseTaskCheckouts').mockImplementation(() => {});
   vi.spyOn(checkout, 'bindTaskCheckout').mockImplementation(() => {});
   const config = configuration();
   // Transport is mocked; retain real file semantics without durable host-disk latency.
-  const temp = temporaryDirectory('github-native-', existsSync('/dev/shm') ? '/dev/shm' : undefined); cleanupFixtures.push(temp.remove);
+  const temp = temporaryDirectory('github-native-', existsSync('/dev/shm') ? '/dev/shm' : undefined);
+  if (transport === 'test-spy') onTestFinished(temp.remove);
+  else cleanupFixtures.push(temp.remove);
   config.root = temp.path; config.context = {};
   config.githubReadiness!.taskDefaults!.outcomes = [{ id: 'SCOPE', meaning: 'Bounded proof', source: 'result', next: 'Owner supplies proof', requiredForDelivery: true }];
   const issues = new Map<number, { number: number; body: string; html_url: string; title: string; updated_at: string; state: string; labels: { name: string }[] }>();
@@ -45,7 +50,8 @@ export function githubFixture() {
     const evidence = nativeCiEvidence();
     evidence.run.status = checks[0].status;
     evidence.run.conclusion = checks[0].conclusion;
-    return { ...evidence, status: checks[0].status !== 'completed' ? 'pending' : checks[0].conclusion === 'success' ? 'success' : 'failure' };
+    if (checks[0].status !== 'completed') return { ...evidence, status: 'pending' };
+    return { ...evidence, status: checks[0].conclusion === 'success' ? 'success' : 'failure' };
   });
   const boardCiSpy = vi.spyOn(boardCi, 'boardCi').mockImplementation(() => ci.ciSnapshot(config.githubReadiness!, { sha: pull.head.sha }));
   const reviews: unknown[] = [];
@@ -54,7 +60,7 @@ export function githubFixture() {
   const comments = new Map<number, unknown[]>();
   const native = nativeGithubFixture(config.githubReadiness!.repository, number => issues.get(number)?.state);
   for (const number of issues.keys()) native.add(number);
-  installFixtureTransport({ issues, native, pull, checks, reviews, calls, comments, controls });
+  installFixtureTransport({ issues, native, pull, checks, reviews, calls, comments, controls }, transport);
   return { config, issues, native, pull, checks, reviews, calls, comments, ciSpy, boardCiSpy,
     state: (number = 8) => readBodyState(issues.get(number)!.body, taskUrl(number))!,
     setState: (state: BodyState, body = canonicalText) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(body, state); },
@@ -98,13 +104,13 @@ type FixtureControls = {
 type FixtureTransport = Pick<ReturnType<typeof githubFixture>, 'issues' | 'native' | 'pull' | 'checks' | 'reviews' | 'calls' | 'comments'> & { controls: FixtureControls };
 type ExecOptions = Parameters<typeof execFileSync>[2];
 
-function installFixtureTransport(context: FixtureTransport) {
-  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+function installFixtureTransport(context: FixtureTransport, transport: 'module-mock' | 'test-spy') {
+  const respond = (command: string, args: readonly string[] | undefined, options: ExecOptions) => {
     if (String(args?.[1]).includes('/git/matching-refs/i247/merge-result/')) return '[]';
     if (command === 'git') return candidateSha;
     if (args?.[1] === 'graphql') {
       context.calls.push({ endpoint: 'graphql', patch: false }); context.controls.hook?.('graphql', false);
-      const request = JSON.parse(String((options as { input: string }).input));
+      const request = readGithubInput(options, githubGraphqlInputSchema);
       if (request.query.includes('commits(last:1)')) {
         const data = snapshotFixture(context);
         return JSON.stringify({ data });
@@ -113,7 +119,16 @@ function installFixtureTransport(context: FixtureTransport) {
     }
     if (String(args?.[1]).includes('/files?')) return '[]';
     return fixtureResponse(context, args!, options);
-  });
+  };
+  if (transport === 'test-spy') {
+    const spy = vi.spyOn(githubNative, 'githubNativeExec').mockImplementation(respond);
+    const spawn = vi.spyOn(githubNative, 'githubNativeSpawn').mockImplementation(() => {
+      throw new Error('Unexpected spawn in GitHub fixture');
+    });
+    onTestFinished(() => { spy.mockRestore(); spawn.mockRestore(); });
+    return;
+  }
+  vi.mocked(execFileSync).mockImplementation(respond);
 }
 
 function fixtureResponse(context: FixtureTransport, args: readonly string[], options: ExecOptions) {
@@ -130,12 +145,12 @@ function fixtureResponse(context: FixtureTransport, args: readonly string[], opt
   if (endpoint.includes('/check-runs')) return JSON.stringify({ total_count: checks.length, check_runs: checks });
   if (endpoint.includes('/reviews')) return JSON.stringify(reviews);
   if (args!.includes('PUT') && endpoint.endsWith('/issues/17/labels')) {
-    pull.labels = JSON.parse(String((options as { input: string }).input)).labels.map((name: string) => ({ name }));
+    pull.labels = readGithubInput(options, githubLabelsInputSchema).labels.map(name => ({ name }));
     return JSON.stringify(pull.labels);
   }
   const match = /\/issues\/(\d+)/.exec(endpoint);
   if (match) return issueResponse(context, Number(match[1]), endpoint, args, options, patch);
-  if (patch) { pull.body = JSON.parse(String((options as { input: string }).input)).body; controls.afterWrite?.(endpoint); }
+  if (patch) { pull.body = readGithubInput(options, githubBodySchema).body; controls.afterWrite?.(endpoint); }
   return JSON.stringify(pull);
 }
 
@@ -144,10 +159,10 @@ function issueResponse(context: FixtureTransport, number: number, endpoint: stri
 
   if (endpoint.includes('/comments')) return issueComments(context, number, args, options);
   const entry = issues.get(number)!;
-  if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = JSON.parse(String((options as { input: string }).input)).labels.map((name: string) => ({ name }));
+  if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = readGithubInput(options, githubLabelsInputSchema).labels.map(name => ({ name }));
   if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
   if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
-  if (patch) { const payload = JSON.parse(String((options as { input: string }).input)); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map((name: string) => ({ name })); controls.afterWrite?.(endpoint); }
+  if (patch) { const payload = readGithubInput(options, githubIssuePatchSchema); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map(name => ({ name })); controls.afterWrite?.(endpoint); }
   return JSON.stringify(entry);
 
 }
@@ -157,7 +172,7 @@ function issueComments(context: FixtureTransport, number: number, args: readonly
 
   const entries = comments.get(number) ?? [];
   if (args!.includes('POST')) {
-    const submitted = JSON.parse(String((options as { input: string }).input)).body;
+    const submitted = readGithubInput(options, githubBodySchema).body;
     entries.push({ body: submitted, user: { login: 'blitz-1306' }, html_url: `${pull.html_url}#issuecomment-${entries.length + 1}` });
     comments.set(number, entries);
   }

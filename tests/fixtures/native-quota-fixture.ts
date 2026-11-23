@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import * as processes from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -52,7 +53,7 @@ beforeEach(() => {
   nativeState.sent = [];
   nativeState.reply = codexReply;
   nativeState.child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stdin: new Writable({ write(chunk, _encoding, callback) {
-    const value = JSON.parse(String(chunk)); nativeState.sent.push(value); queueMicrotask(() => nativeState.reply(value)); callback();
+    const value = rpcRequestSchema.parse(JSON.parse(String(chunk))); nativeState.sent.push(value); queueMicrotask(() => nativeState.reply(value)); callback();
   } }), kill: vi.fn() });
   vi.spyOn(processes, 'spawn').mockReturnValue(nativeState.child as unknown as ReturnType<typeof processes.spawn>);
   const http = ownerQuotaFixture.mockQuotaHttp(JSON.stringify({ five_hour: { utilization: 5, resets_at: reset }, seven_day: { utilization: 20, resets_at: reset } }));
@@ -60,3 +61,5 @@ beforeEach(() => {
 });
 
 afterEach(() => { ownerQuotaFixture.resetQuotaSandbox(nativeState.directory); });
+
+const rpcRequestSchema = z.record(z.string(), z.unknown());

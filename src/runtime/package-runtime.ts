@@ -11,7 +11,9 @@ const packageDigest = '.package-digest';
 function packageContents(root: string) {
   return Object.fromEntries(readdirSync(root, { recursive: true, withFileTypes: true }).map(entry => {
     const path = join(entry.parentPath, entry.name);
-    const contents = entry.isFile() ? readFileSync(path) : entry.isSymbolicLink() ? readlinkSync(path) : null;
+    let contents: Buffer | string | null = null;
+    if (entry.isFile()) contents = readFileSync(path);
+    else if (entry.isSymbolicLink()) contents = readlinkSync(path);
     return [relative(root, path), contents];
   }));
 }

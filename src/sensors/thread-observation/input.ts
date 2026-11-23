@@ -1,18 +1,18 @@
 import { z } from 'zod';
 
 const id = z.string().min(1);
-const count = z.number().int().nonnegative();
+const count = z.int().nonnegative();
 const turn = z.object({
   providerTurnId: id.optional(), nativeTurnId: id.optional(),
   threadId: id, providerThreadId: id, nativeThreadId: id, attemptId: id,
   rootNodeId: id, runId: id, payload: z.object({ tokenUsage: z.object({
-    usedTokens: z.number().finite().nonnegative(), maxTokens: z.number().nullable(), updatedAt: id,
+    usedTokens: z.number().nonnegative(), maxTokens: z.number().nullable(), updatedAt: id,
   }) }),
 });
 
 export const observationInput = z.object({
   subject: z.object({ role: id, instance: id, threadId: id, bindingSource: id }),
-  now: id, freshMs: z.number().finite().nonnegative(),
+  now: id, freshMs: z.number().nonnegative(),
   context: z.object({
     source: id, provider: id, supported: z.boolean(), schemaSupported: z.boolean(),
     activeProviderThreadId: id, nativeThreadId: id,

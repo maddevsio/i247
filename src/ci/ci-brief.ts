@@ -1,3 +1,4 @@
+import { bytesPerMebibyte } from '../model/byte-units.js';
 import { failedStepTail } from './ci-step-failure.js';
 import { githubSpawn as spawnSync, rethrowGithubRateLimit } from '../github/github-process.js';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -21,7 +22,7 @@ export function readCiArtifact<T>(repository: string, run: string, name: string,
     { encoding: 'utf8', timeout: 30000, maxBuffer: 1048576, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
     if (download.error || download.status !== 0) return null;
     const path = join(directory, file);
-    if (statSync(path).size > 1048576) return null;
+    if (statSync(path).size > bytesPerMebibyte) return null;
     return parse(JSON.parse(readFileSync(path, 'utf8')));
   } catch (error) { rethrowGithubRateLimit(error); return null; } finally { rmSync(directory, { recursive: true, force: true }); }
 }
@@ -58,6 +59,13 @@ function fallbackReport(evidence: ReturnType<typeof ciSnapshot>, next: ReturnTyp
 }
 
 function briefStatus(evidence: ReturnType<typeof ciSnapshot>, report: CheckResult | null, brief: CheckBrief): CheckBrief['status'] {
-  return evidence.status === 'pending' ? 'pending' : evidence.status === 'failure' || evidence.status === 'cancelled' ? 'failure'
-    : evidence.status === 'success' ? report ? brief.status : 'success' : 'unknown';
+  switch (evidence.status) {
+    case 'pending': return 'pending';
+    case 'failure':
+    case 'cancelled': return 'failure';
+    case 'success': return report ? brief.status : 'success';
+    case 'no-run':
+    case 'stale':
+    case 'unavailable': return 'unknown';
+  }
 }

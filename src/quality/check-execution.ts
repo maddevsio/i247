@@ -1,16 +1,39 @@
+import { prettyJson } from '../output/json.ts';
+import { stripAnsiColor } from './ansi-color.ts';
+import { bytesPerMebibyte } from '../model/byte-units.ts';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { CheckResult, CheckStage } from './check-result.ts';
 
+const diagnosticCharacterLimit = 1_200;
+const requiredCoveragePercent = 100;
+const checkOutputMebibytes = 16;
+
+export const checkProcessOptions = {
+  encoding: 'utf8',
+  maxBuffer: checkOutputMebibytes * bytesPerMebibyte,
+  timeout: 1_200_000,
+} as const;
+
+function reportObject(value: unknown): Record<string, unknown> {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
+  return {};
+}
+
+function reportItemCount(value: unknown): number {
+  if (!Array.isArray(value)) throw new Error('Expected an array in the check report');
+  return value.length;
+}
+
 type Execute = (command: string, args: string[]) => { status: number | null; stdout?: string; stderr?: string; error?: Error };
 
 export function boundedDiagnostic(output: string): string {
-  return output.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '').trim().slice(-1200) || 'Diagnostic unavailable';
+  return stripAnsiColor(output).trim().slice(-diagnosticCharacterLimit) || 'Diagnostic unavailable';
 }
 
 /** Exit status determines success; output is diagnostic only. Every stage persists before the next command. */
 export function executeStages(result: CheckResult, commands: { name: string; command: string; args: string[] }[], persist: (value: CheckResult) => void,
-  execute: Execute = (command, args) => spawnSync(command, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 1200000 }), now = Date.now) {
+  execute: Execute = (command, args) => spawnSync(command, args, checkProcessOptions), now = Date.now) {
   let failed = false;
   for (const command of commands) {
     const stage: CheckStage = { name: command.name, status: 'skipped', duration_ms: null, diagnostic: null, metrics: {} };
@@ -31,18 +54,25 @@ export function executeStages(result: CheckResult, commands: { name: string; com
 }
 
 /** Reports are optional data, never an alternative success signal. */
-export function collectMetrics(result: CheckResult, directory: string, read = (path: string) => JSON.parse(readFileSync(path, 'utf8'))): void {
+export function collectMetrics(result: CheckResult, directory: string, read: (path: string) => unknown = (path) => JSON.parse(readFileSync(path, 'utf8'))): void {
   for (const stage of result.stages) {
     try {
       if (stage.duration_ms === null) continue;
-      if (stage.name === 'tests') {
-        stage.metrics = { statements: 'unavailable', branches: 'unavailable', functions: 'unavailable', lines: 'unavailable' };
-        const tests = read(`${directory}/tests.json`);
-        stage.metrics = { ...stage.metrics, tests: metric(tests.numTotalTests), passed: metric(tests.numPassedTests), failed: metric(tests.numFailedTests) };
-      } else if (stage.name === 'duplicates') {
-        stage.metrics = { findings: metric(read('dist/code-quality/duplicates/jscpd-report.json').duplicates.length) };
-      } else if (stage.name === 'deadcode') {
-        stage.metrics = { findings: metric(read('dist/code-quality/deadcode/basta-report.json').findings.length) };
+      switch (stage.name) {
+        case 'tests': {
+          stage.metrics = { statements: 'unavailable', branches: 'unavailable', functions: 'unavailable', lines: 'unavailable' };
+          const tests = reportObject(read(`${directory}/tests.json`));
+          stage.metrics = { ...stage.metrics, tests: metric(tests.numTotalTests), passed: metric(tests.numPassedTests), failed: metric(tests.numFailedTests) };
+          break;
+        }
+        case 'duplicates': {
+          stage.metrics = { findings: reportItemCount(reportObject(read('dist/code-quality/duplicates/jscpd-report.json')).duplicates) };
+          break;
+        }
+        case 'deadcode': {
+          stage.metrics = { findings: reportItemCount(reportObject(read('dist/code-quality/deadcode/basta-report.json')).findings) };
+          break;
+        }
       }
     } catch { /* Absent/malformed reports remain explicitly unavailable in the renderer. */ }
     if (stage.name === 'tests') collectCoverage(stage, read);
@@ -50,7 +80,7 @@ export function collectMetrics(result: CheckResult, directory: string, read = (p
 }
 
 export function persistCheck(path: string, result: CheckResult): void {
-  writeFileSync(path, JSON.stringify(result, null, 2));
+  writeFileSync(path, prettyJson(result));
 }
 
 function metric(value: unknown): string | number {
@@ -59,16 +89,20 @@ function metric(value: unknown): string | number {
 
 function coverageFailures(coverageReport: Record<string, unknown>, dimensions: string[]) {
   return Object.entries(coverageReport).flatMap(([file, summary]) => file === 'total' ? [] : dimensions.flatMap(name => {
-            const pct = (summary as Record<string, { pct?: unknown }> | null)?.[name]?.pct;
-            return typeof pct === 'number' && pct < 100 ? [`${file}: ${name} ${pct}%`] : [];
+            const pct = coveragePercent(summary, name);
+            return typeof pct === 'number' && pct < requiredCoveragePercent ? [`${file}: ${name} ${pct}%`] : [];
           }));
 }
 
-function collectCoverage(stage: CheckStage, read: NonNullable<Parameters<typeof collectMetrics>[2]>) {
+function coveragePercent(summary: unknown, dimension: string): unknown {
+  return reportObject(reportObject(summary)[dimension]).pct;
+}
+
+function collectCoverage(stage: CheckStage, read: (path: string) => unknown) {
       try {
-        const coverageReport = read('coverage/coverage-summary.json');
+        const coverageReport = reportObject(read('coverage/coverage-summary.json'));
         const dimensions = ['statements', 'branches', 'functions', 'lines'];
-        for (const name of dimensions) stage.metrics[name] = metric(coverageReport.total[name].pct);
+        for (const name of dimensions) stage.metrics[name] = metric(coveragePercent(coverageReport.total, name));
         if (stage.status === 'failed' && stage.metrics.failed === 0) {
           const failures = coverageFailures(coverageReport, dimensions);
           if (failures.length) stage.diagnostic = boundedDiagnostic(`Coverage below 100%: ${failures.join('; ')}`);

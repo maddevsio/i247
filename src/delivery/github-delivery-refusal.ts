@@ -5,13 +5,15 @@ import { githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
 import { commandAccounting } from '../github/github-accounting.js';
 import { githubExec } from '../github/github-process.js';
 
+const changedFilenameSchema = z.object({ filename: z.string(), previous_filename: z.string().default('') });
+
 const workflowAction = 'token lacks workflow scope: run gh auth refresh -h github.com -s workflow';
 
 /** OAuth scopes are read from the credentials actually used by gh, never local token configuration. */
 export function requireWorkflowScope(settings: ReadinessConfig, pr: number, workflowSafe = false, observed?: { workflowChanged?: boolean; workflowScopes?: string }) {
   if (workflowSafe) return;
   if (observed?.workflowChanged !== true) {
-    const files = githubPages(`repos/${settings.repository}/pulls/${pr}/files`, z.object({ filename: z.string(), previous_filename: z.string().default('') }));
+    const files = githubPages(`repos/${settings.repository}/pulls/${pr}/files`, changedFilenameSchema);
     if (!files.some(file => [file.filename, file.previous_filename].some(path => path.startsWith('.github/workflows/')))) return;
   }
   let scopes = observed?.workflowScopes;

@@ -54,5 +54,9 @@ function mutateNative(query: string, variables: Record<string, string>, issues: 
   const peer = byId(input.blockingIssueId);
   issue.blockedBy.nodes = issue.blockedBy.nodes.filter(reference => reference.id !== peer.id);
   peer.blocking.nodes = peer.blocking.nodes.filter(reference => reference.id !== issue.id);
-  if (field.name.value === 'addBlockedBy') { issue.blockedBy.nodes.push(peer); peer.blocking.nodes.push(issue); }
+  if (!(field.name.value === 'addBlockedBy')) {
+    return;
+  }
+
+  issue.blockedBy.nodes.push(peer); peer.blocking.nodes.push(issue);
 }

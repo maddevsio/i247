@@ -9,8 +9,9 @@ import { directoryInventory, type OwnedArea } from '../../state/directory-health
 import { VerbRefusal } from '../../model/verb-refusal.js';
 import type { sense } from '../sense.js';
 
-const record = z.strictObject({ version: z.literal(1), installation: z.string().uuid(), project: z.string(),
-  expiresAt: z.number().finite(), subjects: z.record(z.string(), z.object({ at: z.number().finite(), facts: z.json() })) });
+const factsSchema = z.json();
+const record = z.strictObject({ version: z.literal(1), installation: z.uuid(), project: z.string(),
+  expiresAt: z.number(), subjects: z.record(z.string(), z.object({ at: z.number(), facts: factsSchema })) });
 
 export function threadObservationAreas(): OwnedArea[] {
   return [{ name: 'thread-observation', validate: input => record.safeParse(input).success,
@@ -22,7 +23,7 @@ function nextRecord(config: FactoryConfig, path: string, installation: string, i
   if (old && (old.installation !== installation || old.project !== config.id)) throw new VerbRefusal('Observation installation mismatch; preserve original');
   const freshMs = config.sensors?.['thread-observation']?.threadObservation?.freshnessMs ?? 0;
   const subjects = Object.fromEntries(Object.entries(old?.subjects ?? {}).filter(([, item]) => at - item.at <= freshMs));
-  for (const subject of incoming) subjects[subject.key] = { at, facts: JSON.parse(JSON.stringify(subject)) };
+  for (const subject of incoming) subjects[subject.key] = { at, facts: factsSchema.parse(JSON.parse(JSON.stringify(subject))) };
   return record.parse({ version: 1, installation, project: config.id, expiresAt: at + freshMs, subjects });
 }
 

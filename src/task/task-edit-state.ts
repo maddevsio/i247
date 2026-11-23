@@ -13,6 +13,13 @@ export function requireEditState(policy: FactoryConfig['policy'], labels: { name
 /** Native dependency observations explain explicit automatic admission. */
 export function editStateResult(from: string, labels: string[], policy: FactoryConfig['policy']) {
   const backlog = labels.some(name => taskLabelEqual(name, policy.taskBacklogLabel));
+  if (backlog) return { from, to: 'backlog', reason: 'explicit --state backlog' };
   const ready = labels.some(name => taskLabelEqual(name, policy.taskReadyLabel));
-  return { from, to: backlog ? 'backlog' : ready ? 'ready' : 'waiting', reason: backlog ? 'explicit --state backlog' : ready ? 'all dependencies closed' : 'open dependencies' };
+  if (ready) return { from, to: 'ready', reason: 'all dependencies closed' };
+  return { from, to: 'waiting', reason: 'open dependencies' };
+}
+
+export function admissionLabel(policy: FactoryConfig['policy'], requestedState: string, ready: boolean): string {
+  if (requestedState === 'backlog') return policy.taskBacklogLabel;
+  return ready ? policy.taskReadyLabel : policy.taskWaitingLabel;
 }

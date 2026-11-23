@@ -1,3 +1,4 @@
+import { millisecondsPerMinute } from '../model/time-units.js';
 import { setTimeout } from 'node:timers/promises';
 import { performance } from 'node:perf_hooks';
 import { spawnSync } from 'node:child_process';
@@ -5,6 +6,9 @@ import { parseCLI } from 'vitest/node';
 import { discoverConfig } from '../config/config-discovery.js';
 import { loadConfig } from '../config/config-file.js';
 import { hostLoadSensor } from '../sensors/host-load.js';
+
+const hostLoadWaitMinutes = 10;
+const hostLoadPollMs = 30_000;
 
 /** Use effective sensor policy, including the configured operational store. */
 function loadThreshold(env: NodeJS.ProcessEnv) {
@@ -35,8 +39,8 @@ export async function waitForLocalLoad(env = process.env, boundary = {
     const load = boundary.load();
     if (load === null || !Number.isFinite(load) || load <= threshold) return;
     if (!announced) { boundary.log(`waiting for host load ${load}/${threshold}`); announced = true; }
-    if (boundary.now() - started >= 600000) throw new Error(`Host load still above ${threshold} after 10 minutes; retry the local check later`);
-    await boundary.sleep(30000);
+    if (boundary.now() - started >= hostLoadWaitMinutes * millisecondsPerMinute) throw new Error(`Host load still above ${threshold} after ${hostLoadWaitMinutes} minutes; retry the local check later`);
+    await boundary.sleep(hostLoadPollMs);
   }
 }
 

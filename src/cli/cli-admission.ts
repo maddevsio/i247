@@ -10,14 +10,13 @@ import type { CliContext } from './cli-input.js';
 
 export function admitCliWriter(context: CliContext) {
   const { command, values } = context;
-  if ((command === 'github-call' || commandRegistrations.some(entry => entry.name === command && entry.releasedWriter)) && values.config && values.project) {
-    const config = loadConfig(values.config);
-    const settings = config?.githubReadiness;
-    if (settings) requireReleasedWriter(settings.testFixture, values.config);
-    invalidateStoppedBoundary(config, command);
-    admitPlacement(config, context);
-    return settings ? config : undefined;
-  }
+  if (!values.config || !values.project || (command !== 'github-call' && !commandRegistrations.some(entry => entry.name === command && entry.releasedWriter))) return;
+  const config = loadConfig(values.config);
+  const settings = config?.githubReadiness;
+  if (settings) requireReleasedWriter(settings.testFixture, values.config);
+  invalidateStoppedBoundary(config, command);
+  admitPlacement(config, context);
+  return settings ? config : undefined;
 }
 
 function admitPlacement(config: FactoryConfig, { command, values }: CliContext) {

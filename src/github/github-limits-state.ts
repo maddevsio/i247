@@ -13,7 +13,7 @@ export type GithubLimits = { version: 1; nextMutationAt: number; retryAfter: num
 export function githubLimitsDirectory() { return join(storagePath(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache')), 'github-requests'); }
 
 function readLimits(path: string): GithubLimits {
-  let value;
+  let value: unknown;
   try { value = JSON.parse(readFileSync(path, 'utf8')); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { version: 1, nextMutationAt: 0, retryAfter: 0, backoff: 60000, slots: [], history: [] };
@@ -23,7 +23,8 @@ function readLimits(path: string): GithubLimits {
   return value;
 }
 function nonnegative(value: unknown): value is number { return typeof value === 'number' && Number.isFinite(value) && value >= 0; }
-function validLimits(value: GithubLimits) {
+function validLimits(input: unknown): input is GithubLimits {
+  const value = input as GithubLimits;
   return value?.version === 1 && [value.nextMutationAt, value.retryAfter, value.backoff].every(nonnegative)
     && Array.isArray(value.slots) && value.slots.every(slot => typeof slot.id === 'string' && Number.isInteger(slot.pid) && slot.pid > 0 && nonnegative(slot.until) && typeof slot.mutation === 'boolean')
     && Array.isArray(value.history) && value.history.every(row => nonnegative(row.at) && typeof row.graphql === 'boolean' && typeof row.mutation === 'boolean');

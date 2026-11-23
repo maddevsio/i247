@@ -1,9 +1,10 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { ciIdentityTitle } from './ci-identity.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 
-export const sha = z.string().regex(/^[a-f0-9]{40}$/);
-const id = z.number().int().positive();
+export const sha = commitShaSchema;
+const id = z.int().positive();
 const timestamp = z.iso.datetime();
 const state = { status: z.string(), conclusion: z.string().nullable() };
 export const runSchema = z.object({
@@ -62,3 +63,6 @@ function localCheck(config: CiConfig, request: CiRequest) {
   const setting = request.project === undefined ? config.localCheck : config.ci!.localCheck;
   return setting === 'quick' ? 'quick' : 'check';
 }
+
+export const ciRunsSchema = z.array(runSchema);
+export const ciJobsSchema = z.array(jobSchema);

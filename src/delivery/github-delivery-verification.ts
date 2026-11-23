@@ -1,3 +1,4 @@
+import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import { readBodyState, type BodyState } from '../publication/github-body.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
@@ -5,8 +6,10 @@ import { writeDeliveryState } from './github-delivery-record.js';
 import { verifyDeliveryFreshness } from './delivery-freshness.js';
 import type { DeliveryPull, DeliveryVerification } from './delivery-forge.js';
 
-const sha = z.string().regex(/^[a-f0-9]{40}$/);
-const issueBody = (settings: ReadinessConfig) => z.object({ body: z.string() }).parse(github(`repos/${settings.repository}/issues/${settings.issue}`)).body;
+const issueBodySchema = z.object({ body: z.string() });
+
+const sha = commitShaSchema;
+const issueBody = (settings: ReadinessConfig) => issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`)).body;
 
 /** The saved observed base survives uncertain merge execution and later base movement. */
 export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head: string, batchFreshness?: (head: string) => { base: string; merge: string; batch?: { candidate: string; run: string; position: number } }) {
@@ -62,12 +65,14 @@ function verificationWarning(evidence: DeliveryVerification, repository: string)
   return `WARNING: merged PR #${evidence.pr}: merge-parent verification ${evidence.status}; expected base ${evidence.expectedBase ?? 'unknown'}, actual parent ${evidence.actualParent ?? 'unknown'}, commit ${evidence.mergeCommit ?? 'unknown'}. Report safety occurrence as a finding in ${repository} (label finding: https://github.com/${repository}/issues?q=label%3Afinding), delivered tree ${evidence.actualTree ?? 'unknown'}, tested tree ${evidence.testedTree ?? 'unknown'}; no auto-revert. Full main-push CI runs; inspect that run before further delivery.`;
 }
 
+const observedCommitSchema = z.object({ sha: z.string(), commit: z.object({ tree: z.object({ sha }) }), parents: z.array(z.object({ sha })).min(1) });
+
 function observeCommit(settings: ReadinessConfig, commit: string | null) {
   if (!commit) return null;
   try {
-    const observed = z.object({ sha: z.literal(commit), commit: z.object({ tree: z.object({ sha }) }), parents: z.array(z.object({ sha })).min(1) })
+    const observed = observedCommitSchema
       .parse(github(`repos/${settings.repository}/commits/${commit}`));
-    return observed;
+    return observed.sha === commit ? observed : null;
   } catch { return null; }
 }
 

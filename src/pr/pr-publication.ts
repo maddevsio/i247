@@ -1,7 +1,7 @@
+import type { CiJob } from '../ci/ci-evidence.js';
 import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
 import { createHash } from 'node:crypto';
 import type { Actor } from '../config/authorization.js';
-import { ciSnapshot } from '../ci/ci.js';
 import { refusePendingPublication } from '../publication/github-body.js';
 import * as issueWriter from '../publication/issue-writer.js';
 import { end, readinessMarkdown, replaceReadiness, start } from './pr-readiness-markdown.js';
@@ -14,6 +14,8 @@ import { readbackFacts, type PublicationObservations } from './pr-publication-ty
 import { prStatus } from './pr-readiness.js';
 import { writePrStateLabel } from './pr-state-label.js';
 import { supersedePublications } from '../publication/publication-state.js';
+
+const guardedProseByteLimit = 32_768;
 
 /** Compare candidate identity and body; GitHub recomputes integration facts asynchronously. */
 export function samePull(actual: prObservation.PrObservation['pull'], expected: prObservation.PrObservation['pull']) {
@@ -34,13 +36,13 @@ export function publishReadiness(config: prObservation.ReadinessConfig, number: 
   });
 }
 
-export function publishWithJobs(config: prObservation.ReadinessConfig, number: number, completedJobs: NonNullable<Parameters<typeof ciSnapshot>[2]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations, actor?: Actor, observed?: prObservation.PrObservation) {
+export function publishWithJobs(config: prObservation.ReadinessConfig, number: number, completedJobs: Map<string, CiJob[]>, expectedHead?: string, prose?: { text: string; expectedBodyHash: string }, observations?: PublicationObservations, actor?: Actor, observed?: prObservation.PrObservation) {
   const first = observePublication(config, number, actor, observed);
   if (expectedHead !== undefined && first.pull.head.sha !== expectedHead) throw new Error('Publication candidate SHA is stale');
   const firstCi = observeCi(config, first, completedJobs, observations);
   const status = prStatus(config, first, firstCi);
   if (prose) {
-    if (Buffer.byteLength(prose.text) > 32768 || prose.text.includes(start) || prose.text.includes(end)) throw new Error('Invalid guarded prose input');
+    if (Buffer.byteLength(prose.text) > guardedProseByteLimit || prose.text.includes(start) || prose.text.includes(end)) throw new Error('Invalid guarded prose input');
     Object.assign(status.body, bodyProse(prose.text));
   }
   status.body.summary = conciseProse(status.body.summary, config.prBody?.summaryLimit ?? defaultPrProseLimits.summaryLimit, 'Summary');

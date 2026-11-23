@@ -8,7 +8,7 @@ export function verifyMergeCheckout(env: NodeJS.ProcessEnv, baseRef: string) {
     return result.stdout.trim();
   };
   if (env.RUNNER_LANE === 'candidate') {
-    const branch = JSON.parse(run('gh', ['api', `repos/${env.GITHUB_REPOSITORY}/branches/${encodeURIComponent(baseRef)}`]));
+    const branch = JSON.parse(run('gh', ['api', `repos/${env.GITHUB_REPOSITORY}/branches/${encodeURIComponent(baseRef)}`])) as { commit: { sha: string } };
     if (branch.commit.sha !== env.EXPECTED_BASE) throw new Error('Merge checkout current base mismatch');
   }
   const [parents, tree] = run('git', ['show', '-s', '--format=%P%n%T', 'HEAD']).split('\n');

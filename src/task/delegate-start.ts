@@ -24,10 +24,10 @@ export function delegateStart(config: FactoryConfig, assignment: Assignment, iss
   const { role, sessionId, owner } = assignment;
   const parentRole = config.topology.actors[role]?.parent;
   if (!parentRole) return;
-  const trigger = 'Worker-authored task-start for this assignment/cycle';
   if (execution?.startedAt) return { state: 'started', phase: `⏳ in progress — started ${execution.startedAt}`,
     reason: `Current owner/cycle start recorded at ${execution.startedAt}.`, next: execution.next ?? `${owner} publishes task-impl for this assignment/cycle`,
     trigger: 'Owner publishes task-impl for this assignment/cycle', nextCommand: null };
+  const trigger = 'Worker-authored task-start for this assignment/cycle';
   const checkpoint = execution ? checkpointBlocker(owner) : null;
   try {
     requireSessionPlacement(config, { role, sessionId }, String(issue));
@@ -51,8 +51,8 @@ function checkpointBlocker(owner: string) {
 
 function placementAction(config: FactoryConfig, role: string, sessionId: string, parentRole: string, task: string) {
   const parent = observeHostParent(config, sessionId);
-  const verify = `Verify task #${task} against the T3 launch receipt for ${sessionId}`;
   if (!parent) return { next: `${parentRole}: read the T3 child receipt for ${sessionId} to observe its actual parent thread ID and confirm the launch was for task #${task}, then run state bind.`, nextCommand: null };
+  const verify = `Verify task #${task} against the T3 launch receipt for ${sessionId}`;
   const placement = { kind: 'delegate' as const, role, task, parentRole, parentThreadId: parent };
   try { checkBindingPlacement(config, placement); }
   catch (error) { return { next: `${(error as Error).message}. ${verify} before state bind.`, nextCommand: null }; }

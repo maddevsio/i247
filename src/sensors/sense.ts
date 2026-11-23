@@ -1,3 +1,4 @@
+import type { WorkerBoard } from './thread-observation/current-roster.js';
 import { threadObservationForAudience } from './thread-observation/sensor.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
@@ -17,7 +18,7 @@ import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 const commandOutput = z.record(z.string(), z.json());
 type AdviceSnapshots = Omit<Parameters<typeof evaluateTeamAdvice>[0], 'config' | 'settings'>;
 type AdviceResult = ReturnType<typeof evaluateTeamAdvice>;
-type Acquisition = { shared: true; inline?: true; bounded?: never; workerBoard?: Parameters<typeof threadObservationSensor>[2] }
+type Acquisition = { shared: true; inline?: true; bounded?: never; workerBoard?: WorkerBoard | null }
   | { bounded: true; shared?: never; inline?: never }
   | { inline: true; shared?: never; bounded?: never };
 
@@ -29,7 +30,7 @@ export function augmentSenseReport<T extends object>(config: FactoryConfig, repo
   return { ...report, teamAdvice: { ...result, advice: result.advice.filter(item => !role || item.role === role) } };
 }
 
-function commandData(command: string[], cwd: string, timeout: number) {
+function commandData(command: string[], cwd: string, timeout: number): unknown {
   const resolved = cliCommand(command);
   return JSON.parse(execFileSync(resolved[0], resolved.slice(1), {
     cwd, env: nodeEnvironment(), encoding: 'utf8', timeout, maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
@@ -91,16 +92,20 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
     const workerBoard = rosterBoard(id, acquisition);
     let data;
     try {
-      data = schema.parse(useWorker ? await sensorProcess(config, project, id, rawShared, workerBoard)
-        : settings.command ? commandData(settings.command, config.root, timeout)
-          : workerBoard !== undefined ? threadObservationSensor(config, project, workerBoard) : await builtin!.read(config, project));
+      let observation: unknown;
+      if (useWorker) observation = await sensorProcess(config, project, id, rawShared, workerBoard);
+      else if (settings.command) observation = commandData(settings.command, config.root, timeout);
+      else if (workerBoard !== undefined) observation = threadObservationSensor(config, project, workerBoard);
+      else observation = await builtin!.read(config, project);
+      data = schema.parse(observation);
     } catch (error) {
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, actNow: null, thresholds: [],
         ...observationFailure(error, timeout, Boolean(sensor)) };
     }
     if (id === 'thread-observation' && !shared) data = commandOutput.parse(threadObservationForAudience(data, role));
     const thresholds = crossedThresholds(data, settings.thresholds);
-    return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0 ? true : id === 'thread-observation' ? null : false, thresholds };
+    const belowThreshold = id === 'thread-observation' ? null : false;
+    return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0 ? true : belowThreshold, thresholds };
   }));
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }
@@ -131,7 +136,8 @@ function forAudience(config: FactoryConfig, report: AcquiredReport, role?: strin
   return { ...report, sensors };
 }
 
-type SenseOptions = { report: AcquiredReport; snapshots: AdviceSnapshots } | Acquisition;
+export type AcquiredSense = { report: AcquiredReport; snapshots: AdviceSnapshots };
+type SenseOptions = AcquiredSense | Acquisition;
 
 function splitOptions(options?: SenseOptions) {
   if (!options) return {};

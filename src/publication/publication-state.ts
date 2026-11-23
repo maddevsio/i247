@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { issueRequirements } from '../task/task-observation.js';
-import { historyProtection, type HistorySettings } from '../runtime/history-protection.js';
+import { historyProtection, type HistorySettings, type ObservedHistoryPull } from '../runtime/history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from '../config/authorization.js';
 import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
@@ -15,6 +15,8 @@ type PublicationPull = { head: { sha: string }; state: string; merged: boolean }
 const issueBodySchema = z.object({ body: z.string().nullable() });
 
 /** CLI publication admission observes the issue before any publisher can write. */
+const publicationPullSchema = z.object({ head: z.object({ sha: z.string() }), state: z.string(), merged: z.boolean() });
+
 export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) {
   const issue = issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`));
   const state = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${settings.issue}`);
@@ -24,7 +26,7 @@ export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) 
 
 /** Retire stale candidates through one path; saved decisions retain their original evidence. */
 export function supersedePublications(settings: Pick<ReadinessConfig, 'repository' | 'taskSections'>, state: BodyState | null,
-  observePull = (number: number): PublicationPull | null => z.object({ head: z.object({ sha: z.string() }), state: z.string(), merged: z.boolean() }).parse(github(`repos/${settings.repository}/pulls/${number}`)),
+  observePull = (number: number): PublicationPull | null => publicationPullSchema.parse(github(`repos/${settings.repository}/pulls/${number}`)),
   body?: string,
 ) {
   if (!state) return;
@@ -49,7 +51,7 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
 }
 
 /** A body writer retires observed receipts durably, preserving all other metadata. */
-export function retiredPublicationBody(settings: HistorySettings, body: string, url: string, observedPull?: Parameters<typeof historyProtection>[2]) {
+export function retiredPublicationBody(settings: HistorySettings, body: string, url: string, observedPull?: ObservedHistoryPull) {
   const state = readBodyState(body, url, settings.taskSections);
   const original = JSON.stringify(state);
   supersedePublications(settings, state, undefined, body);
@@ -63,7 +65,7 @@ export function retiredPublicationBody(settings: HistorySettings, body: string, 
 }
 
 /** Persist retirement before non-metadata side effects, with preflight and exact readback. */
-export function retirePublications(settings: ReadinessConfig, number: number, reserved = false, observedBody?: string, observedPull?: Parameters<typeof historyProtection>[2]): boolean {
+export function retirePublications(settings: ReadinessConfig, number: number, reserved = false, observedBody?: string, observedPull?: ObservedHistoryPull): boolean {
   if (!reserved) return withIssueWriter(settings.repository, number, () => retirePublications(settings, number, true, observedBody, observedPull));
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const schema = issueBodySchema;

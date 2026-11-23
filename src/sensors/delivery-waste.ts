@@ -1,9 +1,11 @@
+import { abbreviateCommitSha } from '../model/git-identity.js';
+import { millisecondsPerDay } from '../model/time-units.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { readBodyState, type BodyState } from '../publication/github-body.js';
 import { githubPages } from '../pr/pr-observation.js';
 import { ciCollection } from '../ci/ci-collection.js';
-import { runSchema, type CiRun } from '../ci/ci-evidence.js';
+import { ciRunsSchema, type CiRun } from '../ci/ci-evidence.js';
 import { leadTimeFacts } from './lead-time-facts.js';
 import { median } from './timing-summary.js';
 import { deliverySteps, type DeliveryStep } from '../delivery/delivery-step-log.js';
@@ -17,7 +19,7 @@ type Candidate = { run: number; pr: number; head: string; base: string; at: stri
 export function deliveryWaste(config: FactoryConfig) {
   const project = config, source = project.githubReadiness?.ciSource;
   const until = new Date().toISOString();
-  const since = new Date(Date.parse(until) - (project.sensors?.['delivery-waste']?.windowDays ?? 1) * 86400000).toISOString();
+  const since = new Date(Date.parse(until) - (project.sensors?.['delivery-waste']?.windowDays ?? 1) * millisecondsPerDay).toISOString();
   const unknown = { since, until, runsPerDelivery: null, baseMoveReruns: null, medianDecidedToMergedMs: null, maxDecidedToMergedMs: null,
     medianDecidedToStartMs: null, maxDecidedToStartMs: null, medianCandidateGreenToMergedMs: null, maxCandidateGreenToMergedMs: null,
     medianBatchSize: null, maxBatchSize: null };
@@ -33,7 +35,7 @@ export function deliveryWaste(config: FactoryConfig) {
     const mergedAt = facts[`pr${index}`]?.mergedAt;
     return mergedAt && mergedAt >= since && mergedAt < until ? [{ state, ...state.delivery!, mergedAt }] : [];
   });
-  const runs = ciCollection(`${root}/actions/workflows/${encodeURIComponent(source.workflow)}/runs?event=workflow_dispatch&created=${encodeURIComponent(`${since}..${until}`)}&per_page=100`, 'workflow_runs', runSchema);
+  const runs = ciCollection(`${root}/actions/workflows/${encodeURIComponent(source.workflow)}/runs?event=workflow_dispatch&created=${encodeURIComponent(`${since}..${until}`)}&per_page=100`, 'workflow_runs', ciRunsSchema);
   if (!runs) return { ...unknown, reason: 'Run collection incomplete.' };
   const candidates = runs.flatMap(run => candidate(run, delivered));
   const batches = new Map<string, number[]>();
@@ -89,7 +91,7 @@ function candidate(run: CiRun, delivered: Delivered[]): Candidate[] {
   const match = /^PR #([1-9][0-9]*) · merge [a-f0-9]{7,40} · head ([a-f0-9]{7,40}) · base ([a-f0-9]{7,40}) · Checks$/.exec(run.display_title ?? '');
   if (!match) return [];
   const row = delivered.find(row => row.pr === Number(match[1]) && run.created_at <= row.mergedAt);
-  return row ? [{ run: run.id, pr: row.pr, head: match[2].slice(0, 7), base: match[3].slice(0, 7), at: run.created_at, attempts: run.run_attempt }] : [];
+  return row ? [{ run: run.id, pr: row.pr, head: abbreviateCommitSha(match[2]), base: abbreviateCommitSha(match[3]), at: run.created_at, attempts: run.run_attempt }] : [];
 }
 
 function baseMoves(candidates: Candidate[]) {

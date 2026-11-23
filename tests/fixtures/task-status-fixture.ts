@@ -6,6 +6,7 @@ import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { observeTask } from '../../src/task/task-observation.js';
 import { taskStatus } from '../../src/task/task-status.js';
+import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 
 export const observations: { labels: string[]; currentBody: string | null; nativeState: 'open' | 'closed'; records: ReturnType<typeof comment>[]; childRecords: Map<number, ReturnType<typeof comment>[]>; childBodies: Map<number, string> } = { labels: [], currentBody: undefined!, nativeState: undefined!, records: undefined!, childRecords: undefined!, childBodies: undefined! };
 
@@ -33,7 +34,7 @@ export const settings = () => readinessForIssue(loadConfig('tests/fixtures/facto
 export function install() {
   const native = nativeGithubFixture('maddevsio/i247', () => observations.nativeState); for (const number of [8, 11, 12]) native.add(number);
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
-    if (args!.includes('graphql')) { const request = JSON.parse(String(options?.input)); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
+    if (args!.includes('graphql')) { const request = readGithubInput(options, githubGraphqlInputSchema); return JSON.stringify({ data: native.respond(request.query, request.variables) }); }
     const endpoint = args![1];
     if (endpoint.includes('/pulls/')) return JSON.stringify({ head: { sha: 'a'.repeat(40) }, state: 'open', merged: false });
     const number = Number(endpoint.match(/\/issues\/(\d+)/)![1]);

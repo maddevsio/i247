@@ -47,15 +47,17 @@ export function reconcileApplication(config: FactoryConfig, previous?: Applicati
     const changedRoute = JSON.stringify(previous.current.recipient) !== JSON.stringify(recipient);
     return { ...previous, current: { ...previous.current, recipient, rule }, pending: changedRoute || previous.pending.length ? [recipient] : [] };
   }
-  const before = previous ? (previous.latestConsumedRevision === previous.current.revision
-    ? { revision: previous.current.revision, projection: previous.current.projection } : previous.current.before) : null;
-  return { current: { ...snapshot, before, recipient, rule }, pending: before?.revision === snapshot.revision ? [] : [{ role, threadId }], latestConsumedRevision: previous?.latestConsumedRevision ?? null };
+  const before = previous?.current.before ?? null;
+  const consumed = previous && previous.latestConsumedRevision === previous.current.revision;
+  const baseline = consumed ? { revision: previous.current.revision, projection: previous.current.projection } : before;
+  return { current: { ...snapshot, before: baseline, recipient, rule }, pending: baseline?.revision === snapshot.revision ? [] : [{ role, threadId }], latestConsumedRevision: previous?.latestConsumedRevision ?? null };
 }
 
 export function applicationReport(project: string, state: ApplicationState) {
   const { current, latestConsumedRevision } = state;
   const consumed = latestConsumedRevision === current.revision;
   const before = current.before;
+  const completedAnnouncement = before?.revision === current.revision ? 'not-required' : 'queued';
   return {
     kind: 'config-application', project, revision: current.revision,
     change: { key: 'delivery.strategy', oldEffective: before?.projection.strategy ?? null,
@@ -64,7 +66,7 @@ export function applicationReport(project: string, state: ApplicationState) {
       component: 'deliver-queue', applicationStatus: consumed ? 'consumed' : 'ready-for-next-invocation', restartRequired: false,
       baselineStatus: before ? 'observed' : 'unknown' },
     queueConsumption: { latestRevision: latestConsumedRevision, status: consumed ? 'observed' : 'pending' },
-    announcement: { status: state.pending.length ? 'pending' : before?.revision === current.revision ? 'not-required' : 'queued', pending: state.pending,
+    announcement: { status: state.pending.length ? 'pending' : completedAnnouncement, pending: state.pending,
       next: state.pending.length ? `Observe/register the explicit delivery recipient ${current.recipient.role} with state bind, inspect deliberate pin mismatches and scheduling.command, then retry config apply with the same selected --config; uncertain delivery may duplicate this revision.` : null },
     rule: current.rule,
     hint: `Next deliver-queue: use ${current.projection.mode}, ${current.projection.batchMax} decided PR(s) per candidate CI. Refresh the delivery-batching rule before the next action; preserve active action snapshots.`,

@@ -1,11 +1,13 @@
+import { taskMetadataText as text } from '../model/task-metadata-text.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { z } from 'zod';
 import { type Actor } from '../config/authorization.js';
 import { type BodyState } from './github-body.js';
 import { requirements } from './github-requirements.js';
-import { text } from '../task/github-update-input.js';
 import { type ReadinessConfig } from '../pr/pr-observation.js';
 import { observeTask } from '../task/task-observation.js';
+
+const legacyThreadBindingSchema = z.object({ threadId: text });
 
 export function initialState(config: ReadinessConfig, actor: Actor, issue: number, body: string, url: string, now: string, allowAssign: boolean, allowRelease: boolean): BodyState {
   const observed = observeTask(config, issue);
@@ -19,7 +21,7 @@ export function initialState(config: ReadinessConfig, actor: Actor, issue: numbe
   const old = related.findLast(r => r.record.kind === 'requirements-reconcile') ?? entry;
   const oldRequirements = old?.record.kind === 'requirements-reconcile' || old?.record.kind === 'assignment' ? old.record.requirements : null;
   return { schemaVersion: 1, version: 1, issue: url, updatedAt: now, requirements: requirements(body, config.taskSections),
-    assignment: assignment?.kind === 'assignment' ? { id: assignment.requestId, owner: assignment.owner, role: assignment.role, sessionId: z.object({ threadId: text }).parse(binding!.record).threadId,
+    assignment: assignment?.kind === 'assignment' ? { id: assignment.requestId, owner: assignment.owner, role: assignment.role, sessionId: legacyThreadBindingSchema.parse(binding!.record).threadId,
       workCycle: assignment.workCycle, scope: ['P8-IMPLEMENTATION'], reference: entry.url, at: entry.timestamp, active: true } : null,
     binding: binding?.record.kind === 'binding-receipt' ? { threadId: binding.record.threadId, link: binding.record.link, reference: binding.url } : null,
     progress: null, decisionAssignments: [], decisions: [], requirementsHistory: oldRequirements ? [{ requirements: oldRequirements, reference: old!.url, at: old!.timestamp }] : [],

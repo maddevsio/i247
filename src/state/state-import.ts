@@ -21,10 +21,12 @@ function mergePending(state: CoreState, records: Records) {
   }
   if (state.stop?.active && records.stop && !records.stop.active) throw new VerbRefusal('Import cannot clear an active OWNER STOP');
   if (records.stop) state.stop = records.stop;
-  if (records.application) {
-    if (state.application && JSON.stringify(state.application) !== JSON.stringify(records.application)) throw new VerbRefusal('Application receipt conflict; preserve active consumer snapshots');
-    state.application = records.application;
+  if (!records.application) {
+    return;
   }
+
+  if (state.application && JSON.stringify(state.application) !== JSON.stringify(records.application)) throw new VerbRefusal('Application receipt conflict; preserve active consumer snapshots');
+  state.application = records.application;
 }
 
 function mergeSessions(state: CoreState, records: Records, maxHandovers: number) {

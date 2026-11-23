@@ -54,8 +54,10 @@ function snapshot(db: DatabaseSync, threadId: string): ObservationInput['context
   inspectSchema(db);
   const active = activeIdentity(db, threadId);
   const rows = contextRows(db, threadId, active);
-  const turns = rows.map(row => ({ ...row, threadId, providerThreadId: active.providerThreadId,
-    nativeThreadId: active.nativeId, payload: { tokenUsage: JSON.parse(String(row.usage)) } }));
+  const turns = rows.map(row => {
+    const tokenUsage: unknown = JSON.parse(String(row.usage));
+    return { ...row, threadId, providerThreadId: active.providerThreadId, nativeThreadId: active.nativeId, payload: { tokenUsage } };
+  });
   const attempts = rows.map(row => ({ ...row, threadId, providerThreadId: active.providerThreadId, nativeThreadId: active.nativeId }));
   return observationInput.shape.context.parse({ source: 'T3 readonly provider-turn tokenUsage; host receipt',
     provider: active.provider, supported: true, schemaSupported: true,

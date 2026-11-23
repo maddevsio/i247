@@ -1,3 +1,4 @@
+import { abbreviateCommitSha } from '../model/git-identity.js';
 import { recordDisplacedRun } from './ci-priority-retry.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { z } from 'zod';
@@ -9,12 +10,16 @@ import { rankedPriorities } from '../config/task-priority.js';
 import { github, githubPages } from '../pr/pr-observation.js';
 import { ciSnapshot } from './ci.js';
 
+const priorityPullSchema = z.object({ number: z.number(), body: z.string().nullable(), head: z.object({ ref: z.string(), sha: z.string() }) });
+const queuedRunSchema = z.object({ status: z.string() });
+const queuedRunsSchema = z.object({ total_count: z.int(), workflow_runs: z.array(z.object({ id: z.number(), head_branch: z.string(), head_sha: z.string(), status: z.string(), event: z.string().optional(), display_title: z.string().optional() })) });
+
 function candidates(config: FactoryConfig) {
 
   const project = config;
   const root = `repos/${project.githubReadiness!.repository}`;
   const issues = taskFieldsDriver(project).observePriorityPolicies(project);
-  const pulls = githubPages(`${root}/pulls?state=open`, z.object({ number: z.number(), body: z.string().nullable(), head: z.object({ ref: z.string(), sha: z.string() }) }));
+  const pulls = githubPages(`${root}/pulls?state=open`, priorityPullSchema);
   return pulls.map(pull => {
     const linked = issues.filter(issue => aliases.closesIssue(pull.body ?? '', project.githubReadiness!.repository, issue.number));
     return { ...pull, issue: linked.length === 1 ? linked[0].number : null,
@@ -26,17 +31,17 @@ function candidates(config: FactoryConfig) {
 export function queuedPriorityRuns(config: FactoryConfig, candidate: number, delivery = false) {
   const source = config.githubReadiness!.ciSource!;
   const pulls = candidates(config);
-  const runs = z.object({ total_count: z.number().int(), workflow_runs: z.array(z.object({ id: z.number(), head_branch: z.string(), head_sha: z.string(), status: z.string(), event: z.string().optional(), display_title: z.string().optional() })) })
+  const runs = queuedRunsSchema
     .parse(github(`repos/${source.repository}/actions/workflows/${source.workflow}/runs?status=queued&per_page=100`));
   if (runs.total_count !== runs.workflow_runs.length) process.stderr.write(`Queued CI note: count/list mismatch (reported ${runs.total_count}, received ${runs.workflow_runs.length}); using received runs\n`);
-  return runs.workflow_runs.filter(run => run.status === 'queued' && run.event !== 'push' && !run.display_title?.endsWith(' · delivery') && pulls.some(pull => pull.number !== candidate && (pull.head.ref === run.head_branch && pull.head.sha === run.head_sha || new RegExp(`^PR #${pull.number} · merge [a-f0-9]{7,40} · head (${pull.head.sha}|${pull.head.sha.slice(0, 7)}) · base [a-f0-9]{7,40} · Checks · ordinary$`).test(run.display_title ?? '')) && pull.issue !== null && (delivery || !pull.policy?.ciPrecedence))).map(run => run.id);
+  return runs.workflow_runs.filter(run => run.status === 'queued' && run.event !== 'push' && !run.display_title?.endsWith(' · delivery') && pulls.some(pull => pull.number !== candidate && (pull.head.ref === run.head_branch && pull.head.sha === run.head_sha || new RegExp(`^PR #${pull.number} · merge [a-f0-9]{7,40} · head (${pull.head.sha}|${abbreviateCommitSha(pull.head.sha)}) · base [a-f0-9]{7,40} · Checks · ordinary$`).test(run.display_title ?? '')) && pull.issue !== null && (delivery || !pull.policy?.ciPrecedence))).map(run => run.id);
 }
 
 /** The caller persists dispatch intent before these explicitly retryable cancellations. */
 export function cancelPriorityRuns(config: FactoryConfig, candidate: number, sha: string, lane: 'ordinary' | 'candidate') {
   const root = `repos/${config.githubReadiness!.ciSource!.repository}`;
   for (const run of queuedPriorityRuns(config, candidate, lane === 'candidate')) {
-    const current = z.object({ status: z.string() }).parse(github(`${root}/actions/runs/${run}`));
+    const current = queuedRunSchema.parse(github(`${root}/actions/runs/${run}`));
     if (current.status !== 'queued') continue;
     recordDisplacedRun(config, sha, run);
     githubExec('gh', ['api', `${root}/actions/runs/${run}/cancel`, '--method', 'POST'], { encoding: 'utf8', timeout: 30000 });

@@ -1,3 +1,4 @@
+import { isoHourMinute } from '../model/time-units.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { releaseTaskCheckouts } from './task-checkout.js';
 import { requireWorkflowRole } from '../publication/workflow-admission.js';
@@ -27,8 +28,8 @@ function checkAssignmentReserve(context: ReceiptContext, input: AssignmentInput)
   const { reserve, graphqlReserve } = config.capacity.github;
   const graphql = githubGraphqlQuota();
   const privileged = taskFieldsDriver(config).priorityPolicy(config.priorities, taskFieldsDriver(config).priority(native, catalog.field.id))?.useCapacityReserve;
-  if (graphql && graphql.remaining < graphqlReserve && !privileged) throw new GithubReserve(`GitHub GraphQL reserve: ${graphql.remaining} left < ${graphqlReserve}, resets ${graphql.resets_at.slice(11, 16)}`);
-  if (core && core.remaining < reserve && !privileged) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${core.resets_at.slice(11, 16)}`);
+  if (graphql && graphql.remaining < graphqlReserve && !privileged) throw new GithubReserve(`GitHub GraphQL reserve: ${graphql.remaining} left < ${graphqlReserve}, resets ${isoHourMinute(graphql.resets_at)}`);
+  if (core && core.remaining < reserve && !privileged) throw new GithubReserve(`GitHub reserve: ${core.remaining} left < ${reserve}, resets ${isoHourMinute(core.resets_at)}`);
 }
 
 function assignmentOwner(context: ReceiptContext, input: AssignmentInput, purpose: string | undefined) {

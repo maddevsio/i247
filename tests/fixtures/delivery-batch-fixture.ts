@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { queueState, root } from './delivery-queue-fixture.js';
 import { nativeCiEvidence } from './fixture.js';
+import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 
 export function batchTransport() {
   const project = queueState.config;
@@ -51,7 +52,7 @@ function batchRead(args: Parameters<typeof execFileSync>[1], refs: Map<string, s
       if (run[2]) { retries.push(Number(run[1])); return ''; }
       return JSON.stringify({ status: 'completed', conclusion: 'cancelled' });
     }
-    if (endpoint === 'graphql' && JSON.parse(String(options?.input)).query.includes('behindBy}}')) return JSON.stringify({ data: { repository: { defaultBranchRef: { name: 'main', target: { oid: queueState.liveBase }, compare: { behindBy: 0 } } } } });
+    if (endpoint === 'graphql' && readGithubInput(options, githubGraphqlInputSchema).query.includes('behindBy}}')) return JSON.stringify({ data: { repository: { defaultBranchRef: { name: 'main', target: { oid: queueState.liveBase }, compare: { behindBy: 0 } } } } });
     if (endpoint.includes('/git/matching-refs/heads/i247/batch/')) return JSON.stringify([...refs].map(([ref, sha]) => ({ ref, object: { sha } })));
     if (endpoint.includes('/git/ref/heads/i247/batch/')) return JSON.stringify({ object: { sha: refs.get('refs/heads/' + endpoint.split('/git/ref/heads/')[1]) } });
     if (/\/commits\/[a-f0-9]{40}$/.test(endpoint)) return JSON.stringify({ sha: endpoint.split('/').at(-1), commit: { tree: { sha: treeMismatch ? endpoint.split('/').at(-1) : 'd'.repeat(40) } }, parents: [{ sha: queueState.parents.get(endpoint.split('/').at(-1)!)?.split(' ')[0] ?? 'b'.repeat(40) }] });

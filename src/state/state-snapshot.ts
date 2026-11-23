@@ -1,3 +1,5 @@
+import { persistedLimits } from '../config/state/state-schema.js';
+import { sha256DigestSchema } from '../model/sha256-digest.js';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +11,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { directoryInventory, type OwnedArea } from './directory-health.js';
 
 const manifestSchema = z.strictObject({ schemaVersion: z.literal(1), installation: z.uuid(), selection: z.enum(['all', 'bindings', 'handovers']),
-  files: z.array(z.strictObject({ path: z.string().min(1), digest: z.string().regex(/^[a-f0-9]{64}$/) })).max(100000) });
+  files: z.array(z.strictObject({ path: z.string().min(1), digest: sha256DigestSchema })).max(persistedLimits.snapshotFileLimit) });
 function digest(path: string) { return createHash('sha256').update(readFileSync(safePath(path))).digest('hex'); }
 
 /** The final manifest proves the bounded snapshot copy completed before destructive reset. */

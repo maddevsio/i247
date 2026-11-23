@@ -1,3 +1,4 @@
+import { isoMinute, millisecondsPerSecond } from '../model/time-units.js';
 import { threadObservationComparison } from '../sensors/thread-observation/comparison.js';
 import type { sense } from '../sensors/sense.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
@@ -35,7 +36,7 @@ function capacityPolicyComparison(capacity: CapacitySnapshot & { throttling?: Re
     unknown: policy.unknown,
     unresolved: policy.unresolved,
     reasons: policy.reasons?.map(({ key, strategy, selectedRemedy, cap, reset, freshness, visibilityOnly }) =>
-      [key, strategy, selectedRemedy, cap, reset?.slice(0, 16), freshness, visibilityOnly]),
+      [key, strategy, selectedRemedy, cap, reset == null ? undefined : isoMinute(reset), freshness, visibilityOnly]),
   });
 }
 
@@ -64,11 +65,11 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
       // Compare knownness and exhaustion, not percentage drift within the same decision state.
       const quota = { ...product.quota, pools: product.quota.pools.map(pool => ({ ...pool,
         windows: pool.windows.map(window => ({ ...window,
-          remaining_percent: window.remaining_percent === null ? null : window.remaining_percent === 0 ? 0 : 1,
+          remaining_percent: comparableRemaining(window.remaining_percent),
         })),
       })) };
       const current = capacityProductBrief({ ...product, quota });
-      if (product.quota.status !== 'unknown') known[key] = { at: now - (product.quota.age_seconds ?? 0) * 1000, data: current };
+      if (product.quota.status !== 'unknown') known[key] = { at: now - (product.quota.age_seconds ?? 0) * millisecondsPerSecond, data: current };
       const last = known[key];
       return product.quota.status === 'unknown' && last && now - last.at <= freshMs ? last.data : current;
     });
@@ -79,4 +80,9 @@ export function scheduleComparison(report: Awaited<ReturnType<typeof sense>>, pr
   // Evaluated facts only: acquisition timestamps must not cause unchanged advice to resend.
   const advice = teamAdvice ? JSON.stringify(teamAdvice) : '';
   return { data: data + advice, known, stalled: stalled.length ? JSON.stringify(stalled) : undefined };
+}
+
+function comparableRemaining(remaining: number | null): number | null {
+  if (remaining === null) return null;
+  return remaining === 0 ? 0 : 1;
 }

@@ -11,7 +11,9 @@ export async function runMain(args: string[], entry: string) {
       await waitForAdmission(() => runCli(args, (text) => { process.stdout.write(text); }));
     } catch (error) {
       const argumentError = error instanceof Error && 'code' in error && String(error.code).startsWith('ERR_PARSE_ARGS_');
-      const refusal = argumentError ? new VerbRefusal(error.message) : error instanceof ZodError ? new VerbRefusal(error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ')) : error;
+      let refusal = error;
+      if (argumentError) refusal = new VerbRefusal(error.message);
+      else if (error instanceof ZodError) refusal = new VerbRefusal(error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; '));
       if (!(refusal instanceof VerbRefusal)) throw error;
       if (refusal instanceof GithubTransient) refusal.message += `; retry: ${transientRetryCommand(entry)}`;
       process.stderr.write(`${refusal instanceof GithubRateLimit || refusal instanceof GithubReserve || refusal.message.startsWith('GitHub unavailable (') ? "" : "refused: "}${refusal.message.replace(/[\r\n]+/g, ' ')}\n`);

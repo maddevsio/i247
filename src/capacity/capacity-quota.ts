@@ -1,4 +1,8 @@
-import type { CapacitySnapshot } from './capacity-schema.js';
+import { percentScale } from '../model/percent.js';
+import { quotaUsedPercentLimit, type CapacitySnapshot } from './capacity-schema.js';
+
+export const fullQuotaPercent = percentScale;
+const maxOpenQuotaPercent = fullQuotaPercent - 1;
 
 export type ProductQuota = CapacitySnapshot['products'][number];
 export class QuotaFailure extends Error {
@@ -17,7 +21,11 @@ export function observedQuota(source: ProductQuota['quota']['source'], pools: Pr
 export function quotaWindow(minutes: number | null, used: number, resets: string | null): ProductQuota['quota']['pools'][number]['windows'][number] {
   const expired = resets !== null && Date.parse(resets) <= Date.now();
   const clamped = Math.max(0, used);
-  const rounded = clamped < 100 ? Math.min(99, Math.round(clamped)) : Math.min(1000, Math.round(clamped));
-  return { window_minutes: minutes, used_percent: expired ? null : rounded, remaining_percent: expired ? null : Math.max(0, 100 - rounded),
-    resets_at: resets === null ? null : new Date(resets).toISOString(), state: expired ? 'expired_window' : used >= 100 ? 'exhausted' : 'open' };
+  const rounded = clamped < fullQuotaPercent ? Math.min(maxOpenQuotaPercent, Math.round(clamped)) : Math.min(quotaUsedPercentLimit, Math.round(clamped));
+  return { window_minutes: minutes, used_percent: expired ? null : rounded, remaining_percent: expired ? null : Math.max(0, fullQuotaPercent - rounded),
+    resets_at: resets === null ? null : new Date(resets).toISOString(), state: expired ? 'expired_window' : windowState(used) };
+}
+
+function windowState(used: number): 'exhausted' | 'open' {
+  return used >= fullQuotaPercent ? 'exhausted' : 'open';
 }

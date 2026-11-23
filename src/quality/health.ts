@@ -1,7 +1,10 @@
+import { percentScale } from '../model/percent.js';
 import { z } from 'zod';
 
-const score = z.number().finite().min(0).max(100);
-const count = z.number().int().nonnegative();
+const denseFileComplexity = 50;
+
+const score = z.number().min(0).max(percentScale);
+const count = z.int().nonnegative();
 const metrics = ['clones', 'clonedLines', 'deadCodeFindings', 'deadCodeLines'] as const;
 const baselineSchema = z.strictObject({ clones: count, clonedLines: count, deadCodeFindings: count, deadCodeLines: count });
 const priorSchema = z.union([baselineSchema, z.strictObject({ health: score, complexity: score, denseFiles: z.record(z.string(), z.string().trim().min(1)) })]);
@@ -21,7 +24,7 @@ export function healthAssessment(report: unknown, complexity: unknown, baseline:
   const dead = measured.dimensions.filter(item => item.id === 'dead-code');
   if (dead.length !== 1) throw new Error('Missing or ambiguous dead-code health dimension');
   return { health: measured.score, complexity: dimensions[0].score, contract: baselineSchema.parse(baseline),
-    dense: ranking.files.filter(file => file.complexity > 50),
+    dense: ranking.files.filter(file => file.complexity > denseFileComplexity),
     counts: { clones: clones.clones, clonedLines: clones.duplicatedLines, deadCodeFindings: parsed.deadCode.findings, deadCodeLines: dead[0].lines } };
 }
 

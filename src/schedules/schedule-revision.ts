@@ -33,7 +33,7 @@ function i247Inputs(config: Inputs, entry: Extract<ScheduleDeclaration, { backen
 /** Revision of the declared work and delivery inputs. Actual bindings are checked separately. */
 export function effectiveScheduleRevision(config: Inputs, entry: ScheduleDeclaration) {
   const { backend, owner, audience, timing, enabled, contents } = entry;
-  const inputs = backend === 'i247' ? i247Inputs(config, entry)
-    : entry.contents.kind === 'context' ? config.context[entry.contents.reference] : undefined;
+  const contextInput = contents.kind === 'context' ? config.context[contents.reference] : undefined;
+  const inputs = backend === 'i247' ? i247Inputs(config, entry) : contextInput;
   return createHash('sha256').update(JSON.stringify({ backend, owner, audience, timing, enabled, contents, inputs })).digest('hex');
 }

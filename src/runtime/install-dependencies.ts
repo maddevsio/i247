@@ -41,7 +41,7 @@ function install(mode: string, pid: number): number {
       rmSync(marker, { force: true });
       rmSync(receipt, { force: true });
       commandPhase('npm install');
-      const result = spawnSync(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./progress-process-main.ts', import.meta.url)), 'npm', 'ci'], { stdio: [0, 2, 2] });
+      const result = spawnSync(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./progress-process-main.ts', import.meta.url)), 'npm', 'ci'], { stdio: ['inherit', process.stderr, 'inherit'] });
       if (result.status !== 0) {
         console.error(`Dependency install holder ${process.pid} failed; run make setup to retry.`);
         return 1;

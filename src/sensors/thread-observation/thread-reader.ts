@@ -4,12 +4,14 @@ import { cliCommand, nodeEnvironment } from '../../runtime/cli-command.js';
 import { observationInput, type ObservationInput } from './input.js';
 import { projectThreadObservation } from './observation.js';
 
+const threadReadTimeoutMs = 30_000;
+
 function acquisition(metadata: boolean, context: boolean) {
   if (context) return metadata ? 'thread-metadata-and-context' : 'context-only';
   return metadata ? 'thread-metadata-only' : 'thread-metadata-unavailable';
 }
 
-function showThread(command: string[], threadId: string, timeout = 30000) {
+function showThread(command: string[], threadId: string, timeout = threadReadTimeoutMs) {
   return execFileSync(command[0], [...command.slice(1), 'thread', 'show', threadId, '--messages', '0', '--json'], {
     encoding: 'utf8', env: nodeEnvironment(), timeout, killSignal: 'SIGKILL', maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
   });

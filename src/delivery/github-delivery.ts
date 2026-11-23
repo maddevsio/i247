@@ -1,3 +1,5 @@
+import { deliveryPullResponse } from './delivery-pull-schema.js';
+import { requireGithubIdentity } from '../github/response-identity.js';
 import { requireWorkflowScope, mergeGithubDelivery } from './github-delivery-refusal.js';
 import { cleanupGithubMerges } from '../publication/github-merge-result.js';
 import { githubDeliverySnapshot } from './github-delivery-snapshot.js';
@@ -19,6 +21,8 @@ import { confirmPrCheck, prCheck, prStatus } from '../pr/pr-status.js';
 import type { DeliveryForge } from './delivery-forge.js';
 
 /** GitHub operations retain their independent observation/write/readback boundaries. */
+const deliveryIssueSchema = z.object({ state: z.string(), body: z.string() });
+
 export function githubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }): DeliveryForge {
   const root = `repos/${settings.repository}`;
   return {
@@ -28,7 +32,7 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
     cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository); return deleteDeliveredBranch(settings.repository, head); },
-    issue: () => z.object({ state: z.string(), body: z.string() }).parse(github(`${root}/issues/${settings.issue}`)),
+    issue: () => deliveryIssueSchema.parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     record: (sha, body) => recordDelivery(settings, pr, sha, body, observations),
     labels: base => refreshDeliveredLabels(settings, pr, base),
@@ -45,7 +49,8 @@ function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, befo
 }
 
 function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
-  const pull = z.object({ merge_commit_sha: z.string().regex(/^[a-f0-9]{40}$/).nullable().optional(), number: z.literal(pr), base: z.object({ ref: z.string() }), merged: z.boolean(), draft: z.boolean(), state: z.string(), head: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), ref: z.string(), repo: z.object({ full_name: z.string() }) }) }).parse(github(`repos/${settings.repository}/pulls/${pr}`));
+  const pull = deliveryPullResponse.parse(github(`repos/${settings.repository}/pulls/${pr}`));
+  requireGithubIdentity('pull request number', pull.number, pr);
   return { ...pull, mergeCommit: pull.merge_commit_sha };
 }
 

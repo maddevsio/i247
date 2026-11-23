@@ -9,6 +9,8 @@ export function requireDecisionAssignment(settings: ReadinessConfig, state: Body
   if (!settings.workflow && !earlierDecisionScopes(settings, purpose).length) return;
   const publication = state.requests.find(r => r.id === state.progress?.operationId)?.publication;
   if (!publication) throw new VerbRefusal('Current task-impl required before later decision assignment');
-  const pull = z.object({ head: z.object({ sha }), base: z.object({ sha }).optional() }).parse(github(`repos/${settings.repository}/pulls/${publication.pr}`));
+  const pull = assignmentPullSchema.parse(github(`repos/${settings.repository}/pulls/${publication.pr}`));
   requireEarlierDecisions(settings, state, purpose, pull.head.sha, pull.base?.sha);
 }
+
+const assignmentPullSchema = z.object({ head: z.object({ sha }), base: z.object({ sha }).optional() });

@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { runtimeRoot } from '../runtime/harness-runtime.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
+const releaseBudgetMs = 60_000;
+const releaseRetryDelayMs = 250;
+
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 function git(source: string, ...args: string[]): string {
@@ -54,9 +57,9 @@ function waitForPrimary(source: string, branch: string): boolean {
   // Only an ancestor can be repaired by the delivery's fast-forward pull.
   git(source, 'merge-base', '--is-ancestor', 'HEAD', `origin/${branch}`);
   process.stderr.write('writer: waiting up to 60s for delivery to fast-forward the primary checkout\n');
-  const deadline = performance.now() + 60000;
+  const deadline = performance.now() + releaseBudgetMs;
   while (performance.now() < deadline) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, releaseRetryDelayMs);
     if (!cleanPrimary(source, branch)) return false;
     if (git(source, 'rev-parse', 'HEAD') === git(source, 'rev-parse', `origin/${branch}`)) return true;
     git(source, 'merge-base', '--is-ancestor', 'HEAD', `origin/${branch}`);

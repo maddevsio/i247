@@ -6,16 +6,21 @@ import type { PublicationObservations } from '../pr/pr-status.js';
 export { deliverCandidate } from '../delivery/delivery.js';
 
 /** A durable decision receipt precedes this explicitly retryable external publication. */
+const publishedPullHeadSchema = z.object({ head: z.object({ sha: z.string() }) });
+
+const githubUserSchema = z.object({ login: z.string() });
+
+const publicationCommentSchema = z.object({ html_url: z.url(), body: z.string(), user: githubUserSchema });
+
 export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review', observations?: PublicationObservations) {
   if (!observations?.candidate) retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
-  const current = z.object({ head: z.object({ sha: z.string() }) }).parse(github(`${root}/pulls/${pr}`));
+  const current = publishedPullHeadSchema.parse(github(`${root}/pulls/${pr}`));
   if (current.head.sha !== sha) throw new Error('Decision candidate changed before comment publication');
-  const user = observations?.writerVerified ? { login: settings.bodyWriter } : z.object({ login: z.string() }).parse(github('user'));
+  const user = observations?.writerVerified ? { login: settings.bodyWriter } : githubUserSchema.parse(github('user'));
   const body = `${marker}: ${verdict.toUpperCase()} @ ${sha}\n\n${notes}\n\n<!-- ${requestId} -->`;
-  const schema = z.object({ html_url: z.url(), body: z.string(), user: z.object({ login: z.string() }) });
   const endpoint = `${root}/issues/${pr}/comments`;
-  const exists = () => githubPages(endpoint, schema).find(comment => comment.body === body && comment.user.login === user.login);
+  const exists = () => githubPages(endpoint, publicationCommentSchema).find(comment => comment.body === body && comment.user.login === user.login);
   if (!exists()) githubProcess.githubExec('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
     encoding: 'utf8', input: JSON.stringify({ body }), timeout: 30000, maxBuffer: 1048576, stdio: ['pipe', 'pipe', 'pipe'],
   });

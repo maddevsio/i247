@@ -8,6 +8,7 @@ export function parseAdr(source: string) {
   let record;
   try { record = adrSchema.parse(parse(match[1])); }
   catch (cause) { throw new Error('2: invalid front matter schema or YAML', { cause }); }
-  validateAdrBody(match[2], match[1].split(/\r?\n/).length + 3);
+  const frontmatterOverheadLines = 3;
+  validateAdrBody(match[2], match[1].split(/\r?\n/).length + frontmatterOverheadLines);
   return record;
 }
