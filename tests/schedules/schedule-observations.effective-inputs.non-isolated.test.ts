@@ -1,10 +1,10 @@
-import { expect, it, vi, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { notificationsSchema } from '../../src/config/notification-config.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
-import { desiredRevision } from '../../src/config/state/config-adoption.js';
-import * as processes from '../../src/platform/process-instance.js';
+import { retireDisabledSchedules, schedulerOwnership } from '../../src/schedules/schedule-ownership.js';
+import { renderScheduleHealth } from '../../src/schedules/schedule-health.js';
 import { recordRunnerObservation, scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
 
@@ -19,7 +19,7 @@ function installation() {
   const common = { backend: 'i247', owner: 'coordinator' };
   s.config.scheduling = schedulingSchema.parse({ command: ['t3'], schedules: Object.fromEntries([
     ['schedule-health', 'supervisor', 'schedule-health', 900], ['flow', 'coordinator', 'flow', 300],
-    ['quotas', 'supervisor', 'capacity', 900], ['owner-digest', 'owner', 'board', 900],
+    ['quotas', 'supervisor', 'capacity', 900], ['owner-digest', 'owner', 'board', 900], ['act-now', 'supervisor', 'message-load', 900],
   ].map(([id, role, sensor, intervalSeconds]) => [id, { ...common, audience: [role],
     timing: { kind: 'interval', intervalSeconds }, contents: { kind: 'sensors', sensors: [sensor], condition: 'changed' },
   }])) });
@@ -31,6 +31,8 @@ function installation() {
     const nextRunAt = schedule.enabled ? new Date(at + schedule.timing.intervalSeconds * 1000).toISOString() : null;
     recordRunnerObservation(s.config, id, schedule, { now: at, enabled: schedule.enabled, nextRunAt });
   }
+  const release = schedulerOwnership(s.config, true, false);
+  onTestFinished(release);
   for (const id of Object.keys(schedules)) confirm(id, now);
   const report = (at = now) => scheduleStatus(s.config, at);
   return { ...s, schedules, confirm, report };
@@ -40,13 +42,15 @@ function statuses(report: ReturnType<typeof scheduleStatus>) {
   return Object.fromEntries(report.schedules.map(row => [row.id, row.status]));
 }
 
-const active = { 'schedule-health': 'active', flow: 'active', quotas: 'active', 'owner-digest': 'active' };
+const active = { 'schedule-health': 'active', flow: 'active', quotas: 'active', 'owner-digest': 'active', 'act-now': 'active' };
 
 it('keeps all four fresh confirmations through a supervisor-only profile edit', () => {
   const s = installation();
   const before = s.store.read();
   const initial = s.report();
   expect(statuses(initial)).toEqual(active);
+  expect(initial).toMatchObject({ healthy: true, actNow: false, unknown: 0, actionable: 0 });
+  expect(renderScheduleHealth(initial)).toBe('i247 Scheduler running · 5 schedules enabled');
   s.config.roles.supervisor.profile = 'default';
   const edited = s.report(now + 1000);
   expect(edited.desiredRevision).not.toBe(initial.desiredRevision);
@@ -80,27 +84,34 @@ it('requires observation of changed delivery settings and enabled intent', () =>
   s.confirm('quotas', now + 1000);
   s.schedules.quotas.enabled = false;
   expect(statuses(s.report(now + 1000))).toEqual({ ...active, quotas: 'pending' });
-  s.confirm('quotas', now + 2000);
+  retireDisabledSchedules(s.config);
   expect(statuses(s.report(now + 2000))).toEqual({ ...active, quotas: 'disabled' });
+  expect(s.report(now + 2000).loop.hint).toBeUndefined();
   s.schedules.quotas.enabled = true;
-  expect(statuses(s.report(now + 2000))).toEqual({ ...active, quotas: 'pending' });
+  expect(s.report(now + 2000).schedules.find(row => row.id === 'quotas')?.status).toBe('unknown');
+  expect(s.report(now + 2000).loop.hint).toBeUndefined();
+  delete s.schedules.flow;
+  expect(s.report(now + 2000).loop.hint).toContain('old schedule settings');
+  retireDisabledSchedules(s.config);
+  expect(s.report(now + 2000).loop.hint).toBeUndefined();
 });
 
-it('limits whole-config legacy confirmation to its exact configuration and verifies effective receipts independently', () => {
+it('reports one global overdue incident and one real individual failure with its next due time', () => {
   const s = installation();
-  const legacy = desiredRevision(s.config);
-  s.store.update((state, save) => {
-    const quota = Object.values(state!.schedules!).find(receipt => receipt.scheduleId === 'quotas')!;
-    quota.acceptedRevision = legacy;
-    save(state!);
-  });
-  expect(statuses(s.report())).toEqual(active);
-  s.config.roles.supervisor.profile = 'default';
-  expect(statuses(s.report())).toEqual({ ...active, quotas: 'pending' });
-  s.confirm('quotas', now + 1000);
-  expect(statuses(s.report(now + 1000))).toEqual(active);
-  expect(s.report(now + 901001).schedules.map(row => row.status)).toEqual(['stale', 'stale', 'stale', 'stale']);
-  const probe = vi.spyOn(processes, 'processInstance').mockReturnValue({ state: 'unknown' });
-  onTestFinished(() => probe.mockRestore());
-  expect(s.report(now + 1000).schedules.map(row => row.status)).toEqual(['unavailable', 'unavailable', 'unavailable', 'unavailable']);
+  const overdue = s.report(now + 440000);
+  expect(renderScheduleHealth(overdue)).toContain('i247 Scheduler has overdue work');
+  expect(renderScheduleHealth(overdue).split('\n')).toHaveLength(1);
+  expect(overdue.actNow).toBe(false);
+  const schedule = s.schedules['owner-digest'];
+  if (schedule.backend !== 'i247') throw new Error('Expected a built-in declaration');
+  const nextRunAt = '2026-11-17T17:15:00.000Z';
+  recordRunnerObservation(s.config, 'owner-digest', schedule, { now, enabled: true, nextRunAt,
+    lastAttempt: { at: new Date(now).toISOString(), result: 'failed' } });
+  const failure = s.report();
+  expect(failure).toMatchObject({ healthy: false, actNow: true, unknown: 0, actionable: 1 });
+  expect(renderScheduleHealth(failure)).toBe('i247 Scheduler running · 5 schedules enabled\n'
+    + `owner-digest · Execution or delivery failed · next due ${nextRunAt}`);
+  recordRunnerObservation(s.config, 'owner-digest', schedule, { now, enabled: true, nextRunAt,
+    lastAttempt: { at: new Date(now).toISOString(), result: 'success' } });
+  expect(s.report().healthy).toBe(true);
 });

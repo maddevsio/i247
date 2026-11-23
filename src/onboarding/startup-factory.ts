@@ -7,7 +7,6 @@ import { probe, quote } from './process.js';
 import { step, type StartupStep } from './start.js';
 import { scheduleStatus } from '../schedules/schedule-observations.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
-import { processInstance } from '../platform/process-instance.js';
 
 type Project = FactoryConfig;
 
@@ -78,13 +77,7 @@ function observeThread(raw: string | undefined, thread: string) {
 
 function schedulerStep(project: Project, selector: string): StartupStep {
   const status = scheduleStatus(project);
-  const reconnect = status.schedules.some(row => row.desired.backend === 'i247' && row.expected === 'enabled'
-    && (row.status === 'missing' || row.status === 'unavailable'
-      && row.observations.filter(receipt => receipt.enabled !== false).every(receipt => {
-        const actual = processInstance(Number(receipt.schedulerId));
-        return actual.state === 'dead' || actual.state === 'running' && receipt.processInstance !== undefined && actual.identity !== receipt.processInstance;
-      })));
   return step(status.healthy ? 'done' : 'schedules',
     `${renderScheduleHealth(status)}. A declaration is not an installed timer. For T3 role ticks, follow the host steps in i247 schedule status and bind actual receipts. For sensor schedules, reconcile existing owners without creating a second loop or inferring perpetual liveness. This plan invokes no recovery and establishes no automatic T3 reconnect hook; ambiguous liveness requires status inspection.`,
-    status.healthy ? 'done' : `i247 schedule ${reconnect ? 'loop' : 'status'} ${selector}`);
+    status.healthy ? 'done' : `i247 schedule ${status.loop.state === 'missing' ? 'loop' : 'status'} ${selector}`);
 }

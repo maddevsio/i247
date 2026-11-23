@@ -130,17 +130,20 @@ Observation failures are logged to stderr and the loop
 continues on its next tick. Uncertain digest sends log a notice and retry at the next due interval;
 a duplicate digest is possible. `--dry-run` can also be used with the loop.
 
-During the PoC, run one scheduler per installation on one host. The
-`.state/schedule.lock` directory coordinates launches that share the installation
-directory. Schedulers started in separate directories or on separate hosts can
-duplicate delivery when they serve the same schedules. All configured recipients
-must be reachable through the single endpoint used by `scheduling.command`.
+The OS lock at `.state/schedule-loop.lock` in the primary installation directory
+excludes other local loop and one-pass writers. It releases on clean exit or
+termination, including SIGKILL. The file stays in place so all local contenders
+lock the same inode. Linux and WSL use `flock`. macOS uses the system Perl flock
+binding. Separate installations or hosts can duplicate delivery when configured
+to serve the same schedules. All configured recipients must be reachable through
+the endpoint used by `scheduling.command`.
 
-`i247 schedule status` and the `schedule-health` sensor show the start command
-when local schedules are enabled and the lock is absent. The briefing shows the
-same hint to the audience configured by `sensors.schedule-health.audience`.
-When the lock owner cannot be verified, inspect the owner identified by the status
-hint before attempting to launch.
+`i247 schedule status` shows one summary for the built-in scheduler. A stopped
+loop, confirmed settings mismatch, or shared incident appears with its next
+action in that block. Only failed individual executions or deliveries are
+listed there. The briefing shows the shared hint to the configured
+`sensors.schedule-health.audience`. Shared incidents stay out of automated
+schedule-health notifications. Use JSON status for per-schedule receipts.
 
 Bare `t3`, `codex` and `claude` commands resolve from PATH first, then the standard
 T3 directory (`~/.t3/bin/t3`), `~/.local/bin`, npm's configured prefix
@@ -168,10 +171,6 @@ Keep-alive examples (replace absolute paths and create log directories first):
   the absolute Node path, i247.mjs path, `schedule`, `loop`, `--config`, config
   path. Set RunAtLoad and KeepAlive to true and
   StandardOutPath / StandardErrorPath to absolute log paths.
-- Windows (PowerShell): `schtasks /Create /TN i247-schedule /SC ONLOGON /TR '"C:\Program Files\nodejs\node.exe" C:\i247\bin\i247.mjs schedule loop --config C:\i247\factory.yaml' /F`.
-  Run the task as the authenticated user. In Task Scheduler settings disable the
-  execution time limit and enable restart on failure. Stop gracefully with Ctrl+C
-  when run in a console; forced service/task termination can leave the lock.
 
 These use OS supervision only; i247 installs no service. Stop/disable the prior
 cron or OS timer before starting the loop. `schedule run` remains available for
@@ -179,12 +178,11 @@ one pass, exits nonzero on failure, and refuses `--tick-seconds`.
 
 Actual backend/process receipts live in the installation's existing bounded
 `state.json` under `state.directory`. The runner records its actual PID, accepted
-revision, cadence, recipients, next run and attempt outcome. A PID probe can
-invalidate a running claim but cannot refresh consumption or observation time.
+revision, cadence, recipients, next run and attempt outcome. Historical process
+receipts and revision acknowledgements do not control lock admission.
 Digest comparison and send memory remain in the project's ignored
-`.state/schedule.json`; the directory lock
-`.state/schedule.lock` is held for the loop lifetime and refuses a second loop or concurrent one-pass run. A completed observation prevents
-repeated unchanged digests, including after process restart. A send intent is
+`.state/schedule.json`. A completed observation prevents repeated unchanged
+digests, including after process restart. A send intent is
 persisted before the CLI runs. A failed/interrupted send has an unknown outcome.
 The next due interval retries the digest and logs a notice, even if the sensor
 data is unchanged. No state reset is needed. This may duplicate an already

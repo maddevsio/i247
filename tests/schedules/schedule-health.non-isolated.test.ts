@@ -27,7 +27,8 @@ function scenario(backend: 't3' | 'i247') {
   return { config: s.config, core, bindings, declaration, observation, project };
 }
 
-it.each(['t3', 'i247'] as const)('uses the same desired/observed health projection for %s', backend => {
+it('classifies T3 timer receipts without executing any host actions', () => {
+  const backend = 't3';
   const s = scenario(backend);
   expect(scheduleHealth(s.project(), now)).toMatchObject({ healthy: true, actNow: false, schedules: [{ status: 'active' }] });
   expect(renderScheduleHealth(scheduleHealth(s.project(), now), true)).toContain(`${backend}] active`);
@@ -37,8 +38,7 @@ it.each(['t3', 'i247'] as const)('uses the same desired/observed health projecti
     [{ lastAttempt: { at, result: 'failed' } }, 'failed'], [{ acceptedRevision: 'old' }, 'pending'],
     [{ recipients: { coordinator: 'obsolete-thread' } }, 'obsolete-recipient'],
     [{ timing: { kind: 'interval', intervalSeconds: 120 } }, 'pending'],
-    [{ contents: backend === 't3' ? { kind: 'prompt', prompt: 'Unrequested replacement' }
-      : { kind: 'sensors', sensors: ['other'], condition: 'changed' } }, 'pending'],
+    [{ contents: { kind: 'prompt', prompt: 'Unrequested replacement' } }, 'pending'],
     [{ schedulerId: '' }, 'unknown'], [{ timing: null }, 'pending'], [{ contents: null }, 'pending'],
     [{ timing: { kind: 'once', at } }, 'pending'],
     [{ lastAttempt: { at: '2026-11-17T17:01:00Z', result: 'success' } }, 'unknown'],
@@ -69,23 +69,11 @@ it('preserves STOP and explicit one-shot obligations without reviving completed 
   expect(scheduleHealth(s.project([{ ...outstanding, enabled: false }]), now)).toMatchObject({ healthy: true, schedules: [{ status: 'completed' }] });
 });
 
-it('does not call missing, foreign or disabled-without-observation facts healthy', () => {
-  const s = scenario('i247');
-  s.declaration.enabled = false;
-  expect(scheduleHealth(s.project(), now).schedules[0].status).toBe('pending');
-  expect(scheduleHealth(s.project([{ ...s.observation, enabled: false }]), now).schedules[0].status).toBe('disabled');
-  expect(scheduleHealth(s.project([{ ...s.observation, installationId: 'foreign' }]), now).healthy).toBe(false);
-});
-
-it.each([
-  ['unresolved-recipient', 't3'], ['unresolved-recipient', 'i247'], ['recovery-hold', 'i247'], ['unknown-clock', 'i247'],
-] as const)('keeps %s unknown for %s through the owning health projection', (reason, backend) => {
-  const s = scenario(backend);
+it.each(['unresolved-recipient', 'unknown-clock'] as const)('keeps %s unknown in external timer health', reason => {
+  const s = scenario('t3');
   if (reason === 'unresolved-recipient') delete s.bindings.coordinator;
-  if (reason === 'recovery-hold') s.core.recovery.hold = true;
   expect(scheduleHealth(s.project(), reason === 'unknown-clock' ? NaN : now)).toMatchObject({ healthy: false, schedules: [{ status: 'unknown' }] });
 });
-
 
 it('projects the existing owner notification route without fabricating an owner thread or observing credentials', () => {
   const s = scenario('i247');
@@ -93,20 +81,22 @@ it('projects the existing owner notification route without fabricating an owner 
     driver: 'telegram', tokenEnv: 'TOKEN_REFERENCE', chatIdEnv: 'CHAT_REFERENCE', events: ['schedule-digest'],
   } } });
   s.declaration.audience = ['owner'];
-  const result = scheduleHealth(s.project([{ ...s.observation, recipients: { owner: 'owner' } }]), now);
-  expect(result.healthy).toBe(true);
+  const writer = { pid: Number(s.observation.schedulerId) };
+  const current = { ...s.observation, recipients: { owner: 'owner' }, obligationId: 'owner-notification' };
+  const result = scheduleHealth(s.project([current]), now, writer);
+  expect(result).toMatchObject({ actNow: false, schedules: [{ status: 'active' }] });
   expect(result.schedules[0].recipients).toMatchObject([{ role: 'owner', route: 'notification', threadId: null }]);
   expect(Object.hasOwn(s.config.topology.actors, 'owner')).toBe(false);
-  const accepted = { ...s.observation, recipients: { owner: 'owner' }, acceptedRevision: result.schedules[0].expectedRevision };
-  expect(scheduleHealth(s.project([accepted]), now).schedules[0].status).toBe('active');
-  expect(scheduleHealth(s.project([{ ...accepted, acceptedRevision: null }]), now).schedules[0].status).toBe('pending');
-  s.core.configuration.desired = null;
-  expect(scheduleHealth(s.project([accepted]), now).schedules[0].status).toBe('active');
-  expect(scheduleHealth(s.project([{ ...accepted, acceptedRevision: 'rev' }]), now).schedules[0].status).toBe('pending');
-  expect(scheduleHealth(s.project([{ ...accepted, recipients: {} }]), now).schedules[0].status).toBe('obsolete-recipient');
+  const unavailable = scheduleHealth(s.project([{ ...current, availability: 'unavailable' }]), now, writer);
+  expect(unavailable.schedules[0]).toMatchObject({ status: 'unavailable', action: false });
+  const failure = { ...current, lastAttempt: { at, result: 'failed' as const }, nextRunAt: null };
+  const history = { ...s.observation, schedulerId: '955555555', observedAt: '2026-11-16T17:00:00Z' };
+  const stopped = scheduleHealth(s.project([history, failure]), now);
+  expect(stopped.schedules[0]).toMatchObject({ status: 'failed', reason: 'Execution or delivery failed · inspect the last attempt' });
 });
 
-it.each(['t3', 'i247'] as const)('distinguishes verified retirement from active duplicates and unresolved %s history without resolving obligations', backend => {
+it('distinguishes T3 retirement, duplicates and unresolved history without resolving obligations', () => {
+  const backend = 't3';
   const s = scenario(backend);
   s.core.pending = [{ id: 'external-loan', source: 'Actual outstanding loan', obligation: 'Return allocated capacity' }];
   const before = structuredClone(s.core);
@@ -123,14 +113,14 @@ it.each(['t3', 'i247'] as const)('distinguishes verified retirement from active 
   expect(s.core).toEqual(before);
 });
 
-it.each(['t3', 'i247'] as const)('keeps a rescheduled %s one-shot unconfirmed without discarding its completed history', backend => {
+it('retains a completed built-in occurrence while leaving its replacement unconfirmed', () => {
+  const backend = 'i247';
   const s = scenario(backend);
   const previousTiming = { kind: 'once' as const, at: '2026-11-17T16:00:00Z' };
   s.declaration.timing = { kind: 'once', at: '2026-11-18T16:00:00Z' };
   s.core.pending = [{ id: 'external-loan', source: 'Actual loan receipt', obligation: 'Return outstanding capacity' }];
   const previous: ScheduleObservation = { ...s.observation, enabled: false, timing: previousTiming,
-    contents: backend === 't3' ? { kind: 'prompt', prompt: 'Previous reminder.' }
-      : { kind: 'sensors', sensors: ['flow'], condition: 'threshold' },
+    contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' },
     completedAt: previousTiming.at, lastAttempt: { at: previousTiming.at, result: 'success' },
     acceptedRevision: 'previous-revision', ownerSession: 'previous-owner', recipients: { coordinator: 'previous-recipient' } };
   delete s.bindings.supervisor; delete s.bindings.coordinator;
@@ -144,48 +134,18 @@ it.each(['t3', 'i247'] as const)('keeps a rescheduled %s one-shot unconfirmed wi
   expect(s.core).toEqual(before);
 });
 
-it('keeps both incident PIDs retired beyond the freshness window while checking an observed replacement', () => {
-  const s = scenario('i247');
-  const before = structuredClone(s.core);
-  s.declaration.enabled = false;
-  const retired = [
-    { ...s.observation, schedulerId: '3955231', observedAt: '2026-11-17T22:25:48.458Z', enabled: false, nextRunAt: null },
-    { ...s.observation, schedulerId: '4010851', observedAt: '2026-11-17T23:25:12.265Z', enabled: false, nextRunAt: null },
-  ];
-  const advanced = Date.parse('2026-11-18T00:25:12.265Z');
-  for (const clock of [Date.parse(retired[1].observedAt) + 1000, advanced]) {
-    expect(scheduleHealth(s.project(retired), clock)).toMatchObject({ healthy: true, actNow: false, unknown: 0,
-      schedules: [{ status: 'disabled', observations: retired }] });
-  }
-  s.declaration.enabled = true;
-  const replacement = { ...s.observation, schedulerId: '4020000', observedAt: new Date(advanced).toISOString(),
-    nextRunAt: new Date(advanced + 60000).toISOString() };
-  expect(scheduleHealth(s.project([...retired, replacement]), advanced)).toMatchObject({ healthy: true,
-    schedules: [{ status: 'active', observations: [...retired, replacement] }] });
-  for (const unresolved of [
-    { ...retired[0], availability: 'unavailable' as const },
-    { ...retired[0], observedAt: 'invalid clock' },
-    { ...retired[0], observedAt: new Date(advanced + 1).toISOString() },
-    { ...retired[0], enabled: true },
-  ]) {
-    expect(scheduleHealth(s.project([unresolved, retired[1], replacement]), advanced)).toMatchObject({ healthy: false,
-      schedules: [{ status: 'unknown' }] });
-  }
-  expect(s.core).toEqual(before);
-});
-
 it('groups matching scheduler findings once in automatic prose while retaining raw facts and meaningful comparison', () => {
-  const s = scenario('i247');
+  const s = scenario('t3');
   const ids = ['schedule-health', 'flow', 'quotas', 'owner-digest'];
   const inventory = scheduleInventory(s.config, Object.fromEntries(ids.map(id => [id, s.declaration])), {
     core: s.core, bindings: s.bindings, availability: 'observed',
     observations: ids.map(scheduleId => ({ ...s.observation, scheduleId, nextRunAt: '2026-11-17T16:59:00Z' })),
   });
   inventory.schedules[3].observations.push({ ...s.observation, enabled: false, nextRunAt: null,
-    schedulerId: 'retired-other', observedAt: '2026-11-16T17:00:00Z' });
+    schedulerId: 'retired-other', observedAt: at });
   const health = scheduleHealth(inventory, now), before = structuredClone(health);
   const reason = 'Observed next run is overdue beyond the configured grace';
-  expect(renderScheduleHealth(health, true)).toBe(`schedule-health, flow, quotas, owner-digest [i247] overdue: ${reason}`);
+  expect(renderScheduleHealth(health, true)).toBe(`schedule-health, flow, quotas, owner-digest [t3] overdue: ${reason}`);
   expect(renderScheduleHealth(health).split('\n')).toHaveLength(4);
   expect(health).toEqual(before);
   const report = digestFixture().digest!;

@@ -9,6 +9,9 @@ import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { runCli } from '../../src/cli/cli.js';
+import { mockSharedSensorWorker, scheduleInstallation } from '../fixtures/schedule-fixture.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
+import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { loadConfig } from '../../src/config/config-file.js';
 
 it('runs configured schedules through flags and JSON, rendering only messages', async () => {
@@ -46,24 +49,19 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
     }
     const loop = vi.spyOn(await import('../../src/schedules/schedule-loop.js'), 'loopSchedules').mockResolvedValue(undefined);
     await runCli(['schedule', 'loop', '--config', path], vi.fn());
-    expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), undefined, false, path);
+    expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), undefined, false, path, expect.any(Function));
     await runCli(['schedule', 'loop', '--config', path, '--tick-seconds', '2', '--dry-run'], vi.fn());
-    expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), 2, true, path);
-    const result = { status: 'reused' as const, pid: 112233,
-      processIdentity: { instance: 'boot:42', installation: 'installation', backend: 'i247' as const, verified: true as const },
-      configuration: { recordedLoopAcceptedRevision: 'A' as string | null, desiredRevision: 'B', acceptanceBinding: 'unbound' as const,
-        adoption: 'pending' as 'pending' | 'unknown', consumption: 'unknown' as const } };
-    loop.mockResolvedValue(result);
-    const reused = vi.fn<(text: string) => void>();
-    await runCli(['schedule', 'loop', '--config', path], reused);
-    expect(reused).toHaveBeenLastCalledWith('Reusing verified i247 scheduler PID 112233; instance boot:42; installation installation; backend i247; no second loop started\n'
-      + 'recorded loop acceptance (unbound): A\ndesired revision: B\nadoption: pending; configuration consumption by this process: unknown\n');
-    result.configuration.recordedLoopAcceptedRevision = null; result.configuration.adoption = 'unknown';
-    await runCli(['schedule', 'loop', '--config', path], reused);
-    expect(reused.mock.calls.at(-1)![0]).toContain('recorded loop acceptance (unbound): unknown');
-    expect(reused.mock.calls.at(-1)![0]).toContain('adoption: unknown');
-    await runCli(['schedule', 'loop', '--config', path, '--format', 'json'], reused);
-    expect(JSON.parse(reused.mock.calls.at(-1)![0])).toEqual(result);
+    expect(loop).toHaveBeenLastCalledWith(expect.anything(), 'example', expect.any(Function), 2, true, path, undefined);
+    loop.mockImplementation(async (active, project, report, _tick, dryRun = false) => {
+      const pass = { version: 1, kind: 'schedule', project, dryRun, messages: [] };
+      report(pass, active);
+      report(pass, active);
+    });
+    const write = vi.fn<(text: string) => void>();
+    await runCli(['schedule', 'loop', '--config', path], write);
+    expect(write.mock.calls.flat().join('')).toBe('i247 Scheduler unavailable · inspect local lock and installation state\n');
+    await runCli(['schedule', 'loop', '--config', path, '--dry-run'], write);
+    expect(write.mock.calls.flat().filter(Boolean)).toHaveLength(1);
 
     for (const args of [['schedule'], ['schedule', 'bad', '--config', path], ['schedule', 'run', '--config', path]]) {
       await expect(runScheduleCli(cliInput(args, vi.fn()))).rejects.toThrow('requires config and project');
@@ -81,7 +79,7 @@ it('shows an actionable manual T3 plan and binds an actual receipt through the o
   writeFileSync(s.file, JSON.stringify(s.config));
   const args = ['--config', s.file], output = vi.fn<(text: string) => void>();
   await runCli(['schedule', 'status', ...args], output);
-  expect(output.mock.lastCall![0]).toContain('installation: unknown; desired revision: unknown');
+  expect(output.mock.lastCall![0]).toContain('reminder [t3] unknown');
   s.store.initialize();
   for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-actual`, 'Controlled host readback');
   s.store.update((state, save) => { state!.recovery.hold = false; save(state!); });
@@ -107,4 +105,45 @@ it('shows an actionable manual T3 plan and binds an actual receipt through the o
   await expect(runCli(['schedule', 'status', ...args, '--dry-run'], output)).rejects.toThrow('observes only');
   writeFileSync(receipt, '{unreadable backend readback');
   await expect(runCli(bind, output)).rejects.toThrow('readable JSON backend receipt');
+});
+
+it('renders real foreground delivery failures and only repeats the block when the retry advances', async () => {
+  const s = scheduleInstallation();
+  const now = Date.parse('2026-11-17T17:00:00Z');
+  const intervalSeconds = 2;
+  s.config.sensors = { 'host-load': sensorConfigSchema.parse({}) };
+  s.config.scheduling = schedulingSchema.parse({
+    command: [process.execPath, '-e', 'process.exit(1)', '--'],
+    schedules: { digest: { backend: 'i247', owner: 'coordinator', audience: ['supervisor'],
+      timing: { kind: 'interval', intervalSeconds }, contents: { kind: 'sensors', sensors: ['host-load'], condition: 'changed' } } },
+  });
+  writeFileSync(s.file, JSON.stringify(s.config));
+  for (const role of ['coordinator', 'supervisor']) registerBinding(s.config, role, `${role}-actual`, 'Controlled host readback');
+  mockSharedSensorWorker();
+  const read = vi.spyOn(builtinSensors['host-load'], 'read').mockReturnValue({ load5: 1, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
+  const log = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.useFakeTimers().setSystemTime(now);
+  const blocks: string[] = [];
+  const running = runCli(['schedule', 'loop', '--config', s.file, '--tick-seconds', '1', '--quiet'], output => {
+    if (!output) return;
+    blocks.push(output);
+    if (blocks.length === 2) process.emit('SIGTERM');
+  });
+  const failedBlock = (next: number) => 'i247 Scheduler running · 1 schedule enabled\n'
+    + `digest · Execution or delivery failed · next due ${new Date(next).toISOString()}\n`;
+  try {
+    await vi.waitFor(() => expect(blocks).toEqual([failedBlock(now + 2000)]));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(blocks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.waitFor(() => expect(blocks).toHaveLength(2));
+    const lastAttempt = Object.values(s.store.read()!.schedules!)[0].lastAttempt!;
+    expect(lastAttempt).toMatchObject({ result: 'failed' });
+    expect(blocks).toEqual([failedBlock(now + 2000), failedBlock(Date.parse(lastAttempt.at) + 2000)]);
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    process.emit('SIGTERM');
+    await running;
+    vi.useRealTimers(); read.mockRestore(); log.mockRestore();
+  }
 });

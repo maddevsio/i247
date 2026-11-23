@@ -7,7 +7,7 @@ import * as ownerGithubFixture from './github-fixture.js';
 import * as nativeFacts from './native-fixture.js';
 import { nativeGithubFixture } from './native-github-fixture.js';
 import { boardGraphql } from './board-graphql-fixture.js';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, type SpawnSyncOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
 import * as mergeObservations from '../../src/board/board-merge-observation.js';
@@ -15,7 +15,11 @@ import { githubGraphqlInputSchema, readGithubInput } from './input/github-reques
 export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; issues: object[]; pulls: object[]; calls: string[]; includeCatalog?: boolean };
 
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
+vi.mock('node:child_process', async original => {
+  const { spawnSync } = await original<typeof import('node:child_process')>();
+  return { execFileSync: vi.fn(), spawnSync: vi.fn((command: string, args: readonly string[], options: SpawnSyncOptions) =>
+    ['flock', '/usr/bin/perl'].includes(command) ? spawnSync(command, args, options) : undefined) };
+});
 
 export const header = ownerDependencyFixture.dependencyHeader;
 
