@@ -31,8 +31,13 @@ function acceptPass(result: PassResult, dryRun: boolean, active: FactoryConfig, 
   return active;
 }
 
+function failedPass(error: unknown, active: FactoryConfig, result?: PassResult, reportFailure?: (active: FactoryConfig) => void) {
+  process.stderr.write(`schedule loop: ${String(error)}\n`);
+  if (!result) reportFailure?.(active);
+}
+
 /** Signals finish the active pass, wake an idle loop, and release its single lock. */
-export async function loopSchedules(config: FactoryConfig, project: string, report: (result: PassResult, active: FactoryConfig) => void, tickSeconds = secondsPerMinute, dryRun = false, configPath?: string) {
+export async function loopSchedules(config: FactoryConfig, project: string, report: (result: PassResult, active: FactoryConfig) => void, tickSeconds = secondsPerMinute, dryRun = false, configPath?: string, reportFailure?: (active: FactoryConfig) => void) {
   if (config.id !== project || !config.scheduling) throw new Error('Schedule loop requires the configured project and scheduling');
   const runner = scheduleRunner(config, project, dryRun, {}, true);
   let changes: Changes | undefined;
@@ -50,13 +55,17 @@ export async function loopSchedules(config: FactoryConfig, project: string, repo
       let failed = false;
       active = reload(active, changes);
       const waitingForChange = !changes?.dirty;
+      let result: PassResult | undefined;
       try {
-        const result = await runner.pass(active);
+        result = await runner.pass(active);
         accepted = acceptPass(result, dryRun, active, accepted);
         report(result, active);
         if (waitingForChange && changes?.dirty) continue;
       }
-      catch (error) { failed = true; process.stderr.write(`schedule loop: ${String(error)}\n`); }
+      catch (error) {
+        failed = true;
+        failedPass(error, active, result, reportFailure);
+      }
       if (stopped) break;
       await new Promise<void>(resolve => {
         const timer = setTimeout(resolve, failed ? tickSeconds * millisecondsPerSecond : Math.max(0, tickSeconds * millisecondsPerSecond - (Date.now() - started)));

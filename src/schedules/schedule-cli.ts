@@ -32,6 +32,19 @@ function runOptions(values: CliContext['values']) {
   return { sendOwnerNow: values['send-owner-now'] === true };
 }
 
+type PassResult = Awaited<ReturnType<typeof runSchedules>>;
+
+function reportPass(output: CliContext['output'], result: PassResult, block = '') {
+  output(result, () => block + result.messages.map(row => `${row.status} · ${row.role} · ${row.threadId}\n${row.message}\n`).join(''));
+}
+
+function runLoopCli(config: FactoryConfig, project: string, values: CliContext['values'], output: CliContext['output']) {
+  const brief = values.format !== 'json' && values['dry-run'] !== true ? schedulerBrief() : undefined;
+  const tick = values['tick-seconds'] === undefined ? undefined : Number(values['tick-seconds']);
+  return loopSchedules(config, project, (result, active) => reportPass(output, result, brief?.(active)),
+    tick, values['dry-run'] === true, values.config, brief && (active => output(null, () => brief(active))));
+}
+
 export async function runScheduleCli({ values, positionals, output }: CliContext) {
   if (!values.config || !values.project || positionals.length !== schedulePositionals || !['run', 'loop', 'status', 'bind'].includes(positionals[1])) throw new VerbRefusal('schedule run|loop|status|bind requires config and project');
   if (values['send-owner-now'] && positionals[1] !== 'run') throw new VerbRefusal('--send-owner-now requires schedule run');
@@ -48,17 +61,16 @@ export async function runScheduleCli({ values, positionals, output }: CliContext
     output(result, () => renderStatus(result));
     return;
   }
-  const report = (result: Awaited<ReturnType<typeof runSchedules>>, block = '') => output(result, () => block
-    + result.messages.map(row => `${row.status} · ${row.role} · ${row.threadId}\n${row.message}\n`).join(''));
-  if (positionals[1] === 'loop') {
-    let previous = '';
-    const loopReport: (result: Awaited<ReturnType<typeof runSchedules>>, active: FactoryConfig) => void = (result, active) => {
-      if (values.format === 'json' || result.dryRun) return report(result);
-      const block = renderSchedulerBlock(scheduleStatus(active));
-      report(result, block && block !== previous ? block + '\n' : '');
-      previous = block;
-    };
-    await loopSchedules(config, values.project, loopReport, values['tick-seconds'] === undefined ? undefined : Number(values['tick-seconds']), values['dry-run'] === true, values.config);
-  }
-  else report(await runSchedules(config, values.project, values['dry-run'] === true, runOptions(values)));
+  if (positionals[1] === 'loop') return runLoopCli(config, values.project, values, output);
+  reportPass(output, await runSchedules(config, values.project, values['dry-run'] === true, runOptions(values)));
+}
+
+function schedulerBrief() {
+  let previous = '';
+  return (active: FactoryConfig) => {
+    const block = renderSchedulerBlock(scheduleStatus(active));
+    const changed = block !== previous;
+    previous = block;
+    return changed && block ? block + '\n' : '';
+  };
 }

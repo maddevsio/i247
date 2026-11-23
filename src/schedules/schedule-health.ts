@@ -35,11 +35,17 @@ function builtinHealth(row: Row, now: number, writer?: Writer): Finding {
   const current = writer && latestReceipt(row, writer);
   if (current?.enabled && row.expected === 'disabled') return finding('pending', false, 'Loop still has this schedule enabled');
   if (row.expected !== 'enabled') return finding(row.expected, false, 'Schedule is not expected to run');
+  return builtinOutcome(row, current, now);
+}
+
+function builtinOutcome(row: Row, current: ScheduleObservation | undefined, now: number): Finding {
+  const invalid = current?.enabled === true && observationHealth(row, current, now);
+  if (invalid) return { ...invalid, action: false };
   const routing = obligationRouting(row, current);
   if (routing) return { ...routing, action: false };
-  const failure = failedAttempt(current?.lastAttempt ? current : latestReceipt(row));
+  const failure = failedAttempt(current ?? latestReceipt(row));
   if (failure) return failure;
-  if (current?.enabled !== true || !Number.isFinite(now)) return finding('unknown', false, 'Waiting for an observation from the current scheduler');
+  if (current?.enabled !== true) return finding('unknown', false, 'Waiting for an observation from the current scheduler');
   if (current.source === runnerPassSource && current.acceptedRevision !== row.expectedRevision)
     return finding('pending', false, 'Loop is using different effective schedule settings');
   return currentRunHealth(row, current, now);
@@ -56,8 +62,6 @@ function failedAttempt(observed?: ScheduleObservation) {
 }
 
 function currentRunHealth(row: Row, current: ScheduleObservation, now: number): Finding {
-  const invalid = observationHealth(row, current, now);
-  if (invalid) return { ...invalid, action: false };
   const next = nextRunHealth(row, current, now);
   return next.status === 'active' ? finding('active', false, 'Current scheduler observed; next run is within the configured grace')
     : { ...next, action: false };
