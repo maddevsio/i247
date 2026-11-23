@@ -17,8 +17,13 @@ build typecheck lint lint-fix test conformance duplicates deadcode health quick 
 build typecheck lint duplicates deadcode health quick:
 	npm run $@
 
+lint-fix: export LINT_FIX_FILE := $(value FILE)
 lint-fix:
-	npm run lint:fix
+	@if [ -n "$$LINT_FIX_FILE" ]; then \
+		./node_modules/.bin/oxlint --fix -- "$$LINT_FIX_FILE"; \
+	else \
+		npm run lint:fix; \
+	fi
 
 TEST_ARGS ?=
 test:
