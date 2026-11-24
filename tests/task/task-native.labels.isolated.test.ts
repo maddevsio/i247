@@ -9,6 +9,8 @@ const statusCommands = z.object({ commands: z.array(z.object({ exit: z.int() }))
 
 it('creates and edits a task with labels, lists it by rank and waits for dependency closure', () => {
   const f = labelsFixture();
+  for (let number = 0; number < 100; number++) f.labels.add(`custom-${number}`);
+  for (const label of ['Ready', 'type:Task', 'type:Feature', 'priority:low', 'priority:high']) f.labels.add(label);
   f.add(1);
   const values = { config: f.path, role: 'coordinator', session: 'labels-thread', title: 'Labels task', state: 'auto', priority: 'low', text: f.source, depends: '#1', format: 'json' };
   const created = f.command('task-new', values);
@@ -33,6 +35,21 @@ it('creates and edits a task with labels, lists it by rank and waits for depende
   expect(board).toHaveProperty('tasks.0.priority', 'high');
   expect(status).toHaveProperty('native.type.name', 'Feature');
   expect(status).toHaveProperty('dependencies.items', []);
+  const createdLabels = f.calls.filter(call => call.endpoint === `repos/${f.repository}/labels` && call.method === 'POST');
+  expect(createdLabels.map(call => call.input)).toEqual([{ name: 'waiting', color: 'ededed' }]);
+});
+
+it('refuses task creation if paginated label lookup fails after returning a page', () => {
+  const f = labelsFixture();
+  f.controls.before = endpoint => {
+    if (endpoint.includes('/labels?')) {
+      throw Object.assign(new Error('Label page unavailable'), { stdout: 'HTTP/2.0 200 OK\n\r\n{"name":"custom"}\n' });
+    }
+    return undefined;
+  };
+  const values = { role: 'coordinator', session: 'labels-thread', title: 'Labels task', state: 'auto', priority: 'low', text: f.source };
+  expect(() => f.command('task-new', values)).toThrow('Label page unavailable');
+  expect(f.calls.filter(call => call.method !== 'GET')).toEqual([]);
 });
 
 it('creates a backlog task, preserves unrelated labels and existing metadata on edits', () => {
