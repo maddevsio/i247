@@ -56,7 +56,7 @@ it('passes the acquired roster input to the bounded worker group', async () => {
   try {
     await sensorProcess(config, 'example', 'thread-observation', true, workerBoard);
     expect(vi.mocked(spawn).mock.lastCall?.[2]).toMatchObject({ detached: true, stdio: 'pipe' });
-    expect(JSON.parse(String(end.mock.calls[0][0]))).toMatchObject({ rawShared: true, workerBoard, threadDeadline: 1300 });
+    expect(JSON.parse(String(end.mock.calls[0][0]))).toMatchObject({ rawShared: true, workerBoard, queueDeadline: 1300 });
   } finally { clock.mockRestore(); }
 });
 

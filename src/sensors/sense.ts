@@ -20,7 +20,7 @@ type AdviceSnapshots = Omit<Parameters<typeof evaluateTeamAdvice>[0], 'config' |
 type AdviceResult = ReturnType<typeof evaluateTeamAdvice>;
 type Acquisition = ({ shared: true; inline?: true; bounded?: never; workerBoard?: WorkerBoard | null }
   | { bounded: true; shared?: never; inline?: never }
-  | { inline: true; shared?: never; bounded?: never }) & { threadDeadline?: number };
+  | { inline: true; shared?: never; bounded?: never }) & { queueDeadline?: number };
 
 /** Compose once from the caller's acquired cycle; absent snapshots never trigger retrieval. */
 export function augmentSenseReport<T extends object>(config: FactoryConfig, report: T, snapshots?: AdviceSnapshots, role?: string): T & { teamAdvice?: AdviceResult } {
@@ -75,7 +75,7 @@ function observationWorker(settings: SensorConfig, targeted: boolean, acquisitio
 function threadAcquisition(id: string, acquisition?: Acquisition) {
   const thread = id === 'thread-observation' ? acquisition : undefined;
   const board = thread?.shared ? thread.workerBoard : undefined;
-  const deadline = thread?.threadDeadline;
+  const deadline = thread?.queueDeadline;
   return { board, deadline, inline: board !== undefined || deadline !== undefined };
 }
 

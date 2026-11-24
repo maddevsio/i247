@@ -46,11 +46,11 @@ function observeRuntime(cli: string | string[], threadId: string, now: () => str
 
 /** T3 CLI metadata and the Orchestrator V2 queue are independently observed. */
 export async function readThreadMetadata(cli: string | string[], subject: ObservationInput['subject'],
-  now: () => string, freshMs: number | undefined, contextPath?: string, timeout = threadReadTimeoutMs) {
+  now: () => string, freshMs: number | undefined, contextPath?: string, timeout = threadReadTimeoutMs, queueDeadline?: number) {
   const startedAt = Date.now();
   const { runtime, reason } = observeRuntime(cli, subject.threadId, now, timeout);
   const contextRead = contextPath ? readContextSnapshot(contextPath, subject.threadId) : { context: null, reason: 'Context source unconfigured' };
-  const remaining = timeout - (Date.now() - startedAt);
+  const remaining = Math.min(startedAt + timeout, queueDeadline ?? Infinity) - Date.now();
   const queue = remaining > 0 ? await observeQueue(subject.threadId, remaining) : null;
   const collectedAt = queue || contextPath ? now() : runtime?.observedAt ?? now();
   const freshness = freshMs ?? 0;

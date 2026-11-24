@@ -76,7 +76,7 @@ it('retains CLI metadata when queue acquisition exhausts the deadline', async ()
   });
   try {
     const workerDeadline = Date.now() + 2000;
-    const report = await sense(config, config.id, 'thread-observation', undefined, { inline: true, threadDeadline: workerDeadline });
+    const report = await sense(config, config.id, 'thread-observation', undefined, { inline: true, queueDeadline: workerDeadline });
     expect(report.sensors[0].data).toMatchObject({ observation: { queue: {
       queuedCount: null, runtime: { execution: 'active-run' },
     } } });

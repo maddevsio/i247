@@ -68,11 +68,11 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
     import { setConfigSource } from ${JSON.stringify(configSource.href)};
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
-    const { config, source, project, sensor, rawShared, workerBoard, threadDeadline } = JSON.parse(input);
+    const { config, source, project, sensor, rawShared, workerBoard, queueDeadline } = JSON.parse(input);
     if (source) setConfigSource(config, source);
     await withGithubCommand(async () => {
       try {
-        const cycle = rawShared ? { shared: true, inline: true, workerBoard, threadDeadline } : { inline: true, threadDeadline };
+        const cycle = rawShared ? { shared: true, inline: true, workerBoard, queueDeadline } : { inline: true, queueDeadline };
         const { data, status, reason } = (await sense(config, project, sensor, undefined, cycle)).sensors[0];
         console.log(JSON.stringify(status === 'observed' ? { data } : { failure: { status, reason } }));
       } catch (error) {
@@ -83,11 +83,11 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
   const args = ['--input-type=module', '-e', script];
   const timeout = config.sensors?.[sensor]?.timeoutMs ?? defaultSensorTimeoutMs;
   // Reserve time inside the worker deadline for abort, projection and the stdout reply.
-  const threadDeadline = sensor === 'thread-observation'
+  const queueDeadline = sensor === 'thread-observation'
     ? Date.now() + timeout - Math.min(maxPublicationReserveMs, Math.ceil(timeout / publicationReserveDivisor))
     : undefined;
   const input = JSON.stringify({ config, source: selectedConfigSource(config, 'invocation'), project, sensor, rawShared,
-    workerBoard: workerBoard && { tasks: workerBoard.tasks }, threadDeadline });
+    workerBoard: workerBoard && { tasks: workerBoard.tasks }, queueDeadline });
   return new Promise((resolve, reject) => {
     const reply: WorkerReply = (error, stdout, stderr) => {
       const counts = /github calls: .*/.exec(stderr)?.[0];
