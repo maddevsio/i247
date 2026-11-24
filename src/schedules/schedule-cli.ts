@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { bindScheduleObservation, scheduleStatus } from './schedule-observations.js';
 import { renderScheduleHealth, renderSchedulerBlock } from './schedule-health.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
+import { applyT3ScheduleCli } from './t3-schedule-cli.js';
 import type { FactoryConfig } from '../config/config.js';
 
 const schedulePositionals = 2;
@@ -46,9 +47,11 @@ function runLoopCli(config: FactoryConfig, project: string, values: CliContext['
 }
 
 export async function runScheduleCli({ values, positionals, output }: CliContext) {
-  if (!values.config || !values.project || positionals.length !== schedulePositionals || !['run', 'loop', 'status', 'bind'].includes(positionals[1])) throw new VerbRefusal('schedule run|loop|status|bind requires config and project');
+  if (!values.config || !values.project || positionals.length !== schedulePositionals || !['run', 'loop', 'status', 'bind', 'apply'].includes(positionals[1])) throw new VerbRefusal('schedule run|loop|status|bind|apply requires config and project');
   if (values['send-owner-now'] && positionals[1] !== 'run') throw new VerbRefusal('--send-owner-now requires schedule run');
   const config = loadConfig(values.config);
+  if (positionals[1] === 'apply') return applyT3ScheduleCli(config, values, output);
+  if (values.id) throw new VerbRefusal('--id requires schedule apply');
   if (positionals[1] === 'bind') {
     const result = bindFromFile(config, values);
     output(result, () => `schedule receipt ${result.changed ? 'recorded' : 'unchanged'}; no timer was created, enabled or restarted\n`);

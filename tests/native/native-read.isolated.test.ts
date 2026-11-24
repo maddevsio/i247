@@ -97,9 +97,10 @@ it('refuses unavailable catalog and malformed Priority definitions', () => {
   target.__typename = 'IssueFieldText';
   expect(() => nativeCatalog('org/repo')).toThrow('Priority field missing');
   target.__typename = 'IssueFieldSingleSelect';
-  delete target.id;
+  Reflect.deleteProperty(target, 'id');
   expect(() => nativeCatalog('org/repo')).toThrow('Priority field missing');
-  target.id = 'p'; delete target.options;
+  Object.assign(target, { id: 'p' });
+  Reflect.deleteProperty(target, 'options');
   expect(() => nativeCatalog('org/repo')).toThrow('Priority field missing');
 });
 

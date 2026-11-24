@@ -54,15 +54,30 @@ The owner manages intent; the audience identifies recipients, not new authority.
 For a supervisor wake-up, use the current supervision context and outstanding
 obligations. A coordinator wake-up should inspect current assignments and the
 next admitted action. Neither prompt grants permission to create work or bypass
-STOP. Observe existing host tasks and current recipient bindings first. If the
-actual host readback matches the intended recipient, cadence, prompt and enabled
-state, reuse the task as-is without a host write. Correct a mismatch by updating
-the existing task ID. Reconcile unresolved bindings, unknown outcomes or
-duplicate tasks before creating anything. Once you confirm no task exists for
-the schedule, use the host's `schedule_task` in the verified recipient thread
-with `bindToCurrentThread=true`.
-Read back the actual task ID, bound thread, cadence, prompt, enabled state and
-next run before registering a receipt:
+STOP. Use diagnostics to compare a declaration with the live T3 recipient and
+schedule. Ordinary bootstrap diagnostics perform this check after verifying the
+standalone sessions. To inspect one schedule directly, use its configured ID.
+
+```sh
+i247 diagnostics --config /absolute/factory.yaml --id coordinator-tick
+i247 schedule apply --config /absolute/factory.yaml --id coordinator-tick --role coordinator --session actual-coordinator-thread
+```
+
+The declaration's owner must have `config.operational` and use its current bound
+session with a released writer. Apply reuses a match, enables a matching paused
+task by ID, or creates an absent task using the configured prompt and the
+recipient's observed T3 project and execution settings. The audience must
+resolve to one existing T3 thread. Diagnostics identifies duplicate tasks and
+mismatches and provides the desired parameters. Correct drift by the existing
+ID before applying.
+
+Every write is followed by a fresh T3 readback. If a reply is lost, the command
+reports success only when the expected task is observed in the same T3 environment.
+A later attempt starts with a fresh observation. Creation uses a stable T3
+command ID for the same desired parameters.
+
+The installation inventory retains explicitly registered observations. To record
+a verified readback there, use the existing receipt input.
 
 ```sh
 i247 schedule bind --config /absolute/factory.yaml --role coordinator --session actual-coordinator-thread --input-file /absolute/actual-receipt.json

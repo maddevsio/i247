@@ -55,7 +55,7 @@ function responseBody(url: URL, method: 'GET' | 'POST', token?: string) {
 
 export async function t3ReadRequest(origin: URL, path: string, token: string, method: 'GET' | 'POST') {
   const response = await responseBody(new URL(path, origin), method, token);
-  if (response.status === unauthorized || response.status === forbidden) throw t3Refusal('AUTH_FAILED', 'the server rejected the read session');
+  if (response.status === unauthorized || response.status === forbidden) throw t3Refusal('AUTH_FAILED', 'the server rejected the scoped session');
   if (response.status === notFound && method === 'GET') throw t3Refusal('THREAD_NOT_FOUND', 'the server could not find the requested thread');
   if (!response.ok) throw t3Refusal('INCOMPATIBLE', `read endpoint returned HTTP ${response.status}`);
   return t3Json(response.text, 'the T3 read endpoint');

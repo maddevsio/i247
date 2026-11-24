@@ -1,123 +1,7 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { EventEmitter } from 'node:events';
-import { Readable } from 'node:stream';
-import type { RequestOptions } from 'node:http';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runCli } from '../../src/cli/cli.js';
-
-type NativeCallback = (error: Error | null, stdout?: string) => void;
-const native = vi.hoisted(() => vi.fn<(file: string, args: string[], options: object, callback: NativeCallback) => void>());
-const userHome = vi.hoisted(() => vi.fn());
-vi.mock('node:os', async importOriginal => ({
-  ...await importOriginal<typeof import('node:os')>(),
-  homedir: userHome,
-}));
-vi.mock('node:child_process', async importOriginal => {
-  Object.defineProperty(native, Symbol.for('nodejs.util.promisify.custom'), {
-    value: (file: string, args: string[], options: object) => new Promise((resolve, reject) => {
-      native(file, args, options, (error, stdout) => error ? reject(error) : resolve({ stdout }));
-    }),
-  });
-  return { ...await importOriginal<typeof import('node:child_process')>(), execFile: native };
-});
-vi.mock('node:http', async importOriginal => ({
-  ...await importOriginal<typeof import('node:http')>(), request: requestToT3,
-}));
-vi.mock('node:https', async importOriginal => ({
-  ...await importOriginal<typeof import('node:https')>(), request: requestToT3,
-}));
-
-const origin = 'http://127.0.0.1:3773';
-const threadId = 'mcp:launch:thread%2Fid';
-const requestedAt = '2026-11-24T19:00:00.000Z';
-const descriptor = { environmentId: 'local-t3', serverVersion: '0.1.11', orchestrationProtocolVersion: 2 };
-const session = { sessionId: 'session-fixture', token: 'private-bearer-fixture' };
-const ticket = 'private-ws-ticket-fixture';
-const threadPath = `/api/orchestration/threads/${encodeURIComponent(threadId)}/bounded`;
-const chunk = (value: unknown) => ({ _tag: 'Chunk', requestId: '1', values: [value] });
-const emptySchedule = { tasks: [], timeZone: 'Europe/Moscow' };
-const emptyQueue = { snapshotSequence: 12, projection: { thread: { id: threadId }, runs: [] } };
-
-const http = vi.fn<(url: URL, options: RequestOptions) => Promise<Response>>();
-const send = vi.fn();
-const createSocket = vi.fn<(url: URL, socket: Socket) => void>();
-const close = vi.fn();
-const frame = (socket: Socket, data: unknown) => socket.dispatchEvent(new MessageEvent('message', { data }));
-
-function requestToT3(url: URL, options: RequestOptions, respond: (response: Readable) => void) {
-  const outgoing = new EventEmitter();
-  return Object.assign(outgoing, { end: () => {
-    void http(url, options).then(async response => {
-      const body = Buffer.from(await response.arrayBuffer());
-      respond(Object.assign(Readable.from([body]), { statusCode: response.status }));
-    }).catch((error: unknown) => outgoing.emit('error', error));
-  } });
-}
-
-class Socket extends EventTarget {
-  constructor(url: URL) {
-    super();
-    createSocket(url, this);
-    queueMicrotask(() => this.dispatchEvent(new Event('open')));
-  }
-
-  send(data: string) { send(JSON.parse(data), this); }
-  close() { close(); this.dispatchEvent(new Event('close')); }
-}
-
-let root: string;
-let path: string;
-let output: string;
-let descriptorResult: () => Response;
-let threadResult: () => Response;
-let ticketResult: () => Response;
-
-async function runtime(at = origin) {
-  await writeFile(path, JSON.stringify({ version: 1, origin: at }));
-}
-
-async function cli(args: string[] = ['--format', 'json']) {
-  await runCli(['observe-orchestration', '--quiet', ...args], text => { output += text; });
-}
-
-function sessionResult(method: string | undefined, callback: NativeCallback) {
-  callback(null, method === 'issue' ? JSON.stringify(session) : '');
-}
-
-beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'i247-t3-observe-'));
-  userHome.mockReturnValue(root);
-  await mkdir(join(root, 'userdata'));
-  path = join(root, 'userdata', 'server-runtime.json');
-  await runtime();
-  output = '';
-  descriptorResult = () => Response.json(descriptor);
-  threadResult = () => Response.json(emptyQueue);
-  ticketResult = () => Response.json({ ticket });
-  vi.stubEnv('T3CODE_HOME', root);
-  vi.stubEnv('T3CODE_CLI_PATH', '/fixture/native-t3');
-  vi.stubGlobal('WebSocket', Socket);
-  native.mockImplementation((_file, args: string[], _options, callback) => sessionResult(args[2], callback));
-  send.mockImplementation((_data, socket: Socket) => frame(socket, JSON.stringify(chunk(emptySchedule))));
-  http.mockImplementation(async url => {
-    switch (new URL(String(url)).pathname) {
-      case '/.well-known/t3/environment': return descriptorResult();
-      case '/api/auth/websocket-ticket': return ticketResult();
-      case threadPath: return threadResult();
-      default: throw new Error('unexpected request');
-    }
-  });
-});
-
-afterEach(async () => {
-  vi.useRealTimers();
-  vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
-  vi.resetAllMocks();
-  await rm(root, { recursive: true, force: true });
-});
+import { describe, expect, it, vi } from 'vitest';
+import { chunk, cli, close, createSocket, descriptor, emptyQueue, emptySchedule, frame, http, native, origin, output, path, reply, requestedAt, root, runtime, send, session, sessionResult, setRuntimePath, Socket, threadId, threadPath, ticket } from '../fixtures/runtime/t3-transport.js';
 
 describe('schedule observation', () => {
   it('reads the first matching snapshot over a fresh ticket and revokes its scoped session', async () => {
@@ -208,7 +92,7 @@ describe('actual thread queue', () => {
       run('first', 3, { queuePosition: 2, userMessageId: 'message-1' }), run('second', 4, { queuePosition: 2 }),
       run('last', 6, {}),
     ];
-    threadResult = () => Response.json({ ...emptyQueue, projection: { thread: { id: threadId }, runs }, hasMoreHistory: true });
+    reply.thread = () => Response.json({ ...emptyQueue, projection: { thread: { id: threadId }, runs }, hasMoreHistory: true });
     await cli(['--thread', threadId, '--format', 'json']);
     expect(JSON.parse(output)).toMatchObject({
       kind: 't3-queue', threadId, snapshotSequence: 12, queue: [
@@ -232,13 +116,13 @@ describe('actual thread queue', () => {
     { ...emptyQueue, projection: { thread: { id: threadId } } },
     { ...emptyQueue, projection: { ...emptyQueue.projection, thread: { id: 'wrong' } } },
   ])('refuses an incomplete or mismatched thread projection', async projection => {
-    threadResult = () => Response.json(projection);
+    reply.thread = () => Response.json(projection);
     await expect(cli(['--thread', threadId])).rejects.toThrow(/^T3_INCOMPATIBLE:/);
   });
 
   it.each([[401, 'AUTH_FAILED'], [403, 'AUTH_FAILED'], [404, 'THREAD_NOT_FOUND'], [426, 'INCOMPATIBLE']])(
     'maps HTTP %s to %s without exposing response details', async (status, code) => {
-      threadResult = () => new Response(session.token, { status });
+      reply.thread = () => new Response(session.token, { status });
       await expect(cli(['--thread', threadId])).rejects.toThrow(`T3_${code}:`);
       expect(output).toBe('');
     },
@@ -252,7 +136,7 @@ describe('actual thread queue', () => {
   });
 
   it('refuses a redirect without forwarding the bearer to its destination', async () => {
-    threadResult = () => Response.redirect('https://example.com/redirect');
+    reply.thread = () => Response.redirect('https://example.com/redirect');
     await expect(cli(['--thread', threadId])).rejects.toThrow(/^T3_INCOMPATIBLE: read endpoint returned HTTP 302$/);
     expect(http).toHaveBeenCalledTimes(2);
   });
@@ -262,7 +146,7 @@ describe('discovery and authentication', () => {
   it('discovers the default home with the native command and uses WSS for TLS', async () => {
     const home = join(root, '.t3');
     await mkdir(join(home, 'userdata'), { recursive: true });
-    path = join(home, 'userdata', 'server-runtime.json');
+    setRuntimePath(join(home, 'userdata', 'server-runtime.json'));
     await runtime('https://[::1]:3773');
     vi.stubEnv('T3CODE_HOME', undefined);
     vi.stubEnv('T3CODE_CLI_PATH', undefined);
@@ -298,19 +182,19 @@ describe('discovery and authentication', () => {
     () => new Response('not found', { status: 404 }),
     () => Response.json({ ...descriptor, orchestrationProtocolVersion: 1 }),
   ])('requires a V2 descriptor before requesting a credential', async response => {
-    descriptorResult = response;
+    reply.descriptor = response;
     await expect(cli()).rejects.toThrow(/^T3_INCOMPATIBLE:/);
     expect(native).not.toHaveBeenCalled();
   });
 
   it('does not report auth subprocess output or errors', async () => {
     native.mockImplementationOnce((_file, _args, _opts, callback) => callback(new Error(session.token)));
-    await expect(cli()).rejects.toThrow(/^T3_AUTH_FAILED: native t3 could not issue a read session$/);
+    await expect(cli()).rejects.toThrow(/^T3_AUTH_FAILED: native t3 could not issue an orchestration:read session$/);
     expect(http).toHaveBeenCalledOnce();
   });
 
   it('rejects a malformed WebSocket ticket', async () => {
-    ticketResult = () => Response.json({ token: session.token });
+    reply.ticket = () => Response.json({ token: session.token });
     await expect(cli()).rejects.toThrow(/^T3_AUTH_FAILED: the server did not issue a WebSocket ticket$/);
     expect(native).toHaveBeenCalledTimes(2);
   });

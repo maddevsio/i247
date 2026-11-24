@@ -95,11 +95,11 @@ merge-result CI for the current base. Configure additional stages and project
 context when your process needs them.
 
 Init declares one five-minute T3 tick each for the supervisor and coordinator.
-After both sessions are bound, follow `i247 diagnostics` and the host steps in
-`i247 schedule status`. Reuse matching tasks in place, update mismatched tasks by
-their existing IDs, and resolve duplicates before creating a task. Register the
-actual host readback for each role with `i247 schedule bind` as described in
-[external schedules](external-schedules.md#inventory-actual-receipts-and-t3-wake-ups).
+After both sessions are bound, run `i247 diagnostics` for the live T3 schedule state.
+Follow its apply hint to reuse a matching task, enable a matching paused task by ID,
+or create a missing one. Resolve any reported mismatch with the existing task ID
+before applying. See [external schedules](external-schedules.md#inventory-actual-receipts-and-t3-wake-ups)
+for authorization and readback.
 The separate `flow` sensor runs in the i247 scheduler and sends only on its threshold.
 
 Use `/srv/projects/notetaker/i247.yaml` as CONFIG throughout the examples below.
