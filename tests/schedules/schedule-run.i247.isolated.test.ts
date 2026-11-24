@@ -26,7 +26,7 @@ it('dry-runs tracked i247 digest routes and alerts at the remaining act-now thre
   vi.spyOn(builtinSensors.board, 'read').mockReturnValue(boardDigestData());
   let runsPerDelivery = 2;
   vi.spyOn(builtinSensors['delivery-waste'], 'read').mockImplementation(() => ({ runsPerDelivery }) as never);
-  vi.spyOn(builtinSensors['thread-observation'], 'read').mockReturnValue({ status: 'partial', audience: ['supervisor', 'coordinator'], subjects: [], brief: 'Controlled standalone observation; context unknown' });
+  vi.spyOn(builtinSensors['thread-observation'], 'read').mockResolvedValue({ status: 'partial', audience: ['supervisor', 'coordinator'], subjects: [], brief: 'Controlled standalone observation; context unknown' });
   let noIntent = 10;
   vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ thread: { threadId: config.scheduling!.threads.coordinator }, messages: Array.from({ length: noIntent }, () => ({ role: 'user', text: 'Without an intent header' })) }));
   try {

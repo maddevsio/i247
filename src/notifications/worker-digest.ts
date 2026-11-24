@@ -3,7 +3,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { rendererCopy } from '../locales/renderer-copy.js';
 import type { threadObservationSensor } from '../sensors/thread-observation/sensor.js';
 
-type Subject = ReturnType<typeof threadObservationSensor>['subjects'][number];
+type Subject = Awaited<ReturnType<typeof threadObservationSensor>>['subjects'][number];
 
 function latestWorkers(subjects: Subject[], roles: string[]) {
   const workers = new Map<string, Subject>();
@@ -20,7 +20,7 @@ function latestWorkers(subjects: Subject[], roles: string[]) {
 /** Count only the supplied acquisition; missing configured coverage remains unknown, never a fabricated zero. */
 export function activeWorkerCount(config: FactoryConfig, raw: unknown, now: number): number | null {
   const roles = eligibleWorkerRoles(config);
-  const data = raw as ReturnType<typeof threadObservationSensor> | undefined;
+  const data = raw as Awaited<ReturnType<typeof threadObservationSensor>> | undefined;
   if (!roles.length || !Array.isArray(data?.subjects)) return null;
   const complete = 'rosterComplete' in data ? data.rosterComplete : undefined;
   if (complete === false) return null;
