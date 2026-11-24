@@ -122,7 +122,7 @@ it('briefs an existing primary launcher until an activated verified runtime has 
     expect(context.runtime).toMatch(/^i247 /);
     expect(context.cleanup).toContain('i247 task-cleanup');
     expect(context.next).toContain('i247 task-status');
-    expect(renderBriefing(source)).toContain("runtime: 'i247'");
+    expect(renderBriefing(source)).toContain('runtime: i247 task-start');
   };
   try {
     check(paths.join(primary, 'bin/i247'));
