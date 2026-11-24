@@ -1,5 +1,5 @@
-import { emptyQueue, http, native, reply, requestedAt, threadId, threadPath } from '../../fixtures/runtime/t3-transport.js';
-import { expect, it } from 'vitest';
+import { descriptor, emptyQueue, http, native, reply, requestedAt, sessionResult, threadId, threadPath } from '../../fixtures/runtime/t3-transport.js';
+import { expect, it, vi } from 'vitest';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
 import { renderSense, sense } from '../../../src/sensors/sense.js';
 import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
@@ -49,3 +49,40 @@ it.each([{ status: 200, count: 0 }, { status: 503, count: null }])(
     expect(renderSense(report)).toContain('QUEUE for this recipient');
   },
 );
+
+it.each([{ freshnessMs: 0, count: 0, execution: 'active-run' }, { freshnessMs: 10, count: null, execution: null }])(
+  'applies freshnessMs=$freshnessMs after delayed revocation', async ({ freshnessMs, count, execution }) => {
+  const config = configuredThread('active', 0);
+  config.sensors!['thread-observation'].threadObservation = { workerRoles: [], freshnessMs };
+  vi.useFakeTimers().setSystemTime(new Date(requestedAt));
+  native.mockImplementation((_file, args, _options, callback) => {
+    if (args[2] === 'revoke') vi.setSystemTime(Date.now() + 35);
+    sessionResult(args[2], callback);
+  });
+  const report = await sense(config, config.id, 'thread-observation');
+  expect(report.sensors[0].data).toMatchObject({ observation: { queue: {
+    queuedCount: count, runtime: execution ? { execution, activeRunId: 'active' } : null,
+  } } });
+  expect(renderSense(report)).toContain(execution ? 'STEER only for action on urgent tasks (interrupt)' : 'QUEUE for this recipient');
+});
+
+it('retains CLI metadata when queue acquisition exhausts the deadline', async () => {
+  const config = configuredThread('active', 0);
+  const deadline = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal);
+  http.mockResolvedValueOnce(Response.json(descriptor)).mockImplementationOnce(async () => {
+    deadline.abort();
+    throw deadline.signal.reason;
+  });
+  try {
+    const workerDeadline = Date.now() + 2000;
+    const report = await sense(config, config.id, 'thread-observation', undefined, { inline: true, threadDeadline: workerDeadline });
+    expect(report.sensors[0].data).toMatchObject({ observation: { queue: {
+      queuedCount: null, runtime: { execution: 'active-run' },
+    } } });
+    expect(native.mock.lastCall?.[1][2]).toBe('revoke');
+    const revokeOptions = native.mock.lastCall?.[2] as { signal?: AbortSignal } | undefined;
+    expect(revokeOptions?.signal).toBe(deadline.signal);
+    expect(timeout.mock.calls[0][0]).toBeLessThanOrEqual(2000);
+  } finally { timeout.mockRestore(); }
+});

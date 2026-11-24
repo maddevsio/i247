@@ -53,8 +53,9 @@ export async function readThreadMetadata(cli: string | string[], subject: Observ
   const remaining = timeout - (Date.now() - startedAt);
   const queue = remaining > 0 ? await observeQueue(subject.threadId, remaining) : null;
   const collectedAt = queue || contextPath ? now() : runtime?.observedAt ?? now();
-  const facts = projectThreadObservation({ subject, now: collectedAt, freshMs: freshMs ?? Date.now() - startedAt, runtime,
-    context: contextRead.context, queue, questions: null, control: null });
+  const freshness = freshMs ?? 0;
+  const facts = projectThreadObservation({ subject, now: collectedAt, freshMs: freshness, runtime,
+    context: contextRead.context, queue, questions: null, control: null }, freshness === 0);
   if (contextRead.context === null) facts.context.reason = contextRead.reason;
   return { ...facts, acquisition: acquisition(Boolean(runtime), Boolean(contextRead.context)),
     acquisitionReason: `${reason}; ${contextRead.reason}`, capabilities: { threadMetadata: runtime ? 'observed' : 'unknown',

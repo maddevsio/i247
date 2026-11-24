@@ -56,7 +56,7 @@ async function observeSubjects(config: FactoryConfig, selected: ReturnType<typeo
   return subjects;
 }
 
-export async function threadObservationSensor(config: FactoryConfig, project: string, board?: WorkerBoard | null) {
+export async function threadObservationSensor(config: FactoryConfig, project: string, board?: WorkerBoard | null, workerDeadline?: number) {
   assertProject(config, project);
   const settings = config.sensors?.['thread-observation'];
   const audience = observationAudience(config, settings?.audience ?? []);
@@ -64,7 +64,7 @@ export async function threadObservationSensor(config: FactoryConfig, project: st
     return { status: 'unknown', subjectRole: null,
       brief: 'unknown; explicit configured standalone audience required; binding=unknown', audience, subjects: [] };
   }
-  const deadline = Date.now() + (settings.timeoutMs ?? defaultSensorTimeoutMs);
+  const deadline = workerDeadline ?? Date.now() + (settings.timeoutMs ?? defaultSensorTimeoutMs);
   const roster = board === undefined ? undefined : currentWorkerRoster(config, board, deadline);
   const selected = roster ? [...observationSubjects(config, true), ...roster.subjects] : observationSubjects(config);
   const subjects = await observeSubjects(config, selected, settings.threadObservation, deadline);

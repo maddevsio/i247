@@ -30,6 +30,6 @@ export async function withT3Session<T>(home: string, run: (token: string) => Pro
     return await run(session.token);
   } finally {
     // The short TTL also bounds the session when the native revoke is unavailable.
-    await sessionCommand(home, ['revoke', session.sessionId]).catch(() => undefined);
+    await sessionCommand(home, ['revoke', session.sessionId], deadline).catch(() => undefined);
   }
 }

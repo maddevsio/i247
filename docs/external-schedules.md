@@ -424,6 +424,11 @@ For recipients resolved by the configured thread-observation sensor, run
 projection, including held runs. Active turns and runtime approval or answer
 requests are separate signals. A failed queue read leaves the total unknown,
 while CLI thread metadata remains available if its read succeeded.
+The worker reserves time to return partial observations. Queue session cleanup
+uses the queue read's deadline, and its token expires on the original TTL.
+At zero freshness, the sensor reports same-cycle runtime and queue receipts at
+their respective observation times. Retained provider telemetry still has to
+meet its configured age limit.
 
 Use QUEUE for routine messages. The recipient's observed execution can help
 decide whether the active turn needs an urgent task action. In that case the

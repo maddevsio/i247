@@ -3,14 +3,14 @@ import { contextFacts } from './context.js';
 import { queueFacts } from './queue.js';
 
 /** Project supplied verified snapshots; acquisition capability belongs to the owning reader. */
-export function projectThreadObservation(raw: unknown) {
+export function projectThreadObservation(raw: unknown, livePointRead = false) {
   const input = observationInput.parse(raw);
   if (!Number.isFinite(Date.parse(input.now))) throw new Error('invalid observation clock');
   return { subject: input.subject, collectedAt: input.now, acquisition: 'supplied-snapshots-only',
     context: { ...contextFacts(input), source: input.context?.source ?? 'provider-last-turn',
       provider: input.context?.provider ?? null,
       activeProviderThreadId: input.context?.activeProviderThreadId ?? null,
-      nativeThreadId: input.context?.nativeThreadId ?? null }, queue: queueFacts(input) };
+      nativeThreadId: input.context?.nativeThreadId ?? null }, queue: queueFacts(input, livePointRead) };
 }
 
 function value(value: unknown) { return value ?? 'unknown'; }

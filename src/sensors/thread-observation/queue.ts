@@ -1,8 +1,8 @@
 import { observationAge, type ObservationInput } from './input.js';
 
-function fresh(timestamp: string, input: ObservationInput) {
+function fresh(timestamp: string, input: ObservationInput, livePointRead = false) {
   const age = observationAge(timestamp, input.now);
-  return age !== null && age <= input.freshMs;
+  return age !== null && (livePointRead || age <= input.freshMs);
 }
 
 function executionState(thread: NonNullable<ObservationInput['runtime']>['thread'], inputWait: boolean | null) {
@@ -14,9 +14,9 @@ function executionState(thread: NonNullable<ObservationInput['runtime']>['thread
   return execution;
 }
 
-function runtimeFacts(input: ObservationInput) {
+function runtimeFacts(input: ObservationInput, livePointRead: boolean) {
   const runtime = input.runtime;
-  if (!runtime || runtime.thread.threadId !== input.subject.threadId || !fresh(runtime.observedAt, input)) return null;
+  if (!runtime || runtime.thread.threadId !== input.subject.threadId || !fresh(runtime.observedAt, input, livePointRead)) return null;
   const thread = runtime.thread;
   const questions = input.questions;
   const inputWait = questions && questions.threadId === thread.threadId && fresh(questions.observedAt, input)
@@ -51,10 +51,10 @@ function completePages(queue: NonNullable<ObservationInput['queue']>) {
     && queue.pages.slice(0, -1).every(page => page.nextCursor !== null));
 }
 
-function observedQueue(input: ObservationInput) {
+function observedQueue(input: ObservationInput, livePointRead: boolean) {
   const queue = input.queue;
   if (!queue) return { ids: [], complete: false, total: null, source: 'unknown', observedAt: null };
-  const valid = queue.threadId === input.subject.threadId && fresh(queue.observedAt, input);
+  const valid = queue.threadId === input.subject.threadId && fresh(queue.observedAt, input, livePointRead);
   const ids = valid ? [...new Set(queue.pages.flatMap(page => page.items.map(item => item.queuedRunId)))] : [];
   const complete = Boolean(valid && completePages(queue));
   const total = complete && queue.source ? ids.length : null;
@@ -67,9 +67,9 @@ function countFidelity(queue: ReturnType<typeof observedQueue>) {
   return queue.complete ? 'observed-visible-list' : 'lower-bound';
 }
 
-export function queueFacts(input: ObservationInput) {
-  const runtime = runtimeFacts(input);
-  const queue = observedQueue(input);
+export function queueFacts(input: ObservationInput, livePointRead: boolean) {
+  const runtime = runtimeFacts(input, livePointRead);
+  const queue = observedQueue(input, livePointRead);
   const { ids, complete, source, observedAt } = queue;
   const ageMs = runtime ? oldestAge(input, ids, complete) : null;
   return { source, observedAt,
