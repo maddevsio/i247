@@ -60,42 +60,43 @@ it('checks native field mappings and proceeds with the configured labels driver 
   });
 });
 
-it('renders text and JSON, discovers root config and ignores the installed runtime fallback', () => {
+it('renders text and JSON, discovers root config and ignores the installed runtime fallback', async () => {
   ready();
   const fixture = startupFixture();
   const cwd = process.cwd();
   const output: string[] = [];
   try {
     process.chdir(fixture.root);
-    runStart(cliInput(['diagnostics'], text => output.push(text), true));
+    await runStart(cliInput(['diagnostics'], text => output.push(text), true));
     expect(output.join('')).toContain('step: standalone-launch');
     output.length = 0;
-    runStart(cliInput(['diagnostics', '--config', '/absent', '--format', 'json'], text => output.push(text), true));
+    await runStart(cliInput(['diagnostics', '--config', '/absent', '--format', 'json'], text => output.push(text), true));
     expect(JSON.parse(output.join('')) as unknown).toHaveProperty('step', 'config');
     expect(cliInput(['diagnostics', '--default-config', '/runtime/i247.yaml'], () => {}).values.config).toBe(fixture.path);
     files.unlinkSync(fixture.path);
     const missing = cliInput(['diagnostics', '--default-config', '/runtime/i247.yaml'], text => output.push(text));
     expect(missing.values.config).toBeUndefined();
-    runStart(missing);
+    await runStart(missing);
     expect(output.join('')).toContain('step: config');
   } finally { process.chdir(cwd); fixture.remove(); }
 });
 
-it('exposes the canonical entrypoint host request and exact profile in text and JSON', () => {
+it('exposes the canonical entrypoint host request and exact profile in text and JSON', async () => {
   ready();
-  withStartupFixture(fixture => {
+  const fixture = startupFixture();
+  try {
     const config = { ...fixture.config, topology: { entrypoint: 'dispatcher', actors: {
       dispatcher: { placement: 'standalone' },
     } } };
     files.writeFileSync(fixture.path, YAML.stringify(config));
     const output: string[] = [];
-    runStart(cliInput(['diagnostics', '--config', fixture.path], text => output.push(text), true));
+    await runStart(cliInput(['diagnostics', '--config', fixture.path], text => output.push(text), true));
     expect(output.join('')).toContain('host-action:');
     expect(output.join('')).toContain('"model":"configured"');
     output.length = 0;
-    runStart(cliInput(['diagnostics', '--config', fixture.path, '--format', 'json'], text => output.push(text), true));
+    await runStart(cliInput(['diagnostics', '--config', fixture.path, '--format', 'json'], text => output.push(text), true));
     expect(JSON.parse(output.join(''))).toMatchObject({ step: 'standalone-launch', hostAction: {
       tool: 't3_thread_launch', role: 'dispatcher', profile: config.profiles.worker,
     } });
-  });
+  } finally { fixture.remove(); }
 });

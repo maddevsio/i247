@@ -7,6 +7,7 @@ import { cliCommand } from '../runtime/cli-command.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { probe } from './process.js';
 import { startupFactory } from './startup-factory.js';
+import { startupScheduleReport, targetedScheduleReport } from './startup-schedules.js';
 import type { FactoryConfig } from '../config/config.js';
 
 export interface StartupStep {
@@ -36,7 +37,14 @@ export function inspectStartup(path?: string): StartupStep {
 }
 
 export function runStart({ values, output }: CliContext) {
-  const result = inspectStartup(values.config ?? discoverConfig());
+  const path = values.config ?? discoverConfig();
+  if (values.id) return targetedScheduleReport(path, values.id, output);
+  const result = inspectStartup(path);
+  if (path && ['schedules', 'done'].includes(result.step)) return startupScheduleReport(path, result, output);
+  renderStartup(result, output);
+}
+
+export function renderStartup(result: StartupStep, output: CliContext['output']) {
   output(result, () => `checked: ${result.checked}\nstep: ${result.step}\nnext: ${result.next}\n${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
 }
 
