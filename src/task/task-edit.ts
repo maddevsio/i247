@@ -27,6 +27,7 @@ import { authorize } from '../config/authorization.js';
 import { managedSection, requirementsText, unmanagedIssueText } from '../cli/markdown-source.js';
 import * as editStates from './task-edit-state.js';
 import { taskHeadings } from '../config/task-headings.js';
+import { taskMetadataText } from '../model/task-metadata-text.js';
 
 /** Edit requirements and admission labels; retain managed evidence bound to its original hash. */
 export const runTaskEdit: template.TaskCommand = (values, positionals, write) => {
@@ -54,7 +55,22 @@ function editInputs(values: EditValues, positionals: string[]) {
   if (!project?.githubReadiness) throw new VerbRefusal('Project has no configured GitHub repository');
   const priority = values.priority === undefined ? undefined : requestedTaskPriority(project.priorities, values.priority);
   const settings = readinessForIssue({ ...project.githubReadiness, tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy }, number);
-  return { config, values, requestedState, number, actor, project, priority, settings };
+  const recovery = editRecovery(values);
+  return { config, values, requestedState, number, actor, project, priority, settings, recovery };
+}
+
+function editRecovery(values: EditValues) {
+  const args = ['role', 'session', 'issue', 'input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks', 'found-in']
+    .filter(key => values[key] !== undefined)
+    .map(key => {
+      const value = String(values[key]);
+      return `--${key} ${quote(key === 'input-file' ? resolve(value) : value)}`;
+    });
+  const recovery = `i247 task-edit${configCommandFlag(String(values.config))} ${args.join(' ')}`;
+  if (!taskMetadataText.safeParse(recovery).success) {
+    throw new VerbRefusal('Task edit recovery command exceeds the metadata limit. Use --input-file for long requirements.');
+  }
+  return recovery;
 }
 
 const editableIssue = z.object({
@@ -118,18 +134,11 @@ function replacementContext(body: string, sections?: string[]) {
 }
 
 function prepareEdit(edit: ReturnType<typeof observeEdit>) {
-  const { values, settings, readIssue, endpoint, original, source, actor, number, requirements, priority, requestedState, labels, intent, nativeChanges } = edit;
+  const { settings, readIssue, endpoint, original, source, actor, number, requirements, priority, requestedState, labels, intent, nativeChanges, recovery } = edit;
   let { state, body } = edit;
   verifyBodyWriter(settings);
   if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
   if (JSON.stringify(readIssue()) !== JSON.stringify(original)) throw new VerbRefusal('Issue changed before edit; read again before retry');
-  const recoveryArgs = ['role', 'session', 'issue', 'input-file', 'text', 'state', 'priority', 'type', 'parent', 'depends', 'blocks', 'found-in']
-    .filter(key => values[key] !== undefined)
-    .map(key => {
-      const value = String(values[key]);
-      return `--${key} ${quote(key === 'input-file' ? resolve(value) : value)}`;
-    });
-  const recovery = `i247 task-edit${configCommandFlag(String(values.config))} ${recoveryArgs.join(' ')}`;
   const now = new Date().toISOString();
   state ??= newTaskState(original.html_url, requirementsText(source, settings.taskSections), now);
   const protection = historyProtection(settings, state);
