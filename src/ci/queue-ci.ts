@@ -89,8 +89,9 @@ function requestWorkflow(initial: ReturnType<typeof ci.ciSnapshot>, ref: string,
 }
 
 /** Queue polling remains read-only after the shared recoverable dispatch. */
-export async function queueCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, onRun?: (run: NonNullable<ReturnType<typeof ci.ciSnapshot>['run']>) => void) {
+export async function queueCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, onRun?: (run: NonNullable<ReturnType<typeof ci.ciSnapshot>['run']>) => void, admit?: (alreadyGreen: boolean) => void) {
   const observed = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
+  admit?.(observed.status === 'success');
   if (observed.status === 'failure') return observed;
   const initial = dispatchCi(config, projectId, pr, sha, ref, observed, 'candidate');
   if (!ref && ['no-run', 'cancelled', 'failure'].includes(initial.status)) return initial;
