@@ -181,11 +181,33 @@ it('sets exactly one state, preserves other labels and restricts leaving backlog
   expect(s.f.issues.get(8)!.labels.map(l => l.name)).toEqual(['custom', 'waiting']);
 });
 
-it('validates inline task requirements without a prose file', async () => {
+it('validates and applies short inline task requirements without a prose file', async () => {
   const s = editing();
-  const base = s.args.filter((_, index) => index !== s.args.indexOf('--input-file') && index !== s.args.indexOf('--input-file') + 1);
-  await s.run(['--text', template, '--dry-run', '--format', 'json'], base);
+  const args = s.args.toSpliced(s.args.indexOf('--input-file'), 2, '--text', template);
+  await s.run(['--dry-run', '--format', 'json'], args);
   expect(JSON.parse(s.output[0])).toMatchObject({ issue: 8, dryRun: true, body: asymmetric.stringContaining('**AC-01**') });
+  await s.run([], args);
+  expect(s.f.issues.get(8)!.body).toContain(template);
+});
+
+it('refuses an oversized quoted recovery command before GitHub calls and accepts the same requirements from a file', async () => {
+  const s = editing();
+  const body = template.replace('New requirements.', "it's quoted ".repeat(310));
+  const inline = s.args.toSpliced(s.args.indexOf('--input-file'), 2, '--text', body);
+  const original = s.f.issues.get(8)!.body;
+  for (const flags of [['--dry-run'], []]) {
+    expect(() => s.run(flags, inline)).toThrow('Task edit recovery command exceeds the metadata limit. Use --input-file for long requirements.');
+  }
+  expect(s.f.calls).toEqual([]);
+  expect(s.f.issues.get(8)!.body).toBe(original);
+
+  files.writeFileSync(s.input, body);
+  await s.run(['--dry-run', '--format', 'json']);
+  expect(githubBodySchema.parse(JSON.parse(s.output[0])).body).toContain(body);
+  expect(s.f.calls.some(call => call.patch)).toBe(false);
+  await s.run();
+  expect(s.f.issues.get(8)!.body).toContain(body);
+  expect(s.f.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
 });
 
 it('binds task editing and backlog admission to capabilities after all roles are renamed', async () => {
