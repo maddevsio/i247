@@ -13,19 +13,21 @@ async function sessionCommand(home: string, args: string[]) {
   });
 }
 
-async function issue(home: string) {
+type SessionScope = 'read' | 'operate';
+
+async function issue(home: string, scope: SessionScope) {
   try {
-    const { stdout } = await sessionCommand(home, ['issue', '--scope', 'orchestration:read', '--ttl', '2m', '--label', 'i247 read', '--json']);
+    const { stdout } = await sessionCommand(home, ['issue', '--scope', 'orchestration:' + scope, '--ttl', '2m', '--label', 'i247 ' + scope, '--json']);
     return sessionSchema.parse(JSON.parse(stdout));
   } catch {
-    throw t3Refusal('AUTH_FAILED', 'native t3 could not issue a read session');
+    throw t3Refusal('AUTH_FAILED', 'native t3 could not issue an orchestration:' + scope + ' session');
   }
 }
 
-export async function withT3ReadSession<T>(home: string, read: (token: string) => Promise<T>): Promise<T> {
-  const session = await issue(home);
+export async function withT3Session<T>(home: string, run: (token: string) => Promise<T>, scope: SessionScope = 'read'): Promise<T> {
+  const session = await issue(home, scope);
   try {
-    return await read(session.token);
+    return await run(session.token);
   } finally {
     // The short TTL also bounds the session when the native revoke is unavailable.
     await sessionCommand(home, ['revoke', session.sessionId]).catch(() => undefined);

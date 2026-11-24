@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { withT3ReadSession } from './t3-read-session.js';
+import { withT3Session } from './t3-read-session.js';
 import { discoverT3Reader, t3ReadRequest, t3Refusal } from './t3-read-transport.js';
-import { readT3ScheduleSnapshot } from './t3-schedule-snapshot.js';
+import { t3ScheduleRequest } from './t3-schedule-snapshot.js';
 
 const id = z.string().min(1);
 const saturday = 6;
@@ -9,8 +9,11 @@ const scheduleSnapshot = z.object({
   timeZone: z.string().min(1),
   tasks: z.array(z.object({
     id, title: z.string(), prompt: z.string(), enabled: z.boolean(), projectId: id, threadId: id.nullable(),
+    threadMode: z.enum(['new_thread', 'continue', 'fresh_session']).optional(),
     schedule: z.discriminatedUnion('type', [
       z.object({ type: z.literal('interval'), everyMs: z.int().positive() }),
+      z.object({ type: z.literal('once'), runAt: z.iso.datetime() }),
+      z.object({ type: z.literal('webhook') }),
       z.object({ type: z.literal('fixed_time'), timeOfDay: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/), weekdays: z.array(z.int().min(0).max(saturday)).optional() }),
     ]),
   })),
@@ -29,14 +32,17 @@ const queueProjection = z.object({
 });
 
 async function readSchedules(origin: URL, token: string) {
-  const result = scheduleSnapshot.safeParse(await readT3ScheduleSnapshot(origin, token));
+  const result = scheduleSnapshot.safeParse(await t3ScheduleRequest(origin, token, { tag: 'scheduledTasks.subscribe', payload: {} }));
   if (!result.success) throw t3Refusal('INCOMPATIBLE', 'invalid initial schedule snapshot');
   return { kind: 't3-schedules' as const, ...result.data };
 }
 
+function boundedThread(origin: URL, token: string, threadId: string) {
+  return t3ReadRequest(origin, `/api/orchestration/threads/${encodeURIComponent(threadId)}/bounded`, token, 'GET');
+}
+
 async function readQueue(origin: URL, token: string, threadId: string) {
-  const path = `/api/orchestration/threads/${encodeURIComponent(threadId)}/bounded`;
-  const result = queueProjection.safeParse(await t3ReadRequest(origin, path, token, 'GET'));
+  const result = queueProjection.safeParse(await boundedThread(origin, token, threadId));
   if (!result.success || result.data.projection.thread.id !== threadId) {
     throw t3Refusal('INCOMPATIBLE', 'invalid or mismatched thread projection');
   }
@@ -49,8 +55,33 @@ async function readQueue(origin: URL, token: string, threadId: string) {
 /** Discover and authenticate per observation so a reconnect cannot reuse stale state. */
 export async function observeT3(thread?: string) {
   const { home, origin, descriptor } = await discoverT3Reader();
-  return withT3ReadSession(home, async token => {
+  return withT3Session(home, async token => {
     const observation = thread === undefined ? await readSchedules(origin, token) : await readQueue(origin, token, thread);
     return { ...descriptor, observedAt: new Date().toISOString(), ...observation };
   });
+}
+
+const destination = z.object({ projection: z.object({ thread: z.object({
+  id, projectId: id, archivedAt: z.iso.datetime().nullable(), deletedAt: z.iso.datetime().nullable(),
+  modelSelection: z.object({ model: id }).passthrough(),
+  runtimeMode: z.enum(['approval-required', 'auto-accept-edits', 'auto', 'full-access']),
+  interactionMode: z.enum(['default', 'plan']),
+}) }) });
+
+export async function observeT3ScheduleDestination(threadId: string) {
+  const { home, origin, descriptor } = await discoverT3Reader();
+  return withT3Session(home, async token => {
+    const result = destination.safeParse(await boundedThread(origin, token, threadId));
+    if (!result.success || result.data.projection.thread.id !== threadId) throw t3Refusal('INCOMPATIBLE', 'invalid schedule recipient projection');
+    const thread = result.data.projection.thread;
+    if (thread.archivedAt || thread.deletedAt) throw t3Refusal('THREAD_NOT_FOUND', 'the bound schedule recipient is archived or deleted');
+    return { environmentId: descriptor.environmentId, thread, ...await readSchedules(origin, token) };
+  });
+}
+
+/** Use a separate short-lived operate session only for an admitted schedule write. */
+export async function writeT3Schedule(environmentId: string, request: { tag: 'scheduledTasks.upsert' | 'scheduledTasks.setEnabled'; payload: object }) {
+  const { home, origin, descriptor } = await discoverT3Reader();
+  if (descriptor.environmentId !== environmentId) throw t3Refusal('UNAVAILABLE', 'the T3 environment changed before apply');
+  return withT3Session(home, token => t3ScheduleRequest(origin, token, request), 'operate');
 }
