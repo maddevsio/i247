@@ -1,6 +1,6 @@
 import '../fixtures/onboarding/startup-mocks.js';
 import { join } from 'node:path';
-import { unlinkSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
@@ -119,9 +119,10 @@ it('reports a paused task by its existing ID and enables it with readback', asyn
 function createInT3(loseReply = false) {
   write.mockImplementationOnce(async (_environment, request) => {
     const desired = request.payload as Task & { commandId: string };
-    tasks = [{ ...desired, id: 'scheduled-task:' + desired.commandId }];
+    const task = { ...desired, id: 'scheduled-task:' + desired.commandId };
+    tasks.push(task);
     if (loseReply) throw new VerbRefusal('T3_DISCONNECTED: lost reply after commit');
-    return { task: tasks[0] };
+    return { task };
   });
 }
 
@@ -138,6 +139,30 @@ it('creates exactly one enabled schedule when applying twice and preserves insta
     tag: 'scheduledTasks.upsert', payload: asymmetric.objectContaining({ title, prompt, threadId: thread.id }),
   });
   expect(state.read()).toEqual(before);
+});
+
+it.each([300, 600])('applies two declarations independently with a shared recipient and prompt and second cadence %s', async intervalSeconds => {
+  const config = loadConfig(fixture.path);
+  const { wakeup } = config.scheduling!.schedules;
+  const alternate = { ...wakeup, owner: 'alternate', timing: { kind: 'interval', intervalSeconds } };
+  writeFileSync(fixture.path, stringify({ ...config, scheduling: { ...config.scheduling,
+    schedules: { wakeup, alternate },
+  } }));
+  registerBinding(config, 'alternate', 'alternate-thread', 'Fixture owner');
+
+  const first = { ...matching, title, enabled: false };
+  tasks = [first];
+  await cli(['diagnostics', '--id', 'alternate']);
+  expect(JSON.parse(output)).toMatchObject({ status: 'missing', candidates: [] });
+  createInT3();
+  const applyAlternate = () => cli(['schedule', 'apply', '--id', 'alternate', '--role', 'alternate', '--session', 'alternate-thread']);
+  await applyAlternate();
+  await applyAlternate();
+  expect(JSON.parse(output)).toMatchObject({ action: 'reused' });
+  expect(write).toHaveBeenCalledExactlyOnceWith('T3-local', {
+    tag: 'scheduledTasks.upsert', payload: asymmetric.objectContaining({ title: 'i247:target:alternate' }),
+  });
+  expect(tasks).toEqual([first, asymmetric.objectContaining({ enabled: true, title: 'i247:target:alternate' })]);
 });
 
 it('reobserves after a lost reply and succeeds only with the expected observed result', async () => {
@@ -298,13 +323,4 @@ it('recognizes a registered host ID whose project, title and prompt have since d
   tasks = [{ ...matching, projectId: 'other-project', prompt: 'Different' }];
   await expect(apply()).rejects.toThrow('differs: projectId, prompt');
   expect(write).not.toHaveBeenCalled();
-});
-
-it('guides a targeted diagnostic to select an installation when no config exists', async () => {
-  const cwd = process.cwd();
-  try {
-    unlinkSync(fixture.path);
-    process.chdir(fixture.root);
-    await expect(runCli(['diagnostics', '--id', 'wakeup', '--quiet'], () => {})).rejects.toThrow('configured installation');
-  } finally { process.chdir(cwd); }
 });

@@ -56,13 +56,20 @@ function differences(task: Task, desired: Parameters) {
   ].filter((field): field is string => typeof field === 'string');
 }
 
+const canonicalTitle = /^i247:[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*$/;
+
+function matchesIdentity(task: Task, desired: Parameters, id: string, registered: Set<string>) {
+  // A canonical title identifies its declaration, even if the thread and prompt agree with another one.
+  if (task.title !== desired.title && canonicalTitle.test(task.title)) return false;
+  return registered.has(task.id) || (task.projectId === desired.projectId
+    && (task.title === desired.title || task.title === id
+      || (task.threadId === desired.threadId && task.prompt === desired.prompt)));
+}
+
 export function t3SchedulePlan(project: string, row: Row, observation: Observation) {
   const desired = parameters(project, row, observation.thread);
   const registered = new Set(row.observations.map(task => task.schedulerId));
-  // Recognize manually created schedules by prompt on the bound thread as well as by canonical title or recorded ID.
-  const matches = observation.tasks.filter(task => registered.has(task.id)
-    || (task.projectId === desired.projectId && (task.title === desired.title || task.title === row.id
-      || (task.threadId === desired.threadId && task.prompt === desired.prompt))));
+  const matches = observation.tasks.filter(task => matchesIdentity(task, desired, row.id, registered));
   const candidates = matches.map(task => ({ task, differences: differences(task, desired) }));
   return { desired, candidates };
 }

@@ -74,6 +74,7 @@ it('renders text and JSON, discovers root config and ignores the installed runti
     expect(JSON.parse(output.join('')) as unknown).toHaveProperty('step', 'config');
     expect(cliInput(['diagnostics', '--default-config', '/runtime/i247.yaml'], () => {}).values.config).toBe(fixture.path);
     files.unlinkSync(fixture.path);
+    await expect(runStart(cliInput(['diagnostics', '--id', 'wakeup'], () => {}, true))).rejects.toThrow('configured installation');
     const missing = cliInput(['diagnostics', '--default-config', '/runtime/i247.yaml'], text => output.push(text));
     expect(missing.values.config).toBeUndefined();
     await runStart(missing);
