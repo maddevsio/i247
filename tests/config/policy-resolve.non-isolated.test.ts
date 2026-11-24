@@ -8,6 +8,7 @@ import { parseConfig } from '../../src/config/config.js';
 import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 
 const policyFlagSchema = z.boolean();
+const queueObservationHint = 'Check the recipient\'s execution and queue with sense --sensor thread-observation before choosing a mode.';
 
 it('renders the five migrated units from current config with deterministic goldens', () => {
   const config = configuration();
@@ -20,7 +21,7 @@ it('renders the five migrated units from current config with deterministic golde
     'ci-dispatch-before-wait: follow ci-status prerequisites and dispatch once if suggested before waiting for exact-SHA CI; status reads do not start CI.',
     'delivery-batching: deliver decided PRs promptly through deliver-queue, up to 4 per candidate CI (batch); do not wait for unrelated tasks.',
     'host-load-launch: read current host load before launch; load5 above 7; advisory only.',
-    'steer-only-urgent: steer only for act on urgent tasks (incident); queue everything else; steer interrupts in-flight tool calls.',
+    `steer-only-urgent: steer only for act on urgent tasks (incident); queue everything else; steer interrupts in-flight tool calls. ${queueObservationHint}`,
   ]));
   const supervisor = resolvePolicies(config, { role: 'supervisor', point: 'briefing' });
   expect(supervisor[0]).toBe('bundle-small-tasks: consider 2–5 related small tasks in one task/PR; keep one commit per original and bundled-into references; close originals on delivery.');
@@ -72,7 +73,7 @@ it('selects roles, stages, verbs and points; deduplicates; keeps unknown expiry'
   expect(resolvePolicies(config, { role: 'dispatcher', point: 'turn' })).toEqual([]);
   config.priorities = ['ordinary'];
   expect(resolvePolicies(config, { role: 'unknown', point: 'turn', verb: 'board' })).toEqual([
-    'steer-only-urgent: steer only for act on urgent tasks (none configured); queue everything else; steer interrupts in-flight tool calls.',
+    `steer-only-urgent: steer only for act on urgent tasks (none configured); queue everything else; steer interrupts in-flight tool calls. ${queueObservationHint}`,
   ]);
 });
 
