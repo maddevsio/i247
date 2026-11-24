@@ -173,7 +173,7 @@ function completeEdit(edit: ReturnType<typeof prepareEdit>) {
   if (latest.body !== bodyState.replaceBodyState(source, state, settings.metadataBudgetBytes, undefined, protection) || JSON.stringify(latest.labels) !== JSON.stringify(original.labels)) throw new VerbRefusal('Issue changed before edit completion; inspect before retry');
   const publication = nativeTasks.publishTaskNative(edit.project, edit.number, edit.intent, receipt.id, edit.actor.sessionId);
   const refreshed = readIssue();
-  if (edit.project.tasks.driver === 'labels') adoptLabelsPublication(latest, refreshed, state);
+  if (edit.project.tasks.driver === 'labels') adoptLabelsPublication(latest, refreshed, state, edit.number);
   const labels = nativeTasks.taskAdmissionLabels(edit.project, edit.number, refreshed.labels, edit.requestedState, publication.native);
   if (edit.project.tasks.driver !== 'labels' && (refreshed.body !== latest.body || JSON.stringify(refreshed.labels) !== JSON.stringify(latest.labels))) throw new VerbRefusal('Issue changed during native edit; inspect before retry');
   body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
