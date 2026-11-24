@@ -35,6 +35,7 @@ superseded_by: null
 
 ## Consequences
 
+- Scheduler transport — The [T3 server adapter decision](prefer-t3-server-adapter.md) updates delivery. The original launch boundary still applies.
 - Implementation — this records permission and scope; scheduler and message-delivery implementation require separate tasks.
 - Launch scope — the earlier launch deferral remains in force; no scheduler, agent loop or UI is added here.
 - Shipped digests — [PR #469](https://github.com/maddevsio/i247/pull/469) implements external sensor delivery.

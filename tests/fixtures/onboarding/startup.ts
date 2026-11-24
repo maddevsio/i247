@@ -23,9 +23,9 @@ export function startupFixture(initialized = true) {
   return { ...directory, remove: () => { directory.remove(); state.remove(); }, path, root: directory.path, config };
 }
 
-export function withStartupFixture(action: (fixture: ReturnType<typeof startupFixture>) => void) {
+export async function withStartupFixture(action: (fixture: ReturnType<typeof startupFixture>) => Promise<void>) {
   const fixture = startupFixture();
-  try { action(fixture); }
+  try { await action(fixture); }
   finally { fixture.remove(); }
 }
 

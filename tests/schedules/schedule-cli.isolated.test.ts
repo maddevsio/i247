@@ -1,3 +1,4 @@
+import { exitSuccess, frame, projectedThread, reply, send } from '../fixtures/runtime/t3-transport.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { expect, it, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
@@ -25,7 +26,7 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
   config.context = {};
   Object.assign(config, {
     sensors: { custom: { command: [process.execPath, '-e', 'console.log(JSON.stringify({value:1}))'] } },
-    scheduling: { command: [process.execPath, '-e', 'if(process.argv[1]!=="thread"||process.argv[2]!=="send") process.exit(1)', '--'], threads: { implementer: 'thread' }, schedules: {
+    scheduling: { command: ['t3'], threads: { implementer: 'thread' }, schedules: {
       trial: { backend: 'i247', owner: 'coordinator', timing: { kind: 'interval', intervalSeconds: 1 },
         audience: ['implementer'], contents: { kind: 'sensors', sensors: ['custom'], condition: 'changed' } },
     } },
@@ -39,6 +40,8 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
       expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"status": "dry-run"' : 'dry-run · implementer');
     }
     await assertBudget('schedule command digest', () => runCli(['schedule', '--config', path, '--input', request], vi.fn()));
+    reply.thread = id => Response.json({ projection: { thread: projectedThread(id) } });
+    send.mockImplementation((_request, socket) => frame(socket, exitSuccess({ sequence: 1 })));
     await runCli(['schedule', 'run', '--config', path], vi.fn());
 
     await expect(runCli(['schedule', 'status', '--config', path, '--send-owner-now'], vi.fn())).rejects.toThrow('--send-owner-now requires schedule run');
@@ -109,11 +112,12 @@ it('shows an actionable manual T3 plan and binds an actual receipt through the o
 
 it('renders real foreground delivery failures and only repeats the block when the retry advances', async () => {
   const s = scheduleInstallation();
+  reply.thread = () => new Response(null, { status: 404 });
   const now = Date.parse('2026-11-17T17:00:00Z');
   const intervalSeconds = 2;
   s.config.sensors = { 'host-load': sensorConfigSchema.parse({}) };
   s.config.scheduling = schedulingSchema.parse({
-    command: [process.execPath, '-e', 'process.exit(1)', '--'],
+    command: ['t3'],
     schedules: { digest: { backend: 'i247', owner: 'coordinator', audience: ['supervisor'],
       timing: { kind: 'interval', intervalSeconds }, contents: { kind: 'sensors', sensors: ['host-load'], condition: 'changed' } } },
   });

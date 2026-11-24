@@ -5,7 +5,6 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import type { RequestOptions } from 'node:http';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { runCli } from '../../../src/cli/cli.js';
 
 type NativeCallback = (error: Error | null, stdout?: string) => void;
 const native = vi.hoisted(() => vi.fn<(file: string, args: string[], options: object, callback: NativeCallback) => void>());
@@ -36,7 +35,9 @@ export const descriptor = { environmentId: 'local-t3', serverVersion: '0.1.11', 
 export const session = { sessionId: 'session-fixture', token: 'private-bearer-fixture' };
 export const ticket = 'private-ws-ticket-fixture';
 export const threadPath = `/api/orchestration/threads/${encodeURIComponent(threadId)}/bounded`;
+export const projectedThread = (id: string) => ({ id, archivedAt: null, deletedAt: null });
 export const chunk = (value: unknown) => ({ _tag: 'Chunk', requestId: '1', values: [value] });
+export const exitSuccess = (value: unknown) => JSON.stringify({ _tag: 'Exit', requestId: '1', exit: { _tag: 'Success', value } });
 export const emptySchedule = { tasks: [], timeZone: 'Europe/Moscow' };
 export const emptyQueue = { snapshotSequence: 12, projection: { thread: { id: threadId }, runs: [] } };
 
@@ -70,7 +71,7 @@ export class Socket extends EventTarget {
 export let root: string;
 export let path: string;
 export let output: string;
-export const reply = {
+export const reply: { descriptor: () => Response; thread: (threadId: string) => Response; ticket: () => Response } = {
   descriptor: () => Response.json(descriptor),
   thread: () => Response.json(emptyQueue),
   ticket: () => Response.json({ ticket }),
@@ -83,6 +84,7 @@ export async function runtime(at = origin) {
 }
 
 export async function cli(args: string[] = ['--format', 'json']) {
+  const { runCli } = await import('../../../src/cli/cli.js');
   await runCli(['observe-orchestration', '--quiet', ...args], text => { output += text; });
 }
 
@@ -106,11 +108,15 @@ beforeEach(async () => {
   native.mockImplementation((_file, args: string[], _options, callback) => sessionResult(args[2], callback));
   send.mockImplementation((_data, socket: Socket) => frame(socket, JSON.stringify(chunk(emptySchedule))));
   http.mockImplementation(async url => {
-    switch (new URL(String(url)).pathname) {
+    const pathname = url.pathname;
+    switch (pathname) {
       case '/.well-known/t3/environment': return reply.descriptor();
       case '/api/auth/websocket-ticket': return reply.ticket();
-      case threadPath: return reply.thread();
-      default: throw new Error('unexpected request');
+      default: {
+        const thread = /^\/api\/orchestration\/threads\/([^/]+)\/bounded$/.exec(pathname);
+        if (thread) return reply.thread(decodeURIComponent(thread[1]));
+        throw new Error('unexpected request');
+      }
     }
   });
 });

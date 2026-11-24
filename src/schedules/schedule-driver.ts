@@ -8,7 +8,7 @@ export interface SendDriver {
   send(message: DigestMessage): void | Promise<void>;
 }
 
-/** Queue into an existing thread. This driver never launches an agent or retries. */
+/** Legacy CLI delivery for configuration notices. */
 export function t3CliDriver(command: string[]) {
   return { send: ({ threadId, message }: DigestMessage) => {
     const resolved = cliCommand(command);

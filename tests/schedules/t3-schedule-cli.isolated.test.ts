@@ -1,4 +1,5 @@
 import '../fixtures/onboarding/startup-mocks.js';
+import { projectedThread, reply } from '../fixtures/runtime/t3-transport.js';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
@@ -9,11 +10,11 @@ import { coreStore } from '../../src/config/state/core-store.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { bindScheduleObservation } from '../../src/schedules/schedule-observations.js';
-import { startupFixture } from '../fixtures/onboarding/startup.js';
+import { startupFixture, startupProbe } from '../fixtures/onboarding/startup.js';
 import { observeT3ScheduleDestination, writeT3Schedule } from '../../src/runtime/t3-observe.js';
 import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
-import { nativeCatalog, nativeOption } from '../../src/native/native-catalog.js';
+import { nativeCatalog } from '../../src/native/native-catalog.js';
 import { probe } from '../../src/onboarding/process.js';
 
 vi.mock('../../src/runtime/t3-observe.js', () => ({ observeT3ScheduleDestination: vi.fn(), writeT3Schedule: vi.fn() }));
@@ -281,15 +282,10 @@ it('preserves STOP and the released writer boundary before applying', async () =
 
 it('includes live schedule reports in the ordinary bootstrap diagnostics once the graph is readable', async () => {
   vi.mocked(nativeCatalog).mockReturnValue({ field: { id: 'fixture', options: [] }, types: [] });
-  vi.mocked(nativeOption).mockReturnValue('priority-option');
   const config = loadConfig(fixture.path);
   registerBinding(config, 'alternate', 'another-thread', 'Fixture standalone role');
-  vi.mocked(probe).mockImplementation((command, args) => {
-    if (command === 'node') return 'v24.0.0';
-    if (args.includes('defaultBranchRef')) return JSON.stringify({ defaultBranchRef: { name: 'main' } });
-    if (args[0] === 'thread') return JSON.stringify({ thread: { threadId: args[2], runCount: 0, archived: false } });
-    return 'available';
-  });
+  reply.thread = id => Response.json({ projection: { thread: projectedThread(id) } });
+  vi.mocked(probe).mockImplementation(startupProbe('main'));
   await cli(['diagnostics']);
   expect(JSON.parse(output)).toMatchObject({ step: 'schedules', schedules: [{ status: 'missing' }] });
   tasks = [matching];
