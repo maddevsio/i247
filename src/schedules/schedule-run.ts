@@ -23,6 +23,7 @@ import { scheduledTeamAdvice } from '../sensors/team-advice.js';
 import { teamAdviceSettings } from '../config/sensor-config.js';
 import { schedulerOwnership } from './schedule-ownership.js';
 import { observeSchedule, type ScheduleAcquisitions } from './schedule-acquisition.js';
+import { T3DispatchDenied } from '../runtime/t3-orchestration-rpc.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver; sendOwnerNow?: boolean }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
@@ -134,7 +135,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
     receipt.dispatchUnconfirmed = true;
     store.save(state);
   }, driver);
-  await deliverDigest(sender, { ...message, digest: report }, previous, receipt);
+  await deliverDigest(sender, { ...message, digest: report }, previous, receipt, () => store.save(state));
   delete receipt.dispatchUnconfirmed;
   receipt.failed = false;
   store.save(state);
@@ -226,11 +227,17 @@ function scheduleDue(settings: Schedule, previous: ScheduleState[string] | undef
   return now >= Date.parse(settings.timing.at) && (!previous || previous.failed && !previous.dispatchUnconfirmed);
 }
 
-async function deliverDigest(driver: SendDriver, message: DigestMessage, previous: ScheduleState[string] | undefined, receipt: ScheduleState[string]) {
+async function deliverDigest(driver: SendDriver, message: DigestMessage, previous: ScheduleState[string] | undefined,
+  receipt: ScheduleState[string], save: () => void) {
   const label = `${message.role}/${message.threadId}`;
-  if (previous?.failed && !previous.dispatchUnconfirmed) process.stderr.write(`Schedule ${label}: retrying digest after uncertain delivery; duplicates possible\n`);
+  if (previous?.failed && previous.dispatchUnconfirmed === undefined) process.stderr.write(`Schedule ${label}: retrying digest after uncertain delivery; duplicates possible\n`);
   try { await driver.send(message); }
   catch (error) {
+    if (error instanceof T3DispatchDenied) {
+      receipt.dispatchUnconfirmed = false;
+      save();
+      throw new VerbRefusal(`Schedule ${label}: ${error.message}`);
+    }
     if (receipt.dispatchUnconfirmed) throw new VerbRefusal(`Schedule ${label}: T3 delivery acknowledgement unavailable; outcome unknown; inspect the recipient queue and chat`);
     const detail = error instanceof TelegramDeliveryFailure ? `; ${error.message}` : '';
     throw new VerbRefusal(`Schedule ${label}: delivery failed; outcome unknown; digest will retry at the next due interval${detail}`);

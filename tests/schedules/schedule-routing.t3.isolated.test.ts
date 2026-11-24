@@ -67,20 +67,50 @@ it('retains a lost acknowledgement across passes and sends a changed digest afte
   } finally { directory.remove(); }
 });
 
-it('keeps a one-shot pending when the server returns a malformed dispatch receipt', async () => {
-  const { config, directory } = scheduleFixture('changed');
-  transport();
-  send.mockImplementationOnce((_request, socket) => frame(socket, exitSuccess({ accepted: true })));
+function oneShot() {
+  const { config } = testSchedule('changed');
   const schedule = config.scheduling!.schedules.quota;
   schedule.audience = ['supervisor'];
   schedule.timing = { kind: 'once', at: '2026-11-24T19:00:00.000Z' };
   const now = Date.parse(schedule.timing.at);
-  try {
-    await expect(runSchedules(config, 'example', false, { now: () => now })).rejects.toThrow('outcome unknown');
-    expect((await runSchedules(config, 'example', false, { now: () => now + 10000 })).messages).toEqual([]);
-    expect(send).toHaveBeenCalledOnce();
-    expect(Object.values(scheduleStore(config.root).read())[0]).toMatchObject({ failed: true, dispatchUnconfirmed: true });
-  } finally { directory.remove(); }
+  transport();
+  return {
+    pass: (offset = 0) => runSchedules(config, 'example', false, { now: () => now + offset }),
+    receipt: () => Object.values(scheduleStore(config.root).read())[0],
+  };
+}
+
+function authorizationExit(requestId: string) {
+  return { _tag: 'Exit', requestId, exit: { _tag: 'Failure', cause: [
+    { _tag: 'Fail', error: { _tag: 'EnvironmentAuthorizationError', message: ticket } },
+  ] } };
+}
+
+it('retries a one-shot at its next due pass after a matching authorization denial', async () => {
+  const { pass, receipt } = oneShot();
+  const log = vi.spyOn(process.stderr, 'write');
+  send.mockImplementationOnce((_request, socket) => frame(socket, JSON.stringify(authorizationExit('1'))));
+  await expect(pass()).rejects.toThrow(/^Schedule supervisor\/thread-s: T3_AUTH_FAILED: T3 denied orchestration:operate permission$/);
+  expect(receipt()).toMatchObject({ failed: true, dispatchUnconfirmed: false });
+  expect(send).toHaveBeenCalledOnce();
+  expect((await pass(10000)).messages).toMatchObject([{ status: 'sent' }]);
+  expect(receipt()).toMatchObject({ failed: false });
+  expect(receipt()).not.toHaveProperty('dispatchUnconfirmed');
+  expect(log).not.toHaveBeenCalledWith(asymmetric.stringContaining('duplicates possible'));
+  expect((await pass(20000)).messages).toEqual([]);
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it('keeps a one-shot pending when an unrelated denial precedes a malformed dispatch receipt', async () => {
+  const { pass, receipt } = oneShot();
+  send.mockImplementationOnce((_request, socket) => {
+    frame(socket, JSON.stringify(authorizationExit('unrelated')));
+    frame(socket, exitSuccess({ accepted: true }));
+  });
+  await expect(pass()).rejects.toThrow('outcome unknown');
+  expect((await pass(10000)).messages).toEqual([]);
+  expect(send).toHaveBeenCalledOnce();
+  expect(receipt()).toMatchObject({ failed: true, dispatchUnconfirmed: true });
 });
 
 it.each(['archivedAt', 'deletedAt'])('does not open a dispatch socket when the bound recipient has %s', async field => {

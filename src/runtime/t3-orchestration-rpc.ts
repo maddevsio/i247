@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { t3Json, t3Protocol, t3ReadRequest, t3ReadTimeoutMs, t3Refusal } from './t3-read-transport.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 
 const requestId = '1';
 const exitSchema = z.object({
@@ -10,6 +11,13 @@ const framesSchema = z.array(z.object({
   _tag: z.string(), requestId: z.string().optional(), values: z.array(z.unknown()).optional(), exit: exitSchema.optional(),
 }));
 const ticketSchema = z.object({ ticket: z.string().min(1) });
+const dispatchDenial = z.object({
+  _tag: z.literal('Failure'),
+  cause: z.tuple([z.object({ _tag: z.literal('Fail'), error: z.object({ _tag: z.literal('EnvironmentAuthorizationError') }) })]),
+});
+
+/** The matching command exit proves that authorization rejected dispatch. */
+export class T3DispatchDenied extends VerbRefusal {}
 
 type OrchestrationRequest =
   | { tag: 'scheduledTasks.subscribe'; payload: Record<string, never> }
@@ -30,6 +38,9 @@ function resultFrame(data: unknown, tag: OrchestrationRequest['tag']) {
 
 function exitResult(exit: z.infer<typeof exitSchema> | undefined, tag: OrchestrationRequest['tag']) {
   const reading = tag === 'scheduledTasks.subscribe';
+  if (tag === 'orchestration.dispatchCommand' && dispatchDenial.safeParse(exit).success) {
+    throw new T3DispatchDenied('T3_AUTH_FAILED: T3 denied orchestration:operate permission');
+  }
   if (exit?.cause?.some(reason => reason.error?._tag === 'EnvironmentAuthorizationError')) {
     throw t3Refusal('AUTH_FAILED', `T3 denied orchestration:${reading ? 'read' : 'operate'} permission`);
   }

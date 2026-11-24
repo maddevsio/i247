@@ -44,6 +44,7 @@ superseded_by: null
 - Configuration notices — Keep the existing CLI delivery path outside scheduler delivery.
 - MCP — Use host tools for standalone launch, delegation and interactive agent communication.
 - Unknown delivery — Persist uncertainty before writing the frame. Inspect the recipient queue and chat after a lost acknowledgement.
+- Authorization denial — A matching authorization failure proves the command was refused and allows a later due pass after permission recovery.
 - Recovery — A later interval may send a newly triggered digest. Keep an unresolved one-shot pending. Skip automatic replay and CLI fallback.
 - Cutover — SUP owns the one-time manual cutover and live busy-thread and reconnect checks in #844.
 - language-neutral — Go: preserve the scoped transport and receipt behavior.

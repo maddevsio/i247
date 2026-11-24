@@ -205,8 +205,9 @@ Digest comparison and send memory remain in the project's ignored
 `.state/schedule.json`. A completed observation prevents repeated unchanged
 digests, including after process restart. The runner persists send intent before
 delivery and marks a T3 dispatch unconfirmed before submitting its frame. A
-failure before dispatch can be retried on the next due interval. An unconfirmed
-dispatch remains in digest memory across reconnects and restarts.
+failure before dispatch or a matching authorization denial can be retried on
+the next due pass. An unconfirmed dispatch remains in digest memory across
+reconnects and restarts.
 
 ## Owner messenger notifications
 
