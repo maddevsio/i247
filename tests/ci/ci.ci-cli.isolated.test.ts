@@ -6,6 +6,7 @@ import * as cli from '../../src/cli/cli.js';
 import { scopedConfigFile, configuration as config, candidateSha as head, previousSha as merge } from '../fixtures/fixture.js';
 import { showCliCi } from '../../src/cli/cli-ci.js';
 import { cliInput } from '../../src/cli/cli-input.js';
+import * as configFile from '../../src/config/config-file.js';
 
 const fixtureFile = scopedConfigFile();
 
@@ -56,10 +57,43 @@ it('exposes a DB-free JSON CLI and rejects invalid invocation', async () => {
   reply({ total_count: 0, workflow_runs: [] });
   await cli.runCli(['--format', 'json', '--config', fixtureFile.path, 'ci-status', '--sha', head, '--ref', 'feature'], write);
   expect(JSON.parse(write.mock.calls.at(-1)![0])).toMatchObject({ next: { state: 'needs-ci', ref: 'feature', sha: head } });
-  for (const args of [['ci-status'], ['--config', fixtureFile.path, '--summary', 'unused', 'ci-status'],
-    ['--config', fixtureFile.path, 'ci-status', 'extra']]) {
+  expect(() => cli.runCli(['ci-status'], write)).toThrow('Usage: i247 ci-status --pr N');
+  for (const args of [['--config', fixtureFile.path, '--summary', 'unused', 'ci-status', '--sha', head],
+    ['--config', fixtureFile.path, 'ci-status', '--sha', head, 'extra']]) {
     expect(() => cli.runCli(args, write)).toThrow('ci-status requires');
   }
+});
+
+it('derives omitted PR head and branch independently and preserves an explicit mismatched SHA', async () => {
+  const write = vi.fn<(text: string) => void>();
+  const pull = { head: { sha: head, ref: 'live-feature' }, merge_commit_sha: null, state: 'open' };
+  const args = ['--format', 'json', '--config', fixtureFile.path, 'ci-status', '--pr', '4'];
+  for (const identity of [[], ['--sha', head], ['--ref', 'selected-feature']]) {
+    reply(pull, pull, { total_count: 0, workflow_runs: [] }, { ...pull, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
+    await cli.runCli([...args, ...identity], write);
+    const result: unknown = JSON.parse(write.mock.calls.at(-1)![0]);
+    expect(result).toMatchObject({ candidate_sha: head, status: 'no-run', next: { state: 'needs-ci', ref: identity[0] === '--ref' ? 'selected-feature' : 'live-feature' } });
+    expect(result).toHaveProperty('next.command', expect.stringContaining(`--sha '${head}'`));
+  }
+  reply(pull, pull);
+  await cli.runCli([...args, '--sha', merge], write);
+  expect(JSON.parse(write.mock.calls.at(-1)![0])).toMatchObject({ candidate_sha: merge, status: 'stale', reason: 'pr_identity_changed' });
+  reply({ head: { sha: 'partial' } });
+  await expect(async () => { await cli.runCli(args, write); }).rejects.toThrow('could not resolve a full head SHA and ref for PR #4');
+});
+
+it('requires a configured CI source to look up a PR while preserving explicit observations', async () => {
+  const settings = config();
+  delete settings.githubReadiness!.ciSource;
+  const loader = vi.spyOn(configFile, 'loadConfig').mockReturnValue(settings);
+  const write = vi.fn<(text: string) => void>();
+  const args = ['--format', 'json', '--config', fixtureFile.path, 'ci-status', '--pr', '4'];
+  try {
+    await expect(async () => { await cli.runCli(args, write); }).rejects.toThrow('needs a configured CI source');
+    delete settings.githubReadiness;
+    await cli.runCli([...args, '--sha', head], write);
+    expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ candidate_sha: head, status: 'unavailable', reason: 'unconfigured' });
+  } finally { loader.mockRestore(); }
 });
 
 it('routes standalone CLI CI through the selected target and rejects missing selection', async () => {

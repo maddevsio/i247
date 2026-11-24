@@ -6,10 +6,12 @@ records trigger and evidence policy. Use the following observation workflow.
 For this repository's default configuration:
 
 ```sh
-i247 ci-status --sha <full-head-sha> --pr <number> --ref <feature-branch>
+i247 ci-status --pr <number>
 ```
 
-Use `ci-status --wait` to wait for a pending run. The i247 policy polls every
+With `--pr`, status uses the current PR head for omitted `--sha` and `--ref`.
+Supply both explicitly to observe a specific candidate. Use `ci-status --wait`
+to wait for a pending run. The i247 policy polls every
 30 seconds; use this command for CI observation instead of ad hoc polling.
 
 Read the returned `next` action:
@@ -64,12 +66,44 @@ Native run/job timeouts appear in ci-status as failure reason `timed_out`, with
 the existing exact-run retry command. Inspect the timeout before explicitly
 retrying; observation never starts a run.
 
+A successful ordinary `ci-dispatch` reports that the request was sent even
+while the run is still being discovered. Use the returned status command to
+observe it. Progress on stderr reports time and GitHub calls for observation,
+precedence, admission and the workflow request.
+
 Project `ci` schema defaults are [generated from code](configuration.md#generated-schema-defaults).
 `runners` describes workflow capacity; it does not register or select runners.
 `precedence: cancel-when-saturated` counts queued and in-progress workflow runs
 and applies priority cancellation/refusal only at capacity. `never` disables
 precedence. Only identified queued ordinary runs can be cancelled; running work
 is never interrupted. It cannot reserve a runner already occupied by ordinary work.
+
+## Reuse the candidate identity check
+
+The factory workflow calls the [same verifier](../src/ci/ci-identity.ts) through
+`make ci-check PHASE=identity` and records its result in the factory check report.
+A target workflow can invoke the verifier directly with Node.js 22.13+ before
+installing its own dependencies. Place a trusted i247 checkout at a reviewed,
+pinned full revision outside the target checkout, for example at
+`$RUNNER_TEMP/i247`. Run this step from the target checkout with `gh`, Git and
+Node.js available:
+
+```sh
+node --experimental-strip-types --input-type=module -e '
+  import { pathToFileURL } from "node:url";
+  const { verifyCandidate } = await import(pathToFileURL(process.argv[1]).href);
+  verifyCandidate(process.env, process.argv[2]);
+' "$RUNNER_TEMP/i247/src/ci/ci-identity.ts" "$(git rev-parse HEAD)"
+```
+
+Use the [factory workflow's job environment and identity step name](../.github/workflows/check.yml)
+to map inputs and pass a read token with access to the PR. For merge-result
+mode, fetch and check out `expected_merge` with its parents. The verifier
+checks the full SHAs, the PR head and ref, the ordered merge parents and the
+recomputed tree. The delivery lane also checks the current target branch tip.
+Use the full-identity step name beginning with `Verify candidate identity · `
+on the required job and let a verifier failure fail the job. Setup steps may
+precede it. Run the target's configured quality gate after identity succeeds.
 
 ## Reserved delivery runner lane
 

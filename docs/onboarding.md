@@ -45,24 +45,24 @@ target-repository PR, add or reconcile:
 - The factory [task issue template](../.github/ISSUE_TEMPLATE/task.md), retaining
   its four sections and sequential acceptance criteria. `task-new` inputs omit
   the template's front matter and comments.
-- Labels `ready`, `waiting`, `backlog` and `needs-analysis`. Use native
-  GitHub fields for priority, issue type, parent and dependencies, following the
-  [label-versus-field rule](adr/archived/native-github-metadata.md). Create missing
-  workflow labels in GitHub; labels alone do not approve scope or establish ownership.
+- Labels `ready`, `waiting`, `backlog` and `needs-analysis`. For task metadata,
+  use the labels driver on personal repositories or native fields and relations
+  where GitHub supports them. Create missing workflow labels in GitHub.
 - `docs/product.md` explaining the intended users, outcomes and boundaries, and
   `docs/architecture.md` explaining the implementation and quality commands.
-- A real `make check` target and mandatory CI job named `check`. It must enforce
-  the project's quality contract: 100% statement/branch/function/line coverage,
-  zero duplicates and zero dead-code findings. Do not copy factory-specific build
-  commands into a different stack without implementing equivalent checks.
+- A real `make check` target and configured required CI jobs that enforce the
+  project's own quality contract. The factory repository's thresholds are
+  documented in [its quality guide](code-quality.md).
+- Review existing `AGENTS.md`, `CLAUDE.md` and scoped agent instructions before
+  launch. Ask the owner to reconcile conflicts with assigned writes such as
+  pushes, evidence publication and guarded merges.
 
 Use the factory [workflow](../.github/workflows/check.yml) and
 [manual CI contract](manual-ci.md) as references. A target workflow must support
 `workflow_dispatch` inputs `expected_sha`, `candidate_short_sha`, `candidate_ref`
 and `candidate_pr`, validate the candidate identity and run its real full gate.
-The referenced factory workflow invokes factory scripts; copying that YAML alone
-does not install those scripts in another project. Adapt the identity validation,
-result reporting and build steps to the target, then prove discovery with
+Reuse the [candidate identity verifier](manual-ci.md#reuse-the-candidate-identity-check)
+and configure result reporting and build steps for the target, then prove discovery with
 `ci-status` before claiming CI is connected. Keep feature CI explicitly dispatched;
 configure main pushes separately. Bound job and setup/install step timeouts.
 
@@ -298,6 +298,8 @@ i247 handover --config /srv/projects/notetaker/i247.yaml --role coordinator --se
 i247 briefing --config /srv/projects/notetaker/i247.yaml --role coordinator
 Read the returned route and the factory docs/coordinator-entry.md,
 docs/worker-protocol.md and docs/task-verbs.md in the runtime.
+Review the target's existing agent instructions against the writes assigned to
+each role and ask the owner to reconcile conflicts before launching workers.
 Reconcile board, actual assignments, pending publications and PR facts first.
 Work only on owner-approved GitHub scope; ask supervisor for missing product decisions.
 Follow the coordinator briefing for specialist launch method, thread identity and human contact policy.

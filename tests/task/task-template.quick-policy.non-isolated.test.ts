@@ -11,5 +11,5 @@ it('requires the configured local quality gate and keeps exact-head CI and revie
   const config = configuration(); config.ci.localCheck = 'quick';
   const briefing = startupContext(config, 'implementer', 'example');
   expect(briefing).toContain('Run make quick');
-  expect(briefing).toContain('exact-SHA CI must pass make check');
+  expect(briefing).toContain("Exact-SHA CI must pass the project's configured gate");
 });

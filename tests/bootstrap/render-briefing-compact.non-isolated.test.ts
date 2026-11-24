@@ -6,6 +6,7 @@ import { briefingRules } from '../../src/bootstrap/briefing-rules.js';
 import { renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { runCli } from '../../src/cli/cli.js';
 import { configuration, scopedConfigFile } from '../fixtures/fixture.js';
+import { parseConfig } from '../../src/config/config.js';
 
 function budget(text: string) {
   expect(text).toMatch(/^next:/m);
@@ -69,7 +70,7 @@ it('keeps the default supervisor brief pointing at the closed-loop guidance', ()
   expect(output).not.toContain('#147');
 });
 
-it('bounds untrusted long fields and large rule collections with detail pointers', () => {
+it('bounds long optional guidance without folding required operating rules', () => {
   const original = readStartupBriefing(startupContext(configuration(), 'implementer', 'example'));
   const context = {
     ...original,
@@ -77,7 +78,7 @@ it('bounds untrusted long fields and large rule collections with detail pointers
     nextCommand: 'я'.repeat(1000),
     runtime: 'x'.repeat(1000),
     project: { ...original.project, context: { ...original.project.context, entry: 'x'.repeat(1000) } },
-    operatingRules: Array.from({ length: 100 }, (_, i) => ({ id: i, state: 'active', text: 'rule '.repeat(50) })),
+    operatingRules: [],
     validation: { ...original.validation, extra: null },
     adrs: [{ id: 'working', title: 'Working decision' }],
     sensorAlerts: [{ id: 'board', thresholds: [{ path: 'tasks', value: 1, above: 0 }], data: {} }],
@@ -86,7 +87,6 @@ it('bounds untrusted long fields and large rule collections with detail pointers
   budget(output);
   expect(output).toContain('rule: see --section all');
   expect(output).toContain("next: see --section next for the configured task-status command");
-  expect(output).toContain('operatingRules:');
   expect(renderBriefing(startupContext(configuration(), 'reviewer', 'example'))).toContain('decisionGuidance:');
   const compact = { ...context, operatingRules: [] };
   for (const runtime of [null, undefined, '']) {
@@ -94,6 +94,18 @@ it('bounds untrusted long fields and large rule collections with detail pointers
   }
   const commandOnly = { ...compact, runtime: '', artifactGuidance: 'Line one.\nLine two.', nextCommand: undefined, next: 'i247 task-status --issue 8' };
   expect(renderBriefing(JSON.stringify(commandOnly))).toContain('next: i247 task-status --issue 8');
+});
+
+it('shows all applicable rules verbatim beyond the compact byte budget', () => {
+  const rules = Array.from({ length: 6 }, (_, i) => ({
+    id: `rule-${i}`, text: `${'я'.repeat(260)}\ni247 deliver ${i}`, appliesTo: ['coordinator'], until: null, source: 'owner',
+  }));
+  const config = parseConfig({ ...configuration(), operatingRules: rules });
+  const source = startupContext(config, 'coordinator', 'example', '/target with spaces/i247.yaml');
+  const text = renderBriefing(source);
+  for (const rule of rules) expect(text).toContain(`operatingRules: ${rule.id} [active]: ${rule.text}`);
+  expect(readStartupBriefing(source).nextCommand).toContain("i247 --config '/target with spaces/i247.yaml'");
+  expect(text).toContain('scheduling:');
 });
 
 it('keeps JSON complete and serves indexed sections without changing startup data', async () => {

@@ -31,10 +31,11 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    placement, then run `i247 task-start` yourself with your assigned session
    and worktree before implementing.
    These are owner reports, not independent acceptance; missing facts stay unknown.
-4. Implement, run the configured local gate (`make quick` for `ci.localCheck: quick`, otherwise `make check`) locally in the project root, push
-   and open a PR to main with `Closes #N`. CI runs `make check`
-   on the exact SHA; report the local result for that SHA. The gate requires 100% statements/branches/functions/lines,
-   zero duplicates and zero dead code. No threshold changes or suppressions.
+4. Implement, run the project's configured local gate in its root, push and
+   open a PR to the default branch with `Closes #N`. Record the local result
+   for that SHA and require the project's configured CI gate on the exact
+   candidate. Preserve the project's quality thresholds and required checks.
+   For changes to i247 itself, see the [factory quality rules](code-quality.md).
 5. After the local gate passes and you push, publish your own scoped result for
    the current PR head using the linked command reference. Publish while CI is
    pending. For the standard “CI green; independent review; product

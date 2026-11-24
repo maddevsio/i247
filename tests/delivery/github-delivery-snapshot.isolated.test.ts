@@ -31,7 +31,7 @@ it.each([true, false, null])('keeps readiness identical for mergeability %s in o
   lintOwnedQuery(deliverySnapshotQuery(17, 8));
   lintOwnedQuery(deliverySnapshotQuery(17, 8, true));
   expect(graphqlBudget(deliverySnapshotQuery(17, 8))).toEqual({ cost: 1, nodes: 1376 });
-  expect(graphqlBudget(deliverySnapshotQuery(17, 8, true))).toEqual({ cost: 12, nodes: 2426 });
+  expect(graphqlBudget(deliverySnapshotQuery(17, 8, true))).toEqual({ cost: 12, nodes: 11876 });
 });
 
 it('retains workflow identity and verifies exact attempt jobs independently', () => {

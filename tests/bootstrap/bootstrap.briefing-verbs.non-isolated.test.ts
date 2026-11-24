@@ -29,7 +29,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
     }
     if (['implementer', 'reviewer', 'acceptor'].includes(role)) {
       for (const output of [source, renderBriefing(source)]) {
-        expect(output).toContain("'i247'");
+        expect(output).toContain("i247 ");
         expect(output).toContain('--checkout <absolute-worker-worktree>');
       }
       const decisionVerb = role === 'reviewer' ? 'review' : 'decide';
@@ -40,14 +40,14 @@ it('advertises read commands and only permitted role verbs in both briefing form
     for (const output of [source, renderBriefing(source)]) {
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
       else {
-        expect(readStartupBriefing(source).cleanup).toMatch(/^After the task is delivered: 'i247' task-cleanup/);
+        expect(readStartupBriefing(source).cleanup).toMatch(/^After the task is delivered: i247 task-cleanup/);
         expect(output).toContain(`--role ${role} --session <actual-T3-thread-id> --issue N`);
       }
       if (!context.decisionGuidance || output === source) {
         expect(output).toContain('pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION');
         if (context.decisionGuidance) expect(output).toContain('Run targeted tests only; reuse');
         else if (role === 'implementer') {
-          expect(output).toContain('CI runs the same make check on the exact SHA');
+          expect(output).toContain("Exact-SHA CI must pass the project's configured gate");
           expect(output).toContain('Report the local result for that SHA');
         }
       }

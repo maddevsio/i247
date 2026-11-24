@@ -43,6 +43,7 @@ it('guides setup for missing, invalid and valid configurations without writes', 
       expect(plan.next).toContain(next);
       expect(plan.steps.join(' ')).toMatch(/build and test.*CI.*profiles.*OWNER.*bootstrap PR/s);
       expect(plan.steps.join(' ')).toContain('contextSourcePath');
+      expect(plan.steps.join(' ')).toMatch(/AGENTS\.md.*CLAUDE\.md.*conflicts.*guarded merges/);
     }
   } finally { fixture.remove(); }
 });

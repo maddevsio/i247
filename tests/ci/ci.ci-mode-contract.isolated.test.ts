@@ -24,7 +24,7 @@ it.each(ciModeSchema.options)('observes advertised %s identity through flags and
     else reply({ ...run, head_sha: mode === 'pr-merge' ? merge : head,
       event: mode === 'pr-merge' ? 'pull_request' : 'workflow_dispatch', display_title: mergeResultTitle('4', merge, head, base, false) },
     { total_count: 1, jobs: [{ ...job, head_sha: mode === 'pr-merge' ? merge : head }] });
-    const payload = { config: config.path, sha: head, pr: '4', run: '42', mode };
+    const payload = { config: config.path, sha: head, pr: '4', ref: 'feature', run: '42', mode };
     writeFileSync(requestPath, JSON.stringify(payload));
     const args = json ? ['--input', requestPath] : Object.entries(payload).flatMap(([key, value]) => ['--' + key, value]);
     const output = vi.fn<(text: string) => void>();

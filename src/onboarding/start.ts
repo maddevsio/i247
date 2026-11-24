@@ -28,10 +28,10 @@ export function inspectStartup(path?: string): StartupStep {
   if (!project.githubReadiness) return step('readiness', 'No repository CI/publication contract is configured; reconcile githubReadiness in i247.yaml.', `i247 config reference`);
   const selector = configCommandFlag(path).trimStart();
   try {
-    const driver = taskFieldsDriver(project.tasks.driver);
+    const driver = taskFieldsDriver(project);
     const catalog = driver.catalog(project.githubReadiness.repository);
     for (const [, option] of Object.entries(driver.priorityOptions(project.priorities))) driver.option(catalog, option);
-  } catch (error) { return step('task-fields', `Native task fields are unavailable or Priority options need mapping: ${String(error)}. Only the native driver is currently supported; personal repositories need the labels driver from #587.`, `i247 config check ${selector}`); }
+  } catch (error) { return step('task-fields', `Task fields or priority mappings are unavailable for tasks.driver: ${project.tasks.driver}. Use labels with configured mappings for personal repositories, or native where GitHub supports native fields. ${String(error)}`, `i247 config check ${selector}`); }
   return startupFactory(config, selector);
 }
 

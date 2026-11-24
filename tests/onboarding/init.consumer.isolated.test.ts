@@ -33,12 +33,12 @@ it('initializes an unrelated checkout with its own README and gets a local first
       let briefing = '';
       await runCli(['briefing', '--default-config', '/unused/launcher-fallback.yaml', '--role', role], text => { briefing += text; });
       expect(briefing).toContain(`briefing: ${role} · notetaker`);
-      expect(briefing).toMatch(/next: i247 |next: 'i247'/);
+      expect(briefing).toMatch(/next: i247 /);
       expect(briefing).not.toContain('docs/worker-protocol.md');
     }
     let action = '';
     await runCli(['briefing', '--default-config', '/unused/launcher-fallback.yaml', '--role', 'supervisor', '--section', 'nextCommand'], text => { action += text; });
-    expect(JSON.parse(action)).toBe("'i247' diagnostics");
+    expect(JSON.parse(action)).toBe("i247 diagnostics");
     expect(cliInput(['diagnostics'], () => {}, true).command).toBe('diagnostics');
     console.info('consumer proof: own README preserved; init writes one root config; offline check valid; three role briefings return first action');
   } finally { process.chdir(cwd); directory.remove(); }

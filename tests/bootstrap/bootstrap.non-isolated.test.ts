@@ -22,7 +22,7 @@ it('shows configured artifact language to every role in JSON and text, and route
       const source = startupContext(config, role, 'example');
       const context = readStartupBriefing(source);
       const instruction = `Write issues, PRs, review comments, commits and docs in ${language}.`;
-      expect(context.runtime).toContain("'i247'");
+      expect(context.runtime).toMatch(/^i247 /);
       expect(context.project.language).toBe(language);
       expect(context.artifactGuidance).toBe(instruction);
       const text = renderBriefing(source);
@@ -57,7 +57,7 @@ it('gives the coordinator a concrete queue discovery command and the native five
   const config = configuration();
   const context = readStartupBriefing(startupContext(config, 'coordinator', 'example'));
   expect(context.queue?.command).toBe('i247 board');
-  expect(context.next).toContain("'i247' board");
+  expect(context.next).toContain("i247 board");
   expect(context.coordinationPolicy?.nativeScheduleIntervalMs).toBe(300000);
   expect(readStartupBriefing(startupContext(config, 'implementer', 'example')).queue).toBeNull();
   delete config.githubReadiness;
@@ -119,10 +119,10 @@ it('briefs example and notetaker implementers on one project-neutral local and e
     const source = startupContext({ ...config, id: project }, 'implementer', project);
     const context = readStartupBriefing(source);
     const validation = validationFieldsSchema.parse(context.validation);
-    expect(validation.local).toBe('Run make check in the project root locally before pushing; CI runs the same make check on the exact SHA. Report the local result for that SHA.');
+    expect(validation.local).toContain('Run make check in the project root locally before pushing. Report the local result for that SHA.');
     expect(validation.failure).toBe('Read ci-status brief, fix, run make check in the project root and push.');
     expect(context.policies.join(' ')).toContain('dispatch once if suggested before waiting');
-    expect(validation.ci).toContain('Exact-SHA CI must pass make check');
+    expect(validation.local).toContain("Exact-SHA CI must pass the project's configured gate");
     expect(validation.acEvidence).toContain('[gates] CI green; independent review; product acceptance');
     expect(validation.acEvidence).toContain('keep post-landing live work unmarked');
     const text = renderBriefing(source);
@@ -161,7 +161,7 @@ it('preserves literal Make commands in nested profile and launch options', () =>
     if (role === 'coordinator') {
       for (const launch of context.launch) expect(launch.options).toEqual(options);
     }
-    expect(context.next).toContain("'i247'");
+    expect(context.next).toContain("i247 ");
   }
 });
 

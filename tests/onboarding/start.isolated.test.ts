@@ -45,13 +45,18 @@ it('asserts one explicit project identity and requires a readiness contract', ()
   });
 });
 
-it('checks native field mappings, explains unsupported personal repositories and proceeds to bootstrap', () => {
+it('checks native field mappings and proceeds with the configured labels driver on a personal repository', () => {
   ready();
   withStartupFixture(fixture => {
     expect(inspectStartup(fixture.path).step).toBe('standalone-launch');
     expect(nativeOption).toHaveBeenCalled();
     vi.mocked(nativeCatalog).mockImplementation(() => { throw new Error('no fields'); });
-    expect(inspectStartup(fixture.path)).toMatchObject({ step: 'task-fields', checked: asymmetric.stringContaining('#587') });
+    expect(inspectStartup(fixture.path)).toMatchObject({ step: 'task-fields', checked: asymmetric.stringContaining('Use labels with configured mappings') });
+    fixture.config.tasks.driver = 'labels';
+    files.writeFileSync(fixture.path, YAML.stringify(fixture.config));
+    vi.mocked(nativeCatalog).mockClear();
+    expect(inspectStartup(fixture.path).step).toBe('standalone-launch');
+    expect(nativeCatalog).not.toHaveBeenCalled();
   });
 });
 

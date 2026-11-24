@@ -62,7 +62,7 @@ it.each(['runtime', 'user'])('selects the external project through the %s launch
       expect(checked.stdout).toContain(join(root, 'i247.yaml'));
       const briefing = run(['briefing', '--role', 'implementer', '--issue', '8'], cwd);
       expect(briefing.status, briefing.stderr).toBe(0);
-      expect(briefing.stdout).toContain("next: 'i247' task-status --issue 8");
+      expect(briefing.stdout).toContain('next: i247 task-status --issue 8');
     }
     const refused = run(['briefing', '--role', 'implementer', '--project', 'consumer'], nested);
     expect(refused.status).toBe(2);
