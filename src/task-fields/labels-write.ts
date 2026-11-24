@@ -62,8 +62,9 @@ function apply(plan: NativePlan, operation: NativeOperation) {
 }
 
 export function ensureLabel(repository: string, name: string) {
-  const labels = JSON.parse(githubExec('gh', ['api', '--paginate', '--slurp', `repos/${repository}/labels?per_page=100`], { encoding: 'utf8' })) as { name: string }[][];
-  if (labels.flat().some(label => label.name.toLowerCase() === name.toLowerCase())) return;
+  const rows = githubExec('gh', ['api', '--paginate', '--jq', '.[]', `repos/${repository}/labels?per_page=100`], { encoding: 'utf8' });
+  const labels = rows.split('\n').filter(line => line.trim()).map(line => JSON.parse(line) as { name: string });
+  if (labels.some(label => label.name.toLowerCase() === name.toLowerCase())) return;
   githubExec('gh', ['api', `repos/${repository}/labels`, '--method', 'POST', '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ name, color: 'ededed' }) });
 }
 
