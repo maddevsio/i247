@@ -382,3 +382,29 @@ less distinct in-progress jobs in the board, clamped at zero. This is board
 occupancy, not an observation of runner health or unrelated workflows.
 `flowFacts` remains the pure snapshot projection. The factory also configures
 `at: [task-assign, board]` for flow, using the generic advisory notice mechanism.
+
+## Inspect the local T3 runtime
+
+```sh
+./bin/i247.mjs observe-orchestration --format json
+./bin/i247.mjs observe-orchestration --thread '<actual T3 thread ID>' --format json
+```
+
+The probe discovers the running T3 Desktop server through
+`$T3CODE_HOME/userdata/server-runtime.json` (default `~/.t3`) and checks its
+environment descriptor for Orchestrator V2. It uses the native `t3` executable
+(`T3CODE_CLI_PATH` when set) to issue and revoke a two-minute bearer session
+scoped to `orchestration:read`. The probe uses the session in memory and requests
+a single-use WebSocket ticket for the schedule subscription. If revocation fails,
+the session expires at its original deadline.
+
+On T3 0.1.11 the schedule read uses the initial snapshot from
+`scheduledTasks.subscribe` and includes task IDs, recipient threads, timing,
+timezone, prompts and enabled state. The queue read uses the bounded HTTP thread
+projection, which retains the full run list. It reports runs with queued status
+in queue order, including their request time and whether T3 holds the run.
+
+A successful read can return an empty list. Discovery, protocol, authentication,
+missing thread and disconnected transport failures exit with a diagnostic.
+Requests and subprocesses have timeouts. Run the same command again after
+reconnecting to obtain a new observation.

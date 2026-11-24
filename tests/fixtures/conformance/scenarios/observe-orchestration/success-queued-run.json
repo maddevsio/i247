@@ -1,0 +1,53 @@
+{
+  "verb": "observe-orchestration",
+  "name": "reads a queued run through the bounded thread projection",
+  "kind": "success",
+  "args": ["--thread", "fixture:thread", "--format", "json"],
+  "files": {
+    ".t3/userdata/server-runtime.json": {
+      "version": 1,
+      "origin": "http://127.0.0.1:3773"
+    }
+  },
+  "transport": [],
+  "processes": {
+    "t3": [
+      {
+        "args": ["auth", "session", "issue", "--scope", "orchestration:read", "--ttl", "2m", "--label", "i247 read", "--json", "--base-dir", "$ROOT/.t3"],
+        "stdout": "{\"sessionId\":\"fixture-session\",\"token\":\"fixture-token\"}"
+      },
+      {
+        "args": ["auth", "session", "revoke", "fixture-session", "--base-dir", "$ROOT/.t3"]
+      }
+    ],
+    "t3-http": [
+      {
+        "args": ["GET", "http://127.0.0.1:3773/.well-known/t3/environment", "2", ""],
+        "stdout": "{\"environmentId\":\"fixture-environment\",\"serverVersion\":\"0.1.11\",\"orchestrationProtocolVersion\":2}"
+      },
+      {
+        "args": ["GET", "http://127.0.0.1:3773/api/orchestration/threads/fixture%3Athread/bounded", "2", "Bearer fixture-token"],
+        "stdout": "{\"snapshotSequence\":7,\"projection\":{\"thread\":{\"id\":\"fixture:thread\"},\"runs\":[{\"id\":\"running\",\"status\":\"running\",\"ordinal\":1,\"requestedAt\":\"2026-11-24T19:00:00.000Z\"},{\"id\":\"queued\",\"status\":\"queued\",\"ordinal\":2,\"queuePosition\":1,\"queueHeld\":true,\"userMessageId\":\"queued-message\",\"requestedAt\":\"2026-11-24T19:00:00.000Z\"}]}}"
+      }
+    ]
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "kind": "t3-queue",
+      "environmentId": "fixture-environment",
+      "orchestrationProtocolVersion": 2,
+      "serverVersion": "0.1.11",
+      "threadId": "fixture:thread",
+      "snapshotSequence": 7,
+      "queue": [
+        {
+          "runId": "queued",
+          "held": true,
+          "userMessageId": "queued-message",
+          "requestedAt": "2026-11-24T19:00:00.000Z"
+        }
+      ]
+    }
+  }
+}
