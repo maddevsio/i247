@@ -1,0 +1,11 @@
+{
+  "verb": "observe-orchestration",
+  "name": "refuses when the isolated T3 runtime file is absent",
+  "kind": "refusal",
+  "args": ["--format", "json"],
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "refused: T3_UNAVAILABLE: local server runtime file could not be read"
+  }
+}

@@ -1,7 +1,10 @@
 import childProcess from 'node:child_process';
+import http from 'node:http';
+import { EventEmitter } from 'node:events';
 import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
-import { readFileSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs';
+import { Readable } from 'node:stream';
 /**
  * @param {string} root
  * @param {string} command
@@ -31,6 +34,22 @@ export function processResponse(root, command, args, cwd) {
 }
 
 
+function useRecordedT3Http(root) {
+  // Intercept local T3 reads at the HTTP boundary and reuse ordered fixture matching.
+  http.request = (url, options, onResponse) => {
+    const request = new EventEmitter();
+    return Object.assign(request, {
+      end() {
+        const headers = options.headers;
+        const args = [options.method, url.href, headers['x-t3-orchestration-protocol'], headers.authorization ?? ''];
+        const reply = processResponse(root, 't3-http', args, process.cwd());
+        if (reply.exit !== 0) request.emit('error', new Error(reply.stderr));
+        else onResponse(Object.assign(Readable.from([Buffer.from(reply.stdout)]), { statusCode: 200 }));
+      },
+    });
+  };
+}
+
 // Intercept the real absolute-node boundary; never run npm or runtime smoke live.
 if (process.env.I247_CONFORMANCE_ROOT) {
   for (const method of ['spawn', 'spawnSync']) {
@@ -45,6 +64,9 @@ if (process.env.I247_CONFORMANCE_ROOT) {
       }
       return original(command, args, options);
     };
+  }
+  if (existsSync(join(process.env.I247_CONFORMANCE_ROOT, 't3-http-steps.json'))) {
+    useRecordedT3Http(process.env.I247_CONFORMANCE_ROOT);
   }
   syncBuiltinESMExports();
 }
