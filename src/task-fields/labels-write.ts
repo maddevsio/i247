@@ -10,13 +10,27 @@ import { labelsIssueSchema, labelsReadIssue, labelsRelations } from './labels-re
 /** Persisted operations are retried by observing their intended final value first. */
 export function labelsPublishBatch(plan: NativePlan) {
   const final = new Map(plan.operations.map(operation => [operationKey(operation), operation]));
-  const done = new Set([...final].filter(([, operation]) => nativeOperationValue(observe(plan, operation), operation) === operation.to).map(([key]) => key));
+  const done = completedOperations(plan, final);
   for (const operation of plan.operations) {
     if (done.has(operationKey(operation))) continue;
     if (nativeOperationState(observe(plan, operation), operation) === 'done') continue;
     apply(plan, operation);
     if (nativeOperationState(observe(plan, operation), operation) !== 'done') throw new VerbRefusal('Labels mutation readback mismatch; retry the same command');
   }
+}
+
+function completedOperations(plan: NativePlan, final: Map<string, NativeOperation>) {
+  const observed = new Map<string, ReturnType<typeof observe>>();
+  const done = new Set<string>();
+  for (const [key, operation] of final) {
+    let current = observed.get(operation.issue);
+    if (!current) {
+      current = observe(plan, operation);
+      observed.set(operation.issue, current);
+    }
+    if (nativeOperationValue(current, operation) === operation.to) done.add(key);
+  }
+  return done;
 }
 
 function operationKey(operation: NativeOperation) {
@@ -61,18 +75,28 @@ function apply(plan: NativePlan, operation: NativeOperation) {
   githubExec('gh', ['api', endpoint, '--method', 'PATCH', '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) });
 }
 
-export function ensureLabel(repository: string, name: string) {
+export function ensureLabel(repository: string, ...names: string[]) {
   const rows = githubExec('gh', ['api', '--paginate', '--jq', '.[]', `repos/${repository}/labels?per_page=100`], { encoding: 'utf8' });
-  const labels = rows.split('\n').filter(line => line.trim()).map(line => JSON.parse(line) as { name: string });
-  if (labels.some(label => label.name.toLowerCase() === name.toLowerCase())) return;
-  githubExec('gh', ['api', `repos/${repository}/labels`, '--method', 'POST', '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ name, color: 'ededed' }) });
+  const labels = new Set(rows.split('\n').filter(line => line.trim()).map(line => (JSON.parse(line) as { name: string }).name.toLowerCase()));
+  for (const name of names) {
+    const key = name.toLowerCase();
+    if (labels.has(key)) continue;
+    githubExec('gh', ['api', `repos/${repository}/labels`, '--method', 'POST', '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ name, color: 'ededed' }) });
+    labels.add(key);
+  }
 }
 
 /** Keep caller-owned receipts while adopting only the driver's verified body/label changes. */
-export function adoptLabelsPublication(before: { body: string; labels: { name: string }[] }, after: { body: string; labels: { name: string }[] }, state: NonNullable<ReturnType<typeof readBodyState>>) {
-  const observed = readBodyState(after.body, state.issue);
+export function adoptLabelsPublication(before: { body: string; labels: { name: string }[] }, after: { body: string; labels: { name: string }[] }, state: NonNullable<ReturnType<typeof readBodyState>>, number: number) {
+  let observed;
+  try { observed = readBodyState(after.body, state.issue); }
+  catch { observed = null; } // Invalid observed metadata cannot match the serialized body below.
   const expected = { ...state, taskFields: observed?.taskFields };
   const unrelated = (labels: { name: string }[]) => labels.map(label => label.name).filter(name => !/^(type|priority):/.test(name)).sort();
-  if (replaceBodyState(before.body, expected) !== after.body || JSON.stringify(unrelated(before.labels)) !== JSON.stringify(unrelated(after.labels))) throw new VerbRefusal('Issue changed during labels publication; inspect before retry');
+  const changes = [
+    ...(replaceBodyState(before.body, expected) !== after.body ? ['body'] : []),
+    ...(JSON.stringify(unrelated(before.labels)) !== JSON.stringify(unrelated(after.labels)) ? ['unrelated labels'] : []),
+  ];
+  if (changes.length) throw new VerbRefusal(`Issue #${number} changed during labels publication (${changes.join(' and ')}); inspect before retry`);
   state.taskFields = expected.taskFields;
 }

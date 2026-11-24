@@ -116,6 +116,12 @@ older than the 30-minute CI wait deadline retain admission and show their origin
 recovery instructions as stale. A verb refusal after a persisted start finishes
 its command receipt with exit 2.
 
+For the labels driver, a publication conflict names the existing issue and the
+changed fields (`body`, `unrelated labels`, or both). Inspect the issue and its
+unfinished receipt, then repeat the original `task-new` command. Recovery keeps
+unrelated labels and body edits outside the original requirements. Changed or
+unrecognizable requirements leave the receipt unfinished and name the same issue.
+
 See the [owned-evidence decision](adr/active/owned-exact-revision-evidence.md)
 for the publication and explicit-recovery boundary.
 

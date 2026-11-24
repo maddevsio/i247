@@ -50,6 +50,7 @@ it('refuses invalid metadata, foreign targets, changed peers and concurrent edit
   expect(() => f.fields.publishBatch({ ...f.plan, operations })).toThrow('target identity mismatch');
   const before = { ...issue, labels: [...issue.labels] };
   const state = readBodyState(issue.body, issue.html_url)!;
-  expect(() => adoptLabelsPublication(before, { ...issue, body: issue.body + '\nConcurrent edit' }, state)).toThrow('changed during labels publication');
-  expect(() => adoptLabelsPublication(before, { ...issue, labels: [...issue.labels, { name: 'concurrent' }] }, state)).toThrow('changed during labels publication');
+  const after = { ...issue, body: issue.body + '\nConcurrent edit', labels: [...issue.labels, { name: 'concurrent' }] };
+  expect(() => adoptLabelsPublication(before, after, state, 1)).toThrow('Issue #1 changed during labels publication (body and unrelated labels)');
+  expect(() => adoptLabelsPublication(before, { ...after, body: after.body.replace('```json', '```invalid') }, state, 1)).toThrow('Issue #1 changed during labels publication (body and unrelated labels)');
 });

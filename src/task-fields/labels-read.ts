@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { github, githubPages } from '../pr/pr-observation.js';
-import { readBodyState } from '../publication/github-body.js';
+import { readStoredBodyState } from '../publication/github-body.js';
 import { nativeIssueSchema, nativeReference, type NativeIssue } from '../native/native-schema.js';
 import { assertNativeIdentity } from '../native/native-read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -10,7 +10,7 @@ const relationsSchema = z.object({ parent: nativeReference.nullable().default(nu
 export const labelsFieldId = 'labels:priority';
 
 export function labelsRelations(body: string, url: string) {
-  return relationsSchema.parse(readBodyState(body, url)?.taskFields ?? {});
+  return relationsSchema.parse(readStoredBodyState(body, url)?.taskFields ?? {});
 }
 
 export function labelsInventory(repository: string) {
