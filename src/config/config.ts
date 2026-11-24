@@ -26,7 +26,7 @@ export const capabilitySchema = z.enum(['github.update', 'github.decision', 'cap
 const configurationLimits = {
   defaultStaleQueuedMinutes: 60,
   operatingRuleTextLimit: 300,
-  verificationTimeoutLimitMs: 1_200_000,
+  verificationTimeoutLimitMs: 1_800_000,
   defaultGithubRestReserve: 1_500,
   defaultGithubGraphqlReserve: 1_500,
   prProseLimit: 1_000,

@@ -16,13 +16,14 @@
         "repo",
         "view",
         "--json",
-        "nameWithOwner,defaultBranchRef,primaryLanguage"
+        "nameWithOwner,defaultBranchRef,primaryLanguage,isInOrganization"
       ],
       "stdout": {
         "nameWithOwner": "team/target",
         "defaultBranchRef": {
           "name": "main"
         },
+        "isInOrganization": false,
         "primaryLanguage": {
           "name": "TypeScript"
         }

@@ -11,6 +11,7 @@ import { queuedPriorityRuns, admitCiDispatch } from '../../src/ci/ci-priority.js
 import * as ci from '../../src/ci/ci.js';
 import { configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
 import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
+import { withGithubCommand } from '../../src/github/github-accounting.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let config: ReturnType<typeof configuration>;
 let total: number;
@@ -77,6 +78,26 @@ it('exposes the shared dispatch without a wait through CLI text and JSON', async
     for (const invalid of [args.concat('extra'), args.concat('--role', 'implementer'), ...['--config', '--pr', '--sha', '--ref'].map(flag => args.filter((_, index) => index !== args.indexOf(flag) && index !== args.indexOf(flag) + 1))]) expect(() => runCli(invalid, () => {})).toThrow('requires');
     expect(() => runCli([...args, '--project', 'absent'], () => {})).toThrow("Unknown option '--project'");
   } finally { loader.mockRestore(); }
+});
+
+it('reports a sent workflow while discovery is pending and profiles precedence and the write', async () => {
+  const temp = temporaryDirectory('ci-dispatch-');
+  config.root = temp.path;
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(config);
+  vi.mocked(ci.ciSnapshot).mockReturnValue(missing());
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const args = ['ci-dispatch', '--config', 'fixture.yaml', '--sha', candidateSha, '--pr', '18', '--ref', 'ordinary'];
+  const output: string[] = [];
+  try {
+    await withGithubCommand(() => runCli(args, text => output.push(text)));
+    expect(output[0]).toContain('CI dispatch sent; run discovery pending; next: i247 ci-status');
+    const progress = stderr.mock.calls.map(([line]) => String(line)).join('');
+    expect(progress).toMatch(/precedence \d+\.\ds; calls [1-9]\d*, writes 0/);
+    expect(progress).toMatch(/workflow request \d+\.\ds; calls 1, writes 1/);
+    await runCli([...args, '--format', 'json'], text => output.push(text));
+    expect(JSON.parse(output[1])).toMatchObject({ status: 'no-run', dispatch_sent: false });
+    expect(vi.mocked(execFileSync).mock.calls.filter(call => call[1]?.[0] === 'workflow')).toHaveLength(1);
+  } finally { temp.remove(); }
 });
 
 it('prints notices in priority rank and issue order while allowing dispatch', () => {

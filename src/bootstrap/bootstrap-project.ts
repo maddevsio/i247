@@ -1,6 +1,5 @@
 import { resolveHumanContact } from '../config/human-contact.js';
 import { configCommandFlag } from '../config/config-source.js';
-import { quote } from '../onboarding/process.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as decisionPolicy from '../publication/decisions.js';
 import { operatingRules } from './operating-rules.js';
@@ -16,11 +15,10 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
 
   const project = config;
 
-  const launcher = 'i247';
   const selector = configCommandFlag(configPath);
-  const trusted = quote(launcher) + selector;
+  const trusted = 'i247' + selector;
 
-  const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-impl|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, (_match, verb: string) => `${quote(launcher)} ${verb}${selector}`);
+  const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-impl|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, (_match, verb: string) => `i247 ${verb}${selector}`);
 
   const decision = project.githubReadiness ? Object.entries(decisionPolicy.decisionsFor(project.githubReadiness)).find(([, p]) => p.roles.includes(roleId)) : undefined;
   return { config, roleId, projectId, role, project, trusted, selector, selected, decision: decision?.[1], decisionVerb: decision?.[0] === 'review' ? 'review' : 'decide' };

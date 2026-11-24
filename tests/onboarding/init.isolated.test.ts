@@ -21,7 +21,7 @@ function fixture() {
   mkdirSync(join(directory.path, '.github/workflows'), { recursive: true });
   writeFileSync(join(directory.path, '.github/workflows/check.yml'), 'jobs:\n  check: {}\n  lint: { name: Lint }\n');
   vi.mocked(probe).mockImplementation((_command, args) => {
-    if (args[0] === 'repo') return JSON.stringify({ nameWithOwner: 'team/project', defaultBranchRef: { name: 'trunk' }, primaryLanguage: { name: 'TypeScript' } });
+    if (args[0] === 'repo') return JSON.stringify({ nameWithOwner: 'team/project', defaultBranchRef: { name: 'trunk' }, primaryLanguage: { name: 'TypeScript' }, isInOrganization: true });
     if (args.includes('user')) return 'publisher';
     return JSON.stringify({ workflows: [{ path: '.github/workflows/check.yml' }] });
   });
@@ -36,6 +36,10 @@ it('renders the standard topology with detected facts and valid root-relative co
     const config = parseConfig(parse(result.text), directory.path);
     expect(result.id).toBe('project');
     expect(result.text).toContain('default branch: trunk; source language: TypeScript');
+    expect(result.text).toContain('# Configuration format version.\nversion: 1');
+    expect(result.text).not.toContain('never the live i247 config');
+    expect(result.text).not.toContain('Paths resolve relative to this template');
+    expect(config.tasks.driver).toBe('native');
     expect(config.githubReadiness).toMatchObject({ repository: 'team/project', bodyWriter: 'publisher', requiredChecks: ['check', 'Lint'] });
     expect(config.scheduling?.threads).toEqual({});
     expect(Object.keys(config.scheduling?.schedules ?? {}).sort()).toEqual(['coordinator-tick', 'flow', 'supervisor-tick']);
@@ -59,9 +63,11 @@ it('renders the standard topology with detected facts and valid root-relative co
 it('derives a valid project ID with absent readme/language and the first discovered workflow', () => {
   const directory = fixture();
   try {
-    vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'team/1.App', defaultBranchRef: { name: 'main' }, primaryLanguage: null }));
-    expect(renderInitialConfig(directory.path).id).toBe('project-app');
-    expect(parse(renderInitialConfig(directory.path).text)).toHaveProperty('context', {});
+    vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'person/1.App', defaultBranchRef: { name: 'main' }, primaryLanguage: null, isInOrganization: false }));
+    const result = renderInitialConfig(directory.path);
+    expect(result.id).toBe('project-app');
+    expect(parse(result.text)).toMatchObject({ context: {}, tasks: { driver: 'labels' } });
+    expect(probe).toHaveBeenCalledWith('gh', expect.arrayContaining([expect.stringContaining('isInOrganization')]), directory.path);
   } finally { directory.remove(); }
 });
 

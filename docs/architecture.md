@@ -107,12 +107,13 @@ to four requests/two writes, and an unchanged repeat needs one query/no writes.
 These process-boundary budgets do not establish the live under-five-second AC.
 
 Merge-result readiness uses four requests in two sequential rounds. Round one is
-the GraphQL snapshot, including the identity step (number 5) from each check run.
+the GraphQL snapshot, including the first ten step names from each check run.
 Its input-derived full tuple claim, or a legacy full workflow run title, supplies
 addresses for three concurrent REST reads: factory refs, the claimed merge commit,
-and exact-attempt jobs. The merge-result query bounds 2426 connection nodes
+and exact-attempt jobs. The merge-result query bounds 11876 connection nodes
 (12 estimated primary points); head-only snapshots retain 1376 nodes (one point).
-A missing, moved or incomplete identity step falls back for short titles. The ref must select that exact commit, its two ordered
+A short title without an identity name in that page uses the REST observation,
+which reads step names from the exact job attempt. The ref must select that exact commit, its two ordered
 parents must match the live base and PR head, and job ownership must match the
 run/attempt/commit. The batch holds three ordinary read admissions, accounts for
 each request, and bounds each child to 30 seconds and the batch to 35 seconds.

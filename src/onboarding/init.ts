@@ -15,9 +15,9 @@ const bootstrapSchema = z.looseObject({
 });
 
 function repositoryFacts(root: string) {
-  const raw = probe('gh', ['repo', 'view', '--json', 'nameWithOwner,defaultBranchRef,primaryLanguage'], root);
+  const raw = probe('gh', ['repo', 'view', '--json', 'nameWithOwner,defaultBranchRef,primaryLanguage,isInOrganization'], root);
   if (!raw) throw new VerbRefusal('Cannot detect GitHub repository; run gh auth login and gh repo view from the target checkout');
-  const repo = JSON.parse(raw) as { nameWithOwner: string; defaultBranchRef: { name: string }; primaryLanguage: { name: string } | null };
+  const repo = JSON.parse(raw) as { nameWithOwner: string; defaultBranchRef: { name: string }; primaryLanguage: { name: string } | null; isInOrganization: boolean };
   const login = probe('gh', ['api', 'user', '--jq', '.login'], root);
   if (!login) throw new VerbRefusal('Cannot detect publishing login; run gh auth status');
   const workflows = probe('gh', ['api', `repos/${repo.nameWithOwner}/actions/workflows`], root);
@@ -46,6 +46,7 @@ export function renderInitialConfig(root: string) {
   const retained = ['ci', 'delivery', 'root', 'tasks', 'priorities', 'language', 'findingClasses', 'verification', 'githubReadiness', 'context', 'policy', 'decisions', 'workflow'];
   for (const key of Object.keys(standard)) if (!retained.includes(key) && !['version', 'id', 'profiles', 'roles', 'topology', 'state'].includes(key)) doc.deleteIn([...prefix, key]);
   doc.setIn([...prefix, 'root'], '.');
+  if (facts.isInOrganization === false) doc.setIn(['tasks', 'driver'], 'labels');
   doc.setIn([...prefix, 'context'], existsSync(join(root, 'README.md')) ? { entry: 'README.md' } : {});
   doc.setIn([...prefix, 'githubReadiness', 'repository'], facts.nameWithOwner);
   doc.setIn([...prefix, 'githubReadiness', 'bodyWriter'], facts.login);

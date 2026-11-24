@@ -12,6 +12,7 @@ export function requestValues(command: string, values: Values, positionals: stri
   if (input !== undefined && positionals.length > 1) throw new VerbRefusal('Use flags OR JSON/Markdown input; do not mix positionals');
   const request = positionalRequest(command, input === undefined ? flags : encodedRequest(command, input, flags, inputFormat), positionals);
   if (command === 'ci-dispatch' && !request.ref) throw new VerbRefusal('ci-dispatch requires --ref <branch>');
+  if (command === 'ci-status' && request.pr === undefined && request.sha === undefined) throw new VerbRefusal('Usage: i247 ci-status --pr N or i247 ci-status --sha <full-sha>');
   const result = commandSchema(command, { ...request, config: request.config ?? defaultConfig }).safeParse(request);
   if (!result.success) throw new VerbRefusal(`${command} requires schema-valid input: ${result.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
   const parsed = result.data as Values;
