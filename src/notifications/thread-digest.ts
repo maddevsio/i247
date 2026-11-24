@@ -2,7 +2,7 @@ import { percentScale } from '../model/percent.js';
 import type { threadObservationSensor } from '../sensors/thread-observation/sensor.js';
 import { rendererCopy } from '../locales/renderer-copy.js';
 
-type Observation = ReturnType<typeof threadObservationSensor>;
+type Observation = Awaited<ReturnType<typeof threadObservationSensor>>;
 type Subject = Observation['subjects'][number];
 type Facts = NonNullable<Subject['observation']>;
 type Queue = Facts['queue'];

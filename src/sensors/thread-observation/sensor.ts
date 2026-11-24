@@ -3,29 +3,38 @@ import { currentWorkerRoster, type WorkerBoard } from './current-roster.js';
 import type { SensorConfig } from '../../config/sensor-config.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { assertProject } from '../../config/project-identity.js';
+import { urgentMessagePriorities } from '../../config/task-priority.js';
 import { observationSubjects, observationAudience } from './subjects.js';
 import { readThreadMetadata } from './thread-reader.js';
 import { threadObservationBrief } from './observation.js';
 
+function deliveryGuidance(config: FactoryConfig, facts: Awaited<ReturnType<typeof readThreadMetadata>>) {
+  const priorities = urgentMessagePriorities(config.priorities);
+  if (!priorities.length || facts.queue.runtime?.execution !== 'active-run') {
+    return 'QUEUE for this recipient. STEER requires an observed active turn and an urgent task action.';
+  }
+  return `QUEUE for routine messages. Consider STEER only for ${config.communication.intents.act} on urgent tasks (${priorities.join(', ')}) that need the active turn's attention. STEER can interrupt tools. Choose the mode explicitly.`;
+}
+
 /** Acquire only resolved current graph subjects; workers are never selected by global role ID. */
-function observeThread(config: FactoryConfig, subject: ReturnType<typeof observationSubjects>[number], policy: SensorConfig['threadObservation'], remaining: number) {
+async function observeThread(config: FactoryConfig, subject: ReturnType<typeof observationSubjects>[number], policy: SensorConfig['threadObservation'], remaining: number) {
   const { role, key, binding, placement } = subject;
   const resolved = { ...binding, threadId: binding.threadId ?? null };
   if (!config.scheduling || !binding.threadId || remaining <= 0) {
     return { status: 'unknown', subjectRole: role, key, placement, binding: resolved,
       reason: binding.recovery ?? (remaining <= 0 ? 'Thread observation deadline elapsed' : 'scheduling.command unavailable; no executable observation') };
   }
-  const facts = readThreadMetadata(config.scheduling.command, {
+  const facts = await readThreadMetadata(config.scheduling.command, {
     role, instance: key, threadId: binding.threadId, bindingSource: binding.provenance,
-  }, () => new Date().toISOString(), policy?.freshnessMs ?? 0, policy?.contextSourcePath, remaining);
+  }, () => new Date().toISOString(), policy?.freshnessMs, policy?.contextSourcePath, remaining);
   return { status: 'partial', subjectRole: role, key, placement, binding: resolved,
     freshnessPolicy: `freshnessMs=${policy?.freshnessMs ?? 0}; no retained observation reuse`,
     contextSource: facts.capabilities.context,
-    observation: facts, brief: threadObservationBrief(facts) };
+    observation: facts, brief: `${threadObservationBrief(facts)} ${deliveryGuidance(config, facts)}` };
 }
 
 /** Render the owning sensor result, including unresolved binding and acquisition limits. */
-function formatSensorResult(data: ReturnType<typeof observeThread>): string {
+function formatSensorResult(data: Awaited<ReturnType<typeof observeThread>>): string {
   const binding = data.binding;
   const routing = `binding=${binding.provenance}, mismatch=${binding.mismatch}, state=${binding.stateStatus}, liveness=${binding.liveness}; ${binding.recovery ?? ''}`;
   const details = data.observation
@@ -34,7 +43,20 @@ function formatSensorResult(data: ReturnType<typeof observeThread>): string {
   return `${data.status}: ${details}; ${routing}`;
 }
 
-export function threadObservationSensor(config: FactoryConfig, project: string, board?: WorkerBoard | null) {
+async function observeSubjects(config: FactoryConfig, selected: ReturnType<typeof observationSubjects>, policy: SensorConfig['threadObservation'], deadline: number) {
+  const workers = policy?.workerRoles ?? [];
+  const subjects = [];
+  for (const subject of selected) {
+    const facts = await observeThread(config, subject, policy, deadline - Date.now());
+    const worker = workers.includes(subject.role) && subject.placement.placement === 'delegate';
+    subjects.push({ ...facts, ...('issue' in subject ? { issue: subject.issue as number } : {}), worker, actionable: !worker || (facts.observation?.queue.runtime?.pendingRuntimeRequests ?? 0) > 0,
+      recipientRole: worker ? subject.recipientRole : null,
+      recipientThreadId: worker ? subject.recipientThreadId : null, brief: formatSensorResult(facts) });
+  }
+  return subjects;
+}
+
+export async function threadObservationSensor(config: FactoryConfig, project: string, board?: WorkerBoard | null) {
   assertProject(config, project);
   const settings = config.sensors?.['thread-observation'];
   const audience = observationAudience(config, settings?.audience ?? []);
@@ -42,17 +64,10 @@ export function threadObservationSensor(config: FactoryConfig, project: string, 
     return { status: 'unknown', subjectRole: null,
       brief: 'unknown; explicit configured standalone audience required; binding=unknown', audience, subjects: [] };
   }
-  const workers = settings.threadObservation?.workerRoles ?? [];
   const deadline = Date.now() + (settings.timeoutMs ?? defaultSensorTimeoutMs);
   const roster = board === undefined ? undefined : currentWorkerRoster(config, board, deadline);
   const selected = roster ? [...observationSubjects(config, true), ...roster.subjects] : observationSubjects(config);
-  const subjects = selected.map(subject => {
-    const facts = observeThread(config, subject, settings.threadObservation, deadline - Date.now());
-    const worker = workers.includes(subject.role) && subject.placement.placement === 'delegate';
-    return { ...facts, ...('issue' in subject ? { issue: subject.issue as number } : {}), worker, actionable: !worker || (facts.observation?.queue.runtime?.pendingRuntimeRequests ?? 0) > 0,
-      recipientRole: worker ? subject.recipientRole : null,
-      recipientThreadId: worker ? subject.recipientThreadId : null, brief: formatSensorResult(facts) };
-  });
+  const subjects = await observeSubjects(config, selected, settings.threadObservation, deadline);
   const queueThreshold = settings.thresholds.find(threshold => threshold.path === 'observation.queue.visibleQueuedCount')?.above ?? null;
   return { ...subjects.find(subject => !subject.worker), status: 'partial', audience, subjects, ...(roster ? { rosterComplete: roster.complete, queueThreshold } : {}),
     brief: subjects.map(subject => subject.brief).join('; ') };
@@ -67,7 +82,7 @@ export function threadSensorBrief(data: unknown, actNow: boolean | null): string
 
 /** Worker observations travel only to their receipt-backed owning coordinator when actionable. */
 export function threadObservationForAudience(raw: unknown, role?: string) {
-  const data = raw as ReturnType<typeof threadObservationSensor>;
+  const data = raw as Awaited<ReturnType<typeof threadObservationSensor>>;
   if (!data || !Array.isArray(data.subjects) || !data.subjects.length) return raw;
   const subjects = data.subjects.filter(subject => !subject.worker || ('rosterComplete' in data || subject.actionable) && subject.recipientRole === role);
   return { ...data, subjects, brief: subjects.length ? subjects.map(subject => subject.brief).join('; ')

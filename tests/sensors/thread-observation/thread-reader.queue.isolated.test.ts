@@ -1,0 +1,51 @@
+import { emptyQueue, http, native, reply, requestedAt, threadId, threadPath } from '../../fixtures/runtime/t3-transport.js';
+import { expect, it } from 'vitest';
+import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
+import { renderSense, sense } from '../../../src/sensors/sense.js';
+import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
+import { snapshot } from './fixtures.js';
+
+function configuredThread(activeRunId: string | null, pendingRequestCount: number) {
+  const { config } = stateInstallation();
+  const thread = { ...snapshot().runtime!.thread, threadId, activeRunId, pendingRequestCount };
+  const command = [process.execPath, '-e', `console.log(${JSON.stringify(JSON.stringify({ thread }))})`, '--'];
+  config.scheduling = { command, threads: { coordinator: threadId }, schedules: {}, alias: 'test' };
+  config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['coordinator'] }) };
+  config.priorities = [{ name: 'interrupt', urgentMessages: true }, 'normal'];
+  config.communication.intents.act = 'action';
+  return config;
+}
+
+it('counts held queued runs and renders urgency guidance for the observed active turn', async () => {
+  const config = configuredThread('active', 0);
+  const runs = [
+    { id: 'active', status: 'running', ordinal: 1, requestedAt },
+    { id: 'held', status: 'queued', ordinal: 2, queueHeld: true, requestedAt },
+    { id: 'next', status: 'queued', ordinal: 3, requestedAt },
+  ];
+  reply.thread = () => Response.json({ ...emptyQueue, projection: { ...emptyQueue.projection, runs } });
+  const report = await sense(config, config.id, 'thread-observation');
+  expect(http.mock.calls.map(([url]) => url.pathname)).toEqual(['/.well-known/t3/environment', threadPath]);
+  expect(native.mock.calls.map(([, args]) => args[2])).toEqual(['issue', 'revoke']);
+  expect(report.sensors[0].data).toMatchObject({ observation: { queue: {
+    queuedCount: 2, visibleQueuedCount: 2, countFidelity: 'observed-total', source: 'T3 Orchestrator V2',
+  } } });
+  const brief = renderSense(report);
+  expect(brief).toContain('QUEUE for routine messages');
+  expect(brief).toContain('STEER only for action on urgent tasks (interrupt)');
+  expect(brief).toContain('Choose the mode explicitly');
+});
+
+it.each([{ status: 200, count: 0 }, { status: 503, count: null }])(
+  'keeps runtime requests separate from queue depth when HTTP returns $status',
+  async ({ status, count }) => {
+    const config = configuredThread('active', 2);
+    reply.thread = () => Response.json(emptyQueue, { status });
+    const report = await sense(config, config.id, 'thread-observation');
+    expect(report.sensors[0].data).toMatchObject({ observation: { queue: {
+      queuedCount: count, runtime: { pendingRuntimeRequests: 2, execution: 'runtime-request-wait-unclassified' },
+    } } });
+    expect(renderSense(report)).toContain(`total=${count ?? 'unknown'}`);
+    expect(renderSense(report)).toContain('QUEUE for this recipient');
+  },
+);

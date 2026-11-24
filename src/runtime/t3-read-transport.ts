@@ -38,12 +38,17 @@ async function receive(response: IncomingMessage) {
   return { status, ok: status >= ok && status < multipleChoices, text: Buffer.concat(chunks).toString('utf8') };
 }
 
-function responseBody(url: URL, method: 'GET' | 'POST', token?: string) {
+function readSignal(deadline?: AbortSignal) {
+  const timeout = AbortSignal.timeout(t3ReadTimeoutMs);
+  return deadline ? AbortSignal.any([deadline, timeout]) : timeout;
+}
+
+function responseBody(url: URL, method: 'GET' | 'POST', token?: string, deadline?: AbortSignal) {
   const headers = { 'x-t3-orchestration-protocol': String(t3Protocol), ...token && { authorization: `Bearer ${token}` } };
   const request = url.protocol === 'https:' ? requestHttps : requestHttp;
   // Direct loopback HTTP uses no redirect, proxy, or remote credential forwarding.
   return new Promise<Awaited<ReturnType<typeof receive>>>((resolve, reject) => {
-    request(url, { method, headers, agent: false, signal: AbortSignal.timeout(t3ReadTimeoutMs) }, response => {
+    request(url, { method, headers, agent: false, signal: readSignal(deadline) }, response => {
       void receive(response).then(resolve, reject);
     }).once('error', reject).end();
   }).catch(() => {
@@ -53,17 +58,17 @@ function responseBody(url: URL, method: 'GET' | 'POST', token?: string) {
   });
 }
 
-export async function t3ReadRequest(origin: URL, path: string, token: string, method: 'GET' | 'POST') {
-  const response = await responseBody(new URL(path, origin), method, token);
+export async function t3ReadRequest(origin: URL, path: string, token: string, method: 'GET' | 'POST', deadline?: AbortSignal) {
+  const response = await responseBody(new URL(path, origin), method, token, deadline);
   if (response.status === unauthorized || response.status === forbidden) throw t3Refusal('AUTH_FAILED', 'the server rejected the scoped session');
   if (response.status === notFound && method === 'GET') throw t3Refusal('THREAD_NOT_FOUND', 'the server could not find the requested thread');
   if (!response.ok) throw t3Refusal('INCOMPATIBLE', `read endpoint returned HTTP ${response.status}`);
   return t3Json(response.text, 'the T3 read endpoint');
 }
 
-async function localOrigin(home: string) {
+async function localOrigin(home: string, deadline?: AbortSignal) {
   const path = join(home, 'userdata', 'server-runtime.json');
-  const text = await readFile(path, { encoding: 'utf8', signal: AbortSignal.timeout(t3ReadTimeoutMs) })
+  const text = await readFile(path, { encoding: 'utf8', signal: readSignal(deadline) })
     .catch(() => { throw t3Refusal('UNAVAILABLE', 'local server runtime file could not be read'); });
   const runtime = runtimeSchema.safeParse(t3Json(text, 'the local runtime file'));
   if (!runtime.success) throw t3Refusal('INCOMPATIBLE', 'local server runtime file has an unsupported format');
@@ -75,10 +80,10 @@ async function localOrigin(home: string) {
   return url;
 }
 
-export async function discoverT3Reader() {
+export async function discoverT3Reader(deadline?: AbortSignal) {
   const home = process.env.T3CODE_HOME || join(homedir(), '.t3');
-  const origin = await localOrigin(home);
-  const response = await responseBody(new URL('/.well-known/t3/environment', origin), 'GET');
+  const origin = await localOrigin(home, deadline);
+  const response = await responseBody(new URL('/.well-known/t3/environment', origin), 'GET', undefined, deadline);
   if (!response.ok) throw t3Refusal('INCOMPATIBLE', `server descriptor returned HTTP ${response.status}`);
   const descriptor = descriptorSchema.safeParse(t3Json(response.text, 'the T3 environment descriptor'));
   if (!descriptor.success) throw t3Refusal('INCOMPATIBLE', 'server descriptor must advertise Orchestrator V2');

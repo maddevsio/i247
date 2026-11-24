@@ -51,18 +51,31 @@ function completePages(queue: NonNullable<ObservationInput['queue']>) {
     && queue.pages.slice(0, -1).every(page => page.nextCursor !== null));
 }
 
-export function queueFacts(input: ObservationInput) {
-  const runtime = runtimeFacts(input);
+function observedQueue(input: ObservationInput) {
   const queue = input.queue;
-  const valid = queue && queue.threadId === input.subject.threadId && fresh(queue.observedAt, input);
+  if (!queue) return { ids: [], complete: false, total: null, source: 'unknown', observedAt: null };
+  const valid = queue.threadId === input.subject.threadId && fresh(queue.observedAt, input);
   const ids = valid ? [...new Set(queue.pages.flatMap(page => page.items.map(item => item.queuedRunId)))] : [];
   const complete = Boolean(valid && completePages(queue));
-  const visibleCountFidelity = complete ? 'observed-visible-list' : 'lower-bound';
+  const total = complete && queue.source ? ids.length : null;
+  return { ids, complete, total, source: queue.source ?? 'T3 MCP supplied snapshots', observedAt: valid ? queue.observedAt : null };
+}
+
+function countFidelity(queue: ReturnType<typeof observedQueue>) {
+  if (queue.observedAt === null) return 'unknown';
+  if (queue.total !== null) return 'observed-total';
+  return queue.complete ? 'observed-visible-list' : 'lower-bound';
+}
+
+export function queueFacts(input: ObservationInput) {
+  const runtime = runtimeFacts(input);
+  const queue = observedQueue(input);
+  const { ids, complete, source, observedAt } = queue;
   const ageMs = runtime ? oldestAge(input, ids, complete) : null;
-  return { source: 'T3 MCP supplied snapshots', observedAt: valid ? queue.observedAt : null,
-    freshness: valid ? 'fresh-by-age' : 'unknown', fidelity: valid ? 'observed' : 'unknown',
-    countFidelity: valid ? visibleCountFidelity : 'unknown',
-    visibleQueuedCount: valid ? ids.length : null, queuedCount: null, complete,
+  return { source, observedAt,
+    freshness: observedAt ? 'fresh-by-age' : 'unknown', fidelity: observedAt ? 'observed' : 'unknown',
+    countFidelity: countFidelity(queue),
+    visibleQueuedCount: observedAt ? ids.length : null, queuedCount: queue.total, complete,
     oldestAgeMs: ageMs, ageMeaning: 'since run request; non-atomic visible-list join',
     runtime, recommendation: recommendation(input, ids, runtime?.activeRunId ?? null),
     automaticAction: null };

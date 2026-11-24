@@ -41,11 +41,11 @@ function rosterFixture() {
   return { config, store, timeouts, timing, execute };
 }
 
-it('observes only verified current assignments from the supplied board, with one deadline', () => {
+it('observes only verified current assignments from the supplied board, with one deadline', async () => {
   const { config, store, timeouts, timing, execute } = rosterFixture();
   try {
     const board = { tasks: [row(793, 'current'), row(793, 'current'), row(778, 'historical', false)] };
-    const facts = threadObservationSensor(config, config.id, board);
+    const facts = await threadObservationSensor(config, config.id, board);
     expect(facts).toMatchObject({ rosterComplete: true, queueThreshold: 2 });
     expect(facts.subjects.map(subject => subject.binding.threadId)).toEqual(['parent', 'current']);
     expect(threadObservationForAudience(facts, 'coordinator')).toMatchObject({ subjects: [
@@ -53,9 +53,9 @@ it('observes only verified current assignments from the supplied board, with one
     ] });
     expect(timeouts).toEqual([100, 90]);
     expect(activeWorkerCount(config, facts, Date.now())).toBe(1);
-    expect(activeWorkerCount(config, threadObservationSensor(config, config.id, { tasks: [] }), Date.now())).toBe(0);
+    expect(activeWorkerCount(config, await threadObservationSensor(config, config.id, { tasks: [] }), Date.now())).toBe(0);
     for (const snapshot of [null, { tasks: [row(795, 'missing')] }]) {
-      const missing = threadObservationSensor(config, config.id, snapshot);
+      const missing = await threadObservationSensor(config, config.id, snapshot);
       expect(missing).toMatchObject({ rosterComplete: false });
       expect(activeWorkerCount(config, missing, Date.now())).toBeNull();
     }
@@ -63,7 +63,7 @@ it('observes only verified current assignments from the supplied board, with one
     // The coordinator metadata can consume the whole budget before a current worker is read.
     timing.readMs = 100;
     execute.mockClear();
-    const exhausted = threadObservationSensor(config, config.id, board);
+    const exhausted = await threadObservationSensor(config, config.id, board);
     expect(execute).toHaveBeenCalledOnce();
     expect(exhausted.subjects[1]).toMatchObject({ status: 'unknown', reason: 'Thread observation deadline elapsed' });
     expect(activeWorkerCount(config, exhausted, Date.now())).toBeNull();
@@ -72,7 +72,7 @@ it('observes only verified current assignments from the supplied board, with one
     store.update((state, save) => { state!.bindings[key].status = 'stale'; save(state!); });
     timing.readMs = 10;
     execute.mockClear();
-    const stale = threadObservationSensor(config, config.id, board);
+    const stale = await threadObservationSensor(config, config.id, board);
     expect(execute).toHaveBeenCalledOnce();
     expect(stale).toMatchObject({ rosterComplete: false, subjects: [{ subjectRole: 'coordinator' }] });
     expect(activeWorkerCount(config, stale, Date.now())).toBeNull();
@@ -84,14 +84,14 @@ it('observes only verified current assignments from the supplied board, with one
       save(state!);
     });
     execute.mockClear();
-    const misplaced = threadObservationSensor(config, config.id, board);
+    const misplaced = await threadObservationSensor(config, config.id, board);
     expect(misplaced).toMatchObject({ rosterComplete: false, subjects: [{ subjectRole: 'coordinator' }] });
     expect(execute).toHaveBeenCalledOnce();
 
     const now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 100).mockReturnValueOnce(now);
     try {
-      const expired = threadObservationSensor(config, config.id, board);
+      const expired = await threadObservationSensor(config, config.id, board);
       expect(expired).toMatchObject({ rosterComplete: false, subjects: [{ subjectRole: 'coordinator', status: 'unknown' }] });
     } finally { clock.mockRestore(); }
   } finally {

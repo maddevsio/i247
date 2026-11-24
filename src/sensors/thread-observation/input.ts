@@ -30,7 +30,7 @@ export const observationInput = z.object({
     }),
     recentRuns: z.array(z.object({ runId: id, status: id, requestedAt: id })),
   }).nullable(),
-  queue: z.object({ observedAt: id, threadId: id, startsAtBeginning: z.boolean(),
+  queue: z.object({ source: z.literal('T3 Orchestrator V2').optional(), observedAt: id, threadId: id, startsAtBeginning: z.boolean(),
     pages: z.array(z.object({ items: z.array(z.object({ queuedRunId: id })),
       nextCursor: z.number().nullable() })),
   }).nullable(),

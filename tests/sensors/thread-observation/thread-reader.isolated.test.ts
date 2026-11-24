@@ -15,17 +15,17 @@ function rawMetadata() {
 }
 
 describe('verified executable thread metadata boundary', () => {
-  it.each([{ command: '/portable/bin/t3' }, { command: ['node', '/portable/t3.mjs'] }])('reads configured $command without collecting messages', ({ command }) => {
+  it.each([{ command: '/portable/bin/t3' }, { command: ['node', '/portable/t3.mjs'] }])('reads configured $command without collecting messages', async ({ command }) => {
     execute.mockReturnValue(JSON.stringify(rawMetadata()));
     const input = snapshot();
-    const result = readThreadMetadata(command, input.subject, () => input.now, input.freshMs);
+    const result = await readThreadMetadata(command, input.subject, () => input.now, input.freshMs);
     const [executable, args, options] = execute.mock.calls[0];
     expect(executable).toBe(typeof command === 'string' ? command : process.execPath);
     expect(args).toEqual([...(typeof command === 'string' ? [] : command.slice(1)),
       'thread', 'show', input.subject.threadId, '--messages', '0', '--json']);
     expect(options).toMatchObject({ timeout: 30000, maxBuffer: 1048576, encoding: 'utf8' });
     expect(result).toMatchObject({ acquisition: 'thread-metadata-only',
-      capabilities: { threadMetadata: 'observed', context: 'unknown', queue: 'unsupported', approvals: 'unsupported' } });
+      capabilities: { threadMetadata: 'observed', context: 'unknown', queue: 'unknown', approvals: 'unsupported' } });
     expect(result.queue.runtime).toMatchObject({ observedAt: input.now, providerInstanceId: 'synthetic-provider',
       model: 'synthetic-model', latestRunId: 'last-run', pendingRuntimeRequests: 0, inputWait: null, approvalState: 'unknown' });
     expect(result.queue.visibleQueuedCount).toBeNull();
@@ -40,9 +40,9 @@ describe('verified executable thread metadata boundary', () => {
     { payload: '{', reason: 'unavailable or invalid JSON' },
     { payload: JSON.stringify({ thread: { ...rawMetadata().thread, threadId: 'other' } }), reason: 'binding mismatch' },
     { payload: 'process-error', reason: 'unavailable or invalid JSON' },
-  ])('preserves unknown for $reason', ({ payload, reason }) => {
+  ])('preserves unknown for $reason', async ({ payload, reason }) => {
     execute.mockImplementation(() => { if (payload === 'process-error') throw new Error('private stderr'); return payload; });
-    const input = snapshot(); const facts = readThreadMetadata('/portable/t3', input.subject, () => input.now, 60000);
+    const input = snapshot(); const facts = await readThreadMetadata('/portable/t3', input.subject, () => input.now, 60000);
     expect(facts.acquisition).toBe('thread-metadata-unavailable');
     expect(facts.acquisitionReason).toContain(reason);
     expect(facts.queue.runtime).toBeNull();

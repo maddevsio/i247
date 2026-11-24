@@ -95,7 +95,7 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
       let observation: unknown;
       if (useWorker) observation = await sensorProcess(config, project, id, rawShared, workerBoard);
       else if (settings.command) observation = commandData(settings.command, config.root, timeout);
-      else if (workerBoard !== undefined) observation = threadObservationSensor(config, project, workerBoard);
+      else if (workerBoard !== undefined) observation = await threadObservationSensor(config, project, workerBoard);
       else observation = await builtin!.read(config, project);
       data = schema.parse(observation);
     } catch (error) {
@@ -117,7 +117,7 @@ export function senseSnapshots(config: FactoryConfig, report: AcquiredReport, co
   const observed = (id: string) => !config.sensors?.[id]?.command
     ? report.sensors.find(sensor => sensor.id === id && sensor.status === 'observed')?.data : undefined;
   const board = (observed('board') as ReturnType<typeof boardSensor.read> | undefined)?.snapshot ?? null;
-  const threads = observed('thread-observation') as ReturnType<typeof threadObservationSensor> | undefined;
+  const threads = observed('thread-observation') as Awaited<ReturnType<typeof threadObservationSensor>> | undefined;
   return { now, core, board, facts: board?.tasks.map(task => task.facts) ?? null,
     capacity: observed('capacity') as AdviceSnapshots['capacity'],
     runtime: threads?.subjects?.flatMap(subject => subject.observation ? [subject.observation] : []) ?? null };
