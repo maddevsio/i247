@@ -31,6 +31,7 @@ const externalLabel = { name: 'external-triage-label' };
 
 it('normal labels creation publishes and verifies one child without writing the parent', () => {
   const f = creation();
+  f.add(2).title = 'Labels child';
   expect(f.run()).toMatchObject({ issue: 90, label: 'ready' });
   expect(f.issuePosts()).toHaveLength(1);
   expect(f.receipt()).toMatchObject({ issue: 90, exit: 0 });
@@ -69,4 +70,22 @@ it.each(['Labels task.', '## Problem / goal'])('refuses a conflicting body edit 
   expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
   expect(f.receipt()).toMatchObject({ finishedAt: null });
   expect(f.created().body).toContain('\nChanged externally.');
+});
+
+it('finds the unfinished creation receipt when a required inner heading was renamed', () => {
+  const f = creation();
+  f.interleave(issue => { issue.body += externalNote; });
+  expect(f.run).toThrow('Issue #90 changed during labels publication (body)');
+  expect(f.receipt()).toMatchObject({ issue: 0, finishedAt: null });
+  const editedBody = f.created().body.replace('\n## In scope\n', '\n## Revised scope\n');
+  f.created().body = editedBody;
+  f.labels.delete('ready');
+
+  const before = f.calls.length;
+  expect(f.run).toThrow(new Error('Issue #90 body conflicts with the original task-new requirements; inspect the existing issue before retry'));
+  expect(f.calls.slice(before)).toHaveLength(4);
+  expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
+  expect(f.issuePosts()).toHaveLength(1);
+  expect(f.created().body).toBe(editedBody);
+  expect(f.created().labels).toContainEqual({ name: 'waiting' });
 });
