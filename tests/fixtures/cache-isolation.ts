@@ -8,10 +8,14 @@ import { temporaryDirectory } from './temp-directory.js';
 // stay real; independent-process persistence tests select their own ordinary temp root.
 const cache = temporaryDirectory('factory-test-cache-', existsSync('/dev/shm') ? '/dev/shm' : undefined);
 const original = process.env.XDG_CACHE_HOME;
+const originalT3Home = process.env.T3CODE_HOME;
 process.env.XDG_CACHE_HOME = cache.path;
+process.env.T3CODE_HOME = join(cache.path, 't3');
 afterAll(() => {
   if (original === undefined) delete process.env.XDG_CACHE_HOME;
   else process.env.XDG_CACHE_HOME = original;
+  if (originalT3Home === undefined) delete process.env.T3CODE_HOME;
+  else process.env.T3CODE_HOME = originalT3Home;
   cache.remove();
 });
 

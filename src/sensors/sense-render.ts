@@ -64,7 +64,7 @@ function numericSensorLine(sensor: SenseReport['sensors'][number], language: str
 }
 
 function threadDigestBrief(raw: unknown, actNow: boolean | null) {
-  const data = raw as ReturnType<typeof threadObservationSensor> | null;
+  const data = raw as Awaited<ReturnType<typeof threadObservationSensor>> | null;
   const subjects = Array.isArray(data?.subjects) ? data.subjects : [];
   const attention = subjects.flatMap(subject => {
     const queue = subject.observation?.queue;

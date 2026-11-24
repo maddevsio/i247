@@ -81,14 +81,14 @@ function registeredInstallation(threadId: string, source: string) {
     expect(renderSense(await sense(setup.config, setup.config.id, 'thread-observation')))
       .toContain('unknown; observation brief unavailable');
   });
-  it('uses runtime binding without creating bindings or state', () => {
+  it('uses runtime binding without creating bindings or state', async () => {
     const setup = registeredInstallation('runtime-thread', 'host receipt');
     vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: { ...snapshot().runtime!.thread, threadId: 'runtime-thread' } }));
-    expect(telemetrySensors['thread-observation'].read(setup.config, setup.config.id)).toMatchObject({
+    expect(await telemetrySensors['thread-observation'].read(setup.config, setup.config.id)).toMatchObject({
       binding: { provenance: 'runtime-registered', mismatch: false }, observation: { acquisition: 'thread-metadata-only' } });
   });
   it.each(['unconfigured', 'disabled', 'empty-audience', 'missing-binding', 'missing-command'])(
-    'does not execute or register for %s', condition => {
+    'does not execute or register for %s', async condition => {
       const setup = condition === 'missing-command' ? registeredInstallation('pin-thread', 'host receipt') : installation();
       if (condition === 'unconfigured') delete setup.config.sensors;
       if (condition === 'disabled') setup.config.sensors!['thread-observation'].enabled = false;
@@ -96,7 +96,7 @@ function registeredInstallation(threadId: string, source: string) {
       if (condition === 'missing-command') {
         delete setup.config.scheduling;
       }
-      expect(JSON.stringify(telemetrySensors['thread-observation'].read(setup.config, setup.config.id))).toContain('unknown');
+      expect(JSON.stringify(await telemetrySensors['thread-observation'].read(setup.config, setup.config.id))).toContain('unknown');
       expect(execFileSync).not.toHaveBeenCalled();
       if (condition !== 'missing-command') expect(setup.store.read()).toBeUndefined();
     });

@@ -52,9 +52,12 @@ it('passes the acquired roster input to the bounded worker group', async () => {
   const config = configuration();
   config.sensors = { 'thread-observation': { enabled: true, audience: [], waitingMinutes: 20, thresholds: [], timeoutMs: 400 } };
   const workerBoard = { tasks: [] };
-  await sensorProcess(config, 'example', 'thread-observation', true, workerBoard);
-  expect(vi.mocked(spawn).mock.lastCall?.[2]).toMatchObject({ detached: true, stdio: 'pipe' });
-  expect(JSON.parse(String(end.mock.calls[0][0]))).toMatchObject({ rawShared: true, workerBoard });
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
+  try {
+    await sensorProcess(config, 'example', 'thread-observation', true, workerBoard);
+    expect(vi.mocked(spawn).mock.lastCall?.[2]).toMatchObject({ detached: true, stdio: 'pipe' });
+    expect(JSON.parse(String(end.mock.calls[0][0]))).toMatchObject({ rawShared: true, workerBoard, queueDeadline: 1300 });
+  } finally { clock.mockRestore(); }
 });
 
 it('carries a worker acquisition failure back as structured evidence', async () => {

@@ -9,6 +9,10 @@ export function rankedPriorities(priorities: Priorities) {
     .sort((a, b) => b.rank - a.rank);
 }
 
+export function urgentMessagePriorities(priorities: Priorities) {
+  return rankedPriorities(priorities).filter(priority => priority.urgentMessages).map(priority => priority.name);
+}
+
 /** Highest configured priority is the creation default. */
 export function requestedPriority(priorities: Priorities, value: string | boolean | undefined): string {
   const names = rankedPriorities(priorities).map(priority => priority.name);
