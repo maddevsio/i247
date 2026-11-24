@@ -97,7 +97,7 @@ it('requires managed state and recovers actual routing without a GitHub handover
     expect(result.prompt).toContain('explicit owner-approved scope');
     files.writeFileSync(fixture.path, YAML.stringify(fixture.config));
     const output: string[] = [];
-    runStart(cliInput(['diagnostics', '--config', fixture.path], text => output.push(text)));
+    void runStart(cliInput(['diagnostics', '--config', fixture.path], text => output.push(text)));
     expect(output.join('')).toContain('prompt:');
   });
 });

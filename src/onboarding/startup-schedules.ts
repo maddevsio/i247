@@ -1,0 +1,30 @@
+import type { CliContext } from '../cli/cli-input.js';
+import { loadConfig } from '../config/config-file.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { renderScheduleHealth } from '../schedules/schedule-health.js';
+import { scheduleStatus } from '../schedules/schedule-observations.js';
+import { inspectT3Schedules, renderT3Schedule, selectT3Schedule } from '../schedules/t3-schedule-reconcile.js';
+import { renderStartup, step, type StartupStep } from './start.js';
+
+export async function targetedScheduleReport(path: string | undefined, id: string, output: CliContext['output']) {
+  if (!path) throw new VerbRefusal('diagnostics --id requires a configured installation.');
+  const config = loadConfig(path);
+  const [report] = await inspectT3Schedules(config, [selectT3Schedule(config, id)]);
+  output(report, () => renderT3Schedule(report) + '\n');
+}
+
+export function startupScheduleReport(path: string, startup: StartupStep, output: CliContext['output']) {
+  const config = loadConfig(path);
+  const status = scheduleStatus(config);
+  const t3 = status.schedules.filter(row => row.desired.backend === 't3');
+  if (!t3.length) return renderStartup(startup, output);
+  return inspectT3Schedules(config, t3).then(schedules => {
+    const local = status.schedules.filter(row => row.desired.backend === 'i247');
+    const pending = schedules.find(report => report.status !== 'match');
+    const localReady = local.every(row => ['active', 'disabled', 'stopped', 'completed'].includes(row.status));
+    const ready = !pending && status.available && localReady && !status.loop.hint;
+    const checked = ['Required standalone sessions are readable.', renderScheduleHealth({ ...status, schedules: local })].filter(Boolean).join('\n');
+    const result = { ...step(ready ? 'done' : 'schedules', checked, pending?.next ?? (ready ? 'done' : startup.next)), schedules };
+    output(result, () => `checked: ${result.checked}\nstep: ${result.step}\n${schedules.map(renderT3Schedule).join('\n')}\nnext: ${result.next}\n`);
+  });
+}
