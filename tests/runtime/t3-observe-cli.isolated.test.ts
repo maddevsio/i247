@@ -1,6 +1,9 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EventEmitter } from 'node:events';
+import { Readable } from 'node:stream';
+import type { RequestOptions } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 
@@ -19,6 +22,12 @@ vi.mock('node:child_process', async importOriginal => {
   });
   return { ...await importOriginal<typeof import('node:child_process')>(), execFile: native };
 });
+vi.mock('node:http', async importOriginal => ({
+  ...await importOriginal<typeof import('node:http')>(), request: requestToT3,
+}));
+vi.mock('node:https', async importOriginal => ({
+  ...await importOriginal<typeof import('node:https')>(), request: requestToT3,
+}));
 
 const origin = 'http://127.0.0.1:3773';
 const threadId = 'mcp:launch:thread%2Fid';
@@ -31,11 +40,21 @@ const chunk = (value: unknown) => ({ _tag: 'Chunk', requestId: '1', values: [val
 const emptySchedule = { tasks: [], timeZone: 'Europe/Moscow' };
 const emptyQueue = { snapshotSequence: 12, projection: { thread: { id: threadId }, runs: [] } };
 
-const http = vi.fn<typeof fetch>();
+const http = vi.fn<(url: URL, options: RequestOptions) => Promise<Response>>();
 const send = vi.fn();
 const createSocket = vi.fn<(url: URL, socket: Socket) => void>();
 const close = vi.fn();
 const frame = (socket: Socket, data: unknown) => socket.dispatchEvent(new MessageEvent('message', { data }));
+
+function requestToT3(url: URL, options: RequestOptions, respond: (response: Readable) => void) {
+  const outgoing = new EventEmitter();
+  return Object.assign(outgoing, { end: () => {
+    void http(url, options).then(async response => {
+      const body = Buffer.from(await response.arrayBuffer());
+      respond(Object.assign(Readable.from([body]), { statusCode: response.status }));
+    }).catch((error: unknown) => outgoing.emit('error', error));
+  } });
+}
 
 class Socket extends EventTarget {
   constructor(url: URL) {
@@ -79,7 +98,6 @@ beforeEach(async () => {
   ticketResult = () => Response.json({ ticket });
   vi.stubEnv('T3CODE_HOME', root);
   vi.stubEnv('T3CODE_CLI_PATH', '/fixture/native-t3');
-  vi.stubGlobal('fetch', http);
   vi.stubGlobal('WebSocket', Socket);
   native.mockImplementation((_file, args: string[], _options, callback) => sessionResult(args[2], callback));
   send.mockImplementation((_data, socket: Socket) => frame(socket, JSON.stringify(chunk(emptySchedule))));
@@ -121,10 +139,11 @@ describe('schedule observation', () => {
     ]]);
     expect(native.mock.calls[1]?.[1]).toEqual(['auth', 'session', 'revoke', session.sessionId, '--base-dir', root]);
     expect(http).toHaveBeenNthCalledWith(2, new URL('/api/auth/websocket-ticket', origin), expect.objectContaining({
-      method: 'POST', redirect: 'error', headers: {
+      method: 'POST', agent: false, headers: {
         authorization: `Bearer ${session.token}`, 'x-t3-orchestration-protocol': '2',
       },
     }));
+    expect(http.mock.calls[1]?.[1].signal).toBeInstanceOf(AbortSignal);
     const socketUrl = createSocket.mock.calls[0]![0];
     expect([socketUrl.protocol, socketUrl.pathname, socketUrl.searchParams.get('wsTicket'), socketUrl.searchParams.get('orchestrationProtocol')])
       .toEqual(['ws:', '/ws', ticket, '2']);
@@ -230,6 +249,12 @@ describe('actual thread queue', () => {
     await expect(cli(['--thread', threadId])).rejects.toThrow(/^T3_UNAVAILABLE:/);
     http.mockImplementationOnce(async () => Response.json(descriptor)).mockRejectedValueOnce(new Error(session.token));
     await expect(cli(['--thread', threadId])).rejects.toThrow(/^T3_DISCONNECTED: request failed or timed out$/);
+  });
+
+  it('refuses a redirect without forwarding the bearer to its destination', async () => {
+    threadResult = () => Response.redirect('https://example.com/redirect');
+    await expect(cli(['--thread', threadId])).rejects.toThrow(/^T3_INCOMPATIBLE: read endpoint returned HTTP 302$/);
+    expect(http).toHaveBeenCalledTimes(2);
   });
 });
 

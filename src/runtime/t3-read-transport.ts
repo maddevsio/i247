@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises';
+import { request as requestHttp, type IncomingMessage } from 'node:http';
+import { request as requestHttps } from 'node:https';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -17,6 +19,8 @@ const runtimeSchema = z.object({ version: z.literal(1), origin: z.url() });
 const unauthorized = 401;
 const forbidden = 403;
 const notFound = 404;
+const ok = 200;
+const multipleChoices = 300;
 
 export function t3Refusal(kind: 'UNAVAILABLE' | 'INCOMPATIBLE' | 'DISCONNECTED' | 'AUTH_FAILED' | 'THREAD_NOT_FOUND', reason: string) {
   return new VerbRefusal(`T3_${kind}: ${reason}`);
@@ -27,16 +31,26 @@ export function t3Json(text: string, source: string): unknown {
   catch { throw t3Refusal('INCOMPATIBLE', `invalid JSON from ${source}`); }
 }
 
-async function responseBody(url: URL, method: 'GET' | 'POST', token?: string) {
-  try {
-    const headers = { 'x-t3-orchestration-protocol': String(t3Protocol), ...token && { authorization: `Bearer ${token}` } };
-    const response = await fetch(url, { method, headers, redirect: 'error', signal: AbortSignal.timeout(t3ReadTimeoutMs) });
-    return { status: response.status, ok: response.ok, text: await response.text() };
-  } catch {
+async function receive(response: IncomingMessage) {
+  const status = response.statusCode!;
+  const chunks: Buffer[] = [];
+  for await (const chunk of response as AsyncIterable<Buffer>) chunks.push(chunk);
+  return { status, ok: status >= ok && status < multipleChoices, text: Buffer.concat(chunks).toString('utf8') };
+}
+
+function responseBody(url: URL, method: 'GET' | 'POST', token?: string) {
+  const headers = { 'x-t3-orchestration-protocol': String(t3Protocol), ...token && { authorization: `Bearer ${token}` } };
+  const request = url.protocol === 'https:' ? requestHttps : requestHttp;
+  // Direct loopback HTTP uses no redirect, proxy, or remote credential forwarding.
+  return new Promise<Awaited<ReturnType<typeof receive>>>((resolve, reject) => {
+    request(url, { method, headers, agent: false, signal: AbortSignal.timeout(t3ReadTimeoutMs) }, response => {
+      void receive(response).then(resolve, reject);
+    }).once('error', reject).end();
+  }).catch(() => {
     throw token
       ? t3Refusal('DISCONNECTED', 'request failed or timed out')
       : t3Refusal('UNAVAILABLE', 'local server descriptor could not be reached');
-  }
+  });
 }
 
 export async function t3ReadRequest(origin: URL, path: string, token: string, method: 'GET' | 'POST') {

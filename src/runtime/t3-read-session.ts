@@ -4,12 +4,11 @@ import { z } from 'zod';
 import { cliCommand, nodeEnvironment } from './cli-command.js';
 import { t3Refusal } from './t3-read-transport.js';
 
-const run = promisify(execFile);
 const sessionSchema = z.object({ sessionId: z.string().min(1), token: z.string().regex(/^[!-~]+$/) });
 
 async function sessionCommand(home: string, args: string[]) {
   const [file, ...prefix] = cliCommand([process.env.T3CODE_CLI_PATH || 't3']);
-  return run(file, [...prefix, 'auth', 'session', ...args, '--base-dir', home], {
+  return promisify(execFile)(file, [...prefix, 'auth', 'session', ...args, '--base-dir', home], {
     env: nodeEnvironment(), encoding: 'utf8', timeout: 10000, killSignal: 'SIGKILL', maxBuffer: 65536, windowsHide: true,
   });
 }
