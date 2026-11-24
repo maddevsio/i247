@@ -94,7 +94,7 @@ export function labelsFixture() {
 
 function collectionResponse(endpoint: string, method: string, args: readonly string[], input: { name?: string; labels?: string[]; body?: string; title?: string }, issues: Map<number, Issue>, labels: Set<string>, add: (number: number, names?: string[]) => Issue) {
   if (endpoint.includes('/comments?')) return '[]';
-  if (endpoint.includes('/labels?')) return JSON.stringify([[...labels].map(name => ({ name }))]);
+  if (endpoint.includes('/labels?')) return labelPages(args, labels);
   if (endpoint.endsWith('/labels') && !endpoint.includes('/issues/')) { labels.add(input.name!); return '{}'; }
   if (endpoint.includes('/issues?')) {
     const rows = [...issues.values()].filter(issue => !endpoint.includes('state=open') || issue.state === 'open');
@@ -106,6 +106,16 @@ function collectionResponse(endpoint: string, method: string, args: readonly str
     return JSON.stringify(issue);
   }
   return undefined;
+}
+
+function labelPages(args: readonly string[], labels: Set<string>) {
+  if (args.includes('--slurp') || !args.includes('--paginate') || !args.includes('--include') || args[args.indexOf('--jq') + 1] !== '.[]') {
+    throw new Error('Expected paginated label rows with headers and no --slurp');
+  }
+  const headers = 'HTTP/2.0 200 OK\nContent-Type: application/json\r\nX-Ratelimit-Remaining: 4900\r\n\r\n';
+  const rows = [...labels].map(name => JSON.stringify({ name }));
+  const pages = [rows.slice(0, 100), rows.slice(100)];
+  return pages.filter((rows, index) => index === 0 || rows.length > 0).map(rows => headers + rows.join('\n')).join('\n');
 }
 
 function mutateIssue(endpoint: string, method: string, args: readonly string[], input: { body?: string; labels?: string[] }, issue: Issue) {
