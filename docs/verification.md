@@ -7,12 +7,15 @@ comes from operation payload fields. The named check resolves through trusted
 project configuration. Callers cannot supply shell commands or target arguments.
 
 The runner requires the expected real Git root, clean worktree and exact HEAD
-before and after the configured Make target. Execution has the configured timeout,
-fixed output bounds and inherited Make control variables removed. Nonzero exits,
-spawn failures, signals, stale revisions or changed worktrees cannot pass.
+before and after the configured Make target. Set `verification.<check>.timeoutMs`
+from 1 to 1,800,000 milliseconds. The bootstrap example uses 1,200,000 milliseconds.
+The runner removes inherited Make control variables. Nonzero exits, spawn
+failures, signals, stale revisions or changed worktrees cannot pass.
 
 Use `--format json` for the complete result with command, checkout, before/after revisions, exit code,
-signal, error and bounded output. A failed result also fails the CLI command.
+signal, error and up to the first 8 KiB from each output stream. The runner
+captures output in temporary files so a verbose gate can complete. A failed
+result also fails the CLI command.
 Retain the actual output/log and publish references through the existing owned
 GitHub progress operation; the runner does not create a local evidence database
 or assert GitHub ownership or acceptance. Independent review and acceptance still

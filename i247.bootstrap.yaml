@@ -4,6 +4,7 @@
 # Add role context only when your project owns those files. Replace repository and identity.
 # Example: i247 config set --config i247.bootstrap.yaml --role coordinator
 #   --session <actual-thread-id> --key ci.runners --value 2
+---
 # Configuration format version.
 version: 1
 # Provider/model/effort definitions; select models available in your own account.

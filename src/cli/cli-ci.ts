@@ -1,10 +1,13 @@
 import { quote } from '../onboarding/process.js';
 import { resolve } from 'node:path';
+import { z } from 'zod';
+import { ciApi } from '../ci/ci-api.js';
+import { commitShaSchema } from '../model/commit-sha.js';
 import { assertProject } from '../config/project-identity.js';
 import { retryDisplacedRuns } from '../ci/ci-priority-retry.js';
 import { dispatchContractGuidance } from '../ci/ci-dispatch-contract.js';
 import { ciOccupancyReport } from '../ci/ci-occupancy.js';
-import { progressQuiet } from '../platform/command-progress.js';
+import { commandPhase, progressQuiet } from '../platform/command-progress.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 import * as ciBrief from '../ci/ci-brief.js';
 import * as ciWait from '../ci/ci-wait.js';
@@ -20,12 +23,23 @@ export function dispatchCliCi(context: CliContext) {
   const { output } = context;
   const config = loadConfig(values.config);
   assertProject(config, values.project!);
-  const initial = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref, undefined, values.lane as 'ordinary' | 'candidate' | undefined);
+  let sent = false;
+  const initial = dispatchCi(config, values.project, Number(values.pr), values.sha, values.ref, undefined,
+    values.lane as 'ordinary' | 'candidate' | undefined, () => { sent = true; });
   const previousRun = initial.status === 'failure' || initial.status === 'cancelled' ? initial.run?.id : undefined;
-  const finish = (result: ReturnType<typeof ci.ciSnapshot>) => output(result, () => `CI request observed: ${result.status}; next: i247 ci-status --config ${quote(resolve(values.config))} --pr ${values.pr} --sha ${values.sha} --ref ${values.ref} --mode ${result.identity}${result.identity === 'merge-result' && result.tested_sha && result.base_sha ? ` --expected-merge ${result.tested_sha} --expected-base ${result.base_sha}` : ''}${previousRun ? ` --after-run ${previousRun}` : ''} --wait\n`);
-  if (values.lane === 'candidate') return ciWait.waitForCi(config, { project: values.project, pr: values.pr, sha: values.sha }, message => { if (!progressQuiet()) process.stderr.write(message); }, {
-    initial, ignoreRun: previousRun, discover: true, untilStarted: true, onStarted: () => retryDisplacedRuns(config, values.sha),
-  }).then(finish);
+  const finish = (result: ReturnType<typeof ci.ciSnapshot>) => output({ ...result, dispatch_sent: sent }, () => {
+    const observation = sent
+      ? `CI dispatch sent; ${result.run && result.run.id !== previousRun ? `run observed: ${result.status}` : 'run discovery pending'}`
+      : `CI request observed: ${result.status}`;
+    const merge = result.identity === 'merge-result' && result.tested_sha && result.base_sha ? ` --expected-merge ${result.tested_sha} --expected-base ${result.base_sha}` : '';
+    return `${observation}; next: i247 ci-status --config ${quote(resolve(values.config))} --pr ${values.pr} --sha ${values.sha} --ref ${quote(values.ref)} --mode ${result.identity}${merge}${previousRun ? ` --after-run ${previousRun}` : ''} --wait\n`;
+  });
+  if (values.lane === 'candidate') {
+    commandPhase('run discovery');
+    return ciWait.waitForCi(config, { project: values.project, pr: values.pr, sha: values.sha }, message => { if (!progressQuiet()) process.stderr.write(message); }, {
+      initial, ignoreRun: previousRun, discover: true, untilStarted: true, onStarted: () => retryDisplacedRuns(config, values.sha),
+    }).then(finish);
+  }
   finish(initial);
   return;
 
@@ -35,13 +49,13 @@ export function showCliCi(context: CliContext) {
   const { values, positionals, output } = context;
   if (!values.config || !values.project || positionals.length !== 1) throw new VerbRefusal('ci-status requires config and project; no extra arguments');
   const config = loadConfig(values.config);
-  const merge = values['expected-merge'], base = values['expected-base'];
-  if (Boolean(merge) !== Boolean(base) || merge && (!/^[a-f0-9]{40}$/.test(merge) || !/^[a-f0-9]{40}$/.test(base!) || values.mode !== 'merge-result' || !values.pr)) throw new VerbRefusal('Expected merge and base require full SHAs, PR and merge-result mode');
+  const merge = expectedMerge(values);
   const ignoreRun = previousRunToSkip(values);
-  const request = { allowPreviousBase: Boolean(values.run || merge), sha: values.sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project, ...(merge ? { merge: { merge, base: base! } } : {}) };
+  const { sha, ref } = statusCandidate(values, config.githubReadiness?.ciSource?.repository);
+  const request = { allowPreviousBase: Boolean(values.run || merge), sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project, merge };
   const finish = (snapshot: ReturnType<typeof ci.ciSnapshot>) => {
-    const next = ci.ciNext(snapshot, values.ref ?? '', snapshot.pr, resolve(values.config!));
-    const contract = snapshot.status === 'no-run' ? dispatchContractGuidance(snapshot, values.ref ?? '') : null;
+    const next = ci.ciNext(snapshot, ref, snapshot.pr, resolve(values.config!));
+    const contract = snapshot.status === 'no-run' ? dispatchContractGuidance(snapshot, ref) : null;
     if (contract) Object.assign(next, contract, { state: 'bootstrap-required' });
     const result = { brief: ciBrief.ciActionableBrief(snapshot, next), ...snapshot, next, ci_occupancy: ciOccupancyReport(config, values.project) };
     output(result, () => cliOutput.renderCi(result));
@@ -53,6 +67,25 @@ export function showCliCi(context: CliContext) {
   finish(ci.ciSnapshot(config, request));
   return;
 
+}
+
+function expectedMerge(values: CliContext['values']) {
+  const merge = values['expected-merge'], base = values['expected-base'];
+  if (Boolean(merge) !== Boolean(base) || merge && (!/^[a-f0-9]{40}$/.test(merge) || !/^[a-f0-9]{40}$/.test(base!) || values.mode !== 'merge-result' || !values.pr)) throw new VerbRefusal('Expected merge and base require full SHAs, PR and merge-result mode');
+  return merge ? { merge, base: base! } : undefined;
+}
+
+const pullHeadSchema = z.object({ head: z.object({ sha: commitShaSchema, ref: z.string().min(1) }) });
+
+function statusCandidate(values: CliContext['values'], repository?: string) {
+  if (!values.pr || (values.sha && values.ref)) return { sha: values.sha, ref: values.ref ?? '' };
+  if (!repository) {
+    if (!values.sha) throw new VerbRefusal('ci-status needs a configured CI source to resolve the PR head; supply --sha <full-sha> to observe an explicit candidate');
+    return { sha: values.sha, ref: '' };
+  }
+  const pull = pullHeadSchema.safeParse(ciApi(`repos/${repository}/pulls/${values.pr}`));
+  if (!pull.success) throw new VerbRefusal(`ci-status could not resolve a full head SHA and ref for PR #${values.pr}`);
+  return { sha: values.sha ?? pull.data.head.sha, ref: values.ref ?? pull.data.head.ref };
 }
 
 function previousRunToSkip(values: CliContext['values']) {

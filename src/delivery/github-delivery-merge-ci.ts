@@ -6,19 +6,20 @@ import { boardSuiteFields } from '../board/board-query.js';
 import { boardCi } from '../board/board-ci.js';
 import { mergeResultRef } from './merge-result.js';
 import { mergeResultTitle } from '../ci/ci-merge-result.js';
-import { githubCompleteConnection as connection } from '../github/github-graphql-pagination.js';
+import { githubCompleteConnection as connection, githubConnection } from '../github/github-graphql-pagination.js';
 import { parallelGithubReads } from '../github/github-parallel-read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 
 export const mergeCiFields = boardSuiteFields.replace('workflowRun{', 'workflowRun{displayTitle ')
-  .replace('nodes{name status', 'nodes{steps(first:1,number:5){pageInfo{hasNextPage} nodes{name}} name status');
+  .replace('nodes{name status', 'nodes{steps(first:10){pageInfo{hasNextPage} nodes{name}} name status');
 
 const sha = commitShaSchema;
 const retainedRefsSchema = z.array(z.object({ ref: z.string(), object: z.object({ sha }) }));
 const mergeParentsSchema = z.object({ sha, parents: z.array(z.object({ sha })) });
 
-const identityStep = z.object({ name: z.string(), steps: connection(z.object({ name: z.string() })).optional() }).passthrough();
+// This page supplies lookup addresses only; boardCi rechecks the full job attempt.
+const identityStep = z.object({ name: z.string(), steps: githubConnection(z.object({ name: z.string() })).optional() }).passthrough();
 const suite = z.object({ checkRuns: connection(identityStep), app: z.object({ slug: z.string() }).nullable(), workflowRun: z.object({ displayTitle: z.string().transform(ciIdentityTitle), event: z.string(), runAttempt: z.int().positive(), url: z.string(), file: z.object({ path: z.string() }) }).passthrough().nullable() }).passthrough();
 const commit = z.object({ oid: sha, checkSuites: connection(suite) });
 const repository = z.object({ repository: z.object({ defaultBranchRef: z.object({ name: z.string(), target: commit }),

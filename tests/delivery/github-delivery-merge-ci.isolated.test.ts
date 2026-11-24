@@ -23,6 +23,9 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn()
 it.each([false, true])('verifies the recorded lowercase event in four requests/two rounds (base run=%s)', onBase => {
   const fixture = prepareConcurrent(onBase);
   const suites = onBase ? fixture.data.repository.defaultBranchRef.target.checkSuites : fixture.data.repository.pullRequest.commits.nodes[0].commit.checkSuites;
+  const steps = suites.nodes[0].checkRuns.nodes[0].steps!;
+  steps.nodes.unshift(...['Set up job', 'Checkout', 'Fetch merge', 'Node', 'Set up Python', 'Restore cache'].map(name => ({ name })));
+  steps.pageInfo.hasNextPage = true;
   expect(suites.nodes[0].workflowRun.event).toBe('workflow_dispatch');
   const lines: string[] = [];
   assertBudget('delivery merge-result readiness snapshot', () => progress.withPhaseProgress('deliver', () => {
@@ -126,7 +129,10 @@ it.each(['missing', 'truncated', 'duplicate', 'malformed', 'pr', 'head', 'base',
   const steps = check.steps!;
   const collide = (sha: string) => sha.slice(0, 39) + 'e';
   if (failure === 'missing') check.steps = undefined;
-  if (failure === 'truncated') steps.pageInfo.hasNextPage = true;
+  if (failure === 'truncated') {
+    steps.pageInfo.hasNextPage = true;
+    steps.nodes.splice(0);
+  }
   if (failure === 'duplicate') steps.nodes.push(steps.nodes[0]);
   if (failure === 'malformed') steps.nodes[0].name = 'Verify candidate identity · invalid';
   if (failure === 'pr') steps.nodes[0].name = steps.nodes[0].name.replace('PR #17', 'PR #18');
@@ -154,7 +160,9 @@ it.each([false, true])('rechecks live base, retained ref, parents and exact jobs
   const call = vi.mocked(child.execFileSync).mock.calls.find(call => call[1]?.[1] === 'graphql')!;
   const query = readGithubInput(call[2], githubGraphqlInputSchema).query;
   lintOwnedQuery(query);
-  expect(graphqlBudget(query)).toEqual({ cost: 12, nodes: 2206 });
+  expect(graphqlBudget(query)).toEqual({ cost: 12, nodes: 11656 });
+  expect(query).toContain('steps(first:10)');
+  expect(query).not.toContain('number:5');
 });
 
 it.each(['base', 'ref', 'jobs', 'head', 'claim'])('keeps the exact existing refusal on %s change', field => {

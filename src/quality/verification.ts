@@ -1,10 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import type { FactoryConfig } from '../config/config.js';
 import { authorize, type Actor } from '../config/authorization.js';
 
 const errorTextLimit = 1_024;
 const outputTextLimit = 8_192;
+const privateFileMode = 0o600;
 
 interface VerificationResult {
   passed: boolean;
@@ -60,12 +64,25 @@ function executeVerification(result: VerificationResult, actual: string, timeout
   const environment = { ...process.env };
   for (const key of ['MAKEFILES', 'MAKE', 'MAKE_COMMAND', 'MAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES', 'GNUMAKEFLAGS', 'MAKELEVEL',
     'CONFIG', 'DB', 'ROLE', 'SESSION', 'TASK', 'REVISION', 'CHECK', 'CHECKOUT', 'PROJECT']) delete environment[key];
-  const execution = spawnSync(result.command[0], result.command.slice(1), { cwd: actual, encoding: 'utf8',
-    env: environment, timeout: timeoutMs, maxBuffer: 65536, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
-  result.exitCode = execution.status;
-  result.signal = execution.signal;
-  result.stdout = (execution.stdout ?? '').slice(0, outputTextLimit);
-  result.stderr = (execution.stderr ?? '').slice(0, outputTextLimit);
-  result.error = execution.error ? execution.error.message.slice(0, errorTextLimit) : null;
-  return execution;
+  const directory = mkdtempSync(join(tmpdir(), 'i247-verify-'));
+  const streams: number[] = [];
+  try {
+    for (const name of ['stdout', 'stderr']) streams.push(openSync(join(directory, name), 'wx+', privateFileMode));
+    const execution = spawnSync(result.command[0], result.command.slice(1), { cwd: actual,
+      env: environment, timeout: timeoutMs, killSignal: 'SIGKILL', stdio: ['ignore', ...streams] });
+    result.exitCode = execution.status;
+    result.signal = execution.signal;
+    [result.stdout, result.stderr] = streams.map(readOutputPrefix);
+    result.error = execution.error ? execution.error.message.slice(0, errorTextLimit) : null;
+    return execution;
+  } finally {
+    streams.forEach(closeSync);
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function readOutputPrefix(fd: number) {
+  const buffer = Buffer.alloc(outputTextLimit);
+  const size = readSync(fd, buffer, 0, buffer.length, 0);
+  return new StringDecoder('utf8').write(buffer.subarray(0, size));
 }

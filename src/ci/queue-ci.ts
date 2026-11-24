@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import * as mergeArtifacts from '../publication/github-merge-result.js';
-import { progressQuiet } from '../platform/command-progress.js';
+import { commandPhase, progressQuiet } from '../platform/command-progress.js';
 import { repositoryStorageKey } from '../github/repository-alias.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import { admitThrottleCi } from '../throttle/throttle-ci.js';
@@ -19,9 +19,11 @@ import { githubExec, rethrowGithubRateLimit } from '../github/github-process.js'
 import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
 
 /** One durable intent per exact CI candidate; uncertain external execution is observed, never repeated. */
-export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary') {
+export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary', onSent?: () => void) {
   if (initial.reason === 'merge_result_base_stale' && ref) {
+    commandPhase('precedence');
     admitCiDispatch(config, projectId, pr, lane);
+    commandPhase('merge preparation');
     admitThrottleCi(config, projectId, pr, sha, initial);
     const pair = { pr, head: sha, base: initial.base_sha! };
     withIssueWriter(initial.repository!, pr, () => { mergeArtifacts.publishGithubMerge(config, pair); mergeArtifacts.cleanupGithubMerges(initial.repository!, pair); });
@@ -33,9 +35,12 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
   promoteQueuedCi(config, projectId, pr, sha, initial, lane);
   const retry = initial.status === 'cancelled' || initial.status === 'failure';
   if ((initial.status === 'no-run' || retry) && ref) {
+    commandPhase('workflow contract');
     const guidance = dispatchContractGuidance(initial, ref, lane === 'candidate');
     if (guidance) throw new VerbRefusal(guidance.next);
+    commandPhase('precedence');
     const precedence = admitCiDispatch(config, projectId, pr, lane);
+    commandPhase('dispatch admission');
     admitThrottleCi(config, projectId, pr, sha, initial);
     const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(lane === 'candidate' ? { lane } : {}), ...(initial.identity === 'merge-result' ? { merge: initial.tested_sha, base: initial.base_sha } : {}), ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
     return withIssueWriter(binding.repository, pr, () => {
@@ -53,13 +58,16 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
       }
       if (dispatch) {
         if (precedence) {
+          commandPhase('precedence cancellation');
           cancelPriorityRuns(config, pr, sha, lane);
         }
         const fields = { ...(lane === 'candidate' ? { runner_lane: lane } : {}), expected_sha: sha, ...candidateTitle(sha, ref, String(pr)), ...(initial.identity === 'merge-result' ? { expected_merge: initial.tested_sha!, expected_base: initial.base_sha!, merge_short_sha: abbreviateCommitSha(initial.tested_sha!), base_short_sha: abbreviateCommitSha(initial.base_sha!) } : {}) };
         const pending = path + '.request';
         writeFileSync(pending, JSON.stringify({ ...binding, phase: 'workflow-request-uncertain' }), { mode: 0o600, flush: true });
         renameSync(pending, path);
+        commandPhase('workflow request');
         requestWorkflow(initial, ref, fields, settings.gitTimeoutMs);
+        onSent?.();
       }
       if (!dispatch && !progressQuiet()) process.stderr.write('CI dispatch not re-sent: retained uncertain request; observing only. Inspect native workflow runs before recovery.\n');
       return initial;

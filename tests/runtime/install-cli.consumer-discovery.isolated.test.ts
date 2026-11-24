@@ -62,7 +62,7 @@ it.each(['runtime', 'user'])('selects the external project through the %s launch
       expect(checked.stdout).toContain(join(root, 'i247.yaml'));
       const briefing = run(['briefing', '--role', 'implementer', '--issue', '8'], cwd);
       expect(briefing.status, briefing.stderr).toBe(0);
-      expect(briefing.stdout).toContain("next: 'i247' task-status --issue 8");
+      expect(briefing.stdout).toContain('next: i247 task-status --issue 8');
     }
     const refused = run(['briefing', '--role', 'implementer', '--project', 'consumer'], nested);
     expect(refused.status).toBe(2);
@@ -73,7 +73,7 @@ it.each(['runtime', 'user'])('selects the external project through the %s launch
     expect(explicit.status, explicit.stderr).toBe(0);
     expect(explicit.stdout).toContain(join(root, 'i247.yaml'));
     const action = await selectedAction(external.path, join(root, 'i247.yaml'));
-    expect(action).toBe(`'i247' --config '${join(root, 'i247.yaml')}' task-status --issue 8`);
+    expect(action).toBe(`i247 --config '${join(root, 'i247.yaml')}' task-status --issue 8`);
     switchReviewGuidance(root, run);
     expect(existsSync(calls)).toBe(false);
   } finally { external.remove(); release.remove(); }

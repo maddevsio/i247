@@ -64,7 +64,7 @@ it('uses the configured supervision role and finding discovery while preserving 
 it('retains universal product and legacy compatibility facts', () => {
   expect(repositoryAlias('https://github.com/maddevsio/project-24-7/issues/1')).toBe('https://github.com/maddevsio/i247/issues/1');
   const context = readStartupBriefing(startupContext(consumerConfig(), 'builder', 'consumer', consumerConfigPath));
-  expect(context.runtime).toContain("'i247'");
+  expect(context.runtime).toMatch(/^i247 /);
   expect(context.prReadiness?.protocol).toBe('https://github.com/maddevsio/i247/blob/main/docs/worker-protocol.md');
 });
 

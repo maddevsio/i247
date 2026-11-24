@@ -21,8 +21,9 @@ verify it is readable and compatible before setting
 `sensors.thread-observation.threadObservation.contextSourcePath` for that installation.
 Do not copy another host’s path; an absent or incompatible source remains unknown.
 
-Personal repositories need the labels driver (#587); only native fields are
-supported by the current runtime. Unknown capabilities remain blockers.
+`init` defaults personal repositories to `tasks.driver: labels` and
+organization repositories to `tasks.driver: native`. Use the labels driver if
+native fields are unavailable, and check the priority mappings in diagnostics.
 
 Prepare the bootstrap PR using [the onboarding reference](onboarding.md).
 Its one-time merge belongs to the human OWNER. Keep the factory paused until

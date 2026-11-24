@@ -50,10 +50,16 @@ it.each(['check;touch', '--eval', '../outside', 'check other'])('rejects non-ide
 });
 
 
-it.each([0, 1200001])('rejects unbounded verification timeout %s', timeoutMs => {
+it.each([0, 1800001])('rejects out-of-range verification timeout %s', timeoutMs => {
   const config = configuration();
   config.verification!.quality.timeoutMs = timeoutMs;
-  expect(() => ownerConfig.parseConfig(config)).toThrow();
+  expect(() => ownerConfig.parseConfig(config)).toThrow(/verification\.quality\.timeoutMs/);
+});
+
+it('accepts a 30-minute verification timeout', () => {
+  const config = configuration();
+  config.verification!.quality.timeoutMs = 1_800_000;
+  expect(ownerConfig.parseConfig(config).verification?.quality.timeoutMs).toBe(1_800_000);
 });
 
 it('resolves schedule ownership and audience through renamed canonical actors without changing authority', () => {

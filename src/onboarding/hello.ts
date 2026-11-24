@@ -15,6 +15,7 @@ export function runHello({ values, output }: CliContext) {
   const checked = inspection?.problem;
   const steps = [
     'Inspect the target README, build and test commands, repository CI workflows, and product context.',
+    'Read existing AGENTS.md, CLAUDE.md and scoped agent instructions. Resolve conflicts with the OWNER before launch, including restrictions on assigned pushes, publication or guarded merges.',
     exists ? `Inspect ${path}, including profiles, role routing and the CI identity contract.` : `Run i247 init to detect repository and CI facts and create the target configuration after confirmation.`,
     `Verify provider profiles and role routing with the OWNER; run i247 config check${selector}.`,
     'If thread context observation is needed, identify and verify the local T3 telemetry database, then configure sensors.thread-observation.threadObservation.contextSourcePath for that installation; do not copy another host path.',

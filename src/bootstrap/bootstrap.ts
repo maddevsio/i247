@@ -27,13 +27,15 @@ type StartupBriefing = ReturnType<typeof startupFields> & {
 export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath?: string, alias?: string, observe = true): string {
   const context = startupInputs(config, roleId, projectId, configPath);
   const { role, selected } = context;
-  const output = prettyJson(startupFields(context, observe, alias),
+  const { operatingRules, ...fields } = startupFields(context, observe, alias);
+  const output = prettyJson(fields,
     (key, value: unknown) => typeof value === 'string' && key !== 'command' ? selected(value) : value);
-  const guidance = JSON.parse(output) as ReturnType<typeof startupFields>;
+  const guidance = JSON.parse(output) as typeof fields;
 
   // Apply command selectors only to harness guidance, never configured launch payloads.
   return prettyJson({
     ...guidance,
+    operatingRules,
     profile: { id: role.profile, ...config.profiles[role.profile] },
     executionTopology: {
       entrypoint: config.topology.entrypoint,
