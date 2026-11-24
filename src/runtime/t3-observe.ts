@@ -37,12 +37,12 @@ async function readSchedules(origin: URL, token: string) {
   return { kind: 't3-schedules' as const, ...result.data };
 }
 
-function boundedThread(origin: URL, token: string, threadId: string) {
-  return t3ReadRequest(origin, `/api/orchestration/threads/${encodeURIComponent(threadId)}/bounded`, token, 'GET');
+function boundedThread(origin: URL, token: string, threadId: string, deadline?: AbortSignal) {
+  return t3ReadRequest(origin, `/api/orchestration/threads/${encodeURIComponent(threadId)}/bounded`, token, 'GET', deadline);
 }
 
-async function readQueue(origin: URL, token: string, threadId: string) {
-  const result = queueProjection.safeParse(await boundedThread(origin, token, threadId));
+async function readQueue(origin: URL, token: string, threadId: string, deadline?: AbortSignal) {
+  const result = queueProjection.safeParse(await boundedThread(origin, token, threadId, deadline));
   if (!result.success || result.data.projection.thread.id !== threadId) {
     throw t3Refusal('INCOMPATIBLE', 'invalid or mismatched thread projection');
   }
@@ -52,13 +52,21 @@ async function readQueue(origin: URL, token: string, threadId: string) {
   return { kind: 't3-queue' as const, threadId, snapshotSequence: result.data.snapshotSequence, queue };
 }
 
-/** Discover and authenticate per observation so a reconnect cannot reuse stale state. */
-export async function observeT3(thread?: string) {
-  const { home, origin, descriptor } = await discoverT3Reader();
+async function readObservation<T>(read: (origin: URL, token: string) => Promise<T>, deadline?: AbortSignal) {
+  const { home, origin, descriptor } = await discoverT3Reader(deadline);
   return withT3Session(home, async token => {
-    const observation = thread === undefined ? await readSchedules(origin, token) : await readQueue(origin, token, thread);
+    const observation = await read(origin, token);
     return { ...descriptor, observedAt: new Date().toISOString(), ...observation };
-  });
+  }, 'read', deadline);
+}
+
+/** Discover and authenticate per observation so a reconnect cannot reuse stale state. */
+export function observeT3Queue(threadId: string, deadline?: AbortSignal) {
+  return readObservation((origin, token) => readQueue(origin, token, threadId, deadline), deadline);
+}
+
+export function observeT3(thread?: string) {
+  return thread === undefined ? readObservation(readSchedules) : observeT3Queue(thread);
 }
 
 const destination = z.object({ projection: z.object({ thread: z.object({

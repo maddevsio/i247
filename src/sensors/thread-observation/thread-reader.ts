@@ -1,6 +1,7 @@
 import { readContextSnapshot } from './context-reader.js';
 import { execFileSync } from 'node:child_process';
 import { cliCommand, nodeEnvironment } from '../../runtime/cli-command.js';
+import { observeT3Queue } from '../../runtime/t3-observe.js';
 import { observationInput, type ObservationInput } from './input.js';
 import { projectThreadObservation } from './observation.js';
 
@@ -17,30 +18,47 @@ function showThread(command: string[], threadId: string, timeout = threadReadTim
   });
 }
 
-/** Only the verified metadata command is executable; absent capabilities stay unsupported. */
-export function readThreadMetadata(cli: string | string[], subject: ObservationInput['subject'],
-  now: () => string, freshMs: number, contextPath?: string, timeout?: number) {
-  const command = cliCommand(typeof cli === 'string' ? [cli] : cli);
-  let runtime: ObservationInput['runtime'] = null;
-  let reason = 'thread metadata observed; CLI context, queue and approvals unsupported';
+async function observeQueue(threadId: string, remaining: number): Promise<ObservationInput['queue']> {
   try {
-    const raw: unknown = JSON.parse(showThread(command, subject.threadId, timeout));
+    const snapshot = await observeT3Queue(threadId, AbortSignal.timeout(remaining));
+    return { source: 'T3 Orchestrator V2', observedAt: snapshot.observedAt, threadId: snapshot.threadId, startsAtBeginning: true,
+      pages: [{ items: snapshot.queue.map(run => ({ queuedRunId: run.runId })), nextCursor: null }] };
+  } catch {
+    return null;
+  }
+}
+
+function observeRuntime(cli: string | string[], threadId: string, now: () => string, timeout: number) {
+  const command = cliCommand(typeof cli === 'string' ? [cli] : cli);
+  try {
+    const raw: unknown = JSON.parse(showThread(command, threadId, timeout));
     const thread = typeof raw === 'object' && raw !== null && 'thread' in raw ? raw.thread : null;
     const parsed = observationInput.shape.runtime.safeParse({
       source: 'T3 CLI thread show', observedAt: now(), thread, recentRuns: [],
     });
-    if (!parsed.success) reason = 'thread metadata schema-incompatible';
-    else if (parsed.data!.thread.threadId !== subject.threadId) reason = 'thread metadata binding mismatch';
-    else runtime = parsed.data;
+    if (!parsed.success) return { runtime: null, reason: 'thread metadata schema-incompatible' };
+    if (parsed.data!.thread.threadId !== threadId) return { runtime: null, reason: 'thread metadata binding mismatch' };
+    return { runtime: parsed.data, reason: 'thread metadata observed; CLI approvals unsupported' };
   } catch {
-    reason = 'thread metadata reader unavailable or invalid JSON';
+    return { runtime: null, reason: 'thread metadata reader unavailable or invalid JSON' };
   }
+}
+
+/** T3 CLI metadata and the Orchestrator V2 queue are independently observed. */
+export async function readThreadMetadata(cli: string | string[], subject: ObservationInput['subject'],
+  now: () => string, freshMs: number | undefined, contextPath?: string, timeout = threadReadTimeoutMs, queueDeadline?: number) {
+  const startedAt = Date.now();
+  const { runtime, reason } = observeRuntime(cli, subject.threadId, now, timeout);
   const contextRead = contextPath ? readContextSnapshot(contextPath, subject.threadId) : { context: null, reason: 'Context source unconfigured' };
-  const collectedAt = contextPath ? now() : runtime?.observedAt ?? now();
-  const facts = projectThreadObservation({ subject, now: collectedAt, freshMs, runtime,
-    context: contextRead.context, queue: null, questions: null, control: null });
+  const remaining = Math.min(startedAt + timeout, queueDeadline ?? Infinity) - Date.now();
+  const queue = remaining > 0 ? await observeQueue(subject.threadId, remaining) : null;
+  const collectedAt = queue || contextPath ? now() : runtime?.observedAt ?? now();
+  const freshness = freshMs ?? 0;
+  const facts = projectThreadObservation({ subject, now: collectedAt, freshMs: freshness, runtime,
+    context: contextRead.context, queue, questions: null, control: null }, freshness === 0);
   if (contextRead.context === null) facts.context.reason = contextRead.reason;
   return { ...facts, acquisition: acquisition(Boolean(runtime), Boolean(contextRead.context)),
     acquisitionReason: `${reason}; ${contextRead.reason}`, capabilities: { threadMetadata: runtime ? 'observed' : 'unknown',
-      context: contextRead.context ? 'observed-source' : 'unknown', queue: 'unsupported', approvals: 'unsupported' } };
+      context: contextRead.context ? 'observed-source' : 'unknown', queue: facts.queue.queuedCount === null ? 'unknown' : 'observed',
+      approvals: 'unsupported' } };
 }

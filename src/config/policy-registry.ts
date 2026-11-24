@@ -1,6 +1,6 @@
 import communicationSchema from './communication.js';
 import { z } from 'zod';
-import { rankedPriorities } from './task-priority.js';
+import { urgentMessagePriorities } from './task-priority.js';
 import { deliveryExecution, deliveryStrategySchema } from './delivery-config.js';
 import type { Unit } from './policy-unit.js';
 
@@ -31,9 +31,9 @@ export const policyRegistry: Unit[] = [
     params: { minBundle: { schema: count, default: 2 }, maxBundle: { schema: count, default: 5 } }, claim: { lower: 'minBundle', upper: 'maxBundle' },
     render: p => `bundle-small-tasks: consider ${p.minBundle}–${p.maxBundle} related small tasks in one task/PR; keep one commit per original and bundled-into references; close originals on delivery.` },
   { id: 'steer-only-urgent', version: 1, kind: 'rule', applies: {}, deliver: both(['task-assign', 'board', 'task-new']),
-    params: { act: { schema: z.string(), fromConfig: project => project.communication.intents.act }, priorities: { schema: z.array(z.string()), fromConfig: project => rankedPriorities(project.priorities).filter(p => p.urgentMessages).map(p => p.name) } },
+    params: { act: { schema: z.string(), fromConfig: project => project.communication.intents.act }, priorities: { schema: z.array(z.string()), fromConfig: project => urgentMessagePriorities(project.priorities) } },
     claim: { scope: {}, action: 'steer-nonurgent', effect: 'forbidden' },
-    render: p => `steer-only-urgent: steer only for ${p.act} on urgent tasks (${(p.priorities as string[]).join(', ') || 'none configured'}); queue everything else; steer interrupts in-flight tool calls.` },
+    render: p => `steer-only-urgent: steer only for ${p.act} on urgent tasks (${(p.priorities as string[]).join(', ') || 'none configured'}); queue everything else; steer interrupts in-flight tool calls. Check the recipient's execution and queue with sense --sensor thread-observation before choosing a mode.` },
   { id: 'ci-dispatch-before-wait', version: 1, kind: 'rule', applies: {}, deliver: both(['ci-status', 'ci-dispatch']), params: {},
     claim: { scope: {}, action: 'dispatch-when-ci-status-suggests', effect: 'required' },
     render: (_params, context) => context.decision

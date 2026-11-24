@@ -419,6 +419,23 @@ timezone, prompts and enabled state. The queue read uses the bounded HTTP thread
 projection, which retains the full run list. It reports runs with queued status
 in queue order, including their request time and whether T3 holds the run.
 
+For recipients resolved by the configured thread-observation sensor, run
+`i247 sense --sensor thread-observation`. It reports the total from that same
+projection, including held runs. Active turns and runtime approval or answer
+requests are separate signals. A failed queue read leaves the total unknown,
+while CLI thread metadata remains available if its read succeeded.
+The worker reserves time to return partial observations. Queue session cleanup
+uses the queue read's deadline, and its token expires on the original TTL.
+At zero freshness, the sensor reports same-cycle runtime and queue receipts at
+their respective observation times. Retained provider telemetry still has to
+meet its configured age limit.
+
+Use QUEUE for routine messages. The recipient's observed execution can help
+decide whether the active turn needs an urgent task action. In that case the
+configured urgent priorities and action intent determine whether to consider
+STEER. The operator chooses the mode. See the overlapping urgency and delivery
+proposal in [#590](https://github.com/maddevsio/i247/issues/590).
+
 A successful read can return an empty list. Discovery, protocol, authentication,
 missing thread and disconnected transport failures exit with a diagnostic.
 Requests and subprocesses have timeouts. Run the same command again after

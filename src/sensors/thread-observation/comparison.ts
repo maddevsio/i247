@@ -1,6 +1,6 @@
 import type { threadObservationSensor } from './sensor.js';
 
-type Data = ReturnType<typeof threadObservationSensor>;
+type Data = Awaited<ReturnType<typeof threadObservationSensor>>;
 type Subject = Data['subjects'][number];
 
 function stableSubject(subject: Subject) {
