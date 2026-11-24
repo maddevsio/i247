@@ -20,9 +20,9 @@ export function markTaskReady(context: VerbContext) {
 
 }
 
-export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput, { command: 'deliver' }>, observations: PublicationObservations) {
+export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput, { command: 'deliver' }>, observations: PublicationObservations, reuseLabelsAdmission = false) {
   const { actor, settings } = context;
-  requireTaskDelivery(context, input);
+  requireTaskDelivery(context, input, reuseLabelsAdmission);
   const delivery = deliverCandidate(settings, input.pr, observations);
   const selector = invocationConfigFlag(context.config);
   if (delivery.refreshError) {
@@ -39,11 +39,15 @@ export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput
 
 
 /** Shared admission precedes delivery CI and merge effects. */
-export function requireTaskDelivery(context: VerbContext, input: Extract<ActiveVerbInput, { command: 'deliver' }>) {
+export function requireTaskDelivery(context: VerbContext, input: Extract<ActiveVerbInput, { command: 'deliver' }>, skipTaskFields = false) {
   const { config, state, actor } = context;
   requireThrottle(config, input.projectId);
-  const blocker = taskFieldsDriver(config).observeDeliveryAdmission(config, input.issue);
-  if (blocker) throw new VerbRefusal(blocker);
+  if (!skipTaskFields) requireDeliveryTaskFields(config, input.issue);
   refusePendingPublication(state, undefined, actor);
   if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');
+}
+
+export function requireDeliveryTaskFields(config: VerbContext['config'], issue: number) {
+  const blocker = taskFieldsDriver(config).observeDeliveryAdmission(config, issue);
+  if (blocker) throw new VerbRefusal(blocker);
 }

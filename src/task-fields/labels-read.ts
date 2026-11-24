@@ -19,6 +19,10 @@ export function labelsInventory(repository: string) {
 
 /** Relationship identities are persisted; their open/closed state is always observed afresh. */
 export function labelsReadIssue(repository: string, number: number): NativeIssue {
+  return labelsReadIssueWithInventory(repository, number).issue;
+}
+
+export function labelsReadIssueWithInventory(repository: string, number: number) {
   const source = labelsIssueSchema.parse(github(`repos/${repository}/issues/${number}`));
   assertNativeIdentity(repository, number, { number: source.number, url: source.html_url });
   if (source.pull_request) throw new VerbRefusal('A pull request is not a labels task');
@@ -34,12 +38,17 @@ export function labelsReadIssue(repository: string, number: number): NativeIssue
   const inventory = labelsInventory(repository);
   const inverse = inventory.filter(item => labelsRelations(item.body ?? '', item.html_url).blockedBy.some(ref => ref.id === source.node_id));
   const children = inventory.filter(item => labelsRelations(item.body ?? '', item.html_url).parent?.id === source.node_id);
-  const priority = singleLabel(source.labels, 'priority:');
+  const priority = labelsPriority(source);
   const type = singleLabel(source.labels, 'type:');
   const connection = (nodes: unknown[]) => ({ nodes, pageInfo: { hasNextPage: false, endCursor: null } });
-  return nativeIssueSchema.parse({ ...reference(source), parent: relations.parent && refresh(relations.parent), issueType: type && { id: `type:${type}`, name: type },
+  const issue = nativeIssueSchema.parse({ ...reference(source), parent: relations.parent && refresh(relations.parent), issueType: type && { id: `type:${type}`, name: type },
     blockedBy: connection(relations.blockedBy.map(refresh)), blocking: connection(inverse.map(reference)), subIssues: connection(children.map(reference)),
     issueFieldValues: connection(priority ? [{ __typename: 'IssueFieldSingleSelectValue', field: { id: labelsFieldId, name: 'Priority' }, optionId: `priority:${priority}`, value: priority }] : []) });
+  return { issue, inventory };
+}
+
+export function labelsPriority(source: Pick<z.infer<typeof labelsIssueSchema>, 'labels'>) {
+  return singleLabel(source.labels, 'priority:');
 }
 
 function singleLabel(labels: { name: string }[], prefix: string) {

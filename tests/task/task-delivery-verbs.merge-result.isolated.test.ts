@@ -266,3 +266,44 @@ async function cliJson(c: ReturnType<typeof candidate>, command: string, flags: 
   await runCli([command, '--config', fixtureFile.path, '--issue', '8', '--format', 'json', ...flags], output);
   return JSON.parse(output.mock.calls[0][0]);
 }
+
+function labelsDeliveryFixture() {
+  const c = candidate();
+  c.f.config.tasks.driver = 'labels';
+  c.f.config.priorities = [{ name: 'critical', blocksOtherDeliveries: true }];
+  c.f.issues.get(8)!.labels.push({ name: 'type:Task' });
+  const peer = c.f.issues.get(11)!;
+  peer.state = 'closed';
+  peer.labels.push({ name: 'priority:critical' });
+  const inventoryReads: string[] = [];
+  for (const issue of c.f.issues.values()) Object.assign(issue, { node_id: `issue-${issue.number}` });
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    const endpoint = String(args?.[1]);
+    if (endpoint.includes('/issues?state=all')) {
+      inventoryReads.push(c.f.pull.merged ? 'promotion' : 'admission');
+      return JSON.stringify([...c.f.issues.values()]);
+    }
+    return transport(command, args, options);
+  });
+  return { ...c, peer, inventoryReads };
+}
+
+it('scans labels priority once before delivery with existing green merge-result CI', async () => {
+  const c = labelsDeliveryFixture();
+  expect(await deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 })).toMatchObject({ merged: true, closed: true, head: c.head, verification: { status: 'matched' } });
+  expect(c.inventoryReads).toEqual(['admission', 'promotion']);
+});
+
+it('reobserves labels priority after waiting for merge-result CI', async () => {
+  const c = labelsDeliveryFixture();
+  vi.spyOn(ci, 'queueCi').mockImplementation(async (_config, _project, _pr, _sha, _ref, _onRun, admit) => {
+    admit?.(false);
+    await Promise.resolve();
+    c.peer.state = 'open';
+    return ciSnapshot(c.f.config, { project: 'example', sha: c.head, pr: '17' });
+  });
+  await expect(deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 })).rejects.toThrow('Delivery blocked by priority: #11');
+  expect(c.inventoryReads).toEqual(['admission', 'admission']);
+  expect(mergeCalls()).toHaveLength(0);
+});

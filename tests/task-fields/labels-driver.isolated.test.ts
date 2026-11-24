@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
 import { nativePlanFixture } from '../fixtures/native-fixture.js';
+import { readBodyState, replaceBodyState } from '../../src/publication/github-body.js';
 
 it('uses configured label type names and priority rank without native option mappings', () => {
   const f = labelsFixture();
@@ -55,11 +56,39 @@ it('observes delivery priority blockers and dependency waits from labels metadat
   const fields = taskFieldsDriver(f.project);
   expect(fields.observeDeliveryAdmission(f.project, 1)).toContain('#2');
   expect(fields.observeDeliveryAdmission(f.project, 2)).toBeNull();
+  expect(fields.deliveryBlocker(f.project.priorities, null, [fields.readIssue(f.repository, 2)])).toContain('#2');
   expect(fields.observePriorityPolicies(f.project).find(issue => issue.number === 2)?.policy?.blocksOtherDeliveries).toBe(true);
   critical.state = 'closed';
+  expect(fields.deliveryBlocker(f.project.priorities, null, [fields.readIssue(f.repository, 2)])).toBeNull();
   expect(fields.observePriorityPolicies(f.project).map(issue => issue.number)).toEqual([1]);
   expect(fields.observeDeliveryAdmission(f.project, 2)).toBeNull();
   expect(fields.observeDeliveryAdmission(f.project, 1)).toBeNull();
   f.issues.get(1)!.state = 'closed';
   expect(fields.observeDeliveryAdmission(f.project, 1)).toBeNull();
+});
+
+it('observes delivery priority across inventory pages with only the target and its dependency read in full', () => {
+  const f = labelsFixture();
+  const target = f.add(1, ['type:Task']);
+  const dependency = f.add(2);
+  dependency.state = 'closed';
+  for (let number = 3; number <= 100; number++) f.add(number);
+  f.add(101, ['priority:critical']);
+  f.add(102, ['priority:critical']).state = 'closed';
+  f.add(103, ['priority:critical']).pull_request = {};
+  const state = readBodyState(target.body, target.html_url)!;
+  state.taskFields = { blockedBy: [{ id: dependency.node_id, number: dependency.number, url: dependency.html_url, state: 'CLOSED' }] };
+  target.body = replaceBodyState(target.body, state);
+  const issues = `repos/${f.repository}/issues`;
+  const page1 = `${issues}?state=all&per_page=100&page=1`;
+  const page2 = `${issues}?state=all&per_page=100&page=2`;
+  f.controls.before = endpoint => {
+    if (endpoint === page1) return JSON.stringify([...f.issues.values()].slice(0, 100));
+    if (endpoint === page2) return JSON.stringify([...f.issues.values()].slice(100));
+  };
+  const fields = taskFieldsDriver(f.project);
+  expect(fields.observeDeliveryAdmission(f.project, 1)).toBe('Delivery blocked by priority: #101');
+  expect(f.calls.map(call => call.endpoint)).toEqual([`${issues}/1`, page1, page2, `${issues}/2`]);
+  dependency.state = 'open';
+  expect(() => fields.observeDeliveryAdmission(f.project, 1)).toThrow('Open native dependencies');
 });

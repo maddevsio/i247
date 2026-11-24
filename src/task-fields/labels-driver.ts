@@ -1,7 +1,7 @@
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { TaskFieldsDriver } from './task-fields-driver.js';
-import { labelsFieldId, labelsInventory, labelsReadIssue } from './labels-read.js';
+import { labelsFieldId, labelsInventory, labelsPriority, labelsReadIssue, labelsReadIssueWithInventory } from './labels-read.js';
 import { labelsPublishBatch } from './labels-write.js';
 import { nativeGraph, resolveNativeReference } from '../native/native-graph.js';
 import { rankedPriorities } from '../config/task-priority.js';
@@ -24,9 +24,9 @@ export function labelsDriver(base: TaskFieldsDriver, selection: Selection): Task
     return found;
   };
   const resolve: TaskFieldsDriver['resolveReference'] = reference => resolveNativeReference(reference, labelsReadIssue);
-  const blocker: TaskFieldsDriver['deliveryBlocker'] = (values, option, issues) => {
+  const blocker = <Issue extends { number: number }>(values: FactoryConfig['priorities'], option: string | null, issues: Issue[], openPriority: (issue: Issue) => string | null) => {
     if (policy(values, option)?.blocksOtherDeliveries) return null;
-    const blocked = issues.filter(issue => issue.state === 'OPEN' && policy(values, base.priority(issue))?.blocksOtherDeliveries);
+    const blocked = issues.filter(issue => policy(values, openPriority(issue))?.blocksOtherDeliveries);
     return blocked.length ? `Delivery blocked by priority: ${blocked.map(issue => '#' + issue.number).join(', ')}` : null;
   };
   return { ...base, catalog, catalogSelection: '', readIssue: labelsReadIssue, publishBatch: labelsPublishBatch,
@@ -37,16 +37,17 @@ export function labelsDriver(base: TaskFieldsDriver, selection: Selection): Task
     },
     validatePriorityCatalog: (values, observed) => { for (const option of Object.values(priorityOptions(values))) base.option(observed, option); },
     graph: (initial, operations) => nativeGraph(initial, operations, resolve), resolveReference: resolve,
-    deliveryBlocker: blocker,
+    deliveryBlocker: (values, option, issues) => blocker(values, option, issues, issue => issue.state === 'OPEN' ? base.priority(issue) : null),
     observePriorityPolicies: project => labelsInventory(project.githubReadiness!.repository).filter(source => source.state === 'open').map(source => {
       const issue = labelsReadIssue(project.githubReadiness!.repository, source.number);
       return { ...issue, policy: policy(project.priorities, base.priority(issue)) };
     }),
     observeDeliveryAdmission: (project, number) => {
-      const issue = labelsReadIssue(project.githubReadiness!.repository, number);
+      const { issue, inventory } = labelsReadIssueWithInventory(project.githubReadiness!.repository, number);
       if (issue.state === 'CLOSED') return null;
       base.requireDependencies(issue);
-      return blocker(project.priorities, base.priority(issue), labelsInventory(project.githubReadiness!.repository).map(source => labelsReadIssue(project.githubReadiness!.repository, source.number)));
+      const priorities = inventory.map(source => ({ number: source.number, state: source.state, priority: labelsPriority(source) }));
+      return blocker(project.priorities, base.priority(issue), priorities, source => source.state === 'open' ? source.priority : null);
     },
   };
 }
