@@ -24,6 +24,7 @@ declare const Schema: {
 type T3RunContext = { readonly id: string };
 declare const Effect: {
   fn<Input, Value>(body: (input: Input) => Generator<T3Effect<unknown>, Value, unknown>): (input: Input) => T3Effect<Value>;
+  fn<Input, Value>(body: (input: Input, context: T3RunContext) => Generator<T3Effect<unknown>, Value, unknown>): (input: Input, context: T3RunContext) => T3Effect<Value>;
   tryPromise<Value>(run: () => Promise<Value>): T3Effect<Value>;
 };
 interface T3Thread {

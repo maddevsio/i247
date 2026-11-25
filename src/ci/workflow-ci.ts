@@ -1,3 +1,4 @@
+import { observeBaseBranch } from './ci-merge-result.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { dispatchCi } from '../ci/queue-ci.js';
 import { loadConfig } from '../config/config-file.js';
@@ -17,10 +18,10 @@ export async function checkWorkflowCi(configPath: string, assignment: WorkflowAs
   const request = { project: config.id, sha: candidate.head, pr: String(candidate.pr) };
   const route = implementationRoute(configPath, assignment.issue);
   const state = ciSnapshot(config, request);
-  const base = verifyWorkflowPull(route, assignment.issue, candidate);
+  const baseRef = verifyWorkflowPull(route, assignment.issue, candidate);
   const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
   const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(configPath, config, candidate, route.branch, state) : state;
-  requireExactSuccess(result, candidate, source.workflow, base);
+  requireExactSuccess(result, candidate, source.workflow, baseRef);
   return {
     status: result.status, reason: result.reason,
     tested: result.tested_sha, base: result.base_sha,
@@ -31,11 +32,11 @@ export async function checkWorkflowCi(configPath: string, assignment: WorkflowAs
   };
 }
 
-function requireExactSuccess(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string, base: string) {
+function requireExactSuccess(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string, baseRef: string) {
   if (result.status !== 'success') return;
   if (!result.tested_sha || !result.run || result.candidate_sha !== candidate.head || result.pr !== String(candidate.pr)
     || result.repository?.toLowerCase() !== candidate.repository.toLowerCase() || result.workflow !== workflow
-    || (result.identity === 'merge-result' && result.base_sha !== base)) {
+    || (result.identity === 'merge-result' && (result.base_ref !== baseRef || result.base_sha !== observeBaseBranch(`repos/${candidate.repository}`, baseRef)))) {
     throw new VerbRefusal('Successful CI does not identify the recorded workflow candidate.');
   }
 }
