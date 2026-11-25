@@ -34,7 +34,7 @@ export interface TaskFieldsDriver {
   loadPlan: typeof loadNativePlan;
   savePlan: typeof saveNativePlan;
   deliveryBlocker: typeof deliveryBlocker;
-  observePriorityPolicies: typeof observePriorityPolicies;
+  observePriorityPolicies: (project: FactoryConfig) => Pick<ReturnType<typeof observePriorityPolicies>[number], 'number' | 'policy'>[];
   priorityPolicy: typeof priorityPolicy;
   taskPriority: typeof taskPriority;
   validatePriorityCatalog: typeof validatePriorityCatalog;

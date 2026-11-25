@@ -91,4 +91,20 @@ it('observes delivery priority across inventory pages with only the target and i
   expect(f.calls.map(call => call.endpoint)).toEqual([`${issues}/1`, page1, page2, `${issues}/2`]);
   dependency.state = 'open';
   expect(() => fields.observeDeliveryAdmission(f.project, 1)).toThrow('Open native dependencies');
+  f.calls.length = 0;
+  const policies = fields.observePriorityPolicies(f.project);
+  expect(policies.find(issue => issue.number === 101)?.policy?.blocksOtherDeliveries).toBe(true);
+  expect(policies.some(issue => issue.number === 102 || issue.number === 103)).toBe(false);
+  expect(f.calls.map(call => call.endpoint)).toEqual([page1, page2]);
+});
+
+it('refuses ambiguous or unconfigured inventory priority and mismatched issue identity', () => {
+  const f = labelsFixture();
+  const issue = f.add(1, ['priority:high', 'priority:critical']);
+  const observe = () => taskFieldsDriver(f.project).observePriorityPolicies(f.project);
+  expect(observe).toThrow('Ambiguous or empty priority: labels');
+  issue.labels = [{ name: 'priority:foreign' }];
+  expect(observe).toThrow('Labels priority foreign has no configured policy');
+  issue.html_url = 'https://github.com/elsewhere/repo/issues/1';
+  expect(observe).toThrow('Native issue identity mismatch');
 });

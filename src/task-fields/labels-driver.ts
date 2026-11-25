@@ -4,6 +4,7 @@ import type { TaskFieldsDriver } from './task-fields-driver.js';
 import { labelsFieldId, labelsInventory, labelsPriority, labelsReadIssue, labelsReadIssueWithInventory } from './labels-read.js';
 import { labelsPublishBatch } from './labels-write.js';
 import { nativeGraph, resolveNativeReference } from '../native/native-graph.js';
+import { nativeReference } from '../native/native-schema.js';
 import { rankedPriorities } from '../config/task-priority.js';
 
 type Selection = { tasks?: FactoryConfig['tasks']; priorities?: FactoryConfig['priorities'] };
@@ -38,10 +39,14 @@ export function labelsDriver(base: TaskFieldsDriver, selection: Selection): Task
     validatePriorityCatalog: (values, observed) => { for (const option of Object.values(priorityOptions(values))) base.option(observed, option); },
     graph: (initial, operations) => nativeGraph(initial, operations, resolve), resolveReference: resolve,
     deliveryBlocker: (values, option, issues) => blocker(values, option, issues, issue => issue.state === 'OPEN' ? base.priority(issue) : null),
-    observePriorityPolicies: project => labelsInventory(project.githubReadiness!.repository).filter(source => source.state === 'open').map(source => {
-      const issue = labelsReadIssue(project.githubReadiness!.repository, source.number);
-      return { ...issue, policy: policy(project.priorities, base.priority(issue)) };
-    }),
+    observePriorityPolicies: project => {
+      const repository = project.githubReadiness!.repository;
+      return labelsInventory(repository).filter(source => source.state === 'open').map(source => {
+        const issue = nativeReference.parse({ id: source.node_id, number: source.number, url: source.html_url, state: 'OPEN' });
+        base.assertIdentity(repository, source.number, issue);
+        return { number: issue.number, policy: policy(project.priorities, labelsPriority(source)) };
+      });
+    },
     observeDeliveryAdmission: (project, number) => {
       const { issue, inventory } = labelsReadIssueWithInventory(project.githubReadiness!.repository, number);
       if (issue.state === 'CLOSED') return null;
