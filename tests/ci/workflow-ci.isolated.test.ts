@@ -5,6 +5,7 @@ import * as merge from '../../src/ci/ci-merge-result.js';
 import * as ci from '../../src/ci/ci.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as queue from '../../src/ci/queue-ci.js';
+import type { FactoryConfig } from '../../src/config/config.js';
 import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
@@ -12,22 +13,7 @@ import { candidateSha, nativeCiEvidence } from '../fixtures/fixture.js';
 
 it('dispatches through the existing CI primitive only when needed for the recorded exact candidate', async () => {
   await withStartupFixture(async ({ config, path }) => {
-    const contract = config.githubReadiness!;
-    contract.testFixture = true;
-    contract.ciSource = { repository: contract.repository, workflow: 'check.yml', requiredJobs: ['check'] };
-    config.t3 = { environmentId: 'fixture', management: {
-      ref: 'i247-management', params: { project: 'fixture', issue: 878, taskBase: 'main' },
-    } };
-    config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
-    writeFileSync(path, stringify({ ...config, topology: {
-      ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' } },
-    } }));
-    const key = managementKey(path);
-    await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
-    const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
-    const worker = { threadId: 'worker', environment: 'fixture' };
-    await bindWorkflowImplementer(config, key, assignment, worker);
-    const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: contract.repository, pr: 17, head: candidateSha });
+    const { contract, key, assignment, candidate } = await configureCandidate(config, path);
 
     const green = { ...nativeCiEvidence(), repository: contract.repository, workflow: 'check.yml', pr: '17',
       status: 'success' as const, base_sha: candidateSha, candidate_sha: candidateSha, tested_sha: candidateSha };
@@ -74,7 +60,31 @@ it('dispatches through the existing CI primitive only when needed for the record
     await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('current assigned PR base');
     observe.mockReturnValue(mergeResult);
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ wait: true });
-    await stopManagement(config, key);
-    await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
+    await verifyStopped(config, path, key, assignment, candidate);
   });
 });
+
+async function configureCandidate(config: FactoryConfig, path: string) {
+  const contract = config.githubReadiness!;
+  contract.testFixture = true;
+  contract.ciSource = { repository: contract.repository, workflow: 'check.yml', requiredJobs: ['check'] };
+  config.t3 = { environmentId: 'fixture', management: {
+    ref: 'i247-management', params: { project: 'fixture', issue: 878, taskBase: 'main' },
+  } };
+  config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
+  writeFileSync(path, stringify({ ...config, topology: {
+    ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' } },
+  } }));
+  const key = managementKey(path);
+  await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
+  const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
+  const worker = { threadId: 'worker', environment: 'fixture' };
+  await bindWorkflowImplementer(config, key, assignment, worker);
+  const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: contract.repository, pr: 17, head: candidateSha });
+  return { contract, key, assignment, candidate };
+}
+
+async function verifyStopped(config: FactoryConfig, path: string, key: string, assignment: Parameters<typeof checkWorkflowCi>[1], candidate: Parameters<typeof checkWorkflowCi>[2]) {
+  await stopManagement(config, key);
+  await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
+}
