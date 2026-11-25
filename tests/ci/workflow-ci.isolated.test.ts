@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
+import * as merge from '../../src/ci/ci-merge-result.js';
 import * as ci from '../../src/ci/ci.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as queue from '../../src/ci/queue-ci.js';
@@ -41,6 +42,7 @@ it('dispatches through the existing CI primitive only when needed for the record
       head: { ref: 'i247/issue-878', sha: candidateSha, repo: { full_name: contract.repository } },
       base: { ref: 'main', sha: candidateSha, repo: { full_name: contract.repository } },
     };
+    const observeBase = vi.spyOn(merge, 'observeBaseBranch').mockReturnValue(candidateSha);
     const observePull = vi.spyOn(observation, 'github').mockReturnValue(pull);
     await expect(checkWorkflowCi(path, assignment, { ...candidate, head: 'b'.repeat(40) }, true)).rejects.toThrow('recorded workflow candidate');
     await expect(checkWorkflowCi(path, assignment, { ...candidate, repository: 'foreign/repo' }, true)).rejects.toThrow('No trusted CI workflow');
@@ -59,9 +61,11 @@ it('dispatches through the existing CI primitive only when needed for the record
     await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('current GitHub candidate and assigned issue');
     observePull.mockReturnValueOnce({ ...pull, body: 'Closes #879' });
     await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('current GitHub candidate and assigned issue');
-    observePull.mockReturnValueOnce({ ...pull, base: { ...pull.base, sha: 'b'.repeat(40) } });
+    observeBase.mockReturnValueOnce('b'.repeat(40));
     await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('Successful CI does not identify');
+    observePull.mockReturnValueOnce({ ...pull, base: { ...pull.base, sha: 'b'.repeat(40) } });
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'success', wait: false, tested: candidateSha });
+    expect(observeBase).toHaveBeenLastCalledWith(`repos/${contract.repository}`, 'main');
     expect(dispatch).toHaveBeenCalledOnce();
     const mergeResult = { ...noRun, identity: 'merge-result' as const, base_ref: 'main' };
     observe.mockReturnValue({ ...mergeResult, base_ref: 'retargeted' });
