@@ -175,3 +175,17 @@ A schema-breaking source update requires recorded management and continuation
 runs to be terminal. A running, waiting or paused run keeps the old schema and active
 launcher. Use a fresh installation to try a new scenario while an existing
 run still needs its current schema.
+
+
+## Continuous T3 management
+
+Set positive `t3.management.intervals.supervisorWaitMs` and
+`t3.management.intervals.coordinatorWaitMs` to enable separate role waits.
+A configured issue can be assigned only after scope and coordinator admission.
+The role cycle continues observing when that issue is blocked.
+
+For a new continuous cycle, use a clean installation with a dedicated
+`state.directory` and run `i247 start` after diagnostics reports
+`workflow-ready`. Updating a previous installation preserves its recorded
+management run. The SQLite schema 1→2 update requires retained runs to be
+terminal. A repeated start for a retained terminal run returns that run.

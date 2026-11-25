@@ -30,7 +30,10 @@ export default T3.workflow(
     const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment }, {
       key: `assignment-${assignment.run}-${assignment.issue}`,
     })] : [];
-    if (!selected.intervals) return yield* work[0];
+    if (!selected.intervals) {
+      if (!assignment) return yield* T3.stop("Coordinator did not select the owner-approved issue");
+      return yield* work[0];
+    }
 
     const cycle = { ...paths, run: selected.run };
     return yield* Effect.all([
@@ -66,7 +69,7 @@ function* claimAssignment(paths: Runtime, repository: string, issue: number, sup
     brief: `Check ${issueUrl}. Supervisor observation: ${briefing.value.summary}. If this owner-selected issue is ready, return its number as issue. Return zero if blocked. The workflow confirms GitHub scope and records the assignment.`,
     returns: Schema.Struct({ issue: Schema.Number }),
   });
-  if (choice.value.issue !== issue) return yield* T3.stop("Coordinator did not select the owner-approved issue");
+  if (choice.value.issue !== issue) return null;
   return yield* T3.step("assign-approved-issue", { returns: scope }, Effect.tryPromise(async () => {
     return (await taskOperations(paths.runtimeRoot)).claimWorkflowTask(paths.configPath, issue, choice.thread);
   }));
