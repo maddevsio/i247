@@ -15,7 +15,6 @@ superseded_by: null
 - Internal guidance is scattered across bootstrap strings, communication rules, sensor configuration and operator messages.
 - Consumers need relevant context when acting, without memorizing hidden operating conventions.
 - Issues #606 and #616 need one observation at action time and on schedules; #614 needs channel-specific presentation.
-- The [Go plan](https://github.com/maddevsio/i247/pull/622) assigns the shared policy package to platform #628.
 
 ## Decision
 
@@ -37,7 +36,7 @@ superseded_by: null
 
 - A named, validated unit makes ownership, applicability and expiry reviewable.
 - One structured observation supports compact agent and human presentations.
-- Domain-owned execution preserves the acyclic Go plan and existing authority.
+- Domain-owned execution preserves existing authority and keeps imports acyclic.
 
 ## Consequences
 
