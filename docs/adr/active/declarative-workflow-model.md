@@ -52,5 +52,3 @@ superseded_by: null
 - Focused help — [PR #551](https://github.com/maddevsio/i247/pull/551) derives issue-scoped guidance from stages.
 - Entry/contact — [PR #562](https://github.com/maddevsio/i247/pull/562) configures workflow entry and role human contact.
 - Briefing — [PR #582](https://github.com/maddevsio/i247/pull/582) derives owners and publication timing; no expression engine is added.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
