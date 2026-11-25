@@ -28,9 +28,9 @@ const detailMetrics: Readonly<Record<string, readonly string[]>> = {
   'ci-times': ['candidate.medianStepMs', 'candidate.maxStepMs', 'main.medianStepMs', 'main.maxStepMs'],
 };
 
-function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: boolean, digest: boolean) {
+function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: boolean,
+  detailed: readonly string[], showNormalValues: boolean) {
   const text = roleAdviceCopy(ru);
-  const detailed = digest ? detailMetrics[sensor.id] ?? [] : [];
   const crossed = sensor.thresholds.map(row => detailed.includes(row.path)
     ? `${row.path} > ${row.above}` : `${row.path}=${row.value} > ${row.above}`);
   const known: string[] = [], missing: string[] = [];
@@ -40,7 +40,7 @@ function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: bo
     if (typeof value !== 'number' || !Number.isFinite(value)
       || path.endsWith('.visibleQueuedCount') && measurement(sensor.data, path.replace(/visibleQueuedCount$/, 'complete')) !== true) {
       missing.push(path);
-    } else if (!detailed.includes(path)) {
+    } else if (!detailed.includes(path) && showNormalValues) {
       known.push(`${path}=${value}`);
     }
   }
@@ -63,7 +63,8 @@ function capacityAdvice(sensor: Sensor, project: string, display: QuotaAdviceDis
 function sensorAdvice(sensor: Sensor, report: Report, display: QuotaAdviceDisplay, configured: readonly Threshold[], digest: boolean) {
   const { ru } = display;
   const text = roleAdviceCopy(ru);
-  const thresholds = thresholdLines(sensor, configured, ru, digest);
+  const detailed = digest ? detailMetrics[sensor.id] ?? [] : [];
+  const thresholds = thresholdLines(sensor, configured, ru, detailed, !digest || sensor.id !== 'schedule-health');
   if ('reason' in sensor) {
     if (sensor.id !== 'capacity' && !configured.length) return [];
     const reason = sensor.reason.replace(/\s+/g, ' ').trim().slice(0, unknownReasonLimit);

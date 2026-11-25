@@ -87,13 +87,13 @@ function renderResets(resets: Quota['resets'], display: Display | undefined) {
 }
 
 /** Shared quota facts; SUP adds local times and source-order pool ordinals, never source identities. */
-export function capacityQuotaDetails(quota: Quota, display?: Display): string[] {
+export function capacityQuotaDetails(quota: Quota, display?: Display, summarizedWindow?: Quota['pools'][number]['windows'][number]): string[] {
   const words = quotaWords(display?.language);
   const creditLabel = display ? words.credit.label : compactQuotaCopy.credits;
   const windowLabel = quota.source === 'opencode.zen_go_usage' ? words.window.monthly : undefined;
   const windows = quota.pools.flatMap((pool, index) => {
     const prefix = display && quota.pools.length > 1 ? `${words.pool} ${index + 1} · ` : '';
-    const entries = pool.windows.map(window => `${prefix}${capacityWindowLine(window, display, windowLabel)}`);
+    const entries = pool.windows.filter(window => window !== summarizedWindow).map(window => `${prefix}${capacityWindowLine(window, display, windowLabel)}`);
     if (pool.credits) entries.push(`${prefix}${creditLabel} ${creditValue(pool.credits, display)}`);
     return entries;
   });

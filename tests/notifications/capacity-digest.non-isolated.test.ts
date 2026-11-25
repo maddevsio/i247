@@ -86,12 +86,19 @@ it('identifies the OpenCode Go monthly limit and reset in both role feeds and Te
   const crd = compactDigest(report, false, 'en', 'UTC', { thresholds: {} });
   const telegram = humanDigest(message, 'en', 'UTC');
   for (const rendered of [sup, crd, telegram]) {
-    expect(rendered).toContain('opencode: monthly quota exhausted');
+    expect(rendered).toContain('opencode: monthly quota exhausted (0%) · reset 01.12 00:00 GMT+0');
+    expect(rendered.match(/\b0%/g)).toHaveLength(1);
     expect(rendered.match(/01.12 00:00 GMT\+0/g)).toHaveLength(1);
   }
   for (const rendered of [sup, telegram]) {
-    expect(rendered).toContain('monthly quota: remaining 0%');
     expect(rendered).toContain('5h: remaining 100%');
     expect(rendered).toContain('7d: remaining 22%');
   }
+  const monthly = data.products[0].quota.pools[0].windows[2];
+  monthly.resets_at = null;
+  expect(compactDigest(report, false, 'en', 'UTC')).toContain('monthly quota exhausted (0%) · reset unknown');
+  Object.assign(monthly, { state: 'expired_window', remaining_percent: null });
+  const expired = compactDigest(report, true, 'en', 'UTC');
+  expect(expired).toContain('monthly quota: remaining unknown · reset unknown · expired window');
+  expect(expired).not.toContain('monthly quota exhausted');
 });

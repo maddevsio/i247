@@ -34,6 +34,7 @@ it('projects selected credits continuation into SUP detail while retaining CRD a
     expect(sent).toHaveLength(3);
     expect(sent.map(message => message.role)).toEqual(['supervisor', 'coordinator', 'owner']);
     expect(sent[0].message).toContain('обычная квота ограничена; продолжение за кредиты разрешено политикой');
+    expect(sent[0].message).not.toContain('Политика разрешает продолжение за кредиты.');
     expect(sent[0].message).toContain('Кредиты 101');
     expect(sent[0].message).toContain('Банк RESET: 2');
     expect(sent[0].message).toContain('Ресурсы · example · Europe/Moscow');

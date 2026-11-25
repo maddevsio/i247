@@ -40,17 +40,20 @@ it('keeps quota advice and emits detailed percentages and reset times once', () 
   data.products.push({ product: 'opencode', quota: { ...quota,
     pools: [{ windows: [{ ...window, remaining_percent: 0, state: 'exhausted', resets_at: '2026-11-23T00:00:00Z' }] },
       { windows: [{ ...window, remaining_percent: null }] }] } },
-  { product: 'kimi', quota: { ...quota, status: 'unknown', freshness: 'last_known', reason: 'token_expired', pools: [] } });
+  { product: 'kimi', quota: { ...quota, status: 'unknown', freshness: 'last_known', reason: 'token_expired', pools: [] } },
+  { product: 'claude', quota: { ...quota, status: 'unavailable', reason: 'rate_limit_backoff', pools: [] } });
   report.sensors.push({ ...report.sensors[0], id: 'thread-observation', data: { status: 'partial', subjects: [] }, actNow: null });
   const policy = evaluate(data, report);
   expect(policy.unknown).toContain('opencode/10080');
   expect(policy.unresolved['opencode/10080']).toEqual([]);
   const before = structuredClone(report);
   const delivered = compactDigest(report, true, 'ru', 'Europe/Moscow');
-  expect(delivered.split('\n').slice(0, 2)).toEqual([
-    'OpenCode · недельная квота. Действуй: приостанови новые назначения на OpenCode до указанного сброса.',
-    'Kimi · квота неизвестна: токен истёк. Решай сам по доступным данным.',
-  ]);
+  expect(delivered.split('\n')[0]).toBe('OpenCode · недельная квота. Действуй: приостанови новые назначения на OpenCode до указанного сброса.');
+  expect(delivered.match(/токен истёк/g)).toHaveLength(1);
+  expect(delivered).toContain('токен истёк. Решай сам по доступным данным.');
+  expect(delivered).toContain('kimi: неизвестно · последние известные данные');
+  expect(delivered).not.toContain('Kimi · квота неизвестна');
+  expect(delivered.match(/проверка квоты временно отложена/g)).toHaveLength(1);
   expect(delivered.match(/19%/g)).toHaveLength(1);
   expect(delivered.match(/23.11 03:00 GMT\+3/g)).toHaveLength(1);
   expect(delivered).not.toMatch(/адресат:|перепроверить|уведомление|Треды · очередь не измерена\. Решай/);
@@ -161,8 +164,11 @@ it('renders healthy scheduler and delivery measurements once when below their th
     { ...sensor, id: 'schedule-health', data: { ...health, loop: { state: 'owned' } } },
     { ...sensor, id: 'delivery-waste', data: { runsPerDelivery: 1 } },
   ];
-  const text = compactDigest(report, true, 'en', 'UTC', { thresholds: { 'delivery-waste': [{ path: 'runsPerDelivery', above: 2 }] } });
+  const text = compactDigest(report, true, 'en', 'UTC', { thresholds: {
+    'delivery-waste': [{ path: 'runsPerDelivery', above: 2 }], 'schedule-health': [{ path: 'unknown', above: 0 }],
+  } });
   expect(text).toContain('i247 Scheduler running; 0 schedules enabled');
+  expect(text).not.toContain('unknown=0');
   expect(text).toContain('runs/delivery 1');
   expect(text).not.toContain('runsPerDelivery=1');
 });

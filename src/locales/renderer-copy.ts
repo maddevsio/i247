@@ -171,6 +171,7 @@ function quotaAdviceCopy(russian: boolean) {
     intervals: russian ? { weekly: 'недельная квота', fiveHours: 'пятичасовая квота' }
       : { weekly: 'weekly quota', fiveHours: 'five-hour quota' },
     window: (minutes: string) => russian ? `квота за ${minutes} мин` : `${minutes}-minute quota`,
+    backoff: russian ? 'проверка квоты временно отложена' : 'quota check temporarily deferred',
     tokenExpired: russian ? 'токен истёк' : 'token expired',
     measurementMissing: russian ? 'текущее измерение отсутствует' : 'current measurement missing',
     unmeasured: russian ? 'остаток не измерен' : 'remaining quota unmeasured',
