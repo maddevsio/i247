@@ -16,6 +16,8 @@ scheduling:
       backend: i247
       owner: coordinator
       enabled: true
+      delivery: queue
+      steerWhen: urgent
       timing: { kind: interval, intervalSeconds: 300 }
       audience: [supervisor, coordinator]
       contents:
@@ -123,13 +125,22 @@ external loan or remove its pending obligation. Durable one-shot completion
 prevents replay after digest-cache loss; a completed loan is not reactivated.
 
 Run `i247 schedule run --config /absolute/factory.yaml
---dry-run --format json` first. Dry-run prints the intended queue messages and
+--dry-run --format json` first. Dry-run prints the proposed digests and
 leaves observation/delivery state unchanged. Then run without `--dry-run`.
 The configurable `alias` prefixes each digest; its default is `[i247 scheduler · automation]`.
 The message also names the project and schedule.
-The Orchestrator V2 adapter submits `message.dispatch` with
-`queue_after_active` to existing T3 threads. A valid sequence acknowledges the
-dispatch. See the [T3 server adapter decision](adr/active/prefer-t3-server-adapter.md).
+`delivery` defaults to `queue`. Set `delivery: steer` to request mid-turn
+delivery. `steerWhen: urgent` restricts steering to explicit act-now results
+and observed capacity quota breaches. With an active turn on a known queue-only
+backend, the adapter queues the digest with `URGENT:` and prints a notice.
+
+The Orchestrator V2 adapter submits `message.dispatch` to existing T3 threads.
+When a digest for the same schedule and thread is pending, it uses
+`queued-run.edit` to update that run if the text changed. A valid sequence
+acknowledges the command. The next eligible digest can queue after the pending
+run starts. Coalescing identifies digests by a scheduler-issued message ID.
+Let any digests queued by an older release drain before cutover.
+See the [T3 server adapter decision](adr/active/prefer-t3-server-adapter.md).
 
 Start the foreground scheduler directly with the installed CLI:
 

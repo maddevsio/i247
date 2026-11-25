@@ -2,7 +2,7 @@ import { resolveBinding } from '../config/state/bindings.js';
 import type { FactoryConfig } from '../config/config.js';
 import { notificationDriver } from '../notifications/notification-driver.js';
 import { type SendDriver } from './schedule-driver.js';
-import { queueT3Message } from '../runtime/t3-queue-message.js';
+import { deliverT3Digest } from '../runtime/t3-digest-delivery.js';
 
 type Project = FactoryConfig;
 
@@ -12,9 +12,15 @@ export function scheduleThread(project: Project, role: string) {
   if (role === 'owner' && Object.keys(project.notifications?.channels ?? {}).length) return 'owner';
 }
 
-export function scheduleDriver(config: FactoryConfig, role: string, active: boolean, beforeDispatch: () => void, override?: SendDriver): SendDriver {
+type DigestRoute = { id: string; role: string; active: boolean; steer: boolean };
+
+export function scheduleDriver(config: FactoryConfig, route: DigestRoute, beforeDispatch: () => void, override?: SendDriver): SendDriver {
   if (override) return override;
+  const { id, role, active, steer } = route;
   return role === 'owner' && Object.keys(config.notifications?.channels ?? {}).length > 0
     ? notificationDriver(config, active ? ['schedule-digest', 'sensor-alert'] : ['schedule-digest'])
-    : { send: ({ threadId, message }) => queueT3Message(threadId, message, beforeDispatch) };
+    : { send: ({ threadId, message }) => deliverT3Digest({
+      threadId, text: message, scope: JSON.stringify([config.root, config.id, id]), steer, beforeDispatch,
+      onQueueOnly: () => process.stderr.write(`Schedule ${id}/${role}: T3 backend only supports queue. Use a steer-capable recipient for mid-turn delivery.\n`),
+    }) };
 }

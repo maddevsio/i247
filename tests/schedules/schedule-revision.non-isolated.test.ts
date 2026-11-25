@@ -38,6 +38,8 @@ it('keeps confirmation when explicit delivery defaults match the project default
     role.alias = 'supervisor';
     role.language = config.language;
     expect(effectiveScheduleRevision(config, schedule)).toBe(fallback);
+    expect(effectiveScheduleRevision(config, { ...schedule, backend: 'i247', delivery: 'steer',
+      contents: { kind: 'sensors', sensors: ['load'], condition: 'threshold' } })).not.toBe(fallback);
     role.language = config.language === 'en' ? 'ru' : 'en';
     expect(effectiveScheduleRevision(config, schedule)).not.toBe(fallback);
   } finally { directory.remove(); }

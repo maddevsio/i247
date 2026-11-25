@@ -31,7 +31,9 @@ export const scheduleDeclarationSchema = z.discriminatedUnion('backend', [
     z.strictObject({ kind: z.literal('prompt'), prompt: text }),
     z.strictObject({ kind: z.literal('context'), reference: role }),
   ]) }),
-  z.strictObject({ ...declaration, backend: z.literal('i247'), contents: sensorWork.extend({ kind: z.literal('sensors') }) }),
+  z.strictObject({ ...declaration, backend: z.literal('i247'),
+    delivery: z.enum(['queue', 'steer']).default('queue'), steerWhen: z.literal('urgent').optional(),
+    contents: sensorWork.extend({ kind: z.literal('sensors') }) }),
 ]).refine(value => value.backend !== 't3' || value.timing.kind !== 'interval' || value.timing.intervalSeconds >= secondsPerMinute,
   'T3 interval schedules require at least 60 seconds');
 export type ScheduleDeclaration = z.infer<typeof scheduleDeclarationSchema>;
