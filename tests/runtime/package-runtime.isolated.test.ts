@@ -1,7 +1,7 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { runCli } from '../../src/cli/cli.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { runConfigCli } from '../../src/cli/config-cli.js';
 import { nodeEnvironment } from '../../src/runtime/cli-command.js';
+import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
@@ -65,6 +66,11 @@ function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i
   chmodSync(join(content, 'bin/i247.mjs'), mode);
   writeFileSync(join(content, 'dist/release.json'), JSON.stringify({ sha }));
   writeFileSync(join(content, 'dist/main.js'), entry);
+  if (entry === builtEntry) {
+    mkdirSync(join(content, 'dist/runtime'));
+    const migration = 'dist/runtime/prepare-runtime-state-main.js';
+    writeFileSync(join(content, migration), `await import(${JSON.stringify(pathToFileURL(join(process.cwd(), migration)).href)});\n`);
+  }
   writeFileSync(join(content, 'package.json'), JSON.stringify({ name, version, type: 'module' }));
   const artifact = join(workspace.path, 'release.tgz');
   expect(actual.spawnSync('tar', ['-czf', artifact, 'package'], { cwd: workspace.path }).status).toBe(0);
@@ -192,4 +198,57 @@ it('adopts a source-backed installation and can restore it with the same rollbac
   expect(version()).toBe(firstSha);
   await runCli(['rollback', '--runtime', root, '--quiet'], output);
   expect(readFileSync(join(root, 'bin/i247'), 'utf8')).toBe('legacy launcher');
+});
+
+function selectWorkflowInstallation() {
+  const selected = configuration();
+  selected.state.directory = join(temp.path, 'workflow-state');
+  selected.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture' } } };
+  writeFileSync(config, stringify(selected));
+  return { selected, sqlite: join(selected.state.directory, 'workflow.sqlite') };
+}
+
+it('creates workflow SQLite on update and on the already-active artifact path', async () => {
+  const { sqlite } = selectWorkflowInstallation();
+  const artifact = fixturePackage(firstSha);
+  expect(existsSync(sqlite)).toBe(false);
+  await update(artifact);
+  const current = readlinkSync(join(root, 'current'));
+  expect(existsSync(sqlite)).toBe(true);
+  rmSync(sqlite);
+  await update(artifact);
+  expect(existsSync(sqlite)).toBe(true);
+  expect(readlinkSync(join(root, 'current'))).toBe(current);
+});
+
+it('retains workflow rows and retries activation after a failed current switch', async () => {
+  const { selected, sqlite } = selectWorkflowInstallation();
+  await update(fixturePackage(firstSha, '0.1.0', 'i247', legacyEntry));
+  const current = readlinkSync(join(root, 'current'));
+  const key = managementKey(config);
+  await recordManagementRun(selected, key, () => ({ runId: 'retained', workflow: 'i247-management', status: 'running' }));
+  await recordWorkflowAssignment(selected, key, 878, () => 'approved');
+  await stopManagement(selected, key);
+  const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(sqlite);
+  try {
+    database.exec('PRAGMA user_version = 0');
+    const artifact = fixturePackage(nextSha);
+    const reapply = () => update(artifact, nextSha);
+    database.exec('CREATE TABLE unrelated (id INTEGER)');
+    expect(reapply).toThrow('Workflow SQLite migration failed');
+    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
+    expect(readlinkSync(join(root, 'current'))).toBe(current);
+    database.exec('DROP TABLE unrelated');
+    const blocked = join(root, 'current.pending');
+    mkdirSync(blocked);
+    expect(reapply).toThrow('current.pending');
+    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
+    expect(readlinkSync(join(root, 'current'))).toBe(current);
+    rmSync(blocked, { recursive: true });
+    await reapply();
+    expect(version()).toBe(nextSha);
+    expect(database.prepare('SELECT run FROM management_run').get()).toMatchObject({ run: 'retained' });
+    expect(database.prepare('SELECT issue, requirements FROM workflow_assignment').get()).toMatchObject({ issue: 878, requirements: 'approved' });
+    expect(database.prepare('SELECT stopped FROM management_stop').get()).toMatchObject({ stopped: 1 });
+  } finally { database.close(); }
 });

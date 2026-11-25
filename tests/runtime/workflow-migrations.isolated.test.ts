@@ -1,0 +1,60 @@
+import { existsSync, writeFileSync } from 'node:fs';
+import { stringify } from 'yaml';
+import { expect, it, onTestFinished } from 'vitest';
+import { migrateWorkflowDatabase, workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
+import { assertManagementRunning, managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
+import { prepareWorkflowState } from '../../src/runtime/prepare-runtime-state.js';
+import { startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
+
+const Open = process.getBuiltinModule('node:sqlite').DatabaseSync;
+const run = () => ({ runId: 'retained', workflow: 'i247-management', status: 'running' });
+
+it('creates schema once and preserves the exact v7 run, assignment and STOP on upgrade', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    const key = managementKey(path);
+    const sqlite = workflowDatabasePath(config);
+    prepareWorkflowState(path);
+    expect(existsSync(sqlite)).toBe(false);
+    config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture' } } };
+    writeFileSync(path, stringify(config));
+    const argv = process.argv;
+    process.argv = ['node', 'prepare-runtime-state-main.js', path];
+    try { await import('../../src/runtime/prepare-runtime-state-main.js'); }
+    finally { process.argv = argv; }
+    await recordManagementRun(config, key, run);
+    await recordWorkflowAssignment(config, key, 878, () => 'approved');
+    await stopManagement(config, key);
+    const database = new Open(sqlite);
+    try {
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
+      database.exec('PRAGMA user_version = 0');
+      expect(() => assertManagementRunning(config, path)).toThrow('schema version 0');
+      await expect(recordWorkflowAssignment(config, key, 878, () => 'refused')).rejects.toThrow('run i247 update');
+      expect(() => migrateWorkflowDatabase(sqlite, 'foreign-key')).toThrow('another workflow installation');
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
+      prepareWorkflowState(path);
+      prepareWorkflowState(path);
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
+      expect(database.prepare('SELECT run FROM management_run').get()).toMatchObject({ run: 'retained' });
+      expect(database.prepare('SELECT issue, requirements FROM workflow_assignment').get()).toMatchObject({ issue: 878, requirements: 'approved' });
+      expect(() => assertManagementRunning(config, path)).toThrow('STOP is active');
+    } finally { database.close(); }
+  });
+});
+
+it('refuses unknown or newer SQLite schemas without changing them', () => {
+  const { config, path, remove } = startupFixture();
+  const sqlite = workflowDatabasePath(config);
+  const database = new Open(sqlite);
+  onTestFinished(() => { database.close(); remove(); });
+  database.exec('CREATE TABLE foreign_data (name TEXT); INSERT INTO foreign_data VALUES (\'retained\')');
+  const migrate = () => migrateWorkflowDatabase(sqlite, managementKey(path));
+  expect(migrate).toThrow('Unknown unversioned workflow SQLite schema');
+  expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
+  for (const version of [-1, 99]) {
+    database.exec(`PRAGMA user_version = ${version}`);
+    expect(migrate).toThrow(`schema version ${version}`);
+    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: version });
+  }
+  expect(database.prepare('SELECT name FROM foreign_data').get()).toMatchObject({ name: 'retained' });
+});
