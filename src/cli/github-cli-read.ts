@@ -19,7 +19,8 @@ import type { GithubCliContext, GithubPrHandler } from './github-cli-context.js'
 export function showGithubTask(context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
   const { config, settings } = context;
 
-  const { images, ...observed } = projectTaskStatus(settings, Number(selector), undefined, true);
+  const { images, ...observed } = projectTaskStatus(settings, Number(selector), undefined, true,
+    config.t3?.management ? { factory: config, path: values.config! } : undefined);
   if (values['next-alias']) {
     const role = values['next-alias'];
     if (!Object.hasOwn(config.roles, role)) throw new VerbRefusal('Unknown assignment role');

@@ -1,21 +1,20 @@
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { checkWorkflowCi } from '../ci/workflow-ci.js';
-import { decisionCommentBody, publishReviewComment } from '../cli/verb-publication.js';
+import { publishReviewComment } from '../cli/verb-publication.js';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
 import { decisionPermission, decisionsFor, validateDecisionNotes } from '../config/decision-policy.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { github, readinessForIssue, verifyBodyWriter } from '../pr/pr-observation.js';
+import { readinessForIssue, verifyBodyWriter } from '../pr/pr-observation.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
+import { decisionRequest, verifyWorkflowDecisionComment } from './workflow-decision-comment.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { assertManagementRunning, currentManagementRun, managementKey, requireWorkflowApproval, saveWorkflowDecision, type WorkflowAssignment, type WorkflowCandidate, type WorkflowDecision } from '../runtime/management-state.js';
 import { assignWorkflowTask } from '../task/workflow-task-admission.js';
 import { verifyAcceptanceRetryAgent, verifyRejectedAcceptance, verifyTaskAgentReceipt } from '../runtime/workflow-receipts.js';
 
 type Purpose = WorkflowDecision['purpose'];
-const commentSchema = z.object({ html_url: z.url(), body: z.string(), user: z.object({ login: z.string() }) });
 const submission = z.object({ head: commitShaSchema, verdict: z.string().min(1), notes: z.string().trim().min(1) });
 type AgentThread = { threadId: string; environment?: string };
 
@@ -116,12 +115,6 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
   return { approved: decision.verdict === policy.verdicts.positive, publication };
 }
 
-function decisionRequest(assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, retry = false) {
-  const identity = [assignment.run, purpose, candidate.head];
-  if (retry) identity.push('retry', candidate.repository, String(candidate.pr));
-  return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
-}
-
 async function requireCurrentScope(configPath: string, assignment: WorkflowAssignment) {
   const current = await assignWorkflowTask(configPath, assignment.issue);
   if (current.run !== assignment.run || current.requirements !== assignment.requirements) {
@@ -142,17 +135,7 @@ function verifyPublishedApproval(configPath: string, assignment: WorkflowAssignm
 async function verifyPublication(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose,
   { config, contract, policy }: ReturnType<typeof plannedDecision>, verdict: string, includeRetry = true) {
   const approved = await requireWorkflowApproval(config, managementKey(configPath), assignment, candidate, purpose, verdict, includeRetry);
-  const url = new URL(approved.publication);
-  const id = /^#issuecomment-([1-9]\d*)$/.exec(url.hash)?.[1];
-  if (url.origin !== 'https://github.com' || url.pathname.toLowerCase() !== `/${candidate.repository}/pull/${candidate.pr}`.toLowerCase() || !id) {
-    throw new VerbRefusal(`Published ${purpose} link does not belong to the candidate PR.`);
-  }
-  const observed = commentSchema.parse(github(`repos/${candidate.repository}/issues/comments/${id}`));
-  const expected = decisionCommentBody(candidate.head, verdict, approved.notes, decisionRequest(assignment, candidate, purpose, approved.retry), policy.marker);
-  if (observed.html_url !== approved.publication || observed.user.login !== contract.bodyWriter || observed.body !== expected) {
-    throw new VerbRefusal(`Published ${purpose} no longer matches the recorded decision.`);
-  }
-  return approved.publication;
+  return verifyWorkflowDecisionComment(assignment, candidate, purpose, { ...approved, verdict, marker: policy.marker, writer: contract.bodyWriter }).html_url;
 }
 
 export async function checkWorkflowDeliveryAdmission(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
