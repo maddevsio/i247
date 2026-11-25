@@ -189,3 +189,23 @@ For a new continuous cycle, use a clean installation with a dedicated
 `workflow-ready`. Updating a previous installation preserves its recorded
 management run. The SQLite schema 1→2 update requires retained runs to be
 terminal. A repeated start for a retained terminal run returns that run.
+
+### Apply the active host-load threshold
+
+In a running continuous installation, change
+`sensors.host-load.thresholds` for `path: load5` and run
+`i247 reload --config PATH`. The CLI validates the change against the
+installation's accepted configuration, commits a new policy revision and
+records a fact for each management role before signaling T3. A repeated
+reload uses the same revision and signal IDs.
+
+Each role finishes its current pass with its pinned revision. Before issuing
+its next work instruction under the new revision, T3 asks the role to read
+the full briefing and collects a fresh host-load reading. The comparison
+uses the existing strict `above` rule for the five-minute load. An unavailable
+reading keeps its reason and does not cross the threshold. Briefing and
+`sense --sensor host-load --format json` show the active revision.
+
+Other settings require a separate change to the installation. An incompatible
+reload keeps the accepted revision. If a role signal fails after commit, the
+recorded fact remains available and a repeated reload retries its signal.

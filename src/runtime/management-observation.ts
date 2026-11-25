@@ -5,7 +5,9 @@ import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { hostLoadSensor } from '../sensors/host-load.js';
 import { cliCommand } from './cli-command.js';
-import { confirmRoleFact, managementFactInput, nextRoleFact, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
+import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
+import { crossedThresholds } from '../sensors/sensor-threshold.js';
+import { activeManagementPolicy } from './active-management-policy.js';
 import { managementKey } from './management-state.js';
 import { verifyActiveManagementRun } from './workflow-receipts.js';
 import { managementRoute } from '../task/workflow-task-admission.js';
@@ -25,9 +27,13 @@ export function readManagementHostObservation() {
   }
 }
 
-async function observationTarget(audience: ManagementAudience) {
+function observationConfigPath() {
   const path = process.env.I247_WORKFLOW_CONFIG;
   if (!path) throw new VerbRefusal('Configure I247_WORKFLOW_CONFIG in the T3 server environment.');
+  return path;
+}
+
+async function observationTarget(audience: ManagementAudience, path: string) {
   const config = loadConfig(path);
   const target = config.t3?.management;
   if (!target?.intervals) throw new VerbRefusal('Management observation requires a configured continuous role cycle.');
@@ -43,14 +49,18 @@ async function observationTarget(audience: ManagementAudience) {
 
 export async function observeManagementRole(input: unknown) {
   const fact = managementFactInput.parse(input);
-  const { config, key, run } = await observationTarget(fact.audience);
+  const { config, key, run } = await observationTarget(fact.audience, observationConfigPath());
   const observation = await recordRoleFact(config, key, run, fact, readManagementHostObservation);
-  return { ...fact, run, observation };
+  return { ...fact, run, observation: hostObservation.parse(observation) };
 }
 
 export async function wakeManagementRole(input: unknown) {
   const fact = wakeReceipt.parse(input);
-  const { config, key, run, workflow } = await observationTarget(fact.audience);
+  return wakeConfiguredManagementRole(observationConfigPath(), fact);
+}
+
+export async function wakeConfiguredManagementRole(path: string, fact: { audience: ManagementAudience; id: string; run: string }) {
+  const { config, key, run, workflow } = await observationTarget(fact.audience, path);
   await confirmRoleFact(config, key, fact.run, fact);
   const channel = roleChannel(run, fact.audience);
   const [command, ...prefix] = cliCommand(['t3']);
@@ -65,4 +75,12 @@ export function readManagementRolePass(path: string, run: string, audience: Mana
 
 export function acknowledgeManagementRolePass(path: string, run: string, audience: ManagementAudience, id: string) {
   return confirmRoleFact(loadConfig(path), managementKey(path), run, { audience, id }, true);
+}
+
+export function policyHostObservation(path: string, revision: number, retained?: z.infer<typeof hostObservation>) {
+  const config = loadConfig(path);
+  const active = activeManagementPolicy(config, path, revision)!;
+  const observation = retained ?? readManagementHostObservation();
+  const threshold = active.above === null ? [] : [{ path: 'load5', above: active.above }];
+  return { ...observation, revision, above: active.above, crossed: crossedThresholds(observation, threshold).length > 0 };
 }

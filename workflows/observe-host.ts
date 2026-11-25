@@ -1,7 +1,7 @@
 import { env } from 'node:process';
 import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { hostReading, observationOperations } from './v10/roles.ts';
+import { hostReading, observationOperations } from './v11/roles.ts';
 
 const payload = Schema.Struct({ audience: Schema.String, id: Schema.String });
 
@@ -12,7 +12,7 @@ function installedOperations() {
 
 export default T3.workflow(
   'i247-observe-host',
-  { version: 1, payload },
+  { version: 2, payload },
   Effect.fn(function* (input) {
     const fact = yield* T3.step('record-host-fact', {
       returns: Schema.Struct({ ...payload.fields, run: Schema.String, observation: hostReading }),

@@ -2,7 +2,7 @@ import { model, runtime } from '../v9/shared.ts';
 import type { ManagementAudience } from '../../src/runtime/management-facts.js';
 
 export const hostReading = Schema.Struct({
-  source: Schema.String,
+  source: Schema.Literal('host-load'),
   observedAt: Schema.String,
   load5: Schema.NullOr(Schema.Number),
   reason: Schema.NullOr(Schema.String),
@@ -12,9 +12,14 @@ export const roleRoute = Schema.Struct({ role: Schema.String, model });
 export const intervals = Schema.Struct({ supervisorWaitMs: Schema.Number, coordinatorWaitMs: Schema.Number });
 type RoleCycle = typeof runtime.Type & { run: string; waitMs: number; audience: ManagementAudience; thread: T3Thread };
 
+const configurationFact = Schema.Struct({ source: Schema.Literal('configuration'), observedAt: Schema.String, revision: Schema.Number });
 const nextRoleState = Schema.Struct({
   stopped: Schema.Boolean,
-  fact: Schema.NullOr(Schema.Struct({ id: Schema.String, observation: hostReading })),
+  revision: Schema.NullOr(Schema.Number),
+  fact: Schema.NullOr(Schema.Struct({ id: Schema.String, observation: Schema.Union([hostReading, configurationFact]) })),
+});
+const policyReading = Schema.Struct({ ...hostReading.fields,
+  revision: Schema.Number, above: Schema.NullOr(Schema.Number), crossed: Schema.Boolean,
 });
 
 export function observationOperations(runtimeRoot: string) {
@@ -46,6 +51,7 @@ export function rolePasses(cycle: RoleCycle) {
       const { roleChannel } = await import(new URL('./management-facts.js', runtimeRoot).href) as typeof import('../../src/runtime/management-facts.js');
       return roleChannel(run, audience);
     }));
+    let briefingRevision = 1;
     for (let pass = 1; ; pass++) {
       const round = `${audience}-pass-${pass}`;
       let state = yield* observePass(cycle, `${round}-pending`);
@@ -59,7 +65,21 @@ export function rolePasses(cycle: RoleCycle) {
         if (signalled && !state.fact) continue;
         reason = signalled ? 'addressed signal' : 'timer elapsed';
       }
-      const observation = state.fact?.observation ?? (yield* readHost(`${round}-host-load`, runtimeRoot));
+      const revision = state.revision;
+      if (revision === null) return yield* T3.stop('The active host-load policy revision is unavailable');
+      const changed = revision !== briefingRevision;
+      if (changed) {
+        yield* T3.agent(`${round}-briefing`, {
+          thread,
+          brief: `Run Node.js with the verified i247 launcher ${JSON.stringify(cycle.launcherPath)} and arguments briefing --role ${audience} --config ${JSON.stringify(cycle.configPath)} --format json. Set environment variable I247_POLICY_REVISION=${revision} for this invocation. Read the entire result including policyRevision and host-load policy before confirming. Leave actions for a separate step.`,
+          returns: Schema.Struct({ briefingRead: Schema.Literal(true), revision: Schema.Literal(revision) }),
+        });
+        briefingRevision = revision;
+      }
+      const retained = !changed && state.fact?.observation.source === 'host-load' ? state.fact.observation : undefined;
+      const observation = yield* T3.step(`${round}-host-load`, { returns: policyReading }, Effect.tryPromise(async () => {
+        return (await observationOperations(runtimeRoot)).policyHostObservation(cycle.configPath, revision, retained);
+      }));
       yield* T3.agent(round, {
         thread,
         brief: `Summarize this read-only ${audience} pass. Reason: ${reason}. Observation: ${JSON.stringify({ id: state.fact?.id ?? null, ...observation })}. Do not assign, edit, notify or deliver work.`,

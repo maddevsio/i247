@@ -16,6 +16,8 @@ declare const Schema: {
   String: T3Codec<string>;
   Number: T3Codec<number>;
   Boolean: T3Codec<boolean>;
+  Literal<Value extends string | number | boolean>(value: Value): T3Codec<Value>;
+  Union<Codecs extends readonly T3Codec<unknown>[]>(codecs: Codecs): T3Codec<Codecs[number]['Type']>;
   Struct<Fields extends T3Fields>(fields: Fields): T3Codec<T3Decoded<Fields>> & { readonly fields: Fields };
   NullOr<Value>(codec: T3Codec<Value>): T3Codec<Value | null>;
   optional<Value>(codec: T3Codec<Value>): T3Codec<Value | undefined>;

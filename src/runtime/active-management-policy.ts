@@ -1,0 +1,18 @@
+import type { FactoryConfig } from '../config/config.js';
+import { applyWorkflowPolicy, readWorkflowPolicy } from '../config/state/workflow-policy.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { readManagement } from './management-state.js';
+
+export function activeManagementPolicy(config: FactoryConfig, path: string, revision?: number) {
+  const active = config.t3?.management ? readManagement(config, path, database => readWorkflowPolicy(database, revision)) : null;
+  if (revision !== undefined && !active) throw new VerbRefusal('The pinned T3 policy revision is unavailable in this installation.');
+  return active;
+}
+
+export function activeManagementConfig(config: FactoryConfig, path: string, pinned?: string) {
+  if (pinned !== undefined && !/^[1-9]\d*$/.test(pinned)) throw new VerbRefusal('Invalid pinned T3 policy revision.');
+  const active = activeManagementPolicy(config, path, pinned === undefined ? undefined : Number(pinned));
+  return active
+    ? { config: applyWorkflowPolicy(config, active), revision: active.revision, above: active.above }
+    : { config, revision: null, above: null };
+}

@@ -1,0 +1,57 @@
+{
+  "verb": "reload",
+  "kind": "success",
+  "name": "reuses the active compatible policy",
+  "before": [
+    [
+      "start",
+      "--config",
+      "config.json",
+      "--format",
+      "json"
+    ]
+  ],
+  "args": [
+    "--config",
+    "config.json",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "reload-installation"
+  },
+  "transport": [],
+  "processes": {
+    "t3": [
+      {
+        "args": [
+          "workflow",
+          "start",
+          "--key",
+          "*",
+          "--json",
+          "--input",
+          "*",
+          "i247-management"
+        ],
+        "stdout": "{\"run\": {\"runId\": \"fixture-run\", \"workflow\": \"i247-management\", \"status\": \"running\"}}"
+      },
+      {
+        "args": [
+          "workflow",
+          "show",
+          "--json",
+          "fixture-run"
+        ],
+        "stdout": "{\"run\": {\"runId\": \"fixture-run\", \"workflow\": \"i247-management\", \"status\": \"running\", \"parentRunId\": null}, \"steps\": []}"
+      }
+    ]
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "revision": 1,
+      "above": 15
+    }
+  }
+}
