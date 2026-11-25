@@ -27,7 +27,6 @@ export const consumerConfigPath = '/tmp/consumer/factory.yaml';
 export function consumerProjectConfig(project: FactoryConfig): FactoryConfig {
   const copy = structuredClone(project);
   copy.root = '/tmp/consumer';
-  copy.handover = { driver: 'github', issue: 77 };
   copy.supervisor = { threadId: 'consumer-supervision-thread' };
   copy.deliveryAuthority = { kind: 'delegated-product-owner', threadId: 'consumer-supervision-thread', scope: 'Approved consumer tasks' };
   copy.githubReadiness!.repository = consumerRepository;

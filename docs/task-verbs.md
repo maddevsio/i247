@@ -501,11 +501,12 @@ characters; the [publisher](../src/pr/pr-publication.ts) owns fallback limits
 and the [schema](../src/config/config.ts) owns bounds. Refusals name the limit.
 Full revision identifiers remain in machine evidence; PR presentation uses short IDs.
 
-## Visible role handover
+## Local role handover
 
-Provision one dedicated GitHub issue per project and set project config
-`handover: { driver: github, issue: 123 }`. The repository comes from
-`githubReadiness.repository`. Without a store, reading returns an empty records list and the board pointer.
+Handover checkpoints live in the managed installation state under
+`state.directory`. Plain reads and records use that local store without calling
+GitHub. If configuration validation reports an obsolete top-level `handover`
+key, remove the entire key from your configuration file.
 
 Any configured role can record with trusted startup identity:
 
@@ -515,13 +516,10 @@ i247 handover read --role supervisor --session successor-thread-id --format json
 ```
 
 The outgoing agent records before replacement. The successor reads briefing,
-then handover. Read returns the latest comment per role and a pointer to `i247 board`. Use
-`handover read --inventory` to explicitly rebuild the full task inventory; the dedicated handover issue is excluded from that inventory. Plain
-`i247 handover` remains a read alias. Records supply context, never assignments
-or acceptance authority. GitHub comments remain visible history; no local journal
-migration runs. If a write fails, inspect the issue before explicitly retrying;
-retries can append another comment. Another store implements `HandoverDriver`
-(`read`, `append`) without changing latest-per-role selection.
+then handover. Read returns the latest checkpoint per role and session and a
+pointer to `i247 board`. Plain `i247 handover` is a read alias. Add `--inventory`
+to fetch open issue inventory from GitHub. Checkpoints provide context. Use
+`i247 task-status --issue N` for current ownership, prerequisites and workflow evidence.
 
 When a project defines `workflow`, primary assignment must name an owner of its
 initial stage. Decision assignment and recording require the preceding stages'

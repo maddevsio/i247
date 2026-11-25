@@ -67,3 +67,15 @@ it('provides a schema-valid repair for a constrained workflow string', () => {
   Object.assign(ci, { workflow: problem.example });
   expect(() => parseConfig(input)).not.toThrow();
 });
+
+it('refuses the obsolete handover key with removal guidance', () => {
+  const input = configuration();
+  expect(() => parseConfig(input)).not.toThrow();
+  expect(() => parseConfig({ ...input, handover: { driver: 'github', issue: 461 } }))
+    .toThrow('Remove the obsolete top-level handover key from the configuration file');
+  expect(configSchema.safeParse({ ...input, handover: { driver: 'github', issue: 461 } }).success).toBe(false);
+});
+
+it.each([null, 'invalid'])('retains the root object diagnostic for %j', input => {
+  expect(() => parseConfig(input)).toThrow('expected object');
+});

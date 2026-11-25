@@ -105,7 +105,6 @@ it('requires readable setup and a recent successful scheduler pass before done',
   const fixture = startupFixture();
   const project = fixture.config;
   try {
-    project.handover = { driver: 'github', issue: 12 };
     project.scheduling = { command: ['custom-t3', '--host'], alias: 'factory', threads: { dispatcher: 'actual-thread' }, schedules: {} };
     reply.thread = () => new Response(null, { status: 404 });
     expect((await startupFactory(fixture.config, 'selector')).next).toContain('observe-orchestration');

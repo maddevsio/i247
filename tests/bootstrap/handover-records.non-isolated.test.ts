@@ -1,4 +1,3 @@
-import { githubBodySchema, readGithubInput } from '../fixtures/input/github-request.js';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
 import { localHandovers } from '../../src/state/local-handovers.js';
 import { join } from 'node:path';
@@ -30,14 +29,13 @@ it('supports a fake store and retains the latest record for every role', () => {
 
 it('routes read and record for every configured role with trusted startup identity', async () => {
   const temp = temporaryDirectory('handover-record-');
-  const config = configuration(); config.handover = { driver: 'github', issue: 12 };
+  const config = configuration();
   const path = temp.path + '/config.yaml';
   config.state.directory = temp.path + '/managed';
   config.githubReadiness!.testFixture = true;
   coreStore(config).initialize();
-  const comments: { body: string }[] = [];
-  vi.spyOn(process, 'githubExec').mockImplementation((_command, _args, options) => { comments.push(readGithubInput(options, githubBodySchema)); return '{}'; });
-  vi.spyOn(observation, 'githubPages').mockImplementation((endpoint, schema) => endpoint.includes('/comments') ? comments.map(comment => schema.parse(comment)) : []);
+  const github = vi.spyOn(process, 'githubExec');
+  const pages = vi.spyOn(observation, 'githubPages');
   const write = vi.fn<(text: string) => void>();
   const args = ['--config', path, '--role', 'implementer', '--session', 'worker'];
   try {
@@ -54,12 +52,12 @@ it('routes read and record for every configured role with trusted startup identi
     expect(() => runCli(['handover', 'read', ...args, '--text', 'invalid'], write)).toThrow('--text requires');
     expect(() => runCli(['handover', 'unknown', ...args], write)).toThrow();
     expect(() => runCli(['handover', 'read', ...args, '--role', 'unknown'], write)).toThrow('configured role');
-    delete config.handover; writeFileSync(path, stringify(config));
-    await runCli(['handover', 'record', ...args, '--text', 'local store remains'], write);
     delete config.githubReadiness; writeFileSync(path, stringify(config));
     await runCli(['handover', ...args], write);
     expect(() => runCli(['handover', ...args, '--inventory'], write)).toThrow('GitHub readiness');
-  } finally { temp.remove(); }
+    expect(github).not.toHaveBeenCalled();
+    expect(pages).not.toHaveBeenCalled();
+  } finally { github.mockRestore(); pages.mockRestore(); temp.remove(); }
 });
 
 it('reads bounded local checkpoints with provenance and preserves STOP, pending and binding authority', () => {
