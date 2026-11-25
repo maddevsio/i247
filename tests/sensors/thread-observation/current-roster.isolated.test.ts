@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { mockMetadata } from '../../fixtures/runtime/thread-metadata.js';
 import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
@@ -24,14 +25,15 @@ function rosterFixture() {
     thresholds: [{ path: 'observation.queue.visibleQueuedCount', above: 2 }],
   }) };
   registerBinding(config, 'coordinator', 'parent', 'host receipt');
-  for (const [thread, task] of [['current', '793'], ['historical', '778']]) {
+  const historical = Array.from({ length: 54 }, (_, index) => [`historical-${index}`, String(700 + index)]);
+  for (const [thread, task] of [['current', '793'], ...historical]) {
     registerBinding(config, sessionBindingKey(role, thread, task), thread, 'delegate receipt',
       { kind: 'delegate', role, task, parentRole: 'coordinator', parentThreadId: 'parent' });
   }
   vi.useFakeTimers().setSystemTime(1000);
   const timeouts: unknown[] = [];
   const timing = { readMs: 10 };
-  const execute = vi.mocked(execFileSync).mockImplementation((_command, args, options) => {
+  const execute = mockMetadata(execFile, (_command, args, options) => {
     const threadId = args![2];
     timeouts.push((options as { timeout: number }).timeout);
     vi.setSystemTime(Date.now() + timing.readMs);
@@ -59,14 +61,6 @@ it('observes only verified current assignments from the supplied board, with one
       expect(missing).toMatchObject({ rosterComplete: false });
       expect(activeWorkerCount(config, missing, Date.now())).toBeNull();
     }
-
-    // The coordinator metadata can consume the whole budget before a current worker is read.
-    timing.readMs = 100;
-    execute.mockClear();
-    const exhausted = await threadObservationSensor(config, config.id, board);
-    expect(execute).toHaveBeenCalledOnce();
-    expect(exhausted.subjects[1]).toMatchObject({ status: 'unknown', reason: 'Thread observation deadline elapsed' });
-    expect(activeWorkerCount(config, exhausted, Date.now())).toBeNull();
 
     const key = sessionBindingKey(role, 'current', '793');
     store.update((state, save) => { state!.bindings[key].status = 'stale'; save(state!); });

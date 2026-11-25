@@ -1,14 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { sense, renderSense } from '../../../src/sensors/sense.js';
 import { changeLocalFinding } from '../../../src/findings/local-service.js';
 import { telemetrySensors } from '../../../src/sensors/telemetry-sensors.js';
 import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
 import { renameRoles } from '../../fixtures/role-capability-fixture.js';
+import { mockMetadata } from '../../fixtures/runtime/thread-metadata.js';
 import { snapshot } from './fixtures.js';
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ execFile: vi.fn(), execFileSync: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 
 function installation() {
@@ -33,7 +34,7 @@ function registeredInstallation(threadId: string, source: string) {
     setup.config.scheduling!.threads.planner = 'pin-thread';
     const original = setup.store.read();
     vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
-    vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: {
+    mockMetadata(execFile, () => JSON.stringify({ thread: {
       ...snapshot().runtime!.thread, threadId: 'pin-thread', pendingRequestCount: 9,
       updatedAt: '2000-01-01T00:00:00Z' }, messages: [] }));
     const report = await sense(setup.config, setup.config.id, 'thread-observation', 'observer');
@@ -56,9 +57,9 @@ function registeredInstallation(threadId: string, source: string) {
     expect(crossing.sensors[0].actNow).toBe(true);
     expect(renderSense(crossing)).toContain('act-now=yes');
     expect(setup.store.read()).toEqual(original);
-    expect(vi.mocked(execFileSync).mock.calls[0][1]).toEqual(['thread', 'show', 'pin-thread', '--messages', '0', '--json']);
+    expect(vi.mocked(execFile).mock.calls[0][1]).toEqual(['thread', 'show', 'pin-thread', '--messages', '0', '--json']);
     expect((await sense(setup.config, setup.config.id, 'thread-observation', 'worker')).sensors).toEqual([]);
-    expect(execFileSync).toHaveBeenCalledTimes(2);
+    expect(execFile).toHaveBeenCalledTimes(2);
   });
   it('excludes the sensor by default and renders unresolved binding without claiming health', async () => {
     const setup = installation(); delete setup.config.sensors;
@@ -70,7 +71,7 @@ function registeredInstallation(threadId: string, source: string) {
     expect(human).toContain('binding=unresolved');
     expect(human).toContain('state bind --key planner');
     expect(human).toContain('act-now=unknown');
-    expect(execFileSync).not.toHaveBeenCalled();
+    expect(execFile).not.toHaveBeenCalled();
     setup.config.sensors['thread-observation'].audience = [];
     expect(renderSense(await sense(setup.config, setup.config.id, 'thread-observation'))).toContain('binding=unknown');
   });
@@ -83,7 +84,7 @@ function registeredInstallation(threadId: string, source: string) {
   });
   it('uses runtime binding without creating bindings or state', async () => {
     const setup = registeredInstallation('runtime-thread', 'host receipt');
-    vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: { ...snapshot().runtime!.thread, threadId: 'runtime-thread' } }));
+    mockMetadata(execFile, () => JSON.stringify({ thread: { ...snapshot().runtime!.thread, threadId: 'runtime-thread' } }));
     expect(await telemetrySensors['thread-observation'].read(setup.config, setup.config.id)).toMatchObject({
       binding: { provenance: 'runtime-registered', mismatch: false }, observation: { acquisition: 'thread-metadata-only' } });
   });
@@ -97,7 +98,7 @@ function registeredInstallation(threadId: string, source: string) {
         delete setup.config.scheduling;
       }
       expect(JSON.stringify(await telemetrySensors['thread-observation'].read(setup.config, setup.config.id))).toContain('unknown');
-      expect(execFileSync).not.toHaveBeenCalled();
+      expect(execFile).not.toHaveBeenCalled();
       if (condition !== 'missing-command') expect(setup.store.read()).toBeUndefined();
     });
 
