@@ -1,5 +1,5 @@
 import { admissionLabel } from './task-edit-state.js';
-import { taskFieldsDriver, type TaskFieldsIntent } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIntent } from '../task-fields/task-fields-driver.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import { readFileSync } from 'node:fs';
@@ -38,32 +38,59 @@ const savedPlanSchema = z.object({ digest: z.string() });
 /** Reuse the durable native journal for task publication; never re-plan an uncertain write. */
 export function publishTaskNative(project: FactoryConfig, number: number, intent: TaskFieldsIntent, requestId: string, session: string) {
   const repository = project.githubReadiness!.repository;
-  const path = join(project.root, '.state', 'native-metadata', requirements.digest({ repository: aliases.repositoryStorageKey(repository), requestId }) + '.json');
-  let manifest;
-  try {
-    const saved = savedPlanSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-    manifest = taskFieldsDriver(project).loadPlan(path, saved.digest, taskFieldsDriver(project).planSchema);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    const current = taskFieldsDriver(project).readIssue(repository, number);
-    const catalog = taskFieldsDriver(project).catalog(repository);
-    const operations = taskFieldsDriver(project).plan(current, intent, catalog);
-    const refs = [intent.parent, ...intent.blockedBy ?? [], ...intent.blocking ?? []].filter(ref => ref !== null && ref !== undefined);
-    const graph = taskFieldsDriver(project).graph([current, ...refs.map(reference => taskFieldsDriver(project).resolveReference(reference))], operations);
-    const targets = Object.fromEntries(graph.map(issue => [issue.id, { repository: issue.url.slice('https://github.com/'.length).split('/issues/')[0], number: issue.number }]));
-    manifest = taskFieldsDriver(project).planSchema.parse({ version: 1, repository, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: project.root, encoding: 'utf8' }).trim(), configDigest: requirements.digest({ issue: number, intent: taskNativeKey(intent), session }), catalogDigest: requirements.digest(catalog), operations, targets });
-    taskFieldsDriver(project).savePlan(path, manifest, taskFieldsDriver(project).planSchema);
-  }
-  if (aliases.repositoryAlias(manifest.repository) !== aliases.repositoryAlias(repository) || manifest.configDigest !== requirements.digest({ issue: number, intent: taskNativeKey(intent), session })) throw new VerbRefusal('Task native intent changed; reconcile before retry');
-  const catalog = taskFieldsDriver(project).catalog(repository);
-  if (manifest.catalogDigest !== requirements.digest(catalog)) throw new VerbRefusal('Native field/type definitions changed since planning; reconcile before retry');
-  taskFieldsDriver(project).requireCatalogPlan(manifest.operations, catalog);
+  const fields = taskFieldsDriver(project);
+  const configDigest = requirements.digest({ issue: number, intent: taskNativeKey(intent), session });
+  const { path, manifest } = taskNativeJournal(project.root, repository, number, requestId, configDigest, fields);
+  const plan = manifest ?? createTaskNativePlan(project.root, repository, number, intent, configDigest, fields, path);
+  if (aliases.repositoryAlias(plan.repository) !== aliases.repositoryAlias(repository) || plan.configDigest !== configDigest) throw new VerbRefusal('Task native intent changed; reconcile before retry');
+  const catalog = fields.catalog(repository);
+  if (plan.catalogDigest !== requirements.digest(catalog)) throw new VerbRefusal('Native field/type definitions changed since planning; reconcile before retry');
+  fields.requireCatalogPlan(plan.operations, catalog);
   const release = acquireLock(path + '.lock.d');
   if (!release) throw new VerbRefusal('Native metadata publication busy; retry the same command');
-  try { taskFieldsDriver(project).publishBatch(manifest); } finally { release(); }
-  const native = taskFieldsDriver(project).readIssue(repository, number);
-  if (taskFieldsDriver(project).plan(native, intent, catalog).length) throw new VerbRefusal('Native task intent changed during publication; inspect before retry');
-  return { completed: manifest.operations.length, native };
+  try { fields.publishBatch(plan); } finally { release(); }
+  const native = fields.readIssue(repository, number);
+  if (fields.plan(native, intent, catalog).length) throw new VerbRefusal('Native task intent changed during publication; inspect before retry');
+  return { completed: plan.operations.length, native };
+}
+
+function taskNativeJournal(root: string, repository: string, number: number, requestId: string, configDigest: string, fields: TaskFieldsDriver) {
+  const key = { repository: aliases.repositoryStorageKey(repository), requestId };
+  const directory = join(root, '.state', 'native-metadata');
+  const path = join(directory, requirements.digest({ ...key, number }) + '.json');
+  const manifest = loadTaskNativePlan(path, fields);
+  if (manifest) return { path, manifest };
+
+  const legacyPath = join(directory, requirements.digest(key) + '.json');
+  const legacy = loadTaskNativePlan(legacyPath, fields);
+  if (legacy?.configDigest === configDigest) return { path: legacyPath, manifest: legacy };
+  // A legacy journal for an existing target still protects that target from re-planning.
+  if (legacy && Object.values(legacy.targets).some(target => target.number === number && aliases.repositoryStorageKey(target.repository) === key.repository)) {
+    throw new VerbRefusal('Task native intent changed; reconcile before retry');
+  }
+  return { path, manifest: undefined };
+}
+
+function loadTaskNativePlan(path: string, fields: TaskFieldsDriver) {
+  try {
+    const saved = savedPlanSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+    return fields.loadPlan(path, saved.digest, fields.planSchema);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    return undefined;
+  }
+}
+
+function createTaskNativePlan(root: string, repository: string, number: number, intent: TaskFieldsIntent, configDigest: string, fields: TaskFieldsDriver, path: string) {
+  const current = fields.readIssue(repository, number);
+  const catalog = fields.catalog(repository);
+  const operations = fields.plan(current, intent, catalog);
+  const refs = [intent.parent, ...intent.blockedBy ?? [], ...intent.blocking ?? []].filter(ref => ref !== null && ref !== undefined);
+  const graph = fields.graph([current, ...refs.map(reference => fields.resolveReference(reference))], operations);
+  const targets = Object.fromEntries(graph.map(issue => [issue.id, { repository: issue.url.slice('https://github.com/'.length).split('/issues/')[0], number: issue.number }]));
+  const manifest = fields.planSchema.parse({ version: 1, repository, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), configDigest, catalogDigest: requirements.digest(catalog), operations, targets });
+  fields.savePlan(path, manifest, fields.planSchema);
+  return manifest;
 }
 
 export function taskNativeKey(intent: TaskFieldsIntent) {
