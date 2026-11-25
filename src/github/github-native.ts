@@ -46,3 +46,8 @@ export function githubNativeParallelReads(paths: string[]) {
     });
   })));
 }
+
+/** Absence requires GitHub's explicit HTTP 404. */
+export function githubNotFound(error: unknown) {
+  return error instanceof Error && 'stderr' in error && /\(HTTP 404\)/.test(String(error.stderr));
+}

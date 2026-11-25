@@ -1,9 +1,10 @@
-# Изделие 247
+# i247
 
-If you are an agent asked to start i247: run `i247 hello` and follow its
-`next:` to set up the target. Run `i247 diagnostics` to inspect readiness. See [the short startup route](docs/start.md).
+Run `i247 hello` and follow its setup guidance. Run `i247 diagnostics` to
+check readiness. When diagnostics reports `workflow-ready`, the owner runs
+`i247 start`. See [the short startup route](docs/start.md).
 
-**Изделие 247** (*Izdeliye 247*, “Product No. 247”) is an agent factory that works 24/7.
+**i247** is an agent factory that works 24/7.
 It turns approved GitHub issues into pull requests with tests, independent review
 and product acceptance. The aim is to let people set direction while agents carry
 work through a visible, repeatable process.
@@ -16,8 +17,9 @@ Owner (human): intent and approved scope
     → Coordinator: assignments and progress
       → Specialists: implementation → independent review → acceptance
 
-GitHub issues: requirements, assignments, decisions → PRs: changes and CI evidence
-T3 Code: agent conversations, execution and schedules
+GitHub: issue requirements, PRs and CI evidence
+i247: permissions, assignments, STOP and decision receipts in SQLite
+T3: workflow execution, checkpoints, role conversations and waits
 ```
 
 The CLI enforces ownership and work transitions, and publishes evidence for the
@@ -46,19 +48,23 @@ From your target repository root, generate one project configuration:
 ```sh
 cd /path/to/your/project
 gh auth status
-i247 init --defaults
+i247 hello
+i247 init --defaults --t3-project YOUR_T3_PROJECT --t3-environment YOUR_T3_ENVIRONMENT_ID
 i247 config check
-i247 briefing --role supervisor
+i247 diagnostics
 ```
 
 `init` detects the repository, publishing login and workflow job names. Review the
-root `i247.yaml`, provider profiles and CI identity contract before starting the
-factory with `i247 hello`. The target's own README is its initial context; no i247
-internal docs need to be copied into it. Configuration paths resolve relative to
-the config file, discovered upwards from the project root or a subdirectory.
+root `i247.yaml`, provider profiles and CI identity contract. Enable Workflows
+in T3 Labs and use a verified i247 runtime for authorized GitHub operations.
+The target's README supplies initial context. Configuration paths resolve
+relative to the config file, discovered upwards from the project root or a
+subdirectory.
 Without a root `i247.yaml`, project commands refuse and point to `i247 init`. Use `--config /path/to/i247.yaml`
 to select another installation. The selected file supplies the project identity.
 `config check` validates locally. Add `--native` to check the native Priority catalog online.
+The owner starts a ready installation with `i247 start` and can activate STOP
+with `i247 stop`.
 
 Joining an existing factory: use your assigned role and follow briefing's `next:`.
 Briefing supplies guidance and grants no assignment. Static sections such as
@@ -66,7 +72,7 @@ Briefing supplies guidance and grants no assignment. Static sections such as
 and explicit live observations. Use `i247 help` for commands.
 
 Follow [from project X to a running factory](docs/onboarding.md) to review the
-configuration, install a verified runtime and launch the first coordinator.
+configuration, prepare the GitHub contract and install a verified runtime.
 The [bootstrap template](i247.bootstrap.yaml) explains optional fields.
 
 Browse [this factory's issues](https://github.com/maddevsio/i247/issues), or run

@@ -16,6 +16,8 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
     writeFileSync(prior, 'retained scenario');
     const previousCycle = join(directory.path, 'workflows', 'i247-management.10.ts');
     writeFileSync(previousCycle, 'retained continuous scenario');
+    const priorRetry = join(directory.path, 'workflows', 'i247-retry-acceptance.1.ts');
+    writeFileSync(priorRetry, 'retained acceptance scenario');
     expect(installWorkflows(process.cwd(), directory.path)).toBe(path);
     expect(readFileSync(prior, 'utf8')).toBe('retained scenario');
     expect(readFileSync(previousCycle, 'utf8')).toBe('retained continuous scenario');
@@ -24,6 +26,8 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
     }
     expect(readFileSync(join(directory.path, 'workflows', 'v11', 'roles.ts'))).toEqual(readFileSync('workflows/v11/roles.ts'));
     expect(readFileSync(join(directory.path, 'workflows', 'i247-observe-host.2.ts'))).toEqual(readFileSync('workflows/observe-host.ts'));
+    expect(readFileSync(priorRetry, 'utf8')).toBe('retained acceptance scenario');
+    expect(readFileSync(join(directory.path, 'workflows', 'i247-retry-acceptance.2.ts'))).toEqual(readFileSync('workflows/retry-acceptance.ts'));
     writeFileSync(path, 'existing version');
     expect(() => installWorkflows(process.cwd(), directory.path)).toThrow('Publish changes as a new workflow version');
     expect(readFileSync(path, 'utf8')).toBe('existing version');

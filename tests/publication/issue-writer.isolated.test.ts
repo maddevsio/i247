@@ -22,6 +22,17 @@ it('rejects reentry, separates issues and releases after failure', () => {
   expect(withIssueWriter('owner/repo', 8, () => 'retry')).toBe('retry');
 });
 
+it('holds writer exclusion until asynchronous validation and publication finish', async () => {
+  let refuse!: (reason: Error) => void;
+  const work = new Promise<never>((_resolve, reject) => { refuse = reject; });
+  const pending = withIssueWriter('owner/repo', 8, () => work);
+  expect(() => withIssueWriter('owner/repo', 8, () => undefined)).toThrow('Writer busy');
+  refuse(new Error('Candidate changed while validating'));
+  await expect(pending).rejects.toThrow('Candidate changed');
+  await expect(withIssueWriter('owner/repo', 8, async () => 'retry')).resolves.toBe('retry');
+  expect(withIssueWriter('owner/repo', 8, () => 'available')).toBe('available');
+});
+
 it('refuses unavailable cache without running the operation', () => {
   vi.spyOn(fs, 'mkdirSync').mockImplementation(() => { throw new Error('private'); });
   const operation = vi.fn<() => void>();

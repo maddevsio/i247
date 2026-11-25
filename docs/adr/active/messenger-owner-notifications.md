@@ -32,5 +32,3 @@ superseded_by: null
 ## Consequences
 
 - Record — PR #563 ships this scope; post-landing live receipt remains separate evidence.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

@@ -19,7 +19,9 @@ import type { GithubCliContext, GithubPrHandler } from './github-cli-context.js'
 export function showGithubTask(context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
   const { config, settings } = context;
 
-  const { images, ...observed } = projectTaskStatus(settings, Number(selector), undefined, true);
+  const issue = Number(selector);
+  const workflow = config.t3?.management?.params.issue === issue ? { factory: config, path: values.config! } : undefined;
+  const { images, workflowPull, ...observed } = projectTaskStatus(settings, issue, undefined, true, workflow);
   if (values['next-alias']) {
     const role = values['next-alias'];
     if (!Object.hasOwn(config.roles, role)) throw new VerbRefusal('Unknown assignment role');
@@ -29,7 +31,7 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
     write(values.format === 'json' ? `${JSON.stringify({ alias })}\n` : `${alias}\n`);
     return;
   }
-  const candidate = taskCandidate(settings, observed, config);
+  const candidate = taskCandidate(settings, observed, config, workflowPull);
   const start = taskStatusStart(config, candidate);
   const status = { ...candidate, ...(start ? { ...start, executionPhase: start.phase } : {}), adrs: matchedAdrs(config, observed.labels) };
   status.next = status.next.replace('--config <config>', () => `--config ${quote(resolve(values.config!))}`);
