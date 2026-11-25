@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { FactoryConfig } from '../config.js';
 import { safePath, stateLocation } from './state-path.js';
@@ -83,14 +83,32 @@ export function requireWorkflowInstallation(database: DatabaseSync, key: string)
   }
 }
 
+function incompatibleRun(database: DatabaseSync, key: string, version: number) {
+  if (version >= migrations.length || !database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'management_run'").get()) return null;
+  requireWorkflowInstallation(database, key);
+  const observed = database.prepare('SELECT run FROM management_run WHERE key = ?').get(key)?.run;
+  return typeof observed === 'string' ? observed : null;
+}
+
+/** A recorded run must be observed by the caller before a schema-breaking upgrade. */
+export function inspectWorkflowUpgrade(path: string, key: string) {
+  if (!existsSync(path)) return null;
+  const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(safePath(path), { readOnly: true });
+  try { return incompatibleRun(database, key, schemaVersion(database)); }
+  finally { database.close(); }
+}
+
 /** Create or advance the installation using the migrations of the prepared release. */
-export function migrateWorkflowDatabase(path: string, key: string): void {
+export function migrateWorkflowDatabase(path: string, key: string, checkedTerminalRun: string | null = null): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(safePath(path));
   try {
     database.exec('PRAGMA busy_timeout = 35000; BEGIN IMMEDIATE;');
     const version = schemaVersion(database);
     if (version < 0 || version > migrations.length) requireWorkflowSchema(database);
+    if (incompatibleRun(database, key, version) !== checkedTerminalRun) {
+      throw new VerbRefusal('The recorded management run changed or was not checked before the SQLite upgrade.');
+    }
     migrations.slice(version).forEach((migrate, index) => {
       migrate(database);
       database.exec(`PRAGMA user_version = ${version + index + 1};`);

@@ -23,11 +23,20 @@ async function show(run: string) {
   return observation.parse(JSON.parse(result.stdout));
 }
 
-export async function verifyActiveManagementRun(runId: string, workflow: string) {
+async function verifyManagementRunStatus(runId: string, workflow: string, allowed: string[], refusal: string) {
   const { run } = await show(runId);
-  if (run.runId !== runId || run.workflow !== workflow || !['running', 'waiting'].includes(run.status ?? '')) {
-    throw new VerbRefusal('T3 did not confirm the selected active management workflow.');
+  if (run.runId !== runId || run.workflow !== workflow || !allowed.includes(run.status ?? '')) {
+    throw new VerbRefusal(refusal);
   }
+}
+
+export function verifyActiveManagementRun(runId: string, workflow: string) {
+  return verifyManagementRunStatus(runId, workflow, ['running', 'waiting'], 'T3 did not confirm the selected active management workflow.');
+}
+
+export function verifyTerminalManagementRun(runId: string, workflow: string) {
+  return verifyManagementRunStatus(runId, workflow, ['completed', 'stopped', 'cancelled', 'skipped'],
+    `Management workflow ${runId} must reach a terminal state before this SQLite upgrade.`);
 }
 
 export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string) {

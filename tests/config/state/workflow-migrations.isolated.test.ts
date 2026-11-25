@@ -1,8 +1,9 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { migrateWorkflowDatabase, workflowDatabasePath } from '../../../src/config/state/workflow-migrations.js';
 import { assertManagementRunning, currentManagementRun, managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../../src/runtime/management-state.js';
+import * as receipts from '../../../src/runtime/workflow-receipts.js';
 import { prepareWorkflowState } from '../../../src/runtime/prepare-runtime-state.js';
 import { startupFixture, withStartupFixture } from '../../fixtures/onboarding/startup.js';
 
@@ -13,7 +14,7 @@ it('creates schema once and preserves the exact v7 run, assignment and STOP on u
   await withStartupFixture(async ({ config, path }) => {
     const key = managementKey(path);
     const sqlite = workflowDatabasePath(config);
-    prepareWorkflowState(path);
+    await prepareWorkflowState(path);
     expect(existsSync(sqlite)).toBe(false);
     config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture' } } };
     writeFileSync(path, stringify(config));
@@ -29,7 +30,14 @@ it('creates schema once and preserves the exact v7 run, assignment and STOP on u
     try {
       expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 2 });
       database.exec('DROP TABLE management_fact; PRAGMA user_version = 1');
-      prepareWorkflowState(path);
+      const terminal = vi.spyOn(receipts, 'verifyTerminalManagementRun').mockRejectedValueOnce(new Error('Still waiting'));
+      await expect(prepareWorkflowState(path)).rejects.toThrow('Still waiting');
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
+      expect(database.prepare("SELECT name FROM sqlite_schema WHERE name = 'management_fact'").get()).toBeUndefined();
+      expect(() => migrateWorkflowDatabase(sqlite, key)).toThrow('not checked');
+      terminal.mockResolvedValue(undefined);
+      await prepareWorkflowState(path);
+      expect(terminal).toHaveBeenLastCalledWith('retained', 'i247-management');
       expect(database.prepare('SELECT COUNT(*) AS facts FROM management_fact').get()).toEqual({ facts: 0 });
       expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 2 });
       database.exec('DROP TABLE management_fact; PRAGMA user_version = 0');
@@ -37,13 +45,13 @@ it('creates schema once and preserves the exact v7 run, assignment and STOP on u
       await expect(recordWorkflowAssignment(config, key, 878, () => 'refused')).rejects.toThrow('run i247 update');
       expect(() => migrateWorkflowDatabase(sqlite, 'foreign-key')).toThrow('another workflow installation');
       expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
-      prepareWorkflowState(path);
-      prepareWorkflowState(path);
+      await prepareWorkflowState(path);
+      await prepareWorkflowState(path);
       expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 2 });
       expect(database.prepare('SELECT run FROM management_run').get()).toMatchObject({ run: 'retained' });
       expect(database.prepare('SELECT issue, requirements FROM workflow_assignment').get()).toMatchObject({ issue: 878, requirements: 'approved' });
       expect(() => assertManagementRunning(config, path)).toThrow('STOP is active');
-    } finally { database.close(); }
+    } finally { database.close(); vi.restoreAllMocks(); }
   });
 });
 

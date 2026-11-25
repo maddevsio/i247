@@ -5,7 +5,7 @@ import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { hostLoadSensor } from '../sensors/host-load.js';
 import { cliCommand } from './cli-command.js';
-import { acknowledgeRoleFact, confirmRoleFact, managementFactInput, nextRoleFact, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
+import { confirmRoleFact, managementFactInput, nextRoleFact, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
 import { managementKey } from './management-state.js';
 import { verifyActiveManagementRun } from './workflow-receipts.js';
 import { managementRoute } from '../task/workflow-task-admission.js';
@@ -64,5 +64,5 @@ export function readManagementRolePass(path: string, run: string, audience: Mana
 }
 
 export function acknowledgeManagementRolePass(path: string, run: string, audience: ManagementAudience, id: string) {
-  return acknowledgeRoleFact(loadConfig(path), managementKey(path), run, { audience, id });
+  return confirmRoleFact(loadConfig(path), managementKey(path), run, { audience, id }, true);
 }

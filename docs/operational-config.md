@@ -170,3 +170,8 @@ The observer records the host reading in installation SQLite and then sends
 its ID on the selected role's channel. If signalling fails, the next role pass
 can still read the record. Reuse the same observation ID when retrying the same
 event. Configure external triggers only after verifying their T3 access.
+
+A schema-breaking source update requires the recorded management run to be
+terminal. A running, waiting or paused run keeps the old schema and active
+launcher. Use a fresh installation to try a new scenario while an existing
+run still needs its current schema.
