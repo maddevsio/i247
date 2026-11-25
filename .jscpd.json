@@ -39,6 +39,7 @@
     ],
     "entry": [
       "workflows/management.ts",
+      "workflows/retry-acceptance.ts",
       "**/runtime/install-workflows.ts",
       "**/runtime/workflow-task-admission.ts",
       "**/runtime/workflow-implementation.ts",

@@ -6,7 +6,7 @@ import { cliCommand } from './cli-command.js';
 import type { WorkflowThread } from './management-state.js';
 
 const observation = z.object({
-  run: z.object({ runId: z.string(), workflow: z.string(), parentRunId: z.string().nullable() }),
+  run: z.object({ runId: z.string(), workflow: z.string(), parentRunId: z.string().nullable(), status: z.string().optional(), detail: z.string().nullable().optional() }),
   steps: z.array(z.object({
     name: z.string(), kind: z.string(), status: z.string(), result: z.unknown(),
     threadId: z.string().nullable(), environmentId: z.string().nullable(),
@@ -24,6 +24,23 @@ async function show(run: string) {
 }
 
 export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string) {
+  const child = await taskRun(parentId);
+  return verifyAgentAfterBriefing(child.steps, name, expected, briefing);
+}
+
+export async function verifyRejectedAcceptance(parentId: string, publication: string) {
+  const child = await taskRun(parentId);
+  if (child.run.status !== 'stopped' || child.run.detail !== `Acceptance refused: ${publication}`) {
+    throw new VerbRefusal('The original T3 task is not stopped at this published acceptance refusal.');
+  }
+}
+
+export async function verifyAcceptanceRetryAgent(runId: string, expected: WorkflowThread) {
+  const { steps } = await namedWorkflow(runId, 'i247-retry-acceptance', 'T3 did not confirm the recorded acceptance retry.');
+  return verifyAgentAfterBriefing(steps, 'decision-acceptance', expected, 'briefing-acceptance');
+}
+
+async function taskRun(parentId: string) {
   const parent = await show(parentId);
   const childId = parent.steps.find(step => step.name === 'run-assigned-task/start' && step.kind === 'step' && step.status === 'completed')?.result;
   if (parent.run.runId !== parentId || parent.run.workflow !== 'i247-management' || typeof childId !== 'string' || !childId) {
@@ -33,15 +50,18 @@ export async function verifyTaskAgentReceipt(parentId: string, name: string, exp
   if (child.run.runId !== childId || child.run.workflow !== 'i247-task' || child.run.parentRunId !== parentId) {
     throw new VerbRefusal('T3 task run does not belong to the confirmed management workflow.');
   }
-  return verifyAgentAfterBriefing(child.steps, name, expected, briefing);
+  return child;
 }
 
 export async function verifyManagementAgentReceipt(runId: string, name: string, expected: WorkflowThread, briefing?: string) {
+  const { steps } = await namedWorkflow(runId, 'i247-management', 'T3 did not confirm the management workflow.');
+  return verifyAgentAfterBriefing(steps, name, expected, briefing);
+}
+
+async function namedWorkflow(runId: string, workflow: string, refusal: string) {
   const receipt = await show(runId);
-  if (receipt.run.runId !== runId || receipt.run.workflow !== 'i247-management') {
-    throw new VerbRefusal('T3 did not confirm the management workflow.');
-  }
-  return verifyAgentAfterBriefing(receipt.steps, name, expected, briefing);
+  if (receipt.run.runId !== runId || receipt.run.workflow !== workflow) throw new VerbRefusal(refusal);
+  return receipt;
 }
 
 function verifyAgentAfterBriefing(steps: z.infer<typeof observation>['steps'], name: string, expected: WorkflowThread, briefing?: string) {

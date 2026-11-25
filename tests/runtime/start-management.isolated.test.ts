@@ -35,6 +35,11 @@ it('points an installation without a discovered config to hello', async () => {
   } finally { discover.mockRestore(); }
 });
 
+it.each(['issue', 'pr', 'sha'] as const)('refuses a stray %s selector on the default start', async flag => {
+  await expect(startManagement({ ...cliInput(['start'], () => {}), values: { [flag]: 'unexpected' } }))
+    .rejects.toThrow('require --mode retry-acceptance');
+});
+
 it('leaves diagnostics read-only and uses the same installation key on repeated explicit starts', async () => {
   vi.mocked(probe).mockImplementation(startupProbe('main'));
   await withStartupFixture(async fixture => {
