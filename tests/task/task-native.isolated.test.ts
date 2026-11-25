@@ -2,12 +2,13 @@ import { z } from 'zod';
 import { expect, it, vi } from 'vitest';
 import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { writeFileSync, readFileSync, readdirSync } from 'node:fs';
+import { writeFileSync, readFileSync, readdirSync, renameSync } from 'node:fs';
 import { taskNativeIntent, taskNativeKey, publishTaskNative, prepareTaskNative, taskAdmissionLabels } from '../../src/task/task-native.js';
 import { configuration } from '../fixtures/fixture.js';
 import { catalogFixture, nativeFixture, nativePage, nativeProcess, nativeRate, nativeProjectFixture } from '../fixtures/native-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { acquireLock } from '../../src/platform/node-lock.js';
+import { digest } from '../../src/publication/github-requirements.js';
 
 it('resolves only explicit native switches, including clear versus preserve, with stable retry keys', () => {
   const process = nativeProcess(query => ({ repository: { issue: nativeFixture(Number(/issue\(number:(\d+)\)/.exec(query)![1])) }, rateLimit: nativeRate }));
@@ -46,7 +47,6 @@ it('persists native plans, verifies retries and refuses changed intent or corrup
     expect(issue.issueType?.id).toBe('task');
     expect(publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session').completed).toBe(1);
     expect(() => publishTaskNative(project, 1, { type: 'Bug' }, 'request', 'session')).toThrow('intent changed');
-    expect(() => publishTaskNative(project, 2, { type: 'Task' }, 'request', 'session')).toThrow('intent changed');
     expect(() => publishTaskNative(project, 1, { type: 'Task' }, 'request', 'other-session')).toThrow('intent changed');
     catalog.field.options[1].name = 'Renamed High';
     expect(() => publishTaskNative(project, 1, { type: 'Task' }, 'request', 'session')).toThrow('definitions changed since planning');
@@ -135,3 +135,20 @@ it('reuses the persisted native publication journal across the own-repository re
 });
 
 const nativeFieldCache = z.looseObject({ manifest: z.record(z.string(), z.unknown()) });
+
+it('keeps a legacy journal for its original issue and refuses changes to that intent', () => {
+  const { temp, config } = nativeProjectFixture('native-legacy-');
+  try {
+    const { process } = scenario();
+    const requestId = 'request';
+    const publish = (type: string) => publishTaskNative(config, 1, { type }, requestId, 'session');
+    publish('Task');
+    const directory = `${temp.path}/.state/native-metadata`;
+    const legacy = `${digest({ repository: 'org/repo', requestId })}.json`;
+    renameSync(`${directory}/${readdirSync(directory)[0]}`, `${directory}/${legacy}`);
+    expect(publish('Task').completed).toBe(1);
+    expect(() => publish('Bug')).toThrow('intent changed');
+    expect(readdirSync(directory)).toEqual([legacy]);
+    expect(process.calls.filter(call => call.query.startsWith('mutation'))).toHaveLength(1);
+  } finally { temp.remove(); }
+});

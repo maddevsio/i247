@@ -14,15 +14,18 @@ import { taskProvenance } from './task-provenance.js';
 import { renderTaskNew } from '../output/task-new.js';
 import { type TaskCommand, taskText } from './task-template.js';
 import { taskHeadings } from '../config/task-headings.js';
+import { taskLabelEqual } from '../config/policy.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { adoptLabelsPublication, ensureLabel } from '../task-fields/labels-write.js';
 import { requirementsText } from '../cli/markdown-source.js';
+import { withIssueWriter } from '../publication/issue-writer.js';
 import type { BodyState } from '../publication/github-body.js';
 
 const maximumTitleLength = 256;
 const firstPrintableAscii = 32;
 type CreatedIssue = { number: number; html_url: string };
-type CreationSnapshot = { body: string; labels: { name: string }[] };
+type CreationSnapshot = { body: string; labels: { name: string }[]; state?: string };
+type CreationReceipt = { endpoint: string; preflight: CreationSnapshot; state: BodyState; command: BodyState['requests'][number] };
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export const runTaskNew: TaskCommand = (values, positionals, write) => {
@@ -34,25 +37,27 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
     return;
   }
   const now = new Date().toISOString();
-  let command = commandReceipt({ role, sessionId: String(values.session) }, {
+  const command = commandReceipt({ role, sessionId: String(values.session) }, {
     verb: 'task-new', issue: 0, pr: null, head: null, alias: roleAlias(config, role),
     recovery: `Inspect GitHub for the created issue before explicitly repeating the original task-new request (--input-file ${String(values['input-file'])})`,
   }, { title, body, requestedState, native: nativeTasks.taskNativeKey(intent) }, now);
-  let state = newTaskState(`https://github.com/${repository}/issues/0`, body, now);
+  const state = newTaskState(`https://github.com/${repository}/issues/0`, body, now);
   state.requests.push(command);
   payload.body = replaceBodyState(body, state, readiness.metadataBudgetBytes);
   const found = findCreation(repository, title, command.digest);
   if (!found) ensureCreationLabels(project, repository, label);
   const result = found?.issue ?? JSON.parse(execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/issues`, '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) })) as CreatedIssue;
   const endpoint = `repos/${repository}/issues/${result.number}`;
-  const preflight = readCreation(endpoint);
-  if (preflight.body !== (found?.issue.body ?? payload.body)) throw new VerbRefusal(`Issue #${result.number} body changed before receipt completion; inspect before retrying task-new`);
-  if (found) ({ state, command } = recoverCreation(creation, found));
-  if (!found || command.command!.finishedAt === null) {
-    completeCreation(creation, result, { endpoint, preflight, state, command }, String(values.session));
-  }
-  const receipt = { repository, label, issue: result };
-  write(values.format === 'json' ? `${JSON.stringify({ issue: result.number, url: result.html_url, label, repository, next: 'Read task-status for the created issue before assigning work.' })}\n` : renderTaskNew(receipt));
+  const session = String(values.session);
+  const publishedLabel = withIssueWriter(repository, result.number, () => {
+    const preflight = readCreation(endpoint);
+    if (preflight.body !== (found?.issue.body ?? payload.body)) throw new VerbRefusal(`Issue #${result.number} body changed before receipt completion; inspect before retrying task-new`);
+    if (found) return resumeCreation(creation, found, endpoint, preflight, session);
+    completeCreation(creation, result, { endpoint, preflight, state, command }, session);
+    return label;
+  });
+  const receipt = { repository, label: publishedLabel, issue: result };
+  write(values.format === 'json' ? `${JSON.stringify({ issue: result.number, url: result.html_url, label: publishedLabel, repository, next: 'Read task-status for the created issue before assigning work.' })}\n` : renderTaskNew(receipt));
 };
 
 function findCreation(repository: string, title: string, digest: string) {
@@ -66,32 +71,71 @@ function findCreation(repository: string, title: string, digest: string) {
   return undefined;
 }
 
-function recoverCreation({ project, repository, label, body }: ReturnType<typeof prepareCreation>, { issue, receipt }: NonNullable<ReturnType<typeof findCreation>>) {
-  if (project.tasks.driver === 'labels' && receipt.command!.finishedAt === null) {
+function resumeCreation(creation: ReturnType<typeof prepareCreation>, { issue, receipt }: NonNullable<ReturnType<typeof findCreation>>, endpoint: string, preflight: CreationSnapshot, session: string) {
+  const { project, body, repository, label } = creation;
+  if (preflight.state === 'closed') throw new VerbRefusal(`Issue #${issue.number} closed before receipt completion; inspect before retrying task-new`);
+  if (receipt.command!.finishedAt !== null) return label;
+  if (project.tasks.driver === 'labels') {
     requireCreationRequirements(issue.number, issue.body, body, taskHeadings(project.githubReadiness!).sections);
   }
   const state = readBodyState(issue.body, issue.html_url)!;
   const command = state.requests.find(entry => entry.id === receipt.id)!;
+  const context = { endpoint, preflight, state, command };
+  const edit = state.requests.slice(state.requests.indexOf(command) + 1).findLast(entry => entry.command?.verb === 'task-edit')?.command;
+  if (edit) {
+    if (edit.issue !== issue.number || edit.exit !== 0 || edit.finishedAt === null) throw new VerbRefusal(`Issue #${issue.number} has an unconfirmed task-edit; finish and inspect it before retrying task-new`);
+    return recoverRepairedCreation(creation, issue, context);
+  }
   ensureCreationLabels(project, repository, label);
-  return { state, command };
+  completeCreation(creation, issue, context, session);
+  return label;
+}
+
+/** A later, verified task-edit owns the repaired fields. Complete only the original receipt. */
+function recoverRepairedCreation(creation: ReturnType<typeof prepareCreation>, issue: CreatedIssue, receipt: CreationReceipt) {
+  const { project, body, readiness } = creation;
+  const { endpoint, preflight } = receipt;
+  requireCreationRequirements(issue.number, preflight.body, body, taskHeadings(project.githubReadiness!).sections);
+  const actualLabels = preflight.labels.map(label => label.name);
+  const requestedState = actualLabels.some(name => taskLabelEqual(name, project.policy.taskBacklogLabel)) ? 'backlog' : 'auto';
+  const labels = nativeTasks.taskAdmissionLabels(project, issue.number, preflight.labels, requestedState);
+  if (!sameLabels(actualLabels.map(name => name.toLowerCase()), labels.map(name => name.toLowerCase()))) throw new VerbRefusal(`Issue #${issue.number} admission changed after task-edit; inspect before retrying task-new`);
+  const completedBody = finishCreationReceipt(issue, receipt, readiness.metadataBudgetBytes);
+  const latest = readCreation(endpoint);
+  if (latest.state !== preflight.state || latest.body !== preflight.body || !sameLabels(latest.labels.map(label => label.name), actualLabels)) throw new VerbRefusal(`Issue #${issue.number} changed before receipt recovery; inspect before retrying task-new`);
+  writeCreationReceipt(endpoint, issue.number, completedBody, actualLabels);
+  return labels.at(-1)!;
 }
 
 function completeCreation({ project, intent, requestedState, readiness }: ReturnType<typeof prepareCreation>, issue: CreatedIssue,
-  { endpoint, preflight, state, command }: { endpoint: string; preflight: CreationSnapshot; state: BodyState; command: BodyState['requests'][number] }, session: string) {
+  receipt: CreationReceipt, session: string) {
+  const { endpoint, preflight, state, command } = receipt;
   const publication = nativeTasks.publishTaskNative(project, issue.number, intent, command.id, session);
   const latest = readCreation(endpoint);
   if (project.tasks.driver === 'labels') adoptLabelsPublication(preflight, latest, state, issue.number);
   else if (latest.body !== preflight.body) throw new VerbRefusal(`Issue #${issue.number} body changed during native publication; inspect before retry`);
+  const labels = nativeTasks.taskAdmissionLabels(project, issue.number, latest.labels, requestedState, publication.native);
+  const completedBody = finishCreationReceipt(issue, receipt, readiness.metadataBudgetBytes);
+  writeCreationReceipt(endpoint, issue.number, completedBody, labels, labels);
+}
+
+function finishCreationReceipt(issue: CreatedIssue, { preflight, state, command }: CreationReceipt, budget: number | undefined) {
   state.issue = issue.html_url;
   command.command!.issue = issue.number;
   finishCommand(command, new Date().toISOString(), 0);
   state.updatedAt = command.command!.finishedAt!;
   state.version++;
-  const labels = nativeTasks.taskAdmissionLabels(project, issue.number, latest.labels, requestedState, publication.native);
-  const completedBody = replaceBodyState(preflight.body, state, readiness.metadataBudgetBytes);
-  execFileSync('gh', ['api', '--method', 'PATCH', endpoint, '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ body: completedBody, labels }) });
+  return replaceBodyState(preflight.body, state, budget);
+}
+
+function writeCreationReceipt(endpoint: string, number: number, body: string, expectedLabels: string[], labels?: string[]) {
+  execFileSync('gh', ['api', '--method', 'PATCH', endpoint, '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ body, labels }) });
   const observed = readCreation(endpoint);
-  if (observed.body !== completedBody || JSON.stringify(observed.labels.map(label => label.name).sort()) !== JSON.stringify(labels.sort())) throw new VerbRefusal(`Task creation receipt readback mismatch; inspect issue #${issue.number} before retrying task-new`);
+  if (observed.body !== body || !sameLabels(observed.labels.map(label => label.name), expectedLabels)) throw new VerbRefusal(`Task creation receipt readback mismatch; inspect issue #${number} before retrying task-new`);
+}
+
+function sameLabels(before: string[], after: string[]) {
+  return JSON.stringify(before.toSorted()) === JSON.stringify(after.toSorted());
 }
 
 function requireCreationRequirements(number: number, current: string, original: string, sections: string[]) {
