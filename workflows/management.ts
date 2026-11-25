@@ -16,11 +16,12 @@ export default T3.workflow(
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
   }) },
-  Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, issue }) {
+  Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, issue }: Runtime & { issue?: number }, context: T3RunContext) {
     const paths = { configPath, runtimeRoot, launcherPath };
     const selected = yield* T3.step("resolve-management-roles", { returns: route }, Effect.tryPromise(async () => {
       return (await taskOperations(runtimeRoot)).managementRoute(configPath);
     }));
+    if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");
     if (issue === undefined && !selected.intervals) return yield* T3.stop("No owner-selected issue is configured");
 
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
