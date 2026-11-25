@@ -71,7 +71,7 @@ it('renders acquired quota and host facts under bold human headings while missin
     'codex: неизвестно\nclaude: неизвестно\nopencode: обычная квота доступна',
     '5h: осталось 30% · сброс 16.11 22:01 GMT+3',
     '7d: осталось 69%',
-    'окно: осталось 74%',
+    'месячная квота: осталось 74%',
     '\n\n<b>Хост</b>\nCPU: неизвестно · Нагрузка за 5 мин: 6,0 на 8 CPU',
     '\n\n<b>Задачи</b>\nГотовы к работе: неизвестно',
   ]) expect(text).toContain(part);

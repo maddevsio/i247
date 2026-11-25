@@ -35,23 +35,27 @@ function evaluate(data: ReturnType<typeof quotaReport>['data'], report: ReturnTy
   return result;
 }
 
-it('renders observed quota action, normal quota and exact missing reasons in the scheduled role lead', () => {
+it('keeps quota advice and emits detailed percentages and reset times once', () => {
   const { report, data, quota, window } = quotaReport();
   data.products.push({ product: 'opencode', quota: { ...quota,
     pools: [{ windows: [{ ...window, remaining_percent: 0, state: 'exhausted', resets_at: '2026-11-23T00:00:00Z' }] },
       { windows: [{ ...window, remaining_percent: null }] }] } },
-  { product: 'kimi', quota: { ...quota, status: 'unknown', freshness: 'last_known', reason: 'token_expired', pools: [] } });
+  { product: 'kimi', quota: { ...quota, status: 'unknown', freshness: 'last_known', reason: 'token_expired', pools: [] } },
+  { product: 'claude', quota: { ...quota, status: 'unavailable', reason: 'rate_limit_backoff', pools: [] } });
   report.sensors.push({ ...report.sensors[0], id: 'thread-observation', data: { status: 'partial', subjects: [] }, actNow: null });
   const policy = evaluate(data, report);
   expect(policy.unknown).toContain('opencode/10080');
   expect(policy.unresolved['opencode/10080']).toEqual([]);
   const before = structuredClone(report);
   const delivered = compactDigest(report, true, 'ru', 'Europe/Moscow');
-  expect(delivered.split('\n').slice(0, 3)).toEqual([
-    'OpenCode · недельная квота 0%. Действуй: приостанови новые назначения на OpenCode до 23.11 03:00 GMT+3.',
-    'Codex · недельная квота 19%. Действие не требуется.',
-    'Kimi · квота неизвестна: токен истёк. Решай сам по доступным данным.',
-  ]);
+  expect(delivered.split('\n')[0]).toBe('OpenCode · недельная квота. Действуй: приостанови новые назначения на OpenCode до указанного сброса.');
+  expect(delivered.match(/токен истёк/g)).toHaveLength(1);
+  expect(delivered).toContain('токен истёк. Решай сам по доступным данным.');
+  expect(delivered).toContain('kimi: неизвестно · последние известные данные');
+  expect(delivered).not.toContain('Kimi · квота неизвестна');
+  expect(delivered.match(/проверка квоты временно отложена/g)).toHaveLength(1);
+  expect(delivered.match(/19%/g)).toHaveLength(1);
+  expect(delivered.match(/23.11 03:00 GMT\+3/g)).toHaveLength(1);
   expect(delivered).not.toMatch(/адресат:|перепроверить|уведомление|Треды · очередь не измерена\. Решай/);
   expect(report).toEqual(before);
   expect(supervisionLead(report, 'en', 'UTC')).toContain('Kimi · quota unknown: token expired. Decide using the available evidence.');
@@ -128,4 +132,43 @@ it('describes unavailable schedule receipts and empty capacity independently', (
     'Quotas · unmeasured: timeout. Decide using the available evidence.\nScheduler state unmeasured. Decide using the available evidence.');
   data.reason = null;
   expect(supervisionLead(report, 'ru', 'UTC')).toContain('Квоты · не измерено. Решай сам');
+});
+
+it.each([true, false])('keeps one delivery count, scheduler failure reason and queue warning in the role digest (detailed=%s)', detailed => {
+  const report = digestFixture().digest!, sensor = report.sensors[0];
+  const failure = 'Scheduler receipt unavailable. Reconcile the scheduler binding.';
+  report.sensors = [
+    { ...sensor, id: 'schedule-health', status: 'unavailable', data: null, actNow: null, thresholds: [], reason: failure },
+    { ...sensor, id: 'delivery-waste', data: { runsPerDelivery: 3, medianDecidedToMergedMs: 660_000 },
+      thresholds: [{ path: 'runsPerDelivery', above: 2, value: 3 }], actNow: true },
+    { ...sensor, id: 'thread-observation', data: { rosterComplete: true, subjects: [
+      { subjectRole: 'CRD', queueWarning: 'Avoid additional routine relays.' },
+    ] } },
+  ];
+  const text = compactDigest(report, detailed, 'en', 'UTC', { thresholds: {
+    'schedule-health': [{ path: 'unknown', above: 0 }],
+  } });
+  expect(text.split(failure)).toHaveLength(2);
+  expect(text).toContain('runsPerDelivery > 2');
+  expect(text).not.toContain('runsPerDelivery=3');
+  expect(text).toContain('runs/delivery 3');
+  expect(text).toContain('decided→merged median 11m');
+  expect(text).toContain('Avoid additional routine relays.');
+});
+
+it('renders healthy scheduler and delivery measurements once when below their thresholds', () => {
+  const report = digestFixture().digest!, sensor = report.sensors[0];
+  const health = scheduleHealth({ project: report.project, installationId: null, audience: [], available: true,
+    revision: null, schedules: [] }, 0);
+  report.sensors = [
+    { ...sensor, id: 'schedule-health', data: { ...health, loop: { state: 'owned' } } },
+    { ...sensor, id: 'delivery-waste', data: { runsPerDelivery: 1 } },
+  ];
+  const text = compactDigest(report, true, 'en', 'UTC', { thresholds: {
+    'delivery-waste': [{ path: 'runsPerDelivery', above: 2 }], 'schedule-health': [{ path: 'unknown', above: 0 }],
+  } });
+  expect(text).toContain('i247 Scheduler running; 0 schedules enabled');
+  expect(text).not.toContain('unknown=0');
+  expect(text).toContain('runs/delivery 1');
+  expect(text).not.toContain('runsPerDelivery=1');
 });
