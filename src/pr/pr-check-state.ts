@@ -10,8 +10,10 @@ import { github, observePull } from './pr-observation.js';
 import type { PublicationObservations } from './pr-publication-types.js';
 import { readbackFacts } from './pr-publication-types.js';
 import { publishWithJobs, samePull } from './pr-publication.js';
-import { readinessMarkdown, replaceReadiness } from './pr-readiness-markdown.js';
+import { readinessMarkdown, replaceReadiness, UnmanagedPrSections } from './pr-readiness-markdown.js';
 import { prStatus } from './pr-readiness.js';
+export const unmanagedSectionRefusal = Symbol('unmanagedSectionRefusal');
+
 export function prCheck(config: ReadinessConfig, number: number, expectedHead?: string, observations?: PublicationObservations, actor?: Actor) {
   const completedJobs: Map<string, CiJob[]> = new Map();
   return issueWriter.withIssueWriter(config.repository, config.issue,
@@ -27,6 +29,7 @@ function checkCandidate(config: ReadinessConfig, number: number, completedJobs: 
   const beforeBody = observed.pull.body ?? '';
   try { replaceReadiness(beforeBody, beforeBody); }
   catch (error) { return { ready: false, complete: false, published: false, changed: false, criteriaReady: false, head: observed.pull.head.sha,
+    [unmanagedSectionRefusal]: error instanceof UnmanagedPrSections ? error : undefined,
     blockers: [{ criterion: 'Malformed managed table', owner: config.bodyWriter, next: `${(error as Error).message}. Use guarded prose cleanup with the current body hash, then retry pr-check` }] }; }
   const initialCi = observeCi(config, observed, completedJobs, observations);
   const initial = prStatus(config, observed, initialCi);
@@ -84,8 +87,9 @@ export function confirmPrCheck(config: ReadinessConfig, number: number, checked:
     changed: checked.changed || body !== facts.pull.body, blockers, [readbackFacts]: { ...facts, pull: { ...facts.pull, body } } };
 }
 
-type PublishedCheck = ReturnType<typeof finalizeCheck>;
+type PublishedCheck = ReturnType<typeof finalizeCheck> & { [unmanagedSectionRefusal]?: UnmanagedPrSections };
 type CommonCheckFields = 'ready' | 'complete' | 'published' | 'changed' | 'criteriaReady' | 'head' | 'blockers';
 /** Early refusals expose the same optional result fields as the original union. */
-type RefusedCheck = Pick<PublishedCheck, CommonCheckFields>
-  & { [K in Exclude<keyof PublishedCheck, CommonCheckFields>]?: undefined };
+type RefusedFields = CommonCheckFields | typeof unmanagedSectionRefusal;
+type RefusedCheck = Pick<PublishedCheck, RefusedFields>
+  & { [K in Exclude<keyof PublishedCheck, RefusedFields>]?: undefined };

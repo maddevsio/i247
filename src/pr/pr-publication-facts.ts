@@ -14,7 +14,11 @@ export function pullDisposition(pull: PrObservation['pull']) {
   return pull.draft ? 'Draft — slice rework/verification pending' : 'Open — PR scope';
 }
 
-export function publicationSummary(pending: ReturnType<typeof publicationFacts>['pending'], superseded: ReturnType<typeof publicationFacts>['superseded']) {
-  return [...(pending ? [`⏳ pending — operation ${pending.id}; retry the same command/request`] : []), ...(superseded.length ? [`superseded — ${superseded.map(r => r.id).join(', ')}; never retry`] : [])].join('; ') || 'No pending publication observed';
+export function publicationSummary(pending: ReturnType<typeof publicationFacts>['pending'], superseded: ReturnType<typeof publicationFacts>['superseded'], blocked: boolean) {
+  const active: string[] = [];
+  if (blocked) active.push('⏳ blocked — unsupported PR headings');
+  if (pending) active.push(blocked ? `retained operation ${pending.id}` : `⏳ pending — operation ${pending.id}; retry the same command/request`);
+  if (superseded.length) active.push(`superseded — ${superseded.map(r => r.id).join(', ')}; never retry`);
+  return active.join('; ') || 'No pending publication observed';
 }
 

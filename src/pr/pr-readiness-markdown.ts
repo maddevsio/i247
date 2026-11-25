@@ -1,5 +1,5 @@
 import { prReference } from './pr-reference.js';
-import { prStatus } from './pr-readiness.js';
+import type { prStatus } from './pr-readiness.js';
 
 export const start = '<!-- project-24-7:readiness:start -->';
 export const end = '<!-- project-24-7:readiness:end -->';
@@ -19,14 +19,22 @@ export function readinessMarkdown(status: ReturnType<typeof prStatus>): string {
     '## Notes', '', status.body.notes || 'None.', '', '## Final acceptance', '', ...final, ''].join('\n');
 }
 
+export class UnmanagedPrSections extends Error {}
+
+export function unmanagedPrSections(body: string) {
+  const headings = body.match(/^ {0,3}#{1,6}[ \t]+.*$|^ {0,3}\S.*\r?\n {0,3}(?:=+|-+)[ \t]*$/gm) ?? [];
+  const unmanaged = headings.filter(heading => !/^## (Summary|Evidence|Readiness|Notes|Final acceptance)[ \t]*$/.test(heading));
+  if (unmanaged.length === 0) return;
+  const names = unmanaged.map(heading => heading.replace(/^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/, '$1').split('\n', 1)[0].trim());
+  return new UnmanagedPrSections(`PR body contains unsupported headings: ${names.map(name => JSON.stringify(name)).join(', ')}. Move the sections to Notes or an issue comment`);
+}
+
 /** Refuse extra sections and malformed legacy markers before replacing the presentation. */
 export function replaceReadiness(body: string, section: string): string {
   const starts = body.split(start).length - 1;
   const ends = body.split(end).length - 1;
   if (starts !== ends || starts > 1 || starts === 1 && body.indexOf(end) < body.indexOf(start)) throw new Error('Malformed or duplicate readiness markers; repair explicitly before retry');
-  const headings = body.match(/^ {0,3}#{1,6}[ \t]+.*$|^ {0,3}\S.*\r?\n {0,3}(?:=+|-+)[ \t]*$/gm) ?? [];
-  if (headings.some(heading => !/^## (Summary|Evidence|Readiness|Notes|Final acceptance)[ \t]*$/.test(heading))) {
-    throw new Error('PR body contains an unmanaged section; move it to Notes or an issue comment before retry');
-  }
+  const unmanaged = unmanagedPrSections(body);
+  if (unmanaged) throw unmanaged;
   return section;
 }

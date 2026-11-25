@@ -79,6 +79,44 @@ it('distinguishes successfully published blockers from readiness and observes la
   expect(prCheck(ownerGithubUpdateFixture.settings(), 17)).toMatchObject({ ready: true, changed: false });
 });
 
+it('projects observed unsupported headings as a readiness blocker with or without a receipt', () => {
+  const settings = ownerGithubUpdateFixture.settings();
+  settings.outcomes[0].source = 'ci';
+  const facts = ownerPrObservation.observePr(settings, 17);
+  const clean = '## Summary\n\nCloses #8';
+  facts.pull.body = clean;
+  const ready = prStatus(settings, facts);
+  expect(ready.readiness).toContain('scoped checks complete');
+  expect(ready.blockers).toEqual([]);
+
+  facts.pull.body += '\n\n## Operator backstop\n\nPrivate operator instructions';
+  const blocked = prStatus(settings, facts);
+  const criterion = 'Publication blocked by unsupported PR headings';
+  expect(blocked.readiness).toContain('incomplete');
+  expect(blocked.publicationRefusal).toContain('"Operator backstop"');
+  expect(blocked).toMatchObject({
+    wait: `${criterion} — Authorized publisher`,
+    publication: '⏳ blocked — unsupported PR headings',
+    blockers: [{ criterion, owner: 'Authorized publisher', next: blocked.next }],
+  });
+  expect(blocked.next).toBe('Correct the PR headings, then retry from the authorized publisher’s session.');
+  expect(blocked.publicationRefusal).not.toContain('Private operator instructions');
+
+  facts.metadata!.requests.push({ id: 'retained', digest: 'a'.repeat(64), publication: {
+    pr: 17, sha: facts.pull.head.sha, workCycle: facts.metadata!.assignment!.workCycle, status: 'pending', error: null,
+  } });
+  const retained = prStatus(settings, facts);
+  expect(retained.publication).toBe('⏳ blocked — unsupported PR headings; retained operation retained');
+  expect(retained.blockers).toEqual([{ criterion, owner: 'Authorized publisher', next: retained.next }]);
+  expect(retained.next).toBe('Correct the PR headings, then rerun the original command unchanged from the publisher’s assigned session (requestId=retained).');
+
+  facts.pull.body = clean;
+  const unknown = prStatus(settings, facts);
+  expect(unknown.publicationRefusal).toBeUndefined();
+  expect(unknown.publication).toContain('pending — operation retained');
+  expect(unknown.blockers).toMatchObject([{ criterion: 'Publication pending', next: 'Retry operation retained with the same request' }]);
+});
+
 it('allows an explicit expected-hash prose cleanup, preserves it on retry and rejects stale or marker-bearing inputs', () => {
   const original = prStatus(ownerGithubUpdateFixture.settings(), ownerPrObservation.observePr(ownerGithubUpdateFixture.settings(), 17));
   const prose = { text: 'Current scope.\nStop: independent acceptance pending.\nEvidence: '+ownerGithubUpdateFixture.taskUrl()+'\n', expectedBodyHash: original.bodyHash };

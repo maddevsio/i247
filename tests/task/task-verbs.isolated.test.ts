@@ -79,6 +79,11 @@ it('retains progress across publication failure and resumes the same command aft
   expect(verbState.f.state().requests).toHaveLength(2);
 });
 
+it('uses the existing GitHub reads for a healthy candidate publication', () => {
+  run('task-impl', { pr: 17, summary: 'Done' });
+  expect(verbState.f.calls.filter(call => !call.patch)).toHaveLength(23);
+});
+
 
 it('recovers an uncertain comment POST by reading back and writes CHANGES canonically', () => {
   run('task-impl', { pr: 17, summary: 'Done' });

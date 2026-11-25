@@ -11,6 +11,8 @@ import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { confirmPrCheck, prCheck, prStatus, readbackFacts } from '../pr/pr-status.js';
+import { unmanagedSectionRefusal } from '../pr/pr-check-state.js';
+import { UnmanagedPrSections } from '../pr/pr-readiness-markdown.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const receiptActionSchema = z.object({ action: z.string() });
@@ -18,6 +20,7 @@ const livePullHeadSchema = z.object({ head: z.object({ sha: commitShaSchema }) }
 
 /** Only fixed diagnostic facts escape; process messages can contain request bodies or credentials. */
 export function publicationError(error: unknown): Error {
+  if (error instanceof UnmanagedPrSections) return new VerbRefusal(error.message);
   const detail = error instanceof Error ? error.message + ('stderr' in error ? String(error.stderr) : '') : '';
   const http = /\bHTTP[ :]+([45]\d{2})\b/i.exec(detail);
   if (http) return new VerbRefusal(`GitHub API error (HTTP ${http[1]})`);
@@ -29,6 +32,14 @@ export function publicationError(error: unknown): Error {
   }
   const kind = error instanceof Error && /^(Error|TypeError|SyntaxError|RangeError|ZodError)$/.test(error.name) ? error.name : 'Unknown error';
   return new VerbRefusal(`${kind}: publication failed; no safe diagnostic fact available`);
+}
+
+function checkAuthorizedCandidate(settings: ReadinessConfig, publication: NonNullable<BodyState['requests'][number]['publication']>, observations?: PublicationObservations) {
+  const checked = prCheck(settings, publication.pr, publication.sha, observations);
+  if (!checked.published || checked.head !== publication.sha) {
+    throw checked[unmanagedSectionRefusal] ?? new Error('Authorized candidate publication did not complete');
+  }
+  return checked;
 }
 
 function finishPublication(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations, readback?: IssueResponse) {
@@ -43,8 +54,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
       observed = writeIssue(endpoint, observed, state, settings, observations);
     }
     // Keep the last verified PR projection until confirmation renders this canonical receipt.
-    const published = prCheck(settings, receipt.publication.pr, receipt.publication.sha, observations);
-    if (!published.published || published.head !== receipt.publication.sha) throw new Error('Authorized candidate publication did not complete');
+    const published = checkAuthorizedCandidate(settings, receipt.publication, observations);
     // The canonical issue readback remains owned here; writeIssue preflights it before mutation.
     state = readBodyState(observed.body, observed.html_url, settings.taskSections)!;
     receipt = state.requests.find(r => r.id === requestId)!;
@@ -100,7 +110,10 @@ function publicationFailure(error: unknown, settings: ReadinessConfig, endpoint:
     rethrowGithubRateLimit(error);
     /* The previously recorded pending receipt remains the recovery source if API is unavailable. */ }
   if (movedHead) throw new VerbRefusal(`Publication pending: ${reason}; canonical result preserved; head moved to ${movedHead}; wait for task-impl on it (task-status), then review that SHA`);
-  failure.message = `Publication pending: ${reason}; canonical result preserved. Retry the same command with requestId=${requestId}; no new decision or cycle.`;
+  const retry = error instanceof UnmanagedPrSections
+    ? `Rerun the original command unchanged from the publisher’s assigned session (requestId=${requestId}).`
+    : `Retry the same command with requestId=${requestId}; no new decision or cycle.`;
+  failure.message = `Publication pending: ${reason}; canonical result preserved. ${retry}`;
   throw failure;
 }
 
