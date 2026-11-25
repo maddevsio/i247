@@ -64,8 +64,9 @@ export function recordManagementRun(config: FactoryConfig, key: string, start: (
     const run = start();
     database.prepare('INSERT OR IGNORE INTO management_run (key, run, workflow) VALUES (?, ?, ?)')
       .run(key, run.runId, run.workflow);
-    const confirmed = database.prepare('SELECT run, workflow FROM management_run WHERE key = ?').get(key);
-    if (confirmed?.run !== run.runId || confirmed.workflow !== run.workflow) {
+    const confirmed = database.prepare('SELECT 1 FROM management_run WHERE key = ? AND run = ? AND workflow = ?')
+      .get(key, run.runId, run.workflow);
+    if (!confirmed) {
       throw new VerbRefusal('T3 returned a different run for the confirmed management key.');
     }
     return run;
