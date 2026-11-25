@@ -1,0 +1,50 @@
+import { writeFileSync } from 'node:fs';
+import { stringify } from 'yaml';
+import { expect, it, vi } from 'vitest';
+import * as ci from '../../src/ci/ci.js';
+import * as queue from '../../src/ci/queue-ci.js';
+import { checkWorkflowCi } from '../../src/runtime/workflow-ci.js';
+import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
+import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { candidateSha, nativeCiEvidence } from '../fixtures/fixture.js';
+
+it('dispatches through the existing CI primitive only when needed for the recorded exact candidate', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    const contract = config.githubReadiness!;
+    contract.testFixture = true;
+    contract.ciSource = { repository: contract.repository, workflow: 'check.yml', requiredJobs: ['check'] };
+    config.t3 = { environmentId: 'fixture', management: {
+      ref: 'i247-management', params: { project: 'fixture', issue: 878, taskBase: 'main', supervisorWaitMs: 1000, coordinatorWaitMs: 1000 },
+    } };
+    config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
+    writeFileSync(path, stringify({ ...config, topology: {
+      ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' } },
+    } }));
+    const key = managementKey(path);
+    await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
+    const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
+    const worker = { threadId: 'worker', environment: 'fixture' };
+    await bindWorkflowImplementer(config, key, assignment, worker);
+    const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: contract.repository, pr: 17, head: candidateSha });
+
+    const green = { ...nativeCiEvidence(), repository: contract.repository, workflow: 'check.yml', pr: '17',
+      status: 'success' as const, base_sha: candidateSha, candidate_sha: candidateSha, tested_sha: candidateSha };
+    const noRun = { ...green, run: null, status: 'no-run' as const };
+    const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(noRun);
+    const dispatch = vi.spyOn(queue, 'dispatchCi').mockReturnValue(noRun);
+    await expect(checkWorkflowCi(path, assignment, { ...candidate, head: 'b'.repeat(40) }, true)).rejects.toThrow('recorded workflow candidate');
+    expect(observe).not.toHaveBeenCalled();
+    await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'no-run', wait: true });
+    expect(dispatch).toHaveBeenCalledWith(expect.any(Object), config.id, 17, candidateSha, 'i247/issue-878', noRun);
+    await expect(checkWorkflowCi(path, assignment, candidate, false)).resolves.toMatchObject({ wait: true });
+    expect(dispatch).toHaveBeenCalledOnce();
+
+    observe.mockReturnValue({ ...green, candidate_sha: 'b'.repeat(40) });
+    await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('Successful CI does not identify');
+    observe.mockReturnValue(green);
+    await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'success', wait: false, tested: candidateSha });
+    expect(dispatch).toHaveBeenCalledOnce();
+    await stopManagement(config, key);
+    await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
+  });
+});

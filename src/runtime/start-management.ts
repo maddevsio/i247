@@ -48,7 +48,7 @@ function launch(execute: typeof execFileSync, { ref, configPath, key, params }: 
   const [command, ...args] = cliCommand(['t3']);
   const result = execute(command, [
     ...args, 'workflow', 'start', '--key', key, '--json',
-    '--input', JSON.stringify({ configPath, taskAdmission: new URL('./workflow-task-admission.js', import.meta.url).href, implementation: new URL('./workflow-implementation.js', import.meta.url).href, ...params }), ref,
+    '--input', JSON.stringify({ configPath, taskAdmission: new URL('./workflow-task-admission.js', import.meta.url).href, implementation: new URL('./workflow-implementation.js', import.meta.url).href, ci: new URL('./workflow-ci.js', import.meta.url).href, ...params }), ref,
   ], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   const { run } = receiptSchema.parse(JSON.parse(result));
   if (run.workflow !== ref) throw new Error('T3 returned a receipt for another workflow.');

@@ -1,0 +1,47 @@
+import { ciSnapshot } from '../ci/ci.js';
+import { dispatchCi } from '../ci/queue-ci.js';
+import { loadConfig } from '../config/config-file.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { requireReleasedWriter } from '../task/writer-release.js';
+import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from './management-state.js';
+import { implementationRoute } from './workflow-implementation.js';
+
+export async function checkWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean) {
+  const config = loadConfig(configPath);
+  const contract = config.githubReadiness;
+  const source = contract?.ciSource;
+  if (!source || source.repository.toLowerCase() !== candidate.repository.toLowerCase()) {
+    throw new VerbRefusal('No trusted CI workflow is configured for this candidate repository.');
+  }
+  await requireWorkflowCandidate(config, managementKey(configPath), assignment, candidate);
+  const request = { project: config.id, sha: candidate.head, pr: String(candidate.pr) };
+  const state = ciSnapshot(config, request);
+  const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
+  const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(configPath, assignment, candidate, state) : state;
+  requireExactSuccess(result, candidate, source.workflow);
+  return {
+    status: result.status, reason: result.reason,
+    tested: result.tested_sha, base: result.base_sha,
+    run: result.run?.html_url ?? null,
+    waitMs: config.policy.ciWaitInitialMs,
+    attempts: Math.ceil(config.policy.ciWaitTimeoutMs / config.policy.ciWaitInitialMs),
+    wait: result.status === 'pending' || result.status === 'no-run',
+  };
+}
+
+function requireExactSuccess(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string) {
+  if (result.status !== 'success') return;
+  if (!result.tested_sha || !result.run || result.candidate_sha !== candidate.head || result.pr !== String(candidate.pr)
+    || result.repository?.toLowerCase() !== candidate.repository.toLowerCase() || result.workflow !== workflow
+    || (result.identity === 'merge-result' && !result.base_sha)) {
+    throw new VerbRefusal('Successful CI does not identify the recorded workflow candidate.');
+  }
+}
+
+function dispatchWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, state: ReturnType<typeof ciSnapshot>) {
+  const config = loadConfig(configPath);
+  const route = implementationRoute(configPath, assignment.issue);
+  requireReleasedWriter(config.githubReadiness!.testFixture, configPath);
+  assertManagementRunning(config, configPath);
+  return dispatchCi(config, config.id, candidate.pr, candidate.head, route.branch, state);
+}

@@ -42,6 +42,7 @@
       "**/runtime/install-workflows.ts",
       "**/runtime/workflow-task-admission.ts",
       "**/runtime/workflow-implementation.ts",
+      "**/runtime/workflow-ci.ts",
       "**/adr-check-main.ts",
       "lint-plugins/structure.mjs",
       "**/ci-runner-main.ts",
