@@ -112,7 +112,7 @@ export function activateRuntime(root: string, stage: ((release: string, current:
 }
 
 /** Fresh releases never share dependencies with the development checkout or each other. */
-export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): void {
+export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): boolean {
   if (!['harness-install', 'harness-update', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
   const stage = action === 'harness-rollback' ? null : (release: string, current: string | null) => {
     const config = loadConfig(configPath);
@@ -136,5 +136,5 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
     return `Runtime verified: ${sha} at ${release}`;
   };
-  activateRuntime(root, stage, log);
+  return activateRuntime(root, stage, log);
 }

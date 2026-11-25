@@ -1,5 +1,19 @@
 # Verified harness runtime
 
+For a live installation, run this command from a checkout containing the exact
+verified source commit:
+
+```sh
+i247 update --runtime /path/to/runtime --config /path/to/i247.yaml --ref FULL_SOURCE_SHA
+```
+
+The source update uses the same conformance and read-only smoke checks as
+`harness-update`. It migrates the selected installation's SQLite state before
+switching to the verified release. Keep the T3 data directory and project config
+in place when updating. The local package form of `update` remains available
+for offline installation with trusted artifact pins.
+
+
 Follow the [live-runtime decision](adr/active/verified-live-runtime.md).
 Each explicit `harness-install`
 or `harness-update --ref origin/main` resolves a commit, clones it into a unique

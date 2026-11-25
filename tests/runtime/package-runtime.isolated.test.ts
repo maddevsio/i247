@@ -9,6 +9,7 @@ import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { runConfigCli } from '../../src/cli/config-cli.js';
+import * as sourceRuntime from '../../src/runtime/harness-runtime.js';
 import { nodeEnvironment } from '../../src/runtime/cli-command.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { configuration } from '../fixtures/fixture.js';
@@ -187,6 +188,17 @@ it('requires an installation directory and configuration before opening an artif
   expect(() => runCli([...updateArgs, '--runtime', root], output)).toThrow('update also requires --config');
   expect(() => runCli(['rollback'], output)).toThrow('schema-valid input');
   expect(existsSync(root)).toBe(false);
+});
+
+it('routes a public source update through the verified runtime installer', async () => {
+  const activate = vi.spyOn(sourceRuntime, 'updateRuntime').mockReturnValue(true);
+  const sourceUpdate = ['update', '--runtime', root, '--config', config, '--format', 'json', '--quiet'];
+  expect(() => runCli([...sourceUpdate, '--ref', 'main'], output)).toThrow('requires --ref with a full source SHA');
+  expect(() => runCli([...sourceUpdate, '--ref', firstSha, '--artifact', 'local.tgz'], output)).toThrow('without artifact options');
+  expect(activate).not.toHaveBeenCalled();
+  await runCli([...sourceUpdate, '--ref', firstSha], output);
+  expect(activate).toHaveBeenCalledWith('harness-update', root, config, firstSha, undefined, expect.any(Function));
+  expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ command: 'update', status: 'verified', runtime: root, restartRequired: true });
 });
 
 it('adopts a source-backed installation and can restore it with the same rollback', async () => {
