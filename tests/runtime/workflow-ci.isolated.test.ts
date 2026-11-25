@@ -33,6 +33,7 @@ it('dispatches through the existing CI primitive only when needed for the record
     const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(noRun);
     const dispatch = vi.spyOn(queue, 'dispatchCi').mockReturnValue(noRun);
     await expect(checkWorkflowCi(path, assignment, { ...candidate, head: 'b'.repeat(40) }, true)).rejects.toThrow('recorded workflow candidate');
+    await expect(checkWorkflowCi(path, assignment, { ...candidate, repository: 'foreign/repo' }, true)).rejects.toThrow('No trusted CI workflow');
     expect(observe).not.toHaveBeenCalled();
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'no-run', wait: true });
     expect(dispatch).toHaveBeenCalledWith(expect.any(Object), config.id, 17, candidateSha, 'i247/issue-878', noRun);
@@ -41,7 +42,9 @@ it('dispatches through the existing CI primitive only when needed for the record
 
     observe.mockReturnValue({ ...green, candidate_sha: 'b'.repeat(40) });
     await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('Successful CI does not identify');
-    observe.mockReturnValue(green);
+    observe.mockReturnValue({ ...green, identity: 'merge-result', base_sha: null });
+    await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('Successful CI does not identify');
+    observe.mockReturnValue({ ...green, identity: 'merge-result' });
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'success', wait: false, tested: candidateSha });
     expect(dispatch).toHaveBeenCalledOnce();
     await stopManagement(config, key);

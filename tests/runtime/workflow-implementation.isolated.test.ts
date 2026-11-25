@@ -26,8 +26,9 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     const key = managementKey(path);
     await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
     const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
-    vi.spyOn(admission, 'assignWorkflowTask').mockResolvedValue(assignment);
+    const selection = vi.spyOn(admission, 'assignWorkflowTask').mockResolvedValue(assignment);
     expect(implementationRoute(path, 878)).toMatchObject({ repository, branch, base });
+    expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer profile');
     await expect(bindImplementation(path, assignment, { ...owner, environment: 'foreign' })).rejects.toThrow('another T3 environment');
     const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ briefingRead: false });
     await expect(bindImplementation(path, assignment, owner)).rejects.toThrow('briefing was not confirmed');
@@ -45,6 +46,8 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     verify.mockResolvedValueOnce({ pr: 17, head: 'b'.repeat(40) });
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head: 'b'.repeat(40) })).rejects.toThrow('current GitHub candidate');
     await expect(submitImplementation(path, assignment, { ...owner, threadId: 'foreign' }, { pr: 17, head })).rejects.toThrow('owned by another worker');
+    selection.mockResolvedValueOnce({ ...assignment, requirements: 'changed' });
+    await expect(submitImplementation(path, assignment, owner, { pr: 17, head })).rejects.toThrow('Approved requirements changed');
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head })).resolves.toEqual({ repository, pr: 17, head });
     expect(observe).toHaveBeenLastCalledWith('repos/team/target/pulls/17');
   });
