@@ -18,7 +18,7 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
   const current = publishedPullHeadSchema.parse(github(`${root}/pulls/${pr}`));
   if (current.head.sha !== sha) throw new Error('Decision candidate changed before comment publication');
   const user = observations?.writerVerified ? { login: settings.bodyWriter } : githubUserSchema.parse(github('user'));
-  const body = `${marker}: ${verdict.toUpperCase()} @ ${sha}\n\n${notes}\n\n<!-- ${requestId} -->`;
+  const body = decisionCommentBody(sha, verdict, notes, requestId, marker);
   const endpoint = `${root}/issues/${pr}/comments`;
   const exists = () => githubPages(endpoint, publicationCommentSchema).find(comment => comment.body === body && comment.user.login === user.login);
   if (!exists()) githubProcess.githubExec('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
@@ -27,4 +27,8 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
   const comment = exists();
   if (!comment) throw new Error('Decision comment readback failed; retry the same decide or review command');
   return comment.html_url;
+}
+
+export function decisionCommentBody(sha: string, verdict: string, notes: string, requestId: string, marker: string) {
+  return `${marker}: ${verdict.toUpperCase()} @ ${sha}\n\n${notes}\n\n<!-- ${requestId} -->`;
 }

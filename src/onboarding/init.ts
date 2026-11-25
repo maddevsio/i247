@@ -56,6 +56,7 @@ export function renderInitialConfig(root: string, workflow?: WorkflowSetup) {
   doc.setIn([...prefix, 'githubReadiness', 'ciSource'], { repository: facts.nameWithOwner, workflow: facts.workflow, requiredJobs: facts.jobs });
   if (workflow) {
     doc.delete('workflow');
+    configureWorkflowAcceptance(doc, coordinator);
     doc.set('t3', {
       environmentId: workflow.environmentId,
       management: {
@@ -70,6 +71,19 @@ export function renderInitialConfig(root: string, workflow?: WorkflowSetup) {
   doc.commentBefore = ` Generated for ${facts.nameWithOwner}; default branch: ${facts.defaultBranchRef.name}; source language: ${facts.primaryLanguage?.name ?? 'unknown'}.\n Artifact language defaults to en; edit language and provider profiles for your team.\n Review detected CI job names and the manual CI identity contract before bootstrap.\n No delivery authority or actual T3 thread identity is inferred.`;
   parseConfig(doc.toJS(), root);
   return { id, text: String(doc) };
+}
+
+function configureWorkflowAcceptance(doc: ReturnType<typeof parseDocument>, coordinator: string) {
+  doc.setIn(['roles', 'acceptor'], { profile: 'decision', permissions: ['github.decision', 'acceptance.record'] });
+  doc.setIn(['topology', 'actors', 'acceptor'], { placement: 'delegate', parent: coordinator });
+  doc.setIn(['githubReadiness', 'decisions', 'acceptance'], {
+    roles: ['acceptor'], criterion: 'TASK-ACCEPTANCE', marker: 'Acceptance',
+    verdicts: { positive: 'accept', negative: 'reject' }, required: 'all', guidance: 'product', carryOverOnBaseMerge: false,
+  });
+  doc.addIn(['githubReadiness', 'taskDefaults', 'outcomes'], {
+    id: 'TASK-ACCEPTANCE', meaning: 'Independent product acceptance for the exact candidate',
+    source: 'decision', next: 'The assigned acceptor checks the approved issue criteria', requiredForDelivery: true,
+  });
 }
 
 function configureSchedules(doc: ReturnType<typeof parseDocument>, repository: string, supervisor: string, coordinator: string) {

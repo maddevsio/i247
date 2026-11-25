@@ -104,11 +104,49 @@ export function recordWorkflowCandidate(config: FactoryConfig, key: string, assi
 }
 
 export function requireWorkflowCandidate(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
+  return withWorkflowAssignment(config, key, assignment, database => assertCandidate(database, assignment.run, candidate));
+}
+
+function assertCandidate(database: DatabaseSync, run: string, candidate: WorkflowCandidate) {
+  const stored = database.prepare('SELECT 1 FROM workflow_candidate WHERE run = ? AND repository = ? AND pr = ? AND head = ?')
+    .get(run, candidate.repository, candidate.pr, candidate.head);
+  if (!stored) throw new VerbRefusal('CI and decisions require the recorded workflow candidate.');
+}
+
+export interface WorkflowDecision {
+  purpose: 'review' | 'acceptance';
+  thread: WorkflowThread;
+  verdict: string;
+  notes: string;
+}
+
+export function saveWorkflowDecision(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, decision: WorkflowDecision, publication?: string) {
   return withWorkflowAssignment(config, key, assignment, database => {
-    const stored = database.prepare('SELECT repository, pr, head FROM workflow_candidate WHERE run = ?').get(assignment.run);
-    if (stored?.repository !== candidate.repository || stored.pr !== candidate.pr || stored.head !== candidate.head) {
-      throw new VerbRefusal('CI requires the recorded workflow candidate.');
-    }
+    assertCandidate(database, assignment.run, candidate);
+    const { purpose, thread, verdict, notes } = decision;
+    const worker = database.prepare('SELECT thread FROM workflow_implementer WHERE run = ?').get(assignment.run);
+    const other = database.prepare('SELECT thread FROM workflow_decision WHERE run = ? AND purpose != ? AND thread = ?').get(assignment.run, purpose, thread.threadId);
+    if (!worker || worker.thread === thread.threadId || other) throw new VerbRefusal('Workflow decisions require independent threads.');
+    database.prepare(`
+      INSERT OR IGNORE INTO workflow_decision (run, purpose, head, thread, environment, verdict, notes) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(assignment.run, purpose, candidate.head, thread.threadId, thread.environment, verdict, notes);
+    const stored = database.prepare(`
+      SELECT publication FROM workflow_decision WHERE run = ? AND purpose = ? AND head = ?
+        AND thread = ? AND environment = ? AND verdict = ? AND notes = ?
+    `).get(assignment.run, purpose, candidate.head, thread.threadId, thread.environment, verdict, notes);
+    if (!stored || (publication && stored.publication && stored.publication !== publication)) throw new VerbRefusal('A different decision is already recorded for this candidate.');
+    if (publication) database.prepare('UPDATE workflow_decision SET publication = ? WHERE run = ? AND purpose = ? AND head = ?')
+      .run(publication, assignment.run, purpose, candidate.head);
+  });
+}
+
+export function requireWorkflowApproval(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: WorkflowDecision['purpose'], verdict: string) {
+  return withWorkflowAssignment(config, key, assignment, database => {
+    assertCandidate(database, assignment.run, candidate);
+    const row = database.prepare('SELECT publication, notes FROM workflow_decision WHERE run = ? AND purpose = ? AND head = ? AND verdict = ?')
+      .get(assignment.run, purpose, candidate.head, verdict);
+    if (typeof row?.publication !== 'string' || typeof row.notes !== 'string') throw new VerbRefusal(`Current candidate requires a published positive ${purpose} decision.`);
+    return { publication: row.publication, notes: row.notes };
   });
 }
 
@@ -170,6 +208,11 @@ async function updateManagement<T>(config: FactoryConfig, key: string, operation
       );
       CREATE TABLE IF NOT EXISTS workflow_candidate (
         run TEXT PRIMARY KEY, repository TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS workflow_decision (
+        run TEXT NOT NULL, purpose TEXT NOT NULL, head TEXT NOT NULL, thread TEXT NOT NULL,
+        environment TEXT NOT NULL, verdict TEXT NOT NULL, notes TEXT NOT NULL, publication TEXT,
+        PRIMARY KEY (run, purpose, head)
       );
       CREATE TABLE IF NOT EXISTS management_stop (
         id INTEGER PRIMARY KEY CHECK (id = 1), stopped INTEGER NOT NULL CHECK (stopped = 1)
