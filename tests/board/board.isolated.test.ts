@@ -169,9 +169,8 @@ it('gives an adoption command for an existing issue with no native type or metad
   expect(task.actionable).toBe(false);
 });
 
-it('excludes configured handover storage from board tasks and actions', () => {
-  boardState.config.handover = { driver: 'github', issue: 55 };
-  boardState.issues = [issue(1), issue(55, null, null)];
+it('excludes archived non-task issues from board tasks and actions', () => {
+  boardState.issues = [issue(1), issue(55, null, 'Archived role records', 'closed')];
   const board = projectBoard(boardState.config, 'example');
   expect(board.tasks.map(task => task.issue)).toEqual([1]);
   expect(board.actionable.map(task => task.issue)).toEqual([1]);

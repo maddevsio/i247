@@ -40,7 +40,7 @@ export function observeBoard(project: FactoryConfig) {
   const catalog = taskFieldsDriver(project).catalog(settings.repository, Object.hasOwn(payload as object, 'organization') ? payload : undefined);
   const rows = pagination.boardPages(settings.repository, 'issues',
     `issues(first:100,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC},after:$cursor){nodes{${issueFields}} pageInfo{hasNextPage endCursor}}`, parseIssues, firstIssues);
-  const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].filter(issue => issue.number !== project.handover?.issue).map(issue => {
+  const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].map(issue => {
     taskFieldsDriver(project).assertIdentity(settings.repository, issue.number, issue);
     return schema.boardIssue.parse({ ...issue, ...taskFieldsDriver(project).completeIssue(issue), labels: pagination.completeBoardLabels(issue.id, issue.labels) });
   });

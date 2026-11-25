@@ -130,7 +130,6 @@ topology:
       parent: coordinator
   entrypoint: supervisor
 id: i247
-handover: { driver: github, issue: 461 }
 ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
 delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 } }
 tasks:

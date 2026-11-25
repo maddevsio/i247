@@ -19,12 +19,9 @@ it('reports retained lifecycle timestamps and signals measured lead time', async
     input: null, output: null, resources: null, checkpointDue: null, wait: null, next: null };
   state.delivery = { pr: 17, sha: 'a'.repeat(40), at: deliveredAt };
   const row = () => ({ number: 8, html_url: taskUrl(), body: replaceBodyState(canonicalText, state) });
-  const read = vi.spyOn(observation, 'github').mockImplementation(() => [row(), { number: 9, html_url: taskUrl(9), body: null }, { ...row(), pull_request: {} }]);
+  const read = vi.spyOn(observation, 'github').mockImplementation(() => [row(), { number: 9, html_url: taskUrl(9), body: null }, { number: 461, html_url: taskUrl(461), body: 'Archived role records' }, { ...row(), pull_request: {} }]);
   const facts = vi.spyOn(graphql, 'githubGraphqlRequest').mockReturnValue({ repository: { pr0: { mergedAt: deliveredAt }, ci0: { statusCheckRollup: { contexts: { nodes: [{ name: 'check', conclusion: 'SUCCESS', completedAt: '2026-11-10T21:00:00Z' }] } } } } });
   config.sensors = { 'lead-time': sensorConfigSchema.parse({ thresholds: [{ path: 'maxLeadTimeMs', above: 1 }] }) };
-  config.handover = { driver: 'github', issue: 55 };
-  const transport = read.getMockImplementation()!;
-  read.mockImplementation((...args) => [...transport(...args) as object[], { ...row(), number: 55 }]);
   const report = await sense(config, 'example', 'lead-time');
   expect(report.sensors[0]).toMatchObject({ actNow: true, data: { maxLeadTimeMs: 7200000, tasks: [{ startedAt, readyAt: '2026-11-10T21:00:00Z', deliveredAt, startToReadyMs: 3600000, readyToDeliveredMs: 3600000 }] } });
   expect(renderSense(report)).toContain('start→ready median 1h0m, max 1h0m');

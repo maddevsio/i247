@@ -16,7 +16,7 @@ export function leadTime(config: FactoryConfig) {
   if (!repository) return { source: null, tasks: [], maxLeadTimeMs: null };
   const issues = observedIssuesSchema
     .parse(github(`repos/${repository}/issues?state=all&sort=updated&direction=desc&per_page=100`));
-  const records = issues.filter(issue => !issue.pull_request && issue.number !== config.handover?.issue).flatMap(issue => {
+  const records = issues.filter(issue => !issue.pull_request).flatMap(issue => {
     const state = readBodyState(issue.body ?? '', issue.html_url);
     return state ? [{ issue, state }] : [];
   });
