@@ -59,9 +59,14 @@ it('leaves diagnostics read-only and uses the same installation key on repeated 
 });
 
 it('rejects unconfigured starts and mismatched T3 receipts', async () => {
+  vi.mocked(probe).mockImplementation(startupProbe('main'));
   await withStartupFixture(async fixture => {
     const context = cliInput(['start', '--config', fixture.path], () => {});
     await expect(startManagement(context)).rejects.toThrow('Configure t3.management');
+    const scheduling = schedulingSchema.parse({ command: ['t3'], threads: {}, schedules: {} });
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3, scheduling }));
+    await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-config' });
+    await expect(startManagement(context)).rejects.toThrow('Remove scheduler');
     expect(execFileSync).not.toHaveBeenCalled();
 
     writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
@@ -127,17 +132,6 @@ it('reports the disabled-workflows diagnostic from T3 stderr', async () => {
   await withStartupFixture(async fixture => {
     writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
     await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-disabled' });
-    expect(execFileSync).not.toHaveBeenCalled();
-  });
-});
-
-it('refuses to start T3 alongside a configured legacy scheduler', async () => {
-  vi.mocked(probe).mockImplementation(startupProbe('main'));
-  await withStartupFixture(async fixture => {
-    const scheduling = schedulingSchema.parse({ command: ['t3'], threads: {}, schedules: {} });
-    writeFileSync(fixture.path, stringify({ ...fixture.config, t3, scheduling }));
-    await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-config' });
-    await expect(startManagement(cliInput(['start', '--config', fixture.path], () => {}))).rejects.toThrow('Remove scheduler');
     expect(execFileSync).not.toHaveBeenCalled();
   });
 });
