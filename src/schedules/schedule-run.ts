@@ -259,10 +259,10 @@ function runnerScheduling(config: FactoryConfig, project: string) {
 
 function scheduleCandidates(work: [string, Schedule][], sendOwnerNow?: boolean) {
   if (!sendOwnerNow) return work;
-  const owner = work.find(([id, settings]) => id === 'owner-digest' && settings.timing.kind === 'interval'
+  const owners = work.filter(([, settings]) => settings.timing.kind === 'interval'
     && settings.audience.length === 1 && settings.audience[0] === 'owner');
-  if (!owner) throw new VerbRefusal('Immediate owner digest requires the enabled interval owner-digest declaration for owner');
-  return [owner];
+  if (owners.length !== 1) throw new VerbRefusal('Immediate owner digest requires exactly one enabled i247 interval schedule with owner as its only recipient');
+  return owners;
 }
 
 /** Own the existing lock across one pass or an entire foreground loop. */
