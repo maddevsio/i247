@@ -141,3 +141,24 @@ it('refuses to generate a schedule when the template has no planning actor', () 
     expect(existsSync(join(directory.path, 'i247.yaml'))).toBe(false);
   } finally { directory.remove(); }
 });
+
+it('initializes a clean T3 workflow configuration from explicit project and environment selectors', async () => {
+  const directory = fixture();
+  const cwd = process.cwd();
+  try {
+    process.chdir(directory.path);
+    const options = ['init', '--defaults', '--t3-project', 'pilot-project'];
+    const output = () => {};
+    await expect(runInit(cliInput(options, output, true))).rejects.toThrow('requires both');
+    expect(existsSync('i247.yaml')).toBe(false);
+
+    await runInit(cliInput([...options, '--t3-environment', 'pilot-environment'], output, true));
+    const config = parseConfig(parse(readFileSync('i247.yaml', 'utf8')), directory.path);
+    expect(config.workflow).toBeUndefined();
+    expect(config.scheduling).toBeUndefined();
+    expect(config.t3).toMatchObject({
+      environmentId: 'pilot-environment',
+      management: { ref: 'i247-management', params: { project: 'pilot-project' } },
+    });
+  } finally { process.chdir(cwd); directory.remove(); }
+});
