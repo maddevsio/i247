@@ -72,5 +72,3 @@ superseded_by: null
 - Retained — the product CLI and official configuration example link keep their existing form.
 - Release — proof is the exact candidate's local and CI gate plus independent review.
 - Release — the result is not a general certification of all consumer paths.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

@@ -34,4 +34,4 @@ superseded_by: null
 - Messaging — Existing-thread delivery and the [T3 responsibility split](complement-t3-code.md) continue.
 - Cutover — Record reciprocal supersession once TypeScript workflows replace the YAML graph consumers.
 - Evidence — Verify clean startup and one approved issue through exact-SHA CI and independent acceptance.
-- implementation-bound — Go: the migration is closed. Workflow scenarios use TypeScript and the T3 runtime.
+- Implementation — i247 and its workflow scenarios use TypeScript. T3 runs the scenarios.
