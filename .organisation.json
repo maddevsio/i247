@@ -1,4 +1,0 @@
-{
-  "entryPoints": ["main.ts"],
-  "maxFilesPerDirectory": 64
-}
