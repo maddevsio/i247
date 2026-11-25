@@ -15,3 +15,9 @@ export function admissionRefusal(labels: string[], policy = defaultPolicy): stri
   if (!labels.some(name => taskLabelEqual(name, policy.taskReadyLabel))) return 'ready label required; coordinator may run task-ready after checking dependencies';
   return null;
 }
+
+/** An implementation assignment requires the current GitHub readiness labels. */
+export function requireReadyTask(labels: string[], policy?: typeof defaultPolicy): void {
+  const refusal = admissionRefusal(labels, policy);
+  if (refusal) throw new VerbRefusal(refusal);
+}
