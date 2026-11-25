@@ -14,8 +14,9 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
   const metadata = facts.metadata;
   const { report, superseded, pending } = publicationFacts(facts);
   const rows = config.outcomes.map(row => outcomeRow(row, config, facts, verifiedCi));
-  const blockers = readinessBlockers(config, facts, rows, verifiedCi, pending);
   const refusal = publicationRefusal(facts, pending);
+  const blockers = readinessBlockers(config, facts, rows, verifiedCi, refusal ? undefined : pending);
+  if (refusal) blockers.unshift(refusal.blocker);
   const first = blockers[0];
   const ownership = readinessOwner(metadata);
   const recommendation = readinessRecommendation(first);
@@ -25,9 +26,9 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
     stage: observedWorkflowStage(config.workflow, row => rows.find(mark => mark.id === row.id)!.verdict === 'passed', facts.pull.merged),
     owner: ownership.owner,
     wait: recommendation.wait,
-    next: refusal?.next ?? recommendation.next,
+    next: recommendation.next,
     workerDeclaration: report ? { reason: report.reason, next: report.next } : null,
-    publication: publicationSummary(pending, superseded),
+    publication: publicationSummary(pending, superseded, refusal !== undefined),
     publicationRefusal: refusal?.message,
     readiness: recommendation.readiness,
     finalChecks: rows.map(row => ({ source: row.source, refs: row.refs, passed: row.verdict === 'passed' && (row.source === 'ci' || metadata!.decisions.some(decision => decision.sha === facts.pull.head.sha && decision.scope.includes(row.id))) })),
@@ -39,7 +40,11 @@ function publicationRefusal(facts: PrObservation, pending: ReturnType<typeof pub
   const unmanaged = unmanagedPrSections(facts.pull.body ?? '');
   if (!unmanaged) return;
   const retry = pending ? `rerun the original command unchanged from the publisher’s assigned session (requestId=${pending.id})` : 'retry from the authorized publisher’s session';
-  return { message: unmanaged.message, next: `Correct the PR headings, then ${retry}.` };
+  return { message: unmanaged.message, blocker: {
+    criterion: 'Publication blocked by unsupported PR headings',
+    owner: pending?.command?.alias ?? 'Authorized publisher',
+    next: `Correct the PR headings, then ${retry}.`,
+  } };
 }
 
 function scopedBlockers(rows: { id: string; status: string; owner: string; next: string; requiredForDelivery: boolean; verdict: string }[]) {
