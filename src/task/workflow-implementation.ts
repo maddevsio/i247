@@ -19,7 +19,7 @@ const repositorySchema = z.object({ full_name: z.string() });
 const refSchema = z.object({ ref: z.string(), repo: repositorySchema });
 const pullSchema = z.object({
   number: z.int().positive(), state: z.literal('open'), draft: z.literal(false),
-  body: z.string(), head: refSchema.extend({ sha: commitShaSchema }), base: refSchema,
+  body: z.string(), head: refSchema.extend({ sha: commitShaSchema }), base: refSchema.extend({ sha: commitShaSchema }),
 });
 const threadSchema = z.object({ threadId: z.string().min(1), environment: z.string().optional() });
 type Thread = z.input<typeof threadSchema>;
@@ -68,12 +68,18 @@ export async function submitImplementation(configPath: string, assignment: Workf
   if (current.run !== assignment.run || current.requirements !== assignment.requirements) {
     throw new VerbRefusal('Approved requirements changed before implementation submission.');
   }
-  const { pr } = receiptValue;
+  verifyWorkflowPull(route, assignment.issue, submission);
+  return recordWorkflowCandidate(config, managementKey(configPath), assignment, thread,
+    { repository: route.repository, pr: submission.pr, head: submission.head });
+}
+
+/** Reobserve the assigned GitHub route before accepting current CI or a decision. */
+export function verifyWorkflowPull(route: ReturnType<typeof implementationRoute>, issue: number, { pr, head }: Submission) {
   const pull = pullSchema.parse(github(`repos/${route.repository}/pulls/${pr}`));
-  if (pull.number !== pr || pull.head.sha !== submission.head || pull.head.ref !== route.branch || pull.base.ref !== route.base
+  if (pull.number !== pr || pull.head.sha !== head || pull.head.ref !== route.branch || pull.base.ref !== route.base
     || [pull.head.repo, pull.base.repo].some(repo => repo.full_name.toLowerCase() !== route.repository.toLowerCase())
-    || !closesIssue(pull.body, route.repository, assignment.issue)) {
+    || !closesIssue(pull.body, route.repository, issue)) {
     throw new VerbRefusal('Implementation submission does not match the current GitHub candidate and assigned issue.');
   }
-  return recordWorkflowCandidate(config, managementKey(configPath), assignment, thread, { repository: route.repository, pr, head: pull.head.sha });
+  return pull.base.sha;
 }

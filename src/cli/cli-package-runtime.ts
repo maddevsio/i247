@@ -21,7 +21,7 @@ export function runCliPackageRuntime(context: CliContext): void {
   try {
     let restartRequired: boolean;
     if (selection) {
-      restartRequired = updateRuntime('harness-update', root, selection.config, selection.ref, undefined, log);
+      restartRequired = updateRuntime('update', root, selection.config, selection.ref, undefined, log);
     } else if (update) {
       restartRequired = updatePackage(root, values.config!, {
         artifact: values.artifact!, sha: values.sha!, digest: values.digest!, version: values['package-version'],

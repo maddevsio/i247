@@ -4,7 +4,7 @@ import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
-import { implementationRoute } from '../task/workflow-implementation.js';
+import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implementation.js';
 
 export async function checkWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean) {
   const config = loadConfig(configPath);
@@ -15,10 +15,12 @@ export async function checkWorkflowCi(configPath: string, assignment: WorkflowAs
   }
   await requireWorkflowCandidate(config, managementKey(configPath), assignment, candidate);
   const request = { project: config.id, sha: candidate.head, pr: String(candidate.pr) };
+  const route = implementationRoute(configPath, assignment.issue);
   const state = ciSnapshot(config, request);
+  const base = verifyWorkflowPull(route, assignment.issue, candidate);
   const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
-  const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(configPath, assignment, candidate, state) : state;
-  requireExactSuccess(result, candidate, source.workflow);
+  const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(configPath, config, candidate, route.branch, state) : state;
+  requireExactSuccess(result, candidate, source.workflow, base);
   return {
     status: result.status, reason: result.reason,
     tested: result.tested_sha, base: result.base_sha,
@@ -29,19 +31,17 @@ export async function checkWorkflowCi(configPath: string, assignment: WorkflowAs
   };
 }
 
-function requireExactSuccess(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string) {
+function requireExactSuccess(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string, base: string) {
   if (result.status !== 'success') return;
   if (!result.tested_sha || !result.run || result.candidate_sha !== candidate.head || result.pr !== String(candidate.pr)
     || result.repository?.toLowerCase() !== candidate.repository.toLowerCase() || result.workflow !== workflow
-    || (result.identity === 'merge-result' && !result.base_sha)) {
+    || (result.identity === 'merge-result' && result.base_sha !== base)) {
     throw new VerbRefusal('Successful CI does not identify the recorded workflow candidate.');
   }
 }
 
-function dispatchWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, state: ReturnType<typeof ciSnapshot>) {
-  const config = loadConfig(configPath);
-  const route = implementationRoute(configPath, assignment.issue);
+function dispatchWorkflowCi(configPath: string, config: ReturnType<typeof loadConfig>, candidate: WorkflowCandidate, branch: string, state: ReturnType<typeof ciSnapshot>) {
   requireReleasedWriter(config.githubReadiness!.testFixture, configPath);
   assertManagementRunning(config, configPath);
-  return dispatchCi(config, config.id, candidate.pr, candidate.head, route.branch, state);
+  return dispatchCi(config, config.id, candidate.pr, candidate.head, branch, state);
 }

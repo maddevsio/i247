@@ -197,7 +197,7 @@ it('routes a public source update through the verified runtime installer', async
   expect(() => runCli([...sourceUpdate, '--ref', firstSha, '--artifact', 'local.tgz'], output)).toThrow('without artifact options');
   expect(activate).not.toHaveBeenCalled();
   await runCli([...sourceUpdate, '--ref', firstSha], output);
-  expect(activate).toHaveBeenCalledWith('harness-update', root, config, firstSha, undefined, expect.any(Function));
+  expect(activate).toHaveBeenCalledWith('update', root, config, firstSha, undefined, expect.any(Function));
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ command: 'update', status: 'verified', runtime: root, restartRequired: true });
 });
 
