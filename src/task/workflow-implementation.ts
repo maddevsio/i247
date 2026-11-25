@@ -19,7 +19,7 @@ const repositorySchema = z.object({ full_name: z.string() });
 const refSchema = z.object({ ref: z.string(), repo: repositorySchema });
 const pullSchema = z.object({
   number: z.int().positive(), state: z.literal('open'), draft: z.literal(false),
-  body: z.string(), head: refSchema.extend({ sha: commitShaSchema }), base: refSchema.extend({ sha: commitShaSchema }),
+  body: z.string(), head: refSchema.extend({ sha: commitShaSchema }), base: refSchema,
 });
 const threadSchema = z.object({ threadId: z.string().min(1), environment: z.string().optional() });
 type Thread = z.input<typeof threadSchema>;
@@ -81,5 +81,5 @@ export function verifyWorkflowPull(route: ReturnType<typeof implementationRoute>
     || !closesIssue(pull.body, route.repository, issue)) {
     throw new VerbRefusal('Implementation submission does not match the current GitHub candidate and assigned issue.');
   }
-  return pull.base.sha;
+  return pull.base.ref;
 }

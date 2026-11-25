@@ -2,6 +2,7 @@ import { model, runtime, scope } from './v9/shared.ts';
 
 const candidateSchema = Schema.Struct({ repository: Schema.String, pr: Schema.Number, head: Schema.String });
 const route = Schema.Struct({ project: Schema.String, role: Schema.String, model, positive: Schema.String, negative: Schema.String, rejection: Schema.String });
+const payload = Schema.Struct({ ...runtime.fields, assignment: scope, candidate: candidateSchema });
 const decision = Schema.Struct({ approved: Schema.Boolean, publication: Schema.String });
 const ci = Schema.Struct({
   status: Schema.String, reason: Schema.String, tested: Schema.NullOr(Schema.String), base: Schema.NullOr(Schema.String),
@@ -14,11 +15,12 @@ function operations(path: string) {
 
 export default T3.workflow(
   'i247-retry-acceptance',
-  { version: 1, payload: Schema.Struct({ ...runtime.fields, assignment: scope, candidate: candidateSchema }) },
-  Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, assignment, candidate }) {
-    const role = yield* T3.step('verify-original-refusal-and-candidate', { returns: route }, Effect.tryPromise(async () => {
-      return (await operations(runtimeRoot)).acceptanceRetryRoute(configPath, assignment, candidate);
+  { version: 2, payload },
+  Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, assignment, candidate }: typeof payload.Type, context: T3RunContext) {
+    const role = yield* T3.step('verify-original-refusal-and-candidate', { returns: Schema.NullOr(route) }, Effect.tryPromise(async () => {
+      return (await operations(runtimeRoot)).acceptanceRetryRoute(configPath, assignment, candidate, context.id);
     }));
+    if (!role) return yield* T3.stop('Acceptance retry execution does not match the authorized i247 run');
     const { thread: acceptor } = yield* T3.agent('briefing-acceptance', {
       project: role.project, model: role.model, title: `i247 acceptance retry #${assignment.issue}`,
       workspace: { type: 'worktree', baseRef: candidate.head, branch: `i247/issue-${assignment.issue}-acceptance-retry`, startFromOrigin: false },

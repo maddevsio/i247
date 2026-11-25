@@ -58,8 +58,8 @@ function recordedAcceptanceRetry(configPath: string, assignment: WorkflowAssignm
   return currentManagementRun(loadConfig(configPath), managementKey(configPath), acceptanceRetryKey(assignment, candidate));
 }
 
-export async function acceptanceRetryRoute(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
-  await recordedAcceptanceRetry(configPath, assignment, candidate);
+export async function acceptanceRetryRoute(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, execution: string) {
+  if (await recordedAcceptanceRetry(configPath, assignment, candidate) !== execution) return null;
   return acceptanceRetryReady(configPath, assignment, candidate);
 }
 
