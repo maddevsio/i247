@@ -62,10 +62,12 @@ export function recordManagementRun(config: FactoryConfig, key: string, start: (
   return updateManagement(config, key, database => {
     assertNotStopped(database);
     const run = start();
-    database.prepare(`
-      INSERT INTO management_run (key, run, workflow) VALUES (?, ?, ?)
-      ON CONFLICT(key) DO UPDATE SET run = excluded.run, workflow = excluded.workflow
-    `).run(key, run.runId, run.workflow);
+    database.prepare('INSERT OR IGNORE INTO management_run (key, run, workflow) VALUES (?, ?, ?)')
+      .run(key, run.runId, run.workflow);
+    const confirmed = database.prepare('SELECT run, workflow FROM management_run WHERE key = ?').get(key);
+    if (confirmed?.run !== run.runId || confirmed.workflow !== run.workflow) {
+      throw new VerbRefusal('T3 returned a different run for the confirmed management key.');
+    }
     return run;
   });
 }
