@@ -173,11 +173,11 @@ it('renders the direct automatic host signal only when its configured load thres
   } finally { read.mockRestore(); }
 });
 
-it('includes delivery waste and message load from the tracked owner schedule in the Telegram payload', async () => {
+it('keeps internal counters out of the tracked owner feed Telegram payload', async () => {
   const { config } = scheduleInstallation();
   const tracked = readTrackedConfig('i247.yaml');
   config.sensors = tracked.sensors;
-  config.scheduling = { ...tracked.scheduling!, schedules: { 'owner-digest': tracked.scheduling!.schedules['owner-digest'] } };
+  config.scheduling = { ...tracked.scheduling!, schedules: { 'owner-feed': tracked.scheduling!.schedules['owner-feed'] } };
   config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'UTC',
     tokenEnv: 'I247_TEST_DIGEST_TOKEN', chatIdEnv: 'I247_TEST_DIGEST_CHAT' } } };
   const readings: Record<string, unknown> = {
@@ -197,8 +197,8 @@ it('includes delivery waste and message load from the tracked owner schedule in 
     expect(http).toHaveBeenCalledOnce();
     const { text, parse_mode } = readTelegramBody(http.mock.calls[0][1]);
     expect(parse_mode).toBe('HTML');
-    expect(text).toContain('<b>Поставки</b>\nПопытки CI на поставку: 1 · Повторы при смене базы: неизвестно');
-    expect(text).toContain('<b>Сообщения CRD</b>\nВходящие: 7 · Без распознанного типа: 0 · Повторные fyi: 0');
+    expect(text).not.toContain('<b>Поставки</b>');
+    expect(text).not.toContain('<b>Сообщения CRD</b>');
   } finally {
     acquire.mockRestore();
     http.mockRestore();

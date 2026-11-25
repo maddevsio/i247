@@ -39,11 +39,8 @@ it('prepares due acquisitions once and delivers explicitly selected stalled/quot
   config.sensors = factory.sensors; config.scheduling = factory.scheduling;
   config.tasks.stall = factory.tasks.stall; boardState.config.tasks.stall = factory.tasks.stall;
   config.scheduling!.threads = { supervisor: 'sup-controlled', coordinator: 'crd-controlled' };
-  config.scheduling!.schedules['act-now'].enabled = false;
-  config.scheduling!.schedules.quotas.audience = ['supervisor'];
-  const selected = config.scheduling!.schedules.quotas.contents;
+  const selected = config.scheduling!.schedules['sup-feed'].contents;
   assert(selected.kind === 'sensors'); selected.sensors.push('board');
-  config.scheduling!.schedules['schedule-health'].audience = ['supervisor'];
   config.roles.supervisor.alias = 'sup'; config.roles.coordinator.alias = 'crd';
   config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'Europe/Moscow', tokenEnv: 'UNUSED', chatIdEnv: 'UNUSED' } } };
   boardState.issues = [issue(7, owned(7))];
@@ -56,12 +53,11 @@ it('prepares due acquisitions once and delivers explicitly selected stalled/quot
   vi.spyOn(builtinSensors['schedule-health'], 'read').mockImplementation(() => { calls.push('health'); return { schedules: [], actNow: false, unknown: 0, actionable: 0, healthy: true, available: true, project: 'example', installationId: 'controlled', audience: ['supervisor'], desiredRevision: 'controlled', hint: 'Controlled empty health', loop: { state: 'inactive' } }; });
   vi.spyOn(builtinSensors.flow, 'read').mockImplementation(() => { calls.push('flow'); return { waitingMinutes: 20, greenWaiting: 0, greenPrs: [], deliveringPrs: [], decidedWaiting: 0, decidedPrs: [], readyWaiting: 0, freeSlots: null, idleRunners: 2, runners: 2 }; });
   vi.spyOn(builtinSensors['delivery-waste'], 'read').mockImplementation(() => { calls.push('delivery-waste'); return { runsPerDelivery: 1 } as never; });
-  vi.spyOn(builtinSensors['message-load'], 'read').mockImplementation(() => { calls.push('message-load'); return { inbound: 0 } as never; });
   try {
     const pass = (time: number) => runSchedules(config, 'example', false, { now: () => time, driver: { send(message) { expect(calls).toContain('board'); sent.push(message); } } });
     await pass(now);
-    expect(new Set(calls).size).toBe(7); expect(calls).toHaveLength(7);
-    const quota = sent.find(message => message.role === 'supervisor' && message.message.includes(' · quotas\n'))!;
+    expect(calls.toSorted()).toEqual(['board', 'capacity', 'delivery-waste', 'flow', 'health', 'host']);
+    const quota = sent.find(message => message.role === 'supervisor' && message.message.includes(' · sup-feed\n'))!;
     expect(quota.message).not.toMatch(/адресат:|перепроверить/);
     expect(quota.message).toContain('load5=16 > 15');
     expect(quota.message).toContain('#7');

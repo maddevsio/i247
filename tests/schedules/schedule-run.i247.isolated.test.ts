@@ -33,23 +33,18 @@ it('dry-runs tracked i247 digest routes and alerts at the remaining act-now thre
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();
     expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'coordinator', 'owner']);
-    const [quotas, , ownerDigest] = quiet.messages.map(row => row.message);
-    expect(quotas).toContain('automation] i247 · quotas');
-    expect(quotas).not.toContain('Thread ');
-    expect(quotas).not.toContain('Controlled standalone observation; context unknown');
-    expect(quotas).not.toContain('board:');
+    const [sup, , ownerDigest] = quiet.messages.map(row => row.message);
+    expect(sup).toContain('automation] i247 · sup-feed');
+    expect(sup).not.toContain('Thread ');
+    expect(sup).not.toContain('Controlled standalone observation; context unknown');
+    expect(sup).not.toContain('board:');
     expect(ownerDigest).not.toContain('thread-observation:');
-    expect(ownerDigest).toContain('i247 · owner-digest');
+    expect(ownerDigest).toContain('i247 · owner-feed');
     expect(ownerDigest).toContain('board: open tasks=7');
-    expect(config.scheduling!.schedules['act-now'].enabled).toBe(true);
-    const alerts = (report: typeof quiet) => report.messages.filter(row => row.message.includes('i247 · act-now'));
-    expect(alerts(quiet)).toEqual([]);
+    expect(sup).not.toMatch(/^delivery-waste: .*act-now=yes$/m);
     runsPerDelivery = 3;
-    const messages = alerts(await pass());
-    expect(messages).toMatchObject([
-      { role: 'supervisor', threadId: config.supervisor!.threadId, status: 'dry-run' },
-      { role: 'owner', threadId: 'owner', status: 'dry-run' },
-    ]);
+    const messages = (await pass()).messages.filter(row => row.role !== 'owner');
+    expect(messages.map(row => row.role)).toEqual(['supervisor', 'coordinator']);
     for (const { message } of messages) {
       expect(message).toMatch(/^delivery-waste: .*act-now=yes$/m);
       expect(message).not.toContain('message-load:');
