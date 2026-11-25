@@ -2,13 +2,13 @@ import { writeFileSync } from 'node:fs';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
-import * as ci from '../../src/runtime/workflow-ci.js';
+import * as ci from '../../src/ci/workflow-ci.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
-import * as admission from '../../src/runtime/workflow-task-admission.js';
+import * as admission from '../../src/task/workflow-task-admission.js';
 import * as publication from '../../src/cli/verb-publication.js';
 import * as github from '../../src/pr/pr-observation.js';
 import * as management from '../../src/runtime/management-state.js';
-import { checkWorkflowDeliveryAdmission, decisionRoute, publishWorkflowDecision } from '../../src/runtime/workflow-decisions.js';
+import { checkWorkflowDeliveryAdmission, decisionRoute, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 

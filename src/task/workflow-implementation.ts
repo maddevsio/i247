@@ -6,11 +6,11 @@ import { commitShaSchema } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { closesIssue } from '../github/repository-alias.js';
 import { github } from '../pr/pr-observation.js';
-import { assertManagementRunning, bindWorkflowImplementer, managementKey, recordWorkflowCandidate, type WorkflowAssignment } from './management-state.js';
-import { verifyTaskAgentReceipt } from './workflow-receipts.js';
+import { assertManagementRunning, bindWorkflowImplementer, managementKey, recordWorkflowCandidate, type WorkflowAssignment } from '../runtime/management-state.js';
+import { verifyTaskAgentReceipt } from '../runtime/workflow-receipts.js';
 import { assignWorkflowTask } from './workflow-task-admission.js';
 
-import { workflowRole } from './workflow-role.js';
+import { workflowRole } from '../runtime/workflow-role.js';
 
 const defaultBranch = z.object({ default_branch: z.string().min(1) });
 const briefing = z.object({ briefingRead: z.boolean() });

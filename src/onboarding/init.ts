@@ -61,7 +61,7 @@ export function renderInitialConfig(root: string, workflow?: WorkflowSetup) {
       environmentId: workflow.environmentId,
       management: {
         ref: 'i247-management',
-        params: { project: workflow.project, supervisorWaitMs: 300000, coordinatorWaitMs: 120000 },
+        params: { project: workflow.project },
       },
     });
   } else {

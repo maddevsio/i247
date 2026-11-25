@@ -34,9 +34,7 @@
       "management": {
         "ref": "i247-management",
         "params": {
-          "project": "fixture",
-          "supervisorWaitMs": 1000,
-          "coordinatorWaitMs": 1000
+          "project": "fixture"
         }
       }
     }

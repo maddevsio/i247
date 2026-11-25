@@ -7,7 +7,7 @@ import { replaceBodyState } from '../../src/publication/github-body.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
 import { nativeIssueSchema } from '../../src/native/native-schema.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
-import { assignWorkflowTask, claimWorkflowTask, managementRoute } from '../../src/runtime/workflow-task-admission.js';
+import { assignWorkflowTask, claimWorkflowTask, managementRoute } from '../../src/task/workflow-task-admission.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -23,7 +23,7 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
   await withStartupFixture(async ({ config, path }) => {
     await expect(managementRoute(path)).rejects.toThrow('requires a T3 project and a GitHub repository');
     config.t3 = { environmentId: 'fixture', management: {
-      ref: 'i247-management', params: { project: 'fixture', issue: 878, supervisorWaitMs: 1000, coordinatorWaitMs: 1000 },
+      ref: 'i247-management', params: { project: 'fixture', issue: 878 },
     } };
     writeFileSync(path, stringify(config));
     await expect(assignWorkflowTask(path, 879)).rejects.toThrow('not selected');
