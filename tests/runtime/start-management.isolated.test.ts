@@ -20,7 +20,7 @@ vi.mock('node:child_process', async original => ({
 }));
 
 const ref = 'i247-management';
-const params = { project: 't3-project', supervisorWaitMs: 120000, coordinatorWaitMs: 60000 };
+const params = { project: 't3-project' };
 const t3 = { environmentId: 't3-environment', management: { ref, params } };
 const receipt = { runId: 'run-1', workflow: ref, status: 'running' };
 

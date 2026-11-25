@@ -1,13 +1,16 @@
 import { constants, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 /** Retain prior versions while T3 runs may still reference them. */
 export function installWorkflows(root: string, t3Home = process.env.T3CODE_HOME || join(homedir(), '.t3')) {
   const directory = join(t3Home, 'workflows');
-  const source = join(root, 'workflows', 'management.ts');
-  const target = join(directory, 'i247-management.7.ts');
-  mkdirSync(directory, { recursive: true });
+  for (const path of ['v8/shared.ts', 'v8/task.ts']) installFile(join(root, 'workflows', path), join(directory, path));
+  return installFile(join(root, 'workflows', 'management.ts'), join(directory, 'i247-management.8.ts'));
+}
+
+function installFile(source: string, target: string) {
+  mkdirSync(dirname(target), { recursive: true });
   if (!existsSync(target)) {
     copyFileSync(source, target, constants.COPYFILE_EXCL);
   } else if (!readFileSync(target).equals(readFileSync(source))) {

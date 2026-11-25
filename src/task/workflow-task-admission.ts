@@ -9,11 +9,11 @@ import { github } from '../pr/pr-observation.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { requireReadyTask } from '../task/task-state.js';
-import { currentManagementRun, managementKey, recordWorkflowAssignment, requireWorkflowSelection } from './management-state.js';
+import { currentManagementRun, managementKey, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
 
-import { verifyManagementAgentReceipt } from './workflow-receipts.js';
+import { verifyManagementAgentReceipt } from '../runtime/workflow-receipts.js';
 
-import { workflowRole } from './workflow-role.js';
+import { workflowRole } from '../runtime/workflow-role.js';
 
 const issueSchema = z.object({
   number: z.int().positive(), state: z.enum(['open', 'closed']), body: z.string(),

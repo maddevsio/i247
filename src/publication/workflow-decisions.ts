@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { checkWorkflowCi } from './workflow-ci.js';
+import { checkWorkflowCi } from '../ci/workflow-ci.js';
 import { decisionCommentBody, publishReviewComment } from '../cli/verb-publication.js';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
@@ -10,9 +10,9 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { github, readinessForIssue, verifyBodyWriter } from '../pr/pr-observation.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
-import { assertManagementRunning, managementKey, requireWorkflowApproval, saveWorkflowDecision, type WorkflowAssignment, type WorkflowCandidate, type WorkflowDecision } from './management-state.js';
-import { assignWorkflowTask } from './workflow-task-admission.js';
-import { verifyTaskAgentReceipt } from './workflow-receipts.js';
+import { assertManagementRunning, managementKey, requireWorkflowApproval, saveWorkflowDecision, type WorkflowAssignment, type WorkflowCandidate, type WorkflowDecision } from '../runtime/management-state.js';
+import { assignWorkflowTask } from '../task/workflow-task-admission.js';
+import { verifyTaskAgentReceipt } from '../runtime/workflow-receipts.js';
 
 type Purpose = WorkflowDecision['purpose'];
 const commentSchema = z.object({ html_url: z.url(), body: z.string(), user: z.object({ login: z.string() }) });

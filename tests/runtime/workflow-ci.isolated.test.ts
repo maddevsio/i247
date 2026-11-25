@@ -3,7 +3,7 @@ import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import * as queue from '../../src/ci/queue-ci.js';
-import { checkWorkflowCi } from '../../src/runtime/workflow-ci.js';
+import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { candidateSha, nativeCiEvidence } from '../fixtures/fixture.js';
@@ -14,7 +14,7 @@ it('dispatches through the existing CI primitive only when needed for the record
     contract.testFixture = true;
     contract.ciSource = { repository: contract.repository, workflow: 'check.yml', requiredJobs: ['check'] };
     config.t3 = { environmentId: 'fixture', management: {
-      ref: 'i247-management', params: { project: 'fixture', issue: 878, taskBase: 'main', supervisorWaitMs: 1000, coordinatorWaitMs: 1000 },
+      ref: 'i247-management', params: { project: 'fixture', issue: 878, taskBase: 'main' },
     } };
     config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
     writeFileSync(path, stringify({ ...config, topology: {

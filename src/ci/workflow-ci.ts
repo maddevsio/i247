@@ -3,8 +3,8 @@ import { dispatchCi } from '../ci/queue-ci.js';
 import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
-import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from './management-state.js';
-import { implementationRoute } from './workflow-implementation.js';
+import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
+import { implementationRoute } from '../task/workflow-implementation.js';
 
 export async function checkWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean) {
   const config = loadConfig(configPath);

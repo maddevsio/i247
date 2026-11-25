@@ -45,7 +45,7 @@ it('checks persisted workflow STOP at the merge boundary of ordinary delivery', 
   const directory = temporaryDirectory('delivery-workflow-state-');
   try {
     f.config.state = { ...f.config.state, directory: directory.path };
-    f.config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture', supervisorWaitMs: 1000, coordinatorWaitMs: 1000 } } };
+    f.config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture' } } };
     const deliver = () => run('deliver', { pr: 17 }, data.actors.coordinator);
     expect(deliver).toThrow('requires a selected installation configuration');
     setConfigSource(f.config, fixtureFile.path);

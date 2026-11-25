@@ -3,8 +3,8 @@ import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
-import * as admission from '../../src/runtime/workflow-task-admission.js';
-import { bindImplementation, implementationRoute, submitImplementation } from '../../src/runtime/workflow-implementation.js';
+import * as admission from '../../src/task/workflow-task-admission.js';
+import { bindImplementation, implementationRoute, submitImplementation } from '../../src/task/workflow-implementation.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -17,7 +17,7 @@ const head = 'a'.repeat(40);
 it('verifies a bound worker submission against the live exact PR and requires a distinct worktree branch', async () => {
   await withStartupFixture(async ({ config, path }) => {
     config.t3 = { environmentId: owner.environment, management: {
-      ref: 'i247-management', params: { project: 'project', issue: 878, taskBase: base, supervisorWaitMs: 1000, coordinatorWaitMs: 1000 },
+      ref: 'i247-management', params: { project: 'project', issue: 878, taskBase: base },
     } };
     config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
     const configured = {
