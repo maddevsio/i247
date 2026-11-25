@@ -71,3 +71,28 @@ it('refuses unknown or newer SQLite schemas without changing them', () => {
   }
   expect(database.prepare('SELECT name FROM foreign_data').get()).toMatchObject({ name: 'retained' });
 });
+
+
+it('reports a migration refusal from the prepared command and propagates an unexpected failure', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture' } } };
+    writeFileSync(path, stringify(config));
+    const sqlite = workflowDatabasePath(config);
+    const database = new Open(sqlite);
+    try { database.exec('PRAGMA user_version = 99'); } finally { database.close(); }
+    const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const argv = process.argv;
+    process.argv = ['node', 'prepare-runtime-state-main.js', path];
+    try {
+      vi.resetModules();
+      await import('../../../src/runtime/prepare-runtime-state-main.js');
+      expect(output).toHaveBeenCalledWith(expect.stringContaining('schema version 99'));
+      writeFileSync(sqlite, 'invalid SQLite header');
+      vi.resetModules();
+      await expect(import('../../../src/runtime/prepare-runtime-state-main.js')).rejects.toThrow('file is not a database');
+    } finally {
+      process.argv = argv;
+      output.mockRestore();
+    }
+  });
+});
