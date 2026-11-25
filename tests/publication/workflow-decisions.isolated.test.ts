@@ -115,7 +115,7 @@ it('starts one same-PR retry, preserves the refusal and admits only the new inde
     const original = vi.spyOn(receipts, 'verifyRejectedAcceptance').mockResolvedValue(undefined);
     const retryAgent = vi.spyOn(receipts, 'verifyAcceptanceRetryAgent')
       .mockResolvedValue({ head, verdict: 'accept', notes: '## Checked\nThe independent repeat passed.' });
-    await expect(acceptanceRetryRoute(path, assignment, candidate)).rejects.toThrow('no confirmed launch receipt');
+    await expect(acceptanceRetryRoute(path, assignment, candidate, 'not-started')).rejects.toThrow('no confirmed launch receipt');
     checkCi.mockResolvedValueOnce({ ...verifiedCi, status: 'stale', reason: 'merge_result_base_stale' });
     await expect(acceptanceRetryReady(path, assignment, candidate)).rejects.toThrow('merge_result_base_stale');
     await expect(acceptanceRetryReady(path, assignment, { ...candidate, head: 'b'.repeat(40) })).rejects.toThrow('recorded workflow candidate');
@@ -132,7 +132,9 @@ it('starts one same-PR retry, preserves the refusal and admits only the new inde
       'workflow', 'start', '--key', expect.stringMatching(/^i247-acceptance-retry-[a-f0-9]{64}$/),
       '--json', '--input', expect.stringContaining(candidate.head), 'i247-retry-acceptance',
     ]);
-    await expect(acceptanceRetryRoute(path, assignment, candidate)).resolves.toMatchObject({ role: 'acceptor', rejection: comment + 3 });
+    await expect(acceptanceRetryRoute(path, assignment, candidate, 'another-native-run')).resolves.toBeNull();
+    expect(publish).toHaveBeenCalledTimes(2);
+    await expect(acceptanceRetryRoute(path, assignment, candidate, run.runId)).resolves.toMatchObject({ role: 'acceptor', rejection: comment + 3 });
 
     await expect(publishAcceptanceRetry(path, assignment, candidate, { threadId: 'rejecting-acceptor' })).rejects.toThrow('independent threads');
     const acquire = locks.acquireLock;
