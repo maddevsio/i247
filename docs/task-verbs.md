@@ -546,5 +546,7 @@ i247 start --mode retry-acceptance --config /path/to/i247.yaml --issue 42 --pr 9
 The command checks the previous refusal, current scope, positive review and
 exact CI for the live base. The retry opens an independent role worktree and
 keeps the original refusal with its publication. Repeating the command with
-the same candidate returns the same retry run. A positive retry is checked
-against the current publication and CI before delivery admission.
+the same candidate returns the same retry run. If T3 pauses before the
+briefing is confirmed, resolve the error and run `t3 workflow resume RUN_ID`
+in that installation. A positive retry is checked against the current
+publication and CI before delivery admission.

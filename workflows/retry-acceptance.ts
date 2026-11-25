@@ -1,4 +1,4 @@
-import { model, openRole, runtime, scope } from './v9/shared.ts';
+import { model, runtime, scope } from './v9/shared.ts';
 
 const candidateSchema = Schema.Struct({ repository: Schema.String, pr: Schema.Number, head: Schema.String });
 const route = Schema.Struct({ project: Schema.String, role: Schema.String, model, positive: Schema.String, negative: Schema.String, rejection: Schema.String });
@@ -19,9 +19,11 @@ export default T3.workflow(
     const role = yield* T3.step('verify-original-refusal-and-candidate', { returns: route }, Effect.tryPromise(async () => {
       return (await operations(runtimeRoot)).acceptanceRetryRoute(configPath, assignment, candidate);
     }));
-    const acceptor = yield* openRole('briefing-acceptance', configPath, launcherPath, role.role, assignment.issue, {
+    const { thread: acceptor } = yield* T3.agent('briefing-acceptance', {
       project: role.project, model: role.model, title: `i247 acceptance retry #${assignment.issue}`,
       workspace: { type: 'worktree', baseRef: candidate.head, branch: `i247/issue-${assignment.issue}-acceptance-retry`, startFromOrigin: false },
+      brief: `Read AGENTS.md. Run Node.js with the verified launcher ${JSON.stringify(launcherPath)} and arguments briefing --role ${role.role} --issue ${assignment.issue} --config ${JSON.stringify(configPath)} --section all. Confirm briefingRead only after reading it. Leave evaluation and publication for later steps.`,
+      returns: Schema.Struct({ briefingRead: Schema.Literal(true) }),
     });
     const observed = yield* T3.agent('decision-acceptance', {
       thread: acceptor,
