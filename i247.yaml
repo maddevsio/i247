@@ -3,11 +3,6 @@ policy:
   ciWaitInitialMs: 30000
   ciWaitMaxMs: 30000
 profiles:
-  gpt-6-1-terra-high-default:
-    provider: codex
-    model: gpt-6.1-terra
-    effort: high
-    options: { serviceTier: default }
   gpt-6-2-sol-low-priority:
     provider: codex
     model: gpt-6.2-sol
@@ -18,10 +13,6 @@ profiles:
     model: gpt-6.2-sol
     effort: medium
     options: { serviceTier: default }
-  gpt-6-2-sol-medium:
-    provider: codex
-    model: gpt-6.2-sol
-    effort: medium
   deepseek-v4-1-flash:
     provider: opencode
     model: opencode-go/deepseek-v4.1-flash
@@ -241,7 +232,10 @@ sensors:
   delivery-waste:
     timeoutMs: 30000
     at: [ board ]
-    audience: [ supervisor, coordinator, owner ]
+    audience:
+      - supervisor
+      - coordinator
+      - owner
     thresholds: [ { path: runsPerDelivery, above: 2 } ]
   coordinator-turn-rate:
     timeoutMs: 30000
@@ -249,7 +243,9 @@ sensors:
   message-load:
     timeoutMs: 30000
     at: [ board ]
-    audience: [ supervisor, owner ]
+    audience:
+      - supervisor
+      - owner
   board:
     timeoutMs: 30000
   capacity:
@@ -275,7 +271,7 @@ scheduling:
   threads: {}
   alias: '[i247 scheduler · automation]'
   schedules:
-    schedule-health:
+    sup-feed:
       backend: i247
       owner: coordinator
       enabled: true
@@ -288,8 +284,12 @@ scheduling:
         kind: sensors
         sensors:
           - schedule-health
-        condition: threshold
-    flow:
+          - capacity
+          - host-load
+          - thread-observation
+          - delivery-waste
+        condition: changed
+    crd-feed:
       backend: i247
       owner: coordinator
       enabled: true
@@ -302,25 +302,10 @@ scheduling:
         kind: sensors
         sensors:
           - flow
-        condition: threshold
-    quotas:
-      backend: i247
-      owner: coordinator
-      enabled: true
-      timing:
-        kind: interval
-        intervalSeconds: 900
-      audience:
-        - supervisor
-        - coordinator
-      contents:
-        kind: sensors
-        sensors:
-          - capacity
-          - host-load
           - thread-observation
+          - delivery-waste
         condition: changed
-    owner-digest:
+    owner-feed:
       backend: i247
       owner: coordinator
       enabled: true
@@ -335,25 +320,8 @@ scheduling:
           - capacity
           - host-load
           - board
-          - delivery-waste
-          - message-load
           - thread-observation
         condition: changed
-    act-now:
-      backend: i247
-      owner: coordinator
-      enabled: true
-      timing:
-        kind: interval
-        intervalSeconds: 900
-      audience:
-        - supervisor
-        - owner
-      contents:
-        kind: sensors
-        sensors:
-          - delivery-waste
-        condition: threshold
 supervision: { featureFreeze: false }
 supervisor: {}
 deliveryAuthority:
@@ -433,7 +401,11 @@ workflow:
     review:
       owner: { decision: review }
       requires: [ TASK-IMPL ]
-      entry: [ Independent reviewer assigned and configured review prerequisites pass ]
+      entry:
+        [
+          Independent reviewer assigned and configured review prerequisites
+            pass
+        ]
       output: Independent exact-revision code review decision
       transitions:
         - { to: delivery, when: Review approves }

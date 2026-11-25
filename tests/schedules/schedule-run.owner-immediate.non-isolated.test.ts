@@ -9,7 +9,7 @@ it('sends an unchanged owner digest immediately and keeps the unchanged schedule
   const { config, directory, set } = scheduleFixture('changed');
   const scheduling = config.scheduling!;
   scheduling.threads.owner = 'owner-thread';
-  scheduling.schedules['owner-digest'] = { ...scheduling.schedules.quota, audience: ['owner'] };
+  scheduling.schedules['owner-feed'] = { ...scheduling.schedules.quota, audience: ['owner'] };
   const send = vi.fn<(message: DigestMessage) => void>();
   const driver = { send };
   try {
@@ -66,5 +66,8 @@ it('requires an enabled interval owner declaration and respects the live lease, 
   digest.audience = ['owner'];
   digest.timing = { kind: 'once', at: '2026-11-18T20:00:00.000Z' };
   await expect(sendNow()).rejects.toThrow('Immediate owner digest requires');
+  digest.timing = { kind: 'interval', intervalSeconds: 60 };
+  config.scheduling.schedules['another-feed'] = { ...digest };
+  await expect(sendNow()).rejects.toThrow('requires exactly one enabled i247 interval schedule');
   expect(send).not.toHaveBeenCalled();
 });
