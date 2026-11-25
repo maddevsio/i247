@@ -32,6 +32,7 @@ export async function withStartupFixture(action: (fixture: ReturnType<typeof sta
 export function startupProbe(defaultBranch: string) {
   return (command: string, args: string[]): string => {
     if (command === 'node') return 'v22.13.0';
+    if (args[0] === 'workflow' && args[1] === 'list') return '[]';
     if (args.includes('defaultBranchRef')) return JSON.stringify({ defaultBranchRef: { name: defaultBranch } });
     return 'available';
   };

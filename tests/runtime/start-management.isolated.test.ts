@@ -94,3 +94,34 @@ it('isolates STOP and run receipts to the selected installation', async () => {
     expect(execFileSync).not.toHaveBeenCalled();
   });
 });
+
+it.each([
+  [undefined, 'workflow-unavailable'],
+  ['not JSON', 'workflow-unavailable'],
+  ['{}', 'workflow-unavailable'],
+])('reports T3 workflow readiness for %s without starting a run', async (response, expected) => {
+  const normalProbe = startupProbe('main');
+  vi.mocked(probe).mockImplementation((command, args) => args[0] === 'workflow' ? response : normalProbe(command, args));
+  await withStartupFixture(async fixture => {
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
+    const result = await inspectStartup(fixture.path);
+    expect(result.step).toBe(expected);
+    expect(result.next).toContain('i247 diagnostics');
+    expect(probe).toHaveBeenCalledWith(expect.any(String), ['workflow', 'list', '--status', 'running', '--json'], undefined, expect.any(Function));
+    expect(execFileSync).not.toHaveBeenCalled();
+  });
+});
+
+it('reports the disabled-workflows diagnostic from T3 stderr', async () => {
+  const normalProbe = startupProbe('main');
+  vi.mocked(probe).mockImplementation((command, args, _cwd, diagnostic) => {
+    if (args[0] !== 'workflow') return normalProbe(command, args);
+    diagnostic?.('Workflows are off on this server.');
+    return undefined;
+  });
+  await withStartupFixture(async fixture => {
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
+    await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-disabled' });
+    expect(execFileSync).not.toHaveBeenCalled();
+  });
+});
