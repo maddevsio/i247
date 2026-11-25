@@ -36,6 +36,7 @@ export const sensorConfigSchema = z.strictObject({
   teamAdvice: teamAdvice.optional().describe('Board augmentation over supplied observations; desired productive workers is distinct from tasks.maxActive. Routes grant no execution authority.'),
   threadObservation: z.strictObject({
     workerRoles: z.array(z.string().regex(/^[a-z][a-z0-9_-]*$/)).default([]).describe('Opt-in delegated subjects; actual task/parent receipts determine their current owner route.'),
+    queueWarningAt: z.int().positive().optional().meta({ operational: true }).describe('Pending T3 messages per recipient at which a complete queue observation shows advisory delivery guidance.'),
     freshnessMs: z.number().nonnegative().optional().describe('Maximum observation age; absent means point observation only.'),
     contextSourcePath: z.string().trim().min(1).optional().describe('Caller-configured read-only provider telemetry source; no installation path default or inferred capability.'),
   }).optional().describe('Thread-observation settings; no effect on other sensors.'),

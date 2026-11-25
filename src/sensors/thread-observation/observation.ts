@@ -22,7 +22,7 @@ export function threadObservationBrief(facts: ReturnType<typeof projectThreadObs
     + `ratio=${value(context.fillRatio)}, remaining=${value(context.remaining)}; `
     + `${context.source}, ${context.fidelity}, ${context.freshness}, source time=${value(context.observedAt)}; ${context.reason}. `
     + `Queue visible=${value(queue.visibleQueuedCount)}, total=${value(queue.queuedCount)}, ${queue.countFidelity}, complete=${queue.complete}; `
-    + `${queue.source}, ${queue.freshness}, source time=${value(queue.observedAt)}, oldest request age=${value(queue.oldestAgeMs)}ms (non-atomic). `
+    + `${queue.source}, ${queue.freshness}, source time=${value(queue.observedAt)}, oldest request age=${value(queue.oldestAgeMs)}ms (${queue.ageMeaning}). `
     + `Runtime source=${value(queue.runtime?.source)}, receipt=${value(queue.runtime?.observedAt)}, freshness=${value(queue.runtime?.freshness)}, execution=${value(queue.runtime?.execution)}, productive progress=unknown, approvals=unknown, `
     + `runtime requests=${value(queue.runtime?.pendingRuntimeRequests)}, background=${value(queue.runtime?.backgroundTaskCount)}. `
     + `Acquisition=${facts.acquisition}. ${queue.recommendation ?? ''}`;

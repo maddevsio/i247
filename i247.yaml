@@ -215,6 +215,7 @@ sensors:
     audience: [ supervisor, coordinator, owner ]
     threadObservation:
       workerRoles: [ implementer ]
+      queueWarningAt: 5
       freshnessMs: 900000
       contextSourcePath: /home/blitz/.t3/userdata/statev2.sqlite
   schedule-health:
@@ -249,10 +250,6 @@ sensors:
     timeoutMs: 30000
     at: [ board ]
     audience: [ supervisor, owner ]
-    # Header compliance and inbound volume in the sampled coordinator thread.
-    thresholds:
-      - { path: noIntent, above: 10 }
-      - { path: perHour, above: 20 }
   board:
     timeoutMs: 30000
   capacity:
@@ -315,6 +312,7 @@ scheduling:
         intervalSeconds: 900
       audience:
         - supervisor
+        - coordinator
       contents:
         kind: sensors
         sensors:
@@ -355,7 +353,6 @@ scheduling:
         kind: sensors
         sensors:
           - delivery-waste
-          - message-load
         condition: threshold
 supervision: { featureFreeze: false }
 supervisor: {}

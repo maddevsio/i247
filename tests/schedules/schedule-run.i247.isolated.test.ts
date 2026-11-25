@@ -27,13 +27,13 @@ it('dry-runs tracked i247 digest routes and alerts at the remaining act-now thre
   let runsPerDelivery = 2;
   vi.spyOn(builtinSensors['delivery-waste'], 'read').mockImplementation(() => ({ runsPerDelivery }) as never);
   vi.spyOn(builtinSensors['thread-observation'], 'read').mockResolvedValue({ status: 'partial', audience: ['supervisor', 'coordinator'], subjects: [], brief: 'Controlled standalone observation; context unknown' });
-  let noIntent = 10;
+  const noIntent = 27;
   vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ thread: { threadId: config.scheduling!.threads.coordinator }, messages: Array.from({ length: noIntent }, () => ({ role: 'user', text: 'Without an intent header' })) }));
   try {
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();
-    expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'owner']);
-    const [quotas, ownerDigest] = quiet.messages.map(row => row.message);
+    expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'coordinator', 'owner']);
+    const [quotas, , ownerDigest] = quiet.messages.map(row => row.message);
     expect(quotas).toContain('automation] i247 · quotas');
     expect(quotas).not.toContain('Thread ');
     expect(quotas).not.toContain('Controlled standalone observation; context unknown');
@@ -44,15 +44,15 @@ it('dry-runs tracked i247 digest routes and alerts at the remaining act-now thre
     expect(config.scheduling!.schedules['act-now'].enabled).toBe(true);
     const alerts = (report: typeof quiet) => report.messages.filter(row => row.message.includes('i247 · act-now'));
     expect(alerts(quiet)).toEqual([]);
-    for (const sensor of ['delivery-waste', 'message-load']) {
-      runsPerDelivery = sensor === 'delivery-waste' ? 3 : 2;
-      noIntent = sensor === 'message-load' ? 11 : 10;
-      const messages = alerts(await pass());
-      expect(messages).toMatchObject([
-        { role: 'supervisor', threadId: config.supervisor!.threadId, status: 'dry-run' },
-        { role: 'owner', threadId: 'owner', status: 'dry-run' },
-      ]);
-      for (const { message } of messages) expect(message).toMatch(new RegExp(`^${sensor}: .*act-now=yes$`, 'm'));
+    runsPerDelivery = 3;
+    const messages = alerts(await pass());
+    expect(messages).toMatchObject([
+      { role: 'supervisor', threadId: config.supervisor!.threadId, status: 'dry-run' },
+      { role: 'owner', threadId: 'owner', status: 'dry-run' },
+    ]);
+    for (const { message } of messages) {
+      expect(message).toMatch(/^delivery-waste: .*act-now=yes$/m);
+      expect(message).not.toContain('message-load:');
     }
     expect(config.notifications!.channels['owner-telegram']).toMatchObject({ tokenFile: '~/.config/i247/telegram.token', chatIdFile: '~/.config/i247/telegram.chat' });
     expect(send).not.toHaveBeenCalled();

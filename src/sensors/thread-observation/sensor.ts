@@ -16,6 +16,12 @@ function deliveryGuidance(config: FactoryConfig, facts: Awaited<ReturnType<typeo
   return `QUEUE for routine messages. Consider STEER only for ${config.communication.intents.act} on urgent tasks (${priorities.join(', ')}) that need the active turn's attention. STEER can interrupt tools. Choose the mode explicitly.`;
 }
 
+function queueWarning(config: FactoryConfig, facts: Awaited<ReturnType<typeof readThreadMetadata>>, threshold?: number) {
+  const count = facts.queue.queuedCount ?? 0;
+  if (threshold === undefined || count < threshold) return null;
+  return `A new QUEUE message would be behind ${count} pending messages and may be handled late. Avoid additional routine relays. ${deliveryGuidance(config, facts)}`;
+}
+
 /** Acquire only resolved current graph subjects; workers are never selected by global role ID. */
 async function observeThread(config: FactoryConfig, subject: ReturnType<typeof observationSubjects>[number], policy: SensorConfig['threadObservation'], remaining: number, queueDeadline?: number) {
   const { role, key, binding, placement } = subject;
@@ -27,10 +33,11 @@ async function observeThread(config: FactoryConfig, subject: ReturnType<typeof o
   const facts = await readThreadMetadata(config.scheduling.command, {
     role, instance: key, threadId: binding.threadId, bindingSource: binding.provenance,
   }, () => new Date().toISOString(), policy?.freshnessMs, policy?.contextSourcePath, remaining, queueDeadline);
+  const warning = queueWarning(config, facts, policy?.queueWarningAt);
   return { status: 'partial', subjectRole: role, key, placement, binding: resolved,
     freshnessPolicy: `freshnessMs=${policy?.freshnessMs ?? 0}; no retained observation reuse`,
     contextSource: facts.capabilities.context,
-    observation: facts, brief: `${threadObservationBrief(facts)} ${deliveryGuidance(config, facts)}` };
+    observation: facts, queueWarning: warning, brief: `${threadObservationBrief(facts)} ${warning ?? deliveryGuidance(config, facts)}` };
 }
 
 /** Render the owning sensor result, including unresolved binding and acquisition limits. */

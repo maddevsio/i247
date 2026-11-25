@@ -17,10 +17,12 @@ it('shows verified list counts including a partial page and does not infer queue
   expect(rendered('ru')).toContain('IMP #778 · работает · контекст 80% · очередь 0');
   const queuedItem = { queuedRunId: 'queued', text: 'Controlled queued message', truncated: true };
   input.queue!.pages = [{ items: [queuedItem, queuedItem], nextCursor: 2 }];
-  expect(rendered('ru')).toContain('очередь не менее 1 · превышен порог 0');
-  expect(rendered('en')).toContain('queue at least 1 · threshold 0 crossed');
+  expect(rendered('ru')).toContain('очередь не менее 1');
+  expect(rendered('en')).toContain('queue at least 1');
+  expect(rendered('en')).not.toContain('threshold 0 crossed');
   input.queue!.pages.push({ items: [{ queuedRunId: 'next' }], nextCursor: null });
   expect(rendered('en')).toContain('IMP #778 · running · context 80% · queue 2 · threshold 0 crossed');
+  expect(rendered('ru')).toContain('очередь 2 · превышен порог 0');
   input.runtime!.thread.activeRunId = null;
   input.runtime!.thread.pendingBackgroundTasks = [{ taskId: 'background', kind: 'worker' }];
   input.queue = null;
@@ -70,4 +72,15 @@ it('distinguishes a thread wait, a completed run, and a failed run in the role d
   const russian = compactDigest(report, false, 'ru');
   expect(russian).toContain('CRD · ждёт тред · контекст 80% · очередь 0');
   expect(russian).toContain('IMP · завершил работу · контекст 80% · очередь 0');
+});
+
+it('keeps queue guidance and oldest known wait in the compact feed', () => {
+  const facts = projectThreadObservation(snapshot());
+  const report = digestFixture().digest!;
+  report.sensors[0] = { ...report.sensors[0], id: 'thread-observation', status: 'observed', data: {
+    rosterComplete: true, subjects: [{ subjectRole: 'CRD', queueWarning: 'Avoid additional routine relays.',
+      observation: { ...facts, queue: { ...facts.queue, visibleQueuedCount: 5, oldestAgeMs: 2300 } } }],
+  } };
+  expect(compactDigest(report)).toContain('CRD · completed · context 80% · queue 5 · oldest wait 2s · Avoid additional routine relays.');
+  expect(compactDigest(report, false, 'ru')).toContain('старейшее ожидание 2 с');
 });

@@ -29,11 +29,12 @@ function runtimeFacts(input: ObservationInput, livePointRead: boolean) {
     blockedOnThreadWait: thread.blockedOnThreadWait, execution: executionState(thread, inputWait), productiveExecution: 'unknown' };
 }
 
-function oldestAge(input: ObservationInput, ids: string[], complete: boolean): number | null {
-  if (!complete || !ids.length || !input.runtime) return null;
+function oldestAge(input: ObservationInput, ids: string[], runtime: ReturnType<typeof runtimeFacts>): number | null {
+  const requested = new Map(input.queue!.pages.flatMap(page => page.items.map(item => [item.queuedRunId, item.requestedAt] as const)));
+  const recentRuns = runtime ? input.runtime!.recentRuns : [];
   const ages = ids.map(id => {
-    const run = input.runtime!.recentRuns.find(run => run.runId === id && run.status === 'queued');
-    return run ? observationAge(run.requestedAt, input.now) : null;
+    const timestamp = requested.get(id) ?? recentRuns.find(run => run.runId === id && run.status === 'queued')?.requestedAt;
+    return timestamp ? observationAge(timestamp, input.now) : null;
   });
   return ages.every(age => age !== null) ? Math.max(...ages) : null;
 }
@@ -71,12 +72,12 @@ export function queueFacts(input: ObservationInput, livePointRead: boolean) {
   const runtime = runtimeFacts(input, livePointRead);
   const queue = observedQueue(input, livePointRead);
   const { ids, complete, source, observedAt } = queue;
-  const ageMs = runtime ? oldestAge(input, ids, complete) : null;
+  const ageMs = complete && ids.length ? oldestAge(input, ids, runtime) : null;
   return { source, observedAt,
     freshness: observedAt ? 'fresh-by-age' : 'unknown', fidelity: observedAt ? 'observed' : 'unknown',
     countFidelity: countFidelity(queue),
     visibleQueuedCount: observedAt ? ids.length : null, queuedCount: queue.total, complete,
-    oldestAgeMs: ageMs, ageMeaning: 'since run request; non-atomic visible-list join',
+    oldestAgeMs: ageMs, ageMeaning: queue.total === null ? 'since run request; non-atomic visible-list join' : 'since run request in the observed T3 projection',
     runtime, recommendation: recommendation(input, ids, runtime?.activeRunId ?? null),
     automaticAction: null };
 }

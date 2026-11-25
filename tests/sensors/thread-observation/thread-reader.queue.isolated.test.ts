@@ -40,6 +40,7 @@ it.each([{ status: 200, count: 0 }, { status: 503, count: null }])(
   'keeps runtime requests separate from queue depth when HTTP returns $status',
   async ({ status, count }) => {
     const config = configuredThread('active', 2);
+    config.sensors!['thread-observation'].threadObservation = { workerRoles: [], queueWarningAt: 5 };
     reply.thread = () => Response.json(emptyQueue, { status });
     const report = await sense(config, config.id, 'thread-observation');
     expect(report.sensors[0].data).toMatchObject({ observation: { queue: {
@@ -47,6 +48,7 @@ it.each([{ status: 200, count: 0 }, { status: 503, count: null }])(
     } } });
     expect(renderSense(report)).toContain(`total=${count ?? 'unknown'}`);
     expect(renderSense(report)).toContain('QUEUE for this recipient');
+    expect(renderSense(report)).not.toContain('may be handled late');
   },
 );
 
@@ -85,4 +87,25 @@ it('retains CLI metadata when queue acquisition exhausts the deadline', async ()
     expect(revokeOptions?.signal).toBe(deadline.signal);
     expect(timeout.mock.calls[0][0]).toBeLessThanOrEqual(2000);
   } finally { timeout.mockRestore(); }
+});
+
+it('warns at five queued runs and clears after the recipient drains the queue', async () => {
+  const config = configuredThread('active', 0);
+  config.sensors!['thread-observation'].threadObservation = { workerRoles: [], queueWarningAt: 5 };
+  for (const count of [4, 5, 0]) {
+    const runs = Array.from({ length: count }, (_, index) => ({
+      id: `queued-${index}`, status: 'queued', ordinal: index + 2, requestedAt,
+    }));
+    reply.thread = () => Response.json({ ...emptyQueue, projection: { ...emptyQueue.projection, runs } });
+    const report = await sense(config, config.id, 'thread-observation');
+    expect(report.sensors[0].actNow).not.toBe(true);
+    const brief = renderSense(report);
+    if (count > 0) expect(brief).toMatch(/oldest request age=\d+ms/);
+    if (count === 5) {
+      expect(brief).toContain('behind 5 pending messages and may be handled late');
+      expect(brief).toContain('STEER only for action on urgent tasks (interrupt)');
+    } else {
+      expect(brief).not.toContain('may be handled late');
+    }
+  }
 });
