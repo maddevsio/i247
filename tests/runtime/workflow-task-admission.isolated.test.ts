@@ -8,7 +8,7 @@ import { canonicalState } from '../fixtures/github-fixture.js';
 import { nativeIssueSchema } from '../../src/native/native-schema.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import { assignWorkflowTask, claimWorkflowTask, managementRoute } from '../../src/runtime/workflow-task-admission.js';
-import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
+import { managementKey, recordManagementRun, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 vi.mock('../../src/native/native-read.js', async original => ({
@@ -58,6 +58,7 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     }));
     const assignment = await claimWorkflowTask(path, 878, coordinator);
     expect(assignment).toMatchObject({ run: 'run', issue: 878 });
+    await expect(recordWorkflowAssignment(config, managementKey(path), 878, () => assignment.requirements, { ...coordinator, run: 'stale-run' })).rejects.toThrow('Coordinator receipt no longer belongs');
     await expect(claimWorkflowTask(path, 878, { ...coordinator, threadId: 'foreign' })).rejects.toThrow('another coordinator');
     expect(assignment.requirements).toMatch(/^[a-f0-9]{64}$/);
     await expect(assignWorkflowTask(path, 878)).resolves.toEqual(assignment);

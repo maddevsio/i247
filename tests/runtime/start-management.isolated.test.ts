@@ -13,6 +13,7 @@ import { probe } from '../../src/onboarding/process.js';
 import { startManagement, stopInstallation } from '../../src/runtime/start-management.js';
 import { startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
+import * as discovery from '../../src/config/config-discovery.js';
 
 vi.mock('node:child_process', async original => ({
   ...await original<typeof import('node:child_process')>(), execFileSync: vi.fn(),
@@ -24,6 +25,14 @@ const t3 = { environmentId: 't3-environment', management: { ref, params } };
 const receipt = { runId: 'run-1', workflow: ref, status: 'running' };
 
 afterEach(() => vi.resetAllMocks());
+
+it('points an installation without a discovered config to hello', async () => {
+  const discover = vi.spyOn(discovery, 'discoverConfig').mockReturnValue(undefined);
+  try {
+    await expect(startManagement({ ...cliInput(['start'], () => {}), values: {} })).rejects.toThrow('Run i247 hello');
+    expect(execFileSync).not.toHaveBeenCalled();
+  } finally { discover.mockRestore(); }
+});
 
 it('leaves diagnostics read-only and uses the same installation key on repeated explicit starts', async () => {
   vi.mocked(probe).mockImplementation(startupProbe('main'));

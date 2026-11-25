@@ -7,6 +7,7 @@ import * as receipts from '../../src/runtime/workflow-receipts.js';
 import * as admission from '../../src/runtime/workflow-task-admission.js';
 import * as publication from '../../src/cli/verb-publication.js';
 import * as github from '../../src/pr/pr-observation.js';
+import * as management from '../../src/runtime/management-state.js';
 import { checkWorkflowDeliveryAdmission, decisionRoute, publishWorkflowDecision } from '../../src/runtime/workflow-decisions.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
@@ -85,5 +86,8 @@ it('publishes current-head decisions from independent T3 threads and requires a 
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('pr_identity_changed');
     read.mockReturnValueOnce({ html_url: comment + 1, body: 'Edited', user: { login: contract.bodyWriter } });
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('no longer matches');
+    const approval = vi.spyOn(management, 'requireWorkflowApproval').mockResolvedValueOnce({ publication: 'https://github.com/team/target/pull/18#issuecomment-1', notes: 'Review passed.' });
+    await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('does not belong to the candidate PR');
+    approval.mockRestore();
   });
 });
