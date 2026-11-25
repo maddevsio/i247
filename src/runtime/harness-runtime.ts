@@ -22,7 +22,7 @@ export function runtimeCommand(command: string, args: string[], cwd: string, env
   const executable = npm ? process.execPath : resolved[0];
   const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', progressEntry(), command, ...args] : resolved.slice(1);
   const result = spawnSync(executable, parameters, { cwd, env: { ...nodeEnvironment(env), I247_QUIET_PROGRESS: progressQuiet() ? '1' : '0' }, ...(npm ? { stdio: ['ignore', 'pipe', 'inherit'] as const } : {}), encoding: 'utf8', timeout: runtimeCommandTimeoutMs, maxBuffer: runtimeCommandByteLimit });
-  if (result.error || result.status !== 0) throw new Error(`Runtime command failed: ${command} ${args[0]}`);
+  if (result.error || result.status !== 0) throw new Error(`Runtime command failed: ${command} ${args[0]}`, { cause: result.stdout });
   return result.stdout;
 }
 

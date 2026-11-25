@@ -2,7 +2,7 @@ import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
@@ -13,6 +13,7 @@ import { nodeEnvironment } from '../../src/runtime/cli-command.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { selectPriorWorkflowSchema } from '../fixtures/prior-workflow-schema.js';
 
 vi.mock('node:child_process', async load => ({ ...await load<typeof import('node:child_process')>(), spawnSync: vi.fn() }));
 const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process');
@@ -44,7 +45,7 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); temp.remove(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.clearAllMocks(); temp.remove(); });
 
 const builtEntry = `await import(${JSON.stringify(pathToFileURL(join(process.cwd(), 'dist/main.js')).href)});\n`;
 // Only A's installed launcher omits the receipt, at the older filesystem boundary.
@@ -231,9 +232,20 @@ it('retains workflow rows and retries activation after a failed current switch',
   await stopManagement(selected, key);
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(sqlite);
   try {
-    database.exec('PRAGMA user_version = 0');
+    const t3 = join(temp.path, 't3');
+    const observeRun = (status: string) => {
+      const observed = { run: { runId: 'retained', workflow: 'i247-management', parentRunId: null, status }, steps: [] };
+      writeFileSync(t3, `#!/usr/bin/env node\nconsole.log(${JSON.stringify(JSON.stringify(observed))});\n`, { mode: 0o755 });
+    };
+    vi.stubEnv('PATH', temp.path + delimiter + process.env.PATH);
+    observeRun('waiting');
+    selectPriorWorkflowSchema(database, 0);
     const artifact = fixturePackage(nextSha);
     const reapply = () => update(artifact, nextSha);
+    expect(reapply).toThrow('must reach a terminal state before this SQLite upgrade');
+    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
+    expect(readlinkSync(join(root, 'current'))).toBe(current);
+    observeRun('stopped');
     database.exec('CREATE TABLE unrelated (id INTEGER)');
     expect(reapply).toThrow('Workflow SQLite migration failed');
     expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
@@ -242,7 +254,7 @@ it('retains workflow rows and retries activation after a failed current switch',
     const blocked = join(root, 'current.pending');
     mkdirSync(blocked);
     expect(reapply).toThrow('current.pending');
-    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
+    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 3 });
     expect(readlinkSync(join(root, 'current'))).toBe(current);
     rmSync(blocked, { recursive: true });
     await reapply();
