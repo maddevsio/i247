@@ -1,0 +1,73 @@
+import { z } from 'zod';
+import { authorize } from '../config/authorization.js';
+import { loadConfig } from '../config/config-file.js';
+import { githubNumberSchema } from '../model/github-number.js';
+import { commitShaSchema } from '../model/commit-sha.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { github } from '../pr/pr-observation.js';
+import { assertManagementRunning, bindWorkflowImplementer, managementKey, recordWorkflowCandidate, type WorkflowAssignment } from './management-state.js';
+import { verifyTaskAgentReceipt } from './workflow-receipts.js';
+import { assignWorkflowTask } from './workflow-task-admission.js';
+
+const defaultBranch = z.object({ default_branch: z.string().min(1) });
+const submissionSchema = z.object({ pr: githubNumberSchema, head: commitShaSchema });
+const repositorySchema = z.object({ full_name: z.string() });
+const refSchema = z.object({ ref: z.string(), repo: repositorySchema });
+const pullSchema = z.object({
+  number: z.int().positive(), state: z.literal('open'), draft: z.literal(false),
+  body: z.string(), head: refSchema.extend({ sha: commitShaSchema }), base: refSchema,
+});
+const threadSchema = z.object({ threadId: z.string().min(1), environment: z.string().optional() });
+type Thread = z.input<typeof threadSchema>;
+type Submission = { pr: number; head: string };
+
+export function implementationRoute(configPath: string, issue: number) {
+  const config = loadConfig(configPath);
+  assertManagementRunning(config, configPath);
+  const installation = config.t3?.management;
+  const repository = config.githubReadiness?.repository;
+  const role = config.roles.implementer;
+  if (!installation || installation.params.issue !== issue || !repository || !role?.permissions.includes('work.submit')) {
+    throw new VerbRefusal('No authorized implementer profile is configured for this workflow issue.');
+  }
+  const profile = config.profiles[role.profile];
+  const base = installation.params.taskBase ?? defaultBranch.parse(github(`repos/${repository}`)).default_branch;
+  return { project: installation.params.project, repository, base, branch: `i247/issue-${issue}`,
+    instanceId: profile.provider, model: profile.model };
+}
+
+export async function bindImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread) {
+  const { config, thread } = worker(configPath, receipt);
+  await verifyTaskAgentReceipt(assignment.run, 'open-implementer', thread);
+  return bindWorkflowImplementer(config, managementKey(configPath), assignment, thread);
+}
+
+function worker(configPath: string, receipt: Thread) {
+  const config = loadConfig(configPath);
+  const { threadId, environment } = threadSchema.parse(receipt);
+  const expected = config.t3?.environmentId;
+  if (!expected || environment && environment !== expected) throw new VerbRefusal('Worker receipt belongs to another T3 environment.');
+  authorize(config, { role: 'implementer', sessionId: threadId }, 'work.submit');
+  return { config, thread: { threadId, environment: expected } };
+}
+
+export async function submitImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread, submission: Submission) {
+  const { config, thread } = worker(configPath, receipt);
+  const receiptValue = submissionSchema.parse(await verifyTaskAgentReceipt(assignment.run, 'implement-approved-issue', thread));
+  if (receiptValue.pr !== submission.pr || receiptValue.head !== submission.head) {
+    throw new VerbRefusal('Implementation submission differs from the verified T3 step result.');
+  }
+  const route = implementationRoute(configPath, assignment.issue);
+  const current = await assignWorkflowTask(configPath, assignment.issue);
+  if (current.run !== assignment.run || current.requirements !== assignment.requirements) {
+    throw new VerbRefusal('Approved requirements changed before implementation submission.');
+  }
+  const { pr } = receiptValue;
+  const pull = pullSchema.parse(github(`repos/${route.repository}/pulls/${pr}`));
+  if (pull.number !== pr || pull.head.sha !== submission.head || pull.head.ref !== route.branch || pull.base.ref !== route.base
+    || [pull.head.repo, pull.base.repo].some(repo => repo.full_name.toLowerCase() !== route.repository.toLowerCase())
+    || !new RegExp(`^Closes #${assignment.issue}[ \\t]*$`, 'im').test(pull.body)) {
+    throw new VerbRefusal('Implementation submission does not match the current GitHub candidate and assigned issue.');
+  }
+  return recordWorkflowCandidate(config, managementKey(configPath), assignment, thread, { repository: route.repository, pr, head: pull.head.sha });
+}
