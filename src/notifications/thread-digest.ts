@@ -24,7 +24,7 @@ function queueLabel(queue: Queue | undefined, threshold: number | null | undefin
   const count = queue?.visibleQueuedCount;
   if (count == null) return copy.queue.unavailable;
   const bound = queue!.complete ? '' : copy.queue.atLeast;
-  const hint = threshold != null && count > threshold ? ` · ${copy.threshold(threshold)}` : '';
+  const hint = queue!.complete && threshold != null && count > threshold ? ` · ${copy.threshold(threshold)}` : '';
   return `${copy.queue.label} ${bound}${count}${hint}`;
 }
 
@@ -34,7 +34,10 @@ function subjectLine(subject: Subject, threshold: number | null | undefined, cop
   const ratio = facts?.context.fillRatio;
   const context = typeof ratio === 'number' ? ` · ${copy.context} ${Math.round(ratio * percentScale)}%` : '';
   const label = subject.issue === undefined ? subject.subjectRole : `${subject.subjectRole} #${subject.issue}`;
-  return `${label} · ${executionLabel(queue?.runtime ?? null, copy)}${context} · ${queueLabel(queue, threshold, copy)}`;
+  const age = queue?.oldestAgeMs;
+  const wait = typeof age === 'number' ? ` · ${copy.oldestWait(age)}` : '';
+  const warning = subject.queueWarning ? ` · ${subject.queueWarning}` : '';
+  return `${label} · ${executionLabel(queue?.runtime ?? null, copy)}${context} · ${queueLabel(queue, threshold, copy)}${wait}${warning}`;
 }
 
 export function threadDigest(raw: unknown, language: string) {

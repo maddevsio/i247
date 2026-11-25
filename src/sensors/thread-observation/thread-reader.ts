@@ -22,7 +22,7 @@ async function observeQueue(threadId: string, remaining: number): Promise<Observ
   try {
     const snapshot = await observeT3Queue(threadId, AbortSignal.timeout(remaining));
     return { source: 'T3 Orchestrator V2', observedAt: snapshot.observedAt, threadId: snapshot.threadId, startsAtBeginning: true,
-      pages: [{ items: snapshot.queue.map(run => ({ queuedRunId: run.runId })), nextCursor: null }] };
+      pages: [{ items: snapshot.queue.map(run => ({ queuedRunId: run.runId, requestedAt: run.requestedAt })), nextCursor: null }] };
   } catch {
     return null;
   }

@@ -57,6 +57,14 @@ describe('research DATA queue cases through production projection', () => {
     expect(projectThreadObservation(input).queue).toMatchObject({ oldestAgeMs: 60000,
       ageMeaning: 'since run request; non-atomic visible-list join' });
   });
+  it('uses request time from the queue projection even when runtime metadata is unavailable', () => {
+    const input = snapshot();
+    input.runtime = null;
+    input.queue!.source = 'T3 Orchestrator V2';
+    input.queue!.pages[0].items = [{ queuedRunId: 'q1', requestedAt: '2030-01-01T11:59:00Z' }];
+    expect(projectThreadObservation(input).queue).toMatchObject({ queuedCount: 1, oldestAgeMs: 60000,
+      ageMeaning: 'since run request in the observed T3 projection' });
+  });
   it.each([
     { questions: ['question-A'], execution: 'awaiting-input' },
     { questions: [], execution: 'runtime-request-wait-unclassified' },

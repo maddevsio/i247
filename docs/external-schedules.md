@@ -293,7 +293,11 @@ uses the next-interval retry policy described above.
 The tracked `i247.yaml` owns the quota digest (900 seconds, changed
 observations) and supervisor act-now alerts (900 seconds, threshold crossings).
 The coordinator turn-rate and message-load sensors use `t3` from PATH.
-The enabled act-now schedule selects delivery-waste and message-load.
+The enabled act-now schedule selects delivery-waste. The SUP and CRD quota
+digests show queue pressure from their existing thread observations.
+`sensors.thread-observation.threadObservation.queueWarningAt` starts at five
+pending messages per recipient. A complete observation at or above that count
+adds a delivery advisory, which clears once the observed count drops below it.
 
 From the deployed checkout, verify before enabling delivery:
 
