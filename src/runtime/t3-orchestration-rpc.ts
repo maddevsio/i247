@@ -5,7 +5,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 const requestId = '1';
 const exitSchema = z.object({
   _tag: z.string(), value: z.unknown().optional(),
-  cause: z.array(z.object({ _tag: z.string(), error: z.object({ _tag: z.string() }).optional() })).optional(),
+  cause: z.array(z.object({ _tag: z.string(), error: z.looseObject({ _tag: z.string() }).optional() })).optional(),
 });
 const framesSchema = z.array(z.object({
   _tag: z.string(), requestId: z.string().optional(), values: z.array(z.unknown()).optional(), exit: exitSchema.optional(),
@@ -15,32 +15,54 @@ const dispatchDenial = z.object({
   _tag: z.literal('Failure'),
   cause: z.tuple([z.object({ _tag: z.literal('Fail'), error: z.object({ _tag: z.literal('EnvironmentAuthorizationError') }) })]),
 });
+const editRejection = z.object({
+  _tag: z.literal('Failure'),
+  cause: z.tuple([z.object({ _tag: z.literal('Fail'), error: z.object({
+    _tag: z.literal('OrchestrationV2DispatchCommandError'), commandType: z.literal('queued-run.edit'), commandId: z.string(), detail: z.string(),
+  }) })]),
+});
 
-/** The matching command exit proves that authorization rejected dispatch. */
-export class T3DispatchDenied extends VerbRefusal {}
+/** The matching command exit proves that the operation did not commit. */
+export class T3DispatchRefused extends VerbRefusal {}
 
+type DispatchCommand = { commandId: string; [key: string]: unknown } & (
+  { type: 'message.dispatch' } | { type: 'queued-run.edit'; runId: string }
+);
 type OrchestrationRequest =
   | { tag: 'scheduledTasks.subscribe'; payload: Record<string, never> }
-  | { tag: 'scheduledTasks.upsert' | 'scheduledTasks.setEnabled' | 'orchestration.dispatchCommand'; payload: object };
+  | { tag: 'scheduledTasks.upsert' | 'scheduledTasks.setEnabled'; payload: object }
+  | { tag: 'orchestration.dispatchCommand'; payload: DispatchCommand };
 
-function resultFrame(data: unknown, tag: OrchestrationRequest['tag']) {
+function resultFrame(data: unknown, request: OrchestrationRequest) {
   if (typeof data !== 'string') throw t3Refusal('INCOMPATIBLE', 'T3 RPC must use text frames');
   const frames = framesSchema.safeParse([t3Json(data, 'the T3 RPC')].flat());
   if (!frames.success) throw t3Refusal('INCOMPATIBLE', 'invalid T3 RPC frame');
-  const reading = tag === 'scheduledTasks.subscribe';
+  const reading = request.tag === 'scheduledTasks.subscribe';
   for (const frame of frames.data) {
     if (['Defect', 'ClientProtocolError'].includes(frame._tag)) throw t3Refusal('INCOMPATIBLE', 'T3 RPC protocol error');
     if (frame.requestId !== requestId) continue;
-    if (frame._tag === 'Exit') return exitResult(frame.exit, tag);
+    if (frame._tag === 'Exit') return exitResult(frame.exit, request);
     if (reading && frame._tag === 'Chunk' && frame.values?.length) return frame.values[0];
   }
 }
 
-function exitResult(exit: z.infer<typeof exitSchema> | undefined, tag: OrchestrationRequest['tag']) {
-  const reading = tag === 'scheduledTasks.subscribe';
-  if (tag === 'orchestration.dispatchCommand' && dispatchDenial.safeParse(exit).success) {
-    throw new T3DispatchDenied('T3_AUTH_FAILED: T3 denied orchestration:operate permission');
+function confirmDispatchRefusal(exit: unknown, command: DispatchCommand) {
+  if (dispatchDenial.safeParse(exit).success) {
+    throw new T3DispatchRefused('T3_AUTH_FAILED: T3 denied orchestration:operate permission');
   }
+  if (command.type !== 'queued-run.edit') return;
+  const result = editRejection.safeParse(exit);
+  if (!result.success) return;
+  const { commandId, detail } = result.data.cause[0].error;
+  if (commandId === command.commandId && detail === `Run ${command.runId} is not queued.`) {
+    throw new T3DispatchRefused('T3 no longer has the run queued. The digest can retry on the next due pass.');
+  }
+}
+
+function exitResult(exit: z.infer<typeof exitSchema> | undefined, request: OrchestrationRequest) {
+  const { tag } = request;
+  const reading = tag === 'scheduledTasks.subscribe';
+  if (tag === 'orchestration.dispatchCommand') confirmDispatchRefusal(exit, request.payload);
   if (exit?.cause?.some(reason => reason.error?._tag === 'EnvironmentAuthorizationError')) {
     throw t3Refusal('AUTH_FAILED', `T3 denied orchestration:${reading ? 'read' : 'operate'} permission`);
   }
@@ -73,7 +95,7 @@ function exchange(url: URL, request: OrchestrationRequest, beforeDispatch?: () =
     }, options);
     socket.addEventListener('message', event => {
       try {
-        const snapshot = resultFrame(event.data, request.tag);
+        const snapshot = resultFrame(event.data, request);
         if (snapshot !== undefined) finish(() => resolve(snapshot));
       } catch (error) { finish(() => reject(error)); }
     }, options);

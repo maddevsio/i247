@@ -55,7 +55,8 @@ http.request = (url, _options, respond) => {
   const body = path === '/.well-known/t3/environment'
     ? { environmentId: 'fixture', orchestrationProtocolVersion: 2, serverVersion: '0.1.11' }
     : path === '/api/auth/websocket-ticket' ? { ticket: 'fixture' }
-    : { projection: { thread: { id: decodeURIComponent(thread), archivedAt: null, deletedAt: null } } };
+    : { projection: { thread: { id: decodeURIComponent(thread), archivedAt: null, deletedAt: null },
+      runs: [], messages: [], providerThreads: [], providerSessions: [] } };
   return Object.assign(new EventEmitter(), { end: () => respond(Object.assign(
     Readable.from([Buffer.from(JSON.stringify(body))]), { statusCode: 200 },
   )) });

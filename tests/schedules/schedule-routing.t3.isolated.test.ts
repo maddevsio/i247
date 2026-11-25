@@ -1,4 +1,5 @@
 import { createSocket, exitSuccess, frame, native, projectedThread, reply, runtime, send, Socket, ticket } from '../fixtures/runtime/t3-transport.js';
+import { digestProjection, digestTransport } from '../fixtures/runtime/t3-digest-transport.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { scheduleFixture, testSchedule } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
@@ -6,18 +7,13 @@ import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { queueT3Message } from '../../src/runtime/t3-queue-message.js';
+import { deliverT3Digest } from '../../src/runtime/t3-digest-delivery.js';
 
 afterEach(() => vi.restoreAllMocks());
 
-function transport() {
-  reply.thread = id => Response.json({ projection: { thread: projectedThread(id) } });
-  send.mockImplementation((_request, socket) => frame(socket, exitSuccess({ sequence: 42 })));
-}
-
 it('queues an owner digest to its existing thread through the foreground scheduler', async () => {
   const { config, directory, set } = scheduleFixture();
-  transport();
+  digestTransport();
   config.scheduling!.threads.owner = 'owner/thread';
   config.scheduling!.schedules.quota.audience = ['owner'];
   set(5);
@@ -49,7 +45,7 @@ it('retains a lost acknowledgement across passes and sends a changed digest afte
   const scheduling = config.scheduling!;
   scheduling.threads.owner = 'owner-thread';
   scheduling.schedules = { 'owner-digest': { ...scheduling.schedules.quota, audience: ['owner'] } };
-  transport();
+  digestTransport();
   send.mockImplementationOnce((_request, socket) => socket.dispatchEvent(new Event('close')));
   const pass = (time: number, sendOwnerNow = false) => runSchedules(config, 'example', false, { now: () => time, sendOwnerNow });
   try {
@@ -73,7 +69,7 @@ function oneShot() {
   schedule.audience = ['supervisor'];
   schedule.timing = { kind: 'once', at: '2026-11-24T19:00:00.000Z' };
   const now = Date.parse(schedule.timing.at);
-  transport();
+  digestTransport();
   return {
     pass: (offset = 0) => runSchedules(config, 'example', false, { now: () => now + offset }),
     receipt: () => Object.values(scheduleStore(config.root).read())[0],
@@ -115,9 +111,10 @@ it('keeps a one-shot pending when an unrelated denial precedes a malformed dispa
 
 it.each(['archivedAt', 'deletedAt'])('does not open a dispatch socket when the bound recipient has %s', async field => {
   const { config } = testSchedule('changed');
-  reply.thread = id => Response.json({ projection: { thread: {
+  config.scheduling!.schedules.quota.audience = ['supervisor'];
+  reply.thread = id => Response.json({ projection: digestProjection(id, { thread: {
     ...projectedThread(id), [field]: '2026-11-24T19:00:00.000Z',
-  } } });
+  } }) });
   await expect(runSchedules(config, 'example')).rejects.toThrow('delivery failed');
   expect(createSocket).not.toHaveBeenCalled();
   expect(native).toHaveBeenCalledTimes(2);
@@ -125,22 +122,24 @@ it.each(['archivedAt', 'deletedAt'])('does not open a dispatch socket when the b
   expect(receipt).not.toHaveProperty('dispatchUnconfirmed');
 });
 
+const digest = { threadId: 'thread', scope: 'schedule', text: 'digest', steer: false, beforeDispatch: () => {}, onQueueOnly: () => {} };
+
 it('requires a matching command acknowledgement and keeps server rejection details private', async () => {
-  transport();
+  digestTransport();
   send.mockImplementationOnce((_request, socket) => frame(socket, JSON.stringify([
     { _tag: 'Exit', requestId: 'other', exit: { _tag: 'Success', value: { sequence: 1 } } },
     { _tag: 'Exit', requestId: '1', exit: { _tag: 'Failure', cause: [{ _tag: 'Fail', error: { _tag: 'CommandError', message: ticket } }] } },
   ])));
-  await expect(queueT3Message('thread', 'digest')).rejects.toThrow(/^T3_INCOMPATIBLE: T3 rejected the message dispatch or returned an invalid receipt$/);
+  await expect(deliverT3Digest(digest)).rejects.toThrow(/^T3_INCOMPATIBLE: T3 rejected the message dispatch or returned an invalid receipt$/);
   expect(send).toHaveBeenCalledOnce();
   expect(native).toHaveBeenCalledTimes(2);
 });
 
 it('does not submit a frame when persistence of the dispatch intent fails', async () => {
-  transport();
-  await expect(queueT3Message('thread', 'digest', () => {
+  digestTransport();
+  await expect(deliverT3Digest({ ...digest, beforeDispatch: () => {
     throw new Error('schedule receipt could not be saved');
-  })).rejects.toThrow('schedule receipt could not be saved');
+  } })).rejects.toThrow('schedule receipt could not be saved');
   expect(send).not.toHaveBeenCalled();
   expect(native).toHaveBeenCalledTimes(2);
 });

@@ -23,7 +23,7 @@ import { scheduledTeamAdvice } from '../sensors/team-advice.js';
 import { teamAdviceSettings } from '../config/sensor-config.js';
 import { schedulerOwnership } from './schedule-ownership.js';
 import { observeSchedule, type ScheduleAcquisitions } from './schedule-acquisition.js';
-import { T3DispatchDenied } from '../runtime/t3-orchestration-rpc.js';
+import { T3DispatchRefused } from '../runtime/t3-orchestration-rpc.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver; sendOwnerNow?: boolean }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
@@ -53,12 +53,13 @@ function scheduledAdvice(config: FactoryConfig, report: Report, cycle: AcquiredS
 
 function digestIntent(report: Report, previous: ScheduleState[string] | undefined, condition: string, comparison: ReturnType<typeof scheduleComparison>, freshAdvice: boolean) {
   const advice = Boolean(report.teamAdvice?.advice.length);
-  const active = report.sensors.some(sensor => sensor.actNow || capacityBreach(sensor, report.project)) || advice || Boolean(comparison.stalled);
+  const urgent = report.sensors.some(sensor => sensor.actNow || capacityBreach(sensor, report.project));
+  const active = urgent || advice || Boolean(comparison.stalled);
   const changed = condition === 'threshold'
     ? thresholdChanged(active, previous, comparison.stalled)
     : comparison.data !== previous?.data;
   const retry = !previous?.dispatchUnconfirmed && (previous?.failed || freshAdvice);
-  return { active, send: Boolean((report.sensors.length || advice) && (retry || changed)) };
+  return { active, urgent, send: Boolean((report.sensors.length || advice) && (retry || changed)) };
 }
 
 function thresholdChanged(active: boolean, previous: ScheduleState[string] | undefined, stalled: string | undefined) {
@@ -113,7 +114,6 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const threadId = currentAudienceThread(config, id, role);
   const key = audienceKey(id, settings, role, threadId);
   const previous = state[key];
-  if (!scheduleDue(settings, previous, now, context.sendOwnerNow)) return;
   const capacityDetail = config.roles[role]?.permissions.includes('supervision.read') === true;
   const evaluation = withCapacityPolicy(config, project, await sense(config, project, undefined, role, cycle));
   const scheduled = scheduledAdvice(config, evaluation, cycle, previous, role);
@@ -125,28 +125,30 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
     && settings.contents.sensors.includes('thread-observation') && eligibleWorkerRoles(config).length > 0;
   const activeWorkers = workersConfigured ? observedWorkers(config, cycle.report) : undefined;
   if (workersConfigured) comparison.data += JSON.stringify({ activeWorkers });
-  const { active, send: scheduledSend } = digestIntent(report, previous, settings.contents.condition, comparison, scheduled.freshAdvice);
+  const { active, urgent, send: scheduledSend } = digestIntent(report, previous, settings.contents.condition, comparison, scheduled.freshAdvice);
   // Dry-run intents stay local to this pass; every declaration retains its own comparison receipt.
   if (!newDigestReceipt(context, key, comparison, active, scheduledSend, scheduled.memory)) return;
   const message = { role, threadId, capacityDetail, activeWorkers, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
   if (dryRun) return { ...message, status: 'dry-run' as const };
   const receipt = state[key];
-  const sender = scheduleDriver(config, role, active, () => {
+  const steer = settings.steerWhen === 'urgent' ? urgent : settings.delivery === 'steer';
+  const sender = scheduleDriver(config, { id, role, active, steer }, () => {
     receipt.dispatchUnconfirmed = true;
     store.save(state);
   }, driver);
-  await deliverDigest(sender, { ...message, digest: report }, previous, receipt, () => store.save(state));
+  const delivered = await deliverDigest(sender, { ...message, digest: report }, previous, receipt, () => store.save(state));
   delete receipt.dispatchUnconfirmed;
   receipt.failed = false;
   store.save(state);
-  return { ...message, status: 'sent' as const };
+  if (delivered === 'unchanged') return;
+  return { ...message, ...delivered, status: 'sent' as const };
 }
 
 function audienceKey(id: string, settings: Schedule, role: string, threadId: string) {
   return JSON.stringify(settings.timing.kind === 'once' ? [id, role, 'once', settings.timing.at] : [id, role, threadId]);
 }
 
-function recordPass(config: FactoryConfig, id: string, settings: Schedule, context: AudienceContext, executionFailed = false) {
+function recordPass(config: FactoryConfig, id: string, settings: Schedule, context: AudienceContext, executionFailed: boolean) {
   const { state, now, sendOwnerNow } = context;
   const attempts = settings.audience.map(role => state[audienceKey(id, settings, role, scheduleThread(config, role) ?? '')]);
   const failed = executionFailed || attempts.some(value => value?.dispatchUnconfirmed);
@@ -163,24 +165,29 @@ function recordPass(config: FactoryConfig, id: string, settings: Schedule, conte
 
 async function runDeclaration(config: FactoryConfig, project: string, id: string, settings: Schedule, context: AudienceContext) {
   const messages: Delivery[] = [];
+  let failed = false;
   try {
     const due = [...new Set(settings.audience)].filter(role => {
       const thread = currentAudienceThread(config, id, role);
       return scheduleDue(settings, context.state[audienceKey(id, settings, role, thread)], context.now, context.sendOwnerNow);
     });
-    if (due.length) {
-      const cycle = acquiredCycle(config, await observeSchedule(config, project, settings.contents.sensors, due, context.observations), context);
-      for (const role of new Set(settings.audience)) {
+    if (!due.length) return messages;
+    const cycle = acquiredCycle(config, await observeSchedule(config, project, settings.contents.sensors, due, context.observations), context);
+    const errors: unknown[] = [];
+    for (const role of due) {
+      try {
         const result = await runAudience(config, project, id, settings, role, context, cycle);
         if (result) messages.push(result);
-      }
+      } catch (error) { errors.push(error); }
     }
+    if (errors.length) throw errors[0];
+    return messages;
   } catch (error) {
-    if (!context.dryRun) recordPass(config, id, settings, context, true);
+    failed = true;
     throw error;
+  } finally {
+    if (!context.dryRun) recordPass(config, id, settings, context, failed);
   }
-  if (!context.dryRun) recordPass(config, id, settings, context);
-  return messages;
 }
 
 function admittedSchedules(config: FactoryConfig, core: CoreState | undefined, work: [string, Schedule][], now: number) {
@@ -231,9 +238,9 @@ async function deliverDigest(driver: SendDriver, message: DigestMessage, previou
   receipt: ScheduleState[string], save: () => void) {
   const label = `${message.role}/${message.threadId}`;
   if (previous?.failed && previous.dispatchUnconfirmed === undefined) process.stderr.write(`Schedule ${label}: retrying digest after uncertain delivery; duplicates possible\n`);
-  try { await driver.send(message); }
+  try { return await driver.send(message); }
   catch (error) {
-    if (error instanceof T3DispatchDenied) {
+    if (error instanceof T3DispatchRefused) {
       receipt.dispatchUnconfirmed = false;
       save();
       throw new VerbRefusal(`Schedule ${label}: ${error.message}`);

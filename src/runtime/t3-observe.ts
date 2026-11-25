@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { withT3Session } from './t3-read-session.js';
 import { discoverT3Reader, t3Refusal } from './t3-read-transport.js';
 import { t3OrchestrationRequest } from './t3-orchestration-rpc.js';
-import { boundedThread, threadLifecycle } from './t3-thread-projection.js';
+import { boundedThread, t3RunStatus, threadLifecycle } from './t3-thread-projection.js';
 
 const id = z.string().min(1);
 const saturday = 6;
@@ -25,7 +25,7 @@ const queueProjection = z.object({
   projection: z.object({
     thread: z.object({ id }),
     runs: z.array(z.object({
-      id, status: z.enum(['preparing', 'queued', 'starting', 'running', 'waiting', 'completed', 'interrupted', 'failed', 'cancelled', 'rolled_back']),
+      id, status: t3RunStatus,
       ordinal: z.int(), queuePosition: z.int().nullish(), queueHeld: z.boolean().optional(),
       requestedAt: z.iso.datetime(), userMessageId: id.nullish(),
     })),
