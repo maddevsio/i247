@@ -36,4 +36,3 @@ superseded_by: null
 - Deferral — Name the configured schedule destination or give a targeted `i247 sense` command. Delivery requires its own observation.
 - Rollout — Stop, reinstall and start on one installation with existing commands. Preserve core state, STOP, deduplication, recipients and active work.
 - Live evidence — Observe natural delivery in the recipient threads after installation.
-- implementation-bound — Go: preserve pass snapshots and receipt semantics when replacing the Node filesystem watch and subprocess APIs.
