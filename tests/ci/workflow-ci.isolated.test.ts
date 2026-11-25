@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
+import * as observation from '../../src/pr/pr-observation.js';
 import * as queue from '../../src/ci/queue-ci.js';
 import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
@@ -32,6 +33,12 @@ it('dispatches through the existing CI primitive only when needed for the record
     const noRun = { ...green, run: null, status: 'no-run' as const };
     const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(noRun);
     const dispatch = vi.spyOn(queue, 'dispatchCi').mockReturnValue(noRun);
+    const pull = {
+      number: 17, state: 'open', draft: false, body: 'Closes #878',
+      head: { ref: 'i247/issue-878', sha: candidateSha, repo: { full_name: contract.repository } },
+      base: { ref: 'main', sha: candidateSha, repo: { full_name: contract.repository } },
+    };
+    const observePull = vi.spyOn(observation, 'github').mockReturnValue(pull);
     await expect(checkWorkflowCi(path, assignment, { ...candidate, head: 'b'.repeat(40) }, true)).rejects.toThrow('recorded workflow candidate');
     await expect(checkWorkflowCi(path, assignment, { ...candidate, repository: 'foreign/repo' }, true)).rejects.toThrow('No trusted CI workflow');
     expect(observe).not.toHaveBeenCalled();
@@ -45,6 +52,12 @@ it('dispatches through the existing CI primitive only when needed for the record
     observe.mockReturnValue({ ...green, identity: 'merge-result', base_sha: null });
     await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('Successful CI does not identify');
     observe.mockReturnValue({ ...green, identity: 'merge-result' });
+    observePull.mockReturnValueOnce({ ...pull, base: { ...pull.base, ref: 'retargeted' } });
+    await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('current GitHub candidate and assigned issue');
+    observePull.mockReturnValueOnce({ ...pull, body: 'Closes #879' });
+    await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('current GitHub candidate and assigned issue');
+    observePull.mockReturnValueOnce({ ...pull, base: { ...pull.base, sha: 'b'.repeat(40) } });
+    await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('Successful CI does not identify');
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'success', wait: false, tested: candidateSha });
     expect(dispatch).toHaveBeenCalledOnce();
     await stopManagement(config, key);
