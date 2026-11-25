@@ -45,7 +45,7 @@ it('leaves diagnostics read-only and uses the same installation key on repeated 
     expect(calls[0]).toEqual(calls[1]);
     expect(calls[0][1]).toEqual([
       'workflow', 'start', '--key', expect.stringMatching(/^i247-management-[a-f0-9]{64}$/), '--json',
-      '--input', JSON.stringify({ configPath: fixture.path, ...params }), ref,
+      '--input', JSON.stringify({ configPath: fixture.path, taskAdmission: new URL('../../src/runtime/workflow-task-admission.js', import.meta.url).href, ...params }), ref,
     ]);
     expect(output.map(value => JSON.parse(value) as unknown)).toEqual([receipt, receipt]);
     await startManagement(cliInput(['start', '--config', fixture.path], value => output.push(value)));

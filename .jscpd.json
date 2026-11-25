@@ -1,6 +1,7 @@
 {
   "path": [
     "src",
+    "workflows",
     "tests",
     "lint-plugins",
     "vitest.config.ts",
@@ -37,6 +38,9 @@
       "unused-member"
     ],
     "entry": [
+      "workflows/management.ts",
+      "**/runtime/install-workflows.ts",
+      "**/runtime/workflow-task-admission.ts",
       "**/adr-check-main.ts",
       "lint-plugins/structure.mjs",
       "**/ci-runner-main.ts",

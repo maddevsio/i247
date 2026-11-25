@@ -1,0 +1,44 @@
+import { writeFileSync } from 'node:fs';
+import { stringify } from 'yaml';
+import { expect, it, vi } from 'vitest';
+import * as observations from '../../src/pr/pr-observation.js';
+import * as native from '../../src/native/native-read.js';
+import { nativeIssueSchema } from '../../src/native/native-schema.js';
+import { assignWorkflowTask } from '../../src/runtime/workflow-task-admission.js';
+import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
+import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+
+vi.mock('../../src/native/native-read.js', async original => ({
+  ...await original<typeof import('../../src/native/native-read.js')>(), readNativeIssue: vi.fn(),
+}));
+
+const fields = { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } };
+const url = 'https://github.com/team/target/issues/878';
+const issue = { number: 878, html_url: url, state: 'open', body: 'Approved work', labels: [{ name: 'ready' }] };
+
+it('requires confirmed startup and creates one durable assignment for unchanged approved scope', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    config.t3 = { environmentId: 'fixture', management: {
+      ref: 'i247-management', params: { project: 'fixture', issue: 878, supervisorWaitMs: 1000, coordinatorWaitMs: 1000 },
+    } };
+    writeFileSync(path, stringify(config));
+    await expect(assignWorkflowTask(path, 879)).rejects.toThrow('not selected');
+    await expect(assignWorkflowTask(path, 878)).rejects.toThrow('no confirmed launch');
+    await recordManagementRun(config, managementKey(path), () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
+
+    const readIssue = vi.spyOn(observations, 'github').mockReturnValue({ ...issue, labels: [] });
+    await expect(assignWorkflowTask(path, 878)).rejects.toThrow('ready label required');
+    readIssue.mockReturnValue(issue);
+    vi.mocked(native.readNativeIssue).mockReturnValue(nativeIssueSchema.parse({
+      id: 'issue', number: 878, state: 'OPEN', url, parent: null, issueType: { id: 'task', name: 'Task' },
+      blockedBy: fields, blocking: fields, subIssues: fields, issueFieldValues: fields,
+    }));
+    const assignment = await assignWorkflowTask(path, 878);
+    expect(assignment).toMatchObject({ run: 'run', issue: 878 });
+    expect(assignment.requirements).toMatch(/^[a-f0-9]{64}$/);
+    await expect(assignWorkflowTask(path, 878)).resolves.toEqual(assignment);
+
+    readIssue.mockReturnValue({ ...issue, body: 'Changed scope' });
+    await expect(assignWorkflowTask(path, 878)).rejects.toThrow('approved requirements changed');
+  });
+});
