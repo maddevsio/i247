@@ -1,7 +1,7 @@
 import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { renameRoles } from '../../fixtures/role-capability-fixture.js';
 import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
@@ -10,6 +10,14 @@ import { sense, renderSense } from '../../../src/sensors/sense.js';
 import { compactDigest } from '../../../src/notifications/compact-digest.js';
 import { threadObservationForAudience } from '../../../src/sensors/thread-observation/sensor.js';
 import { observationSubjects } from '../../../src/sensors/thread-observation/subjects.js';
+
+import { projectBoard } from '../../../src/board/board.js';
+
+vi.mock('../../../src/board/board.js', { spy: true });
+
+function assign(issue: number, role: string, sessionId: string) {
+  vi.mocked(projectBoard).mockReturnValue({ tasks: [{ issue, assignment: { role, sessionId, active: true } }] } as ReturnType<typeof projectBoard>);
+}
 
 function registerInstance(setup: ReturnType<typeof stateInstallation>, role: string, threadId: string, task: string,
   parentRole: string, [parentSource, source]: [string, string]) {
@@ -25,8 +33,10 @@ function registerInstance(setup: ReturnType<typeof stateInstallation>, role: str
 it('acquires actual task-instance metadata through configured executable, graph audience and digest', async () => {
   const setup = stateInstallation(); renameRoles(setup.config, { coordinator: 'planner', supervisor: 'observer' });
   setup.config.topology.actors = { ...setup.config.topology.actors, planner: { placement: 'delegate', parent: 'observer' } };
-  const key = registerInstance(setup, 'planner', 'child-thread', 'task-751', 'observer',
+  const key = registerInstance(setup, 'planner', 'child-thread', '751', 'observer',
     ['controlled host receipt', 'controlled delegate receipt']);
+  setup.config.roles.planner.permissions = [];
+  assign(751, 'planner', 'child-thread');
   const executable = join(setup.temp.path, 'metadata.cjs');
   writeFileSync(executable, `const a=process.argv.slice(2);
 if(a[0]!=='thread'||a[1]!=='show'||a[3]!=='--messages'||a[4]!=='0'||a[5]!=='--json')process.exit(2);
@@ -57,8 +67,14 @@ providerInstanceId:'synthetic-provider',model:'synthetic-model'},messages:[]}));
   expect(renderSense(report)).toContain('liveness=unknown');
   expect(setup.store.read()).toEqual(before);
   expect((await sense(setup.config, setup.config.id, 'thread-observation', 'implementer')).sensors).toEqual([]);
+  vi.mocked(projectBoard).mockImplementationOnce(() => { throw new Error('board unavailable'); });
+  expect((await sense(setup.config, setup.config.id, 'thread-observation', 'observer')).sensors[0].data).toMatchObject({
+    subjects: [{ subjectRole: 'observer' }],
+  });
   setup.store.update((state, save) => { state!.bindings.observer.status = 'stale'; save(state!); });
-  expect(observationSubjects(setup.config).some(subject => subject.key === key)).toBe(false);
+  expect((await sense(setup.config, setup.config.id, 'thread-observation', 'observer')).sensors[0].data).toMatchObject({
+    subjects: [{ subjectRole: 'observer' }],
+  });
 });
 
 it('reports missing or unreadable task-instance receipts without using global worker pins', async () => {
@@ -79,14 +95,15 @@ it('reports missing or unreadable task-instance receipts without using global wo
 
 it('selects opt-in worker task instances and shows actionable observations only to their actual parent', async () => {
   const setup = stateInstallation(); renameRoles(setup.config, { coordinator: 'planner', supervisor: 'observer', implementer: 'builder' });
-  const key = registerInstance(setup, 'builder', 'worker-thread', 'task-42', 'planner', ['host receipt', 'host task receipt']);
+  const key = registerInstance(setup, 'builder', 'worker-thread', '42', 'planner', ['host receipt', 'host task receipt']);
+  assign(42, 'builder', 'worker-thread');
   const cli = join(setup.temp.path, 'worker.cjs');
   writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'waiting',
 pendingRequestCount:1,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`);
   setup.config.scheduling = { command: [process.execPath, cli], threads: {}, schedules: {}, alias: '[test]' };
   setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['planner', 'observer'],
     threadObservation: { workerRoles: ['builder', 'missing', 'observer'], freshnessMs: 10000, contextSourcePath: '/configured/source' } }) };
-  const alternate = sessionBindingKey('builder', 'wrong-key-thread', 'task-42');
+  const alternate = sessionBindingKey('builder', 'wrong-key-thread', '42');
   setup.store.update((state, save) => {
     state!.bindings[alternate] = { ...state!.bindings[key] };
     save(state!);

@@ -2,14 +2,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
 import { sense, renderSense } from '../../../src/sensors/sense.js';
 import { readContextSnapshot } from '../../../src/sensors/thread-observation/context-reader.js';
+import { mockMetadata } from '../../fixtures/runtime/thread-metadata.js';
 import { snapshot } from './fixtures.js';
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 
 function database(path: string) {
@@ -36,7 +37,7 @@ it('reads actual readonly SQLite through configured production acquisition with 
   const fixture = database(path); fixture.db.close();
   const before = readFileSync(path);
   vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
-  vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: snapshot().runtime!.thread }));
+  mockMetadata(execFile, () => JSON.stringify({ thread: snapshot().runtime!.thread }));
   const role = 'coordinator', audience = setup.config.topology.entrypoint;
   setup.config.scheduling = { command: ['/controlled-cli'], threads: { [role]: 'thread-A' }, schedules: {}, alias: '[test]' };
   setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [role, audience],
@@ -49,7 +50,7 @@ it('reads actual readonly SQLite through configured production acquisition with 
     observedAt: '2030-01-01T11:59:50Z' }, queue: { visibleQueuedCount: null } } });
   expect(renderSense(report)).toContain('no postcompaction guarantee');
   expect(readFileSync(path)).toEqual(before);
-  vi.mocked(execFileSync).mockImplementation(() => { throw new Error('private CLI stderr'); });
+  mockMetadata(execFile, () => { throw new Error('private CLI stderr'); });
   const partial = await sense(setup.config, setup.config.id, 'thread-observation', audience);
   expect(partial.sensors[0].data).toMatchObject({ observation: { acquisition: 'context-only',
     context: { fidelity: 'observed', usedTokens: 80 }, queue: { runtime: null } } });

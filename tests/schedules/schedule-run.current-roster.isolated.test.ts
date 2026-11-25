@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { mockMetadata } from '../fixtures/runtime/thread-metadata.js';
+import { execFile } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { registerBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
@@ -35,7 +36,7 @@ it('keeps quotas independent and shares one board-backed roster between the role
     snapshot: { tasks: [{ issue: 793, stage: 'implementation', facts: { execution: null },
       assignment: { role: 'implementer', sessionId: 'current', active: true } }] },
   } as unknown as ReturnType<typeof builtinSensors.board.read>);
-  const lookup = vi.mocked(execFileSync).mockImplementation((_command, args) => JSON.stringify({
+  const lookup = mockMetadata(execFile, (_command, args) => JSON.stringify({
     thread: { threadId: args![2], activeRunId: 'active', status: 'running', pendingRequestCount: 0,
       blockedOnThreadWait: false, pendingBackgroundTasks: [] },
   }));

@@ -72,11 +72,11 @@ function observationWorker(settings: SensorConfig, targeted: boolean, acquisitio
   return { useWorker, rawShared };
 }
 
-function threadAcquisition(id: string, acquisition?: Acquisition) {
+function threadAcquisition(id: string, acquisition?: Acquisition, role?: string) {
   const thread = id === 'thread-observation' ? acquisition : undefined;
   const board = thread?.shared ? thread.workerBoard : undefined;
   const deadline = thread?.queueDeadline;
-  return { board, deadline, inline: board !== undefined || deadline !== undefined };
+  return { board, deadline, inline: board !== undefined || deadline !== undefined || id === 'thread-observation' && Boolean(role) };
 }
 
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */
@@ -92,13 +92,13 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
     const schema = settings.command ? commandOutput : builtin!.schema;
     const timeout = settings.timeoutMs ?? defaultSensorTimeoutMs;
     const { useWorker, rawShared } = observationWorker(settings, Boolean(sensor), acquisition);
-    const thread = threadAcquisition(id, acquisition);
+    const thread = threadAcquisition(id, acquisition, role);
     let data;
     try {
       let observation: unknown;
-      if (useWorker) observation = await sensorProcess(config, project, id, rawShared, thread.board);
+      if (useWorker) observation = await sensorProcess(config, project, id, rawShared, thread.board, role);
       else if (settings.command) observation = commandData(settings.command, config.root, timeout);
-      else if (thread.inline) observation = await threadObservationSensor(config, project, thread.board, thread.deadline);
+      else if (thread.inline) observation = await threadObservationSensor(config, project, thread.board, thread.deadline, role);
       else observation = await builtin!.read(config, project);
       data = schema.parse(observation);
     } catch (error) {

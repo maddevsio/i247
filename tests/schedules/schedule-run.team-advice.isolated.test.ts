@@ -1,3 +1,4 @@
+import { mockMetadata } from '../fixtures/runtime/thread-metadata.js';
 import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -12,7 +13,7 @@ import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 import { mkdirSync } from 'node:fs';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { registerBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 
 function setup() {
   mockSharedSensorWorker();
@@ -59,11 +60,10 @@ function observedWorker(s: ReturnType<typeof setup>) {
   for (const declaration of Object.values(s.config.scheduling!.schedules)) {
     if (declaration.contents.kind === 'sensors') declaration.contents.sensors.push('thread-observation');
   }
-  const execute = vi.mocked(execFileSync), original = execute.getMockImplementation()!;
   const metadata = vi.fn((threadId: string) => JSON.stringify({ thread: { threadId, activeRunId: threadId === 'actual-worker' ? 'run-10' : null,
     status: 'running', pendingRequestCount: 0, blockedOnThreadWait: false, pendingBackgroundTasks: [] } }));
-  execute.mockImplementation((command, args, options) => args?.[0] === 'metadata-fixture' ? metadata(String(args[3])) : original(command, args, options));
-  return { metadata, restore: () => { execute.mockImplementation(original); vi.useRealTimers(); } };
+  const execute = mockMetadata(execFile, (_command, args) => metadata(String(args[3])));
+  return { metadata, restore: () => { execute.mockReset(); vi.useRealTimers(); } };
 }
 
 it('reuses one real bulk board/capacity acquisition across audiences and declarations with zero extra GitHub calls for advice', async () => {

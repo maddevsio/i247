@@ -1,5 +1,6 @@
+import { projectBoard } from '../../board/board.js';
 import { defaultSensorTimeoutMs } from '../../config/sensor-config.js';
-import { currentWorkerRoster, type WorkerBoard } from './current-roster.js';
+import { currentWorkerRoster, eligibleWorkerRoles, type WorkerBoard } from './current-roster.js';
 import type { SensorConfig } from '../../config/sensor-config.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { assertProject } from '../../config/project-identity.js';
@@ -22,8 +23,15 @@ function queueWarning(config: FactoryConfig, facts: Awaited<ReturnType<typeof re
   return `A new QUEUE message would be behind ${count} pending messages and may be handled late. Avoid additional routine relays. ${deliveryGuidance(config, facts)}`;
 }
 
+type ObservationSubject = ReturnType<typeof observationSubjects>[number] | ReturnType<typeof currentWorkerRoster>['subjects'][number];
+
+function readWorkerBoard(config: FactoryConfig, project: string): WorkerBoard | null {
+  try { return projectBoard(config, project); }
+  catch { return null; }
+}
+
 /** Acquire only resolved current graph subjects; workers are never selected by global role ID. */
-async function observeThread(config: FactoryConfig, subject: ReturnType<typeof observationSubjects>[number], policy: SensorConfig['threadObservation'], remaining: number, queueDeadline?: number) {
+async function observeThread(config: FactoryConfig, subject: ObservationSubject, policy: SensorConfig['threadObservation'], remaining: number, queueDeadline?: number) {
   const { role, key, binding, placement } = subject;
   const resolved = { ...binding, threadId: binding.threadId ?? null };
   if (!config.scheduling || !binding.threadId || remaining <= 0) {
@@ -50,20 +58,26 @@ function formatSensorResult(data: Awaited<ReturnType<typeof observeThread>>): st
   return `${data.status}: ${details}; ${routing}`;
 }
 
-async function observeSubjects(config: FactoryConfig, selected: ReturnType<typeof observationSubjects>, policy: SensorConfig['threadObservation'], deadline: number, queueDeadline?: number) {
+async function observeSubjects(config: FactoryConfig, selected: Array<ObservationSubject>, policy: SensorConfig['threadObservation'], deadline: number, queueDeadline?: number) {
   const workers = policy?.workerRoles ?? [];
-  const subjects = [];
-  for (const subject of selected) {
+  return Promise.all(selected.map(async subject => {
     const facts = await observeThread(config, subject, policy, deadline - Date.now(), queueDeadline);
     const worker = workers.includes(subject.role) && subject.placement.placement === 'delegate';
-    subjects.push({ ...facts, ...('issue' in subject ? { issue: subject.issue as number } : {}), worker, actionable: !worker || (facts.observation?.queue.runtime?.pendingRuntimeRequests ?? 0) > 0,
+    return { ...facts, ...('issue' in subject ? { issue: subject.issue as number } : {}), worker, actionable: !worker || (facts.observation?.queue.runtime?.pendingRuntimeRequests ?? 0) > 0,
       recipientRole: worker ? subject.recipientRole : null,
-      recipientThreadId: worker ? subject.recipientThreadId : null, brief: formatSensorResult(facts) });
-  }
-  return subjects;
+      recipientThreadId: worker ? subject.recipientThreadId : null, brief: formatSensorResult(facts) };
+  }));
 }
 
-export async function threadObservationSensor(config: FactoryConfig, project: string, board?: WorkerBoard | null, queueDeadline?: number) {
+function selectSubjects(config: FactoryConfig, project: string, deadline: number, board?: WorkerBoard | null, role?: string) {
+  const snapshot = board === undefined && eligibleWorkerRoles(config).length && role
+    ? readWorkerBoard(config, project) : board;
+  const roster = snapshot === undefined ? undefined : currentWorkerRoster(config, snapshot, deadline);
+  const workers = roster?.subjects.filter(subject => board !== undefined || subject.recipientRole === role) ?? [];
+  return { selected: [...observationSubjects(config), ...workers], roster };
+}
+
+export async function threadObservationSensor(config: FactoryConfig, project: string, board?: WorkerBoard | null, queueDeadline?: number, role?: string) {
   assertProject(config, project);
   const settings = config.sensors?.['thread-observation'];
   const audience = observationAudience(config, settings?.audience ?? []);
@@ -71,12 +85,11 @@ export async function threadObservationSensor(config: FactoryConfig, project: st
     return { status: 'unknown', subjectRole: null,
       brief: 'unknown; explicit configured standalone audience required; binding=unknown', audience, subjects: [] };
   }
-  const deadline = Date.now() + (settings.timeoutMs ?? defaultSensorTimeoutMs);
-  const roster = board === undefined ? undefined : currentWorkerRoster(config, board, deadline);
-  const selected = roster ? [...observationSubjects(config, true), ...roster.subjects] : observationSubjects(config);
+  const deadline = Math.min(Date.now() + (settings.timeoutMs ?? defaultSensorTimeoutMs), queueDeadline ?? Infinity);
+  const { selected, roster } = selectSubjects(config, project, deadline, board, role);
   const subjects = await observeSubjects(config, selected, settings.threadObservation, deadline, queueDeadline);
   const queueThreshold = settings.thresholds.find(threshold => threshold.path === 'observation.queue.visibleQueuedCount')?.above ?? null;
-  return { ...subjects.find(subject => !subject.worker), status: 'partial', audience, subjects, ...(roster ? { rosterComplete: roster.complete, queueThreshold } : {}),
+  return { ...subjects.find(subject => !subject.worker), status: 'partial', audience, subjects, ...(roster && board !== undefined ? { rosterComplete: roster.complete, queueThreshold } : {}),
     brief: subjects.map(subject => subject.brief).join('; ') };
 }
 

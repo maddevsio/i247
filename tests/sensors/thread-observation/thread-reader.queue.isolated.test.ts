@@ -8,7 +8,11 @@ import { snapshot } from './fixtures.js';
 function configuredThread(activeRunId: string | null, pendingRequestCount: number) {
   const { config } = stateInstallation();
   const thread = { ...snapshot().runtime!.thread, threadId, activeRunId, pendingRequestCount };
-  const command = [process.execPath, '-e', `console.log(${JSON.stringify(JSON.stringify({ thread }))})`, '--'];
+  const command = ['/controlled/t3'];
+  native.mockImplementation((_file, args, _options, callback) => {
+    if (args[0] === 'thread') callback(null, JSON.stringify({ thread }));
+    else sessionResult(args[2], callback);
+  });
   config.scheduling = { command, threads: { coordinator: threadId }, schedules: {}, alias: 'test' };
   config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['coordinator'] }) };
   config.priorities = [{ name: 'interrupt', urgentMessages: true }, 'normal'];
@@ -26,7 +30,7 @@ it('counts held queued runs and renders urgency guidance for the observed active
   reply.thread = () => Response.json({ ...emptyQueue, projection: { ...emptyQueue.projection, runs } });
   const report = await sense(config, config.id, 'thread-observation');
   expect(http.mock.calls.map(([url]) => url.pathname)).toEqual(['/.well-known/t3/environment', threadPath]);
-  expect(native.mock.calls.map(([, args]) => args[2])).toEqual(['issue', 'revoke']);
+  expect(native.mock.calls.filter(([, args]) => args[0] !== 'thread').map(([, args]) => args[2])).toEqual(['issue', 'revoke']);
   expect(report.sensors[0].data).toMatchObject({ observation: { queue: {
     queuedCount: 2, visibleQueuedCount: 2, countFidelity: 'observed-total', source: 'T3 Orchestrator V2',
   } } });
@@ -58,8 +62,11 @@ it.each([{ freshnessMs: 0, count: 0, execution: 'active-run' }, { freshnessMs: 1
   config.sensors!['thread-observation'].threadObservation = { workerRoles: [], freshnessMs };
   vi.useFakeTimers().setSystemTime(new Date(requestedAt));
   native.mockImplementation((_file, args, _options, callback) => {
-    if (args[2] === 'revoke') vi.setSystemTime(Date.now() + 35);
-    sessionResult(args[2], callback);
+    if (args[0] === 'thread') callback(null, JSON.stringify({ thread: { ...snapshot().runtime!.thread, threadId, activeRunId: 'active' } }));
+    else {
+      if (args[2] === 'revoke') vi.setSystemTime(Date.now() + 35);
+      sessionResult(args[2], callback);
+    }
   });
   const report = await sense(config, config.id, 'thread-observation');
   expect(report.sensors[0].data).toMatchObject({ observation: { queue: {
@@ -108,4 +115,28 @@ it('warns at five queued runs and clears after the recipient drains the queue', 
       expect(brief).not.toContain('may be handled late');
     }
   }
+});
+
+it('preserves a successful empty queue when a different subject reaches its deadline', async () => {
+  const config = configuredThread(null, 0);
+  config.sensors!['thread-observation'].audience.push('supervisor');
+  config.scheduling!.threads.supervisor = 'slow';
+  const deadline = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => deadline.signal);
+  const read = native.getMockImplementation()!;
+  native.mockImplementation((file, args, options, callback) => {
+    if (args[0] === 'thread' && args[2] === 'slow') callback(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }));
+    else read(file, args, options, callback);
+  });
+  reply.thread = id => {
+    if (id === 'slow') throw new Error('deadline elapsed');
+    return Response.json(emptyQueue);
+  };
+  try {
+    const report = await sense(config, config.id, 'thread-observation');
+    expect(report.sensors[0].data).toMatchObject({ subjects: [
+      { subjectRole: 'coordinator', observation: { queue: { queuedCount: 0 } } },
+      { subjectRole: 'supervisor', observation: { queue: { queuedCount: null, runtime: null } } },
+    ] });
+  } finally { timeout.mockRestore(); }
 });

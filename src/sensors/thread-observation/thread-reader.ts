@@ -1,5 +1,5 @@
 import { readContextSnapshot } from './context-reader.js';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { cliCommand, nodeEnvironment } from '../../runtime/cli-command.js';
 import { observeT3Queue } from '../../runtime/t3-observe.js';
 import { observationInput, type ObservationInput } from './input.js';
@@ -12,15 +12,17 @@ function acquisition(metadata: boolean, context: boolean) {
   return metadata ? 'thread-metadata-only' : 'thread-metadata-unavailable';
 }
 
-function showThread(command: string[], threadId: string, timeout = threadReadTimeoutMs) {
-  return execFileSync(command[0], [...command.slice(1), 'thread', 'show', threadId, '--messages', '0', '--json'], {
-    encoding: 'utf8', env: nodeEnvironment(), timeout, killSignal: 'SIGKILL', maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],
+function showThread(command: string[], threadId: string, timeout: number, signal: AbortSignal) {
+  return new Promise<string>((resolve, reject) => {
+    execFile(command[0], [...command.slice(1), 'thread', 'show', threadId, '--messages', '0', '--json'], {
+      encoding: 'utf8', env: nodeEnvironment(), timeout, signal, killSignal: 'SIGKILL', maxBuffer: 1048576,
+    }, (error, stdout) => error ? reject(error) : resolve(stdout));
   });
 }
 
-async function observeQueue(threadId: string, remaining: number): Promise<ObservationInput['queue']> {
+async function observeQueue(threadId: string, signal: AbortSignal): Promise<ObservationInput['queue']> {
   try {
-    const snapshot = await observeT3Queue(threadId, AbortSignal.timeout(remaining));
+    const snapshot = await observeT3Queue(threadId, signal);
     return { source: 'T3 Orchestrator V2', observedAt: snapshot.observedAt, threadId: snapshot.threadId, startsAtBeginning: true,
       pages: [{ items: snapshot.queue.map(run => ({ queuedRunId: run.runId, requestedAt: run.requestedAt })), nextCursor: null }] };
   } catch {
@@ -28,10 +30,10 @@ async function observeQueue(threadId: string, remaining: number): Promise<Observ
   }
 }
 
-function observeRuntime(cli: string | string[], threadId: string, now: () => string, timeout: number) {
+async function observeRuntime(cli: string | string[], threadId: string, now: () => string, timeout: number, signal: AbortSignal) {
   const command = cliCommand(typeof cli === 'string' ? [cli] : cli);
   try {
-    const raw: unknown = JSON.parse(showThread(command, threadId, timeout));
+    const raw: unknown = JSON.parse(await showThread(command, threadId, timeout, signal));
     const thread = typeof raw === 'object' && raw !== null && 'thread' in raw ? raw.thread : null;
     const parsed = observationInput.shape.runtime.safeParse({
       source: 'T3 CLI thread show', observedAt: now(), thread, recentRuns: [],
@@ -48,10 +50,13 @@ function observeRuntime(cli: string | string[], threadId: string, now: () => str
 export async function readThreadMetadata(cli: string | string[], subject: ObservationInput['subject'],
   now: () => string, freshMs: number | undefined, contextPath?: string, timeout = threadReadTimeoutMs, queueDeadline?: number) {
   const startedAt = Date.now();
-  const { runtime, reason } = observeRuntime(cli, subject.threadId, now, timeout);
   const contextRead = contextPath ? readContextSnapshot(contextPath, subject.threadId) : { context: null, reason: 'Context source unconfigured' };
   const remaining = Math.min(startedAt + timeout, queueDeadline ?? Infinity) - Date.now();
-  const queue = remaining > 0 ? await observeQueue(subject.threadId, remaining) : null;
+  const signal = remaining > 0 ? AbortSignal.timeout(remaining) : null;
+  const [{ runtime, reason }, queue] = signal ? await Promise.all([
+    observeRuntime(cli, subject.threadId, now, remaining, signal),
+    observeQueue(subject.threadId, signal),
+  ]) : [{ runtime: null, reason: 'Thread observation deadline elapsed' }, null];
   const collectedAt = queue || contextPath ? now() : runtime?.observedAt ?? now();
   const freshness = freshMs ?? 0;
   const facts = projectThreadObservation({ subject, now: collectedAt, freshMs: freshness, runtime,

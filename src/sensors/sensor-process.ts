@@ -57,7 +57,7 @@ function threadWorker(args: string[], input: string, timeout: number, reply: Wor
 }
 
 /** A process boundary lets the deadline interrupt synchronous GitHub and command readers too. */
-export function sensorProcess(config: FactoryConfig, project: string, sensor: string, rawShared?: true, workerBoard?: WorkerBoard | null): Promise<unknown> {
+export function sensorProcess(config: FactoryConfig, project: string, sensor: string, rawShared?: true, workerBoard?: WorkerBoard | null, role?: string): Promise<unknown> {
   const module = new URL('./sense.js', import.meta.url);
   const accounting = new URL('../github/github-accounting.js', import.meta.url);
   const refusal = new URL('../model/verb-refusal.js', import.meta.url);
@@ -68,12 +68,12 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
     import { setConfigSource } from ${JSON.stringify(configSource.href)};
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
-    const { config, source, project, sensor, rawShared, workerBoard, queueDeadline } = JSON.parse(input);
+    const { config, source, project, sensor, rawShared, workerBoard, queueDeadline, role } = JSON.parse(input);
     if (source) setConfigSource(config, source);
     await withGithubCommand(async () => {
       try {
         const cycle = rawShared ? { shared: true, inline: true, workerBoard, queueDeadline } : { inline: true, queueDeadline };
-        const { data, status, reason } = (await sense(config, project, sensor, undefined, cycle)).sensors[0];
+        const { data, status, reason } = (await sense(config, project, sensor, sensor === 'thread-observation' ? role : undefined, cycle)).sensors[0];
         console.log(JSON.stringify(status === 'observed' ? { data } : { failure: { status, reason } }));
       } catch (error) {
         console.log(JSON.stringify({ error: error instanceof VerbRefusal ? 'refused' : 'evaluation' }));
@@ -87,7 +87,7 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
     ? Date.now() + timeout - Math.min(maxPublicationReserveMs, Math.ceil(timeout / publicationReserveDivisor))
     : undefined;
   const input = JSON.stringify({ config, source: selectedConfigSource(config, 'invocation'), project, sensor, rawShared,
-    workerBoard: workerBoard && { tasks: workerBoard.tasks }, queueDeadline });
+    workerBoard: workerBoard && { tasks: workerBoard.tasks }, queueDeadline, role });
   return new Promise((resolve, reject) => {
     const reply: WorkerReply = (error, stdout, stderr) => {
       const counts = /github calls: .*/.exec(stderr)?.[0];
