@@ -1,22 +1,28 @@
 import { expect, it, vi } from 'vitest';
 import { cliCommand } from '../../src/runtime/cli-command.js';
-import { verifyTaskAgentReceipt } from '../../src/runtime/workflow-receipts.js';
+import { verifyManagementAgentReceipt, verifyTaskAgentReceipt } from '../../src/runtime/workflow-receipts.js';
 
 vi.mock('../../src/runtime/cli-command.js', () => ({ cliCommand: vi.fn() }));
 
 const owner = { threadId: 'worker', environment: 'environment' };
+const briefing = { kind: 'agent', status: 'completed', threadId: 'worker', environmentId: null };
 const parent = { run: { runId: 'parent', workflow: 'i247-management', parentRunId: null }, steps: [{
   name: 'run-assigned-task/start', kind: 'step', status: 'completed', result: 'child', threadId: null, environmentId: null,
-}] };
+}, { ...briefing, name: 'coordinator-briefing', result: { briefingRead: true } },
+{ ...briefing, name: 'coordinator-assignment', result: { issue: 878 } }] };
 const child = { run: { runId: 'child', workflow: 'i247-task', parentRunId: 'parent' }, steps: [{
-  name: 'open-implementer', kind: 'agent', status: 'completed', result: 'ready', threadId: 'worker', environmentId: null,
-}] };
+  ...briefing, name: 'open-implementer', result: { briefingRead: true },
+}, { ...briefing, name: 'implementation', result: 'candidate' },
+{ ...briefing, name: 'not-read', result: { briefingRead: false } }] };
 
 it('follows the confirmed child workflow and verifies the completed agent receipt', async () => {
   vi.mocked(cliCommand).mockReturnValue([process.execPath, '-e',
     'const data = JSON.parse(process.argv[1]); console.log(JSON.stringify(data[process.argv.at(-1)]));',
     JSON.stringify({ parent, child })]);
-  await expect(verifyTaskAgentReceipt('parent', 'open-implementer', owner)).resolves.toBe('ready');
+  await expect(verifyTaskAgentReceipt('parent', 'open-implementer', owner)).resolves.toEqual({ briefingRead: true });
+  await expect(verifyTaskAgentReceipt('parent', 'implementation', owner, 'open-implementer')).resolves.toBe('candidate');
+  await expect(verifyTaskAgentReceipt('parent', 'implementation', owner, 'not-read')).rejects.toThrow('did not confirm reading');
+  await expect(verifyManagementAgentReceipt('parent', 'coordinator-assignment', owner, 'coordinator-briefing')).resolves.toEqual({ issue: 878 });
   await expect(verifyTaskAgentReceipt('parent', 'open-implementer', { ...owner, threadId: 'other' })).rejects.toThrow('agent receipt');
   await expect(verifyTaskAgentReceipt('parent', 'wrong-step', owner)).rejects.toThrow('agent receipt');
   await expect(verifyTaskAgentReceipt('child', 'open-implementer', owner)).rejects.toThrow('no confirmed task run');

@@ -42,7 +42,7 @@ export async function publishWorkflowDecision(configPath: string, assignment: Wo
   if (!environment || (receipt.environment && receipt.environment !== environment)) throw new VerbRefusal('Decision receipt belongs to another environment.');
   const thread = { threadId: receipt.threadId, environment };
   authorize(config, { role, sessionId: thread.threadId }, decisionPermission(contract, purpose));
-  const observed = submission.parse(await verifyTaskAgentReceipt(assignment.run, `decision-${purpose}`, thread));
+  const observed = submission.parse(await verifyTaskAgentReceipt(assignment.run, `decision-${purpose}`, thread, `briefing-${purpose}`));
   if (observed.head !== candidate.head) throw new VerbRefusal('Decision does not identify the candidate head.');
   validateDecisionNotes(policy, observed.verdict, observed.notes);
   await requireCurrentScope(configPath, assignment);

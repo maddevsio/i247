@@ -12,6 +12,7 @@ const observation = z.object({
     threadId: z.string().nullable(), environmentId: z.string().nullable(),
   })),
 });
+const briefingSchema = z.object({ briefingRead: z.literal(true) });
 const execute = promisify(execFile);
 
 async function show(run: string) {
@@ -22,7 +23,7 @@ async function show(run: string) {
   return observation.parse(JSON.parse(result.stdout));
 }
 
-export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread) {
+export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string) {
   const parent = await show(parentId);
   const childId = parent.steps.find(step => step.name === 'run-assigned-task/start' && step.kind === 'step' && step.status === 'completed')?.result;
   if (parent.run.runId !== parentId || parent.run.workflow !== 'i247-management' || typeof childId !== 'string' || !childId) {
@@ -32,15 +33,22 @@ export async function verifyTaskAgentReceipt(parentId: string, name: string, exp
   if (child.run.runId !== childId || child.run.workflow !== 'i247-task' || child.run.parentRunId !== parentId) {
     throw new VerbRefusal('T3 task run does not belong to the confirmed management workflow.');
   }
-  return verifyAgent(child.steps, name, expected);
+  return verifyAgentAfterBriefing(child.steps, name, expected, briefing);
 }
 
-export async function verifyManagementAgentReceipt(runId: string, name: string, expected: WorkflowThread) {
+export async function verifyManagementAgentReceipt(runId: string, name: string, expected: WorkflowThread, briefing?: string) {
   const receipt = await show(runId);
   if (receipt.run.runId !== runId || receipt.run.workflow !== 'i247-management') {
     throw new VerbRefusal('T3 did not confirm the management workflow.');
   }
-  return verifyAgent(receipt.steps, name, expected);
+  return verifyAgentAfterBriefing(receipt.steps, name, expected, briefing);
+}
+
+function verifyAgentAfterBriefing(steps: z.infer<typeof observation>['steps'], name: string, expected: WorkflowThread, briefing?: string) {
+  if (briefing && !briefingSchema.safeParse(verifyAgent(steps, briefing, expected)).success) {
+    throw new VerbRefusal('The assigned agent did not confirm reading the briefing.');
+  }
+  return verifyAgent(steps, name, expected);
 }
 
 function verifyAgent(steps: z.infer<typeof observation>['steps'], name: string, expected: WorkflowThread) {
