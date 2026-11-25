@@ -16,46 +16,47 @@ function ready() {
 
 it.each([
   ['node', 'node', 'v22.12.0'], ['github', 'gh', undefined], ['t3', 't3', undefined], ['launcher', 'i247', undefined],
-])('reports the first missing %s prerequisite', (expected, missing, response) => {
+])('reports the first missing %s prerequisite', async (expected, missing, response) => {
   ready();
   const original = vi.mocked(probe).getMockImplementation()!;
   vi.mocked(probe).mockImplementation((cmd, ...args) => cmd.endsWith(missing) ? response : original(cmd, ...args));
-  expect(inspectStartup().step).toBe(expected);
+  expect((await inspectStartup()).step).toBe(expected);
 });
 
-it('offers init with an optional explicit project and validates config without modifying files', () => {
+it('offers init with an optional explicit project and validates config without modifying files', async () => {
   ready();
-  expect(inspectStartup().next).toBe('i247 init');
-  expect(inspectStartup('/missing/config').next).toBe("i247 init");
-  withStartupFixture(fixture => {
+  expect((await inspectStartup()).next).toBe('i247 init');
+  expect((await inspectStartup('/missing/config')).next).toBe("i247 init");
+  await withStartupFixture(async fixture => {
     files.writeFileSync(fixture.path, 'invalid: yaml');
-    expect(inspectStartup(fixture.path).step).toBe('config-check');
+    expect((await inspectStartup(fixture.path)).step).toBe('config-check');
   });
 });
 
-it('asserts one explicit project identity and requires a readiness contract', () => {
+it('asserts one explicit project identity and requires a readiness contract', async () => {
   ready();
-  withStartupFixture(fixture => {
+  await withStartupFixture(async fixture => {
     const config = fixture.config;
     files.writeFileSync(fixture.path, YAML.stringify(config));
-    expect(inspectStartup(fixture.path).step).toBe('standalone-launch');
+    expect((await inspectStartup(fixture.path)).step).toBe('standalone-launch');
     delete config.githubReadiness;
-    files.writeFileSync(fixture.path, YAML.stringify(config));
-    expect(inspectStartup(fixture.path).step).toBe('readiness');
+    const yamlWithoutReadiness = YAML.stringify(config);
+    files.writeFileSync(fixture.path, yamlWithoutReadiness);
+    await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'readiness' });
   });
 });
 
-it('checks native field mappings and proceeds with the configured labels driver on a personal repository', () => {
+it('checks native field mappings and proceeds with the configured labels driver on a personal repository', async () => {
   ready();
-  withStartupFixture(fixture => {
-    expect(inspectStartup(fixture.path).step).toBe('standalone-launch');
+  await withStartupFixture(async fixture => {
+    expect((await inspectStartup(fixture.path)).step).toBe('standalone-launch');
     expect(nativeOption).toHaveBeenCalled();
     vi.mocked(nativeCatalog).mockImplementation(() => { throw new Error('no fields'); });
-    expect(inspectStartup(fixture.path)).toMatchObject({ step: 'task-fields', checked: asymmetric.stringContaining('Use labels with configured mappings') });
+    expect(await inspectStartup(fixture.path)).toMatchObject({ step: 'task-fields', checked: asymmetric.stringContaining('Use labels with configured mappings') });
     fixture.config.tasks.driver = 'labels';
     files.writeFileSync(fixture.path, YAML.stringify(fixture.config));
     vi.mocked(nativeCatalog).mockClear();
-    expect(inspectStartup(fixture.path).step).toBe('standalone-launch');
+    expect((await inspectStartup(fixture.path)).step).toBe('standalone-launch');
     expect(nativeCatalog).not.toHaveBeenCalled();
   });
 });

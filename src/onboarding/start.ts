@@ -18,7 +18,7 @@ export interface StartupStep {
 export const step = (name: string, checked: string, next: string): StartupStep => ({ step: name, checked, next });
 
 /** Stop at the first missing prerequisite; never perform the suggested action. */
-export function inspectStartup(path?: string): StartupStep {
+export async function inspectStartup(path?: string): Promise<StartupStep> {
   const prerequisite = startupPrerequisite();
   if (prerequisite) return prerequisite;
   if (!path || !existsSync(path)) return step('config', 'No target i247.yaml exists. init detects repository facts and asks before writing.', 'i247 init');
@@ -36,10 +36,10 @@ export function inspectStartup(path?: string): StartupStep {
   return startupFactory(config, selector);
 }
 
-export function runStart({ values, output }: CliContext) {
+export async function runStart({ values, output }: CliContext) {
   const path = values.config ?? discoverConfig();
   if (values.id) return targetedScheduleReport(path, values.id, output);
-  const result = inspectStartup(path);
+  const result = await inspectStartup(path);
   if (path && ['schedules', 'done'].includes(result.step)) return startupScheduleReport(path, result, output);
   renderStartup(result, output);
 }
