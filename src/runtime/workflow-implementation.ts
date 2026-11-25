@@ -4,6 +4,7 @@ import { loadConfig } from '../config/config-file.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { closesIssue } from '../github/repository-alias.js';
 import { github } from '../pr/pr-observation.js';
 import { assertManagementRunning, bindWorkflowImplementer, managementKey, recordWorkflowCandidate, type WorkflowAssignment } from './management-state.js';
 import { verifyTaskAgentReceipt } from './workflow-receipts.js';
@@ -33,7 +34,7 @@ export function implementationRoute(configPath: string, issue: number) {
   const profile = config.profiles[role.profile];
   const base = installation.params.taskBase ?? defaultBranch.parse(github(`repos/${repository}`)).default_branch;
   return { project: installation.params.project, repository, base, branch: `i247/issue-${issue}`,
-    instanceId: profile.provider, model: profile.model };
+    model: { instanceId: profile.provider, model: profile.model } };
 }
 
 export async function bindImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread) {
@@ -66,7 +67,7 @@ export async function submitImplementation(configPath: string, assignment: Workf
   const pull = pullSchema.parse(github(`repos/${route.repository}/pulls/${pr}`));
   if (pull.number !== pr || pull.head.sha !== submission.head || pull.head.ref !== route.branch || pull.base.ref !== route.base
     || [pull.head.repo, pull.base.repo].some(repo => repo.full_name.toLowerCase() !== route.repository.toLowerCase())
-    || !new RegExp(`^Closes #${assignment.issue}[ \\t]*$`, 'im').test(pull.body)) {
+    || !closesIssue(pull.body, route.repository, assignment.issue)) {
     throw new VerbRefusal('Implementation submission does not match the current GitHub candidate and assigned issue.');
   }
   return recordWorkflowCandidate(config, managementKey(configPath), assignment, thread, { repository: route.repository, pr, head: pull.head.sha });

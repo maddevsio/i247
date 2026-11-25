@@ -12,6 +12,12 @@ export interface WorkflowAssignment {
   requirements: string;
 }
 
+export interface WorkflowCandidate {
+  repository: string;
+  pr: number;
+  head: string;
+}
+
 export interface WorkflowThread {
   threadId: string;
   environment: string;
@@ -79,23 +85,37 @@ export async function recordWorkflowAssignment(config: FactoryConfig, key: strin
 }
 
 export function bindWorkflowImplementer(config: FactoryConfig, key: string, assignment: WorkflowAssignment, thread: WorkflowThread) {
-  return updateManagement(config, key, database => {
-    assertWorkflowAssignment(database, key, assignment);
+  return withWorkflowAssignment(config, key, assignment, database => {
     database.prepare('INSERT OR IGNORE INTO workflow_implementer (run, thread, environment) VALUES (?, ?, ?)').run(assignment.run, thread.threadId, thread.environment);
     assertImplementer(database, assignment.run, thread);
     return thread;
   });
 }
 
-export function recordWorkflowCandidate(config: FactoryConfig, key: string, assignment: WorkflowAssignment, thread: WorkflowThread, candidate: { repository: string; pr: number; head: string }) {
-  return updateManagement(config, key, database => {
-    assertWorkflowAssignment(database, key, assignment);
+export function recordWorkflowCandidate(config: FactoryConfig, key: string, assignment: WorkflowAssignment, thread: WorkflowThread, candidate: WorkflowCandidate) {
+  return withWorkflowAssignment(config, key, assignment, database => {
     assertImplementer(database, assignment.run, thread);
     database.prepare(`
       INSERT INTO workflow_candidate (run, repository, pr, head) VALUES (?, ?, ?, ?)
       ON CONFLICT(run) DO UPDATE SET repository = excluded.repository, pr = excluded.pr, head = excluded.head
     `).run(assignment.run, candidate.repository, candidate.pr, candidate.head);
     return candidate;
+  });
+}
+
+export function requireWorkflowCandidate(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
+  return withWorkflowAssignment(config, key, assignment, database => {
+    const stored = database.prepare('SELECT repository, pr, head FROM workflow_candidate WHERE run = ?').get(assignment.run);
+    if (stored?.repository !== candidate.repository || stored.pr !== candidate.pr || stored.head !== candidate.head) {
+      throw new VerbRefusal('CI requires the recorded workflow candidate.');
+    }
+  });
+}
+
+function withWorkflowAssignment<T>(config: FactoryConfig, key: string, assignment: WorkflowAssignment, operation: (database: DatabaseSync) => T) {
+  return updateManagement(config, key, database => {
+    assertWorkflowAssignment(database, key, assignment);
+    return operation(database);
   });
 }
 

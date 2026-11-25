@@ -15,7 +15,9 @@ interface T3Definition<Input, Result> {
 declare const Schema: {
   String: T3Codec<string>;
   Number: T3Codec<number>;
+  Boolean: T3Codec<boolean>;
   Struct<Fields extends T3Fields>(fields: Fields): T3Codec<T3Decoded<Fields>> & { readonly fields: Fields };
+  NullOr<Value>(codec: T3Codec<Value>): T3Codec<Value | null>;
   optional<Value>(codec: T3Codec<Value>): T3Codec<Value | undefined>;
 };
 declare const Effect: {
@@ -38,5 +40,6 @@ declare const T3: {
   step<Value>(name: string, options: { returns: T3Codec<Value> }, effect: T3Effect<Value>): T3Effect<Value>;
   invoke<Input, Result>(name: string, workflow: T3Definition<Input, Result>, input: Input, options: { key: string }): T3Effect<unknown>;
   agent<Value>(name: string, options: T3AgentTarget & { brief: string; returns: T3Codec<Value> }): T3Effect<{ thread: T3Thread; value: Value }>;
+  wait<Value>(name: string, options: { returns: T3Codec<Value>; timeout: string }): T3Effect<unknown>;
   stop(reason: string): T3Effect<never>;
 };
