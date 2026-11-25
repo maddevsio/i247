@@ -165,11 +165,15 @@ missing/expired artifacts stay unknown. Existing sensor `audience`, `enabled` an
 `thresholds` settings apply to all three adapters.
 
 Coordinator turn rate uses `scheduling.command` (the T3 CLI executable and any
-prefix arguments) and `scheduling.threads.coordinator`. The sensor and scheduler
+prefix arguments) and the resolved planning thread. CLI callers
 resolve bare `t3` through PATH first, then `os.homedir()/.t3/bin/t3`. Explicit
 commands are unchanged; `scheduling.command` supports an operational override for
 unusual hosts. No sensor command override or inline script is needed; missing
 scheduling settings keep the rate unknown.
+
+Standalone startup checks and scheduler delivery use the local Orchestrator V2
+adapter. The [transport decision](adr/active/prefer-t3-server-adapter.md)
+records the required native authentication and the remaining CLI consumers.
 
 `schedule loop` is the reconnect entry for the existing foreground scheduler.
 Its lock records installation/backend identity and the process's Linux boot/start

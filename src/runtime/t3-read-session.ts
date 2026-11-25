@@ -14,17 +14,21 @@ async function sessionCommand(home: string, args: string[], signal?: AbortSignal
 }
 
 type SessionScope = 'read' | 'operate';
+type SessionAccess = SessionScope | readonly SessionScope[];
 
-async function issue(home: string, scope: SessionScope, signal?: AbortSignal) {
+async function issue(home: string, access: SessionAccess, signal?: AbortSignal) {
+  const scopes = typeof access === 'string' ? [access] : access;
+  const flags = scopes.flatMap(scope => ['--scope', 'orchestration:' + scope]);
+  const label = scopes.join('+');
   try {
-    const { stdout } = await sessionCommand(home, ['issue', '--scope', 'orchestration:' + scope, '--ttl', '2m', '--label', 'i247 ' + scope, '--json'], signal);
+    const { stdout } = await sessionCommand(home, ['issue', ...flags, '--ttl', '2m', '--label', 'i247 ' + label, '--json'], signal);
     return sessionSchema.parse(JSON.parse(stdout));
   } catch {
-    throw t3Refusal('AUTH_FAILED', 'native t3 could not issue an orchestration:' + scope + ' session');
+    throw t3Refusal('AUTH_FAILED', 'native t3 could not issue an orchestration:' + label + ' session');
   }
 }
 
-export async function withT3Session<T>(home: string, run: (token: string) => Promise<T>, scope: SessionScope = 'read', deadline?: AbortSignal): Promise<T> {
+export async function withT3Session<T>(home: string, run: (token: string) => Promise<T>, scope: SessionAccess = 'read', deadline?: AbortSignal): Promise<T> {
   const session = await issue(home, scope, deadline);
   try {
     return await run(session.token);

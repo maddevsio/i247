@@ -1,10 +1,10 @@
 import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import * as sensing from '../../src/sensors/sense.js';
-import { scheduleFixture } from '../fixtures/schedule-fixture.js';
+import { scheduleFixture, testSchedule } from '../fixtures/schedule-fixture.js';
 
 const empty = { version: 1, kind: 'sense', project: 'example', observedAt: '', sensors: [] };
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -85,29 +85,8 @@ it('does not overlap slow passes and starts the next overdue pass immediately', 
   directory.remove();
 });
 
-it('delivers from the npm prefix under minimal PATH with isolated HOME and schedule state', async () => {
-  const { config, directory, set } = scheduleFixture();
-  vi.useFakeTimers();
-  vi.stubEnv('HOME', directory.path);
-  vi.stubEnv('PATH', directory.path + '/minimal:/usr/bin:/bin');
-  vi.stubEnv('npm_config_prefix', directory.path + '/npm');
-  mkdirSync(directory.path + '/npm/bin', { recursive: true });
-  const output = directory.path + '/delivery.json';
-  writeFileSync(directory.path + '/npm/bin/t3', `#!${process.execPath}\nrequire('fs').writeFileSync(${JSON.stringify(output)}, JSON.stringify(process.argv.slice(2)))`, { mode: 0o755 });
-  set(5);
-  config.scheduling!.schedules.quota.audience = ['supervisor'];
-  const report = vi.fn(() => { process.emit('SIGTERM'); });
-  try {
-    await loopSchedules(config, 'example', report, 1);
-    expect(report).toHaveBeenCalledOnce();
-    expect(JSON.parse(readFileSync(output, 'utf8'))).toEqual(['thread', 'send', 'thread-s', expect.stringContaining('load: value=5')]);
-    expect(schedulerLockState(config)).toBe('free');
-  } finally { vi.unstubAllEnvs(); directory.remove(); }
-});
-
-
 it('backs off after an overdue exception and keeps running until a signal', async () => {
-  const { config, directory } = scheduleFixture();
+  const { config } = testSchedule();
   vi.useFakeTimers();
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.spyOn(sensing, 'sense').mockImplementationOnce(async () => {
@@ -123,7 +102,7 @@ it('backs off after an overdue exception and keeps running until a signal', asyn
     await vi.advanceTimersByTimeAsync(1);
     await running;
     expect(report).toHaveBeenCalledOnce();
-  } finally { process.emit('SIGINT'); await running; directory.remove(); }
+  } finally { process.emit('SIGINT'); await running; }
 });
 
 it('refuses a foreign project or absent scheduling before acquiring a loop', async () => {

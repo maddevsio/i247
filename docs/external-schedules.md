@@ -127,7 +127,9 @@ Run `i247 schedule run --config /absolute/factory.yaml
 leaves observation/delivery state unchanged. Then run without `--dry-run`.
 The configurable `alias` prefixes each digest; its default is `[i247 scheduler · automation]`.
 The message also names the project and schedule.
-`t3 thread send <thread> <message>` queues by default (no `--wait`); this sends to existing threads only; it never launches agents.
+The Orchestrator V2 adapter submits `message.dispatch` with
+`queue_after_active` to existing T3 threads. A valid sequence acknowledges the
+dispatch. See the [T3 server adapter decision](adr/active/prefer-t3-server-adapter.md).
 
 Start the foreground scheduler directly with the installed CLI:
 
@@ -141,17 +143,21 @@ minimum interval. Passes never overlap; a pass longer than the tick is followed
 by the next pass immediately. Ctrl+C / SIGTERM finishes the active pass, records
 the loop's own receipts as inactive and releases the lock. Run the same command
 again to restart with fresh receipts and the existing execution and digest history.
-Observation failures are logged to stderr and the loop
-continues on its next tick. Uncertain digest sends log a notice and retry at the next due interval;
-a duplicate digest is possible. `--dry-run` can also be used with the loop.
+Observation failures are logged to stderr and the loop continues on its next
+tick. If a T3 dispatch was attempted and its acknowledgement is missing,
+inspect the recipient queue and chat. The loop can send a newly triggered
+digest on a later interval and keeps an unresolved one-shot pending. Other
+delivery drivers retain their configured retry behavior. `--dry-run` can also
+be used with the loop.
 
 The OS lock at `.state/schedule-loop.lock` in the primary installation directory
 excludes other local loop and one-pass writers. It releases on clean exit or
 termination, including SIGKILL. The file stays in place so all local contenders
 lock the same inode. Linux and WSL use `flock`. macOS uses the system Perl flock
 binding. Separate installations or hosts can duplicate delivery when configured
-to serve the same schedules. All configured recipients must be reachable through
-the endpoint used by `scheduling.command`.
+to serve the same schedules. All T3 recipients must be reachable through the
+local runtime selected by `T3CODE_HOME`. `scheduling.command` still configures
+the CLI-based observations and configuration notices.
 
 `i247 schedule status` shows one summary for the built-in scheduler. A stopped
 loop, confirmed settings mismatch, or shared incident appears with its next
@@ -197,11 +203,11 @@ revision, cadence, recipients, next run and attempt outcome. Historical process
 receipts and revision acknowledgements do not control lock admission.
 Digest comparison and send memory remain in the project's ignored
 `.state/schedule.json`. A completed observation prevents repeated unchanged
-digests, including after process restart. A send intent is
-persisted before the CLI runs. A failed/interrupted send has an unknown outcome.
-The next due interval retries the digest and logs a notice, even if the sensor
-data is unchanged. No state reset is needed. This may duplicate an already
-delivered message; exactly-once external execution is not claimed.
+digests, including after process restart. The runner persists send intent before
+delivery and marks a T3 dispatch unconfirmed before submitting its frame. A
+failure before dispatch or a matching authorization denial can be retried on
+the next due pass. An unconfirmed dispatch remains in digest memory across
+reconnects and restarts.
 
 ## Owner messenger notifications
 
