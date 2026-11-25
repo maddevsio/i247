@@ -59,7 +59,7 @@ function worker(configPath: string, receipt: Thread) {
 
 export async function submitImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread, submission: Submission) {
   const { config, thread } = worker(configPath, receipt);
-  const receiptValue = submissionSchema.parse(await verifyTaskAgentReceipt(assignment.run, 'implement-approved-issue', thread));
+  const receiptValue = submissionSchema.parse(await verifyTaskAgentReceipt(assignment.run, 'implement-approved-issue', thread, 'open-implementer'));
   if (receiptValue.pr !== submission.pr || receiptValue.head !== submission.head) {
     throw new VerbRefusal('Implementation submission differs from the verified T3 step result.');
   }

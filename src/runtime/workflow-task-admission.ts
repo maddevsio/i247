@@ -44,7 +44,7 @@ export async function claimWorkflowTask(configPath: string, issue: number, recei
   const thread = { threadId: receipt.threadId, environment };
   authorize(config, { role: workflowRole(config, 'task.assign'), sessionId: thread.threadId }, 'task.assign');
   const run = await currentManagementRun(config, key);
-  const choice = decision.parse(await verifyManagementAgentReceipt(run, 'coordinator-assignment', thread));
+  const choice = decision.parse(await verifyManagementAgentReceipt(run, 'coordinator-assignment', thread, 'coordinator-briefing'));
   if (choice.issue !== issue) throw new VerbRefusal('Coordinator did not select the owner-approved workflow issue.');
   return recordWorkflowAssignment(config, key, issue, () => observeScope(config, contract, issue), { ...thread, run });
 }

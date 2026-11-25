@@ -37,13 +37,19 @@ const decisionRoute = Schema.Struct({
 const deliveryReceipt = Schema.Struct({ review: Schema.String, acceptance: Schema.String, ci: ciReceipt });
 const decisionResult = Schema.Struct({ approved: Schema.Boolean, publication: Schema.String });
 
+const observerSnapshot = Schema.Struct({
+  source: Schema.String,
+  observedAt: Schema.String,
+  load5: Schema.NullOr(Schema.Number),
+  reason: Schema.NullOr(Schema.String),
+});
 const managementRole = Schema.Struct({ role: Schema.String, model });
 
 const taskPayload = Schema.Struct({ ...runtime.fields, assignment: scope });
 
 export const task = T3.workflow(
   "i247-task",
-  { version: 6, payload: taskPayload },
+  { version: 7, payload: taskPayload },
   Effect.fn(function* ({ configPath, runtimeRoot, assignment }) {
     const current = yield* T3.step("reconcile-approved-scope", { returns: scope }, Effect.tryPromise(async () => {
       return (await taskOperations(runtimeRoot)).assignWorkflowTask(configPath, assignment.issue);
@@ -54,20 +60,17 @@ export const task = T3.workflow(
     const route = yield* T3.step("resolve-implementer", { returns: routeSchema }, Effect.tryPromise(async () => {
       return (await implementationOperations(runtimeRoot)).implementationRoute(configPath, assignment.issue);
     }));
-    const worker = yield* T3.agent("open-implementer", {
+    const worker = yield* openRole("open-implementer", configPath, route.role, assignment.issue, {
       project: route.project,
       title: `i247 implementer #${assignment.issue}`,
       model: route.model,
       workspace: { type: "worktree", baseRef: `origin/${route.base}`, branch: route.branch, startFromOrigin: true },
-      brief: `Read AGENTS.md and run i247 briefing --role ${route.role} --issue ${assignment.issue} --config ${JSON.stringify(configPath)} --section all. Confirm that you have read the briefing and that your task worktree is ready. Leave edits, push and PR creation for the next step.`,
-      returns: Schema.Struct({ briefingRead: Schema.Boolean }),
     });
-    if (!worker.value.briefingRead) return yield* T3.stop("Implementer briefing was not confirmed");
     yield* T3.step("bind-implementer-receipt", { returns: threadSchema }, Effect.tryPromise(async () => {
-      return (await implementationOperations(runtimeRoot)).bindImplementation(configPath, assignment, worker.thread);
+      return (await implementationOperations(runtimeRoot)).bindImplementation(configPath, assignment, worker);
     }));
     const submitted = yield* T3.agent("implement-approved-issue", {
-      thread: worker.thread,
+      thread: worker,
       brief: [
         `Read https://github.com/${route.repository}/issues/${assignment.issue} and implement only its approved scope in your assigned worktree.`,
         `Run make quick, push ${route.branch}, and open one ready PR into ${route.base} with a separate line Closes #${assignment.issue}.`,
@@ -93,7 +96,7 @@ export const task = T3.workflow(
 
 export default T3.workflow(
   "i247-management",
-  { version: 6, payload: Schema.Struct({
+  { version: 7, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     supervisorWaitMs: Schema.Number,
@@ -107,13 +110,20 @@ export default T3.workflow(
     }, Effect.tryPromise(async () => {
       return (await taskOperations(runtimeRoot)).managementRoute(configPath);
     }));
+    const observation = yield* observeHost(runtimeRoot);
     const issueUrl = `https://github.com/${input.repository}/issues/${issue}`;
-    const briefing = yield* managementAgent("supervisor-scope", input.project, issue, input.supervisor,
-      `Read AGENTS.md and i247 briefing --role ${input.supervisor.role} --issue ${issue} --config ${JSON.stringify(configPath)} --section all. Read ${issueUrl}. Summarize the existing owner-approved scope and any reported blocker. Keep this step read-only; do not approve scope or assign work.`,
-      Schema.Struct({ summary: Schema.String }));
-    const coordinator = yield* managementAgent("coordinator-assignment", input.project, issue, input.coordinator,
-      `Read AGENTS.md and i247 briefing --role ${input.coordinator.role} --issue ${issue} --config ${JSON.stringify(configPath)} --section all. Check ${issueUrl}. Supervisor observation: ${briefing.value.summary}. If this owner-selected issue is ready, return its number as issue. Return zero if blocked. The workflow confirms GitHub scope and records the assignment.`,
-      Schema.Struct({ issue: Schema.Number }));
+    const supervisorThread = yield* openManagementRole("supervisor-briefing", configPath, issue, input.project, input.supervisor);
+    const briefing = yield* T3.agent("supervisor-scope", {
+      thread: supervisorThread,
+      brief: `Read ${issueUrl}. Summarize the existing owner-approved scope and any reported blocker. Host sensor: ${JSON.stringify(observation)}. Keep this step read-only.`,
+      returns: Schema.Struct({ summary: Schema.String }),
+    });
+    const coordinatorThread = yield* openManagementRole("coordinator-briefing", configPath, issue, input.project, input.coordinator);
+    const coordinator = yield* T3.agent("coordinator-assignment", {
+      thread: coordinatorThread,
+      brief: `Check ${issueUrl}. Supervisor observation: ${briefing.value.summary}. If this owner-selected issue is ready, return its number as issue. Return zero if blocked. The workflow confirms GitHub scope and records the assignment.`,
+      returns: Schema.Struct({ issue: Schema.Number }),
+    });
     if (coordinator.value.issue !== issue) return yield* T3.stop("Coordinator did not select the owner-approved issue");
     const assignment = yield* T3.step("assign-approved-issue", { returns: scope }, Effect.tryPromise(async () => {
       return (await taskOperations(runtimeRoot)).claimWorkflowTask(configPath, issue, coordinator.thread);
@@ -147,13 +157,16 @@ function* runDecision(path: string, configPath: string, project: string, assignm
     const runtime = await decisionOperations(path);
     return runtime.decisionRoute(configPath, purpose);
   }));
-  const decision = yield* T3.agent(`decision-${purpose}`, {
+  const thread = yield* openRole(`briefing-${purpose}`, configPath, route.role, assignment.issue, {
     project,
     title: `i247 ${purpose} #${assignment.issue}`,
     model: route.model,
     workspace: { type: "worktree", baseRef: candidate.head, branch: `i247/issue-${assignment.issue}-${purpose}`, startFromOrigin: false },
+  });
+  const decision = yield* T3.agent(`decision-${purpose}`, {
+    thread,
     brief: [
-      `Read AGENTS.md and run i247 briefing --role ${route.role} --issue ${assignment.issue} --config ${JSON.stringify(configPath)} --section all. Examine only the exact candidate ${candidate.head} in this isolated worktree.`,
+      `Examine only the exact candidate ${candidate.head} in this isolated worktree.`,
       `Read the scope at https://github.com/${candidate.repository}/issues/${assignment.issue} and the PR at https://github.com/${candidate.repository}/pull/${candidate.pr}.`,
       purpose === "review" ? "Independently review the diff and the evidence of technical correctness." : "Independently verify the product acceptance criteria. Include a nonempty ## Checked section in the notes.",
       `Return head, notes and verdict ${route.positive} or ${route.negative}. Leave all edits, GitHub writes and merge to the owning workflow operations.`,
@@ -174,6 +187,30 @@ function taskOperations(path: string) {
   return import(new URL('workflow-task-admission.js', path).href) as Promise<typeof import('../src/runtime/workflow-task-admission.js')>;
 }
 
-function managementAgent<Result>(step: string, project: string, issue: number, route: typeof managementRole.Type, brief: string, returns: T3Codec<Result>) {
-  return T3.agent(step, { project, model: route.model, title: `i247 ${route.role} · #${issue}`, brief, returns });
+function openManagementRole(step: string, configPath: string, issue: number, project: string, route: typeof managementRole.Type) {
+  return openRole(step, configPath, route.role, issue, { project, model: route.model, title: `i247 ${route.role} · #${issue}` });
+}
+
+function* openRole(step: string, configPath: string, role: string, issue: number, target: T3AgentTarget) {
+  const opened = yield* T3.agent(step, {
+    ...target,
+    brief: `Read AGENTS.md and run i247 briefing --role ${role} --issue ${issue} --config ${JSON.stringify(configPath)} --section all. Confirm full briefing read as briefingRead. Leave assignments, edits and publication for a separate step.`,
+    returns: Schema.Struct({ briefingRead: Schema.Boolean }),
+  });
+  if (!opened.value.briefingRead) return yield* T3.stop(`Briefing was not confirmed for ${role}`);
+  return opened.thread;
+}
+
+function observeHost(runtimeRoot: string) {
+  return T3.step("observe-host-load", { returns: observerSnapshot }, Effect.tryPromise(async () => {
+    const source = "host-load";
+    const observedAt = new Date().toISOString();
+    try {
+      const { hostLoadSensor } = await import(new URL('../sensors/host-load.js', runtimeRoot).href) as typeof import('../src/sensors/host-load.js');
+      const { load5 } = hostLoadSensor.schema.parse(hostLoadSensor.read());
+      return { source, observedAt, load5, reason: load5 === null ? "host load unavailable" : null };
+    } catch {
+      return { source, observedAt, load5: null, reason: "host load observation failed" };
+    }
+  }));
 }
