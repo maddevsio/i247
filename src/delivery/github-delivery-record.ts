@@ -7,7 +7,11 @@ import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observa
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 
-const issueBodySchema = z.object({ body: z.string() });
+const deliveryIssueSchema = z.object({ state: z.string(), body: z.string() });
+
+export function observeDeliveryIssue(settings: ReadinessConfig) {
+  return deliveryIssueSchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`));
+}
 
 /** Persist canonical delivery evidence with the existing writer and readback guards. */
 export function writeDeliveryState(settings: ReadinessConfig, beforeBody: string, update: (state: BodyState, at: string) => boolean, readiness?: (state: BodyState) => ReturnType<typeof prStatus>) {
@@ -21,9 +25,10 @@ export function writeDeliveryState(settings: ReadinessConfig, beforeBody: string
     state.updatedAt = at;
     const body = replaceBodyState(beforeBody, state, settings.metadataBudgetBytes, readiness ? body => issueReadiness(body, readiness(state)) : undefined, historyProtection(settings, state));
     verifyBodyWriter(settings);
-    const read = () => issueBodySchema.parse(github(endpoint)).body;
-    if (read() !== beforeBody) throw new VerbRefusal('Issue changed before delivery record; retry deliver');
+    if (observeDeliveryIssue(settings).body !== beforeBody) throw new VerbRefusal('Issue changed before delivery record; retry deliver');
     github(endpoint, { body });
-    if (read() !== body) throw new VerbRefusal('Delivery record readback mismatch; retry deliver');
+    const observed = observeDeliveryIssue(settings);
+    if (observed.body !== body) throw new VerbRefusal('Delivery record readback mismatch; retry deliver');
+    return observed;
   });
 }

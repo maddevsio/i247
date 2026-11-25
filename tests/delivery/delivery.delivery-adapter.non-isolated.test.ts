@@ -13,7 +13,7 @@ function fixture() {
     freshness: () => { calls.push('compare'); },
     merge: sha => { expect(sha).toBe(candidateSha); calls.push('merge'); pull.merged = true; },
     pull: () => { calls.push('readback'); return pull; },
-    verification: () => ({ pr: 17, head: candidateSha, expectedBase: null, testedMerge: null, mergeCommit: null, actualParent: null, status: 'unknown', warning: 'WARNING: verification unknown; full main-push CI runs' }),
+    verification: () => ({ evidence: { pr: 17, head: candidateSha, expectedBase: null, testedMerge: null, mergeCommit: null, actualParent: null, status: 'unknown', warning: 'WARNING: verification unknown; full main-push CI runs' }, issue: { state: 'open', body: 'verified body' } }),
     cleanup: head => { expect(head).toEqual(pull.head); calls.push('cleanup'); return 'deleted'; },
     issue: () => { calls.push('issue'); return { state: closed ? 'closed' : 'open', body: 'closed body' }; },
     close: () => { calls.push('close'); closed = true; },

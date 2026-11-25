@@ -2,20 +2,17 @@ import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import { readBodyState, type BodyState } from '../publication/github-body.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
-import { writeDeliveryState } from './github-delivery-record.js';
+import { observeDeliveryIssue, writeDeliveryState } from './github-delivery-record.js';
 import { verifyDeliveryFreshness } from './delivery-freshness.js';
 import type { DeliveryPull, DeliveryVerification } from './delivery-forge.js';
 
-const issueBodySchema = z.object({ body: z.string() });
-
 const sha = commitShaSchema;
-const issueBody = (settings: ReadinessConfig) => issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`)).body;
 
 /** The saved observed base survives uncertain merge execution and later base movement. */
 export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head: string, batchFreshness?: (head: string) => { base: string; merge: string; batch?: { candidate: string; run: string; position: number } }) {
   const candidate: ReturnType<NonNullable<typeof batchFreshness>> | undefined = batchFreshness ? batchFreshness(head) : verifyDeliveryFreshness(settings, pr, head);
   if (!candidate) return;
-  writeDeliveryState(settings, issueBody(settings), (state, at) => {
+  writeDeliveryState(settings, observeDeliveryIssue(settings).body, (state, at) => {
     const saved = state.deliveryVerification;
     if (saved?.pr === pr && saved.head === head && saved.expectedBase === candidate.base && saved.testedMerge === candidate.merge && saved.status === 'pending') return false;
     state.deliveryVerification = { ...saved, pr, head, expectedBase: candidate.base, testedMerge: candidate.merge,
@@ -25,20 +22,20 @@ export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head
 }
 
 /** Detection after the irreversible merge is not a base-SHA compare-and-swap guard. */
-export function verifyDeliveryMerge(settings: ReadinessConfig, pr: number, pull: DeliveryPull): DeliveryVerification {
-  const body = issueBody(settings);
-  const saved = readBodyState(body, `https://github.com/${settings.repository}/issues/${settings.issue}`)?.deliveryVerification;
+export function verifyDeliveryMerge(settings: ReadinessConfig, pr: number, pull: DeliveryPull) {
+  const issue = observeDeliveryIssue(settings);
+  const saved = readBodyState(issue.body, `https://github.com/${settings.repository}/issues/${settings.issue}`)?.deliveryVerification;
   const current = saved?.pr === pr && saved.head === pull.head.sha ? saved : null;
   const commit = pull.mergeCommit ?? null;
   const cached = cachedEvidence(current, commit);
   const evidence = cached ?? observeVerification(settings, pr, pull, current);
   if (evidence.warning) process.stderr.write(evidence.warning + '\n');
-  writeDeliveryState(settings, body, (state, at) => {
+  const verified = writeDeliveryState(settings, issue.body, (state, at) => {
     if (cached) return false;
     state.deliveryVerification = { ...state.deliveryVerification, ...evidence, at };
     return true;
   });
-  return evidence;
+  return { evidence, issue: verified ?? issue };
 }
 
 function cachedEvidence(saved: BodyState['deliveryVerification'] | null, commit: string | null): DeliveryVerification | null {

@@ -7,14 +7,15 @@ export type DeliveryPull = {
 };
 export type DeliveryVerification = { pr: number; head: string; expectedBase: string | null; testedMerge: string | null;
   testedTree?: string | null; actualTree?: string | null; mergeCommit: string | null; actualParent: string | null; status: 'matched' | 'mismatch' | 'unknown'; warning: string | null };
+type DeliveryIssue = { state: string; body: string };
 export interface DeliveryForge {
   readiness(): DeliveryPull;
   freshness(head: string): void;
   merge(head: string): void;
   pull(): DeliveryPull;
-  verification(pull: DeliveryPull): DeliveryVerification;
+  verification(pull: DeliveryPull): { evidence: DeliveryVerification; issue: DeliveryIssue };
   cleanup(head: DeliveryPull['head']): string;
-  issue(): { state: string; body: string };
+  issue(): DeliveryIssue;
   close(): void;
   record(sha: string, body: string): void;
   labels(base: string): { target: 'issue' | 'prs'; message: string } | null;

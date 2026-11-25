@@ -15,7 +15,7 @@ let observedSha: string | undefined;
 const settings = () => readinessForIssue(f.config.githubReadiness!, 8);
 const pull = () => ({ ...f.pull, merged: true, mergeCommit: commit });
 const prepare = () => verification.prepareDeliveryMerge(settings(), 17, head);
-const verify = () => verification.verifyDeliveryMerge(settings(), 17, pull());
+const verify = () => verification.verifyDeliveryMerge(settings(), 17, pull()).evidence;
 const writes = () => f.calls.filter(call => call.patch).length;
 beforeEach(() => {
   f = githubFixture(); parent = head; unavailable = false; observedSha = undefined;
@@ -64,6 +64,13 @@ it('warns and records a raced parent without replacing the original observed bas
   expect(verify()).toEqual(result);
 });
 
+it('returns the issue state observed in the verification write readback', () => {
+  prepare();
+  f.afterWrite(() => { f.issues.get(8)!.state = 'closed'; });
+  const result = verification.verifyDeliveryMerge(settings(), 17, pull());
+  expect(result).toMatchObject({ evidence: { status: 'matched' }, issue: { state: 'closed', body: f.issues.get(8)!.body } });
+});
+
 it.each(['pr', 'head', 'base', 'merge', 'status'])('replaces an older pending %s binding only after a fresh observation', field => {
   prepare(); const state = f.state(); const saved = state.deliveryVerification!;
   if (field === 'pr') saved.pr = 18;
@@ -90,8 +97,8 @@ it('reports unavailable/missing commit parents and preserves uncertainty across 
   const different = { ...pull(), mergeCommit: 'f'.repeat(40) };
   unavailable = false;
   expect(verify().status).toBe('matched');
-  expect(verification.verifyDeliveryMerge(settings(), 17, different).status).toBe('matched');
-  expect(verification.verifyDeliveryMerge(settings(), 17, { ...pull(), mergeCommit: undefined })).toMatchObject({ status: 'unknown', mergeCommit: null, actualParent: null });
+  expect(verification.verifyDeliveryMerge(settings(), 17, different).evidence.status).toBe('matched');
+  expect(verification.verifyDeliveryMerge(settings(), 17, { ...pull(), mergeCommit: undefined }).evidence).toMatchObject({ status: 'unknown', mergeCommit: null, actualParent: null });
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('commit unknown'));
 });
 
@@ -125,7 +132,7 @@ it('makes uncertain post-merge persistence explicitly retryable without changing
 
 it('keeps missing commit readback uncertain and verifies it on an explicit complete retry', () => {
   prepare();
-  expect(verification.verifyDeliveryMerge(settings(), 17, { ...pull(), mergeCommit: null })).toMatchObject({ status: 'unknown', expectedBase: head, actualParent: null });
+  expect(verification.verifyDeliveryMerge(settings(), 17, { ...pull(), mergeCommit: null }).evidence).toMatchObject({ status: 'unknown', expectedBase: head, actualParent: null });
   expect(verify()).toMatchObject({ status: 'matched', expectedBase: head, actualParent: head });
 });
 
