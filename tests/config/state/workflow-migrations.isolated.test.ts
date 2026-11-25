@@ -2,7 +2,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, onTestFinished } from 'vitest';
 import { migrateWorkflowDatabase, workflowDatabasePath } from '../../../src/config/state/workflow-migrations.js';
-import { assertManagementRunning, managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../../src/runtime/management-state.js';
+import { assertManagementRunning, currentManagementRun, managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../../src/runtime/management-state.js';
 import { prepareWorkflowState } from '../../../src/runtime/prepare-runtime-state.js';
 import { startupFixture, withStartupFixture } from '../../fixtures/onboarding/startup.js';
 
@@ -21,6 +21,7 @@ it('creates schema once and preserves the exact v7 run, assignment and STOP on u
     process.argv = ['node', 'prepare-runtime-state-main.js', path];
     try { await import('../../../src/runtime/prepare-runtime-state-main.js'); }
     finally { process.argv = argv; }
+    await expect(currentManagementRun(config, key)).rejects.toThrow('no confirmed launch receipt');
     await recordManagementRun(config, key, run);
     await recordWorkflowAssignment(config, key, 878, () => 'approved');
     await stopManagement(config, key);
