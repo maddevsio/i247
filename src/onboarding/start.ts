@@ -36,9 +36,31 @@ export async function inspectStartup(path?: string): Promise<StartupStep> {
   if (config.t3?.management) {
     return config.scheduling || config.workflow
       ? step('workflow-config', 'T3 workflow startup requires a clean installation configuration.', `i247 config reference`)
-      : step('workflow-ready', 'Startup diagnostics passed. The owner can now start the T3 management workflow.', `i247 start ${selector}`);
+      : workflowStartup(selector);
   }
   return startupFactory(config, selector);
+}
+
+function workflowStartup(selector: string) {
+  const [command, ...prefix] = cliCommand(['t3']);
+  let disabled = false;
+  const observed = probe(command, [...prefix, 'workflow', 'list', '--status', 'running', '--json'], undefined, message => {
+    disabled = message.includes('Workflows are off');
+  });
+  const retry = `i247 diagnostics ${selector}`;
+  if (disabled) {
+    return step('workflow-disabled', 'Workflows are off on the selected T3 server. Enable Workflows in its Labs settings.', retry);
+  }
+  if (!workflowRunList(observed)) {
+    return step('workflow-unavailable', 'The selected T3 server did not return a workflow run list. Check the server and run t3 workflow list --json.', retry);
+  }
+  return step('workflow-ready', 'Startup diagnostics passed. The owner can now start the T3 management workflow.', `i247 start ${selector}`);
+}
+
+function workflowRunList(observed: string | undefined) {
+  if (observed === undefined) return false;
+  try { return Array.isArray(JSON.parse(observed)); }
+  catch { return false; }
 }
 
 export async function runStart({ values, output }: CliContext) {
