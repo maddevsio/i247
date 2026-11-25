@@ -135,3 +135,57 @@ throttling and schedule stores, disposable build/cache outputs, and external
 canonical task/PR/check data. The following entity migration moves findings,
 observations and historical handovers; this foundation does not claim those
 stores or external task truth have already moved.
+
+## Continuous T3 observation
+
+Set both role intervals to keep the supervisor and coordinator active after
+their first briefings. Each interval is the maximum time that role waits in
+the absence of observations.
+
+```yaml
+t3:
+  environmentId: example-environment
+  management:
+    ref: i247-management
+    params:
+      project: example-project
+    intervals:
+      supervisorWaitMs: 300000
+      coordinatorWaitMs: 120000
+```
+
+A configuration without a selected issue runs only the observation cycles.
+An owner-selected issue uses the existing single-task assignment path.
+
+To use the built-in host observer, point `HARNESS_RUNTIME` and
+`I247_WORKFLOW_CONFIG` in the T3 server environment to the verified installation
+and its selected configuration. Run the installed observer scenario from the
+same T3 environment:
+
+```sh
+t3 workflow start --key host-observation-1 --input '{"audience":"supervisor","id":"host-observation-1"}' i247-observe-host
+```
+
+The observer records the host reading in installation SQLite and then sends
+its ID on the selected role's channel. If signalling fails, the next role pass
+can still read the record. Reuse the same observation ID when retrying the same
+event. Configure external triggers only after verifying their T3 access.
+
+A schema-breaking source update requires recorded management and continuation
+runs to be terminal. A running, waiting or paused run keeps the old schema and active
+launcher. Use a fresh installation to try a new scenario while an existing
+run still needs its current schema.
+
+
+## Continuous T3 management
+
+Set positive `t3.management.intervals.supervisorWaitMs` and
+`t3.management.intervals.coordinatorWaitMs` to enable separate role waits.
+A configured issue can be assigned only after scope and coordinator admission.
+The role cycle continues observing when that issue is blocked.
+
+For a new continuous cycle, use a clean installation with a dedicated
+`state.directory` and run `i247 start` after diagnostics reports
+`workflow-ready`. Updating a previous installation preserves its recorded
+management run. The SQLite schema 1→2 update requires retained runs to be
+terminal. A repeated start for a retained terminal run returns that run.

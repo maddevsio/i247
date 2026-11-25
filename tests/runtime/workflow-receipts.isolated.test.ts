@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { cliCommand } from '../../src/runtime/cli-command.js';
-import { verifyAcceptanceRetryAgent, verifyManagementAgentReceipt, verifyRejectedAcceptance, verifyTaskAgentReceipt } from '../../src/runtime/workflow-receipts.js';
+import { verifyAcceptanceRetryAgent, verifyManagementAgentReceipt, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
 
 vi.mock('../../src/runtime/cli-command.js', () => ({ cliCommand: vi.fn() }));
 
@@ -41,6 +41,13 @@ it('rejects a child from another management run and an agent from another enviro
   installT3Observations({ parent, child: { ...child, steps: [remote] } });
   await expect(verifyTaskAgentReceipt('parent', 'implementation', owner)).rejects.toThrow('agent receipt');
   await expect(verifyTaskAgentReceipt('parent', 'implementation', { ...owner, environment: 'remote' })).resolves.toBe('candidate');
+});
+
+it('allows a schema-breaking upgrade only after a matching native terminal receipt', async () => {
+  installT3Observations({ parent: { ...parent, run: { ...parent.run, status: 'waiting' } } });
+  await expect(verifyTerminalManagementRun('parent', 'i247-management')).rejects.toThrow('must reach a terminal state');
+  installT3Observations({ parent: { ...parent, run: { ...parent.run, status: 'completed' } } });
+  await expect(verifyTerminalManagementRun('parent', 'i247-management')).resolves.toBeUndefined();
 });
 
 it('verifies the original stopped refusal and a separately recorded retry thread', async () => {

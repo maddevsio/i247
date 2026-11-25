@@ -33,5 +33,3 @@ superseded_by: null
 - Implementation — retain smoke selectors, isolation, comparison and journal recovery in the runtime reference.
 - Worker checkouts — use the supported CHECKOUT selector when invoking trusted code elsewhere.
 - Recovery — retain explicit rollback and retry instructions; do not promise exactly-once external execution.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

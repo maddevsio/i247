@@ -85,8 +85,12 @@ export function readWorkflowTaskState(config: FactoryConfig, configPath: string,
   });
 }
 
+export function managementStopped(database: DatabaseSync) {
+  return Boolean(database.prepare('SELECT stopped FROM management_stop WHERE id = 1').get());
+}
+
 function assertNotStopped(database: DatabaseSync) {
-  if (database.prepare('SELECT stopped FROM management_stop WHERE id = 1').get()) {
+  if (managementStopped(database)) {
     throw new VerbRefusal('STOP is active for this installation.');
   }
 }
@@ -237,8 +241,12 @@ function assertImplementer(database: DatabaseSync, run: string, thread: Workflow
   }
 }
 
-function assignmentRun(database: DatabaseSync, key: string) {
+export function assignmentRun(database: DatabaseSync, key: string) {
   assertNotStopped(database);
+  return recordedManagementRun(database, key);
+}
+
+export function recordedManagementRun(database: DatabaseSync, key: string) {
   const run = database.prepare('SELECT run FROM management_run WHERE key = ?').get(key)?.run;
   if (typeof run !== 'string') throw new VerbRefusal('The management workflow has no confirmed launch receipt.');
   return run;
@@ -252,7 +260,7 @@ export async function stopManagement(config: FactoryConfig, key: string) {
   });
 }
 
-async function updateManagement<T>(config: FactoryConfig, key: string, operation: (database: DatabaseSync) => T) {
+export async function updateManagement<T>(config: FactoryConfig, key: string, operation: (database: DatabaseSync) => T) {
   const path = workflowDatabasePath(config, true);
   if (!existsSync(path)) throw new VerbRefusal('The management workflow has no confirmed launch receipt.');
   const { DatabaseSync: OpenDatabase } = await import('node:sqlite');
