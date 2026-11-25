@@ -35,5 +35,3 @@ superseded_by: null
 
 - Roles docs and config — describe supervisor separately from the owner.
 - Supervisor briefing and onboarding — describe duties, limits and supported commands (#296).
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

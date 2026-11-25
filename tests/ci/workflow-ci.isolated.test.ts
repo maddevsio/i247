@@ -33,7 +33,10 @@ it('dispatches through the existing CI primitive only when needed for the record
       status: 'success' as const, base_sha: candidateSha, candidate_sha: candidateSha, tested_sha: candidateSha };
     const noRun = { ...green, run: null, status: 'no-run' as const };
     const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(noRun);
-    const dispatch = vi.spyOn(queue, 'dispatchCi').mockReturnValue(noRun);
+    const dispatch = vi.spyOn(queue, 'dispatchCi').mockImplementation((_config, _project, _pr, _sha, _ref, snapshot, _lane, _onSent, verify) => {
+      verify!(snapshot!);
+      return snapshot!;
+    });
     const pull = {
       number: 17, state: 'open', draft: false, body: 'Closes #878',
       head: { ref: 'i247/issue-878', sha: candidateSha, repo: { full_name: contract.repository } },
@@ -45,7 +48,7 @@ it('dispatches through the existing CI primitive only when needed for the record
     await expect(checkWorkflowCi(path, assignment, { ...candidate, repository: 'foreign/repo' }, true)).rejects.toThrow('No trusted CI workflow');
     expect(observe).not.toHaveBeenCalled();
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'no-run', wait: true });
-    expect(dispatch).toHaveBeenCalledWith(expect.any(Object), config.id, 17, candidateSha, 'i247/issue-878', noRun);
+    expect(dispatch).toHaveBeenCalledWith(expect.any(Object), config.id, 17, candidateSha, 'i247/issue-878', noRun, 'ordinary', undefined, expect.any(Function));
     await expect(checkWorkflowCi(path, assignment, candidate, false)).resolves.toMatchObject({ wait: true });
     expect(dispatch).toHaveBeenCalledOnce();
 
@@ -66,6 +69,13 @@ it('dispatches through the existing CI primitive only when needed for the record
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'success', wait: false, tested: candidateSha });
     expect(observeBase).toHaveBeenLastCalledWith(`repos/${contract.repository}`, 'main');
     expect(dispatch).toHaveBeenCalledOnce();
+    const mergeResult = { ...noRun, identity: 'merge-result' as const, base_ref: 'main' };
+    observe.mockReturnValue({ ...mergeResult, base_ref: 'retargeted' });
+    await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('current assigned PR base');
+    observe.mockReturnValue({ ...mergeResult, base_sha: 'b'.repeat(40) });
+    await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('current assigned PR base');
+    observe.mockReturnValue(mergeResult);
+    await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ wait: true });
     await stopManagement(config, key);
     await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
   });

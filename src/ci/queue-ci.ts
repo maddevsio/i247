@@ -19,14 +19,18 @@ import { githubExec, rethrowGithubRateLimit } from '../github/github-process.js'
 import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
 
 /** One durable intent per exact CI candidate; uncertain external execution is observed, never repeated. */
-export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary', onSent?: () => void) {
+export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary', onSent?: () => void, verifyCandidate?: (snapshot: ReturnType<typeof ci.ciSnapshot>) => void) {
   if (initial.reason === 'merge_result_base_stale' && ref) {
     commandPhase('precedence');
     admitCiDispatch(config, projectId, pr, lane);
     commandPhase('merge preparation');
     admitThrottleCi(config, projectId, pr, sha, initial);
     const pair = { pr, head: sha, base: initial.base_sha! };
-    withIssueWriter(initial.repository!, pr, () => { mergeArtifacts.publishGithubMerge(config, pair); mergeArtifacts.cleanupGithubMerges(initial.repository!, pair); });
+    withIssueWriter(initial.repository!, pr, () => {
+      verifyCandidate?.(initial);
+      mergeArtifacts.publishGithubMerge(config, pair);
+      mergeArtifacts.cleanupGithubMerges(initial.repository!, pair);
+    });
     initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
   }
   if (['pr_conflicts', 'pr_identity_changed'].includes(initial.reason)) throw new VerbRefusal(`CI dispatch refused: ${initial.reason}; ${initial.reason === 'pr_conflicts' ? 'resolve the actual PR conflicts; push and dispatch the new head' : 'observe the live PR head and newer run'}`);
@@ -44,6 +48,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
     admitThrottleCi(config, projectId, pr, sha, initial);
     const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(lane === 'candidate' ? { lane } : {}), ...(initial.identity === 'merge-result' ? { merge: initial.tested_sha, base: initial.base_sha } : {}), ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
     return withIssueWriter(binding.repository, pr, () => {
+      verifyCandidate?.(initial);
       const directory = resolve(project.root, settings.stateDirectory);
       mkdirSync(directory, { recursive: true });
       const path = join(directory, createHash('sha256').update(JSON.stringify(binding)).digest('hex') + '.dispatch');
