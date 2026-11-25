@@ -51,20 +51,17 @@ export function nextRoleFact(config: FactoryConfig, key: string, run: string, au
   });
 }
 
-export function acknowledgeRoleFact(config: FactoryConfig, key: string, run: string, fact: FactInput) {
+export function confirmRoleFact(config: FactoryConfig, key: string, run: string, fact: FactInput, acknowledge = false) {
   return updateManagement(config, key, database => {
-    requireRun(recordedManagementRun(database, key), run);
-    database.prepare('UPDATE management_fact SET acknowledged = 1 WHERE run = ? AND audience = ? AND id = ?')
-      .run(run, fact.audience, fact.id);
-    return true;
-  });
-}
-
-export function confirmRoleFact(config: FactoryConfig, key: string, run: string, fact: FactInput) {
-  return updateManagement(config, key, database => {
-    requireRun(assignmentRun(database, key), run);
-    if (!database.prepare('SELECT 1 FROM management_fact WHERE run = ? AND audience = ? AND id = ?').get(run, fact.audience, fact.id)) {
+    const recorded = acknowledge ? recordedManagementRun(database, key) : assignmentRun(database, key);
+    requireRun(recorded, run);
+    const identity = [run, fact.audience, fact.id] as const;
+    if (!database.prepare('SELECT 1 FROM management_fact WHERE run = ? AND audience = ? AND id = ?').get(...identity)) {
       throw new VerbRefusal('Record the management observation before signalling its role.');
     }
+    if (acknowledge) {
+      database.prepare('UPDATE management_fact SET acknowledged = 1 WHERE run = ? AND audience = ? AND id = ?').run(...identity);
+    }
+    return true;
   });
 }
