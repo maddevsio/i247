@@ -113,7 +113,7 @@ export function activateRuntime(root: string, stage: ((release: string, current:
 
 /** Fresh releases never share dependencies with the development checkout or each other. */
 export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): boolean {
-  if (!['harness-install', 'harness-update', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
+  if (!['harness-install', 'harness-update', 'harness-rollback', 'update'].includes(action)) throw new Error('Unknown runtime action');
   const stage = action === 'harness-rollback' ? null : (release: string, current: string | null) => {
     const config = loadConfig(configPath);
     const smoke = config.harnessSmoke;
@@ -123,6 +123,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     commandPhase('resolve revision');
     const sha = run('git', ['rev-parse', '--verify', `${ref}^{commit}`], process.cwd(), env).trim();
     if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Runtime ref did not resolve to a full commit SHA');
+    if (action === 'update' && sha !== ref) throw new Error('Source update requires the exact commit SHA without peeling a tag');
     commandPhase('clone');
     run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
     run('git', ['checkout', '--detach', sha], release, env);
@@ -131,7 +132,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     run('npm', ['ci'], release, env);
     runtimeConformance(release, env, run);
     commandPhase('smoke verification');
-    runtimeSmoke(manifest, release, action === 'harness-update' ? current : null, env, run, log);
+    runtimeSmoke(manifest, release, action === 'harness-install' ? null : current, env, run, log);
     prepareRuntimeState(release, configPath, run);
     writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
     return `Runtime verified: ${sha} at ${release}`;
