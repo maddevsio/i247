@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs';
+import type { FactoryConfig } from '../../src/config/config.js';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/runtime/workflow-ci.js';
@@ -14,23 +15,28 @@ const head = 'a'.repeat(40);
 const environment = 'fixture';
 const comment = 'https://github.com/team/target/pull/17#issuecomment-';
 
+function configureDecisions(config: FactoryConfig, path: string) {
+  const contract = config.githubReadiness!;
+  contract.testFixture = true;
+  contract.taskDefaults = { scopeLabel: 'Approved scope', outcomes: [
+    { id: 'REVIEW', source: 'review', meaning: 'Review passed', next: 'Review exact candidate', requiredForDelivery: true },
+    { id: 'ACCEPT', source: 'decision', meaning: 'Acceptance passed', next: 'Check approved criteria', requiredForDelivery: true },
+  ] };
+  contract.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
+  config.t3 = { environmentId: environment };
+  config.roles.reviewer = { ...config.roles.dispatcher, permissions: ['review.record'] };
+  config.roles.acceptor = { ...config.roles.dispatcher, permissions: ['acceptance.record'] };
+  const placement = { placement: 'standalone' };
+  writeFileSync(path, stringify({
+    ...config, topology: { ...config.topology, actors: { ...config.topology.actors, reviewer: placement, acceptor: placement } },
+  }));
+  return contract;
+}
+
 it('publishes current-head decisions from independent T3 threads and requires a positive review before acceptance', async () => {
   await withStartupFixture(async ({ config, path }) => {
     expect(() => decisionRoute(path, 'review')).toThrow('requires one configured agent for review');
-    const contract = config.githubReadiness!;
-    contract.testFixture = true;
-    contract.taskDefaults = { scopeLabel: 'Approved scope', outcomes: [
-      { id: 'REVIEW', source: 'review', meaning: 'Review passed', next: 'Review exact candidate', requiredForDelivery: true },
-      { id: 'ACCEPT', source: 'decision', meaning: 'Acceptance passed', next: 'Check approved criteria', requiredForDelivery: true },
-    ] };
-    contract.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
-    config.t3 = { environmentId: environment };
-    config.roles.reviewer = { ...config.roles.dispatcher, permissions: ['review.record'] };
-    config.roles.acceptor = { ...config.roles.dispatcher, permissions: ['acceptance.record'] };
-    const placement = { placement: 'standalone' };
-    writeFileSync(path, stringify({
-      ...config, topology: { ...config.topology, actors: { ...config.topology.actors, reviewer: placement, acceptor: placement } },
-    }));
+    const contract = configureDecisions(config, path);
     const key = managementKey(path);
     await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
     const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
