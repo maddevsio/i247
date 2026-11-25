@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import type { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
@@ -17,7 +17,8 @@ const receiptSchema = z.object({ run: z.object({
 
 export async function startManagement({ values, output }: CliContext) {
   const { configPath, config, management, key } = managementConfiguration(values.config);
-  const run = await recordManagementRun(config, key, () => launch({
+  const { execFileSync: execute } = await import('node:child_process');
+  const run = await recordManagementRun(config, key, () => launch(execute, {
     ref: management.ref, configPath, key, params: management.params,
   }));
   output(run, () => `workflow: ${run.workflow}\nrun: ${run.runId}\nstatus: ${run.status}\n`);
@@ -41,11 +42,11 @@ function managementConfiguration(path: string | undefined) {
   return { configPath, config, management, key };
 }
 
-function launch({ ref, configPath, key, params }: {
+function launch(execute: typeof execFileSync, { ref, configPath, key, params }: {
   ref: string; configPath: string; key: string; params: Record<string, string | number>;
 }) {
   const [command, ...args] = cliCommand(['t3']);
-  const result = execFileSync(command, [
+  const result = execute(command, [
     ...args, 'workflow', 'start', '--key', key, '--json',
     '--input', JSON.stringify({ configPath, ...params }), ref,
   ], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });

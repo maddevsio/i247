@@ -31,6 +31,7 @@ function requireScopes(scopes: string) {
 
 /** A failed write is uncertain: retain published evidence and require observation before retrying. */
 export function mergeGithubDelivery(settings: ReadinessConfig, pr: number, head: string) {
+  settings.beforeMerge?.();
   try {
     githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', head], { encoding: 'utf8', timeout: 30000 });
   } catch (error) {
