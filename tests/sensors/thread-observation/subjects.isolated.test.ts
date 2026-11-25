@@ -93,7 +93,7 @@ it('reports missing or unreadable task-instance receipts without using global wo
   expect(observationSubjects(setup.config)).toMatchObject([{ role: 'observer', binding: { stateStatus: asymmetric.stringContaining('unavailable') } }]);
 });
 
-it('selects opt-in worker task instances and shows actionable observations only to their actual parent', async () => {
+it('selects opt-in worker task instances and shows current queue facts only to the actual parent, including ordinary workers', async () => {
   const setup = stateInstallation(); renameRoles(setup.config, { coordinator: 'planner', supervisor: 'observer', implementer: 'builder' });
   const key = registerInstance(setup, 'builder', 'worker-thread', '42', 'planner', ['host receipt', 'host task receipt']);
   assign(42, 'builder', 'worker-thread');
@@ -118,7 +118,12 @@ pendingRequestCount:1,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`)
   expect((await read()).subjects.some(subject => subject.key === key)).toBe(false);
   writeFileSync(cli, `console.log(JSON.stringify({thread:{threadId:process.argv[4],activeRunId:null,status:'completed',
 pendingRequestCount:0,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`);
-  expect((await read('planner')).subjects.some(subject => subject.key === key)).toBe(false);
+  expect((await read('planner')).subjects.find(subject => subject.key === key)).toMatchObject({
+    issue: 42, actionable: false, observation: { queue: { runtime: { pendingRuntimeRequests: 0 } } },
+  });
+  expect((await read('observer')).subjects.some(subject => subject.key === key)).toBe(false);
   writeFileSync(cli, 'console.log(JSON.stringify({ thread: { threadId: process.argv[4] } }));');
-  expect((await read('planner')).subjects.some(subject => subject.key === key)).toBe(false);
+  expect((await read('planner')).subjects.find(subject => subject.key === key)).toMatchObject({
+    issue: 42, actionable: false, observation: { queue: { queuedCount: null, runtime: null } },
+  });
 });

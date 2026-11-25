@@ -7,7 +7,7 @@ import { snapshot } from './fixtures.js';
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 const execute = vi.mocked(execFile);
-afterEach(() => vi.resetAllMocks());
+afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 
 function rawMetadata() {
   return { thread: { ...snapshot().runtime!.thread, latestRunId: 'last-run', providerInstanceId: 'synthetic-provider', model: 'synthetic-model',
@@ -19,6 +19,7 @@ describe('verified executable thread metadata boundary', () => {
   it.each([{ command: '/portable/bin/t3' }, { command: ['node', '/portable/t3.mjs'] }])('reads configured $command without collecting messages', async ({ command }) => {
     mockMetadata(execFile, () => JSON.stringify(rawMetadata()));
     const input = snapshot();
+    vi.useFakeTimers().setSystemTime(new Date(input.now));
     const result = await readThreadMetadata(command, input.subject, () => input.now, input.freshMs);
     const [executable, args, options] = execute.mock.calls[0];
     expect(executable).toBe(typeof command === 'string' ? command : process.execPath);

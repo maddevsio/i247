@@ -100,11 +100,11 @@ export function threadSensorBrief(data: unknown, actNow: boolean | null): string
   return `thread-observation: ${brief} · act-now=${actNow ? 'yes' : 'unknown'}\n`;
 }
 
-/** Worker observations travel only to their receipt-backed owning coordinator when actionable. */
+/** Current worker observations travel only to their receipt-backed owning coordinator. */
 export function threadObservationForAudience(raw: unknown, role?: string) {
   const data = raw as Awaited<ReturnType<typeof threadObservationSensor>>;
   if (!data || !Array.isArray(data.subjects) || !data.subjects.length) return raw;
-  const subjects = data.subjects.filter(subject => !subject.worker || ('rosterComplete' in data || subject.actionable) && subject.recipientRole === role);
+  const subjects = data.subjects.filter(subject => !subject.worker || ('rosterComplete' in data || typeof subject.issue === 'number' || subject.actionable) && subject.recipientRole === role);
   return { ...data, subjects, brief: subjects.length ? subjects.map(subject => subject.brief).join('; ')
     : 'unknown; no actionable subjects for this audience' };
 }
