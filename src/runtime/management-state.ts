@@ -1,4 +1,5 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { FactoryConfig } from '../config/config.js';
@@ -11,10 +12,38 @@ interface ManagementRun {
   status: string;
 }
 
+export function managementKey(configPath: string) {
+  return `i247-management-${createHash('sha256').update(realpathSync(configPath)).digest('hex')}`;
+}
+
+/** Observe persisted STOP before a workflow installation admits a new write. */
+export function assertManagementRunning(config: FactoryConfig, configPath: string) {
+  const path = safePath(join(stateLocation(config).directory, 'workflow.sqlite'));
+  if (!existsSync(path)) return;
+  const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(path, { readOnly: true });
+  try {
+    assertInstallation(database, managementKey(configPath));
+    assertNotStopped(database);
+  } finally {
+    database.close();
+  }
+}
+
+function assertInstallation(database: DatabaseSync, key: string) {
+  if (database.prepare('SELECT key FROM management_installation WHERE id = 1').get()?.key !== key) {
+    throw new VerbRefusal('Selected configuration belongs to another workflow installation. Choose a dedicated state.directory.');
+  }
+}
+
+function assertNotStopped(database: DatabaseSync) {
+  if (database.prepare('SELECT stopped FROM management_stop WHERE id = 1').get()) {
+    throw new VerbRefusal('STOP is active for this installation.');
+  }
+}
+
 export function recordManagementRun(config: FactoryConfig, key: string, start: () => ManagementRun) {
   return updateManagement(config, key, database => {
-    const stopped = database.prepare('SELECT stopped FROM management_stop WHERE id = 1').get();
-    if (stopped) throw new VerbRefusal('STOP is active for this installation.');
+    assertNotStopped(database);
     const run = start();
     database.prepare(`
       INSERT INTO management_run (key, run, workflow) VALUES (?, ?, ?)
@@ -50,9 +79,7 @@ async function updateManagement<T>(config: FactoryConfig, key: string, operation
       );
     `);
     database.prepare('INSERT OR IGNORE INTO management_installation (id, key) VALUES (1, ?)').run(key);
-    if (database.prepare('SELECT key FROM management_installation WHERE id = 1').get()?.key !== key) {
-      throw new VerbRefusal('Selected configuration belongs to another workflow installation. Choose a dedicated state.directory.');
-    }
+    assertInstallation(database, key);
     const result = operation(database);
     database.exec('COMMIT');
     return result;

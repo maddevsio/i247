@@ -1,3 +1,6 @@
+import { assertManagementRunning } from '../../src/runtime/management-state.js';
+import { loadConfig } from '../../src/config/config-file.js';
+import { admitCliWriter } from '../../src/cli/cli-admission.js';
 import '../fixtures/onboarding/startup-mocks.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -29,9 +32,12 @@ it('leaves diagnostics read-only and uses the same installation key on repeated 
     const context = cliInput(['start', '--config', fixture.path, '--format', 'json'], value => output.push(value));
     expect((await inspectStartup(fixture.path)).next).toContain('i247 start');
     expect(execFileSync).not.toHaveBeenCalled();
+    const config = loadConfig(fixture.path);
+    expect(() => assertManagementRunning(config, fixture.path)).not.toThrow();
 
     vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ run: receipt }));
     await startManagement(context);
+    expect(() => assertManagementRunning(config, fixture.path)).not.toThrow();
     await startManagement(context);
 
     const calls = vi.mocked(execFileSync).mock.calls;
@@ -65,6 +71,11 @@ it('persists STOP and refuses a later start before calling T3', async () => {
     const output: string[] = [];
     await stopInstallation(cliInput(['stop', '--config', fixture.path], value => output.push(value)));
     expect(output.join('')).toContain('STOP is active');
+    for (const command of ['task-assign', 'ci-dispatch', 'deliver']) {
+      const writer = cliInput([command, '--config', fixture.path], () => {});
+      writer.values.project = fixture.config.id;
+      expect(() => admitCliWriter(writer)).toThrow('STOP is active');
+    }
     await expect(startManagement(cliInput(['start', '--config', fixture.path], () => {}))).rejects.toThrow('STOP is active');
     expect(execFileSync).not.toHaveBeenCalled();
   });
