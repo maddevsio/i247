@@ -1,0 +1,174 @@
+{
+  "common": {
+    "unknown": "неизвестно",
+    "of": "из",
+    "digest": {
+      "title": "Сводка",
+      "host": "Хост",
+      "workers": "Воркеры\nАктивные: %s",
+      "workersUnavailable": "нет полных данных"
+    },
+    "conflicts": {
+      "top": "топ-%s",
+      "none": "нет конфликтов"
+    },
+    "noBoard": "Задачи: новых данных нет.",
+    "host": {
+      "load": "Нагрузка за 5 мин: %s на %s CPU",
+      "diskFree": "Диск: свободно",
+      "diskSpace": "ГБ"
+    }
+  },
+  "digestMetrics": {
+    "labels": {
+      "delivery": "Поставки",
+      "attempts": "Попытки CI на поставку",
+      "reruns": "Повторы при смене базы",
+      "messages": "Сообщения CRD",
+      "inbound": "Входящие",
+      "noIntent": "Без распознанного типа",
+      "duplicates": "Повторные fyi",
+      "perHour": "Входящих за час"
+    }
+  },
+  "board": {
+    "compactStages": {
+      "implementation": "разработка",
+      "ci": "CI",
+      "review": "ревью",
+      "delivery": "поставка"
+    },
+    "compact": {
+      "heading": "Открытые задачи",
+      "counts": "Готовы=%s; ожидают=%s; бэклог=%s; открытые PR=%s"
+    },
+    "human": {
+      "title": "Задачи",
+      "incomplete": "Норма: нет полных данных",
+      "counts": "Готовы к работе: %s · В работе: %s · Бэклог: %s",
+      "over": "⚠ Дольше нормы",
+      "within": "В пределах нормы",
+      "unknownAge": "Возраст неизвестен",
+      "stages": {
+        "implementation": "Разработка",
+        "review": "Ревью",
+        "delivery": "Доставка",
+        "done": "Завершено"
+      },
+      "elapsed": "%s ч %s мин",
+      "step": "шаг: %s · в работе %s при норме 1 ч"
+    }
+  },
+  "quota": {
+    "credit": {
+      "label": "Кредиты",
+      "unlimited": "без ограничений",
+      "available": "есть",
+      "none": "нет"
+    },
+    "window": {
+      "label": "окно",
+      "monthly": "месячная квота",
+      "remaining": "осталось",
+      "reset": "сброс",
+      "expired": "окно истекло"
+    },
+    "pool": "Пул",
+    "resets": "Банк RESET",
+    "lastKnown": {
+      "label": "Последние известные данные",
+      "ageUnknown": "возраст неизвестен"
+    }
+  },
+  "capacity": {
+    "heading": "Ресурсы",
+    "observation": "Данные",
+    "freshness": {
+      "stale": "устарели",
+      "unknown": "неизвестны"
+    },
+    "missing": {
+      "unavailable": "данные недоступны"
+    },
+    "lastKnown": "последние известные данные",
+    "ordinary": {
+      "available": "обычная квота доступна",
+      "unavailable": "обычная квота ограничена",
+      "unverified": "обычная квота не подтверждена",
+      "credits continuation": "обычная квота ограничена; продолжение за кредиты разрешено политикой"
+    },
+    "summary": {
+      "available": "доступно",
+      "unavailable": "недоступно",
+      "unverified": "не подтверждено",
+      "credits continuation": "продолжение за кредиты"
+    },
+    "monthlyExhausted": "месячная квота исчерпана",
+    "policy": "Ограничение",
+    "githubBudgetLow": "GitHub: бюджет низкий."
+  },
+  "remedy": {
+    "credits": "Политика разрешает продолжение за кредиты.",
+    "observation": "Порог превышен в режиме наблюдения.",
+    "stopGitHub": "примени настроенную остановку для GitHub",
+    "stopProvider": "приостанови новые назначения на %s",
+    "act": "Действуй",
+    "resetUnknown": " (время сброса неизвестно)",
+    "untilListedReset": " до указанного сброса",
+    "until": "до",
+    "narrow": "Действуй: соблюдай лимит для %s — %s исполнителей%s.",
+    "reset": "Настроенное действие: сброс квоты %s через capacity-reset.",
+    "notify": "Настроенное действие: уведомление."
+  },
+  "advice": {
+    "missing": "не измерено",
+    "scheduler": "Состояние планировщика",
+    "decide": "Решай сам по доступным данным.",
+    "normal": "Действие не требуется.",
+    "noObservations": "Наблюдения отсутствуют.",
+    "headings": {
+      "team": "Команда",
+      "quotas": "Квоты"
+    }
+  },
+  "quotaAdvice": {
+    "intervals": {
+      "weekly": "недельная квота",
+      "fiveHours": "пятичасовая квота"
+    },
+    "window": "квота за %s мин",
+    "backoff": "проверка квоты временно отложена",
+    "tokenExpired": "токен истёк",
+    "measurementMissing": "текущее измерение отсутствует",
+    "unmeasured": "остаток не измерен",
+    "unknown": "квота неизвестна",
+    "disallowed": "источник запрещает обычное использование",
+    "rule": "%s при остатке ниже %s%",
+    "incomplete": "остаток измерен не полностью",
+    "unresolved": "остаток в одном или нескольких пулах не измерен. Не подтверждены правила"
+  },
+  "thread": {
+    "title": "Треды T3",
+    "execution": {
+      "running": "работает",
+      "runtime": "ждёт ответа среды",
+      "thread": "ждёт тред",
+      "completed": "завершил работу",
+      "unknown": "состояние неизвестно"
+    },
+    "background": "ждёт фоновые операции (%s)",
+    "context": "контекст",
+    "queue": {
+      "label": "очередь",
+      "unavailable": "очередь не измерена",
+      "atLeast": "не менее "
+    },
+    "oldestWait": "старейшее ожидание %s с",
+    "threshold": "превышен порог %s"
+  },
+  "quotaAdviceStyles": {
+    "notify": "уведомление",
+    "narrow": "ограничение",
+    "stop": "остановка"
+  }
+}

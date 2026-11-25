@@ -1,6 +1,6 @@
 import { eligibleWorkerRoles } from '../sensors/thread-observation/current-roster.js';
 import type { FactoryConfig } from '../config/config.js';
-import { rendererCopy } from '../locales/renderer-copy.js';
+import { localeMessages } from '../locales/locale-catalog.js';
 import type { threadObservationSensor } from '../sensors/thread-observation/sensor.js';
 
 type Subject = Awaited<ReturnType<typeof threadObservationSensor>>['subjects'][number];
@@ -37,5 +37,5 @@ export function activeWorkerCount(config: FactoryConfig, raw: unknown, now: numb
 }
 
 export function workerDigest(active: number | null | undefined, language: string) {
-  return rendererCopy(language).digest.workers(active);
+  return localeMessages(language).digest.workers(active);
 }

@@ -68,7 +68,8 @@ it('retains a configured timezone in the legacy compact capacity heading', () =>
   expect(compact).not.toMatch(/45%|RESET|Credits/);
   const english = capacityLines(data, 'fixture', 'en', 'America/New_York', true);
   expect(capacityLines(data, 'fixture', 'de-DE', 'America/New_York', true)).toEqual(english);
-  expect(capacityLines(data, 'fixture', 'RU-RU', 'America/New_York', true)).toEqual(english);
+  expect(capacityLines(data, 'fixture', 'RU-RU', 'America/New_York', true))
+    .toEqual(capacityLines(data, 'fixture', 'ru', 'America/New_York', true));
 });
 
 it('identifies the OpenCode Go monthly limit and reset in both role feeds and Telegram', () => {

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { boardStageCounts, projectBoard } from '../board/board.js';
 import { taskLabelEqual } from '../config/policy.js';
 import type { FactoryConfig } from '../config/config.js';
-import { rendererCopy } from '../locales/renderer-copy.js';
+import { localeMessages } from '../locales/locale-catalog.js';
 import { stalledReactionLine } from '../task/task-stalled.js';
 
 const schema = z.object({
@@ -49,27 +49,27 @@ export function boardComparison(data: z.infer<typeof schema>) {
 }
 
 export function boardBrief(data: z.infer<typeof schema>, language = 'en') {
-  const copy = rendererCopy(language).board.compact;
+  const copy = localeMessages(language).board.compact;
   const stages = Object.entries(data.stages).map(([stage, count]) => `${copy.stages[stage] ?? stage}=${count}`).join(' ');
   const advice = stalledBrief(data);
   return `${copy.heading(data.tasks)}; ${stages}\n${copy.counts(data.ready, data.waiting, data.backlog, data.openPrs)}${advice ? `\n${advice}` : ''}`;
 }
 
 type HumanTask = ReturnType<typeof projectBoard>['tasks'][number];
-type HumanCopy = ReturnType<typeof rendererCopy>['board']['human'];
+type BoardMessages = ReturnType<typeof localeMessages>['board']['human'];
 
 function taskAge(task: HumanTask, now: number | undefined) {
   const elapsed = task.startedAt && now !== undefined ? now - Date.parse(task.startedAt) : NaN;
   return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null;
 }
 
-function elapsedWork(age: number, copy: HumanCopy) {
+function elapsedWork(age: number, copy: BoardMessages) {
   const hours = Math.floor(age / millisecondsPerHour);
   const minutes = Math.floor(age / millisecondsPerMinute) % minutesPerHour;
   return copy.elapsed(hours, minutes);
 }
 
-function normLines(tasks: HumanTask[], copy: HumanCopy, now: number | undefined) {
+function normLines(tasks: HumanTask[], copy: BoardMessages, now: number | undefined) {
   const rows = tasks.map(task => ({ task, age: taskAge(task, now) }));
   const over = rows.filter(row => row.age !== null && row.age > millisecondsPerHour);
   const unknown = rows.filter(row => row.age === null).length;
@@ -82,7 +82,7 @@ function normLines(tasks: HumanTask[], copy: HumanCopy, now: number | undefined)
 
 /** Unique owning board rows, including CI/review/delivery; triage never resets original work age. */
 export function boardHumanBrief(data: z.infer<typeof schema>, language = 'en', now?: number) {
-  const copy = rendererCopy(language).board.human;
+  const copy = localeMessages(language).board.human;
   const board = data.snapshot as ReturnType<typeof projectBoard> | undefined;
   const tasks = Array.isArray(board?.tasks) ? [...new Map(board.tasks.map(task => [task.issue, task])).values()] : null;
   if (tasks === null) return [copy.title, copy.counts(copy.unknown, copy.unknown, copy.unknown), copy.incomplete].join('\n');

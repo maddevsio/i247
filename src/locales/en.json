@@ -1,0 +1,169 @@
+{
+  "common": {
+    "unknown": "unknown",
+    "of": "of",
+    "digest": {
+      "title": "Digest",
+      "host": "Host",
+      "workers": "Workers\nActive: %s",
+      "workersUnavailable": "incomplete data"
+    },
+    "conflicts": {
+      "top": "top %s",
+      "none": "no conflicts"
+    },
+    "noBoard": "Board: No new data.",
+    "host": {
+      "load": "Load over 5m: %s on %s CPU",
+      "diskFree": "Disk: free",
+      "diskSpace": "GB"
+    }
+  },
+  "digestMetrics": {
+    "labels": {
+      "delivery": "Deliveries",
+      "attempts": "CI attempts per delivery",
+      "reruns": "Base-change reruns",
+      "messages": "CRD messages",
+      "inbound": "Inbound",
+      "noIntent": "Unrecognized intent",
+      "duplicates": "Duplicate fyi",
+      "perHour": "Inbound in the last hour"
+    }
+  },
+  "board": {
+    "compactStages": {},
+    "compact": {
+      "heading": "open tasks",
+      "counts": "ready=%s; waiting=%s; backlog=%s; open PRs=%s"
+    },
+    "human": {
+      "title": "Tasks",
+      "incomplete": "Norm: incomplete data",
+      "counts": "Ready: %s · In progress: %s · Backlog: %s",
+      "over": "⚠ Over norm",
+      "within": "Within norm",
+      "unknownAge": "Age unknown",
+      "stages": {
+        "implementation": "Implementation",
+        "review": "Review",
+        "delivery": "Delivery",
+        "done": "Done"
+      },
+      "elapsed": "%sh %sm",
+      "step": "step: %s · working %s against 1h norm"
+    }
+  },
+  "quota": {
+    "credit": {
+      "label": "Credits",
+      "unlimited": "unlimited",
+      "available": "available",
+      "none": "none"
+    },
+    "window": {
+      "label": "window",
+      "monthly": "monthly quota",
+      "remaining": "remaining",
+      "reset": "reset",
+      "expired": "expired window"
+    },
+    "pool": "Pool",
+    "resets": "RESET bank",
+    "lastKnown": {
+      "label": "last known",
+      "ageUnknown": "age unknown"
+    }
+  },
+  "capacity": {
+    "heading": "Capacity",
+    "observation": "Observation",
+    "freshness": {
+      "stale": "stale",
+      "unknown": "unknown"
+    },
+    "missing": {
+      "unavailable": "observation unavailable"
+    },
+    "lastKnown": "last known",
+    "ordinary": {
+      "available": "ordinary quota available",
+      "unavailable": "ordinary quota limited",
+      "unverified": "ordinary quota unverified",
+      "credits continuation": "ordinary quota limited; credits continuation permitted by policy"
+    },
+    "summary": {
+      "available": "available",
+      "unavailable": "unavailable",
+      "unverified": "unverified",
+      "credits continuation": "credits continuation"
+    },
+    "monthlyExhausted": "monthly quota exhausted",
+    "policy": "Policy",
+    "githubBudgetLow": "GitHub: budget low."
+  },
+  "remedy": {
+    "credits": "Policy permits continuation on credits.",
+    "observation": "Threshold crossed in observation mode.",
+    "stopGitHub": "apply the configured GitHub stop",
+    "stopProvider": "pause new %s assignments",
+    "act": "Act",
+    "resetUnknown": " (reset time unknown)",
+    "untilListedReset": " until the listed reset",
+    "until": "until",
+    "narrow": "Act: observe the %s cap of %s implementers%s.",
+    "reset": "Configured action: reset the %s quota via capacity-reset.",
+    "notify": "Configured action: notify."
+  },
+  "advice": {
+    "missing": "unmeasured",
+    "scheduler": "Scheduler state",
+    "decide": "Decide using the available evidence.",
+    "normal": "No action required.",
+    "noObservations": "No observations.",
+    "headings": {
+      "team": "Team",
+      "quotas": "Quotas"
+    }
+  },
+  "quotaAdvice": {
+    "intervals": {
+      "weekly": "weekly quota",
+      "fiveHours": "five-hour quota"
+    },
+    "window": "%s-minute quota",
+    "backoff": "quota check temporarily deferred",
+    "tokenExpired": "token expired",
+    "measurementMissing": "current measurement missing",
+    "unmeasured": "remaining quota unmeasured",
+    "unknown": "quota unknown",
+    "disallowed": "source disallows ordinary usage",
+    "rule": "%s below %s%",
+    "incomplete": "remaining quota incompletely measured",
+    "unresolved": "remaining quota in one or more pools is unmeasured. Unresolved rules"
+  },
+  "thread": {
+    "title": "T3 threads",
+    "execution": {
+      "running": "running",
+      "runtime": "waiting on runtime request",
+      "thread": "waiting on thread",
+      "completed": "completed",
+      "unknown": "state unknown"
+    },
+    "background": "waiting on background operations (%s)",
+    "context": "context",
+    "queue": {
+      "label": "queue",
+      "unavailable": "queue unavailable",
+      "atLeast": "at least "
+    },
+    "oldestWait": "oldest wait %ss",
+    "threshold": "threshold %s crossed"
+  },
+  "quotaAdviceStyles": {
+    "notify": "notify",
+    "narrow": "narrow",
+    "stop": "stop"
+  }
+}
