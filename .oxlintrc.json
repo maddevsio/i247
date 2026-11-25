@@ -205,6 +205,16 @@
     },
     {
       "files": [
+        "src/github/**/*.ts",
+        "src/config/**/*.ts",
+        "src/output/**/*.ts"
+      ],
+      "rules": {
+        "i247-structure/import-direction": "error"
+      }
+    },
+    {
+      "files": [
         "src/commands/*/entry.ts"
       ],
       "rules": {
