@@ -716,7 +716,7 @@
   },
   {
     "verb": "schedule",
-    "fixture": "tests/schedules/schedule-cli.non-isolated.test.ts",
+    "fixture": "tests/schedules/schedule-cli.isolated.test.ts",
     "scenario": "schedule command digest",
     "REST": 0,
     "GraphQL": 0,

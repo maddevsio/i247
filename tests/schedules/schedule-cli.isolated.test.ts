@@ -42,7 +42,8 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
     await assertBudget('schedule command digest', () => runCli(['schedule', '--config', path, '--input', request], vi.fn()));
     reply.thread = id => Response.json({ projection: { thread: projectedThread(id) } });
     send.mockImplementation((_request, socket) => frame(socket, exitSuccess({ sequence: 1 })));
-    await runCli(['schedule', 'run', '--config', path], vi.fn());
+    await assertBudget('schedule command digest', () => runCli(['schedule', 'run', '--config', path], vi.fn()));
+    expect(send).toHaveBeenCalledOnce();
 
     await expect(runCli(['schedule', 'status', '--config', path, '--send-owner-now'], vi.fn())).rejects.toThrow('--send-owner-now requires schedule run');
     await expect(runCli(['schedule', 'run', '--config', path, '--send-owner-now'], vi.fn())).rejects.toThrow('Immediate owner digest requires');
