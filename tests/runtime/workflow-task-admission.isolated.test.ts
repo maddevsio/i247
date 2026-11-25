@@ -25,7 +25,6 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     config.t3 = { environmentId: 'fixture', management: {
       ref: 'i247-management', params: { project: 'fixture', issue: 878, supervisorWaitMs: 1000, coordinatorWaitMs: 1000 },
     } };
-    config.roles.dispatcher.permissions.push('task.assign');
     writeFileSync(path, stringify(config));
     await expect(assignWorkflowTask(path, 879)).rejects.toThrow('not selected');
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('no confirmed launch');
@@ -34,6 +33,9 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('No coordinator assignment');
     await expect(managementRoute(path)).rejects.toThrow('must have supervision.read');
     config.roles.dispatcher.permissions.push('supervision.read');
+    writeFileSync(path, stringify(config));
+    await expect(managementRoute(path)).rejects.toThrow('one configured role with task.assign');
+    config.roles.dispatcher.permissions.push('task.assign');
     writeFileSync(path, stringify(config));
     await expect(managementRoute(path)).resolves.toMatchObject({ coordinator: { role: 'dispatcher' } });
     const coordinator = { threadId: 'coordinator', environment: 'fixture' };

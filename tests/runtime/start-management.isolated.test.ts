@@ -12,6 +12,7 @@ import { inspectStartup } from '../../src/onboarding/start.js';
 import { probe } from '../../src/onboarding/process.js';
 import { startManagement, stopInstallation } from '../../src/runtime/start-management.js';
 import { startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { schedulingSchema } from '../../src/config/schedule-config.js';
 
 vi.mock('node:child_process', async original => ({
   ...await original<typeof import('node:child_process')>(), execFileSync: vi.fn(),
@@ -126,6 +127,17 @@ it('reports the disabled-workflows diagnostic from T3 stderr', async () => {
   await withStartupFixture(async fixture => {
     writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
     await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-disabled' });
+    expect(execFileSync).not.toHaveBeenCalled();
+  });
+});
+
+it('refuses to start T3 alongside a configured legacy scheduler', async () => {
+  vi.mocked(probe).mockImplementation(startupProbe('main'));
+  await withStartupFixture(async fixture => {
+    const scheduling = schedulingSchema.parse({ command: ['t3'], threads: {}, schedules: {} });
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3, scheduling }));
+    await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-config' });
+    await expect(startManagement(cliInput(['start', '--config', fixture.path], () => {}))).rejects.toThrow('Remove scheduler');
     expect(execFileSync).not.toHaveBeenCalled();
   });
 });
