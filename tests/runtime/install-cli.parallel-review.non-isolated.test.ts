@@ -17,7 +17,7 @@ it('switches an installed runtime with retained review evidence and pending exac
       cwd: root, encoding: 'utf8', timeout: 30000,
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, XDG_CACHE_HOME: join(temp.path, 'cache'), I247_SWITCH_DIRECTORY: temp.path },
     });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, JSON.stringify({ stderr: result.stderr, signal: result.signal, error: result.error?.message })).toBe(0);
     expect(result.stdout).toContain('PASS:');
   } finally { temp.remove(); }
 }, 60000);

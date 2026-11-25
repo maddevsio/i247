@@ -65,5 +65,3 @@ superseded_by: null
 - Precedence — [PR #490](https://github.com/maddevsio/i247/pull/490) permits ordinary CI with priority notices.
 - Retained gates — explicit narrow queue bounds, identity, ownership and delivery checks remain.
 - Provider roles — [PR #550](https://github.com/maddevsio/i247/pull/550) scopes provider strategies to configured roles.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

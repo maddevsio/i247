@@ -12,7 +12,7 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
   try {
     const path = installWorkflows(process.cwd(), directory.path);
     expect(readFileSync(path)).toEqual(readFileSync('workflows/management.ts'));
-    const prior = join(directory.path, 'workflows', 'i247-management.7.ts');
+    const prior = join(directory.path, 'workflows', 'i247-management.9.ts');
     writeFileSync(prior, 'retained scenario');
     const priorRetry = join(directory.path, 'workflows', 'i247-retry-acceptance.1.ts');
     writeFileSync(priorRetry, 'retained acceptance scenario');
@@ -22,6 +22,8 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
     for (const piece of ['shared.ts', 'task.ts']) {
       expect(readFileSync(join(directory.path, 'workflows', 'v9', piece))).toEqual(readFileSync(join('workflows', 'v9', piece)));
     }
+    expect(readFileSync(join(directory.path, 'workflows', 'v10', 'roles.ts'))).toEqual(readFileSync('workflows/v10/roles.ts'));
+    expect(readFileSync(join(directory.path, 'workflows', 'i247-observe-host.1.ts'))).toEqual(readFileSync('workflows/observe-host.ts'));
     expect(readFileSync(join(directory.path, 'workflows', 'i247-retry-acceptance.2.ts'))).toEqual(readFileSync('workflows/retry-acceptance.ts'));
     writeFileSync(path, 'existing version');
     expect(() => installWorkflows(process.cwd(), directory.path)).toThrow('Publish changes as a new workflow version');
@@ -34,8 +36,8 @@ it('selects the T3 data directory from the environment or the current home', () 
   const home = vi.mocked(os.homedir).mockReturnValue(directory.path);
   try {
     vi.stubEnv('T3CODE_HOME', directory.path);
-    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.9.ts'));
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.10.ts'));
     vi.stubEnv('T3CODE_HOME', undefined);
-    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.9.ts'));
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.10.ts'));
   } finally { vi.unstubAllEnvs(); home.mockRestore(); directory.remove(); }
 });

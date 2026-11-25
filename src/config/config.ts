@@ -117,6 +117,10 @@ export const configSchema = z.strictObject({
     environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/).describe("Linked T3 environment ID."),
     management: z.strictObject({
       ref: z.string().regex(/^[a-z][a-z0-9-]*$/).describe("Installed management workflow name."),
+      intervals: z.strictObject({
+        supervisorWaitMs: z.int().positive().describe("Maximum T3 wait before the next supervisor pass in milliseconds."),
+        coordinatorWaitMs: z.int().positive().describe("Maximum T3 wait before the next coordinator pass in milliseconds."),
+      }).optional().describe("Enable continuous role passes with independent waits."),
       params: z.strictObject({
         project: text.describe("T3 project selector."),
         issue: githubNumberSchema.optional().describe("Owner-selected issue for the management run."),
