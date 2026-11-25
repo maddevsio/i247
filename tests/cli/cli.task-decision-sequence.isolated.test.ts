@@ -1,4 +1,4 @@
-import { assign, configured, data, decide, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { assign, configured, data, decide, fixtureFile, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -84,6 +84,46 @@ it('refuses other writers during a pending result and permits the owning command
   ] as const) expect(() => run(command, fields, actor)).toThrow(pending);
   verbState.f.hook();
   expect(run('task-impl', { pr: 17, summary: 'Candidate' })).toMatchObject({ result: { status: 'published' } });
+});
+
+it('reports unsupported headings and recovers the existing candidate after the PR body is corrected', async () => {
+  const f = verbState.f;
+  const original = f.pull.body;
+  const sectionBody = 'Operator instructions that must stay in the PR body';
+  f.pull.body += `\n## Supervisor risks 1–10 ##\n\n${sectionBody}\n\nOperator backstop ##\n===\n\n${sectionBody}\n`;
+  const malformed = f.pull.body;
+  const headings = 'unsupported headings: "Supervisor risks 1–10", "Operator backstop ##"';
+  const statusArgs = ['--config', fixtureFile.path, '--issue', '8', '--pr', '17', 'pr-status'];
+  const output: string[] = [];
+  const showStatus = async () => {
+    await ownerCli.runCli(statusArgs, value => output.push(value));
+    return output.pop()!;
+  };
+  expect(await showStatus()).toContain('retry from the authorized publisher’s session');
+
+  const submit = () => run('task-impl', { pr: 17, summary: 'Candidate' });
+  expect(submit).toThrow(`${headings}. Move the sections to Notes or an issue comment; canonical result preserved. Rerun the original command unchanged from the publisher’s assigned session`);
+  const state = f.state();
+  const receipt = state.requests.find(r => r.command?.verb === 'task-impl')!;
+  expect(receipt.publication).toMatchObject({ status: 'pending', sha: data.candidateSha });
+  expect(receipt.publication!.error).toContain(headings);
+  expect(receipt.publication!.error).not.toContain(sectionBody);
+  const pendingStatus = await showStatus();
+  expect(pendingStatus).toContain(headings);
+  expect(pendingStatus).toContain(`rerun the original command unchanged from the publisher’s assigned session (requestId=${receipt.id})`);
+  expect(pendingStatus).not.toContain(sectionBody);
+  expect(f.pull.body).toBe(malformed);
+  const prWrites = () => f.calls.filter(call => call.patch && call.endpoint.endsWith('/pulls/17'));
+  expect(prWrites()).toHaveLength(0);
+
+  f.pull.body = original;
+  expect(submit()).toMatchObject({ requestId: receipt.id, result: { status: 'published', head: data.candidateSha } });
+  expect(f.state().progress).toEqual(state.progress);
+  expect(f.state().requests).toHaveLength(state.requests.length);
+  expect(f.state().requests.find(r => r.id === receipt.id)?.publication).toMatchObject({ status: 'published', sha: data.candidateSha, error: null });
+  expect(prWrites()).toHaveLength(1);
+  submit();
+  expect(prWrites()).toHaveLength(1);
 });
 
 

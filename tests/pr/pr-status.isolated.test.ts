@@ -172,9 +172,9 @@ it.each(['## Supervisor cleanup', ' ## Cleanup', '  ## Cleanup', '   ## Cleanup'
   const extra = `\n${heading}\n\ngh label delete obsolete\n`;
   ownerPrStatusFixture.prState.current.body = original + extra;
   const writes = ownerPrStatusFixture.prState.writes.length;
-  expect(() => ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toThrow('move it to Notes or an issue comment');
+  expect(() => ownerPrStatus.publishReadiness(ownerPrStatusFixture.example(), 16)).toThrow('Move the sections to Notes or an issue comment');
   expect(ownerPrStatus.prCheck(ownerPrStatusFixture.example(), 16)).toMatchObject({ published: false,
-    blockers: [{ next: asymmetric.stringContaining('move it to Notes or an issue comment') }] });
+    blockers: [{ next: asymmetric.stringContaining('Move the sections to Notes or an issue comment') }] });
   expect(ownerPrStatusFixture.prState.current.body).toBe(original + extra);
   expect(ownerPrStatusFixture.prState.writes).toHaveLength(writes);
   ownerPrStatusFixture.prState.current.body = original;
