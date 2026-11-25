@@ -15,123 +15,156 @@ import { bodyTime, canonicalState, canonicalText, githubFixture } from '../fixtu
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('renders SQLite decisions without issue metadata and clears them for a moved GitHub head', async () => {
-  await withStartupFixture(async ({ config, path }) => {
-    const native = githubFixture('test-spy');
-    const head = native.pull.head.sha;
-    const contract = config.githubReadiness!;
-    contract.repository = native.config.githubReadiness!.repository;
-    contract.bodyWriter = native.config.githubReadiness!.bodyWriter;
-    contract.testFixture = true;
-    contract.taskDefaults = { scopeLabel: 'approved', outcomes: [
-      { id: 'REVIEW', source: 'review', meaning: 'Independent review', next: 'Review current candidate', requiredForDelivery: true },
-      { id: 'ACCEPT', source: 'decision', meaning: 'Independent acceptance', next: 'Check current candidate', requiredForDelivery: true },
-    ] };
-    contract.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
-    const environment = 'target-environment';
-    config.t3 = { environmentId: environment, management: {
-      ref: 'i247-management', params: { project: 'target-workflow', issue: 8, taskBase: 'main' },
-    } };
-    config.roles.implementer = { ...config.roles.dispatcher, alias: 'builder', permissions: ['work.submit'] };
-    config.roles.reviewer = { ...config.roles.dispatcher, permissions: ['review.record'] };
-    config.roles.acceptor = { ...config.roles.dispatcher, permissions: ['acceptance.record'] };
-    const placement = { placement: 'standalone' };
-    writeFileSync(path, stringify({
-      ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: placement, reviewer: placement, acceptor: placement } },
-    }));
-    native.issues.get(8)!.body = canonicalText;
-    native.issues.get(11)!.body = replaceBodyState(canonicalText, canonicalState(11));
-    Object.assign(native.pull.base, { repo: { full_name: contract.repository } });
-    const readGithub = github.github;
-    let reviewEdited = false;
-    let reviewUnavailable: Error | undefined;
-    vi.spyOn(github, 'github').mockImplementation((endpoint, body, full) => {
-      const comment = endpoint.match(/\/issues\/comments\/(\d+)$/);
-      if (!comment) return readGithub(endpoint, body, full);
-      if (reviewUnavailable && comment[1] === '1') throw reviewUnavailable;
-      const item = native.comments.get(17)?.[Number(comment[1]) - 1] as { body: string } | undefined;
-      return { ...item, created_at: bodyTime, ...(reviewEdited && comment[1] === '1' ? { body: 'Edited review' } : {}) };
-    });
-    const args = ['task-status', '--config', path, '--issue', '8'];
-    const readStatus = async (selected = args) => {
-      let json = '';
-      await runCli([...selected, '--format', 'json'], value => { json = value; });
-      return JSON.parse(json);
-    };
-    expect(await readStatus()).toMatchObject({ source: 'workflow-sqlite', workflowAssignment: null, owner: 'Unassigned' });
-    expect(await readStatus(['task-status', '--config', path, '--issue', '11']))
-      .toMatchObject({ source: 'managed-body', owner: 'worker', assignment: { active: true } });
-    const key = managementKey(path);
-    await recordManagementRun(config, key, () => ({ runId: 'management', workflow: 'i247-management', status: 'running' }));
-    const requirements = createHash('sha256').update(requirementsText(canonicalText, contract.taskSections)).digest('hex');
-    const assignment = await recordWorkflowAssignment(config, key, 8, () => requirements);
-    expect(await readStatus()).toMatchObject({ workflowAssignment: assignment, threadId: null, requirementsCurrent: true });
-    const worker = { threadId: 'worker', environment };
-    await bindWorkflowImplementer(config, key, assignment, worker);
-    const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: contract.repository, pr: 17, head });
-    expect(await readStatus()).toMatchObject({ candidate: head, decisions: [{ decision: null }, { decision: null }] });
-
-    vi.spyOn(scopes, 'assignWorkflowTask').mockResolvedValue(assignment);
-    vi.spyOn(workflowCi, 'checkWorkflowCi').mockResolvedValue({ status: 'success', reason: 'verified', tested: head, base: null, run: 'run', wait: false, waitMs: 1000, attempts: 1 });
-    const agent = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, verdict: 'approve', notes: 'Exact candidate reviewed.' });
-    const review = await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' });
-    agent.mockResolvedValue({ head, verdict: 'reject', notes: '## Checked\nThe independent acceptance refused this candidate.' });
-    const acceptance = await publishWorkflowDecision(path, assignment, candidate, 'acceptance', { threadId: 'acceptor' });
-    const prReads = () => native.calls.filter(call => call.endpoint === `repos/${contract.repository}/pulls/17`).length;
-    const beforeStatus = prReads();
-    const status = await readStatus();
-    expect(prReads() - beforeStatus).toBe(1);
-    expect(status).toMatchObject({ owner: 'builder', threadId: worker.threadId, bodyVersion: 0, candidate: head, candidatePr: 17,
-      workflowAssignment: assignment, ci: { status: 'success', candidate_sha: head }, decisions: [
-        { purpose: 'review', decision: { verdict: 'passed', sha: head, evidence: [review.publication] } },
-        { purpose: 'acceptance', decision: { verdict: 'failed', sha: head, evidence: [acceptance.publication] } },
-      ],
-    });
-    let text = '';
-    await runCli(args, value => { text = value; });
-    expect(text).toContain('Exact candidate reviewed.');
-    reviewEdited = true;
-    expect(await readStatus()).toMatchObject({ decisions: [{ decision: null, recheck: expect.stringContaining('no longer matches') }, { decision: { verdict: 'failed' } }] });
-    reviewEdited = false;
-    reviewUnavailable = Object.assign(new Error('Comment missing'), { stderr: 'gh: Not Found (HTTP 404)' });
-    expect(await readStatus()).toMatchObject({ owner: 'builder', ci: { status: 'success' }, decisions: [
-      { decision: null, recheck: expect.stringContaining('comment is missing') }, { decision: { verdict: 'failed' } },
-    ] });
-    reviewUnavailable = Object.assign(new Error('GitHub transport failed'), { stderr: 'gh: Server Error (HTTP 503)' });
-    await expect(readStatus()).rejects.toThrow('GitHub transport failed');
-    reviewUnavailable = undefined;
-    await recordWorkflowCandidate(config, key, assignment, worker, { ...candidate, repository: 'outside/other' });
-    const beforeForeign = prReads();
-    await expect(readStatus()).rejects.toThrow('belongs to another GitHub repository');
-    expect(prReads()).toBe(beforeForeign);
-    await recordWorkflowCandidate(config, key, assignment, worker, candidate);
-    native.pull.number = 19;
-    await expect(readStatus()).rejects.toThrow('recorded T3 candidate identity');
-    native.pull.number = 17;
-    native.pull.head.repo.full_name = 'outside/other';
-    await expect(readStatus()).rejects.toThrow('recorded T3 candidate identity');
-    native.pull.head.repo.full_name = contract.repository;
-    native.issues.get(8)!.body = canonicalText + '\nScope changed.\n';
-    expect(await readStatus()).toMatchObject({
-      requirementsCurrent: false, phase: expect.stringContaining('requirements changed'),
-      decisions: [{ decision: null }, { decision: null }],
-    });
-    native.issues.get(8)!.body = canonicalText;
-    native.pull.head.sha = 'b'.repeat(40);
-    expect(await readStatus()).toMatchObject({
-      candidate: head, candidatePr: 17, pull: { head: { sha: native.pull.head.sha } },
-      decisions: [{ purpose: 'review', decision: null }, { purpose: 'acceptance', decision: null }],
-    });
-    expect(native.ciSpy).toHaveBeenLastCalledWith(expect.anything(), { sha: native.pull.head.sha, pr: '17' });
-    const corrected = await recordWorkflowCandidate(config, key, assignment, worker, { ...candidate, head: native.pull.head.sha });
-    agent.mockResolvedValue({ head: corrected.head, verdict: 'changes', notes: 'Correct the current candidate.' });
-    await publishWorkflowDecision(path, assignment, corrected, 'review', { threadId: 'reviewer' });
-    await stopManagement(config, key);
-    expect(await readStatus()).toMatchObject({
-      candidate: corrected.head, reason: 'The current-head review requested changes.',
-      next: expect.stringContaining('assigned T3 task workflow'),
-      decisions: [{ purpose: 'review', decision: { verdict: 'failed' } }, { purpose: 'acceptance', decision: null }],
-    });
-    expect(native.issues.get(8)!.body).toBe(canonicalText);
-    expect(native.calls.some(call => call.patch)).toBe(false);
+  await withStartupFixture(async fixture => {
+    const context = configure(fixture);
+    const receipts = await assign(context);
+    const { agent } = await decide(context, receipts);
+    await checkComments(context);
+    await checkCandidate(context, receipts);
+    await checkCorrections(context, receipts, agent);
   });
 });
+
+type Startup = Parameters<Parameters<typeof withStartupFixture>[0]>[0];
+function configure({ config, path }: Startup) {
+  const native = githubFixture('test-spy');
+  const contract = config.githubReadiness!;
+  contract.repository = native.config.githubReadiness!.repository;
+  contract.bodyWriter = native.config.githubReadiness!.bodyWriter;
+  contract.testFixture = true;
+  contract.taskDefaults = { scopeLabel: 'approved', outcomes: [
+    { id: 'REVIEW', source: 'review', meaning: 'Independent review', next: 'Review current candidate', requiredForDelivery: true },
+    { id: 'ACCEPT', source: 'decision', meaning: 'Independent acceptance', next: 'Check current candidate', requiredForDelivery: true },
+  ] };
+  contract.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
+  const environment = 'target-environment';
+  config.t3 = { environmentId: environment, management: {
+    ref: 'i247-management', params: { project: 'target-workflow', issue: 8, taskBase: 'main' },
+  } };
+  config.roles.implementer = { ...config.roles.dispatcher, alias: 'builder', permissions: ['work.submit'] };
+  config.roles.reviewer = { ...config.roles.dispatcher, permissions: ['review.record'] };
+  config.roles.acceptor = { ...config.roles.dispatcher, permissions: ['acceptance.record'] };
+  const placement = { placement: 'standalone' };
+  writeFileSync(path, stringify({
+    ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: placement, reviewer: placement, acceptor: placement } },
+  }));
+  native.issues.get(8)!.body = canonicalText;
+  native.issues.get(11)!.body = replaceBodyState(canonicalText, canonicalState(11));
+  Object.assign(native.pull.base, { repo: { full_name: contract.repository } });
+  const readGithub = github.github;
+  const commentState: { edited: boolean; unavailable?: Error } = { edited: false };
+  vi.spyOn(github, 'github').mockImplementation((endpoint, body, full) => {
+    const comment = endpoint.match(/\/issues\/comments\/(\d+)$/);
+    if (!comment) return readGithub(endpoint, body, full);
+    if (commentState.unavailable && comment[1] === '1') throw commentState.unavailable;
+    const item = native.comments.get(17)?.[Number(comment[1]) - 1] as { body: string } | undefined;
+    return { ...item, created_at: bodyTime, ...(commentState.edited && comment[1] === '1' ? { body: 'Edited review' } : {}) };
+  });
+  const args = ['task-status', '--config', path, '--issue', '8'];
+  const readStatus = async (selected = args) => {
+    let json = '';
+    await runCli([...selected, '--format', 'json'], value => { json = value; });
+    return JSON.parse(json) as unknown;
+  };
+  return { config, path, native, contract, readStatus, commentState, args, environment };
+}
+
+type Context = ReturnType<typeof configure>;
+async function assign({ config, path, native, contract, readStatus, environment }: Context) {
+  const head = native.pull.head.sha;
+  expect(await readStatus()).toMatchObject({ source: 'workflow-sqlite', workflowAssignment: null, owner: 'Unassigned' });
+  expect(await readStatus(['task-status', '--config', path, '--issue', '11']))
+    .toMatchObject({ source: 'managed-body', owner: 'worker', assignment: { active: true } });
+  const key = managementKey(path);
+  await recordManagementRun(config, key, () => ({ runId: 'management', workflow: 'i247-management', status: 'running' }));
+  const requirements = createHash('sha256').update(requirementsText(canonicalText, contract.taskSections)).digest('hex');
+  const assignment = await recordWorkflowAssignment(config, key, 8, () => requirements);
+  expect(await readStatus()).toMatchObject({ workflowAssignment: assignment, threadId: null, requirementsCurrent: true });
+  const worker = { threadId: 'worker', environment };
+  await bindWorkflowImplementer(config, key, assignment, worker);
+  const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: contract.repository, pr: 17, head });
+  expect(await readStatus()).toMatchObject({ candidate: head, decisions: [{ decision: null }, { decision: null }] });
+
+  return { key, assignment, worker, candidate };
+}
+
+type Assignment = Awaited<ReturnType<typeof assign>>;
+async function decide({ path, native, contract, readStatus }: Context, { assignment, candidate, worker }: Assignment) {
+  const head = candidate.head;
+  vi.spyOn(scopes, 'assignWorkflowTask').mockResolvedValue(assignment);
+  vi.spyOn(workflowCi, 'checkWorkflowCi').mockResolvedValue({ status: 'success', reason: 'verified', tested: head, base: null, run: 'run', wait: false, waitMs: 1000, attempts: 1 });
+  const agent = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, verdict: 'approve', notes: 'Exact candidate reviewed.' });
+  const review = await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' });
+  agent.mockResolvedValue({ head, verdict: 'reject', notes: '## Checked\nThe independent acceptance refused this candidate.' });
+  const acceptance = await publishWorkflowDecision(path, assignment, candidate, 'acceptance', { threadId: 'acceptor' });
+  const prReads = () => native.calls.filter(call => call.endpoint === `repos/${contract.repository}/pulls/17`).length;
+  const beforeStatus = prReads();
+  const status = await readStatus();
+  expect(prReads() - beforeStatus).toBe(1);
+  expect(status).toMatchObject({ owner: 'builder', threadId: worker.threadId, bodyVersion: 0, candidate: head, candidatePr: 17,
+    workflowAssignment: assignment, ci: { status: 'success', candidate_sha: head }, decisions: [
+      { purpose: 'review', decision: { verdict: 'passed', sha: head, evidence: [review.publication] } },
+      { purpose: 'acceptance', decision: { verdict: 'failed', sha: head, evidence: [acceptance.publication] } },
+    ],
+  });
+  return { agent };
+}
+
+async function checkComments({ args, readStatus, commentState }: Context) {
+  let text = '';
+  await runCli(args, value => { text = value; });
+  expect(text).toContain('Exact candidate reviewed.');
+  commentState.edited = true;
+  expect(await readStatus()).toMatchObject({ decisions: [{ decision: null, recheck: expect.stringContaining('no longer matches') as unknown }, { decision: { verdict: 'failed' } }] });
+  commentState.edited = false;
+  commentState.unavailable = Object.assign(new Error('Comment missing'), { stderr: 'gh: Not Found (HTTP 404)' });
+  expect(await readStatus()).toMatchObject({ owner: 'builder', ci: { status: 'success' }, decisions: [
+    { decision: null, recheck: expect.stringContaining('comment is missing') as unknown }, { decision: { verdict: 'failed' } },
+  ] });
+  commentState.unavailable = Object.assign(new Error('GitHub transport failed'), { stderr: 'gh: Server Error (HTTP 503)' });
+  await expect(readStatus()).rejects.toThrow('GitHub transport failed');
+  commentState.unavailable = undefined;
+}
+
+async function checkCandidate({ config, native, contract, readStatus }: Context, { key, assignment, worker, candidate }: Assignment) {
+  const head = candidate.head;
+  const prReads = () => native.calls.filter(call => call.endpoint === `repos/${contract.repository}/pulls/17`).length;
+  await recordWorkflowCandidate(config, key, assignment, worker, { ...candidate, repository: 'outside/other' });
+  const beforeForeign = prReads();
+  await expect(readStatus()).rejects.toThrow('belongs to another GitHub repository');
+  expect(prReads()).toBe(beforeForeign);
+  await recordWorkflowCandidate(config, key, assignment, worker, candidate);
+  native.pull.number = 19;
+  await expect(readStatus()).rejects.toThrow('recorded T3 candidate identity');
+  native.pull.number = 17;
+  native.pull.head.repo.full_name = 'outside/other';
+  await expect(readStatus()).rejects.toThrow('recorded T3 candidate identity');
+  native.pull.head.repo.full_name = contract.repository;
+  native.issues.get(8)!.body = canonicalText + '\nScope changed.\n';
+  expect(await readStatus()).toMatchObject({
+    requirementsCurrent: false, phase: expect.stringContaining('requirements changed') as unknown,
+    decisions: [{ decision: null }, { decision: null }],
+  });
+  native.issues.get(8)!.body = canonicalText;
+  native.pull.head.sha = 'b'.repeat(40);
+  expect(await readStatus()).toMatchObject({
+    candidate: head, candidatePr: 17, pull: { head: { sha: native.pull.head.sha } },
+    decisions: [{ purpose: 'review', decision: null }, { purpose: 'acceptance', decision: null }],
+  });
+  expect(native.ciSpy).toHaveBeenLastCalledWith(expect.anything(), { sha: native.pull.head.sha, pr: '17' });
+}
+
+async function checkCorrections({ config, path, native, readStatus }: Context, { key, assignment, worker, candidate }: Assignment,
+  agent: Awaited<ReturnType<typeof decide>>['agent']) {
+  const corrected = await recordWorkflowCandidate(config, key, assignment, worker, { ...candidate, head: native.pull.head.sha });
+  agent.mockResolvedValue({ head: corrected.head, verdict: 'changes', notes: 'Correct the current candidate.' });
+  await publishWorkflowDecision(path, assignment, corrected, 'review', { threadId: 'reviewer' });
+  await stopManagement(config, key);
+  expect(await readStatus()).toMatchObject({
+    candidate: corrected.head, reason: 'The current-head review requested changes.',
+    next: expect.stringContaining('assigned T3 task workflow') as unknown,
+    decisions: [{ purpose: 'review', decision: { verdict: 'failed' } }, { purpose: 'acceptance', decision: null }],
+  });
+  expect(native.issues.get(8)!.body).toBe(canonicalText);
+  expect(native.calls.some(call => call.patch)).toBe(false);
+}
