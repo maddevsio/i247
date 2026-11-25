@@ -20,7 +20,7 @@ it('does not turn absent worker coverage into zero, including the installed empt
   expect(activeWorkerCount(settings(), { subjects: [subject('implementer', 'one')] }, now)).toBeNull();
   expect(workerDigest(null, 'ru')).toBe('Воркеры\nАктивные: нет полных данных');
   expect(workerDigest(undefined, 'en')).toBe('Workers\nActive: incomplete data');
-  expect(workerDigest(undefined, 'RU-RU')).toBe('Workers\nActive: incomplete data');
+  expect(workerDigest(undefined, 'RU-RU')).toBe('Воркеры\nАктивные: нет полных данных');
 });
 
 it('counts fresh executing threads once, includes reviewers and excludes supervisory/coordinating roles', () => {

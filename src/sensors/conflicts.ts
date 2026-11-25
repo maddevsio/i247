@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { rendererCopy } from '../locales/renderer-copy.js';
+import { localeMessages } from '../locales/locale-catalog.js';
 import { conflictHotspots } from '../quality/conflict-hotspots.js';
 
 export const conflictsSensor = {
@@ -29,7 +29,7 @@ export function conflictsBrief(raw: unknown, language: string) {
   if (!presentation) return;
   const { since, files, topN } = presentation;
   const days = Number(since.slice(0, -1));
-  const copy = rendererCopy(language).conflicts;
+  const copy = localeMessages(language).conflicts;
   const top = topN === undefined ? '' : ` · ${copy.top(topN)}`;
   const ranked = files.map(({ file, count }) => `${file} — ${count}`).join(', ');
   return `${copy.window(days)}${top}: ${ranked || copy.none}`;

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { hostCpu } from './host-cpu.js';
 import { hostDisk, hostDiskBrief, hostDiskSchema } from './host-disk.js';
 import type { FactoryConfig } from '../config/config.js';
-import { rendererCopy } from '../locales/renderer-copy.js';
+import { localeMessages } from '../locales/locale-catalog.js';
 
 /** Kernel-maintained five-minute load, sampled once per observation. */
 export const hostLoadSensor = {
@@ -29,9 +29,9 @@ export function hostLoadBrief(data: HostLoad, thresholds: { path: string; above:
   return `host load ${value} (5m) / ${data.cpus} CPU${cpuBrief(data)}${thresholds.map(row => ` (${row.path} above ${row.above})`).join('')}${data.disk ? `; ${hostDiskBrief(data.disk)}` : ''}`;
 }
 
-type HostCopy = ReturnType<typeof rendererCopy>['host'];
+type HostMessages = ReturnType<typeof localeMessages>['host'];
 
-function humanDisk(data: HostLoad['disk'], copy: HostCopy, number: (value: number | null) => string) {
+function humanDisk(data: HostLoad['disk'], copy: HostMessages, number: (value: number | null) => string) {
   if (!data) return `${copy.diskFree} ${copy.unknown}`;
   const available = data.availableBytes === null ? null : data.availableBytes / bytesPerGigabyte;
   const total = data.totalBytes === null ? null : data.totalBytes / bytesPerGigabyte;
@@ -41,9 +41,9 @@ function humanDisk(data: HostLoad['disk'], copy: HostCopy, number: (value: numbe
 
 /** Human layout uses the acquired CPU/load/disk facts, without debug intervals or paths. */
 export function hostLoadHumanBrief(data: HostLoad, language = 'en') {
-  const copy = rendererCopy(language).host;
+  const copy = localeMessages(language).host;
   const number = (value: number | null, digits = 0) => value == null ? copy.unknown
-    : new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+    : copy.number(value, digits);
   const cpu = data.cpuPercent == null ? copy.unknown : `${number(data.cpuPercent)}%`;
   return `CPU: ${cpu} · ${copy.load(number(data.load5, 1), data.cpus)}\n${humanDisk(data.disk, copy, number)}`;
 }

@@ -1,7 +1,7 @@
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleReason } from '../config/throttle-schema.js';
 import { resetTime } from '../capacity/render-capacity.js';
-import { roleAdviceCopy } from '../locales/renderer-copy.js';
+import { localeMessages } from '../locales/locale-catalog.js';
 import { capacityProductStatus, quotaUnavailableReason } from './capacity-digest.js';
 import type { projectedThrottle } from '../throttle/throttle-runtime.js';
 
@@ -9,39 +9,39 @@ type Projection = NonNullable<ReturnType<typeof projectedThrottle>>;
 type Policy = Omit<Projection, 'buckets' | 'unresolved'> & Partial<Pick<Projection, 'buckets' | 'unresolved'>>;
 type Snapshot = CapacitySnapshot & { throttling?: Record<string, Policy | undefined> };
 type Product = Snapshot['products'][number];
-export type QuotaAdviceDisplay = { language: string; timezone: string; ru: boolean; details?: boolean; shownReset?: string | null };
+export type QuotaAdviceDisplay = { language: string; timezone: string; details?: boolean; shownReset?: string | null };
 const names = { codex: 'Codex', claude: 'Claude', opencode: 'OpenCode', kimi: 'Kimi' };
 
-function quotaWindow(window: string, ru: boolean) {
-  const copy = roleAdviceCopy(ru).quota;
+function quotaWindow(window: string, language: string) {
+  const copy = localeMessages(language).advice.quota;
   if (window === '10080') return copy.intervals.weekly;
   if (window === '300') return copy.intervals.fiveHours;
   return copy.window(window);
 }
 
 function missingQuota(product: Product, data: Snapshot, display: QuotaAdviceDisplay) {
-  const { quota } = product, { ru } = display;
-  const copy = roleAdviceCopy(ru).quota;
+  const { quota } = product, { language } = display;
+  const copy = localeMessages(language).advice.quota;
   if (quota.reason) return quotaUnavailableReason(quota.reason, copy)!;
   if (data.freshness !== 'fresh' || quota.freshness === 'last_known') return copy.measurementMissing;
   return copy.unmeasured;
 }
 
 function until(reason: ThrottleReason, display: QuotaAdviceDisplay) {
-  const copy = roleAdviceCopy(display.ru).remedies;
+  const copy = localeMessages(display.language).advice.remedies;
   if (display.shownReset != null && display.shownReset === reason.reset) return copy.untilListedReset;
   if (reason.reset === null) return copy.resetUnknown;
   return ` ${copy.until} ${resetTime(reason.reset, display)}`;
 }
 
 function stopAction(reason: ThrottleReason, name: string, display: QuotaAdviceDisplay) {
-  const copy = roleAdviceCopy(display.ru).remedies;
+  const copy = localeMessages(display.language).advice.remedies;
   const action = name === 'GitHub' ? copy.stopGitHub : copy.stopProvider(name);
   return `${copy.act}: ${action}${until(reason, display)}.`;
 }
 
 function prescribedAction(reason: ThrottleReason, name: string, display: QuotaAdviceDisplay) {
-  const copy = roleAdviceCopy(display.ru).remedies;
+  const copy = localeMessages(display.language).advice.remedies;
   if (reason.selectedRemedy === 'credits') return copy.credits;
   if (reason.visibilityOnly) return copy.observation;
   if (reason.strategy === 'stop') return stopAction(reason, name, display);
@@ -83,7 +83,7 @@ function creditsInSummary(data: Snapshot, product: Product, policy: Policy | und
 function ruledLine(bucket: string, reasons: ThrottleReason[], data: Snapshot, policy: Policy | undefined, display: QuotaAdviceDisplay) {
   const [provider, window] = bucket.split('/');
   const name = names[provider as keyof typeof names] ?? 'GitHub';
-  const metric = provider === 'github' ? window : quotaWindow(window, display.ru);
+  const metric = provider === 'github' ? window : quotaWindow(window, display.language);
   const first = reasons[0];
   const product = data.products.find(item => item.product === provider);
   if (display.details !== undefined && product && creditsInSummary(data, product, policy, display)
@@ -101,7 +101,7 @@ function normalGithub(policy: Policy | undefined, data: Snapshot, selected: Read
   return ([['core', data.github], ['graphql', data.githubGraphql]] as const).flatMap(([name, quota]) => {
     const bucket = 'github/' + name;
     if (!quota || !policy?.buckets?.includes(bucket) || policy.unknown.includes(bucket) || selected.has(bucket)) return [];
-    return [`GitHub · ${name} ${quota.remaining}/${quota.limit}. ${roleAdviceCopy(display.ru).normal}`];
+    return [`GitHub · ${name} ${quota.remaining}/${quota.limit}. ${localeMessages(display.language).advice.normal}`];
   });
 }
 
@@ -110,13 +110,13 @@ function normalProviderWindows(product: Product, keys: string[], display: QuotaA
   const windows = product.quota.pools.flatMap(pool => pool.windows);
   return windows.filter(window => keys.includes(product.product + '/' + window.window_minutes)
     && window.state !== 'expired_window' && window.remaining_percent !== null)
-    .map(window => `${name} · ${quotaWindow(String(window.window_minutes), display.ru)} ${window.remaining_percent}%. ${roleAdviceCopy(display.ru).normal}`);
+    .map(window => `${name} · ${quotaWindow(String(window.window_minutes), display.language)} ${window.remaining_percent}%. ${localeMessages(display.language).advice.normal}`);
 }
 
 function ordinaryLines(product: Product, data: Snapshot, policy: Policy | undefined, normal: string[], missing: string[], display: QuotaAdviceDisplay) {
-  const { quota } = product, { ru } = display;
+  const { quota } = product, { language } = display;
   if (display.details && quota.status !== 'available') return [];
-  const copy = roleAdviceCopy(ru);
+  const copy = localeMessages(language).advice;
   const name = names[product.product];
   const unknownQuota = () => `${name} · ${copy.quota.unknown}: ${missingQuota(product, data, display)}. ${copy.decide}`;
   if (quota.status !== 'available' || quota.freshness === 'last_known' || data.freshness !== 'fresh') return [unknownQuota()];
@@ -128,17 +128,17 @@ function ordinaryLines(product: Product, data: Snapshot, policy: Policy | undefi
     ? [unknownQuota()] : [];
 }
 
-function incompleteWindow(name: string, bucket: string, levels: Projection['unresolved'][string] | undefined, ru: boolean) {
-  const metric = quotaWindow(bucket.split('/')[1], ru);
-  const copy = roleAdviceCopy(ru);
+function incompleteWindow(name: string, bucket: string, levels: Projection['unresolved'][string] | undefined, language: string) {
+  const metric = quotaWindow(bucket.split('/')[1], language);
+  const copy = localeMessages(language).advice;
   if (!levels?.length) return `${name} · ${metric}: ${copy.quota.incomplete}. ${copy.decide}`;
   const rules = levels.map(level => copy.quota.rule(level.strategy, level.belowPercent));
   return `${name} · ${metric}: ${copy.quota.unresolved} (${rules.join(', ')}). ${copy.decide}`;
 }
 
 export function quotaAdvice(data: Snapshot, project: string, display: QuotaAdviceDisplay) {
-  const { ru } = display;
-  const copy = roleAdviceCopy(ru);
+  const { language } = display;
+  const copy = localeMessages(language).advice;
   const policy = data.throttling?.[project], selected = confirmedBuckets(policy, data);
   const unknown = (policy?.unknown ?? []).filter(bucket => !selected.has(bucket) || policy?.unresolved?.[bucket]?.length !== 0);
   const lines = [...selected].flatMap(([bucket, reason]) => ruledLine(bucket, reason, data, policy, display));
@@ -146,7 +146,7 @@ export function quotaAdvice(data: Snapshot, project: string, display: QuotaAdvic
     const prefix = product.product + '/';
     const normal = (policy?.buckets ?? []).filter(bucket => bucket.startsWith(prefix) && !selected.has(bucket) && !unknown.includes(bucket));
     const missing = unknown.filter(bucket => bucket.startsWith(prefix))
-      .map(bucket => incompleteWindow(names[product.product], bucket, selected.has(bucket) ? policy?.unresolved?.[bucket] : undefined, ru));
+      .map(bucket => incompleteWindow(names[product.product], bucket, selected.has(bucket) ? policy?.unresolved?.[bucket] : undefined, language));
     lines.push(...ordinaryLines(product, data, policy, normal, missing, display));
   }
   const present = new Set<string>(data.products.map(product => product.product));
@@ -154,7 +154,7 @@ export function quotaAdvice(data: Snapshot, project: string, display: QuotaAdvic
     const [provider, window] = bucket.split('/');
     if (present.has(provider)) continue;
     const name = names[provider as keyof typeof names] ?? 'GitHub';
-    const metric = provider === 'github' ? window : quotaWindow(window, ru);
+    const metric = provider === 'github' ? window : quotaWindow(window, language);
     lines.push(`${name} · ${metric}: ${copy.quota.unmeasured}. ${copy.decide}`);
   }
   return [...lines, ...normalGithub(policy, data, selected, display)];

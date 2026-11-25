@@ -1,5 +1,5 @@
 import type { DigestMessage } from '../schedules/schedule-driver.js';
-import { rendererCopy, roleAdviceCopy } from '../locales/renderer-copy.js';
+import { localeMessages } from '../locales/locale-catalog.js';
 import { quotaAdvice, type QuotaAdviceDisplay } from './quota-advice.js';
 
 const unknownReasonLimit = 160;
@@ -28,9 +28,9 @@ const detailMetrics: Readonly<Record<string, readonly string[]>> = {
   'ci-times': ['candidate.medianStepMs', 'candidate.maxStepMs', 'main.medianStepMs', 'main.maxStepMs'],
 };
 
-function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: boolean,
+function thresholdLines(sensor: Sensor, configured: readonly Threshold[], language: string,
   detailed: readonly string[], showNormalValues: boolean) {
-  const text = roleAdviceCopy(ru);
+  const text = localeMessages(language).advice;
   const crossed = sensor.thresholds.map(row => detailed.includes(row.path)
     ? `${row.path} > ${row.above}` : `${row.path}=${row.value} > ${row.above}`);
   const known: string[] = [], missing: string[] = [];
@@ -54,17 +54,17 @@ function capacityAdvice(sensor: Sensor, project: string, display: QuotaAdviceDis
   const data = sensor.data as Parameters<typeof quotaAdvice>[0];
   const lines = quotaAdvice(data, project, display);
   if (!lines.length && !data.products.length) {
-    const text = roleAdviceCopy(display.ru);
+    const text = localeMessages(display.language).advice;
     lines.push(`${text.headings.quotas} · ${text.missing}${data.reason ? `: ${data.reason}` : ''}. ${text.decide}`);
   }
   return lines;
 }
 
 function sensorAdvice(sensor: Sensor, report: Report, display: QuotaAdviceDisplay, configured: readonly Threshold[], digest: boolean) {
-  const { ru } = display;
-  const text = roleAdviceCopy(ru);
+  const { language } = display;
+  const text = localeMessages(language).advice;
   const detailed = digest ? detailMetrics[sensor.id] ?? [] : [];
-  const thresholds = thresholdLines(sensor, configured, ru, detailed, !digest || sensor.id !== 'schedule-health');
+  const thresholds = thresholdLines(sensor, configured, language, detailed, !digest || sensor.id !== 'schedule-health');
   if ('reason' in sensor) {
     if (sensor.id !== 'capacity' && !configured.length) return [];
     const reason = sensor.reason.replace(/\s+/g, ' ').trim().slice(0, unknownReasonLimit);
@@ -80,8 +80,8 @@ function sensorAdvice(sensor: Sensor, report: Report, display: QuotaAdviceDispla
 
 /** Use the delivered audience's existing observations and configured policy. */
 export function supervisionLead(report: Report, language: string, timezone?: string, context?: SupervisionContext, rendering?: { detailedCapacity: boolean }) {
-  const { russian: ru, advice: text } = rendererCopy(language);
-  const display = { language, timezone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, ru, details: rendering?.detailedCapacity };
+  const { advice: text } = localeMessages(language);
+  const display = { language, timezone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, details: rendering?.detailedCapacity };
   const team = report.teamAdvice;
   const lines = (team?.advice ?? []).map(item => item.message);
   if (team?.productive != null && team.productive >= team.desiredProductive) {
