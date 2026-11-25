@@ -52,7 +52,17 @@ function adoptInitialSchema(database: DatabaseSync) {
   } finally { reference.close(); }
 }
 
-const migrations = [adoptInitialSchema];
+function addManagementFacts(database: DatabaseSync) {
+  database.exec(`
+    CREATE TABLE management_fact (
+      run TEXT NOT NULL, audience TEXT NOT NULL, id TEXT NOT NULL,
+      observation TEXT NOT NULL, acknowledged INTEGER NOT NULL DEFAULT 0 CHECK (acknowledged IN (0, 1)),
+      PRIMARY KEY (run, audience, id)
+    );
+  `);
+}
+
+const migrations = [adoptInitialSchema, addManagementFacts];
 
 function schemaVersion(database: DatabaseSync) {
   return Number(database.prepare('PRAGMA user_version').get()!.user_version);

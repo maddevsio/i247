@@ -27,15 +27,19 @@ it('creates schema once and preserves the exact v7 run, assignment and STOP on u
     await stopManagement(config, key);
     const database = new Open(sqlite);
     try {
-      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
-      database.exec('PRAGMA user_version = 0');
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 2 });
+      database.exec('DROP TABLE management_fact; PRAGMA user_version = 1');
+      prepareWorkflowState(path);
+      expect(database.prepare('SELECT COUNT(*) AS facts FROM management_fact').get()).toEqual({ facts: 0 });
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 2 });
+      database.exec('DROP TABLE management_fact; PRAGMA user_version = 0');
       expect(() => assertManagementRunning(config, path)).toThrow('schema version 0');
       await expect(recordWorkflowAssignment(config, key, 878, () => 'refused')).rejects.toThrow('run i247 update');
       expect(() => migrateWorkflowDatabase(sqlite, 'foreign-key')).toThrow('another workflow installation');
       expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
       prepareWorkflowState(path);
       prepareWorkflowState(path);
-      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 2 });
       expect(database.prepare('SELECT run FROM management_run').get()).toMatchObject({ run: 'retained' });
       expect(database.prepare('SELECT issue, requirements FROM workflow_assignment').get()).toMatchObject({ issue: 878, requirements: 'approved' });
       expect(() => assertManagementRunning(config, path)).toThrow('STOP is active');

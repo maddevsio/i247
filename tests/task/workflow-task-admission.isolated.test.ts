@@ -38,6 +38,11 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     config.roles.dispatcher.permissions.push('task.assign');
     writeFileSync(path, stringify(config));
     await expect(managementRoute(path)).resolves.toMatchObject({ coordinator: { role: 'dispatcher' } });
+    config.t3.management!.intervals = { supervisorWaitMs: 1000, coordinatorWaitMs: 2000 };
+    writeFileSync(path, stringify(config));
+    await expect(managementRoute(path)).rejects.toThrow('requires distinct supervisor and coordinator roles');
+    delete config.t3.management!.intervals;
+    writeFileSync(path, stringify(config));
     const coordinator = { threadId: 'coordinator', environment: 'fixture' };
     await expect(claimWorkflowTask(path, 878, { ...coordinator, environment: 'another' })).rejects.toThrow('another environment');
     const authorizeChoice = vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockResolvedValue({ issue: 879 });
