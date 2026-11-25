@@ -4,6 +4,7 @@ import { admitCliWriter } from '../../src/cli/cli-admission.js';
 import '../fixtures/onboarding/startup-mocks.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -55,7 +56,11 @@ it('leaves diagnostics read-only and uses the same installation key on repeated 
     expect(calls[0]).toEqual(calls[1]);
     expect(calls[0][1]).toEqual([
       'workflow', 'start', '--key', expect.stringMatching(/^i247-management-[a-f0-9]{64}$/), '--json',
-      '--input', JSON.stringify({ configPath: fixture.path, runtimeRoot: new URL('../../src/runtime/', import.meta.url).href, ...params }), ref,
+      '--input', JSON.stringify({
+        ...params, configPath: fixture.path,
+        runtimeRoot: new URL('../../src/runtime/', import.meta.url).href,
+        launcherPath: fileURLToPath(new URL('../../bin/i247.mjs', import.meta.url)),
+      }), ref,
     ]);
     expect(output.map(value => JSON.parse(value) as unknown)).toEqual([receipt, receipt]);
     await startManagement(cliInput(['start', '--config', fixture.path], value => output.push(value)));

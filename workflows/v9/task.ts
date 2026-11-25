@@ -36,8 +36,8 @@ const taskPayload = Schema.Struct({ ...runtime.fields, assignment: scope });
 
 export const task = T3.workflow(
   "i247-task",
-  { version: 8, payload: taskPayload },
-  Effect.fn(function* ({ configPath, runtimeRoot, assignment }) {
+  { version: 9, payload: taskPayload },
+  Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, assignment }) {
     const current = yield* T3.step("reconcile-approved-scope", { returns: scope }, Effect.tryPromise(async () => {
       return (await taskOperations(runtimeRoot)).assignWorkflowTask(configPath, assignment.issue);
     }));
@@ -47,7 +47,7 @@ export const task = T3.workflow(
     const route = yield* T3.step("resolve-implementer", { returns: routeSchema }, Effect.tryPromise(async () => {
       return (await implementationOperations(runtimeRoot)).implementationRoute(configPath, assignment.issue);
     }));
-    const worker = yield* openRole("open-implementer", configPath, route.role, assignment.issue, {
+    const worker = yield* openRole("open-implementer", configPath, launcherPath, route.role, assignment.issue, {
       project: route.project,
       title: `i247 implementer #${assignment.issue}`,
       model: route.model,
@@ -70,9 +70,9 @@ export const task = T3.workflow(
     }));
     const checked = yield* waitForCandidateCi(runtimeRoot, configPath, assignment, candidate);
     if (checked.status !== "success") return yield* T3.stop(`Candidate CI ${checked.status}: ${checked.reason}`);
-    const reviewed = yield* runDecision(runtimeRoot, configPath, route.project, assignment, candidate, "review");
+    const reviewed = yield* runDecision(runtimeRoot, configPath, launcherPath, route.project, assignment, candidate, "review");
     if (!reviewed.approved) return yield* T3.stop(`Review requested changes: ${reviewed.publication}`);
-    const accepted = yield* runDecision(runtimeRoot, configPath, route.project, assignment, candidate, "acceptance");
+    const accepted = yield* runDecision(runtimeRoot, configPath, launcherPath, route.project, assignment, candidate, "acceptance");
     if (!accepted.approved) return yield* T3.stop(`Acceptance refused: ${accepted.publication}`);
     const admission = yield* T3.step("check-delivery-admission", { returns: deliveryReceipt }, Effect.tryPromise(async () => {
       return (await decisionOperations(runtimeRoot)).checkWorkflowDeliveryAdmission(configPath, assignment, candidate);
@@ -93,18 +93,18 @@ function* waitForCandidateCi(path: string, configPath: string, assignment: typeo
   let result = yield* T3.step("observe-or-dispatch-ci", { returns: ciReceipt }, read(true));
   const { attempts, waitMs } = result;
   for (let attempt = 1; attempt <= attempts && result.wait; attempt++) {
-    yield* T3.wait(`wait-for-candidate-ci-${attempt}`, { returns: Schema.String, timeout: `${waitMs} milliseconds` });
+    yield* T3.wait(`wait-for-candidate-ci-${attempt}`, { returns: Schema.String, timeout: `${waitMs} millis` });
     result = yield* T3.step(`observe-candidate-ci-${attempt}`, { returns: ciReceipt }, read(false));
   }
   return result;
 }
 
-function* runDecision(path: string, configPath: string, project: string, assignment: typeof scope.Type, candidate: typeof candidateSchema.Type, purpose: "review" | "acceptance") {
+function* runDecision(path: string, configPath: string, launcherPath: string, project: string, assignment: typeof scope.Type, candidate: typeof candidateSchema.Type, purpose: "review" | "acceptance") {
   const route = yield* T3.step(`resolve-${purpose}`, { returns: decisionRoute }, Effect.tryPromise(async () => {
     const runtime = await decisionOperations(path);
     return runtime.decisionRoute(configPath, purpose);
   }));
-  const thread = yield* openRole(`briefing-${purpose}`, configPath, route.role, assignment.issue, {
+  const thread = yield* openRole(`briefing-${purpose}`, configPath, launcherPath, route.role, assignment.issue, {
     project,
     title: `i247 ${purpose} #${assignment.issue}`,
     model: route.model,

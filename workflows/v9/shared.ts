@@ -3,12 +3,12 @@ export const scope = Schema.Struct({
   issue: Schema.Number,
   requirements: Schema.String,
 });
-export const runtime = Schema.Struct({ configPath: Schema.String, runtimeRoot: Schema.String });
+export const runtime = Schema.Struct({ configPath: Schema.String, runtimeRoot: Schema.String, launcherPath: Schema.String });
 export const model = Schema.Struct({ instanceId: Schema.String, model: Schema.String });
-export function* openRole(step: string, configPath: string, role: string, issue: number, target: T3AgentTarget) {
+export function* openRole(step: string, configPath: string, launcherPath: string, role: string, issue: number, target: T3AgentTarget) {
   const opened = yield* T3.agent(step, {
     ...target,
-    brief: `Read AGENTS.md and run i247 briefing --role ${role} --issue ${issue} --config ${JSON.stringify(configPath)} --section all. Confirm full briefing read as briefingRead. Leave assignments, edits and publication for a separate step.`,
+    brief: `Read AGENTS.md and use Node.js to run the i247 launcher at ${JSON.stringify(launcherPath)} with arguments briefing --role ${role} --issue ${issue} --config ${JSON.stringify(configPath)} --section all. Confirm full briefing read as briefingRead. Leave assignments, edits and publication for a separate step.`,
     returns: Schema.Struct({ briefingRead: Schema.Boolean }),
   });
   if (!opened.value.briefingRead) return yield* T3.stop(`Briefing was not confirmed for ${role}`);
