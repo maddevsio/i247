@@ -20,9 +20,10 @@ it('verifies a bound worker submission against the live exact PR and requires a 
       ref: 'i247-management', params: { project: 'project', issue: 878, taskBase: base, supervisorWaitMs: 1000, coordinatorWaitMs: 1000 },
     } };
     config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
-    writeFileSync(path, stringify({
+    const configured = {
       ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' } } },
-    }));
+    };
+    writeFileSync(path, stringify(configured));
     const key = managementKey(path);
     await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
     const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
@@ -50,5 +51,11 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head })).rejects.toThrow('Approved requirements changed');
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head })).resolves.toEqual({ repository, pr: 17, head });
     expect(observe).toHaveBeenLastCalledWith('repos/team/target/pulls/17');
+
+    delete configured.t3?.management?.params.taskBase;
+    writeFileSync(path, stringify(configured));
+    observe.mockReturnValueOnce({ default_branch: 'trunk' });
+    expect(implementationRoute(path, 878)).toMatchObject({ base: 'trunk', branch });
+    expect(observe).toHaveBeenLastCalledWith('repos/team/target');
   });
 });
