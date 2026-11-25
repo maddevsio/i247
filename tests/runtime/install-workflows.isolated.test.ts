@@ -1,7 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import * as os from 'node:os';
+import { join } from 'node:path';
 import { installWorkflows } from '../../src/runtime/install-workflows.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+
+vi.mock('node:os', { spy: true });
 
 it('installs the shipped T3 scenario and refuses to overwrite a different version', () => {
   const directory = temporaryDirectory('install-workflow-');
@@ -13,4 +17,15 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
     expect(() => installWorkflows(process.cwd(), directory.path)).toThrow('Publish changes as a new workflow version');
     expect(readFileSync(path, 'utf8')).toBe('existing version');
   } finally { directory.remove(); }
+});
+
+it('selects the T3 data directory from the environment or the current home', () => {
+  const directory = temporaryDirectory('workflow-home-');
+  const home = vi.mocked(os.homedir).mockReturnValue(directory.path);
+  try {
+    vi.stubEnv('T3CODE_HOME', directory.path);
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.7.ts'));
+    vi.stubEnv('T3CODE_HOME', undefined);
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.7.ts'));
+  } finally { vi.unstubAllEnvs(); home.mockRestore(); directory.remove(); }
 });

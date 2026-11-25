@@ -10,6 +10,10 @@ import * as ownerCommandReceipt from '../../src/cli/command-receipt.js';
 import * as ownerTaskObservation from '../../src/task/task-observation.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
+import { setConfigSource } from '../../src/config/config-source.js';
+import { managementKey, stopManagement } from '../../src/runtime/management-state.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+
 
 const fixtureFile = scopedConfigFile();
 
@@ -33,6 +37,22 @@ it('splits direct readiness and delivery authority while preserving dependent pr
   f.native.issues.get(8)!.blocking.nodes = [f.native.issues.get(11)!];
   f.native.issues.get(11)!.blockedBy.nodes = [f.native.issues.get(8)!];
   expect(run('deliver', { pr: 17 }, shipper)).toMatchObject({ merged: true, closed: true, promoted: [11] });
+});
+
+it('checks persisted workflow STOP at the merge boundary of ordinary delivery', async () => {
+  deliveryCandidate();
+  const { f } = verbState;
+  const directory = temporaryDirectory('delivery-workflow-state-');
+  try {
+    f.config.state = { ...f.config.state, directory: directory.path };
+    f.config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture', supervisorWaitMs: 1000, coordinatorWaitMs: 1000 } } };
+    const deliver = () => run('deliver', { pr: 17 }, data.actors.coordinator);
+    expect(deliver).toThrow('requires a selected installation configuration');
+    setConfigSource(f.config, fixtureFile.path);
+    await stopManagement(f.config, managementKey(fixtureFile.path));
+    expect(deliver).toThrow('STOP is active for this installation');
+    expect(mergeCalls()).toHaveLength(0);
+  } finally { directory.remove(); }
 });
 
 it.each(['task-ready', 'deliver'] as const)('requires transport and operation authority before observing %s', command => {
