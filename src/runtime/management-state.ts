@@ -1,9 +1,8 @@
-import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { FactoryConfig } from '../config/config.js';
-import { safePath, stateLocation } from '../config/state/state-path.js';
+import { migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 export interface WorkflowAssignment {
@@ -35,20 +34,15 @@ export function managementKey(configPath: string) {
 
 /** Observe persisted STOP before a workflow installation admits a new write. */
 export function assertManagementRunning(config: FactoryConfig, configPath: string) {
-  const path = safePath(join(stateLocation(config).directory, 'workflow.sqlite'));
+  const path = workflowDatabasePath(config);
   if (!existsSync(path)) return;
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(path, { readOnly: true });
   try {
-    assertInstallation(database, managementKey(configPath));
+    requireWorkflowSchema(database);
+    requireWorkflowInstallation(database, managementKey(configPath));
     assertNotStopped(database);
   } finally {
     database.close();
-  }
-}
-
-function assertInstallation(database: DatabaseSync, key: string) {
-  if (database.prepare('SELECT key FROM management_installation WHERE id = 1').get()?.key !== key) {
-    throw new VerbRefusal('Selected configuration belongs to another workflow installation. Choose a dedicated state.directory.');
   }
 }
 
@@ -59,6 +53,8 @@ function assertNotStopped(database: DatabaseSync) {
 }
 
 export function recordManagementRun(config: FactoryConfig, key: string, start: () => ManagementRun) {
+  const path = workflowDatabasePath(config, true);
+  if (!existsSync(path)) migrateWorkflowDatabase(path, key);
   return updateManagement(config, key, database => {
     assertNotStopped(database);
     const run = start();
@@ -203,53 +199,24 @@ function assignmentRun(database: DatabaseSync, key: string) {
 }
 
 export async function stopManagement(config: FactoryConfig, key: string) {
+  const path = workflowDatabasePath(config, true);
+  if (!existsSync(path)) migrateWorkflowDatabase(path, key);
   await updateManagement(config, key, database => {
     database.exec('INSERT OR IGNORE INTO management_stop (id, stopped) VALUES (1, 1)');
   });
 }
 
 async function updateManagement<T>(config: FactoryConfig, key: string, operation: (database: DatabaseSync) => T) {
-  const { directory } = stateLocation(config, true);
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const path = workflowDatabasePath(config, true);
+  if (!existsSync(path)) throw new VerbRefusal('The management workflow has no confirmed launch receipt.');
   const { DatabaseSync: OpenDatabase } = await import('node:sqlite');
-  const database = new OpenDatabase(safePath(join(directory, 'workflow.sqlite')));
+  const database = new OpenDatabase(path);
   try {
-    database.exec(`
-      PRAGMA busy_timeout = 35000;
-      BEGIN IMMEDIATE;
-      CREATE TABLE IF NOT EXISTS management_installation (
-        id INTEGER PRIMARY KEY CHECK (id = 1), key TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS management_run (
-        key TEXT PRIMARY KEY, run TEXT NOT NULL, workflow TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS workflow_assignment (
-        run TEXT PRIMARY KEY, issue INTEGER NOT NULL UNIQUE, requirements TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS workflow_coordinator (
-        run TEXT PRIMARY KEY, thread TEXT NOT NULL, environment TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS workflow_implementer (
-        run TEXT PRIMARY KEY, thread TEXT NOT NULL, environment TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS workflow_candidate (
-        run TEXT PRIMARY KEY, repository TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS workflow_decision (
-        run TEXT NOT NULL, purpose TEXT NOT NULL, head TEXT NOT NULL, thread TEXT NOT NULL,
-        environment TEXT NOT NULL, verdict TEXT NOT NULL, notes TEXT NOT NULL, publication TEXT,
-        PRIMARY KEY (run, purpose, head)
-      );
-      CREATE TABLE IF NOT EXISTS management_stop (
-        id INTEGER PRIMARY KEY CHECK (id = 1), stopped INTEGER NOT NULL CHECK (stopped = 1)
-      );
-    `);
-    database.prepare('INSERT OR IGNORE INTO management_installation (id, key) VALUES (1, ?)').run(key);
-    assertInstallation(database, key);
+    database.exec('PRAGMA busy_timeout = 35000; BEGIN IMMEDIATE;');
+    requireWorkflowSchema(database);
+    requireWorkflowInstallation(database, key);
     const result = operation(database);
     database.exec('COMMIT');
     return result;
-  } finally {
-    database.close();
-  }
+  } finally { database.close(); }
 }

@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { loadConfig } from '../config/config-file.js';
 import { runtimeSmoke } from './harness-runtime-smoke.js';
+import { prepareRuntimeState } from './prepare-runtime-state.js';
 
 const runtimeCommandTimeoutMs = 1_200_000;
 const runtimeOutputMebibytes = 16;
@@ -131,6 +132,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     runtimeConformance(release, env, run);
     commandPhase('smoke verification');
     runtimeSmoke(manifest, release, action === 'harness-update' ? current : null, env, run, log);
+    prepareRuntimeState(release, configPath, run);
     writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
     return `Runtime verified: ${sha} at ${release}`;
   };

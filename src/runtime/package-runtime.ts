@@ -4,6 +4,7 @@ import { join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { commandPhase } from '../platform/command-progress.js';
 import { activateRuntime, runtimeCommand } from './harness-runtime.js';
+import { prepareRuntimeState } from './prepare-runtime-state.js';
 
 type PackagePin = { artifact: string; sha: string; digest: string; version?: string };
 const packageDigest = '.package-digest';
@@ -64,6 +65,7 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
     commandPhase('verify installed package and configuration');
     symlinkSync('i247.mjs', join(release, 'bin/i247'));
     verifyLauncher('./bin/i247', release, pin.sha, configPath);
+    prepareRuntimeState(release, configPath, runtimeCommand);
     if (current && alreadyActive(current, release, pin.digest)) {
       verifyLauncher(resolve(root, 'bin/i247'), current, pin.sha, configPath);
       log(`Package already active: i247 ${manifest.version} (${pin.sha}) at ${current}`);
