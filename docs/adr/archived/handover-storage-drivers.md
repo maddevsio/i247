@@ -1,16 +1,16 @@
 ---
 id: handover-storage-drivers
 title: Handover storage drivers
-status: accepted
-date: '2026-11-15'
+status: deprecated
+date: 2026-11-15
 tags:
-- roles
-- configuration
-- github
-- language-neutral
+  - roles
+  - configuration
+  - github
+  - language-neutral
 decided_by: Approved issue scope; implementation PRs cited below
 issues:
-- https://github.com/maddevsio/i247/issues/437
+  - https://github.com/maddevsio/i247/issues/437
 supersedes: []
 superseded_by: null
 ---

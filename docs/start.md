@@ -29,7 +29,7 @@ Prepare the bootstrap PR using [the onboarding reference](onboarding.md).
 Its one-time merge belongs to the human OWNER. Keep the factory paused until
 that merge and explicit scope authorization; configuration is not authority.
 
-Then follow the handover issue, T3 coordinator prompt and `schedule loop` steps.
+Then follow the T3 coordinator prompt and `schedule loop` steps.
 T3 owns agent execution. Record real thread IDs, never example placeholders.
 Run the scheduler in a dedicated terminal or service. `done` reports observed
 startup state, not continuous liveness or product acceptance.

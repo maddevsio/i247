@@ -19,7 +19,7 @@ export function handover(config: FactoryConfig, projectId: string, role: string,
   if (inventory && !project.githubReadiness) throw new Error('handover task inventory requires project GitHub readiness');
   const readiness = { ...project.githubReadiness, root: project.root, policy: project.policy };
   const issues = inventory ? githubPages(`repos/${project.githubReadiness!.repository}/issues?state=open`, inventoryIssueSchema) : [];
-  const tasks = issues.filter(issue => issue.pull_request === undefined && issue.number !== project.handover?.issue).map(issue => {
+  const tasks = issues.filter(issue => issue.pull_request === undefined).map(issue => {
     const status = taskCandidate(readinessForIssue({ ...readiness, ...project.githubReadiness! }, issue.number), projectTaskStatus({ ...readiness, ...project.githubReadiness! }, issue.number), config);
     return { ...status, candidate: status.pull, pendingPublications: status.publication.filter(publication => publication.status === 'pending') };
   });
