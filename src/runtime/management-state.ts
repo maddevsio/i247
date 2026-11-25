@@ -53,6 +53,27 @@ export function recordManagementRun(config: FactoryConfig, key: string, start: (
   });
 }
 
+export async function recordWorkflowAssignment(config: FactoryConfig, key: string, issue: number, observe: () => string) {
+  const run = await updateManagement(config, key, database => assignmentRun(database, key));
+  const requirements = observe();
+  return updateManagement(config, key, database => {
+    if (assignmentRun(database, key) !== run) throw new VerbRefusal('The management run changed during admission.');
+    const previous = database.prepare('SELECT issue, requirements FROM workflow_assignment WHERE run = ?').get(run);
+    if (previous && (previous.issue !== issue || previous.requirements !== requirements)) {
+      throw new VerbRefusal('The assigned issue or its approved requirements changed.');
+    }
+    database.prepare('INSERT OR IGNORE INTO workflow_assignment (run, issue, requirements) VALUES (?, ?, ?)').run(run, issue, requirements);
+    return { run, issue, requirements };
+  });
+}
+
+function assignmentRun(database: DatabaseSync, key: string) {
+  assertNotStopped(database);
+  const run = database.prepare('SELECT run FROM management_run WHERE key = ?').get(key)?.run;
+  if (typeof run !== 'string') throw new VerbRefusal('The management workflow has no confirmed launch receipt.');
+  return run;
+}
+
 export async function stopManagement(config: FactoryConfig, key: string) {
   await updateManagement(config, key, database => {
     database.exec('INSERT OR IGNORE INTO management_stop (id, stopped) VALUES (1, 1)');
@@ -73,6 +94,9 @@ async function updateManagement<T>(config: FactoryConfig, key: string, operation
       );
       CREATE TABLE IF NOT EXISTS management_run (
         key TEXT PRIMARY KEY, run TEXT NOT NULL, workflow TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS workflow_assignment (
+        run TEXT PRIMARY KEY, issue INTEGER NOT NULL UNIQUE, requirements TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS management_stop (
         id INTEGER PRIMARY KEY CHECK (id = 1), stopped INTEGER NOT NULL CHECK (stopped = 1)

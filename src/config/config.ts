@@ -118,7 +118,8 @@ export const configSchema = z.strictObject({
     management: z.strictObject({
       ref: z.string().regex(/^[a-z][a-z0-9-]*$/).describe("Installed management workflow name."),
       params: z.strictObject({
-        project: text.describe("T3 project ID."),
+        project: text.describe("T3 project selector."),
+        issue: githubNumberSchema.optional().describe("Owner-selected issue for the management run."),
         supervisorWaitMs: z.int().positive(),
         coordinatorWaitMs: z.int().positive(),
       }),

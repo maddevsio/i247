@@ -1,0 +1,30 @@
+// The T3 workflow host injects these globals when it evaluates a scenario.
+interface T3Codec<Value> { readonly Type: Value }
+type T3Fields = Record<string, T3Codec<unknown>>;
+type T3Decoded<Fields extends T3Fields> = { readonly [Key in keyof Fields]: Fields[Key]['Type'] };
+interface T3Effect<Value> {
+  [Symbol.iterator](): Generator<T3Effect<unknown>, Value, unknown>;
+}
+interface T3Definition<Input, Result> {
+  readonly name: string;
+  readonly version: number;
+  readonly payload: T3Codec<Input>;
+  readonly result: Result;
+}
+
+declare const Schema: {
+  String: T3Codec<string>;
+  Number: T3Codec<number>;
+  Struct<Fields extends T3Fields>(fields: Fields): T3Codec<T3Decoded<Fields>> & { readonly fields: Fields };
+  optional<Value>(codec: T3Codec<Value>): T3Codec<Value | undefined>;
+};
+declare const Effect: {
+  fn<Input, Value>(body: (input: Input) => Generator<T3Effect<unknown>, Value, unknown>): (input: Input) => T3Effect<Value>;
+  tryPromise<Value>(run: () => Promise<Value>): T3Effect<Value>;
+};
+declare const T3: {
+  workflow<Input, Result>(name: string, options: { version: number; payload: T3Codec<Input> }, run: (input: Input) => T3Effect<Result>): T3Definition<Input, Result>;
+  step<Value>(name: string, options: { returns: T3Codec<Value> }, effect: T3Effect<Value>): T3Effect<Value>;
+  invoke<Input, Result>(name: string, workflow: T3Definition<Input, Result>, input: Input, options: { key: string }): T3Effect<unknown>;
+  stop(reason: string): T3Effect<never>;
+};

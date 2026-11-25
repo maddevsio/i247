@@ -48,4 +48,4 @@ docs docs-refresh: node_modules/.package-lock.json
 BINDIR ?=
 .PHONY: install
 install: build
-	@node --experimental-strip-types --input-type=module -e 'import { installCli } from "./src/runtime/install-cli.ts"; console.log(installCli(process.cwd(), process.argv[1]))' "$(BINDIR)"
+	@node --experimental-strip-types --input-type=module -e 'import { installWorkflows } from "./src/runtime/install-workflows.ts"; import { installCli } from "./src/runtime/install-cli.ts"; console.log(installWorkflows(process.cwd())); console.log(installCli(process.cwd(), process.argv[1]))' "$(BINDIR)"
