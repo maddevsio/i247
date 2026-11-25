@@ -70,3 +70,28 @@ it('retains a configured timezone in the legacy compact capacity heading', () =>
   expect(capacityLines(data, 'fixture', 'de-DE', 'America/New_York', true)).toEqual(english);
   expect(capacityLines(data, 'fixture', 'RU-RU', 'America/New_York', true)).toEqual(english);
 });
+
+it('identifies the OpenCode Go monthly limit and reset in both role feeds and Telegram', () => {
+  const message = digestFixture();
+  const report = message.digest!;
+  const data = report.sensors[0].data as CapacitySnapshot;
+  const quota = data.products[0].quota, window = quota.pools[0].windows[0];
+  data.products = [{ product: 'opencode', quota: { ...quota, source: 'opencode.zen_go_usage', pools: [{ windows: [
+    { ...window, window_minutes: 300, remaining_percent: 100 },
+    { ...window, window_minutes: 10080, remaining_percent: 22 },
+    { ...window, window_minutes: null, remaining_percent: 0, state: 'exhausted', resets_at: '2026-12-01T00:00:00Z' },
+  ] }] } }];
+
+  const sup = compactDigest(report, true, 'en', 'UTC');
+  const crd = compactDigest(report, false, 'en', 'UTC', { thresholds: {} });
+  const telegram = humanDigest(message, 'en', 'UTC');
+  for (const rendered of [sup, crd, telegram]) {
+    expect(rendered).toContain('opencode: monthly quota exhausted');
+    expect(rendered.match(/01.12 00:00 GMT\+0/g)).toHaveLength(1);
+  }
+  for (const rendered of [sup, telegram]) {
+    expect(rendered).toContain('monthly quota: remaining 0%');
+    expect(rendered).toContain('5h: remaining 100%');
+    expect(rendered).toContain('7d: remaining 22%');
+  }
+});

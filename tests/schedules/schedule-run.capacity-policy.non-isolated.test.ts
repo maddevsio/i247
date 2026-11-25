@@ -76,7 +76,7 @@ it('delivers a new quota decision to both configured roles when a nonzero thresh
   config.capacity.throttle = throttlePolicy();
   try {
     const steps = [
-      { at: 0, remaining: 21, expected: ['Действие не требуется.', 'No action required.'] },
+      { at: 0, remaining: 21, expected: ['обычная квота доступна', 'No action required.'] },
       { at: 10000, remaining: 19, expected: ['соблюдай лимит для Codex', 'observe the Codex cap'] },
       { at: 20000, remaining: 18, expected: [] },
       { at: 30000, remaining: 0, expected: ['приостанови новые назначения', 'pause new Codex assignments until'] },
@@ -100,7 +100,7 @@ it.each([
     thresholds: [{ id: 'cap', belowPercent: 20, recoverPercent: 25, strategy: 'narrow', maxImplementers: 1 }, notify],
     partial: false,
     expected: [
-      ['соблюдай лимит для OpenCode — 1 исполнителей до 13.11'],
+      ['соблюдай лимит для OpenCode — 1 исполнителей до указанного сброса'],
       ['observe the OpenCode cap of 1 implementers until 13.11'],
     ],
     forbidden: /Configured action: notify|Настроенное действие: уведомление/,

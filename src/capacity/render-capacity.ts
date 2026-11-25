@@ -68,9 +68,9 @@ function creditValue(credits: NonNullable<Quota['pools'][number]['credits']>, di
   return credits.has_credits === false ? words.credit.none : words.unknown;
 }
 
-export function capacityWindowLine(window: Quota['pools'][number]['windows'][number], display: Display | undefined) {
+export function capacityWindowLine(window: Quota['pools'][number]['windows'][number], display: Display | undefined, unspecifiedLabel?: string) {
   const words = quotaWords(display?.language);
-  const label = quotaWindowLabel(window.window_minutes, words.window.label);
+  const label = quotaWindowLabel(window.window_minutes, unspecifiedLabel ?? words.window.label);
   if (display) {
     const remaining = window.remaining_percent === null ? unknown(display) : `${window.remaining_percent}%`;
     const state = window.state === 'expired_window' ? ` · ${words.window.expired}` : '';
@@ -90,9 +90,10 @@ function renderResets(resets: Quota['resets'], display: Display | undefined) {
 export function capacityQuotaDetails(quota: Quota, display?: Display): string[] {
   const words = quotaWords(display?.language);
   const creditLabel = display ? words.credit.label : compactQuotaCopy.credits;
+  const windowLabel = quota.source === 'opencode.zen_go_usage' ? words.window.monthly : undefined;
   const windows = quota.pools.flatMap((pool, index) => {
     const prefix = display && quota.pools.length > 1 ? `${words.pool} ${index + 1} · ` : '';
-    const entries = pool.windows.map(window => `${prefix}${capacityWindowLine(window, display)}`);
+    const entries = pool.windows.map(window => `${prefix}${capacityWindowLine(window, display, windowLabel)}`);
     if (pool.credits) entries.push(`${prefix}${creditLabel} ${creditValue(pool.credits, display)}`);
     return entries;
   });

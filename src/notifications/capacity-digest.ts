@@ -1,4 +1,4 @@
-import { capacityQuotaDetails } from '../capacity/render-capacity.js';
+import { capacityQuotaDetails, resetTime } from '../capacity/render-capacity.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
 import { rendererCopy } from '../locales/renderer-copy.js';
@@ -32,12 +32,18 @@ function unavailableProduct(product: Data['products'][number], display: Display)
     ...(display.includeLastKnown && quota.freshness === 'last_known' ? capacityQuotaDetails(quota, display) : [])];
 }
 
+function monthlyExhaustion(product: Data['products'][number], status: ReturnType<typeof capacityProductStatus>) {
+  if (status !== 'unavailable' || product.quota.source !== 'opencode.zen_go_usage') return undefined;
+  return product.quota.pools.flatMap(pool => pool.windows).find(window =>
+    window.window_minutes === null && window.state !== 'expired_window' && window.remaining_percent === 0);
+}
+
 function detailedProduct(data: Data, product: Data['products'][number], policy: ThrottleStatus | undefined, display: Display) {
   const { quota } = product;
   if (quota.status !== 'available') return unavailableProduct(product, display);
   const status = capacityProductStatus(data, product, policy?.mode === 'stop' ? undefined : policy);
   const copy = rendererCopy(display.language).capacity;
-  return [`${product.product}: ${copy.ordinary[status]}`, ...capacityQuotaDetails(quota, display)];
+  return [`${product.product}: ${monthlyExhaustion(product, status) ? copy.monthlyExhausted : copy.ordinary[status]}`, ...capacityQuotaDetails(quota, display)];
 }
 
 function detailedLines(data: Data, project: string, language: string, selectedTimezone: string | undefined, includeLastKnown: boolean) {
@@ -49,13 +55,23 @@ function detailedLines(data: Data, project: string, language: string, selectedTi
   return lines;
 }
 
+function compactProduct(data: Data, product: Data['products'][number], policy: ThrottleStatus | undefined, display: Display) {
+  const copy = rendererCopy(display.language);
+  const status = capacityProductStatus(data, product, policy);
+  const monthly = monthlyExhaustion(product, status);
+  if (!monthly) return `${product.product}: ${copy.capacity.summary[status]}`;
+  return `${product.product}: ${copy.capacity.monthlyExhausted} · ${copy.quota.window.reset} ${resetTime(monthly.resets_at, display)}`;
+}
+
 /** Render quota facts for the selected audience. */
 export function capacityLines(data: Data, project: string, language: string, timezone?: string, detailed: boolean | 'human' = false) {
   const copy = rendererCopy(language).capacity;
   const policy = data.throttling?.[project];
   const { heading } = copy;
   const lines = detailed ? detailedLines(data, project, language, timezone, detailed === 'human')
-    : [timezone ? `${heading} · ${timezone}` : heading, ...data.products.map(product => `${product.product}: ${copy.summary[capacityProductStatus(data, product, policy)]}`)];
+    : [timezone ? `${heading} · ${timezone}` : heading, ...data.products.map(product => compactProduct(data, product, policy, {
+      language, timezone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, includeLastKnown: false,
+    }))];
   if (policy && policy.mode !== 'normal') lines.push(`${copy.policy}: ${policy.mode}`);
   if (data.github?.status === 'low' || data.githubGraphql?.status === 'low') lines.push(copy.githubBudgetLow);
   return [lines.join('\n')];

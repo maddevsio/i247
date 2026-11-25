@@ -1,6 +1,6 @@
 import type { DigestMessage } from '../schedules/schedule-driver.js';
 import { rendererCopy, roleAdviceCopy } from '../locales/renderer-copy.js';
-import { quotaAdvice } from './quota-advice.js';
+import { quotaAdvice, type QuotaAdviceDisplay } from './quota-advice.js';
 
 const unknownReasonLimit = 160;
 
@@ -20,9 +20,19 @@ function measurement(data: unknown, path: string) {
   return value;
 }
 
-function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: boolean) {
+const detailMetrics: Readonly<Record<string, readonly string[]>> = {
+  'delivery-waste': ['runsPerDelivery', 'baseMoveReruns', 'medianDecidedToMergedMs', 'maxDecidedToMergedMs',
+    'medianDecidedToStartMs', 'maxDecidedToStartMs', 'medianCandidateGreenToMergedMs', 'maxCandidateGreenToMergedMs',
+    'medianBatchSize', 'maxBatchSize'],
+  flow: ['greenWaiting', 'decidedWaiting', 'readyWaiting'],
+  'ci-times': ['candidate.medianStepMs', 'candidate.maxStepMs', 'main.medianStepMs', 'main.maxStepMs'],
+};
+
+function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: boolean, digest: boolean) {
   const text = roleAdviceCopy(ru);
-  const crossed = sensor.thresholds.map(row => `${row.path}=${row.value} > ${row.above}`);
+  const detailed = digest ? detailMetrics[sensor.id] ?? [] : [];
+  const crossed = sensor.thresholds.map(row => detailed.includes(row.path)
+    ? `${row.path} > ${row.above}` : `${row.path}=${row.value} > ${row.above}`);
   const known: string[] = [], missing: string[] = [];
   for (const { path, above } of configured) {
     if (sensor.thresholds.some(row => row.path === path && row.above === above)) continue;
@@ -30,7 +40,7 @@ function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: bo
     if (typeof value !== 'number' || !Number.isFinite(value)
       || path.endsWith('.visibleQueuedCount') && measurement(sensor.data, path.replace(/visibleQueuedCount$/, 'complete')) !== true) {
       missing.push(path);
-    } else {
+    } else if (!detailed.includes(path)) {
       known.push(`${path}=${value}`);
     }
   }
@@ -40,7 +50,7 @@ function thresholdLines(sensor: Sensor, configured: readonly Threshold[], ru: bo
   return lines;
 }
 
-function capacityAdvice(sensor: Sensor, project: string, display: { language: string; timezone: string; ru: boolean }) {
+function capacityAdvice(sensor: Sensor, project: string, display: QuotaAdviceDisplay) {
   const data = sensor.data as Parameters<typeof quotaAdvice>[0];
   const lines = quotaAdvice(data, project, display);
   if (!lines.length && !data.products.length) {
@@ -50,10 +60,10 @@ function capacityAdvice(sensor: Sensor, project: string, display: { language: st
   return lines;
 }
 
-function sensorAdvice(sensor: Sensor, report: Report, display: { language: string; timezone: string; ru: boolean }, configured: readonly Threshold[]) {
+function sensorAdvice(sensor: Sensor, report: Report, display: QuotaAdviceDisplay, configured: readonly Threshold[], digest: boolean) {
   const { ru } = display;
   const text = roleAdviceCopy(ru);
-  const thresholds = thresholdLines(sensor, configured, ru);
+  const thresholds = thresholdLines(sensor, configured, ru, digest);
   if ('reason' in sensor) {
     if (sensor.id !== 'capacity' && !configured.length) return [];
     const reason = sensor.reason.replace(/\s+/g, ' ').trim().slice(0, unknownReasonLimit);
@@ -68,15 +78,15 @@ function sensorAdvice(sensor: Sensor, report: Report, display: { language: strin
 }
 
 /** Use the delivered audience's existing observations and configured policy. */
-export function supervisionLead(report: Report, language: string, timezone?: string, context?: SupervisionContext) {
+export function supervisionLead(report: Report, language: string, timezone?: string, context?: SupervisionContext, rendering?: { detailedCapacity: boolean }) {
   const { russian: ru, advice: text } = rendererCopy(language);
-  const display = { language, timezone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, ru };
+  const display = { language, timezone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, ru, details: rendering?.detailedCapacity };
   const team = report.teamAdvice;
   const lines = (team?.advice ?? []).map(item => item.message);
   if (team?.productive != null && team.productive >= team.desiredProductive) {
     lines.push(`${text.headings.team} · ${text.normal}`);
   }
-  for (const sensor of report.sensors) lines.push(...sensorAdvice(sensor, report, display, context?.thresholds?.[sensor.id] ?? []));
+  for (const sensor of report.sensors) lines.push(...sensorAdvice(sensor, report, display, context?.thresholds?.[sensor.id] ?? [], rendering !== undefined));
   if (!report.sensors.length && !lines.length) {
     lines.push(`${text.noObservations} ${text.decide}`);
   }
