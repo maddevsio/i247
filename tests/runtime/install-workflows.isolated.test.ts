@@ -16,8 +16,8 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
     writeFileSync(prior, 'retained scenario');
     expect(installWorkflows(process.cwd(), directory.path)).toBe(path);
     expect(readFileSync(prior, 'utf8')).toBe('retained scenario');
-    for (const piece of ['shared.ts', 'task.ts']) {
-      expect(readFileSync(join(directory.path, 'workflows', 'v9', piece))).toEqual(readFileSync(join('workflows', 'v9', piece)));
+    for (const piece of ['v9/shared.ts', 'v12/task.ts']) {
+      expect(readFileSync(join(directory.path, 'workflows', piece))).toEqual(readFileSync(join('workflows', piece)));
     }
     writeFileSync(path, 'existing version');
     expect(() => installWorkflows(process.cwd(), directory.path)).toThrow('Publish changes as a new workflow version');
@@ -30,8 +30,8 @@ it('selects the T3 data directory from the environment or the current home', () 
   const home = vi.mocked(os.homedir).mockReturnValue(directory.path);
   try {
     vi.stubEnv('T3CODE_HOME', directory.path);
-    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.9.ts'));
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.12.ts'));
     vi.stubEnv('T3CODE_HOME', undefined);
-    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.9.ts'));
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.12.ts'));
   } finally { vi.unstubAllEnvs(); home.mockRestore(); directory.remove(); }
 });

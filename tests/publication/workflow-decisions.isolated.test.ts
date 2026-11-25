@@ -13,6 +13,7 @@ import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWork
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 const head = 'a'.repeat(40);
+const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40) };
 const environment = 'fixture';
 const comment = 'https://github.com/team/target/pull/17#issuecomment-';
 
@@ -44,44 +45,41 @@ it('publishes current-head decisions from independent T3 threads and requires a 
     const worker = { threadId: 'worker', environment };
     await bindWorkflowImplementer(config, key, assignment, worker);
     const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: contract.repository, pr: 17, head });
-    const currentScope = vi.spyOn(admission, 'assignWorkflowTask').mockResolvedValue(assignment);
-    const verifiedCi = { status: 'success' as const, reason: 'verified', tested: head, base: null, run: 'run', wait: false, waitMs: 1000, attempts: 1 };
-    const checkCi = vi.spyOn(ci, 'checkWorkflowCi').mockResolvedValue(verifiedCi);
-    vi.spyOn(github, 'verifyBodyWriter').mockImplementation(() => {});
-    const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });
-    const notes = new Map<string, { html_url: string; body: string; user: { login: string } }>();
-    const read = vi.spyOn(github, 'github').mockImplementation(endpoint => notes.get(endpoint));
-    const publish = vi.spyOn(publication, 'publishReviewComment').mockImplementation((settings, _pr, sha, verdict, text, request, marker = 'Review') => {
-      const id = marker === 'Review' ? 1 : 2;
-      const url = comment + id;
-      notes.set(`repos/${settings.repository}/issues/comments/${id}`, {
-        html_url: url, body: publication.decisionCommentBody(sha, verdict, text, request, marker), user: { login: settings.bodyWriter },
-      });
-      return url;
-    });
-
+    const { currentScope, checkCi, verify, read, publish, verifiedCi } = mockDecisions();
     expect(decisionRoute(path, 'acceptance')).toMatchObject({ role: 'acceptor', positive: 'accept' });
+    currentScope.mockResolvedValue(assignment);
     const accept = (threadId: string) => publishWorkflowDecision(path, assignment, candidate, 'acceptance', { threadId, environment });
     await expect(accept('acceptor')).rejects.toThrow('published positive review');
-    verify.mockResolvedValue({ head, verdict: 'approve', notes: 'Review passed.' });
+    verify.mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'Review passed.' });
     const review = (threadId: string) => publishWorkflowDecision(path, assignment, candidate, 'review', { threadId, environment });
     await expect(publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer', environment: 'foreign' })).rejects.toThrow('another environment');
-    verify.mockResolvedValueOnce({ head: 'b'.repeat(40), verdict: 'approve', notes: 'Different candidate.' });
+    verify.mockResolvedValueOnce({ head: 'b'.repeat(40), ...revision, verdict: 'approve', notes: 'Different candidate.' });
     await expect(review('reviewer')).rejects.toThrow('does not identify the candidate head');
     currentScope.mockResolvedValueOnce({ ...assignment, requirements: 'changed scope' });
     await expect(review('reviewer')).rejects.toThrow('Approved requirements changed');
     await expect(review(worker.threadId)).rejects.toThrow('independent threads');
     expect(publish).not.toHaveBeenCalled();
     await expect(publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' })).resolves.toEqual({ approved: true, publication: comment + 1 });
-    verify.mockResolvedValue({ head, verdict: 'approve', notes: 'Different evidence.' });
+    verify.mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'Different evidence.' });
     await expect(review('reviewer')).rejects.toThrow('different decision is already recorded');
-    verify.mockResolvedValue({ head, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });
+    verify.mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });
     await expect(accept('reviewer')).rejects.toThrow('independent threads');
     await expect(accept('acceptor')).resolves.toEqual({ approved: true, publication: comment + 2 });
     expect(publish).toHaveBeenCalledTimes(2);
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).resolves.toMatchObject({
-      review: comment + 1, acceptance: comment + 2, ci: { status: 'success', tested: head },
+      review: comment + 1, acceptance: comment + 2, ci: { status: 'success', ...revision },
     });
+    checkCi.mockResolvedValueOnce({ ...verifiedCi, base: null });
+    await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('exact base and tested SHAs');
+    const newCi = { ...verifiedCi, base: 'd'.repeat(40), tested: 'e'.repeat(40) };
+    verify.mockResolvedValueOnce({ head, ...revision, verdict: 'approve', notes: 'Review passed.' });
+    checkCi.mockResolvedValueOnce(newCi);
+    await expect(review('reviewer')).rejects.toThrow('current exact CI revision');
+    checkCi.mockResolvedValueOnce(newCi);
+    await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('published positive review decision for the exact CI revision');
+    checkCi.mockResolvedValueOnce(verifiedCi).mockResolvedValueOnce(newCi);
+    await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('current exact CI revision');
+    expect(publish).toHaveBeenCalledTimes(2);
     checkCi.mockResolvedValueOnce({ ...verifiedCi, status: 'stale', reason: 'pr_identity_changed' });
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('pr_identity_changed');
     read.mockReturnValueOnce({ html_url: comment + 1, body: 'Edited', user: { login: contract.bodyWriter } });
@@ -91,3 +89,22 @@ it('publishes current-head decisions from independent T3 threads and requires a 
     approval.mockRestore();
   });
 });
+
+function mockDecisions() {
+  const currentScope = vi.spyOn(admission, 'assignWorkflowTask');
+  const verifiedCi = { status: 'success' as const, reason: 'verified', ...revision, run: 'run', wait: false, waitMs: 1000, attempts: 1 };
+  const checkCi = vi.spyOn(ci, 'checkWorkflowCi').mockResolvedValue(verifiedCi);
+  vi.spyOn(github, 'verifyBodyWriter').mockImplementation(() => {});
+  const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });
+  const notes = new Map<string, { html_url: string; body: string; user: { login: string } }>();
+  const read = vi.spyOn(github, 'github').mockImplementation(endpoint => notes.get(endpoint));
+  const publish = vi.spyOn(publication, 'publishReviewComment').mockImplementation((settings, _pr, sha, verdict, text, request, marker = 'Review') => {
+    const id = marker === 'Review' ? 1 : 2;
+    const url = comment + id;
+    notes.set(`repos/${settings.repository}/issues/comments/${id}`, {
+      html_url: url, body: publication.decisionCommentBody(sha, verdict, text, request, marker), user: { login: settings.bodyWriter },
+    });
+    return url;
+  });
+  return { currentScope, checkCi, verify, read, publish, verifiedCi };
+}
