@@ -1,0 +1,19 @@
+{
+  "verb": "reload",
+  "kind": "refusal",
+  "name": "requires a continuous installation",
+  "args": [
+    "--config",
+    "config.json",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "workflow-installation"
+  },
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "refused: Reload requires a configured continuous T3 management workflow."
+  }
+}

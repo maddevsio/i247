@@ -63,7 +63,15 @@ function addManagementFacts(database: DatabaseSync) {
   `);
 }
 
-const migrations = [adoptInitialSchema, addManagementFacts];
+function addManagementPolicy(database: DatabaseSync) {
+  database.exec(`
+    CREATE TABLE management_policy (
+      revision INTEGER PRIMARY KEY, contract TEXT NOT NULL, above REAL
+    );
+  `);
+}
+
+const migrations = [adoptInitialSchema, addManagementFacts, addManagementPolicy];
 
 function schemaVersion(database: DatabaseSync) {
   return Number(database.prepare('PRAGMA user_version').get()!.user_version);

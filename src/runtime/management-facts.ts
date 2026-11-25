@@ -1,3 +1,5 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { readWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -15,9 +17,16 @@ export const hostObservation = z.object({
   reason: z.string().nullable(),
 });
 
+const policyObservation = z.object({
+  source: z.literal('configuration'),
+  observedAt: z.iso.datetime(),
+  revision: z.int().positive(),
+});
+const roleObservation = z.discriminatedUnion('source', [hostObservation, policyObservation]);
+
 export type ManagementAudience = z.infer<typeof managementFactInput>['audience'];
 type FactInput = z.infer<typeof managementFactInput>;
-type HostObservation = z.infer<typeof hostObservation>;
+type RoleObservation = z.infer<typeof roleObservation>;
 
 export function roleChannel(run: string, audience: ManagementAudience) {
   return `i247-${run}-${audience}`;
@@ -27,27 +36,31 @@ function requireRun(recorded: string, run: string) {
   if (recorded !== run) throw new VerbRefusal('Management observation does not belong to the confirmed run.');
 }
 
-export function recordRoleFact(config: FactoryConfig, key: string, run: string, fact: FactInput, read: () => HostObservation) {
+export function recordRoleFact(config: FactoryConfig, key: string, run: string, fact: FactInput, read: () => RoleObservation) {
   return updateManagement(config, key, database => {
     requireRun(assignmentRun(database, key), run);
-    const previous = database.prepare('SELECT observation FROM management_fact WHERE run = ? AND audience = ? AND id = ?')
-      .get(run, fact.audience, fact.id);
-    if (previous) return hostObservation.parse(JSON.parse(String(previous.observation)));
-    const observation = hostObservation.parse(read());
-    database.prepare('INSERT INTO management_fact (run, audience, id, observation) VALUES (?, ?, ?, ?)')
-      .run(run, fact.audience, fact.id, JSON.stringify(observation));
-    return observation;
+    return writeRoleFact(database, run, fact, read);
   });
+}
+
+export function writeRoleFact(database: DatabaseSync, run: string, fact: FactInput, read: () => RoleObservation) {
+  const previous = database.prepare('SELECT observation FROM management_fact WHERE run = ? AND audience = ? AND id = ?')
+    .get(run, fact.audience, fact.id);
+  if (previous) return roleObservation.parse(JSON.parse(String(previous.observation)));
+  const observation = roleObservation.parse(read());
+  database.prepare('INSERT INTO management_fact (run, audience, id, observation) VALUES (?, ?, ?, ?)')
+    .run(run, fact.audience, fact.id, JSON.stringify(observation));
+  return observation;
 }
 
 export function nextRoleFact(config: FactoryConfig, key: string, run: string, audience: ManagementAudience) {
   return updateManagement(config, key, database => {
-    if (managementStopped(database)) return { stopped: true, fact: null };
+    if (managementStopped(database)) return { stopped: true, fact: null, revision: null };
     requireRun(assignmentRun(database, key), run);
     const row = database.prepare('SELECT id, observation FROM management_fact WHERE run = ? AND audience = ? AND acknowledged = 0 ORDER BY rowid LIMIT 1')
       .get(run, audience);
-    const fact = row ? { id: String(row.id), observation: hostObservation.parse(JSON.parse(String(row.observation))) } : null;
-    return { stopped: false, fact };
+    const fact = row ? { id: String(row.id), observation: roleObservation.parse(JSON.parse(String(row.observation))) } : null;
+    return { stopped: false, fact, revision: readWorkflowPolicy(database)?.revision ?? null };
   });
 }
 

@@ -4,6 +4,11 @@ import type { FactoryConfig } from '../../src/config/config.js';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as commands from '../../src/runtime/cli-command.js';
+import { runCli } from '../../src/cli/cli.js';
+import { loadConfig } from '../../src/config/config-file.js';
+import { sensorConfigSchema } from '../../src/config/sensor-config.js';
+import { activeManagementConfig } from '../../src/runtime/active-management-policy.js';
+import * as managementObservations from '../../src/runtime/management-observation.js';
 import { hostLoadSensor } from '../../src/sensors/host-load.js';
 import { managementKey, recordManagementRun, stopManagement } from '../../src/runtime/management-state.js';
 import { acknowledgeManagementRolePass, observeManagementRole, readManagementHostObservation, readManagementRolePass, wakeManagementRole } from '../../src/runtime/management-observation.js';
@@ -57,12 +62,12 @@ it('commits an immutable role fact before the native signal and preserves it aft
     await observeManagementRole(coordinatorFact);
     const delivered = { id: fact.id, observation: saved.observation };
     const read = (audience: string) => readManagementRolePass(path, run.runId, audience);
-    await expect(read('observer')).resolves.toEqual({ stopped: false, fact: delivered });
+    await expect(read('observer')).resolves.toEqual({ stopped: false, fact: delivered, revision: 1 });
     await expect(read('dispatcher')).resolves.toMatchObject({ fact: { id: coordinatorFact.id, observation: { load5: 37 } } });
     await expect(readManagementRolePass(path, 'foreign', fact.audience)).rejects.toThrow('confirmed run');
     t3Process(commandLog, run, true);
     await expect(wakeManagementRole(saved)).rejects.toThrow('Command failed');
-    await expect(read('observer')).resolves.toEqual({ stopped: false, fact: delivered });
+    await expect(read('observer')).resolves.toEqual({ stopped: false, fact: delivered, revision: 1 });
     t3.mockRestore();
     t3Process(commandLog);
     await expect(wakeManagementRole(saved)).resolves.toBe(true);
@@ -71,9 +76,9 @@ it('commits an immutable role fact before the native signal and preserves it aft
       '--id', 'i247-active-run-observer-fact-1', '"fact-1"',
     ]);
     await expect(acknowledgeManagementRolePass(path, run.runId, fact.audience, fact.id)).resolves.toBe(true);
-    await expect(read('observer')).resolves.toEqual({ stopped: false, fact: null });
+    await expect(read('observer')).resolves.toEqual({ stopped: false, fact: null, revision: 1 });
     await stopManagement(config, managementKey(path));
-    await expect(read('dispatcher')).resolves.toEqual({ stopped: true, fact: null });
+    await expect(read('dispatcher')).resolves.toEqual({ stopped: true, fact: null, revision: null });
     await expect(observeManagementRole(fact)).rejects.toThrow('STOP is active');
   });
 });
@@ -104,4 +109,57 @@ it('reports unavailable and failed host reads without inventing a measurement', 
   expect(readManagementHostObservation()).toMatchObject({ load5: null, reason: 'host load unavailable' });
   sensor.mockImplementation(() => { throw new Error('sensor unavailable'); });
   expect(readManagementHostObservation()).toMatchObject({ load5: null, reason: 'host load observation failed' });
+});
+
+
+it('commits a compatible policy and both role facts before waking, keeping frozen pass inputs', async () => {
+  await withStartupFixture(async ({ config, path, root }) => {
+    configureCycle(config, path);
+    config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 15 }] }) };
+    writeFileSync(path, stringify(config));
+    const key = managementKey(path);
+    await recordManagementRun(loadConfig(path), key, () => run);
+    vi.spyOn(hostLoadSensor, 'read').mockReturnValue(host);
+    const first = managementObservations.policyHostObservation(path, 1);
+    expect(first).toMatchObject({ revision: 1, above: 15, crossed: false });
+    config.sensors['host-load'].thresholds[0].above = 1;
+    writeFileSync(path, stringify(config));
+    expect(activeManagementConfig(loadConfig(path), path)).toMatchObject({ revision: 1, above: 15 });
+
+    const commandLog = join(root, 'reload-signal.json');
+    t3Process(commandLog, run, true);
+    const signal = managementObservations.wakeConfiguredManagementRole;
+    const wake = vi.spyOn(managementObservations, 'wakeConfiguredManagementRole').mockImplementation(async (selected, fact) => {
+      await expect(readManagementRolePass(selected, run.runId, fact.audience)).resolves.toMatchObject({
+        stopped: false, revision: 2, fact: { id: 'configuration:2', observation: { source: 'configuration', revision: 2 } },
+      });
+      return signal(selected, fact);
+    });
+    const args = ['reload', '--config', path, '--format', 'json'];
+    const output = vi.fn<(value: string) => void>();
+    await expect(runCli(args, output)).rejects.toThrow('Policy revision 2 is active');
+    expect(wake).toHaveBeenCalledTimes(2);
+    t3Process(commandLog);
+    await runCli(args, output);
+    expect(JSON.parse(output.mock.lastCall![0])).toEqual({ revision: 2, above: 1 });
+    expect(wake.mock.calls.map(([, fact]) => fact.audience).sort()).toEqual(['dispatcher', 'dispatcher', 'observer', 'observer']);
+    expect(managementObservations.policyHostObservation(path, 1, first)).toMatchObject(first);
+    expect(managementObservations.policyHostObservation(path, 2)).toMatchObject({ above: 1, revision: 2, crossed: true });
+    expect(managementObservations.policyHostObservation(path, 2, { ...first, load5: 1 })).toMatchObject({ crossed: false });
+    expect(managementObservations.policyHostObservation(path, 2, { ...first, load5: null })).toMatchObject({ crossed: false });
+    expect(activeManagementConfig(loadConfig(path), path, '1')).toMatchObject({ revision: 1, above: 15 });
+    expect(() => activeManagementConfig(loadConfig(path), path, '0')).toThrow('Invalid pinned T3 policy revision');
+    expect(() => activeManagementConfig(loadConfig(path), path, '99')).toThrow('pinned T3 policy revision is unavailable');
+
+    const briefing = vi.fn<(value: string) => void>();
+    await runCli(['briefing', '--config', path, '--role', 'observer', '--format', 'json'], briefing);
+    expect(JSON.parse(briefing.mock.lastCall![0])).toMatchObject({ policyRevision: 2, hostLoadAbove: 1 });
+
+    config.t3!.management!.intervals!.coordinatorWaitMs = 3000;
+    config.sensors['host-load'].thresholds[0].above = 20;
+    writeFileSync(path, stringify(config));
+    await expect(runCli(args, output)).rejects.toThrow('only change the host-load load5 threshold');
+    expect(activeManagementConfig(loadConfig(path), path)).toMatchObject({ revision: 2, above: 1 });
+    expect(wake).toHaveBeenCalledTimes(4);
+  });
 });

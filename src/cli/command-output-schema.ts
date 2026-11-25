@@ -22,6 +22,7 @@ const outputSchemas = new Map<string, z.ZodType>([
   ['github-inventory', jsonRecords],
   ['update', packageRuntimeOutput],
   ['rollback', packageRuntimeOutput],
+  ['reload', z.object({ revision: z.int().positive(), above: z.number().nullable() })],
 ]);
 for (const command of ['task-assign', 'task-reconcile', 'task-triage', 'task-start', 'task-impl',
   'review', 'decide', 'task-release', 'task-ready', 'task-cleanup']) outputSchemas.set(command, handoffOutput);

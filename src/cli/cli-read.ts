@@ -1,3 +1,4 @@
+import { activeManagementConfig } from '../runtime/active-management-policy.js';
 import { prettyJson } from '../output/json.js';
 import { briefingMode } from '../bootstrap/briefing-mode.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
@@ -63,12 +64,13 @@ export function showBriefing(invocation: CliContext) {
   if (positionals.length !== 1 || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config and --role; task context is optional separate input');
   validateBriefingPlan(values);
   const mode = briefingMode(values);
-  const config = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);
+  const rawConfig = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);
+  const { config, revision, above } = activeManagementConfig(rawConfig, values.config, process.env.I247_POLICY_REVISION);
   if (values['check-plan']) return checkBriefingPlan(invocation, config);
   const { context, task } = briefingContext(config, invocation, mode);
   const render = (alerts: sensors.BriefingAlert[]) => {
     context.sensorAlerts = alerts;
-    const source = prettyJson(context) + '\n';
+    const source = prettyJson(revision === null ? context : { ...context, policyRevision: revision, hostLoadAbove: above }) + '\n';
     const rules = briefingRules(config, values.role!, values.project!, explicitConfig);
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
     if (mode.section) return write(renderBriefingSection(source, mode.section));

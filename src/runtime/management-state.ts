@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { FactoryConfig } from '../config/config.js';
 import { migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
+import { writeWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 export interface WorkflowAssignment {
@@ -34,13 +35,18 @@ export function managementKey(configPath: string) {
 
 /** Observe persisted STOP before a workflow installation admits a new write. */
 export function assertManagementRunning(config: FactoryConfig, configPath: string) {
+  readManagement(config, configPath, assertNotStopped);
+}
+
+export function readManagement<T>(config: FactoryConfig, configPath: string, read: (database: DatabaseSync) => T) {
   const path = workflowDatabasePath(config);
-  if (!existsSync(path)) return;
+  if (!existsSync(path)) return null;
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(path, { readOnly: true });
   try {
+    database.exec('BEGIN');
     requireWorkflowSchema(database);
     requireWorkflowInstallation(database, managementKey(configPath));
-    assertNotStopped(database);
+    return read(database);
   } finally {
     database.close();
   }
@@ -61,6 +67,7 @@ export function recordManagementRun(config: FactoryConfig, key: string, start: (
   if (!existsSync(path)) migrateWorkflowDatabase(path, key);
   return updateManagement(config, key, database => {
     assertNotStopped(database);
+    if (config.t3?.management?.intervals) writeWorkflowPolicy(database, config, true);
     const run = start();
     database.prepare('INSERT OR IGNORE INTO management_run (key, run, workflow) VALUES (?, ?, ?)')
       .run(key, run.runId, run.workflow);
