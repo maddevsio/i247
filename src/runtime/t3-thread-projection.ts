@@ -5,6 +5,7 @@ import { withT3Session } from './t3-read-session.js';
 export const threadLifecycle = z.object({
   id: z.string().min(1), archivedAt: z.iso.datetime().nullable(), deletedAt: z.iso.datetime().nullable(),
 });
+export const t3RunStatus = z.enum(['preparing', 'queued', 'starting', 'running', 'waiting', 'completed', 'interrupted', 'failed', 'cancelled', 'rolled_back']);
 const lifecycleProjection = z.object({ projection: z.object({ thread: threadLifecycle }) });
 
 export function boundedThread(origin: URL, token: string, threadId: string, deadline?: AbortSignal) {

@@ -1,4 +1,5 @@
-import { exitSuccess, frame, projectedThread, reply, send } from '../fixtures/runtime/t3-transport.js';
+import { reply, send } from '../fixtures/runtime/t3-transport.js';
+import { digestTransport } from '../fixtures/runtime/t3-digest-transport.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { expect, it, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
@@ -40,8 +41,7 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
       expect(write.mock.calls[0][0]).toContain(format === 'json' ? '"status": "dry-run"' : 'dry-run · implementer');
     }
     await assertBudget('schedule command digest', () => runCli(['schedule', '--config', path, '--input', request], vi.fn()));
-    reply.thread = id => Response.json({ projection: { thread: projectedThread(id) } });
-    send.mockImplementation((_request, socket) => frame(socket, exitSuccess({ sequence: 1 })));
+    digestTransport();
     await assertBudget('schedule command digest', () => runCli(['schedule', 'run', '--config', path], vi.fn()));
     expect(send).toHaveBeenCalledOnce();
 

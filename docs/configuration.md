@@ -181,6 +181,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `policy.taskWaitingLabel`: `"waiting"`
 - `priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
 - `scheduling.alias`: `"[i247 scheduler · automation]"`
+- `scheduling.schedules.*.delivery`: `"queue"`
 - `scheduling.schedules.*.enabled`: `true`
 - `scheduling.schedules.*.graceSeconds`: `60`
 - `scheduling.schedules.*.observationMaxAgeSeconds`: `900`

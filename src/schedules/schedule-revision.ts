@@ -35,5 +35,7 @@ export function effectiveScheduleRevision(config: Inputs, entry: ScheduleDeclara
   const { backend, owner, audience, timing, enabled, contents } = entry;
   const contextInput = contents.kind === 'context' ? config.context[contents.reference] : undefined;
   const inputs = backend === 'i247' ? i247Inputs(config, entry) : contextInput;
-  return createHash('sha256').update(JSON.stringify({ backend, owner, audience, timing, enabled, contents, inputs })).digest('hex');
+  const mode = backend === 'i247' ? entry.steerWhen ?? entry.delivery : undefined;
+  return createHash('sha256').update(JSON.stringify({ backend, owner, audience, timing, enabled, contents, inputs,
+    delivery: mode === 'queue' ? undefined : mode })).digest('hex');
 }

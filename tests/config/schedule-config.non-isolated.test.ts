@@ -8,7 +8,10 @@ it('validates typed recurring/one-shot declarations without runtime IDs or shell
   expect(scheduleDeclarationSchema.parse(wakeup)).toMatchObject({ enabled: true, graceSeconds: 60 });
   const digest = { ...wakeup, backend: 'i247', timing: { kind: 'once', at: '2026-11-17T17:00:00Z' },
     contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } };
-  expect(scheduleDeclarationsSchema.parse({ digest })).toHaveProperty('digest.backend', 'i247');
+  expect(scheduleDeclarationsSchema.parse({ digest })).toHaveProperty('digest.delivery', 'queue');
+  expect(scheduleDeclarationSchema.parse({ ...digest, delivery: 'steer', steerWhen: 'urgent' })).toMatchObject({ delivery: 'steer', steerWhen: 'urgent' });
+  expect(scheduleDeclarationSchema.safeParse({ ...wakeup, delivery: 'steer' }).success).toBe(false);
+  expect(scheduleDeclarationSchema.safeParse({ ...digest, steerWhen: 'always' }).success).toBe(false);
   expect(scheduleDeclarationSchema.safeParse({ ...wakeup, schedulerId: 'discovered-task' }).success).toBe(false);
   expect(scheduleDeclarationSchema.safeParse({ ...digest, contents: { kind: 'command', command: 'sh -c unsafe' } }).success).toBe(false);
 });
