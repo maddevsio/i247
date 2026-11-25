@@ -1,5 +1,6 @@
+import { mockMetadata } from '../fixtures/runtime/thread-metadata.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { sensorConfigSchema, type SensorConfig } from '../../src/config/sensor-config.js';
@@ -9,7 +10,7 @@ import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 import { projectThreadObservation } from '../../src/sensors/thread-observation/observation.js';
 import { snapshot } from '../sensors/thread-observation/fixtures.js';
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 
 async function report(thresholds: SensorConfig['thresholds'] = [], pendingRequestCount = 0) {
@@ -18,7 +19,7 @@ async function report(thresholds: SensorConfig['thresholds'] = [], pendingReques
   const role = 'coordinator';
   setup.store.initialize(); registerBinding(setup.config, role, 'thread-A', 'controlled receipt');
   setup.config.scheduling = { command: ['/controlled-cli'], threads: { [role]: 'thread-A' }, schedules: {}, alias: '[test]' };
-  vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: { ...snapshot().runtime!.thread, pendingRequestCount } }));
+  mockMetadata(execFile, () => JSON.stringify({ thread: { ...snapshot().runtime!.thread, pendingRequestCount } }));
   return sense(setup.config, setup.config.id, 'thread-observation');
 }
 

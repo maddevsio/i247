@@ -2,21 +2,22 @@ import { readJsonMapping } from '../../fixtures/input/json-mapping.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
 import { sense } from '../../../src/sensors/sense.js';
 import { retainThreadObservations } from '../../../src/sensors/thread-observation/retention.js';
+import { mockMetadata } from '../../fixtures/runtime/thread-metadata.js';
 import { snapshot } from './fixtures.js';
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
+vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 
 it('preserves latest data on budgets/foreign identity and never changes pending or STOP', async () => {
   const setup = stateInstallation(), role = 'coordinator';
   setup.config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: [setup.config.topology.entrypoint] }) };
   setup.config.scheduling = { command: ['/controlled-cli'], threads: { [role]: 'thread-A' }, schedules: {}, alias: '[test]' };
-  vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ thread: snapshot().runtime!.thread }));
+  mockMetadata(execFile, () => JSON.stringify({ thread: snapshot().runtime!.thread }));
   vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
   const report = await sense(setup.config, setup.config.id, 'thread-observation');
   expect(retainThreadObservations(setup.config, report)).toBeUndefined();

@@ -17,7 +17,7 @@ export const boardState = {} as { config: ReturnType<typeof ownerFixture.configu
 
 vi.mock('node:child_process', async original => {
   const { spawnSync } = await original<typeof import('node:child_process')>();
-  return { execFileSync: vi.fn(), spawnSync: vi.fn((command: string, args: readonly string[], options: SpawnSyncOptions) =>
+  return { execFile: vi.fn(() => { throw new Error('Unexpected async subprocess'); }), execFileSync: vi.fn(), spawnSync: vi.fn((command: string, args: readonly string[], options: SpawnSyncOptions) =>
     ['flock', '/usr/bin/perl'].includes(command) ? spawnSync(command, args, options) : undefined) };
 });
 
