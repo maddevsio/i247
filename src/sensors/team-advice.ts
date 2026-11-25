@@ -9,7 +9,7 @@ import { admissionRefusal } from '../task/task-state.js';
 import type { SensorConfig } from '../config/sensor-config.js';
 import { createHash } from 'node:crypto';
 import type { ScheduleState } from '../schedules/schedule-store.js';
-import { teamStatusLine } from '../locales/renderer-copy.js';
+import { teamStatusLine } from '../locales/locale-catalog.js';
 
 const uncertainIssueLimit = 3;
 

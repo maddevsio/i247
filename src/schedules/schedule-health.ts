@@ -2,7 +2,7 @@ import { millisecondsPerSecond } from '../model/time-units.js';
 import type { ScheduleInventory, ScheduleObservation } from './schedule-inventory.js';
 import type { CoreState } from '../config/state/state-schema.js';
 import { runnerPassSource } from './schedule-ownership.js';
-import { scheduleHealthLine } from '../locales/renderer-copy.js';
+import { scheduleHealthLine } from '../locales/locale-catalog.js';
 
 type Row = ScheduleInventory['schedules'][number];
 type Health = 'active' | 'disabled' | 'stopped' | 'completed' | 'unknown' | 'missing' | 'stale' | 'unavailable'

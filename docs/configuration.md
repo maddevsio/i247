@@ -306,6 +306,11 @@ See the [transport workaround](coordinator-entry.md#tool-cancellation) for
 cancelled tool calls and [Communication](principles.md#communication) for
 role and channel languages.
 
+Existing localized reports select their messages and formatters from the same
+catalog. The catalog trims and lowercases the language tag, then uses its primary
+subtag. For example, `ru-RU` selects Russian and `en-US` selects English.
+An unregistered language falls back to English for both messages and formatting.
+
 Supervisor startup and operating guidance comes from
 `i247 briefing --role supervisor`.
 Optional `tasks.maxActive` (positive integer)
