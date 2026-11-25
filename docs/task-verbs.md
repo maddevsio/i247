@@ -533,3 +533,20 @@ commands handle returns. Transition `when` and stage `entry` text remain guidanc
 not executable expressions. Stage IDs, role IDs and decision registry insertion
 order do not define the sequence. Projects without a workflow retain their
 existing configured outcome and decision ordering.
+
+## Retry a T3 acceptance refusal
+
+After a T3 task stops with a published acceptance refusal, the owner can start
+one independent recheck for the same assignment, pull request and full head:
+
+```sh
+i247 start --mode retry-acceptance --config /path/to/i247.yaml --issue 42 --pr 93 --sha FULL_HEAD_SHA
+```
+
+The command checks the previous refusal, current scope, positive review and
+exact CI for the live base. The retry opens an independent role worktree and
+keeps the original refusal with its publication. Repeating the command with
+the same candidate returns the same retry run. If T3 pauses before the
+briefing is confirmed, resolve the error and run `t3 workflow resume RUN_ID`
+in that installation. A positive retry is checked against the current
+publication and CI before delivery admission.

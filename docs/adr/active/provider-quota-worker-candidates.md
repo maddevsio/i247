@@ -35,5 +35,3 @@ superseded_by: null
 ## Consequences
 
 - Record — Coordinator and supervisor remain on Claude; OpenCode implementer choices do not establish reviewer quality. T3 still performs launches.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

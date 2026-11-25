@@ -12,14 +12,18 @@ const mergePullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref
 const mergeBranchSchema = z.object({ commit: z.object({ sha }) });
 const mergeCommitSchema = z.object({ sha, parents: z.array(z.object({ sha })) });
 
+export function observeBaseBranch(root: string, ref: string) {
+  return mergeBranchSchema.parse(ciApi(`${root}/branches/${encodeURIComponent(ref)}`)).commit.sha;
+}
+
 /** A generated merge is evidence only when both ordered parents match live inputs. */
 export function observeMergeResult(root: string, input: CiInput) {
   const pull = mergePullSchema.parse(ciApi(`${root}/pulls/${input.pr}`));
   if (pull.state !== 'open' || pull.head.sha !== input.sha || pull.mergeable !== true || !pull.merge_commit_sha) return null;
-  const branch = mergeBranchSchema.parse(ciApi(`${root}/branches/${encodeURIComponent(pull.base.ref)}`));
+  const base = observeBaseBranch(root, pull.base.ref);
   const commit = mergeCommitSchema.parse(ciApi(`${root}/commits/${pull.merge_commit_sha}`));
   if (commit.sha !== pull.merge_commit_sha || commit.parents.length !== mergeParentCount || commit.parents[1].sha !== input.sha) return null;
-  const pair = { ref: pull.base.ref, pr: Number(input.pr), head: input.sha, base: branch.commit.sha };
+  const pair = { ref: pull.base.ref, pr: Number(input.pr), head: input.sha, base };
   const retained = githubMergeArtifacts(root.slice('repos/'.length), ciApi).find(item => item.ref === mergeResultRef(pair));
   if (!retained) return { ...pair, merge: commit.parents[0].sha === pair.base ? commit.sha : null };
   const generated = mergeCommitSchema.parse(ciApi(`${root}/commits/${retained.object.sha}`));

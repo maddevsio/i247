@@ -1,6 +1,9 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { commitShaSchema } from '../model/commit-sha.js';
+import { githubNumberSchema } from '../model/github-number.js';
 import type { FactoryConfig } from '../config/config.js';
 import { migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
 import { writeWorkflowPolicy } from '../config/state/workflow-policy.js';
@@ -52,6 +55,37 @@ export function readManagement<T>(config: FactoryConfig, configPath: string, rea
   }
 }
 
+const taskStateRow = z.object({
+  run: z.string(), issue: githubNumberSchema, requirements: z.string(),
+  threadId: z.string().nullable(), environment: z.string().nullable(),
+  repository: z.string().nullable(), pr: githubNumberSchema.nullable(), head: commitShaSchema.nullable(),
+});
+const taskDecisionRow = z.object({
+  purpose: z.enum(['review', 'acceptance', 'acceptance-retry']),
+  verdict: z.string(), notes: z.string(), publication: z.url(),
+});
+
+export function readWorkflowTaskState(config: FactoryConfig, configPath: string, issue: number) {
+  const key = managementKey(configPath);
+  return readManagement(config, configPath, database => {
+    const row = database.prepare(`
+      SELECT a.run, a.issue, a.requirements, w.thread AS threadId, w.environment, c.repository, c.pr, c.head
+      FROM management_run m JOIN workflow_assignment a ON a.run = m.run
+      LEFT JOIN workflow_implementer w ON w.run = a.run
+      LEFT JOIN workflow_candidate c ON c.run = a.run
+      WHERE m.key = ? AND a.issue = ?
+    `).get(key, issue);
+    if (!row) return null;
+    const { run, requirements, threadId, environment, repository, pr, head } = taskStateRow.parse(row);
+    const candidate = repository && pr && head ? { repository, pr, head } : null;
+    const decisions = candidate ? taskDecisionRow.array().parse(database.prepare(`
+      SELECT purpose, verdict, notes, publication FROM workflow_decision
+      WHERE run = ? AND head = ? AND publication IS NOT NULL ORDER BY purpose DESC
+    `).all(run, candidate.head)) : [];
+    return { assignment: { run, issue, requirements }, threadId, environment, candidate, decisions };
+  });
+}
+
 export function managementStopped(database: DatabaseSync) {
   return Boolean(database.prepare('SELECT stopped FROM management_stop WHERE id = 1').get());
 }
@@ -65,14 +99,18 @@ function assertNotStopped(database: DatabaseSync) {
 export function recordManagementRun(config: FactoryConfig, key: string, start: () => ManagementRun) {
   const path = workflowDatabasePath(config, true);
   if (!existsSync(path)) migrateWorkflowDatabase(path, key);
+  return recordWorkflowOperation(config, key, key, start);
+}
+
+export function recordWorkflowOperation(config: FactoryConfig, key: string, operation: string, start: () => ManagementRun) {
   return updateManagement(config, key, database => {
     assertNotStopped(database);
-    if (config.t3?.management?.intervals) writeWorkflowPolicy(database, config, true);
+    if (operation === key && config.t3?.management?.intervals) writeWorkflowPolicy(database, config, true);
     const run = start();
     database.prepare('INSERT OR IGNORE INTO management_run (key, run, workflow) VALUES (?, ?, ?)')
-      .run(key, run.runId, run.workflow);
+      .run(operation, run.runId, run.workflow);
     const confirmed = database.prepare('SELECT 1 FROM management_run WHERE key = ? AND run = ? AND workflow = ?')
-      .get(key, run.runId, run.workflow);
+      .get(operation, run.runId, run.workflow);
     if (!confirmed) {
       throw new VerbRefusal('T3 returned a different run for the confirmed management key.');
     }
@@ -80,8 +118,8 @@ export function recordManagementRun(config: FactoryConfig, key: string, start: (
   });
 }
 
-export function currentManagementRun(config: FactoryConfig, key: string) {
-  return updateManagement(config, key, database => assignmentRun(database, key));
+export function currentManagementRun(config: FactoryConfig, key: string, operation = key) {
+  return updateManagement(config, key, database => assignmentRun(database, operation));
 }
 
 export function requireWorkflowSelection(config: FactoryConfig, key: string, issue: number) {
@@ -150,33 +188,36 @@ export interface WorkflowDecision {
   notes: string;
 }
 
-export function saveWorkflowDecision(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, decision: WorkflowDecision, publication?: string) {
+export type WorkflowDecisionSlot = WorkflowDecision['purpose'] | 'acceptance-retry';
+
+export function saveWorkflowDecision(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, decision: WorkflowDecision, publication?: string, slot: WorkflowDecisionSlot = decision.purpose) {
   return withWorkflowAssignment(config, key, assignment, database => {
     assertCandidate(database, assignment.run, candidate);
-    const { purpose, thread, verdict, notes } = decision;
+    const { thread, verdict, notes } = decision;
     const worker = database.prepare('SELECT thread FROM workflow_implementer WHERE run = ?').get(assignment.run);
-    const other = database.prepare('SELECT thread FROM workflow_decision WHERE run = ? AND purpose != ? AND thread = ?').get(assignment.run, purpose, thread.threadId);
+    const other = database.prepare('SELECT thread FROM workflow_decision WHERE run = ? AND purpose != ? AND thread = ?').get(assignment.run, slot, thread.threadId);
     if (!worker || worker.thread === thread.threadId || other) throw new VerbRefusal('Workflow decisions require independent threads.');
     database.prepare(`
       INSERT OR IGNORE INTO workflow_decision (run, purpose, head, thread, environment, verdict, notes) VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(assignment.run, purpose, candidate.head, thread.threadId, thread.environment, verdict, notes);
+    `).run(assignment.run, slot, candidate.head, thread.threadId, thread.environment, verdict, notes);
     const stored = database.prepare(`
       SELECT publication FROM workflow_decision WHERE run = ? AND purpose = ? AND head = ?
         AND thread = ? AND environment = ? AND verdict = ? AND notes = ?
-    `).get(assignment.run, purpose, candidate.head, thread.threadId, thread.environment, verdict, notes);
+    `).get(assignment.run, slot, candidate.head, thread.threadId, thread.environment, verdict, notes);
     if (!stored || (publication && stored.publication && stored.publication !== publication)) throw new VerbRefusal('A different decision is already recorded for this candidate.');
     if (publication) database.prepare('UPDATE workflow_decision SET publication = ? WHERE run = ? AND purpose = ? AND head = ?')
-      .run(publication, assignment.run, purpose, candidate.head);
+      .run(publication, assignment.run, slot, candidate.head);
   });
 }
 
-export function requireWorkflowApproval(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: WorkflowDecision['purpose'], verdict: string) {
+export function requireWorkflowApproval(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: WorkflowDecision['purpose'], verdict: string, includeRetry = true) {
   return withWorkflowAssignment(config, key, assignment, database => {
     assertCandidate(database, assignment.run, candidate);
-    const row = database.prepare('SELECT publication, notes FROM workflow_decision WHERE run = ? AND purpose = ? AND head = ? AND verdict = ?')
-      .get(assignment.run, purpose, candidate.head, verdict);
+    const retry = includeRetry && purpose === 'acceptance' ? 'acceptance-retry' : purpose;
+    const row = database.prepare('SELECT publication, notes, purpose FROM workflow_decision WHERE run = ? AND purpose IN (?, ?) AND head = ? AND verdict = ?')
+      .get(assignment.run, purpose, retry, candidate.head, verdict);
     if (typeof row?.publication !== 'string' || typeof row.notes !== 'string') throw new VerbRefusal(`Current candidate requires a published positive ${purpose} decision.`);
-    return { publication: row.publication, notes: row.notes };
+    return { publication: row.publication, notes: row.notes, retry: row.purpose === 'acceptance-retry' };
   });
 }
 

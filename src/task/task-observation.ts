@@ -56,13 +56,14 @@ export function taskFromIssue(issue: z.infer<typeof issueSchema>) {
 }
 
 /** Read bounded, authored source records. Generated headers/labels are never assignment evidence. */
-export function observeTask(config: ReadinessConfig, number: number, attachments = false) {
+export function observeTask(config: ReadinessConfig, number: number, attachments = false, workflowState = false) {
   const endpoint = `repos/${config.repository}/issues/${number}`;
   const issue = issueSchema.parse(github(endpoint, undefined, attachments));
   if (issue.number !== number) throw new Error('GitHub returned a different issue');
-  const metadata = readBodyState(issue.body ?? '', issue.html_url, config.taskSections);
-  const comments = !metadata || attachments ? githubPages(`${endpoint}/comments`, commentSchema, attachments) : [];
+  const metadata = workflowState ? null : readBodyState(issue.body ?? '', issue.html_url, config.taskSections);
+  const comments = (!workflowState && !metadata) || attachments ? githubPages(`${endpoint}/comments`, commentSchema, attachments) : [];
   const images = attachments ? imageAttachments(issue, comments) : [];
+  if (workflowState) return { issue, records: [], metadata, images, source: 'workflow-sqlite' as const };
   if (metadata) return { issue, records: bodyRecords(metadata), metadata, images, source: 'managed-body' as const };
   const records: SourceRecord[] = [];
   for (const comment of comments) {

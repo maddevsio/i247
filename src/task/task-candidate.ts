@@ -10,6 +10,7 @@ import { ciSnapshot } from '../ci/ci.js';
 import { baseBehind, github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { projectTaskStatus } from './task-status.js';
 import { decisionsFor } from '../publication/decisions.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { verdictText } from '../output/status-summary.js';
 
 import type { FactoryConfig } from '../config/config.js';
@@ -19,7 +20,7 @@ type Status = ReturnType<typeof projectTaskStatus>;
 
 /** One summary shared by task status and coordinator restart inventory. */
 export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> | null) {
-  return [`result ${resultSummary(status.progress?.revision, ci)}`,
+  return [`result ${resultSummary(candidateRevision(status), ci)}`,
     `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
     ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${abbreviateCommitSha(d.carriedFrom)})` : ''}`)].join(' · ');
 }
@@ -33,13 +34,13 @@ function resultSummary(revision: string | undefined, ci: Parameters<typeof taskS
 }
 
 /** Replace historical worker instructions only when current candidate evidence permits it. */
-export function taskCandidate(config: ReadinessConfig, status: Status, factory: FactoryConfig) {
-  const evidence = observeCandidate(config, status);
+export function taskCandidate(config: ReadinessConfig, status: Status, factory: FactoryConfig, workflowPull?: ReturnType<typeof readTaskCandidatePull> | null) {
+  const evidence = observeCandidate(config, status, workflowPull);
   const { candidate, ci, projected } = evidence;
   const retainedReview = evidence.current && retainedReviewEligible(config, evidence);
   projectDeliveredCandidate(config, evidence, factory);
   if (status.nativeState === 'open' && !status.publication.some(p => p.status === 'pending')) {
-    if (status.progress) projectOpenCandidate(config, evidence, factory, retainedReview);
+    if (candidateRevision(status) && (status.source !== 'workflow-sqlite' || status.requirementsCurrent)) projectOpenCandidate(config, evidence, factory, retainedReview);
     else if (status.requirementsCurrent) projectUnreportedCandidate(config, evidence);
   }
   return { ...projected, stage: (retainedReview ? decisionStage(config.workflow, 'review')?.id : undefined) ?? observedWorkflowStage(config.workflow, row => candidateCriterionPassed(config, evidence, row), status.nativeState === 'closed' && candidate?.merged === true), pull: candidate, ci, summary: taskSummary(projected, ci) };
@@ -48,8 +49,19 @@ export function taskCandidate(config: ReadinessConfig, status: Status, factory: 
 function readCandidate(config: ReadinessConfig, status: Status) {
   const reference = status.progress?.refs.find(ref => new RegExp(`^https://github\\.com/${repositoryAlias(config.repository)}/pull/[1-9][0-9]*$`).test(repositoryAlias(ref)));
   const pr = status.candidatePr ?? (reference ? Number(reference.split('/').at(-1)) : null);
-  const candidate = pr ? candidatePullSchema.parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
-  return candidate;
+  return pr ? readTaskCandidatePull(config, pr) : null;
+}
+
+export function readTaskCandidatePull(config: ReadinessConfig, pr: number, expectedRepository?: string) {
+  const received = github(`repos/${config.repository}/pulls/${pr}`);
+  const pull = candidatePullSchema.parse(received);
+  if (expectedRepository) {
+    const identity = candidateRepositories.parse(received);
+    if (pull.number !== pr || [identity.head.repo, identity.base?.repo].some(repo => !repo || repositoryAlias(repo.full_name).toLowerCase() !== expectedRepository)) {
+      throw new VerbRefusal('The live GitHub pull request differs from the recorded T3 candidate identity.');
+    }
+  }
+  return pull;
 }
 
 function candidateDecisions(status: Status, candidate: ReturnType<typeof readCandidate>) {
@@ -57,10 +69,15 @@ function candidateDecisions(status: Status, candidate: ReturnType<typeof readCan
   return decisions;
 }
 
-function observeCandidate(config: ReadinessConfig, status: Status) {
-  const candidate = readCandidate(config, status);
-  let ci = status.progress ? ciSnapshot(config, { sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
-  const current = candidate?.head.sha === status.progress?.revision;
+function candidateRevision(status: Status) {
+  return status.source === 'workflow-sqlite' ? status.candidate : status.progress?.revision;
+}
+
+function observeCandidate(config: ReadinessConfig, status: Status, workflowPull?: ReturnType<typeof readTaskCandidatePull> | null) {
+  const candidate = workflowPull === undefined ? readCandidate(config, status) : workflowPull;
+  const revision = candidateRevision(status);
+  let ci = revision ? ciSnapshot(config, { sha: candidate?.head.sha ?? revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
+  const current = candidate?.head.sha === revision;
   if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
   const behind = candidate ? baseBehind(config, candidate) : null;
   const integration = candidate ? prIntegration(candidate, behind, status.owner, config.delivery.freshness) : null;
@@ -88,7 +105,9 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
 
   if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
     projected.phase = '⏳ pending — current candidate result required';
-    projected.next = 'Reconcile the live PR and publish task-impl for its current head';
+    projected.next = projected.source === 'workflow-sqlite'
+      ? 'Reconcile the live PR with the recorded T3 candidate.'
+      : 'Reconcile the live PR and publish task-impl for its current head';
   } else if (integration) {
     projected.phase = `⏳ pending — ${integration.criterion}`;
     projected.reason = integration.criterion;
@@ -124,14 +143,17 @@ function projectVerification(config: ReadinessConfig, evidence: CandidateEvidenc
 }
 
 function projectEligibleReview(config: ReadinessConfig, evidence: CandidateEvidence) {
-  if (!config.workflow) return false;
   const { projected, decisions, ci, status } = evidence;
+  const workflow = status.source === 'workflow-sqlite';
+  if (!config.workflow && !workflow) return false;
   const review = decisions.find(d => d.purpose === 'review');
   if (!review) return false;
   if (review.decision?.verdict === 'failed') {
     projected.phase = '⏳ pending — review requested changes';
     projected.reason = 'The current-head review requested changes.';
-    projected.next = `${status.owner}: correct the candidate and publish task-impl for the new head`;
+    projected.next = workflow
+      ? `${status.owner}: reconcile the requested changes in the assigned T3 task workflow before submitting a new candidate.`
+      : `${status.owner}: correct the candidate and publish task-impl for the new head`;
     projected.trigger = 'Corrected candidate and new independent review';
     return true;
   }
@@ -266,6 +288,7 @@ function missingDecisions(config: ReadinessConfig, decisions: Status['decisions'
 }
 
 function candidateDecisionNext(config: ReadinessConfig, d: Status['decisions'][number], status: Status) {
+  if (status.source === 'workflow-sqlite') return `Read the T3 workflow for the current-head ${d.purpose}.`;
   const action = decisionOwnership.awaitingDecision(status, d.scope) ?? `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].kind === 'human' ? 'human' : decisionsFor(config)[d.purpose].roles.join(', ')}) for this head`;
   return `${action}${d.recheck ? `: ${d.recheck}` : ''}`;
 }
@@ -291,4 +314,10 @@ function projectUnreportedCandidate(config: ReadinessConfig, evidence: Candidate
   evidence.projected.next = policy ? decisionOwnership.awaitingDecision(evidence.projected, row.id) ?? `Obtain independent ${purpose} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})` : row.next;
 }
 
-const candidatePullSchema = z.object({ ...integrationFields, number: githubNumberSchema, head: z.object({ sha: commitShaSchema }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: commitShaSchema, ref: z.string().optional() }).optional() });
+const pullRepository = z.object({ repo: z.object({ full_name: z.string() }).nullish() });
+const candidateRepositories = z.object({ head: pullRepository, base: pullRepository.optional() });
+const candidatePullSchema = z.object({
+  ...integrationFields, number: githubNumberSchema,
+  head: z.object({ sha: commitShaSchema }), base: z.object({ sha: commitShaSchema, ref: z.string().optional() }).optional(),
+  state: z.enum(['open', 'closed']), merged: z.boolean(),
+});
