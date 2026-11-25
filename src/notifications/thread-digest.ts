@@ -20,12 +20,13 @@ function executionLabel(runtime: Queue['runtime'], copy: Copy) {
   }
 }
 
-function queueLabel(queue: Queue | undefined, threshold: number | null | undefined, copy: Copy) {
+function queueLabel(queue: Queue | undefined, threshold: number | null | undefined, copy: Copy, warning?: string | null) {
   const count = queue?.visibleQueuedCount;
-  if (count == null) return copy.queue.unavailable;
+  if (count == null) return ` · ${copy.queue.unavailable}`;
   const bound = queue!.complete ? '' : copy.queue.atLeast;
   const hint = queue!.complete && threshold != null && count > threshold ? ` · ${copy.threshold(threshold)}` : '';
-  return `${copy.queue.label} ${bound}${count}${hint}`;
+  if (queue!.complete && warning?.startsWith(`A new QUEUE message would be behind ${count} pending messages`)) return hint;
+  return ` · ${copy.queue.label} ${bound}${count}${hint}`;
 }
 
 function subjectLine(subject: Subject, threshold: number | null | undefined, copy: Copy) {
@@ -37,7 +38,7 @@ function subjectLine(subject: Subject, threshold: number | null | undefined, cop
   const age = queue?.oldestAgeMs;
   const wait = typeof age === 'number' ? ` · ${copy.oldestWait(age)}` : '';
   const warning = subject.queueWarning ? ` · ${subject.queueWarning}` : '';
-  return `${label} · ${executionLabel(queue?.runtime ?? null, copy)}${context} · ${queueLabel(queue, threshold, copy)}${wait}${warning}`;
+  return `${label} · ${executionLabel(queue?.runtime ?? null, copy)}${context}${queueLabel(queue, threshold, copy, subject.queueWarning)}${wait}${warning}`;
 }
 
 export function threadDigest(raw: unknown, language: string) {

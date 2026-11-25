@@ -74,13 +74,20 @@ it('distinguishes a thread wait, a completed run, and a failed run in the role d
   expect(russian).toContain('IMP · завершил работу · контекст 80% · очередь 0');
 });
 
-it('keeps queue guidance and oldest known wait in the compact feed', () => {
+it('keeps queue guidance, oldest known wait and one pending count in the compact feed', () => {
   const facts = projectThreadObservation(snapshot());
   const report = digestFixture().digest!;
+  const subject = { subjectRole: 'CRD', queueWarning: 'Avoid additional routine relays.',
+    observation: { ...facts, queue: { ...facts.queue, complete: true, visibleQueuedCount: 5, oldestAgeMs: 2300 } } };
   report.sensors[0] = { ...report.sensors[0], id: 'thread-observation', status: 'observed', data: {
-    rosterComplete: true, subjects: [{ subjectRole: 'CRD', queueWarning: 'Avoid additional routine relays.',
-      observation: { ...facts, queue: { ...facts.queue, visibleQueuedCount: 5, oldestAgeMs: 2300 } } }],
+    rosterComplete: true, queueThreshold: 4, subjects: [subject],
   } };
-  expect(compactDigest(report)).toContain('CRD · completed · context 80% · queue 5 · oldest wait 2s · Avoid additional routine relays.');
+  expect(compactDigest(report)).toContain('CRD · completed · context 80% · queue 5 · threshold 4 crossed · oldest wait 2s · Avoid additional routine relays.');
   expect(compactDigest(report, false, 'ru')).toContain('старейшее ожидание 2 с');
+
+  subject.queueWarning = 'A new QUEUE message would be behind 5 pending messages and may be handled late. Avoid additional routine relays. QUEUE for this recipient. STEER requires an observed active turn and an urgent task action.';
+  const digest = compactDigest(report);
+  expect(digest).toContain(subject.queueWarning);
+  expect(digest).toContain('threshold 4 crossed');
+  expect(digest).not.toContain('queue 5');
 });

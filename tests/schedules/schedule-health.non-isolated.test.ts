@@ -153,9 +153,11 @@ it('groups matching scheduler findings once in automatic prose while retaining r
   expect(compactDigest(report).split(reason)).toHaveLength(2);
   expect(compactDigest(report, true, 'en', 'UTC').split(reason)).toHaveLength(2);
   report.sensors[0].actNow = false;
-  expect(compactDigest(report, true, 'en', 'UTC', {
+  const digest = compactDigest(report, true, 'en', 'UTC', {
     thresholds: { 'schedule-health': [{ path: 'unknown', above: 0 }] },
-  })).toContain('unknown=0. No action required.');
+  });
+  expect(digest).toContain('Observed next run is overdue beyond the configured grace');
+  expect(digest).not.toContain('No action required.');
   report.sensors[0].actNow = true;
   const comparison = scheduleComparison(report, undefined, now, 900000).data;
   expect(comparison.split(reason)).toHaveLength(5);
