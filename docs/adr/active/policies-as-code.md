@@ -46,4 +46,3 @@ superseded_by: null
 - Workflow — Prose conditions do not become executable expressions.
 - Tests — Require per-unit goldens and consumer-resolution tests as units port.
 - Unknowns — Missing observations stay unknown; interim units expire only on observed facts.
-- language-neutral — Go: implement the policy contract in platform; domain descriptors register units without Node dependencies.
