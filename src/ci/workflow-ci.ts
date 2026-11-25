@@ -17,10 +17,10 @@ export async function checkWorkflowCi(configPath: string, assignment: WorkflowAs
   const request = { project: config.id, sha: candidate.head, pr: String(candidate.pr) };
   const route = implementationRoute(configPath, assignment.issue);
   const state = ciSnapshot(config, request);
-  const base = verifyWorkflowPull(route, assignment.issue, candidate);
   const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
-  const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(configPath, config, candidate, route.branch, state) : state;
-  requireExactSuccess(result, candidate, source.workflow, base);
+  const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(configPath, config, assignment, candidate, route, state) : state;
+  const base = verifyWorkflowPull(route, assignment.issue, candidate);
+  requireExactSuccess(result, candidate, source.workflow, route.base, base);
   return {
     status: result.status, reason: result.reason,
     tested: result.tested_sha, base: result.base_sha,
@@ -31,17 +31,27 @@ export async function checkWorkflowCi(configPath: string, assignment: WorkflowAs
   };
 }
 
-function requireExactSuccess(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string, base: string) {
+function requireExactSuccess(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string, baseRef: string, base: string) {
   if (result.status !== 'success') return;
   if (!result.tested_sha || !result.run || result.candidate_sha !== candidate.head || result.pr !== String(candidate.pr)
     || result.repository?.toLowerCase() !== candidate.repository.toLowerCase() || result.workflow !== workflow
-    || (result.identity === 'merge-result' && result.base_sha !== base)) {
+    || !matchesWorkflowBase(result, baseRef, base)) {
     throw new VerbRefusal('Successful CI does not identify the recorded workflow candidate.');
   }
 }
 
-function dispatchWorkflowCi(configPath: string, config: ReturnType<typeof loadConfig>, candidate: WorkflowCandidate, branch: string, state: ReturnType<typeof ciSnapshot>) {
+function dispatchWorkflowCi(configPath: string, config: ReturnType<typeof loadConfig>, assignment: WorkflowAssignment, candidate: WorkflowCandidate, route: ReturnType<typeof implementationRoute>, state: ReturnType<typeof ciSnapshot>) {
   requireReleasedWriter(config.githubReadiness!.testFixture, configPath);
-  assertManagementRunning(config, configPath);
-  return dispatchCi(config, config.id, candidate.pr, candidate.head, branch, state);
+  return dispatchCi(config, config.id, candidate.pr, candidate.head, route.branch, state, 'ordinary', undefined, snapshot => {
+    assertManagementRunning(config, configPath);
+    const base = verifyWorkflowPull(route, assignment.issue, candidate);
+    if (!matchesWorkflowBase(snapshot, route.base, base)) {
+      throw new VerbRefusal('CI dispatch snapshot does not match the current assigned PR base.');
+    }
+  });
+}
+
+
+function matchesWorkflowBase(snapshot: ReturnType<typeof ciSnapshot>, ref: string, sha: string) {
+  return snapshot.identity !== 'merge-result' || snapshot.base_ref === ref && snapshot.base_sha === sha;
 }
