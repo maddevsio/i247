@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
@@ -7,7 +6,7 @@ import type { CliContext } from '../cli/cli-input.js';
 import { discoverConfig } from '../config/config-discovery.js';
 import { loadConfig } from '../config/config-file.js';
 import { cliCommand } from './cli-command.js';
-import { recordManagementRun, stopManagement } from './management-state.js';
+import { managementKey, recordManagementRun, stopManagement } from './management-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const receiptSchema = z.object({ run: z.object({
@@ -38,7 +37,7 @@ function managementConfiguration(path: string | undefined) {
   const management = config.t3?.management;
   if (!management) throw new VerbRefusal('Configure t3.management before starting i247.');
   if (config.scheduling || config.workflow) throw new VerbRefusal('Remove scheduler and YAML workflow configuration before starting T3.');
-  const key = `i247-management-${createHash('sha256').update(configPath).digest('hex')}`;
+  const key = managementKey(configPath);
   return { configPath, config, management, key };
 }
 
