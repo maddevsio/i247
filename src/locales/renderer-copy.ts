@@ -98,8 +98,8 @@ function quotaCopy(russian: boolean, unknown: string) {
     unknown,
     credit: russian ? { label: 'Кредиты', unlimited: 'без ограничений', available: 'есть', none: 'нет' }
       : { label: 'Credits', unlimited: 'unlimited', available: 'available', none: 'none' },
-    window: russian ? { label: 'окно', remaining: 'осталось', reset: 'сброс', expired: 'окно истекло' }
-      : { label: 'window', remaining: 'remaining', reset: 'reset', expired: 'expired window' },
+    window: russian ? { label: 'окно', monthly: 'месячная квота', remaining: 'осталось', reset: 'сброс', expired: 'окно истекло' }
+      : { label: 'window', monthly: 'monthly quota', remaining: 'remaining', reset: 'reset', expired: 'expired window' },
     pool: russian ? 'Пул' : 'Pool',
     resets: russian ? 'Банк RESET' : 'RESET bank',
     lastKnown: russian ? { label: 'Последние известные данные', ageUnknown: 'возраст неизвестен' }
@@ -125,6 +125,7 @@ function capacityCopy(russian: boolean, unknown: string) {
     summary: russian
       ? { available: 'доступно', unavailable: 'недоступно', unverified: 'не подтверждено', 'credits continuation': 'продолжение за кредиты' }
       : { available: 'available', unavailable: 'unavailable', unverified: 'unverified', 'credits continuation': 'credits continuation' },
+    monthlyExhausted: russian ? 'месячная квота исчерпана' : 'monthly quota exhausted',
     policy: russian ? 'Ограничение' : 'Policy',
     githubBudgetLow: russian ? 'GitHub: бюджет низкий.' : 'GitHub: budget low.',
   };
@@ -138,6 +139,7 @@ function remedyCopy(russian: boolean) {
     stopProvider: (name: string) => russian ? `приостанови новые назначения на ${name}` : `pause new ${name} assignments`,
     act: russian ? 'Действуй' : 'Act',
     resetUnknown: russian ? ' (время сброса неизвестно)' : ' (reset time unknown)',
+    untilListedReset: russian ? ' до указанного сброса' : ' until the listed reset',
     until: russian ? 'до' : 'until',
     narrow: (name: string, cap: number, until: string) => russian
       ? `Действуй: соблюдай лимит для ${name} — ${cap} исполнителей${until}.`
@@ -169,6 +171,7 @@ function quotaAdviceCopy(russian: boolean) {
     intervals: russian ? { weekly: 'недельная квота', fiveHours: 'пятичасовая квота' }
       : { weekly: 'weekly quota', fiveHours: 'five-hour quota' },
     window: (minutes: string) => russian ? `квота за ${minutes} мин` : `${minutes}-minute quota`,
+    backoff: russian ? 'проверка квоты временно отложена' : 'quota check temporarily deferred',
     tokenExpired: russian ? 'токен истёк' : 'token expired',
     measurementMissing: russian ? 'текущее измерение отсутствует' : 'current measurement missing',
     unmeasured: russian ? 'остаток не измерен' : 'remaining quota unmeasured',

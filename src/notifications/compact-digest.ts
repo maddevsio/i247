@@ -11,8 +11,10 @@ type Report = NonNullable<DigestMessage['digest']>;
 /** Keep agent vocabulary, separating sensors and capacity providers into scan-friendly sections. */
 export function compactDigest(report: Report, detailedCapacity = false, language = 'en', timezone?: string, context?: SupervisionContext) {
   const { teamAdvice, ...observations } = report;
-  const lead = detailedCapacity || context ? supervisionLead(report, language, timezone, context) : '';
-  const body = report.sensors.map(sensor => {
+  const lead = detailedCapacity || context ? supervisionLead(report, language, timezone, context, { detailedCapacity }) : '';
+  const sensors = report.sensors.filter(sensor =>
+    !(lead && 'reason' in sensor && (sensor.id === 'capacity' || context?.thresholds[sensor.id]?.length)));
+  const body = sensors.map(sensor => {
     if (sensor.id === 'capacity' && sensor.status === 'observed') {
       return capacityLines(sensor.data as CapacitySnapshot, report.project, language, timezone, detailedCapacity).join('\n\n');
     }
