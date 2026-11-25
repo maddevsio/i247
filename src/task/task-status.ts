@@ -82,27 +82,57 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const facts = { ...observation, taskSections: config.taskSections };
   const parent = projectWorkflowAssignment(facts, taskStatus(facts), workflow);
   const metadata = observation.metadata;
-  const recordedCandidate = workflow?.task?.candidate;
-  const publicationPr = recordedCandidate?.pr ?? metadata?.requests.findLast(r => r.publication)?.publication?.pr;
-  const pull = workflow ? workflow.pull : publicationPr ? observePull(publicationPr) : null;
-  const rows = decisionRows(config, parent, metadata, pull);
-  const decisions = workflow?.task && recordedCandidate && recordedCandidate.head === pull?.head.sha && parent.requirementsCurrent
-    ? observeWorkflowDecisions(config, workflow.task, recordedCandidate, rows) : rows;
+  const { pull, candidate, decisions } = projectCandidate(config, parent, metadata, observePull, workflow);
   const { publication, screen } = publicationScreen(metadata, parent);
   const execution = currentTaskExecution(metadata);
   const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution);
   const diagnostic = taskDiagnostic(config, observation, parent, advisory, nativeType);
 
-  return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...(pull ? { candidate: recordedCandidate?.head ?? pull.head.sha, candidatePr: publicationPr } : {}),
-    ...(workflow ? { workflowAssignment: workflow.task?.assignment ?? null } : {}), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
-    commands: (metadata?.requests ?? []).flatMap(receipt => {
+  return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...candidate,
+    ...workflowAssignment(workflow), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
+    commands: statusCommands(metadata),
+    ...canonicalTaskState(metadata), decisions, publication,
+    criteria: statusCriteria(config, metadata, pull) };
+}
+
+function statusCommands(metadata: TaskMetadata) {
+  return (metadata?.requests ?? []).flatMap(receipt => {
       const command = receipt.command;
       if (!command) return [];
       const who = `${command.alias} ${command.verb} since ${isoHourMinute(command.startedAt)}`;
       return [{ requestId: receipt.id, ...commandStorage.storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
-    }),
-    ...canonicalTaskState(metadata), decisions, publication,
-    criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) })) };
+    });
+}
+
+function statusCriteria(config: StatusConfig, metadata: TaskMetadata, pull: TaskPull) {
+  return config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) }));
+}
+
+function workflowAssignment(workflow?: ReturnType<typeof observeWorkflowStatus>) {
+  if (workflow) return { workflowAssignment: workflow.task?.assignment ?? null };
+  return {};
+}
+
+function projectCandidate(config: StatusConfig, parent: TaskParent, metadata: TaskMetadata, observePull: (number: number) => TaskPull,
+  workflow?: ReturnType<typeof observeWorkflowStatus>) {
+  const recorded = workflow?.task?.candidate;
+  const pr = recorded?.pr ?? legacyPublicationPr(metadata);
+  let pull: TaskPull = workflow?.pull ?? null;
+  if (!workflow && pr) pull = observePull(pr);
+  const rows = decisionRows(config, parent, metadata, pull);
+  const decisions = currentWorkflowDecisions(config, parent, pull, rows, workflow?.task);
+  return { pull, candidate: pull ? { candidate: recorded?.head ?? pull.head.sha, candidatePr: pr } : {}, decisions };
+}
+
+function legacyPublicationPr(metadata: TaskMetadata) {
+  return metadata?.requests.findLast(request => request.publication)?.publication?.pr;
+}
+
+function currentWorkflowDecisions(config: StatusConfig, parent: TaskParent, pull: TaskPull, rows: DecisionStatus[],
+  task?: ReturnType<typeof readWorkflowTaskState>) {
+  const recorded = task?.candidate;
+  if (!task || !recorded || recorded.head !== pull?.head.sha || !parent.requirementsCurrent) return rows;
+  return observeWorkflowDecisions(config, task, recorded, rows);
 }
 
 function observeWorkflowStatus(config: StatusConfig, issue: number, { factory, path }: { factory: FactoryConfig; path: string }) {
