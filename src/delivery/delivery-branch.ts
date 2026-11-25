@@ -1,3 +1,4 @@
+import { githubNotFound } from '../github/github-native.js';
 import * as githubProcess from '../github/github-process.js';
 import { z } from 'zod';
 import { github } from '../pr/pr-observation.js';
@@ -10,7 +11,7 @@ function branch(repository: string, ref: string) {
     return branchSchema
       .parse(github(`repos/${repository}/branches/${encodeURIComponent(ref)}`));
   } catch (error) {
-    if (error instanceof Error && 'stderr' in error && /\(HTTP 404\)/.test(String(error.stderr))) return null;
+    if (githubNotFound(error)) return null;
     throw error;
   }
 }

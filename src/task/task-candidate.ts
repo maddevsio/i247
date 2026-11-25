@@ -10,6 +10,7 @@ import { ciSnapshot } from '../ci/ci.js';
 import { baseBehind, github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { projectTaskStatus } from './task-status.js';
 import { decisionsFor } from '../publication/decisions.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { verdictText } from '../output/status-summary.js';
 
 import type { FactoryConfig } from '../config/config.js';
@@ -33,8 +34,8 @@ function resultSummary(revision: string | undefined, ci: Parameters<typeof taskS
 }
 
 /** Replace historical worker instructions only when current candidate evidence permits it. */
-export function taskCandidate(config: ReadinessConfig, status: Status, factory: FactoryConfig) {
-  const evidence = observeCandidate(config, status);
+export function taskCandidate(config: ReadinessConfig, status: Status, factory: FactoryConfig, workflowPull?: ReturnType<typeof readTaskCandidatePull> | null) {
+  const evidence = observeCandidate(config, status, workflowPull);
   const { candidate, ci, projected } = evidence;
   const retainedReview = evidence.current && retainedReviewEligible(config, evidence);
   projectDeliveredCandidate(config, evidence, factory);
@@ -48,8 +49,19 @@ export function taskCandidate(config: ReadinessConfig, status: Status, factory: 
 function readCandidate(config: ReadinessConfig, status: Status) {
   const reference = status.progress?.refs.find(ref => new RegExp(`^https://github\\.com/${repositoryAlias(config.repository)}/pull/[1-9][0-9]*$`).test(repositoryAlias(ref)));
   const pr = status.candidatePr ?? (reference ? Number(reference.split('/').at(-1)) : null);
-  const candidate = pr ? candidatePullSchema.parse(github(`repos/${config.repository}/pulls/${pr}`)) : null;
-  return candidate;
+  return pr ? readTaskCandidatePull(config, pr) : null;
+}
+
+export function readTaskCandidatePull(config: ReadinessConfig, pr: number, expectedRepository?: string) {
+  const received = github(`repos/${config.repository}/pulls/${pr}`);
+  const pull = candidatePullSchema.parse(received);
+  if (expectedRepository) {
+    const identity = candidateRepositories.parse(received);
+    if (pull.number !== pr || [identity.head.repo, identity.base?.repo].some(repo => !repo || repositoryAlias(repo.full_name).toLowerCase() !== expectedRepository)) {
+      throw new VerbRefusal('The live GitHub pull request differs from the recorded T3 candidate identity.');
+    }
+  }
+  return pull;
 }
 
 function candidateDecisions(status: Status, candidate: ReturnType<typeof readCandidate>) {
@@ -61,8 +73,8 @@ function candidateRevision(status: Status) {
   return status.source === 'workflow-sqlite' ? status.candidate : status.progress?.revision;
 }
 
-function observeCandidate(config: ReadinessConfig, status: Status) {
-  const candidate = readCandidate(config, status);
+function observeCandidate(config: ReadinessConfig, status: Status, workflowPull?: ReturnType<typeof readTaskCandidatePull> | null) {
+  const candidate = workflowPull === undefined ? readCandidate(config, status) : workflowPull;
   const revision = candidateRevision(status);
   let ci = revision ? ciSnapshot(config, { sha: candidate?.head.sha ?? revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
   const current = candidate?.head.sha === revision;
@@ -131,14 +143,17 @@ function projectVerification(config: ReadinessConfig, evidence: CandidateEvidenc
 }
 
 function projectEligibleReview(config: ReadinessConfig, evidence: CandidateEvidence) {
-  if (!config.workflow) return false;
   const { projected, decisions, ci, status } = evidence;
+  const workflow = status.source === 'workflow-sqlite';
+  if (!config.workflow && !workflow) return false;
   const review = decisions.find(d => d.purpose === 'review');
   if (!review) return false;
   if (review.decision?.verdict === 'failed') {
     projected.phase = '⏳ pending — review requested changes';
     projected.reason = 'The current-head review requested changes.';
-    projected.next = `${status.owner}: correct the candidate and publish task-impl for the new head`;
+    projected.next = workflow
+      ? `${status.owner}: reconcile the requested changes in the assigned T3 task workflow before submitting a new candidate.`
+      : `${status.owner}: correct the candidate and publish task-impl for the new head`;
     projected.trigger = 'Corrected candidate and new independent review';
     return true;
   }
@@ -299,4 +314,10 @@ function projectUnreportedCandidate(config: ReadinessConfig, evidence: Candidate
   evidence.projected.next = policy ? decisionOwnership.awaitingDecision(evidence.projected, row.id) ?? `Obtain independent ${purpose} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})` : row.next;
 }
 
-const candidatePullSchema = z.object({ ...integrationFields, number: githubNumberSchema, head: z.object({ sha: commitShaSchema }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: commitShaSchema, ref: z.string().optional() }).optional() });
+const pullRepository = z.object({ repo: z.object({ full_name: z.string() }).nullish() });
+const candidateRepositories = z.object({ head: pullRepository, base: pullRepository.optional() });
+const candidatePullSchema = z.object({
+  ...integrationFields, number: githubNumberSchema,
+  head: z.object({ sha: commitShaSchema }), base: z.object({ sha: commitShaSchema, ref: z.string().optional() }).optional(),
+  state: z.enum(['open', 'closed']), merged: z.boolean(),
+});

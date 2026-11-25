@@ -2,7 +2,8 @@ import type { FactoryConfig } from '../config/config.js';
 import { readWorkflowTaskState, type WorkflowCandidate } from '../runtime/management-state.js';
 import { workflowRole } from '../runtime/workflow-role.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { verifyWorkflowDecisionComment } from '../publication/workflow-decision-comment.js';
+import { readTaskCandidatePull } from './task-candidate.js';
+import { verifyWorkflowDecisionComment, WorkflowDecisionEvidenceError } from '../publication/workflow-decision-comment.js';
 import { isoHourMinute } from '../model/time-units.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { workflowResult } from '../publication/workflow-admission.js';
@@ -65,25 +66,25 @@ export function taskStatus(facts: TaskObservation) {
 /** Observe one issue with shared task criteria and canonical ownership. */
 export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0], number: number, now = Date.now(), attachments = false, installation?: { factory: FactoryConfig; path: string }) {
   const config = readinessForIssue(input, number);
-  const observation = observeTask(config, number, attachments, installation !== undefined);
+  const workflow = installation ? observeWorkflowStatus(config, number, installation) : undefined;
+  const observation = observeTask(config, number, attachments, workflow !== undefined);
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
   const native = taskFieldsDriver(config).readIssue(config.repository, number);
   return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
-    number => statusPullSchema.parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType, installation ? {
-      factory: installation.factory, task: readWorkflowTaskState(installation.factory, installation.path, number),
-    } : undefined) };
+    number => statusPullSchema.parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType, workflow),
+    ...(workflow ? { workflowPull: workflow.pull } : {}) };
 }
 
 /** Shared projection for single-task and project-wide observations. */
 export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, now: number,
   observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null, nativeType?: TaskFieldsIssue['issueType'],
-  workflow?: { factory: FactoryConfig; task: ReturnType<typeof readWorkflowTaskState> }) {
+  workflow?: ReturnType<typeof observeWorkflowStatus>) {
   const facts = { ...observation, taskSections: config.taskSections };
   const parent = projectWorkflowAssignment(facts, taskStatus(facts), workflow);
   const metadata = observation.metadata;
   const recordedCandidate = workflow?.task?.candidate;
   const publicationPr = recordedCandidate?.pr ?? metadata?.requests.findLast(r => r.publication)?.publication?.pr;
-  const pull = publicationPr ? observePull(publicationPr) : null;
+  const pull = workflow ? workflow.pull : publicationPr ? observePull(publicationPr) : null;
   const rows = decisionRows(config, parent, metadata, pull);
   const decisions = workflow?.task && recordedCandidate && recordedCandidate.head === pull?.head.sha && parent.requirementsCurrent
     ? observeWorkflowDecisions(config, workflow.task, recordedCandidate, rows) : rows;
@@ -104,7 +105,18 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) })) };
 }
 
-function projectWorkflowAssignment(facts: TaskObservation, parent: TaskParent, workflow?: { factory: FactoryConfig; task: ReturnType<typeof readWorkflowTaskState> }): TaskParent {
+function observeWorkflowStatus(config: StatusConfig, issue: number, { factory, path }: { factory: FactoryConfig; path: string }) {
+  const task = readWorkflowTaskState(factory, path, issue);
+  const candidate = task?.candidate;
+  if (!candidate) return { factory, task, pull: null };
+  const expectedRepository = repositoryAlias(config.repository).toLowerCase();
+  if (repositoryAlias(candidate.repository).toLowerCase() !== expectedRepository) {
+    throw new VerbRefusal('Recorded T3 candidate belongs to another GitHub repository.');
+  }
+  return { factory, task, pull: readTaskCandidatePull(config, candidate.pr, expectedRepository) };
+}
+
+function projectWorkflowAssignment(facts: TaskObservation, parent: TaskParent, workflow?: ReturnType<typeof observeWorkflowStatus>): TaskParent {
   const task = workflow?.task;
   if (!workflow || !task) return parent;
   const ownerRole = workflowRole(workflow.factory, 'work.submit');
@@ -147,7 +159,7 @@ function observeWorkflowDecisions(config: StatusConfig, state: NonNullable<Retur
         reason: decision.notes, sha: candidate.head, evidence: [published.html_url], at: published.created_at,
       } };
     } catch (error) {
-      if (!(error instanceof VerbRefusal)) throw error;
+      if (!(error instanceof WorkflowDecisionEvidenceError)) throw error;
       return { ...row, decision: null, recheck: error.message };
     }
   });

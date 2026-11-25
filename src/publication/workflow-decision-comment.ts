@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { decisionCommentBody } from '../cli/verb-publication.js';
+import { githubNotFound } from '../github/github-native.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { github } from '../pr/pr-observation.js';
 import type { WorkflowAssignment, WorkflowCandidate, WorkflowDecision } from '../runtime/management-state.js';
 
 type Purpose = WorkflowDecision['purpose'];
+export class WorkflowDecisionEvidenceError extends VerbRefusal {}
+
 const commentSchema = z.object({ html_url: z.url(), body: z.string(), created_at: z.iso.datetime(), user: z.object({ login: z.string() }) });
 
 export function decisionRequest(assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, retry = false) {
@@ -20,12 +23,19 @@ export function verifyWorkflowDecisionComment(assignment: WorkflowAssignment, ca
   const url = new URL(receipt.publication);
   const id = /^#issuecomment-([1-9]\d*)$/.exec(url.hash)?.[1];
   if (url.origin !== 'https://github.com' || url.pathname.toLowerCase() !== `/${candidate.repository}/pull/${candidate.pr}`.toLowerCase() || !id) {
-    throw new VerbRefusal(`Published ${purpose} link does not belong to the candidate PR.`);
+    throw new WorkflowDecisionEvidenceError(`Published ${purpose} link does not belong to the candidate PR.`);
   }
-  const observed = commentSchema.parse(github(`repos/${candidate.repository}/issues/comments/${id}`));
+  let response: unknown;
+  try {
+    response = github(`repos/${candidate.repository}/issues/comments/${id}`);
+  } catch (error) {
+    if (githubNotFound(error)) throw new WorkflowDecisionEvidenceError(`Published ${purpose} comment is missing. Recheck the current decision evidence.`);
+    throw error;
+  }
+  const observed = commentSchema.parse(response);
   const expected = decisionCommentBody(candidate.head, receipt.verdict, receipt.notes, decisionRequest(assignment, candidate, purpose, receipt.retry), receipt.marker);
   if (observed.html_url !== receipt.publication || observed.user.login !== receipt.writer || observed.body !== expected) {
-    throw new VerbRefusal(`Published ${purpose} no longer matches the recorded decision.`);
+    throw new WorkflowDecisionEvidenceError(`Published ${purpose} no longer matches the recorded decision.`);
   }
   return observed;
 }

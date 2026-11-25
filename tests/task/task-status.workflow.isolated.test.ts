@@ -8,9 +8,10 @@ import * as github from '../../src/pr/pr-observation.js';
 import * as scopes from '../../src/task/workflow-task-admission.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import * as workflowCi from '../../src/ci/workflow-ci.js';
+import { replaceBodyState } from '../../src/publication/github-body.js';
 import { publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
-import { bodyTime, canonicalText, githubFixture } from '../fixtures/github-fixture.js';
+import { bodyTime, canonicalState, canonicalText, githubFixture } from '../fixtures/github-fixture.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('renders SQLite decisions without issue metadata and clears them for a moved GitHub head', async () => {
@@ -38,21 +39,27 @@ it('renders SQLite decisions without issue metadata and clears them for a moved 
       ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: placement, reviewer: placement, acceptor: placement } },
     }));
     native.issues.get(8)!.body = canonicalText;
+    native.issues.get(11)!.body = replaceBodyState(canonicalText, canonicalState(11));
+    Object.assign(native.pull.base, { repo: { full_name: contract.repository } });
     const readGithub = github.github;
     let reviewEdited = false;
+    let reviewUnavailable: Error | undefined;
     vi.spyOn(github, 'github').mockImplementation((endpoint, body, full) => {
       const comment = endpoint.match(/\/issues\/comments\/(\d+)$/);
       if (!comment) return readGithub(endpoint, body, full);
+      if (reviewUnavailable && comment[1] === '1') throw reviewUnavailable;
       const item = native.comments.get(17)?.[Number(comment[1]) - 1] as { body: string } | undefined;
       return { ...item, created_at: bodyTime, ...(reviewEdited && comment[1] === '1' ? { body: 'Edited review' } : {}) };
     });
     const args = ['task-status', '--config', path, '--issue', '8'];
-    const readStatus = async () => {
+    const readStatus = async (selected = args) => {
       let json = '';
-      await runCli([...args, '--format', 'json'], value => { json = value; });
+      await runCli([...selected, '--format', 'json'], value => { json = value; });
       return JSON.parse(json);
     };
     expect(await readStatus()).toMatchObject({ source: 'workflow-sqlite', workflowAssignment: null, owner: 'Unassigned' });
+    expect(await readStatus(['task-status', '--config', path, '--issue', '11']))
+      .toMatchObject({ source: 'managed-body', owner: 'worker', assignment: { active: true } });
     const key = managementKey(path);
     await recordManagementRun(config, key, () => ({ runId: 'management', workflow: 'i247-management', status: 'running' }));
     const requirements = createHash('sha256').update(requirementsText(canonicalText, contract.taskSections)).digest('hex');
@@ -69,8 +76,10 @@ it('renders SQLite decisions without issue metadata and clears them for a moved 
     const review = await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' });
     agent.mockResolvedValue({ head, verdict: 'reject', notes: '## Checked\nThe independent acceptance refused this candidate.' });
     const acceptance = await publishWorkflowDecision(path, assignment, candidate, 'acceptance', { threadId: 'acceptor' });
-    await stopManagement(config, key);
+    const prReads = () => native.calls.filter(call => call.endpoint === `repos/${contract.repository}/pulls/17`).length;
+    const beforeStatus = prReads();
     const status = await readStatus();
+    expect(prReads() - beforeStatus).toBe(1);
     expect(status).toMatchObject({ owner: 'builder', threadId: worker.threadId, bodyVersion: 0, candidate: head, candidatePr: 17,
       workflowAssignment: assignment, ci: { status: 'success', candidate_sha: head }, decisions: [
         { purpose: 'review', decision: { verdict: 'passed', sha: head, evidence: [review.publication] } },
@@ -83,6 +92,24 @@ it('renders SQLite decisions without issue metadata and clears them for a moved 
     reviewEdited = true;
     expect(await readStatus()).toMatchObject({ decisions: [{ decision: null, recheck: expect.stringContaining('no longer matches') }, { decision: { verdict: 'failed' } }] });
     reviewEdited = false;
+    reviewUnavailable = Object.assign(new Error('Comment missing'), { stderr: 'gh: Not Found (HTTP 404)' });
+    expect(await readStatus()).toMatchObject({ owner: 'builder', ci: { status: 'success' }, decisions: [
+      { decision: null, recheck: expect.stringContaining('comment is missing') }, { decision: { verdict: 'failed' } },
+    ] });
+    reviewUnavailable = Object.assign(new Error('GitHub transport failed'), { stderr: 'gh: Server Error (HTTP 503)' });
+    await expect(readStatus()).rejects.toThrow('GitHub transport failed');
+    reviewUnavailable = undefined;
+    await recordWorkflowCandidate(config, key, assignment, worker, { ...candidate, repository: 'outside/other' });
+    const beforeForeign = prReads();
+    await expect(readStatus()).rejects.toThrow('belongs to another GitHub repository');
+    expect(prReads()).toBe(beforeForeign);
+    await recordWorkflowCandidate(config, key, assignment, worker, candidate);
+    native.pull.number = 19;
+    await expect(readStatus()).rejects.toThrow('recorded T3 candidate identity');
+    native.pull.number = 17;
+    native.pull.head.repo.full_name = 'outside/other';
+    await expect(readStatus()).rejects.toThrow('recorded T3 candidate identity');
+    native.pull.head.repo.full_name = contract.repository;
     native.issues.get(8)!.body = canonicalText + '\nScope changed.\n';
     expect(await readStatus()).toMatchObject({
       requirementsCurrent: false, phase: expect.stringContaining('requirements changed'),
@@ -95,6 +122,15 @@ it('renders SQLite decisions without issue metadata and clears them for a moved 
       decisions: [{ purpose: 'review', decision: null }, { purpose: 'acceptance', decision: null }],
     });
     expect(native.ciSpy).toHaveBeenLastCalledWith(expect.anything(), { sha: native.pull.head.sha, pr: '17' });
+    const corrected = await recordWorkflowCandidate(config, key, assignment, worker, { ...candidate, head: native.pull.head.sha });
+    agent.mockResolvedValue({ head: corrected.head, verdict: 'changes', notes: 'Correct the current candidate.' });
+    await publishWorkflowDecision(path, assignment, corrected, 'review', { threadId: 'reviewer' });
+    await stopManagement(config, key);
+    expect(await readStatus()).toMatchObject({
+      candidate: corrected.head, reason: 'The current-head review requested changes.',
+      next: expect.stringContaining('assigned T3 task workflow'),
+      decisions: [{ purpose: 'review', decision: { verdict: 'failed' } }, { purpose: 'acceptance', decision: null }],
+    });
     expect(native.issues.get(8)!.body).toBe(canonicalText);
     expect(native.calls.some(call => call.patch)).toBe(false);
   });
