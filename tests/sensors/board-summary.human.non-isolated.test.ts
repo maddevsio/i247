@@ -17,9 +17,9 @@ it('counts each task once across overlapping labels and all started pipeline ste
     row(3, 'review', '2030-01-01T12:00:00Z'), row(4, 'delivery', '2030-01-01T11:45:00Z'),
     row(5, undefined, null, true), row(6, undefined, null), ci]);
   const before = structuredClone(input);
-  expect(boardHumanBrief(input, 'ru-RU', now)).toBe('Задачи\nГотовы к работе: 1 · В работе: 4 · Бэклог: 1\n⚠ Дольше нормы: 1 из 4\n#2 · шаг: CI · в работе 3 ч 18 мин при норме 1 ч');
+  for (const language of ['ru-RU', 'RU-RU']) expect(boardHumanBrief(input, language, now)).toBe('Задачи\nГотовы к работе: 1 · В работе: 4 · Бэклог: 1\n⚠ Дольше нормы: 1 из 4\n#2 · шаг: CI · в работе 3 ч 18 мин при норме 1 ч');
   const english = 'Tasks\nReady: 1 · In progress: 4 · Backlog: 1\n⚠ Over norm: 1 of 4\n#2 · step: CI · working 3h 18m against 1h norm';
-  for (const language of ['en-US', 'de-DE', 'RU-RU']) expect(boardHumanBrief(input, language, now)).toBe(english);
+  for (const language of ['en-US', 'de-DE']) expect(boardHumanBrief(input, language, now)).toBe(english);
   expect(input).toEqual(before);
 });
 

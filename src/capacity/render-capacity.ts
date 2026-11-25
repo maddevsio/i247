@@ -4,7 +4,7 @@ import { text } from '../output/text.js';
 import { throttleLines } from '../throttle/throttle-output.js';
 import type { CapacitySnapshot } from './capacity-schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
-import { compactQuotaCopy, rendererCopy } from '../locales/renderer-copy.js';
+import { compactQuotaMessages, localeMessages } from '../locales/locale-catalog.js';
 const isoMonthStart = 5;
 const isoDateEnd = 10;
 const isoHourStart = 11;
@@ -36,7 +36,7 @@ type Quota = CapacitySnapshot['products'][number]['quota'];
 type Display = { language: string; timezone: string };
 
 function quotaWords(language?: string) {
-  return rendererCopy(language ?? 'en').quota;
+  return localeMessages(language ?? 'en').quota;
 }
 
 function unknown(display: Display | undefined) {
@@ -51,10 +51,7 @@ export function quotaWindowLabel(minutes: number | null, window: string) {
 
 export function resetTime(value: string | null, display: Display) {
   if (value === null) return unknown(display);
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: display.timezone,
-    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'shortOffset',
-  }).formatToParts(new Date(value)).map(part => [part.type, part.value]));
-  return `${parts.day}.${parts.month} ${parts.hour}:${parts.minute} ${parts.timeZoneName}`;
+  return localeMessages(display.language).resetTime(value, display.timezone);
 }
 
 function creditValue(credits: NonNullable<Quota['pools'][number]['credits']>, display: Display | undefined) {
@@ -76,12 +73,12 @@ export function capacityWindowLine(window: Quota['pools'][number]['windows'][num
     const state = window.state === 'expired_window' ? ` · ${words.window.expired}` : '';
     return `${label}: ${words.window.remaining} ${remaining} · ${words.window.reset} ${resetTime(window.resets_at, display)}${state}`;
   }
-  const copy = compactQuotaCopy;
+  const copy = compactQuotaMessages;
   return `${label}: ${window.remaining_percent === null ? words.unknown : `${window.remaining_percent}% ${copy.left}`}${window.state === 'open' ? '' : `, ${window.state === 'exhausted' ? copy.exhausted : copy.expired}`}${window.resets_at === null ? '' : `, ${copy.resets} ${window.resets_at.slice(isoMonthStart, isoMinuteEnd).replace('T', ' ')}Z`}`;
 }
 
 function renderResets(resets: Quota['resets'], display: Display | undefined) {
-  const label = display ? quotaWords(display.language).resets : compactQuotaCopy.resets;
+  const label = display ? quotaWords(display.language).resets : compactQuotaMessages.resets;
   const expiries = resets?.expires_at.slice(0, displayedResetExpiryLimit).map(value => display ? resetTime(value, display) : value.slice(isoMonthStart, isoDateEnd)) ?? [];
   return `${label}: ${resets?.available_count ?? unknown(display)}${expiries.length ? ` (${expiries.join(', ')})` : ''}`;
 }
@@ -89,7 +86,7 @@ function renderResets(resets: Quota['resets'], display: Display | undefined) {
 /** Shared quota facts; SUP adds local times and source-order pool ordinals, never source identities. */
 export function capacityQuotaDetails(quota: Quota, display?: Display, summarizedWindow?: Quota['pools'][number]['windows'][number]): string[] {
   const words = quotaWords(display?.language);
-  const creditLabel = display ? words.credit.label : compactQuotaCopy.credits;
+  const creditLabel = display ? words.credit.label : compactQuotaMessages.credits;
   const windowLabel = quota.source === 'opencode.zen_go_usage' ? words.window.monthly : undefined;
   const windows = quota.pools.flatMap((pool, index) => {
     const prefix = display && quota.pools.length > 1 ? `${words.pool} ${index + 1} · ` : '';
@@ -100,7 +97,7 @@ export function capacityQuotaDetails(quota: Quota, display?: Display, summarized
   windows.push(renderResets(quota.resets, display));
   if (!quota.pools.some(pool => pool.credits)) windows.push(`${creditLabel} ${unknown(display)}`);
   if (quota.freshness === 'last_known') windows.push(`${words.lastKnown.label} ${quota.age_seconds === null ? words.lastKnown.ageUnknown : `${quota.age_seconds}s`}`);
-  if (quota.ordinary_usage_allowed === false && !display) windows.push(compactQuotaCopy.ordinaryUsageDisallowed);
+  if (quota.ordinary_usage_allowed === false && !display) windows.push(compactQuotaMessages.ordinaryUsageDisallowed);
   if (quota.reason) windows.push(quota.reason);
   return windows;
 }

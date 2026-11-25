@@ -10,7 +10,7 @@ import { renderScheduleHealth } from '../schedules/schedule-health.js';
 import { teamAdviceBrief } from './team-advice.js';
 import type { threadObservationSensor } from './thread-observation/sensor.js';
 import { conflictsBrief } from './conflicts.js';
-import { conflictsSenseLine } from '../locales/renderer-copy.js';
+import { conflictsSenseLine } from '../locales/locale-catalog.js';
 
 const reasonTextLimit = 160;
 const compactNumberLimit = 6;

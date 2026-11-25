@@ -1,14 +1,14 @@
 import { percentScale } from '../model/percent.js';
 import type { threadObservationSensor } from '../sensors/thread-observation/sensor.js';
-import { rendererCopy } from '../locales/renderer-copy.js';
+import { localeMessages } from '../locales/locale-catalog.js';
 
 type Observation = Awaited<ReturnType<typeof threadObservationSensor>>;
 type Subject = Observation['subjects'][number];
 type Facts = NonNullable<Subject['observation']>;
 type Queue = Facts['queue'];
-type Copy = ReturnType<typeof rendererCopy>['threads'];
+type ThreadMessages = ReturnType<typeof localeMessages>['threads'];
 
-function executionLabel(runtime: Queue['runtime'], copy: Copy) {
+function executionLabel(runtime: Queue['runtime'], copy: ThreadMessages) {
   switch (runtime?.execution) {
     case 'active-run': return copy.execution.running;
     case 'background-wait': return copy.background(runtime!.backgroundTaskCount);
@@ -20,7 +20,7 @@ function executionLabel(runtime: Queue['runtime'], copy: Copy) {
   }
 }
 
-function queueLabel(queue: Queue | undefined, threshold: number | null | undefined, copy: Copy, warning?: string | null) {
+function queueLabel(queue: Queue | undefined, threshold: number | null | undefined, copy: ThreadMessages, warning?: string | null) {
   const count = queue?.visibleQueuedCount;
   if (count == null) return ` · ${copy.queue.unavailable}`;
   const bound = queue!.complete ? '' : copy.queue.atLeast;
@@ -29,7 +29,7 @@ function queueLabel(queue: Queue | undefined, threshold: number | null | undefin
   return ` · ${copy.queue.label} ${bound}${count}${hint}`;
 }
 
-function subjectLine(subject: Subject, threshold: number | null | undefined, copy: Copy) {
+function subjectLine(subject: Subject, threshold: number | null | undefined, copy: ThreadMessages) {
   const facts = subject.observation;
   const queue = facts?.queue;
   const ratio = facts?.context.fillRatio;
@@ -44,6 +44,6 @@ function subjectLine(subject: Subject, threshold: number | null | undefined, cop
 export function threadDigest(raw: unknown, language: string) {
   const data = raw as Observation | null;
   if (!data || !('rosterComplete' in data)) return undefined;
-  const copy = rendererCopy(language).threads;
+  const copy = localeMessages(language).threads;
   return [copy.title, ...data.subjects.map(subject => subjectLine(subject, data.queueThreshold, copy))].join('\n');
 }

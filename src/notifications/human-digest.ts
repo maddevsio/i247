@@ -5,7 +5,7 @@ import { hostLoadHumanBrief } from '../sensors/host-load.js';
 import { workerDigest } from './worker-digest.js';
 import { renderSense } from '../sensors/sense-render.js';
 import { capacityLines } from './capacity-digest.js';
-import { rendererCopy } from '../locales/renderer-copy.js';
+import { localeMessages } from '../locales/locale-catalog.js';
 
 function escapeHtml(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -19,7 +19,7 @@ function section(block: string) {
 /** Human text is escaped once at the Telegram HTML boundary; compact text stays untouched. */
 export function humanDigest(message: DigestMessage, language: string, timezone?: string) {
   if (!message.digest) return escapeHtml(message.message);
-  const words = rendererCopy(language).digest;
+  const words = localeMessages(language).digest;
   const report = { ...message.digest, teamAdvice: undefined };
   const sections = report.sensors.flatMap(sensor => {
     if (sensor.id === 'capacity' && sensor.status === 'observed') {
