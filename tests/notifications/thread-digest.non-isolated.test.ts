@@ -22,6 +22,7 @@ it('shows verified list counts including a partial page and does not infer queue
   expect(rendered('en')).not.toContain('threshold 0 crossed');
   input.queue!.pages.push({ items: [{ queuedRunId: 'next' }], nextCursor: null });
   expect(rendered('en')).toContain('IMP #778 · running · context 80% · queue 2 · threshold 0 crossed');
+  expect(rendered('ru')).toContain('очередь 2 · превышен порог 0');
   input.runtime!.thread.activeRunId = null;
   input.runtime!.thread.pendingBackgroundTasks = [{ taskId: 'background', kind: 'worker' }];
   input.queue = null;
