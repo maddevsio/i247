@@ -28,6 +28,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', async
       let value: boolean | string = selectorSamples[key] ?? 'example';
       if (key === 'rollback') value = false;
       else if (key === 'command') value = subcommand;
+      else if (key === 'mode' && entry.name === 'start') value = 'retry-acceptance';
       else if (['id', 'replacement-id'].includes(key)) value = '0007';
       else if (key === 'config') value = fixtureFile.path;
       else if (key === 'verdict' && entry.name === 'decide') value = 'accept';

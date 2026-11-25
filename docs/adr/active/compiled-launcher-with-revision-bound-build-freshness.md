@@ -39,5 +39,3 @@ superseded_by: null
 - Cleanup — remove stale compiled files while retaining quality reports.
 - Recovery — inspect abandoned build locks before removing them and retrying.
 - Verification — retain full parity, coverage, duplicate, dead-code and health gates.
-
-- implementation-bound (TS/Node) — Go: replace Node/dist/npm bootstrap with a revision-bound Go binary and explicit build/install freshness.

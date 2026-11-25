@@ -43,5 +43,3 @@ superseded_by: null
 - Storage — corrupt backoff records refuse reads; storage failure remains unknown. Cooldown may outlive an incident.
 - Verification — controlled clock, process and HTTP regressions cover deadlines and identities without live provider calls.
 - Concurrency — already in-flight requests may complete concurrently; no exactly-once read guarantee is claimed.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
