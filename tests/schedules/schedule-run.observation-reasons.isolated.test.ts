@@ -17,7 +17,10 @@ it('renders an unavailable cause and stays quiet on reason-only drift', async ()
     read.mockImplementationOnce(() => { throw Object.assign(new Error('private source output'), { status: 2 }); });
     await pass(0);
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls.every(([message]) => message.message.includes('load: unavailable (Sensor source execution failed)'))).toBe(true);
+    for (const [message] of send.mock.calls) {
+      expect(message.message).toMatch(/load · (?:unmeasured|не измерено): Sensor source execution failed/);
+      expect(message.message.split('Sensor source execution failed')).toHaveLength(2);
+    }
     const data = Object.values(store.read()).map(receipt => receipt.data);
     expect(data).toEqual(Array(2).fill('load: unavailable · act-now=unknown\n'));
 
