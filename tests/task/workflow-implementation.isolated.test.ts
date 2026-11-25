@@ -41,7 +41,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     const observe = vi.spyOn(observation, 'github').mockReturnValue({
       number: 17, state: 'open', draft: false, body: 'Closes #878',
       head: { ref: branch, sha: head, repo: { full_name: repository } },
-      base: { ref: base, repo: { full_name: repository } },
+      base: { ref: base, sha: head, repo: { full_name: repository } },
     });
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head: 'b'.repeat(40) })).rejects.toThrow('verified T3 step result');
     verify.mockResolvedValueOnce({ pr: 17, head: 'b'.repeat(40) });
