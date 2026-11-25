@@ -29,9 +29,23 @@ export async function verifyTaskAgentReceipt(parentId: string, name: string, exp
     throw new VerbRefusal('T3 has no confirmed task run for this management workflow.');
   }
   const child = await show(childId);
-  const step = child.steps.find(entry => entry.name === name && entry.kind === 'agent' && entry.status === 'completed');
-  if (child.run.runId !== childId || child.run.workflow !== 'i247-task' || child.run.parentRunId !== parentId
-    || step?.threadId !== expected.threadId || step.environmentId !== null && step.environmentId !== expected.environment) {
+  if (child.run.runId !== childId || child.run.workflow !== 'i247-task' || child.run.parentRunId !== parentId) {
+    throw new VerbRefusal('T3 task run does not belong to the confirmed management workflow.');
+  }
+  return verifyAgent(child.steps, name, expected);
+}
+
+export async function verifyManagementAgentReceipt(runId: string, name: string, expected: WorkflowThread) {
+  const receipt = await show(runId);
+  if (receipt.run.runId !== runId || receipt.run.workflow !== 'i247-management') {
+    throw new VerbRefusal('T3 did not confirm the management workflow.');
+  }
+  return verifyAgent(receipt.steps, name, expected);
+}
+
+function verifyAgent(steps: z.infer<typeof observation>['steps'], name: string, expected: WorkflowThread) {
+  const step = steps.find(entry => entry.name === name && entry.kind === 'agent' && entry.status === 'completed');
+  if (step?.threadId !== expected.threadId || step.environmentId !== null && step.environmentId !== expected.environment) {
     throw new VerbRefusal('T3 did not confirm the assigned agent receipt for this task step.');
   }
   return step.result;

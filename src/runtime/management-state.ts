@@ -70,11 +70,31 @@ export function recordManagementRun(config: FactoryConfig, key: string, start: (
   });
 }
 
-export async function recordWorkflowAssignment(config: FactoryConfig, key: string, issue: number, observe: () => string) {
+export function currentManagementRun(config: FactoryConfig, key: string) {
+  return updateManagement(config, key, database => assignmentRun(database, key));
+}
+
+export function requireWorkflowSelection(config: FactoryConfig, key: string, issue: number) {
+  return updateManagement(config, key, database => {
+    const run = assignmentRun(database, key);
+    const row = database.prepare('SELECT a.requirements FROM workflow_assignment a JOIN workflow_coordinator c ON c.run = a.run WHERE a.run = ? AND a.issue = ?').get(run, issue);
+    if (typeof row?.requirements !== 'string') throw new VerbRefusal('No coordinator assignment is recorded for this workflow issue.');
+  });
+}
+
+export async function recordWorkflowAssignment(config: FactoryConfig, key: string, issue: number, observe: () => string, owner?: WorkflowThread & { run: string }) {
   const run = await updateManagement(config, key, database => assignmentRun(database, key));
   const requirements = observe();
   return updateManagement(config, key, database => {
     if (assignmentRun(database, key) !== run) throw new VerbRefusal('The management run changed during admission.');
+    if (owner) {
+      if (owner.run !== run) throw new VerbRefusal('Coordinator receipt no longer belongs to the current run.');
+      database.prepare('INSERT OR IGNORE INTO workflow_coordinator (run, thread, environment) VALUES (?, ?, ?)').run(run, owner.threadId, owner.environment);
+      const bound = database.prepare('SELECT thread, environment FROM workflow_coordinator WHERE run = ?').get(run);
+      if (bound?.thread !== owner.threadId || bound.environment !== owner.environment) {
+        throw new VerbRefusal('This workflow assignment belongs to another coordinator.');
+      }
+    }
     const previous = database.prepare('SELECT issue, requirements FROM workflow_assignment WHERE run = ?').get(run);
     if (previous && (previous.issue !== issue || previous.requirements !== requirements)) {
       throw new VerbRefusal('The assigned issue or its approved requirements changed.');
@@ -202,6 +222,9 @@ async function updateManagement<T>(config: FactoryConfig, key: string, operation
       );
       CREATE TABLE IF NOT EXISTS workflow_assignment (
         run TEXT PRIMARY KEY, issue INTEGER NOT NULL UNIQUE, requirements TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS workflow_coordinator (
+        run TEXT PRIMARY KEY, thread TEXT NOT NULL, environment TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS workflow_implementer (
         run TEXT PRIMARY KEY, thread TEXT NOT NULL, environment TEXT NOT NULL

@@ -74,10 +74,11 @@ export function renderInitialConfig(root: string, workflow?: WorkflowSetup) {
 }
 
 function configureWorkflowAcceptance(doc: ReturnType<typeof parseDocument>, coordinator: string) {
-  doc.setIn(['roles', 'acceptor'], { profile: 'decision', permissions: ['github.decision', 'acceptance.record'] });
-  doc.setIn(['topology', 'actors', 'acceptor'], { placement: 'delegate', parent: coordinator });
+  const role = 'product-acceptance';
+  doc.setIn(['roles', role], { profile: 'decision', permissions: ['github.decision', 'acceptance.record'] });
+  doc.setIn(['topology', 'actors', role], { placement: 'delegate', parent: coordinator });
   doc.setIn(['githubReadiness', 'decisions', 'acceptance'], {
-    roles: ['acceptor'], criterion: 'TASK-ACCEPTANCE', marker: 'Acceptance',
+    roles: [role], criterion: 'TASK-ACCEPTANCE', marker: 'Acceptance',
     verdicts: { positive: 'accept', negative: 'reject' }, required: 'all', guidance: 'product', carryOverOnBaseMerge: false,
   });
   doc.addIn(['githubReadiness', 'taskDefaults', 'outcomes'], {
