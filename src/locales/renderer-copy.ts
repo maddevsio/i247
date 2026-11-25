@@ -1,3 +1,5 @@
+import { millisecondsPerSecond } from '../model/time-units.js';
+
 const russianDay: Record<Intl.LDMLPluralRule, string> = {
   zero: 'дней', one: 'день', two: 'дня', few: 'дня', many: 'дней', other: 'дней',
 };
@@ -190,6 +192,7 @@ function threadCopy(russian: boolean) {
     context: russian ? 'контекст' : 'context',
     queue: russian ? { label: 'очередь', unavailable: 'очередь не измерена', atLeast: 'не менее ' }
       : { label: 'queue', unavailable: 'queue unavailable', atLeast: 'at least ' },
+    oldestWait: (ms: number) => russian ? `старейшее ожидание ${Math.floor(ms / millisecondsPerSecond)} с` : `oldest wait ${Math.floor(ms / millisecondsPerSecond)}s`,
     threshold: (value: number) => russian ? `превышен порог ${value}` : `threshold ${value} crossed`,
   };
 }
