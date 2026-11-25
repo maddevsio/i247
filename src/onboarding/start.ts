@@ -33,6 +33,11 @@ export async function inspectStartup(path?: string): Promise<StartupStep> {
     const catalog = driver.catalog(project.githubReadiness.repository);
     for (const [, option] of Object.entries(driver.priorityOptions(project.priorities))) driver.option(catalog, option);
   } catch (error) { return step('task-fields', `Task fields or priority mappings are unavailable for tasks.driver: ${project.tasks.driver}. Use labels with configured mappings for personal repositories, or native where GitHub supports native fields. ${String(error)}`, `i247 config check ${selector}`); }
+  if (config.t3?.management) {
+    return config.scheduling || config.workflow
+      ? step('workflow-config', 'T3 workflow startup requires a clean installation configuration.', `i247 config reference`)
+      : step('workflow-ready', 'Startup diagnostics passed. The owner can now start the T3 management workflow.', `i247 start ${selector}`);
+  }
   return startupFactory(config, selector);
 }
 

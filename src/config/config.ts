@@ -113,7 +113,17 @@ const roleLimits = {
 export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),
   harnessSmoke: z.array(z.strictObject({ project: identifier.describe("Configured project ID."), config: text.describe("Configuration file path."), issue: githubNumberSchema.describe("Existing GitHub issue number."), pr: githubNumberSchema.describe("Existing pull request number.") })).min(1).optional().describe("Known read-only selectors for runtime verification."),
-  t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/).describe("Linked T3 environment ID.") }).optional().describe("T3 installation identity."),
+  t3: z.strictObject({
+    environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/).describe("Linked T3 environment ID."),
+    management: z.strictObject({
+      ref: z.string().regex(/^[a-z][a-z0-9-]*$/).describe("Installed management workflow name."),
+      params: z.strictObject({
+        project: text.describe("T3 project ID."),
+        supervisorWaitMs: z.int().positive(),
+        coordinatorWaitMs: z.int().positive(),
+      }),
+    }).optional(),
+  }).optional().describe("T3 installation identity and management workflow."),
   id: identifier.describe("Identity for attribution, authorization and persistence in this installation."),
   state: z.strictObject({
     directory: text.default('.i247').describe("Managed installation directory, relative to the primary root or absolute."),
