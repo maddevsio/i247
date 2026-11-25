@@ -12,7 +12,7 @@ const helloPlan = z.object({ next: z.string(), steps: z.array(z.string()) });
 it('guides setup for missing, invalid and valid configurations without writes', async () => {
   const fixture = startupFixture();
   try {
-    expect(() => runCli(['start'], () => {})).toThrow('Unknown command');
+    await expect(runCli(['start', '--config', fixture.path], () => {})).rejects.toThrow('Configure t3.management');
     expect(commandCatalog.map(command => command.name)).toContain('task-start');
     const cwd = process.cwd();
     try {
