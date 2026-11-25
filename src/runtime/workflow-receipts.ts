@@ -6,7 +6,7 @@ import { cliCommand } from './cli-command.js';
 import type { WorkflowThread } from './management-state.js';
 
 const observation = z.object({
-  run: z.object({ runId: z.string(), workflow: z.string(), parentRunId: z.string().nullable() }),
+  run: z.object({ runId: z.string(), workflow: z.string(), parentRunId: z.string().nullable(), status: z.string().optional() }),
   steps: z.array(z.object({
     name: z.string(), kind: z.string(), status: z.string(), result: z.unknown(),
     threadId: z.string().nullable(), environmentId: z.string().nullable(),
@@ -21,6 +21,14 @@ async function show(run: string) {
     encoding: 'utf8', timeout: 30000, maxBuffer: 1048576,
   });
   return observation.parse(JSON.parse(result.stdout));
+}
+
+export function verifyTerminalManagementRun(runId: string, workflow: string) {
+  return show(runId).then(({ run }) => {
+    if (run.runId !== runId || run.workflow !== workflow || !['completed', 'stopped', 'cancelled', 'skipped'].includes(run.status ?? '')) {
+      throw new VerbRefusal(`Management workflow ${runId} must reach a terminal state before this SQLite upgrade.`);
+    }
+  });
 }
 
 export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string) {

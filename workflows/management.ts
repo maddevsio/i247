@@ -1,5 +1,5 @@
 import { model, openRole, runtime, scope, taskOperations } from './v9/shared.ts';
-import { task } from './v9/task.ts';
+import { task } from './v12/task.ts';
 
 const observerSnapshot = Schema.Struct({
   source: Schema.String,
@@ -11,7 +11,7 @@ const managementRole = Schema.Struct({ role: Schema.String, model });
 
 export default T3.workflow(
   "i247-management",
-  { version: 9, payload: Schema.Struct({
+  { version: 12, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
