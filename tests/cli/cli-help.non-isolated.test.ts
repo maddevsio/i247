@@ -24,7 +24,7 @@ it('routes compatibility publication verbs through the existing trusted tool han
   }
 });
 it('routes explicit runtime actions with runtime and revision defaults', async () => {
-  const update = vi.spyOn(runtime, 'updateRuntime').mockImplementation(() => {});
+  const update = vi.spyOn(runtime, 'updateRuntime').mockReturnValue(false);
   const root = vi.spyOn(runtime, 'runtimeRoot').mockReturnValue('/tmp/default-runtime');
   expect(() => runCli(['harness-install'], () => {})).toThrow('require --config');
   await runCli(['harness-install', '--config', 'example.yaml'], () => {});

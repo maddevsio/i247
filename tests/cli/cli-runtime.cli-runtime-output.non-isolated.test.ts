@@ -5,7 +5,10 @@ import { cliInput } from '../../src/cli/cli-input.js';
 
 afterEach(() => vi.restoreAllMocks());
 it.each(['harness-install', 'harness-update', 'harness-rollback'])('%s keeps JSON stdout separate from runtime logs', command => {
-  vi.spyOn(runtime, 'updateRuntime').mockImplementation((_action, _root, _config, _ref, _run, log) => log!('Runtime verified'));
+  vi.spyOn(runtime, 'updateRuntime').mockImplementation((_action, _root, _config, _ref, _run, log) => {
+    log!('Runtime verified');
+    return false;
+  });
   const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const output = vi.fn<(text: string) => void>();
