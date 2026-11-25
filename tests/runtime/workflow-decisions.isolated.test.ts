@@ -16,6 +16,7 @@ const comment = 'https://github.com/team/target/pull/17#issuecomment-';
 
 it('publishes current-head decisions from independent T3 threads and requires a positive review before acceptance', async () => {
   await withStartupFixture(async ({ config, path }) => {
+    expect(() => decisionRoute(path, 'review')).toThrow('requires one configured agent for review');
     const contract = config.githubReadiness!;
     contract.testFixture = true;
     contract.taskDefaults = { scopeLabel: 'Approved scope', outcomes: [
@@ -36,7 +37,7 @@ it('publishes current-head decisions from independent T3 threads and requires a 
     const worker = { threadId: 'worker', environment };
     await bindWorkflowImplementer(config, key, assignment, worker);
     const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: contract.repository, pr: 17, head });
-    vi.spyOn(admission, 'assignWorkflowTask').mockResolvedValue(assignment);
+    const currentScope = vi.spyOn(admission, 'assignWorkflowTask').mockResolvedValue(assignment);
     const verifiedCi = { status: 'success' as const, reason: 'verified', tested: head, base: null, run: 'run', wait: false, waitMs: 1000, attempts: 1 };
     const checkCi = vi.spyOn(ci, 'checkWorkflowCi').mockResolvedValue(verifiedCi);
     vi.spyOn(github, 'verifyBodyWriter').mockImplementation(() => {});
@@ -57,9 +58,14 @@ it('publishes current-head decisions from independent T3 threads and requires a 
     await expect(accept('acceptor')).rejects.toThrow('published positive review');
     verify.mockResolvedValue({ head, verdict: 'approve', notes: 'Review passed.' });
     const review = (threadId: string) => publishWorkflowDecision(path, assignment, candidate, 'review', { threadId, environment });
+    await expect(publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer', environment: 'foreign' })).rejects.toThrow('another environment');
+    verify.mockResolvedValueOnce({ head: 'b'.repeat(40), verdict: 'approve', notes: 'Different candidate.' });
+    await expect(review('reviewer')).rejects.toThrow('does not identify the candidate head');
+    currentScope.mockResolvedValueOnce({ ...assignment, requirements: 'changed scope' });
+    await expect(review('reviewer')).rejects.toThrow('Approved requirements changed');
     await expect(review(worker.threadId)).rejects.toThrow('independent threads');
     expect(publish).not.toHaveBeenCalled();
-    await expect(review('reviewer')).resolves.toEqual({ approved: true, publication: comment + 1 });
+    await expect(publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' })).resolves.toEqual({ approved: true, publication: comment + 1 });
     verify.mockResolvedValue({ head, verdict: 'approve', notes: 'Different evidence.' });
     await expect(review('reviewer')).rejects.toThrow('different decision is already recorded');
     verify.mockResolvedValue({ head, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });
