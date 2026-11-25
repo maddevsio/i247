@@ -38,7 +38,7 @@ Their callers live in package scripts, Make or shell launchers. Per-verb
 `src/commands/*/entry.ts` modules are dynamic entry roots: the CLI discovers and
 loads every command directory at startup. The analyzer cannot resolve the variable
 import path, so this declaration describes the runtime loading boundary; all
-transitive imports and finding categories remain checked. The organisation gate
+transitive imports and finding categories remain checked. The lint gate
 requires these registration-only entry modules to export nothing (including
 types and re-exports), so the dynamic root cannot hide unused exports. Helpers
 with exports belong in ordinary imported modules. Transitive
@@ -122,18 +122,20 @@ Tests follow these boundaries with common fixtures for shared transport and stat
 Task hierarchy and priority now use native GitHub fields; see
 [native metadata](native-metadata.md).
 
-The organisation gate runs in both `make quick` and `make check`. Source domains
-live below `src/`; `.organisation.json` lists permitted top-level entry points and
-sets the maximum immediate file count per directory (64). The gate also enforces import direction for the completed `github`, `config` and
-`output` cuts: transport depends on shared model/platform code, config may also use
-transport, and output may also use config. Domain report/publication adapters live
-above these layers. Static imports, re-exports, type imports and literal dynamic
-imports follow the same rule, without exceptions or a baseline.
-Tests mirror source
-paths: `tests/task/task-status.isolated.test.ts` owns `src/task/task-status.ts`, and
+The organisation gate runs in both `make quick` and `make check`. It requires
+source domains to live below `src/`, with `src/main.ts` as the sole top-level
+file, and limits each source and test directory to 64 immediate files. Tests
+mirror source paths. For example, `tests/task/task-status.isolated.test.ts` owns
+`src/task/task-status.ts`, and
 `task-status.requirements.test.ts` is a named variant of that same owner. Shared
 helpers and data live in `tests/fixtures/`. Every test must name an existing source
 owner; fixture helpers are counted toward their directory's file limit too.
+
+`make lint` enforces import direction for `github`, `config` and `output`.
+Transport depends on shared model and platform code, config may also use
+transport, and output may also use config. Domain report and publication
+adapters live above these layers. See the
+[repository structure lint decision](adr/active/lint-repository-structure.md).
 
 ## Local and hosted checks
 
