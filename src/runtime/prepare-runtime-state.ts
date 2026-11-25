@@ -27,10 +27,10 @@ export async function prepareWorkflowState(configPath: string) {
   if (!management) return;
   const path = workflowDatabasePath(config, true);
   const key = managementKey(configPath);
-  const run = inspectWorkflowUpgrade(path, key);
-  if (run) {
+  const prior = inspectWorkflowUpgrade(path, key);
+  if (prior.length) {
     const { verifyTerminalManagementRun } = await import('./workflow-receipts.js');
-    await verifyTerminalManagementRun(run, management.ref);
+    for (const { run, workflow } of prior) await verifyTerminalManagementRun(run, workflow);
   }
-  migrateWorkflowDatabase(path, key, run);
+  migrateWorkflowDatabase(path, key, prior);
 }

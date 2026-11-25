@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { FactoryConfig } from '../config.js';
 import { safePath, stateLocation } from './state-path.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
@@ -83,30 +84,32 @@ export function requireWorkflowInstallation(database: DatabaseSync, key: string)
   }
 }
 
-function incompatibleRun(database: DatabaseSync, key: string, version: number) {
-  if (version >= migrations.length || !database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'management_run'").get()) return null;
+type PriorWorkflowRun = { key: string; run: string; workflow: string };
+
+function incompatibleRuns(database: DatabaseSync, key: string, version: number): PriorWorkflowRun[] {
+  if (version >= migrations.length || !database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'management_run'").get()) return [];
   requireWorkflowInstallation(database, key);
-  const observed = database.prepare('SELECT run FROM management_run WHERE key = ?').get(key)?.run;
-  return typeof observed === 'string' ? observed : null;
+  return database.prepare('SELECT key, run, workflow FROM management_run ORDER BY key').all()
+    .map(row => ({ key: String(row.key), run: String(row.run), workflow: String(row.workflow) }));
 }
 
-/** A recorded run must be observed by the caller before a schema-breaking upgrade. */
-export function inspectWorkflowUpgrade(path: string, key: string) {
-  if (!existsSync(path)) return null;
+/** Observe recorded management and continuation runs before a schema-breaking upgrade. */
+export function inspectWorkflowUpgrade(path: string, key: string): PriorWorkflowRun[] {
+  if (!existsSync(path)) return [];
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(safePath(path), { readOnly: true });
-  try { return incompatibleRun(database, key, schemaVersion(database)); }
+  try { return incompatibleRuns(database, key, schemaVersion(database)); }
   finally { database.close(); }
 }
 
 /** Create or advance the installation using the migrations of the prepared release. */
-export function migrateWorkflowDatabase(path: string, key: string, checkedTerminalRun: string | null = null): void {
+export function migrateWorkflowDatabase(path: string, key: string, checkedTerminalRuns: readonly PriorWorkflowRun[] = []): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(safePath(path));
   try {
     database.exec('PRAGMA busy_timeout = 35000; BEGIN IMMEDIATE;');
     const version = schemaVersion(database);
     if (version < 0 || version > migrations.length) requireWorkflowSchema(database);
-    if (incompatibleRun(database, key, version) !== checkedTerminalRun) {
+    if (!isDeepStrictEqual(incompatibleRuns(database, key, version), checkedTerminalRuns)) {
       throw new VerbRefusal('The recorded management run changed or was not checked before the SQLite upgrade.');
     }
     migrations.slice(version).forEach((migrate, index) => {
