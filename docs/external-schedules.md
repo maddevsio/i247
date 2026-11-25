@@ -319,7 +319,8 @@ crossed; silence below threshold is expected. It does not prove live delivery.
 
 
 The tracked owner Telegram channel uses only `tokenFile` and `chatIdFile`
-references. The `owner-digest` schedule combines `capacity`, `host-load`, `board`,
+references. `schedule run --send-owner-now` selects the single enabled i247 interval
+schedule whose only recipient is `owner`. The i247 `owner-feed` schedule combines `capacity`, `host-load`, `board`,
 `delivery-waste` and `message-load` into one owner message. The `quotas` schedule retains capacity and host-load for T3
 supervisor/coordinator audiences.
 Installed acceptance requires the supervisor's actual runtime and natural-digest
