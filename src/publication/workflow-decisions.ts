@@ -95,21 +95,20 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
   const observed = submission.parse(response);
   if (observed.head !== candidate.head) throw new VerbRefusal('Decision does not identify the candidate head.');
   validateDecisionNotes(policy, observed.verdict, observed.notes);
-  await requireCurrentScope(configPath, assignment);
-  await requireCurrentCi(configPath, assignment, candidate);
   requireReleasedWriter(contract.testFixture, configPath);
   const settings = readinessForIssue(contract, assignment.issue);
-  verifyBodyWriter(settings);
   const key = managementKey(configPath);
-  if (purpose === 'acceptance') {
-    const review = plannedDecision(configPath, 'review');
-    await verifyPublishedApproval(configPath, assignment, candidate, 'review', review);
-  }
   const decision = { purpose, thread, verdict: observed.verdict, notes: observed.notes };
   const slot = retry ? 'acceptance-retry' : purpose;
-  await saveWorkflowDecision(config, key, assignment, candidate, decision, undefined, slot);
   const request = decisionRequest(assignment, candidate, purpose, retry);
-  const publication = withIssueWriter(candidate.repository, candidate.pr, () => {
+  const publication = await withIssueWriter(candidate.repository, candidate.pr, async () => {
+    await requireCurrentScope(configPath, assignment);
+    if (purpose === 'acceptance') {
+      await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'));
+    }
+    await saveWorkflowDecision(config, key, assignment, candidate, decision, undefined, slot);
+    await requireCurrentCi(configPath, assignment, candidate);
+    verifyBodyWriter(settings);
     assertManagementRunning(config, configPath);
     return publishReviewComment(settings, candidate.pr, candidate.head, decision.verdict, decision.notes, request, policy.marker);
   });

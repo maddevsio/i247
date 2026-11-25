@@ -8,6 +8,7 @@ import * as admission from '../../src/task/workflow-task-admission.js';
 import * as publication from '../../src/cli/verb-publication.js';
 import * as github from '../../src/pr/pr-observation.js';
 import { runCli } from '../../src/cli/cli.js';
+import * as locks from '../../src/platform/node-lock.js';
 import * as launcher from '../../src/runtime/start-management.js';
 import * as management from '../../src/runtime/management-state.js';
 import { acceptanceRetryReady, acceptanceRetryRoute, checkWorkflowDeliveryAdmission, decisionRoute, publishAcceptanceRetry, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
@@ -134,6 +135,16 @@ it('starts one same-PR retry, preserves the refusal and admits only the new inde
     await expect(acceptanceRetryRoute(path, assignment, candidate)).resolves.toMatchObject({ role: 'acceptor', rejection: comment + 3 });
 
     await expect(publishAcceptanceRetry(path, assignment, candidate, { threadId: 'rejecting-acceptor' })).rejects.toThrow('independent threads');
+    const acquire = locks.acquireLock;
+    const lock = vi.spyOn(locks, 'acquireLock').mockImplementationOnce(path => {
+      checkCi.mockResolvedValueOnce({ ...verifiedCi, status: 'stale', reason: 'merge_result_base_stale' });
+      return acquire(path);
+    });
+    await expect(publishAcceptanceRetry(path, assignment, candidate, { threadId: 'another-acceptor' }))
+      .rejects.toThrow('merge_result_base_stale');
+    expect(lock).toHaveBeenCalled();
+    lock.mockRestore();
+    expect(publish).toHaveBeenCalledTimes(2);
     await expect(publishAcceptanceRetry(path, assignment, candidate, { threadId: 'another-acceptor' }))
       .resolves.toEqual({ approved: true, publication: comment + 2 });
     expect(retryAgent).toHaveBeenLastCalledWith(run.runId, { threadId: 'another-acceptor', environment });
