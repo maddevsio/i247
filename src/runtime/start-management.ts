@@ -1,4 +1,4 @@
-import type { execFileSync } from 'node:child_process';
+import type { ExecFileSyncOptionsWithStringEncoding } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,9 +17,10 @@ const receiptSchema = z.object({ run: z.object({
 }) });
 
 export async function startManagement({ values, output }: CliContext) {
+  if (values.issue || values.pr || values.sha) throw new VerbRefusal('--issue, --pr and --sha require --mode retry-acceptance');
   const { configPath, config, management, key } = managementConfiguration(values.config);
-  const { execFileSync: execute } = await import('node:child_process');
-  const run = await recordManagementRun(config, key, () => launch(execute, {
+  const execute = await workflowExecutor();
+  const run = await recordManagementRun(config, key, () => launchWorkflow(execute, {
     ref: management.ref, configPath, key, params: management.params,
   }));
   output(run, () => `workflow: ${run.workflow}\nrun: ${run.runId}\nstatus: ${run.status}\n`);
@@ -43,8 +44,15 @@ function managementConfiguration(path: string | undefined) {
   return { configPath, config, management, key };
 }
 
-function launch(execute: typeof execFileSync, { ref, configPath, key, params }: {
-  ref: string; configPath: string; key: string; params: Record<string, string | number>;
+type WorkflowExecutor = (command: string, args: string[], options: ExecFileSyncOptionsWithStringEncoding) => string;
+
+export async function workflowExecutor(): Promise<WorkflowExecutor> {
+  const { execFileSync: execute } = await import('node:child_process');
+  return execute;
+}
+
+export function launchWorkflow(execute: WorkflowExecutor, { ref, configPath, key, params }: {
+  ref: string; configPath: string; key: string; params: Record<string, unknown>;
 }) {
   const [command, ...args] = cliCommand(['t3']);
   const result = execute(command, [
