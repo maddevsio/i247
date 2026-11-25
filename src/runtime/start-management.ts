@@ -1,6 +1,7 @@
 import type { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import type { CliContext } from '../cli/cli-input.js';
 import { discoverConfig } from '../config/config-discovery.js';
@@ -48,7 +49,11 @@ function launch(execute: typeof execFileSync, { ref, configPath, key, params }: 
   const [command, ...args] = cliCommand(['t3']);
   const result = execute(command, [
     ...args, 'workflow', 'start', '--key', key, '--json',
-    '--input', JSON.stringify({ configPath, runtimeRoot: new URL('./', import.meta.url).href, ...params }), ref,
+    '--input', JSON.stringify({
+      ...params, configPath,
+      runtimeRoot: new URL('./', import.meta.url).href,
+      launcherPath: fileURLToPath(new URL('../../bin/i247.mjs', import.meta.url)),
+    }), ref,
   ], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   const { run } = receiptSchema.parse(JSON.parse(result));
   if (run.workflow !== ref) throw new Error('T3 returned a receipt for another workflow.');
