@@ -55,14 +55,17 @@ export async function managementRoute(configPath: string) {
   const project = config.t3?.management?.params.project;
   const repository = config.githubReadiness?.repository;
   if (!project || !repository) throw new VerbRefusal('Management workflow requires a T3 project and a GitHub repository.');
-  await currentManagementRun(config, managementKey(configPath));
+  const run = await currentManagementRun(config, managementKey(configPath));
   const supervisor = config.topology.entrypoint;
   if (!config.roles[supervisor].permissions.includes('supervision.read')) throw new VerbRefusal('The workflow entrypoint must have supervision.read.');
   const route = (role: string) => {
     const profile = config.profiles[config.roles[role].profile];
     return { role, model: { instanceId: profile.provider, model: profile.model } };
   };
-  return { project, repository, supervisor: route(supervisor), coordinator: route(workflowRole(config, 'task.assign')) };
+  const coordinator = workflowRole(config, 'task.assign');
+  const intervals = config.t3?.management?.intervals ?? null;
+  if (intervals && supervisor === coordinator) throw new VerbRefusal('Continuous observation requires distinct supervisor and coordinator roles.');
+  return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator) };
 }
 
 function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number) {

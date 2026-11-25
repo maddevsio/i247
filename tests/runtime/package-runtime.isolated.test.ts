@@ -243,7 +243,7 @@ it('retains workflow rows and retries activation after a failed current switch',
   await stopManagement(selected, key);
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(sqlite);
   try {
-    database.exec('PRAGMA user_version = 0');
+    database.exec('DROP TABLE management_fact; PRAGMA user_version = 0');
     const artifact = fixturePackage(nextSha);
     const reapply = () => update(artifact, nextSha);
     database.exec('CREATE TABLE unrelated (id INTEGER)');
@@ -254,7 +254,7 @@ it('retains workflow rows and retries activation after a failed current switch',
     const blocked = join(root, 'current.pending');
     mkdirSync(blocked);
     expect(reapply).toThrow('current.pending');
-    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
+    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 2 });
     expect(readlinkSync(join(root, 'current'))).toBe(current);
     rmSync(blocked, { recursive: true });
     await reapply();

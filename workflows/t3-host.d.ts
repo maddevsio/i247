@@ -20,8 +20,11 @@ declare const Schema: {
   NullOr<Value>(codec: T3Codec<Value>): T3Codec<Value | null>;
   optional<Value>(codec: T3Codec<Value>): T3Codec<Value | undefined>;
 };
+type T3Option<Value> = { readonly _tag: 'None' } | { readonly _tag: 'Some'; readonly value: Value };
 declare const Effect: {
   fn<Input, Value>(body: (input: Input) => Generator<T3Effect<unknown>, Value, unknown>): (input: Input) => T3Effect<Value>;
+  gen<Value>(body: () => Generator<T3Effect<unknown>, Value, unknown>): T3Effect<Value>;
+  all(effects: readonly T3Effect<unknown>[], options: { concurrency: 'unbounded' }): T3Effect<unknown[]>;
   tryPromise<Value>(run: () => Promise<Value>): T3Effect<Value>;
 };
 interface T3Thread {
@@ -40,6 +43,6 @@ declare const T3: {
   step<Value>(name: string, options: { returns: T3Codec<Value> }, effect: T3Effect<Value>): T3Effect<Value>;
   invoke<Input, Result>(name: string, workflow: T3Definition<Input, Result>, input: Input, options: { key: string }): T3Effect<unknown>;
   agent<Value>(name: string, options: T3AgentTarget & { brief: string; returns: T3Codec<Value> }): T3Effect<{ thread: T3Thread; value: Value }>;
-  wait<Value>(name: string, options: { returns: T3Codec<Value>; timeout: string }): T3Effect<unknown>;
+  wait<Value>(name: string, options: { returns: T3Codec<Value>; timeout: string; channel?: string }): T3Effect<T3Option<Value>>;
   stop(reason: string): T3Effect<never>;
 };
