@@ -1,6 +1,9 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
+import { commitShaSchema } from '../model/commit-sha.js';
+import { githubNumberSchema } from '../model/github-number.js';
 import type { FactoryConfig } from '../config/config.js';
 import { migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -34,16 +37,52 @@ export function managementKey(configPath: string) {
 
 /** Observe persisted STOP before a workflow installation admits a new write. */
 export function assertManagementRunning(config: FactoryConfig, configPath: string) {
+  readManagement(config, configPath, assertNotStopped);
+}
+
+function readManagement<T>(config: FactoryConfig, configPath: string, read: (database: DatabaseSync) => T) {
   const path = workflowDatabasePath(config);
-  if (!existsSync(path)) return;
+  if (!existsSync(path)) return null;
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(path, { readOnly: true });
   try {
+    database.exec('BEGIN');
     requireWorkflowSchema(database);
     requireWorkflowInstallation(database, managementKey(configPath));
-    assertNotStopped(database);
+    return read(database);
   } finally {
     database.close();
   }
+}
+
+const taskStateRow = z.object({
+  run: z.string(), issue: githubNumberSchema, requirements: z.string(),
+  threadId: z.string().nullable(), environment: z.string().nullable(),
+  repository: z.string().nullable(), pr: githubNumberSchema.nullable(), head: commitShaSchema.nullable(),
+});
+const taskDecisionRow = z.object({
+  purpose: z.enum(['review', 'acceptance', 'acceptance-retry']),
+  verdict: z.string(), notes: z.string(), publication: z.url(),
+});
+
+export function readWorkflowTaskState(config: FactoryConfig, configPath: string, issue: number) {
+  const key = managementKey(configPath);
+  return readManagement(config, configPath, database => {
+    const row = database.prepare(`
+      SELECT a.run, a.issue, a.requirements, w.thread AS threadId, w.environment, c.repository, c.pr, c.head
+      FROM management_run m JOIN workflow_assignment a ON a.run = m.run
+      LEFT JOIN workflow_implementer w ON w.run = a.run
+      LEFT JOIN workflow_candidate c ON c.run = a.run
+      WHERE m.key = ? AND a.issue = ?
+    `).get(key, issue);
+    if (!row) return null;
+    const { run, requirements, threadId, environment, repository, pr, head } = taskStateRow.parse(row);
+    const candidate = repository && pr && head ? { repository, pr, head } : null;
+    const decisions = candidate ? taskDecisionRow.array().parse(database.prepare(`
+      SELECT purpose, verdict, notes, publication FROM workflow_decision
+      WHERE run = ? AND head = ? AND publication IS NOT NULL ORDER BY purpose DESC
+    `).all(run, candidate.head)) : [];
+    return { assignment: { run, issue, requirements }, threadId, environment, candidate, decisions };
+  });
 }
 
 function assertNotStopped(database: DatabaseSync) {

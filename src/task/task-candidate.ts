@@ -19,7 +19,7 @@ type Status = ReturnType<typeof projectTaskStatus>;
 
 /** One summary shared by task status and coordinator restart inventory. */
 export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> | null) {
-  return [`result ${resultSummary(status.progress?.revision, ci)}`,
+  return [`result ${resultSummary(candidateRevision(status), ci)}`,
     `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
     ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${abbreviateCommitSha(d.carriedFrom)})` : ''}`)].join(' · ');
 }
@@ -39,7 +39,7 @@ export function taskCandidate(config: ReadinessConfig, status: Status, factory: 
   const retainedReview = evidence.current && retainedReviewEligible(config, evidence);
   projectDeliveredCandidate(config, evidence, factory);
   if (status.nativeState === 'open' && !status.publication.some(p => p.status === 'pending')) {
-    if (status.progress) projectOpenCandidate(config, evidence, factory, retainedReview);
+    if (candidateRevision(status) && (status.source !== 'workflow-sqlite' || status.requirementsCurrent)) projectOpenCandidate(config, evidence, factory, retainedReview);
     else if (status.requirementsCurrent) projectUnreportedCandidate(config, evidence);
   }
   return { ...projected, stage: (retainedReview ? decisionStage(config.workflow, 'review')?.id : undefined) ?? observedWorkflowStage(config.workflow, row => candidateCriterionPassed(config, evidence, row), status.nativeState === 'closed' && candidate?.merged === true), pull: candidate, ci, summary: taskSummary(projected, ci) };
@@ -57,10 +57,15 @@ function candidateDecisions(status: Status, candidate: ReturnType<typeof readCan
   return decisions;
 }
 
+function candidateRevision(status: Status) {
+  return status.source === 'workflow-sqlite' ? status.candidate : status.progress?.revision;
+}
+
 function observeCandidate(config: ReadinessConfig, status: Status) {
   const candidate = readCandidate(config, status);
-  let ci = status.progress ? ciSnapshot(config, { sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
-  const current = candidate?.head.sha === status.progress?.revision;
+  const revision = candidateRevision(status);
+  let ci = revision ? ciSnapshot(config, { sha: candidate?.head.sha ?? revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
+  const current = candidate?.head.sha === revision;
   if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
   const behind = candidate ? baseBehind(config, candidate) : null;
   const integration = candidate ? prIntegration(candidate, behind, status.owner, config.delivery.freshness) : null;
@@ -88,7 +93,9 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
 
   if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
     projected.phase = '⏳ pending — current candidate result required';
-    projected.next = 'Reconcile the live PR and publish task-impl for its current head';
+    projected.next = projected.source === 'workflow-sqlite'
+      ? 'Reconcile the live PR with the recorded T3 candidate.'
+      : 'Reconcile the live PR and publish task-impl for its current head';
   } else if (integration) {
     projected.phase = `⏳ pending — ${integration.criterion}`;
     projected.reason = integration.criterion;
@@ -266,6 +273,7 @@ function missingDecisions(config: ReadinessConfig, decisions: Status['decisions'
 }
 
 function candidateDecisionNext(config: ReadinessConfig, d: Status['decisions'][number], status: Status) {
+  if (status.source === 'workflow-sqlite') return `Read the T3 workflow for the current-head ${d.purpose}.`;
   const action = decisionOwnership.awaitingDecision(status, d.scope) ?? `Assign/record ${d.purpose} (${decisionsFor(config)[d.purpose].kind === 'human' ? 'human' : decisionsFor(config)[d.purpose].roles.join(', ')}) for this head`;
   return `${action}${d.recheck ? `: ${d.recheck}` : ''}`;
 }

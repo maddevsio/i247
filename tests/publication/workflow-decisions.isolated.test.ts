@@ -17,6 +17,7 @@ import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 const head = 'a'.repeat(40);
 const environment = 'fixture';
+const created_at = '2026-11-26T00:00:00Z';
 const comment = 'https://github.com/team/target/pull/17#issuecomment-';
 
 function configureDecisions(config: FactoryConfig, path: string) {
@@ -50,14 +51,14 @@ async function decisionFixture(config: FactoryConfig, path: string) {
   const checkCi = vi.spyOn(ci, 'checkWorkflowCi').mockResolvedValue(verifiedCi);
   vi.spyOn(github, 'verifyBodyWriter').mockImplementation(() => {});
   const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });
-  const notes = new Map<string, { html_url: string; body: string; user: { login: string } }>();
+  const notes = new Map<string, { html_url: string; body: string; created_at: string; user: { login: string } }>();
   const read = vi.spyOn(github, 'github').mockImplementation(endpoint => notes.get(endpoint));
   const publish = vi.spyOn(publication, 'publishReviewComment').mockImplementation((settings, _pr, sha, verdict, text, request, marker = 'Review') => {
     const acceptanceId = verdict === 'reject' ? 3 : 2;
     const id = marker === 'Review' ? 1 : acceptanceId;
     const url = comment + id;
     notes.set(`repos/${settings.repository}/issues/comments/${id}`, {
-      html_url: url, body: publication.decisionCommentBody(sha, verdict, text, request, marker), user: { login: settings.bodyWriter },
+      html_url: url, created_at, body: publication.decisionCommentBody(sha, verdict, text, request, marker), user: { login: settings.bodyWriter },
     });
     return url;
   });
@@ -92,7 +93,7 @@ it('publishes current-head decisions from independent T3 threads and requires a 
     });
     checkCi.mockResolvedValueOnce({ ...verifiedCi, status: 'stale', reason: 'pr_identity_changed' });
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('pr_identity_changed');
-    read.mockReturnValueOnce({ html_url: comment + 1, body: 'Edited', user: { login: contract.bodyWriter } });
+    read.mockReturnValueOnce({ html_url: comment + 1, created_at, body: 'Edited', user: { login: contract.bodyWriter } });
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('no longer matches');
     const approval = vi.spyOn(management, 'requireWorkflowApproval').mockResolvedValueOnce({ publication: 'https://github.com/team/target/pull/18#issuecomment-1', notes: 'Review passed.', retry: false });
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('does not belong to the candidate PR');

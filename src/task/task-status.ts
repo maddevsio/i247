@@ -1,3 +1,8 @@
+import type { FactoryConfig } from '../config/config.js';
+import { readWorkflowTaskState, type WorkflowCandidate } from '../runtime/management-state.js';
+import { workflowRole } from '../runtime/workflow-role.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { verifyWorkflowDecisionComment } from '../publication/workflow-decision-comment.js';
 import { isoHourMinute } from '../model/time-units.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { workflowResult } from '../publication/workflow-admission.js';
@@ -58,29 +63,37 @@ export function taskStatus(facts: TaskObservation) {
 }
 
 /** Observe one issue with shared task criteria and canonical ownership. */
-export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0], number: number, now = Date.now(), attachments = false) {
+export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0], number: number, now = Date.now(), attachments = false, installation?: { factory: FactoryConfig; path: string }) {
   const config = readinessForIssue(input, number);
-  const observation = observeTask(config, number, attachments);
+  const observation = observeTask(config, number, attachments, installation !== undefined);
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
   const native = taskFieldsDriver(config).readIssue(config.repository, number);
   return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
-    number => statusPullSchema.parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType) };
+    number => statusPullSchema.parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType, installation ? {
+      factory: installation.factory, task: readWorkflowTaskState(installation.factory, installation.path, number),
+    } : undefined) };
 }
 
 /** Shared projection for single-task and project-wide observations. */
 export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, now: number,
-  observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null, nativeType?: TaskFieldsIssue['issueType']) {
-  const parent = taskStatus({ ...observation, taskSections: config.taskSections });
+  observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null, nativeType?: TaskFieldsIssue['issueType'],
+  workflow?: { factory: FactoryConfig; task: ReturnType<typeof readWorkflowTaskState> }) {
+  const facts = { ...observation, taskSections: config.taskSections };
+  const parent = projectWorkflowAssignment(facts, taskStatus(facts), workflow);
   const metadata = observation.metadata;
-  const publicationPr = metadata?.requests.findLast(r => r.publication)?.publication?.pr;
+  const recordedCandidate = workflow?.task?.candidate;
+  const publicationPr = recordedCandidate?.pr ?? metadata?.requests.findLast(r => r.publication)?.publication?.pr;
   const pull = publicationPr ? observePull(publicationPr) : null;
-  const decisions = decisionRows(config, parent, metadata, pull);
+  const rows = decisionRows(config, parent, metadata, pull);
+  const decisions = workflow?.task && recordedCandidate && recordedCandidate.head === pull?.head.sha && parent.requirementsCurrent
+    ? observeWorkflowDecisions(config, workflow.task, recordedCandidate, rows) : rows;
   const { publication, screen } = publicationScreen(metadata, parent);
   const execution = currentTaskExecution(metadata);
   const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution);
   const diagnostic = taskDiagnostic(config, observation, parent, advisory, nativeType);
 
-  return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
+  return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...(pull ? { candidate: recordedCandidate?.head ?? pull.head.sha, candidatePr: publicationPr } : {}),
+    ...(workflow ? { workflowAssignment: workflow.task?.assignment ?? null } : {}), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
     commands: (metadata?.requests ?? []).flatMap(receipt => {
       const command = receipt.command;
       if (!command) return [];
@@ -89,6 +102,55 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
     }),
     ...canonicalTaskState(metadata), decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) })) };
+}
+
+function projectWorkflowAssignment(facts: TaskObservation, parent: TaskParent, workflow?: { factory: FactoryConfig; task: ReturnType<typeof readWorkflowTaskState> }): TaskParent {
+  const task = workflow?.task;
+  if (!workflow || !task) return parent;
+  const ownerRole = workflowRole(workflow.factory, 'work.submit');
+  const hash = createHash('sha256').update(issueRequirements(facts.issue.body ?? '', facts.taskSections)).digest('hex');
+  const requirementsCurrent = hash === task.assignment.requirements;
+  const thread = task.threadId && task.environment ? `t3-thread://v2/${task.environment}/${encodeURIComponent(task.threadId)}` : parent.thread;
+  const execution = requirementsCurrent ? {
+    phase: '⏳ pending — T3 assignment recorded',
+    reason: 'SQLite contains the assignment for the current GitHub requirements.',
+    next: 'Read the assigned T3 workflow for the current action.',
+    trigger: 'A current candidate or workflow decision',
+  } : {
+    phase: '⛔ blocked — requirements changed',
+    reason: 'GitHub requirements differ from this T3 assignment.',
+    next: 'Reconcile the approved requirements before continuing the workflow.',
+    trigger: 'A current T3 assignment for the approved scope',
+  };
+  return { ...parent, ...facts.issue.state === 'open' && execution, executionPhase: execution.phase,
+    ownerRole, owner: task.threadId ? workflow.factory.roles[ownerRole].alias ?? ownerRole : parent.owner, threadId: task.threadId, thread,
+    requirementsCurrent, requirements: requirementsCurrent ? 'Matched — current MAIN snapshot' : 'Changed — reconciliation required',
+    sourceRefs: [...parent.sourceRefs, ...task.threadId ? [thread] : []],
+  };
+}
+
+function observeWorkflowDecisions(config: StatusConfig, state: NonNullable<ReturnType<typeof readWorkflowTaskState>>, candidate: WorkflowCandidate, rows: ReturnType<typeof decisionRows>) {
+  const policies = decisionsFor(config);
+  return rows.map(row => {
+    const purpose = row.purpose;
+    if (purpose !== 'review' && purpose !== 'acceptance') return row;
+    const policy = policies[purpose];
+    if (!policy) return row;
+    const decision = state.decisions.find(value => value.purpose === purpose || (purpose === 'acceptance' && value.purpose === 'acceptance-retry'));
+    if (!decision || ![policy.verdicts.positive, policy.verdicts.negative].includes(decision.verdict)) return row;
+    try {
+      const published = verifyWorkflowDecisionComment(state.assignment, candidate, purpose, {
+        ...decision, retry: decision.purpose === 'acceptance-retry', marker: policy.marker, writer: config.bodyWriter,
+      });
+      return { ...row, decision: {
+        verdict: decision.verdict === policy.verdicts.positive ? 'passed' as const : 'failed' as const,
+        reason: decision.notes, sha: candidate.head, evidence: [published.html_url], at: published.created_at,
+      } };
+    } catch (error) {
+      if (!(error instanceof VerbRefusal)) throw error;
+      return { ...row, decision: null, recheck: error.message };
+    }
+  });
 }
 
 type TaskRecord = TaskObservation['records'][number];
@@ -135,7 +197,12 @@ type TaskParent = ReturnType<typeof taskStatus>;
 type TaskMetadata = TaskObservation['metadata'];
 type TaskPull = Pick<PrObservation['pull'], 'head' | 'base'> | null;
 
-function decisionRows(config: StatusConfig, parent: TaskParent, metadata: TaskMetadata, pull: TaskPull) {
+type DecisionStatus = Omit<ReturnType<typeof resolvedDecision>, 'decision'> & {
+  scope: string; purpose: string;
+  decision: ReturnType<typeof resolvedDecision>['decision'] | Pick<NonNullable<ReturnType<typeof resolvedDecision>['decision']>, 'verdict' | 'reason' | 'sha' | 'at' | 'evidence'>;
+};
+
+function decisionRows(config: StatusConfig, parent: TaskParent, metadata: TaskMetadata, pull: TaskPull): DecisionStatus[] {
   const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
     const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
     return { scope: row.id, purpose, ...resolvedDecision(config, parent.requirementsCurrent ? metadata : null, purpose, row.id, pull?.head.sha ?? metadata?.progress?.sha ?? parent.progress?.revision ?? '', pull?.base?.sha) };
@@ -163,7 +230,8 @@ function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation:
 function taskDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, nativeType?: TaskFieldsIssue['issueType']) {
   let diagnostic: string | null = null;
   // Existing canonical assignments retain their historical requirements contract.
-  if (!observation.records.some(item => item.record.kind === 'assignment')) {
+  const assigned = observation.records.some(item => item.record.kind === 'assignment') || (observation.source === 'workflow-sqlite' && parent.ownerRole !== null);
+  if (!assigned) {
     try {
       const source = unmanagedIssueText(observation.issue.body ?? '').trim();
       const locale = taskHeadings(config);
