@@ -22,9 +22,21 @@ declare const Effect: {
   fn<Input, Value>(body: (input: Input) => Generator<T3Effect<unknown>, Value, unknown>): (input: Input) => T3Effect<Value>;
   tryPromise<Value>(run: () => Promise<Value>): T3Effect<Value>;
 };
+interface T3Thread {
+  threadId: string;
+  environment?: string;
+}
+type T3AgentTarget = { thread: T3Thread } | {
+  project: string;
+  title: string;
+  model: { instanceId: string; model: string };
+  workspace: { type: 'worktree'; baseRef: string; branch: string; startFromOrigin: boolean };
+};
+
 declare const T3: {
   workflow<Input, Result>(name: string, options: { version: number; payload: T3Codec<Input> }, run: (input: Input) => T3Effect<Result>): T3Definition<Input, Result>;
   step<Value>(name: string, options: { returns: T3Codec<Value> }, effect: T3Effect<Value>): T3Effect<Value>;
   invoke<Input, Result>(name: string, workflow: T3Definition<Input, Result>, input: Input, options: { key: string }): T3Effect<unknown>;
+  agent<Value>(name: string, options: T3AgentTarget & { brief: string; returns: T3Codec<Value> }): T3Effect<{ thread: T3Thread; value: Value }>;
   stop(reason: string): T3Effect<never>;
 };

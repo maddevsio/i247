@@ -1,0 +1,48 @@
+import { writeFileSync } from 'node:fs';
+import { stringify } from 'yaml';
+import { expect, it, vi } from 'vitest';
+import * as observation from '../../src/pr/pr-observation.js';
+import * as receipts from '../../src/runtime/workflow-receipts.js';
+import * as admission from '../../src/runtime/workflow-task-admission.js';
+import { bindImplementation, implementationRoute, submitImplementation } from '../../src/runtime/workflow-implementation.js';
+import { managementKey, recordManagementRun, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
+import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+
+const owner = { threadId: 'worker', environment: 'environment' };
+const repository = 'team/target';
+const base = 'feature/architecture';
+const branch = 'i247/issue-878';
+const head = 'a'.repeat(40);
+
+it('verifies a bound worker submission against the live exact PR and requires a distinct worktree branch', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    config.t3 = { environmentId: owner.environment, management: {
+      ref: 'i247-management', params: { project: 'project', issue: 878, taskBase: base, supervisorWaitMs: 1000, coordinatorWaitMs: 1000 },
+    } };
+    config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
+    writeFileSync(path, stringify({
+      ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' } } },
+    }));
+    const key = managementKey(path);
+    await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
+    const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
+    vi.spyOn(admission, 'assignWorkflowTask').mockResolvedValue(assignment);
+    expect(implementationRoute(path, 878)).toMatchObject({ repository, branch, base });
+    await expect(bindImplementation(path, assignment, { ...owner, environment: 'foreign' })).rejects.toThrow('another T3 environment');
+    const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ pr: 17, head });
+
+    await expect(bindImplementation(path, assignment, owner)).resolves.toEqual(owner);
+    await expect(bindImplementation(path, assignment, { ...owner, threadId: 'foreign' })).rejects.toThrow('owned by another worker');
+    const observe = vi.spyOn(observation, 'github').mockReturnValue({
+      number: 17, state: 'open', draft: false, body: 'Closes #878',
+      head: { ref: branch, sha: head, repo: { full_name: repository } },
+      base: { ref: base, repo: { full_name: repository } },
+    });
+    await expect(submitImplementation(path, assignment, owner, { pr: 17, head: 'b'.repeat(40) })).rejects.toThrow('verified T3 step result');
+    verify.mockResolvedValueOnce({ pr: 17, head: 'b'.repeat(40) });
+    await expect(submitImplementation(path, assignment, owner, { pr: 17, head: 'b'.repeat(40) })).rejects.toThrow('current GitHub candidate');
+    await expect(submitImplementation(path, assignment, { ...owner, threadId: 'foreign' }, { pr: 17, head })).rejects.toThrow('owned by another worker');
+    await expect(submitImplementation(path, assignment, owner, { pr: 17, head })).resolves.toEqual({ repository, pr: 17, head });
+    expect(observe).toHaveBeenLastCalledWith('repos/team/target/pulls/17');
+  });
+});

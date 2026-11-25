@@ -6,6 +6,17 @@ import type { FactoryConfig } from '../config/config.js';
 import { safePath, stateLocation } from '../config/state/state-path.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
+export interface WorkflowAssignment {
+  run: string;
+  issue: number;
+  requirements: string;
+}
+
+export interface WorkflowThread {
+  threadId: string;
+  environment: string;
+}
+
 interface ManagementRun {
   runId: string;
   workflow: string;
@@ -67,6 +78,42 @@ export async function recordWorkflowAssignment(config: FactoryConfig, key: strin
   });
 }
 
+export function bindWorkflowImplementer(config: FactoryConfig, key: string, assignment: WorkflowAssignment, thread: WorkflowThread) {
+  return updateManagement(config, key, database => {
+    assertWorkflowAssignment(database, key, assignment);
+    database.prepare('INSERT OR IGNORE INTO workflow_implementer (run, thread, environment) VALUES (?, ?, ?)').run(assignment.run, thread.threadId, thread.environment);
+    assertImplementer(database, assignment.run, thread);
+    return thread;
+  });
+}
+
+export function recordWorkflowCandidate(config: FactoryConfig, key: string, assignment: WorkflowAssignment, thread: WorkflowThread, candidate: { repository: string; pr: number; head: string }) {
+  return updateManagement(config, key, database => {
+    assertWorkflowAssignment(database, key, assignment);
+    assertImplementer(database, assignment.run, thread);
+    database.prepare(`
+      INSERT INTO workflow_candidate (run, repository, pr, head) VALUES (?, ?, ?, ?)
+      ON CONFLICT(run) DO UPDATE SET repository = excluded.repository, pr = excluded.pr, head = excluded.head
+    `).run(assignment.run, candidate.repository, candidate.pr, candidate.head);
+    return candidate;
+  });
+}
+
+function assertWorkflowAssignment(database: DatabaseSync, key: string, assignment: WorkflowAssignment) {
+  const current = assignmentRun(database, key);
+  const row = database.prepare('SELECT issue, requirements FROM workflow_assignment WHERE run = ?').get(current);
+  if (current !== assignment.run || row?.issue !== assignment.issue || row.requirements !== assignment.requirements) {
+    throw new VerbRefusal('Workflow assignment no longer matches the confirmed management run and requirements.');
+  }
+}
+
+function assertImplementer(database: DatabaseSync, run: string, thread: WorkflowThread) {
+  const row = database.prepare('SELECT thread, environment FROM workflow_implementer WHERE run = ?').get(run);
+  if (row?.thread !== thread.threadId || row.environment !== thread.environment) {
+    throw new VerbRefusal('The current assignment is owned by another worker thread or environment.');
+  }
+}
+
 function assignmentRun(database: DatabaseSync, key: string) {
   assertNotStopped(database);
   const run = database.prepare('SELECT run FROM management_run WHERE key = ?').get(key)?.run;
@@ -97,6 +144,12 @@ async function updateManagement<T>(config: FactoryConfig, key: string, operation
       );
       CREATE TABLE IF NOT EXISTS workflow_assignment (
         run TEXT PRIMARY KEY, issue INTEGER NOT NULL UNIQUE, requirements TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS workflow_implementer (
+        run TEXT PRIMARY KEY, thread TEXT NOT NULL, environment TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS workflow_candidate (
+        run TEXT PRIMARY KEY, repository TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS management_stop (
         id INTEGER PRIMARY KEY CHECK (id = 1), stopped INTEGER NOT NULL CHECK (stopped = 1)

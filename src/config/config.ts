@@ -120,6 +120,7 @@ export const configSchema = z.strictObject({
       params: z.strictObject({
         project: text.describe("T3 project selector."),
         issue: githubNumberSchema.optional().describe("Owner-selected issue for the management run."),
+        taskBase: text.optional().describe("Published branch for task worktrees and pull requests; defaults to the GitHub default branch."),
         supervisorWaitMs: z.int().positive(),
         coordinatorWaitMs: z.int().positive(),
       }),
