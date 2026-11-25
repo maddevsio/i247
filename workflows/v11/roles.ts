@@ -44,8 +44,21 @@ function acknowledgePass(cycle: RoleCycle, name: string, id: string) {
   }));
 }
 
+function readRound(cycle: RoleCycle, round: string, channel: string, pass: number) {
+  return Effect.gen(function* () {
+    const pending = yield* observePass(cycle, `${round}-pending`);
+    if (pending.stopped || pending.fact || pass === 1) {
+      return { state: pending, reason: pending.fact ? 'recorded observation' : 'initial pass' };
+    }
+    const signal = yield* T3.wait(`${round}-wait`, { channel, returns: Schema.String, timeout: `${cycle.waitMs} millis` });
+    const state = yield* observePass(cycle, `${round}-after-wait`);
+    if (signal._tag === 'None') return { state, reason: 'timer elapsed' };
+    return { state, reason: state.fact ? 'addressed signal' : null };
+  });
+}
+
 export function rolePasses(cycle: RoleCycle) {
-  const { audience, run, runtimeRoot, waitMs, thread } = cycle;
+  const { audience, run, runtimeRoot, thread } = cycle;
   return Effect.gen(function* () {
     const channel = yield* T3.step(`${audience}-channel`, { returns: Schema.String }, Effect.tryPromise(async () => {
       const { roleChannel } = await import(new URL('./management-facts.js', runtimeRoot).href) as typeof import('../../src/runtime/management-facts.js');
@@ -54,17 +67,9 @@ export function rolePasses(cycle: RoleCycle) {
     let briefingRevision = 1;
     for (let pass = 1; ; pass++) {
       const round = `${audience}-pass-${pass}`;
-      let state = yield* observePass(cycle, `${round}-pending`);
+      const { state, reason } = yield* readRound(cycle, round, channel, pass);
       if (state.stopped) return 'STOP is active';
-      let reason = state.fact ? 'recorded observation' : 'initial pass';
-      if (!state.fact && pass > 1) {
-        const signal = yield* T3.wait(`${round}-wait`, { channel, returns: Schema.String, timeout: `${waitMs} millis` });
-        state = yield* observePass(cycle, `${round}-after-wait`);
-        if (state.stopped) return 'STOP is active';
-        const signalled = signal._tag === 'Some';
-        if (signalled && !state.fact) continue;
-        reason = signalled ? 'addressed signal' : 'timer elapsed';
-      }
+      if (reason === null) continue;
       const revision = state.revision;
       if (revision === null) return yield* T3.stop('The active host-load policy revision is unavailable');
       const changed = revision !== briefingRevision;
