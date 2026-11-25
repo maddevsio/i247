@@ -5,7 +5,6 @@ import type { runtimeCommand } from './harness-runtime.js';
 import { loadConfig } from '../config/config-file.js';
 import { inspectWorkflowUpgrade, migrateWorkflowDatabase, workflowDatabasePath } from '../config/state/workflow-migrations.js';
 import { managementKey } from './management-state.js';
-import { verifyTerminalManagementRun } from './workflow-receipts.js';
 import { z } from 'zod';
 
 const migrationRefusal = z.object({ refusal: z.string() });
@@ -29,6 +28,9 @@ export async function prepareWorkflowState(configPath: string) {
   const path = workflowDatabasePath(config, true);
   const key = managementKey(configPath);
   const run = inspectWorkflowUpgrade(path, key);
-  if (run) await verifyTerminalManagementRun(run, management.ref);
+  if (run) {
+    const { verifyTerminalManagementRun } = await import('./workflow-receipts.js');
+    await verifyTerminalManagementRun(run, management.ref);
+  }
   migrateWorkflowDatabase(path, key, run);
 }
