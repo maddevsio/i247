@@ -26,9 +26,21 @@ export function publishGithubMerge(config: FactoryConfig, pair: MergePair) {
   const retained = githubMergeArtifacts(repository).find(item => item.ref === ref);
   return prepareMergeResult(pair, { root: project.root, remote: `https://github.com/${repository}.git`, directory: resolve(project.root, project.delivery.queue.stateDirectory), timeout: project.delivery.queue.gitTimeoutMs }, (target, merge) => {
     if (retained && retained.object.sha !== merge) throw new VerbRefusal('Merge-result ref collision; reconcile full parents and tree before retrying');
-    if (!retained) githubExec('git', ['push', `--force-with-lease=${target}:`, `https://github.com/${repository}.git`, `${merge}:${target}`], { cwd: project.root, encoding: 'utf8', timeout: project.delivery.queue.gitTimeoutMs });
+    if (!retained) pushMergeResult(repository, target, merge, project);
     if (githubMergeArtifacts(repository).find(item => item.ref === target)?.object.sha !== merge) throw new VerbRefusal('Merge-result push readback uncertain; explicitly retry ci-dispatch');
   });
+}
+
+function pushMergeResult(repository: string, ref: string, merge: string, project: FactoryConfig) {
+  try {
+    githubExec('git', ['push', `--force-with-lease=${ref}:`, `https://github.com/${repository}.git`, `${merge}:${ref}`],
+      { cwd: project.root, encoding: 'utf8', timeout: project.delivery.queue.gitTimeoutMs });
+  } catch (error) {
+    const stderr = String((error as { stderr?: unknown })?.stderr ?? '');
+    const remoteFailure = /\b(?:HTTP(?:\/[\d.]+)? +5\d{2}|returned error: 5\d{2}|Internal Server Error)\b/i.exec(stderr);
+    if (!remoteFailure) throw error;
+    throw new VerbRefusal(`Merge-result push to ${repository} failed for ${ref} (${remoteFailure[0]}). Outcome uncertain. Rerun the same command to reobserve the ref.`);
+  }
 }
 
 /** Only obsolete, fully named factory pairs are retired; lease against the observed object. */
