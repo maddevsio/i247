@@ -54,5 +54,3 @@ superseded_by: null
 - Tests — cover findings discovery and the lifecycle discrepancy.
 - Findings — existing rows and their history remain unchanged.
 - Delivery — implementation follows through a reviewed feature PR.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

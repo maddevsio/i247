@@ -39,5 +39,3 @@ superseded_by: null
 ## Consequences
 
 - Record — Samples and proxies (including startup keyword counts) do not prove causes; tune thresholds using observations.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
