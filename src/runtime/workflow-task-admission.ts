@@ -53,7 +53,8 @@ export async function claimWorkflowTask(configPath: string, issue: number, recei
 export async function managementRoute(configPath: string) {
   const config = loadConfig(configPath);
   const project = config.t3?.management?.params.project;
-  if (!project) throw new VerbRefusal('No management workflow project is configured.');
+  const repository = config.githubReadiness?.repository;
+  if (!project || !repository) throw new VerbRefusal('Management workflow requires a T3 project and a GitHub repository.');
   await currentManagementRun(config, managementKey(configPath));
   const supervisor = config.topology.entrypoint;
   if (!config.roles[supervisor].permissions.includes('supervision.read')) throw new VerbRefusal('The workflow entrypoint must have supervision.read.');
@@ -61,7 +62,7 @@ export async function managementRoute(configPath: string) {
     const profile = config.profiles[config.roles[role].profile];
     return { role, model: { instanceId: profile.provider, model: profile.model } };
   };
-  return { project, repository: config.githubReadiness?.repository ?? '', supervisor: route(supervisor), coordinator: route(workflowRole(config, 'task.assign')) };
+  return { project, repository, supervisor: route(supervisor), coordinator: route(workflowRole(config, 'task.assign')) };
 }
 
 function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number) {

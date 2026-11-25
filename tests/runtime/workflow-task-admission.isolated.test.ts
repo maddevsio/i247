@@ -3,6 +3,8 @@ import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import * as observations from '../../src/pr/pr-observation.js';
 import * as native from '../../src/native/native-read.js';
+import { replaceBodyState } from '../../src/publication/github-body.js';
+import { canonicalState } from '../fixtures/github-fixture.js';
 import { nativeIssueSchema } from '../../src/native/native-schema.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import { assignWorkflowTask, claimWorkflowTask, managementRoute } from '../../src/runtime/workflow-task-admission.js';
@@ -19,23 +21,34 @@ const issue = { number: 878, html_url: url, state: 'open', body: 'Approved work'
 
 it('requires confirmed startup and creates one durable assignment for unchanged approved scope', async () => {
   await withStartupFixture(async ({ config, path }) => {
+    await expect(managementRoute(path)).rejects.toThrow('requires a T3 project and a GitHub repository');
     config.t3 = { environmentId: 'fixture', management: {
       ref: 'i247-management', params: { project: 'fixture', issue: 878, supervisorWaitMs: 1000, coordinatorWaitMs: 1000 },
     } };
-    config.roles.dispatcher.permissions.push('task.assign', 'supervision.read');
+    config.roles.dispatcher.permissions.push('task.assign');
     writeFileSync(path, stringify(config));
     await expect(assignWorkflowTask(path, 879)).rejects.toThrow('not selected');
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('no confirmed launch');
     await recordManagementRun(config, managementKey(path), () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
 
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('No coordinator assignment');
+    await expect(managementRoute(path)).rejects.toThrow('must have supervision.read');
+    config.roles.dispatcher.permissions.push('supervision.read');
+    writeFileSync(path, stringify(config));
     await expect(managementRoute(path)).resolves.toMatchObject({ coordinator: { role: 'dispatcher' } });
     const coordinator = { threadId: 'coordinator', environment: 'fixture' };
+    await expect(claimWorkflowTask(path, 878, { ...coordinator, environment: 'another' })).rejects.toThrow('another environment');
     const authorizeChoice = vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockResolvedValue({ issue: 879 });
     await expect(claimWorkflowTask(path, 878, coordinator)).rejects.toThrow('owner-approved workflow issue');
     authorizeChoice.mockResolvedValue({ issue: 878 });
     const readIssue = vi.spyOn(observations, 'github').mockReturnValue({ ...issue, labels: [] });
     await expect(claimWorkflowTask(path, 878, coordinator)).rejects.toThrow('ready label required');
+    readIssue.mockReturnValueOnce({ ...issue, state: 'closed' });
+    await expect(claimWorkflowTask(path, 878, coordinator)).rejects.toThrow('Only an open GitHub issue');
+    readIssue.mockReturnValueOnce({ ...issue, pull_request: {} });
+    await expect(claimWorkflowTask(path, 878, coordinator)).rejects.toThrow('Only an open GitHub issue');
+    readIssue.mockReturnValueOnce({ ...issue, body: replaceBodyState(issue.body, { ...canonicalState(878), issue: url }) });
+    await expect(claimWorkflowTask(path, 878, coordinator)).rejects.toThrow('already has an active assignment');
     readIssue.mockReturnValue(issue);
     vi.mocked(native.readNativeIssue).mockReturnValue(nativeIssueSchema.parse({
       id: 'issue', number: 878, state: 'OPEN', url, parent: null, issueType: { id: 'task', name: 'Task' },
