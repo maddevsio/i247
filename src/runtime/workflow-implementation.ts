@@ -10,7 +10,10 @@ import { assertManagementRunning, bindWorkflowImplementer, managementKey, record
 import { verifyTaskAgentReceipt } from './workflow-receipts.js';
 import { assignWorkflowTask } from './workflow-task-admission.js';
 
+import { workflowRole } from './workflow-role.js';
+
 const defaultBranch = z.object({ default_branch: z.string().min(1) });
+const briefing = z.object({ briefingRead: z.boolean() });
 const submissionSchema = z.object({ pr: githubNumberSchema, head: commitShaSchema });
 const repositorySchema = z.object({ full_name: z.string() });
 const refSchema = z.object({ ref: z.string(), repo: repositorySchema });
@@ -27,19 +30,21 @@ export function implementationRoute(configPath: string, issue: number) {
   assertManagementRunning(config, configPath);
   const installation = config.t3?.management;
   const repository = config.githubReadiness?.repository;
-  const role = config.roles.implementer;
-  if (!installation || installation.params.issue !== issue || !repository || !role?.permissions.includes('work.submit')) {
+  if (!installation || installation.params.issue !== issue || !repository) {
     throw new VerbRefusal('No authorized implementer profile is configured for this workflow issue.');
   }
-  const profile = config.profiles[role.profile];
+  const role = workflowRole(config, 'work.submit');
+  const profile = config.profiles[config.roles[role].profile];
   const base = installation.params.taskBase ?? defaultBranch.parse(github(`repos/${repository}`)).default_branch;
-  return { project: installation.params.project, repository, base, branch: `i247/issue-${issue}`,
+  return { project: installation.params.project, role, repository, base, branch: `i247/issue-${issue}`,
     model: { instanceId: profile.provider, model: profile.model } };
 }
 
+
 export async function bindImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread) {
   const { config, thread } = worker(configPath, receipt);
-  await verifyTaskAgentReceipt(assignment.run, 'open-implementer', thread);
+  const receiptResult = briefing.parse(await verifyTaskAgentReceipt(assignment.run, 'open-implementer', thread));
+  if (!receiptResult.briefingRead) throw new VerbRefusal('Implementer briefing was not confirmed.');
   return bindWorkflowImplementer(config, managementKey(configPath), assignment, thread);
 }
 
@@ -48,7 +53,7 @@ function worker(configPath: string, receipt: Thread) {
   const { threadId, environment } = threadSchema.parse(receipt);
   const expected = config.t3?.environmentId;
   if (!expected || environment && environment !== expected) throw new VerbRefusal('Worker receipt belongs to another T3 environment.');
-  authorize(config, { role: 'implementer', sessionId: threadId }, 'work.submit');
+  authorize(config, { role: workflowRole(config, 'work.submit'), sessionId: threadId }, 'work.submit');
   return { config, thread: { threadId, environment: expected } };
 }
 

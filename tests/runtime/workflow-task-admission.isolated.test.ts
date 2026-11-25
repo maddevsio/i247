@@ -4,7 +4,8 @@ import { expect, it, vi } from 'vitest';
 import * as observations from '../../src/pr/pr-observation.js';
 import * as native from '../../src/native/native-read.js';
 import { nativeIssueSchema } from '../../src/native/native-schema.js';
-import { assignWorkflowTask } from '../../src/runtime/workflow-task-admission.js';
+import * as receipts from '../../src/runtime/workflow-receipts.js';
+import { assignWorkflowTask, claimWorkflowTask, managementRoute } from '../../src/runtime/workflow-task-admission.js';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -21,20 +22,28 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     config.t3 = { environmentId: 'fixture', management: {
       ref: 'i247-management', params: { project: 'fixture', issue: 878, supervisorWaitMs: 1000, coordinatorWaitMs: 1000 },
     } };
+    config.roles.dispatcher.permissions.push('task.assign', 'supervision.read');
     writeFileSync(path, stringify(config));
     await expect(assignWorkflowTask(path, 879)).rejects.toThrow('not selected');
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('no confirmed launch');
     await recordManagementRun(config, managementKey(path), () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
 
+    await expect(assignWorkflowTask(path, 878)).rejects.toThrow('No coordinator assignment');
+    await expect(managementRoute(path)).resolves.toMatchObject({ coordinator: { role: 'dispatcher' } });
+    const coordinator = { threadId: 'coordinator', environment: 'fixture' };
+    const authorizeChoice = vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockResolvedValue({ issue: 879 });
+    await expect(claimWorkflowTask(path, 878, coordinator)).rejects.toThrow('owner-approved workflow issue');
+    authorizeChoice.mockResolvedValue({ issue: 878 });
     const readIssue = vi.spyOn(observations, 'github').mockReturnValue({ ...issue, labels: [] });
-    await expect(assignWorkflowTask(path, 878)).rejects.toThrow('ready label required');
+    await expect(claimWorkflowTask(path, 878, coordinator)).rejects.toThrow('ready label required');
     readIssue.mockReturnValue(issue);
     vi.mocked(native.readNativeIssue).mockReturnValue(nativeIssueSchema.parse({
       id: 'issue', number: 878, state: 'OPEN', url, parent: null, issueType: { id: 'task', name: 'Task' },
       blockedBy: fields, blocking: fields, subIssues: fields, issueFieldValues: fields,
     }));
-    const assignment = await assignWorkflowTask(path, 878);
+    const assignment = await claimWorkflowTask(path, 878, coordinator);
     expect(assignment).toMatchObject({ run: 'run', issue: 878 });
+    await expect(claimWorkflowTask(path, 878, { ...coordinator, threadId: 'foreign' })).rejects.toThrow('another coordinator');
     expect(assignment.requirements).toMatch(/^[a-f0-9]{64}$/);
     await expect(assignWorkflowTask(path, 878)).resolves.toEqual(assignment);
 

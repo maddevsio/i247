@@ -32,7 +32,7 @@ type T3AgentTarget = { thread: T3Thread } | {
   project: string;
   title: string;
   model: { instanceId: string; model: string };
-  workspace: { type: 'worktree'; baseRef: string; branch: string; startFromOrigin: boolean };
+  workspace?: { type: 'worktree'; baseRef: string; branch: string; startFromOrigin: boolean };
 };
 
 declare const T3: {

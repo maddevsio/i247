@@ -6,7 +6,7 @@ import { join } from 'node:path';
 export function installWorkflows(root: string, t3Home = process.env.T3CODE_HOME || join(homedir(), '.t3')) {
   const directory = join(t3Home, 'workflows');
   const source = join(root, 'workflows', 'management.ts');
-  const target = join(directory, 'i247-management.5.ts');
+  const target = join(directory, 'i247-management.6.ts');
   mkdirSync(directory, { recursive: true });
   if (!existsSync(target)) {
     copyFileSync(source, target, constants.COPYFILE_EXCL);

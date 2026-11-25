@@ -1,36 +1,79 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
+import type { FactoryConfig } from '../config/config.js';
+import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { github } from '../pr/pr-observation.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { admissionRefusal } from '../task/task-state.js';
-import { managementKey, recordWorkflowAssignment } from './management-state.js';
+import { currentManagementRun, managementKey, recordWorkflowAssignment, requireWorkflowSelection } from './management-state.js';
+
+import { verifyManagementAgentReceipt } from './workflow-receipts.js';
+
+import { workflowRole } from './workflow-role.js';
 
 const issueSchema = z.object({
   number: z.int().positive(), state: z.enum(['open', 'closed']), body: z.string(),
   html_url: z.url(), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional(),
 });
 
-export async function assignWorkflowTask(configPath: string, issue: number) {
+const decision = z.object({ issue: z.int().positive() });
+
+function selected(configPath: string, issue: number) {
   const config = loadConfig(configPath);
   const contract = config.githubReadiness;
   if (!contract || config.t3?.management?.params.issue !== issue) {
     throw new VerbRefusal('Workflow issue is not selected by this installation.');
   }
-  return recordWorkflowAssignment(config, managementKey(configPath), issue, () => {
-    const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${issue}`));
-    const driver = taskFieldsDriver(config);
-    driver.assertIdentity(contract.repository, issue, { number: task.number, url: task.html_url });
-    if (task.state !== 'open' || task.pull_request !== undefined) throw new VerbRefusal('Only an open GitHub issue may be assigned.');
-    const refusal = admissionRefusal(task.labels.map(label => label.name), config.policy);
-    if (refusal) throw new VerbRefusal(refusal);
-    if (readStoredBodyState(task.body, task.html_url)?.assignment?.active) {
-      throw new VerbRefusal('The GitHub issue already has an active assignment.');
-    }
-    driver.requireDependencies(driver.readIssue(contract.repository, issue));
-    return createHash('sha256').update(requirementsText(task.body, contract.taskSections)).digest('hex');
-  });
+  return { config, contract, key: managementKey(configPath) };
+}
+
+export async function assignWorkflowTask(configPath: string, issue: number) {
+  const { config, contract, key } = selected(configPath, issue);
+  await requireWorkflowSelection(config, key, issue);
+  return recordWorkflowAssignment(config, key, issue, () => observeScope(config, contract, issue));
+}
+
+export async function claimWorkflowTask(configPath: string, issue: number, receipt: { threadId: string; environment?: string }) {
+  const { config, contract, key } = selected(configPath, issue);
+  const environment = config.t3!.environmentId;
+  if (receipt.environment && receipt.environment !== environment) throw new VerbRefusal('Coordinator receipt belongs to another environment.');
+  const thread = { threadId: receipt.threadId, environment };
+  authorize(config, { role: workflowRole(config, 'task.assign'), sessionId: thread.threadId }, 'task.assign');
+  const run = await currentManagementRun(config, key);
+  const choice = decision.parse(await verifyManagementAgentReceipt(run, 'coordinator-assignment', thread));
+  if (choice.issue !== issue) throw new VerbRefusal('Coordinator did not select the owner-approved workflow issue.');
+  return recordWorkflowAssignment(config, key, issue, () => observeScope(config, contract, issue), { ...thread, run });
+}
+
+
+export async function managementRoute(configPath: string) {
+  const config = loadConfig(configPath);
+  const project = config.t3?.management?.params.project;
+  if (!project) throw new VerbRefusal('No management workflow project is configured.');
+  await currentManagementRun(config, managementKey(configPath));
+  const supervisor = config.topology.entrypoint;
+  if (!config.roles[supervisor].permissions.includes('supervision.read')) throw new VerbRefusal('The workflow entrypoint must have supervision.read.');
+  const route = (role: string) => {
+    const profile = config.profiles[config.roles[role].profile];
+    return { role, model: { instanceId: profile.provider, model: profile.model } };
+  };
+  return { project, repository: config.githubReadiness?.repository ?? '', supervisor: route(supervisor), coordinator: route(workflowRole(config, 'task.assign')) };
+}
+
+function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number) {
+  const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${issue}`));
+  const driver = taskFieldsDriver(config);
+  driver.assertIdentity(contract.repository, issue, { number: task.number, url: task.html_url });
+  if (task.state !== 'open' || task.pull_request !== undefined) throw new VerbRefusal('Only an open GitHub issue may be assigned.');
+  const refusal = admissionRefusal(task.labels.map(label => label.name), config.policy);
+  if (refusal) throw new VerbRefusal(refusal);
+  if (readStoredBodyState(task.body, task.html_url)?.assignment?.active) {
+    throw new VerbRefusal('The GitHub issue already has an active assignment.');
+  }
+  driver.requireDependencies(driver.readIssue(contract.repository, issue));
+  return createHash('sha256').update(requirementsText(task.body, contract.taskSections)).digest('hex');
 }
