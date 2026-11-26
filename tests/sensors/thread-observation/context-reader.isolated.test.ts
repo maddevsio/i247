@@ -12,7 +12,7 @@ import { mockMetadata } from '../../fixtures/runtime/thread-metadata.js';
 import { snapshot } from './fixtures.js';
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
-afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
 
 function database(path: string) {
   const db = new DatabaseSync(path);
@@ -80,18 +80,16 @@ it('reserves context only from fresh verified occupancy and reports a reason whe
   const setup = stateInstallation(), path = join(setup.temp.path, 'context.sqlite');
   database(path).db.close();
   vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
-  const budget = { workTokens: 15, reserveTokens: 6, freshMs: 10_000 };
-  expect(readRoleContextBudget('supervisor', 'thread-A', budget, path)).toMatchObject({
+  const budget = { workTokens: 15, reserveTokens: 6, freshMs: 10_000, sourcePath: path };
+  expect(readRoleContextBudget('supervisor', 'thread-A', budget)).toMatchObject({
     observedAt: '2030-01-01T11:59:50Z', remaining: 20, freshness: 'fresh-by-age', pause: true,
   });
-  expect(readRoleContextBudget('supervisor', 'thread-A', { ...budget, reserveTokens: 5 }, path)).toMatchObject({ pause: false });
+  expect(readRoleContextBudget('supervisor', 'thread-A', { ...budget, reserveTokens: 5 })).toMatchObject({ pause: false });
   vi.setSystemTime(new Date('2030-01-01T12:00:01Z'));
-  expect(readRoleContextBudget('supervisor', 'thread-A', budget, path)).toMatchObject({
+  expect(readRoleContextBudget('supervisor', 'thread-A', budget)).toMatchObject({
     freshness: 'stale', ageMs: 11_000, reason: 'Provider context snapshot exceeded the freshness limit', pause: false,
   });
-  vi.stubEnv('T3CODE_HOME', undefined);
-  expect(readRoleContextBudget('coordinator', 'unbound-thread', budget)).toMatchObject({ freshness: 'unknown', pause: false });
-  const unavailable = readRoleContextBudget('coordinator', 'unbound-thread', budget, path);
+  const unavailable = readRoleContextBudget('coordinator', 'unbound-thread', budget);
   expect(unavailable).toMatchObject({ freshness: 'unknown', remaining: null, pause: false });
   expect(unavailable.reason).toContain('identity uncertain');
 });

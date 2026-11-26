@@ -1,11 +1,8 @@
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { contextFacts } from './context.js';
 import { readContextSnapshot } from './context-reader.js';
 
-export function readRoleContextBudget(role: string, threadId: string, budget: { workTokens: number; reserveTokens: number; freshMs: number }, contextPath?: string) {
-  const db = contextPath ?? join(process.env.T3CODE_HOME || join(homedir(), '.t3'), 'userdata', 'statev2.sqlite');
-  const source = readContextSnapshot(db, threadId);
+export function readRoleContextBudget(role: string, threadId: string, budget: { workTokens: number; reserveTokens: number; freshMs: number; sourcePath: string }) {
+  const source = readContextSnapshot(budget.sourcePath, threadId);
   const reading = contextFacts({
     subject: { role, instance: role, threadId, bindingSource: 'T3 management role thread' },
     now: new Date().toISOString(), freshMs: budget.freshMs, context: source.context,

@@ -267,15 +267,21 @@ it('checks the admitted run and requires an established policy before reloading'
 });
 
 
-it('reads context at the management boundary with native defaults or configured limits', async () => {
+it('selects the continuous role context budget and read-only source at the management boundary', async () => {
   await withStartupFixture(async ({ config, path, root }) => {
     vi.stubEnv('T3CODE_HOME', root);
-    const check = () => managementObservations.managementRoleContext(path, 'observer', 'thread-absent');
-    expect(check()).toMatchObject({ freshness: 'unknown', pause: false, workTokens: 16_000, reserveTokens: 8_000 });
+    const check = () => managementObservations.managementContextSettings(path);
+    const defaults = check();
+    expect(defaults).toEqual({ workTokens: 16_000, reserveTokens: 8_000, freshMs: 60_000, sourcePath: join(root, 'userdata', 'statev2.sqlite') });
     configureCycle(config, path);
     config.t3!.management!.contextBudget = { workTokens: 12, reserveTokens: 21, freshMs: 100 };
-    config.sensors = { 'thread-observation': sensorConfigSchema.parse({ threadObservation: { contextSourcePath: join(root, 'context.sqlite') } }) };
+    config.sensors = { 'thread-observation': sensorConfigSchema.parse({ threadObservation: { contextSourcePath: 'context.sqlite' } }) };
     writeFileSync(path, stringify(config));
-    expect(check()).toMatchObject({ freshness: 'unknown', pause: false, workTokens: 12, reserveTokens: 21 });
+    expect(check()).toEqual({ workTokens: 12, reserveTokens: 21, freshMs: 100, sourcePath: join(config.root, 'context.sqlite') });
+    expect(defaults.workTokens).toBe(16_000);
+    vi.stubEnv('T3CODE_HOME', undefined);
+    delete config.sensors;
+    writeFileSync(path, stringify(config));
+    expect(check().sourcePath).toMatch(/statev2\.sqlite$/);
   });
 });

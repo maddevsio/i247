@@ -1,4 +1,5 @@
-import { readRoleContextBudget } from '../sensors/thread-observation/role-budget.js';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import { loadConfig } from '../config/config-file.js';
@@ -99,8 +100,10 @@ export function policyHostObservation(path: string, revision: number, retained?:
   return { ...observation, revision, above: active.above, crossed: crossedThresholds(observation, threshold).length > 0 };
 }
 
-export function managementRoleContext(path: string, audience: ManagementAudience, thread: string) {
+export function managementContextSettings(path: string) {
   const config = loadConfig(path);
   const budget = config.t3?.management?.contextBudget ?? { workTokens: 16_000, reserveTokens: 8_000, freshMs: 60_000 };
-  return readRoleContextBudget(audience, thread, budget, config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath);
+  const configured = config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath;
+  const sourcePath = configured ? resolve(config.root, configured) : join(process.env.T3CODE_HOME || join(homedir(), '.t3'), 'userdata', 'statev2.sqlite');
+  return { ...budget, sourcePath };
 }

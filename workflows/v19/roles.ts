@@ -10,7 +10,12 @@ export const hostReading = Schema.Struct({
 
 export const roleRoute = Schema.Struct({ role: Schema.String, model });
 export const intervals = Schema.Struct({ supervisorWaitMs: Schema.Number, coordinatorWaitMs: Schema.Number });
-type RoleCycle = typeof runtime.Type & { run: string; waitMs: number; audience: ManagementAudience; thread: T3Thread };
+export const roleBudget = Schema.Struct({
+  workTokens: Schema.Number, reserveTokens: Schema.Number, freshMs: Schema.Number, sourcePath: Schema.String,
+});
+type RoleCycle = typeof runtime.Type & {
+  run: string; waitMs: number; audience: ManagementAudience; thread: T3Thread; contextBudget: typeof roleBudget.Type;
+};
 
 const configurationFact = Schema.Struct({ source: Schema.Literal('configuration'), observedAt: Schema.String, revision: Schema.Number });
 const nextRoleState = Schema.Struct({
@@ -66,7 +71,9 @@ const contextReading = Schema.Struct({
 function roleContext(cycle: RoleCycle, step: string) {
   return Effect.gen(function* () {
     const context = yield* T3.step(step, { returns: contextReading }, Effect.tryPromise(async () => {
-      return (await observationOperations(cycle.runtimeRoot)).managementRoleContext(cycle.configPath, cycle.audience, cycle.thread.threadId);
+      const source = new URL('../sensors/thread-observation/role-budget.js', cycle.runtimeRoot);
+      const { readRoleContextBudget } = await import(source.href) as typeof import('../../src/sensors/thread-observation/role-budget.js');
+      return readRoleContextBudget(cycle.audience, cycle.thread.threadId, cycle.contextBudget);
     }));
     if (!context.pause) return { context, pauseReason: null };
     const attempt = yield* T3.agent.try(`${step}-notice`, {
