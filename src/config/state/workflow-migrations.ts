@@ -53,17 +53,27 @@ function adoptInitialSchema(database: DatabaseSync) {
   } finally { reference.close(); }
 }
 
-function addManagementFacts(database: DatabaseSync) {
-  database.exec(`
+const schemaV2 = `
     CREATE TABLE management_fact (
       run TEXT NOT NULL, audience TEXT NOT NULL, id TEXT NOT NULL,
       observation TEXT NOT NULL, acknowledged INTEGER NOT NULL DEFAULT 0 CHECK (acknowledged IN (0, 1)),
       PRIMARY KEY (run, audience, id)
     );
-  `);
-}
+  `;
 
-const migrations = [adoptInitialSchema, addManagementFacts];
+const schemaV3 = `
+    ALTER TABLE workflow_decision RENAME TO prior_workflow_decision;
+    CREATE TABLE workflow_decision (
+      run TEXT NOT NULL, purpose TEXT NOT NULL, head TEXT NOT NULL, base TEXT NOT NULL, tested TEXT NOT NULL,
+      thread TEXT NOT NULL, environment TEXT NOT NULL, verdict TEXT NOT NULL, notes TEXT NOT NULL, publication TEXT,
+      PRIMARY KEY (run, purpose, head, base, tested)
+    );
+    INSERT INTO workflow_decision (run, purpose, head, base, tested, thread, environment, verdict, notes, publication)
+      SELECT run, purpose, head, '', '', thread, environment, verdict, notes, publication FROM prior_workflow_decision;
+    DROP TABLE prior_workflow_decision;
+  `;
+
+const migrations = [adoptInitialSchema, schemaV2, schemaV3];
 
 function schemaVersion(database: DatabaseSync) {
   return Number(database.prepare('PRAGMA user_version').get()!.user_version);
@@ -113,7 +123,8 @@ export function migrateWorkflowDatabase(path: string, key: string, checkedTermin
       throw new VerbRefusal('The recorded management run changed or was not checked before the SQLite upgrade.');
     }
     migrations.slice(version).forEach((migrate, index) => {
-      migrate(database);
+      if (typeof migrate === 'string') database.exec(migrate);
+      else migrate(database);
       database.exec(`PRAGMA user_version = ${version + index + 1};`);
     });
     database.prepare('INSERT OR IGNORE INTO management_installation (id, key) VALUES (1, ?)').run(key);
