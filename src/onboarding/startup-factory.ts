@@ -3,7 +3,7 @@ import { resolveBinding } from '../config/state/bindings.js';
 import type { FactoryConfig } from '../config/config.js';
 import { observeT3ThreadLifecycle } from '../runtime/t3-thread-projection.js';
 import { probe, quote } from './process.js';
-import { bootstrapFileHeaders } from './bootstrap-transport.js';
+import { bootstrapFileMetadata } from './bootstrap-transport.js';
 import { step, type StartupStep } from './start.js';
 import { scheduleStatus } from '../schedules/schedule-observations.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
@@ -16,9 +16,9 @@ function mergedBootstrap(repo: string, root: string): 'present' | 'missing' | 'u
   const branch = (JSON.parse(raw) as { defaultBranchRef: { name: string } }).defaultBranchRef.name;
   for (const path of ['i247.yaml', 'Makefile', '.github/ISSUE_TEMPLATE/task.md']) {
     const endpoint = `repos/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`;
-    const result = bootstrapFileHeaders(endpoint, root);
+    const result = bootstrapFileMetadata(endpoint, root);
     if (result.status === 0) continue;
-    // gh can fail to decode the empty HEAD error body. Read the included HTTP status.
+    // The included HTTP status separates missing paths from failed observations.
     return !result.error && /^HTTP\/\S+ 404(?:\s|$)/.test(result.stdout) ? 'missing' : 'unknown';
   }
   return 'present';

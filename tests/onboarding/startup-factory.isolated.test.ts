@@ -11,7 +11,7 @@ import * as files from 'node:fs';
 import { join } from 'node:path';
 import { startupFixture, startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { probe } from '../../src/onboarding/process.js';
-import { bootstrapFileHeaders } from '../../src/onboarding/bootstrap-transport.js';
+import { bootstrapFileMetadata } from '../../src/onboarding/bootstrap-transport.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { scheduleDeclarationSchema, schedulingSchema } from '../../src/config/schedule-config.js';
@@ -75,16 +75,16 @@ it('reports an unavailable default branch as an unknown bootstrap observation', 
 });
 
 it.each([
-  ['HTTP/2.0 404 Not Found', 'unexpected end of JSON input', 'bootstrap', undefined],
-  ['HTTP/2.0 401 Unauthorized', 'unexpected end of JSON input', 'bootstrap-observation', undefined],
+  ['HTTP/2.0 404 Not Found', 'GitHub API request failed', 'bootstrap', undefined],
+  ['HTTP/2.0 401 Unauthorized', 'GitHub API request failed', 'bootstrap-observation', undefined],
   ['', 'connection reset by peer', 'bootstrap-observation', undefined],
   ['HTTP/2.0 404 Not Found', '', 'bootstrap-observation', new Error('read interrupted')],
 ])('distinguishes a missing bootstrap file from failed observations (%s %s)', async (stdout, stderr, expected, error) => {
   ready();
-  vi.mocked(bootstrapFileHeaders).mockReturnValueOnce({ pid: 1, output: [], signal: null, status: 1, stdout, stderr, error });
+  vi.mocked(bootstrapFileMetadata).mockReturnValueOnce({ pid: 1, output: [], signal: null, status: 1, stdout, stderr, error });
   await withStartupFixture(async fixture => {
     expect((await startupFactory(fixture.config, 'selector')).step).toBe(expected);
-    expect(bootstrapFileHeaders).toHaveBeenCalledTimes(1);
+    expect(bootstrapFileMetadata).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -93,7 +93,7 @@ it('checks the three required paths on the encoded default branch and advances t
   const fixture = startupFixture(false);
   try {
     expect((await startupFactory(fixture.config, 'selector')).step).toBe('state');
-    expect(vi.mocked(bootstrapFileHeaders).mock.calls).toEqual(
+    expect(vi.mocked(bootstrapFileMetadata).mock.calls).toEqual(
       ['i247.yaml', 'Makefile', '.github/ISSUE_TEMPLATE/task.md'].map(path =>
         [`repos/team/target/contents/${path}?ref=release%2Fmain`, fixture.root]));
     expect(probe).toHaveBeenCalledTimes(1);
