@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import type { FactoryConfig } from '../config/config.js';
-export import { exactDecisionRevision, migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
+import { exactDecisionRevision, migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
+import { writeWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 export interface WorkflowAssignment {
