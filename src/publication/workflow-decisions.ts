@@ -44,8 +44,8 @@ export async function publishWorkflowDecision(configPath: string, assignment: Wo
   return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response });
 }
 
-export function acceptanceRetryKey(assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
-  return `i247-acceptance-retry-${decisionRequest(assignment, candidate, 'acceptance', true)}`;
+export function acceptanceRetryKey(assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision) {
+  return `i247-acceptance-retry-${decisionRequest(assignment, candidate, 'acceptance', true, revision)}`;
 }
 
 export async function acceptanceRetryReady(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
@@ -56,20 +56,23 @@ export async function acceptanceRetryReady(configPath: string, assignment: Workf
   return { ...decisionRoute(configPath, 'acceptance'), project: loadConfig(configPath).t3!.management!.params.project, rejection, ...revision };
 }
 
-function recordedAcceptanceRetry(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
-  return currentManagementRun(loadConfig(configPath), managementKey(configPath), acceptanceRetryKey(assignment, candidate));
+function recordedAcceptanceRetry(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision) {
+  return currentManagementRun(loadConfig(configPath), managementKey(configPath), acceptanceRetryKey(assignment, candidate, revision));
 }
 
-export async function acceptanceRetryRoute(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, execution: string) {
-  if (await recordedAcceptanceRetry(configPath, assignment, candidate) !== execution) return null;
-  return acceptanceRetryReady(configPath, assignment, candidate);
+export async function acceptanceRetryRoute(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision, execution: string) {
+  if (await recordedAcceptanceRetry(configPath, assignment, candidate, revision) !== execution) return null;
+  const route = await acceptanceRetryReady(configPath, assignment, candidate);
+  decisionRevision(route, revision);
+  return route;
 }
 
-export async function publishAcceptanceRetry(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, receipt: AgentThread) {
+export async function publishAcceptanceRetry(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision, receipt: AgentThread) {
   const selected = plannedDecision(configPath, 'acceptance');
   const thread = decisionThread(selected, 'acceptance', receipt);
-  const run = await recordedAcceptanceRetry(configPath, assignment, candidate);
+  const run = await recordedAcceptanceRetry(configPath, assignment, candidate, revision);
   const response = await verifyAcceptanceRetryAgent(run, thread);
+  decisionRevision(response, revision);
   await originalAcceptanceRefusal(configPath, assignment, candidate);
   return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose: 'acceptance', thread, response, retry: true });
 }
@@ -134,7 +137,7 @@ function decisionNotes(notes: string, revision: WorkflowDecisionRevision) {
   return `${notes}\n\nCI base SHA: \`${revision.base}\`\n\nCI tested SHA: \`${revision.tested}\``;
 }
 
-function decisionRevision(ci: Awaited<ReturnType<typeof requireCurrentCi>>, observed?: WorkflowDecisionRevision) {
+function decisionRevision(ci: unknown, observed?: WorkflowDecisionRevision) {
   const revision = revisionSchema.safeParse(ci);
   if (!revision.success) throw new VerbRefusal('Decision and delivery require CI evidence with exact base and tested SHAs.');
   if (observed && (observed.base !== revision.data.base || observed.tested !== revision.data.tested)) {
