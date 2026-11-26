@@ -20,11 +20,12 @@ export async function retryAcceptance({ values, output }: CliContext) {
   const candidate = { repository: contract.repository, pr: githubNumberSchema.parse(Number(values.pr)), head: commitShaSchema.parse(values.sha) };
   requireReleasedWriter(contract.testFixture, path);
   const assignment = await assignWorkflowTask(path, issue);
-  await acceptanceRetryReady(path, assignment, candidate);
-  const operation = acceptanceRetryKey(assignment, candidate);
+  const { base, tested } = await acceptanceRetryReady(path, assignment, candidate);
+  const revision = { base, tested };
+  const operation = acceptanceRetryKey(assignment, candidate, revision);
   const execute = await workflowExecutor();
   const run = await recordWorkflowOperation(config, managementKey(path), operation, () => launchWorkflow(execute, {
-    ref: 'i247-retry-acceptance', configPath: path, key: operation, params: { assignment, candidate },
+    ref: 'i247-retry-acceptance', configPath: path, key: operation, params: { assignment, candidate, revision },
   }));
   output(run, () => `workflow: ${run.workflow}\nrun: ${run.runId}\nstatus: ${run.status}\n`);
 }
