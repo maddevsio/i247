@@ -31,9 +31,8 @@ The owner authorizes scope and handles the one-time bootstrap merge.
 
 ## 2. Check readiness with diagnostics
 
-For a one-shot management workflow, set `t3.management.params.issue` in
-`i247.yaml` to the number of the GitHub issue the owner approved. A continuous
-management cycle can start without this setting.
+For the `i247-management` workflow, set `t3.management.params.issue` in
+`i247.yaml` to the number of the GitHub issue the owner approved before starting.
 
 ```sh
 i247 diagnostics
@@ -42,8 +41,8 @@ i247 diagnostics
 `diagnostics` is read-only. Resolve the first reported blocker and rerun it
 until it reports `step: workflow-ready`. Use `--config PATH` to select a
 specific installation if needed.
-For a one-shot run, confirm the issue setting before starting. Diagnostics can
-report `workflow-ready` even when the workflow has no issue selected.
+Diagnostics can report `workflow-ready` even when the workflow has no issue
+selected. Confirm the issue setting before starting.
 
 ## 3. Have the owner explicitly start the workflow
 
