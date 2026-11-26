@@ -16,7 +16,8 @@ export function optionalConfiguredValue(value?: ConfiguredValue, configPath?: st
   if (!configPath) return undefined;
   try {
     const local = parseEnv(readFileSync(join(dirname(configPath), '.env'), 'utf8'));
-    return Object.hasOwn(local, value.env) ? local[value.env].trim() || undefined : undefined;
+    const selected = Object.hasOwn(local, value.env) ? local[value.env] : undefined;
+    return selected?.trim() || undefined;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new VerbRefusal('Could not read the selected configuration’s .env file.');
     return undefined;
