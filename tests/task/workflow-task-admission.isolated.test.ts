@@ -7,7 +7,7 @@ import { replaceBodyState } from '../../src/publication/github-body.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
 import { nativeIssueSchema } from '../../src/native/native-schema.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
-import { assignWorkflowTask, claimWorkflowTask, managementRoute } from '../../src/task/workflow-task-admission.js';
+import { assignWorkflowTask, claimWorkflowTask, managementRoute, observeWorkflowClaim } from '../../src/task/workflow-task-admission.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -15,9 +15,17 @@ vi.mock('../../src/native/native-read.js', async original => ({
   ...await original<typeof import('../../src/native/native-read.js')>(), readNativeIssue: vi.fn(),
 }));
 
+const owner = { threadId: 'coordinator', environment: 'fixture' };
 const fields = { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } };
 const url = 'https://github.com/team/target/issues/878';
 const issue = { number: 878, html_url: url, state: 'open', body: 'Approved work', labels: [{ name: 'ready' }] };
+
+function nativeTask(blockedBy: unknown = fields) {
+  return nativeIssueSchema.parse({
+    id: 'issue', number: 878, state: 'OPEN', url, parent: null, issueType: { id: 'task', name: 'Task' },
+    blockedBy, blocking: fields, subIssues: fields, issueFieldValues: fields,
+  });
+}
 
 it('requires confirmed startup and creates one durable assignment for unchanged approved scope', async () => {
   await withStartupFixture(async ({ config, path }) => {
@@ -57,10 +65,7 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     readIssue.mockReturnValueOnce({ ...issue, body: replaceBodyState(issue.body, { ...canonicalState(878), issue: url }) });
     await expect(claimWorkflowTask(path, 878, coordinator)).rejects.toThrow('already has an active assignment');
     readIssue.mockReturnValue(issue);
-    vi.mocked(native.readNativeIssue).mockReturnValue(nativeIssueSchema.parse({
-      id: 'issue', number: 878, state: 'OPEN', url, parent: null, issueType: { id: 'task', name: 'Task' },
-      blockedBy: fields, blocking: fields, subIssues: fields, issueFieldValues: fields,
-    }));
+    vi.mocked(native.readNativeIssue).mockReturnValue(nativeTask());
     const assignment = await claimWorkflowTask(path, 878, coordinator);
     expect(assignment).toMatchObject({ run: 'run', issue: 878 });
     await expect(recordWorkflowAssignment(config, managementKey(path), 878, () => assignment.requirements, { ...coordinator, run: 'stale-run' })).rejects.toThrow('Coordinator receipt no longer belongs');
@@ -70,5 +75,34 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
 
     readIssue.mockReturnValue({ ...issue, body: 'Changed scope' });
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('approved requirements changed');
+  });
+});
+
+it('leaves an unfulfilled coordinator choice unassigned when current admission blocks it', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture', issue: 878 } } };
+    config.roles.dispatcher.permissions.push('task.assign');
+    writeFileSync(path, stringify(config));
+    await recordManagementRun(config, managementKey(path), () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
+    vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockResolvedValue({ issue: 878 });
+    const live = vi.spyOn(observations, 'github').mockReturnValue({ ...issue, labels: [] });
+    await expect(observeWorkflowClaim(path, 878, owner)).resolves.toMatchObject({
+      assignment: null, blocked: expect.stringContaining('ready label required') as unknown,
+    });
+    live.mockReturnValue({ ...issue, body: replaceBodyState(issue.body, { ...canonicalState(878), issue: url }) });
+    await expect(observeWorkflowClaim(path, 878, owner)).resolves.toEqual({
+      assignment: null, blocked: 'The GitHub issue already has an active assignment.',
+    });
+    live.mockReturnValue(issue);
+    vi.mocked(native.readNativeIssue).mockReturnValue(nativeTask({ ...fields, nodes: [{ id: 'blocker', number: 99, state: 'OPEN', url: 'https://github.com/team/target/issues/99' }] }));
+    await expect(observeWorkflowClaim(path, 878, owner)).resolves.toMatchObject({
+      assignment: null, blocked: expect.stringContaining('Open native dependencies') as unknown,
+    });
+    await expect(assignWorkflowTask(path, 878)).rejects.toThrow('No coordinator assignment');
+    live.mockImplementationOnce(() => { throw new Error('GitHub transport disconnected'); });
+    await expect(observeWorkflowClaim(path, 878, owner)).rejects.toThrow('GitHub transport disconnected');
+    await expect(observeWorkflowClaim(path, 878, { ...owner, environment: 'other' })).rejects.toThrow('another environment');
+    vi.mocked(native.readNativeIssue).mockReturnValue(nativeTask());
+    await expect(observeWorkflowClaim(path, 878, owner)).resolves.toMatchObject({ assignment: { issue: 878 }, blocked: null });
   });
 });
