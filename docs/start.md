@@ -1,35 +1,57 @@
 # Start i247
 
-If you are an agent asked to start i247: run `i247 hello` and follow its
-`next:` to set up the target.
+Run these commands from the target repository root using the installed `i247`
+command. Install the i247 management workflow and enable Workflows in Labs on
+the T3 server you plan to use.
 
-Run from the target repository root using the installed `i247` command.
-`hello` guides setup without writing or launching agents. Run `i247 diagnostics`
-to inspect readiness and find the first blocker; it is also read-only.
+## 1. Inspect setup with hello
 
-If no root config exists, follow `i247 init`. It detects the GitHub repository,
-default branch, source language, publishing login and CI jobs, and renders the
-commented standard topology. Confirm the preview to write `i247.yaml`, or use
-`i247 init --defaults` for non-interactive initialization. Existing files are
-never overwritten. Commit this config at the target repository root.
+```sh
+i247 hello
+```
 
-Review artifact language (default `en`), provider profiles and detected CI jobs.
-Run `i247 config check` for offline validation; add `--native` for the native
-Priority catalog check. Use `--config PATH` to select an installation explicitly.
-For optional thread context observation, identify the local T3 telemetry database and
-verify it is readable and compatible before setting
-`sensors.thread-observation.threadObservation.contextSourcePath` for that installation.
-Do not copy another host’s path; an absent or incompatible source remains unknown.
+`hello` is read-only and reports the next setup step. If there is no root
+`i247.yaml`, initialize workflow mode with both selectors. Replace
+`YOUR_T3_PROJECT` with your T3 project selector and `YOUR_T3_ENVIRONMENT_ID`
+with the ID of the environment for that project.
 
-`init` defaults personal repositories to `tasks.driver: labels` and
-organization repositories to `tasks.driver: native`. Use the labels driver if
-native fields are unavailable, and check the priority mappings in diagnostics.
+```sh
+i247 init --t3-project YOUR_T3_PROJECT --t3-environment YOUR_T3_ENVIRONMENT_ID
+```
 
-Prepare the bootstrap PR using [the onboarding reference](onboarding.md).
-Its one-time merge belongs to the human OWNER. Keep the factory paused until
-that merge and explicit scope authorization; configuration is not authority.
+Review the preview and confirm to write `i247.yaml`. Add `--defaults` to the
+same command for non-interactive initialization. Both selectors populate
+`t3.management.params.project` and `t3.environmentId`. Existing configuration
+files are protected from overwrite.
 
-Then follow the T3 coordinator prompt and `schedule loop` steps.
-T3 owns agent execution. Record real thread IDs, never example placeholders.
-Run the scheduler in a dedicated terminal or service. `done` reports observed
-startup state, not continuous liveness or product acceptance.
+Review the detected repository and CI jobs, artifact language, provider profiles
+and task field mappings. Run `i247 config check` for local validation. Use the
+[onboarding reference](onboarding.md) for the target CI contract and bootstrap PR.
+The owner authorizes scope and handles the one-time bootstrap merge.
+
+## 2. Check readiness with diagnostics
+
+For the `i247-management` workflow, set `t3.management.params.issue` in
+`i247.yaml` to the number of the GitHub issue the owner approved before starting.
+
+```sh
+i247 diagnostics
+```
+
+`diagnostics` is read-only. Resolve the first reported blocker and rerun it
+until it reports `step: workflow-ready`. Use `--config PATH` to select a
+specific installation if needed.
+Diagnostics can report `workflow-ready` even when the workflow has no issue
+selected. Confirm the issue setting before starting.
+
+## 3. Have the owner explicitly start the workflow
+
+Once diagnostics reports `workflow-ready` and the owner has authorized the
+launch, the owner runs:
+
+```sh
+i247 start
+```
+
+Only `start` launches a T3 management workflow run. If diagnostics selected a
+specific configuration, use the same `--config PATH` with `start`.
