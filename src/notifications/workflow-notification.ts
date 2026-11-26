@@ -49,5 +49,9 @@ function reserve(database: DatabaseSync, envelope: WorkflowNotification, channel
     return { status: saved.sent === 1 ? 'sent' as const : 'unknown' as const };
   }
   const saved = database.prepare('SELECT event FROM workflow_notification WHERE id = ?').get(id)!;
-  return { status: 'reserved' as const, event: workflowNotification.parse(JSON.parse(String(saved.event))) };
+  const event = workflowNotification.parse(JSON.parse(String(saved.event)));
+  if (event.type === 'task-started' && !taskNotificationOrigin(event.source)) {
+    throw new Error('Stored task notification has an unusable T3 origin');
+  }
+  return { status: 'reserved' as const, event };
 }

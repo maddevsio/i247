@@ -223,21 +223,37 @@ it('preserves a confirmed task binding if the notification reservation cannot be
 });
 
 
-it('binds the implementer without calling Telegram when the task origin is missing or local', async () => {
+it('preserves the implementer binding and skips unusable configured or persisted task links', async () => {
   await withStartupFixture(async ({ config, path }) => {
     const assignment = await configureTaskStart(config, path);
     const network = vi.fn<typeof fetch>();
     vi.stubGlobal('fetch', network);
-    for (const origin of [undefined, 'http://127.0.0.1:18557', 'http://localhost', 'http://[::1]', 'http://0.0.0.0']) {
+    for (const origin of [undefined, 'http://127.0.0.1:18557', 'http://localhost', 'http://[::1]', 'http://0.0.0.0', 'http://*:18557']) {
       config.notifications!.workflowOrigin = origin;
       writeFileSync(path, stringify(config));
       await expect(bindImplementation(path, assignment, thread)).resolves.toEqual(thread);
     }
     expect(network).not.toHaveBeenCalled();
     expect(receipt(config)).toEqual([]);
+
+    config.notifications!.workflowOrigin = 'https://t3.example.test';
+    writeFileSync(path, stringify(config));
+    network.mockImplementation(async () => Response.json({ ok: true }));
+    await bindImplementation(path, assignment, thread);
+    const [saved] = receipt(config);
+    const event = JSON.parse(String(saved.event)) as { source: string };
+    event.source = 'http://127.0.0.1:18557/workflows?run=verified-task-child';
+    const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+    try {
+      db.prepare('UPDATE workflow_notification SET event = ? WHERE id = ?').run(JSON.stringify(event), String(saved.id));
+    } finally { db.close(); }
+    config.notifications!.channels.newRoute = config.notifications!.channels.facts;
+    writeFileSync(path, stringify(config));
+    await expect(bindImplementation(path, assignment, thread)).resolves.toEqual(thread);
+    expect(network).toHaveBeenCalledOnce();
+    expect(receipt(config)).toEqual([{ ...saved, event: JSON.stringify(event) }]);
   });
 });
-
 
 it('escapes task link attributes and requires the configured issue repository', () => {
   const event = {

@@ -27,5 +27,5 @@ export const notificationsSchema = z.strictObject({
 
 export function taskNotificationOrigin(origin: string) {
   const host = new URL(origin).hostname.replace(/\.$/, '');
-  return !/^(localhost$|127\.|0\.0\.0\.0$|\[::1\]$|\[::\]$|\[::ffff:7f)/.test(host);
+  return !/^(\*$|localhost$|127\.|0\.0\.0\.0$|\[::1\]$|\[::\]$|\[::ffff:7f)/.test(host);
 }
