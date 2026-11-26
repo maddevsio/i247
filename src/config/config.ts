@@ -126,6 +126,11 @@ export const configSchema = z.strictObject({
         supervisorWaitMs: z.int().positive().describe("Maximum T3 wait before the next supervisor pass in milliseconds."),
         coordinatorWaitMs: z.int().positive().describe("Maximum T3 wait before the next coordinator pass in milliseconds."),
       }).optional().describe("Enable continuous role passes with independent waits."),
+      contextBudget: z.strictObject({
+        workTokens: z.int().positive().describe("Estimated token budget for a continuous role pass."),
+        reserveTokens: z.int().positive().describe("Tokens to leave for a final turn and handover."),
+        freshMs: z.int().positive().describe("Maximum age in milliseconds of actionable provider token usage."),
+      }).optional().describe("Context budget for continuous role passes. Defaults to 16000 work tokens, 8000 reserve tokens and 60000 milliseconds."),
       params: z.strictObject({
         project: text.describe("T3 project selector."),
         issue: githubNumberSchema.optional().describe("Owner-selected issue for the management run."),

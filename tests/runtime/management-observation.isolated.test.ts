@@ -265,3 +265,17 @@ it('checks the admitted run and requires an established policy before reloading'
     } finally { db.close(); }
   });
 });
+
+
+it('reads context at the management boundary with native defaults or configured limits', async () => {
+  await withStartupFixture(async ({ config, path, root }) => {
+    vi.stubEnv('T3CODE_HOME', root);
+    const check = () => managementObservations.managementRoleContext(path, 'observer', 'thread-absent');
+    expect(check()).toMatchObject({ freshness: 'unknown', pause: false, workTokens: 16_000, reserveTokens: 8_000 });
+    configureCycle(config, path);
+    config.t3!.management!.contextBudget = { workTokens: 12, reserveTokens: 21, freshMs: 100 };
+    config.sensors = { 'thread-observation': sensorConfigSchema.parse({ threadObservation: { contextSourcePath: join(root, 'context.sqlite') } }) };
+    writeFileSync(path, stringify(config));
+    expect(check()).toMatchObject({ freshness: 'unknown', pause: false, workTokens: 12, reserveTokens: 21 });
+  });
+});

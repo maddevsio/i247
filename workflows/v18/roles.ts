@@ -57,6 +57,18 @@ function readRound(cycle: RoleCycle, round: string, channel: string, pass: numbe
   });
 }
 
+const contextReading = Schema.Struct({
+  freshness: Schema.String, remaining: Schema.NullOr(Schema.Number), ageMs: Schema.NullOr(Schema.Number),
+  observedAt: Schema.NullOr(Schema.String), source: Schema.String, reason: Schema.String,
+  workTokens: Schema.Number, reserveTokens: Schema.Number, pause: Schema.Boolean,
+});
+
+function roleContext(cycle: RoleCycle, round: string) {
+  return T3.step(`${round}-context`, { returns: contextReading }, Effect.tryPromise(async () => {
+    return (await observationOperations(cycle.runtimeRoot)).managementRoleContext(cycle.configPath, cycle.audience, cycle.thread.threadId);
+  }));
+}
+
 export function rolePasses(cycle: RoleCycle) {
   const { audience, run, runtimeRoot, thread } = cycle;
   return Effect.gen(function* () {
@@ -85,9 +97,18 @@ export function rolePasses(cycle: RoleCycle) {
       const observation = yield* T3.step(`${round}-host-load`, { returns: policyReading }, Effect.tryPromise(async () => {
         return (await observationOperations(runtimeRoot)).policyHostObservation(cycle.configPath, revision, retained);
       }));
+      const context = yield* roleContext(cycle, round);
+      if (context.pause) {
+        yield* T3.agent(`${round}-context-notice`, {
+          thread,
+          brief: `Pause this role before accepting more work. The latest provider snapshot reports ${context.remaining} tokens remaining, below the work budget of ${context.workTokens} plus a reserve of ${context.reserveTokens}. Confirm receipt and take no further action.`,
+          returns: Schema.Struct({ acknowledged: Schema.Literal(true) }),
+        });
+        return 'Role paused for context reserve';
+      }
       yield* T3.agent(round, {
         thread,
-        brief: `Summarize this read-only ${audience} pass. Reason: ${reason}. Observation: ${JSON.stringify({ id: state.fact?.id ?? null, ...observation })}. Do not assign, edit, notify or deliver work.`,
+        brief: `Summarize this read-only ${audience} pass. Reason: ${reason}. Context check: ${context.freshness} (${context.reason}). Observation: ${JSON.stringify({ id: state.fact?.id ?? null, ...observation })}. Do not assign, edit, notify or deliver work.`,
         returns: Schema.Struct({ summary: Schema.String }),
       });
       if (state.fact) yield* acknowledgePass(cycle, `${round}-acknowledge`, state.fact.id);

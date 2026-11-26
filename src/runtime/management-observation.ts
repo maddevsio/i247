@@ -1,3 +1,4 @@
+import { readRoleContextBudget } from '../sensors/thread-observation/role-budget.js';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import { loadConfig } from '../config/config-file.js';
@@ -96,4 +97,10 @@ export function policyHostObservation(path: string, revision: number, retained?:
   const observation = retained ?? readManagementHostObservation();
   const threshold = active.above === null ? [] : [{ path: 'load5', above: active.above }];
   return { ...observation, revision, above: active.above, crossed: crossedThresholds(observation, threshold).length > 0 };
+}
+
+export function managementRoleContext(path: string, audience: ManagementAudience, thread: string) {
+  const config = loadConfig(path);
+  const budget = config.t3?.management?.contextBudget ?? { workTokens: 16_000, reserveTokens: 8_000, freshMs: 60_000 };
+  return readRoleContextBudget(audience, thread, budget, config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath);
 }
