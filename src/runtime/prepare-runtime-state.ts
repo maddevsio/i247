@@ -5,7 +5,9 @@ import { z } from 'zod';
 import type { runtimeCommand } from './harness-runtime.js';
 import { loadConfig } from '../config/config-file.js';
 import { inspectWorkflowUpgrade, migrateWorkflowDatabase, workflowDatabasePath } from '../config/state/workflow-migrations.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { managementKey } from './management-state.js';
+import { installWorkflows } from './install-workflows.js';
 
 const subprocessRefusal = z.object({ cause: z.string() });
 
@@ -35,6 +37,10 @@ export async function prepareWorkflowState(configPath: string, release?: string)
   if (prior.length) {
     const { verifyTerminalManagementRun } = await import('./workflow-receipts.js');
     for (const { run, workflow } of prior) await verifyTerminalManagementRun(run, workflow);
+  }
+  if (release) {
+    try { installWorkflows(release); }
+    catch (error) { throw new VerbRefusal(`Could not install T3 workflows: ${String(error)}`); }
   }
   migrateWorkflowDatabase(path, key, prior);
   if (release) writeFileSync(join(release, workflowDecisionPolicyMarker), 'exact-ci\n');

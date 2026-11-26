@@ -574,20 +574,6 @@
     "writes": 0
   },
   {
-    "verb": "harness-update",
-    "fixture": "tests/runtime/harness-runtime.isolated.test.ts",
-    "scenario": "runtime update wrapper delegates smoke CLI",
-    "REST": 0,
-    "GraphQL": 0,
-    "coreCost": 0,
-    "coreUnknown": false,
-    "graphqlCost": 0,
-    "graphqlUnknown": false,
-    "estimatedGraphqlCost": 0,
-    "secondaryCost": 0,
-    "writes": 0
-  },
-  {
     "verb": "harness-rollback",
     "fixture": "tests/runtime/harness-runtime.isolated.test.ts",
     "scenario": "runtime rollback wrapper restores previous release",

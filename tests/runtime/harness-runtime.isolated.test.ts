@@ -51,19 +51,6 @@ it('installs isolated candidates, preserves current on failures and restores pre
   } finally { context.temp.remove(); }
 });
 
-it('refuses a public SHA that resolves to another commit before cloning', async () => {
-  const actualFs = await vi.importActual<typeof fs>('node:fs');
-  const { root, config, run, log, calls, temp, source, manifest } = runtimeScenario(actualFs);
-  try {
-    writeFileSync(config, source + manifest);
-    expect(() => updateRuntime('update', root, config, 'b'.repeat(40), run, log)).toThrow('exact commit SHA');
-    expect(calls).toEqual([['git', 'rev-parse', '--verify', `${'b'.repeat(40)}^{commit}`]]);
-    expect(existsSync(join(root, 'current'))).toBe(false);
-    updateRuntime('update', root, config, 'a'.repeat(40), run, log);
-    expect(existsSync(join(root, 'current'))).toBe(true);
-  } finally { temp.remove(); }
-});
-
 it.each(['flat-current', 'flat-release'])('updates across catalog layouts: %s', async layout => {
   const actualFs = await vi.importActual<typeof fs>('node:fs');
   const context = runtimeScenario(actualFs);
@@ -214,7 +201,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   scenarioState.baseline = { owner: 'Unassigned', decisions: [{ ...passed.decisions[0], decision: { verdict: 'unknown' } }], rows: [{ id: 'RESULT', verdict: 'failed' }] };
 
-  assertBudget('runtime update wrapper delegates smoke CLI', () => updateRuntime('harness-update', root, config, 'HEAD', run, log));
+  assertBudget('runtime install wrapper delegates smoke CLI', () => updateRuntime('harness-update', root, config, 'HEAD', run, log));
 
   assertBudget('runtime rollback wrapper restores previous release', () => updateRuntime('harness-rollback', root, config, '', run, log));
 

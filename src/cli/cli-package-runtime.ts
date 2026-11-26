@@ -1,28 +1,24 @@
 import { resolve } from 'node:path';
-import { activateRuntime, updateRuntime } from '../runtime/harness-runtime.js';
+import { activateRuntime } from '../runtime/harness-runtime.js';
 import { updatePackage } from '../runtime/package-runtime.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 
 export function runCliPackageRuntime(context: CliContext): void {
   const update = context.command === 'update';
-  const source = update && context.values.ref !== undefined;
+  if (update && context.values.ref !== undefined) {
+    throw new VerbRefusal('Git revisions require project verification. From the project checkout, run make harness-update CONFIG=PATH RUNTIME=PATH REF=SHA, or update using a pinned package.');
+  }
   const base = ['runtime', 'config', 'format'];
   const pins = ['artifact', 'sha', 'digest', 'package-version'];
   const required = update ? ['runtime', 'config', 'artifact', 'sha', 'digest'] as const : ['runtime'] as const;
-  const selection = source
-    ? requireCliOptions(context, ['runtime', 'config', 'ref'], [...base, 'ref'], 'Source update requires --runtime, --config and --ref without artifact options')
-    : null;
-  if (selection && !/^[a-f0-9]{40}$/.test(selection.ref)) throw new VerbRefusal('Source update requires --ref with a full source SHA in lowercase hex');
-  const values = selection ?? requireCliOptions(context, [...required], update ? [...base, ...pins] : base, 'Select an installation with --runtime; update also requires --config and the artifact pins');
+  const values = requireCliOptions(context, [...required], update ? [...base, ...pins] : base, 'Select an installation with --runtime; update also requires --config and the artifact pins');
   const root = resolve(values.runtime);
   const json = values.format === 'json';
   const log = (line: string) => { (json ? process.stderr : process.stdout).write(`${line}\n`); };
   try {
     let restartRequired: boolean;
-    if (selection) {
-      restartRequired = updateRuntime('update', root, selection.config, selection.ref, undefined, log);
-    } else if (update) {
+    if (update) {
       restartRequired = updatePackage(root, values.config!, {
         artifact: values.artifact!, sha: values.sha!, digest: values.digest!, version: values['package-version'],
       }, log);

@@ -4,7 +4,7 @@ import { runCliRuntime } from '../../src/cli/cli-runtime.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 
 afterEach(() => vi.restoreAllMocks());
-it.each(['harness-install', 'harness-update', 'harness-rollback'])('%s keeps JSON stdout separate from runtime logs', command => {
+it.each(['harness-install', 'harness-rollback'])('%s keeps JSON stdout separate from runtime logs', command => {
   vi.spyOn(runtime, 'updateRuntime').mockImplementation((_action, _root, _config, _ref, _run, log) => {
     log!('Runtime verified');
     return false;

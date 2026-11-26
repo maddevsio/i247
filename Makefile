@@ -1,7 +1,7 @@
 .PHONY: help setup dependencies build typecheck lint lint-fix test conformance duplicates deadcode health quick check ci-check docs docs-refresh
 
 help:
-	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | lint-fix | test | duplicates | deadcode | health | docs | docs-refresh' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
+	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | harness-update | typecheck | lint | lint-fix | test | duplicates | deadcode | health | docs | docs-refresh' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
 
 setup:
 	@sh scripts/check-prerequisites.sh
@@ -49,3 +49,14 @@ BINDIR ?=
 .PHONY: install
 install: build
 	@node --experimental-strip-types --input-type=module -e 'import { installWorkflows } from "./src/runtime/install-workflows.ts"; import { installCli } from "./src/runtime/install-cli.ts"; console.log(installWorkflows(process.cwd())); console.log(installCli(process.cwd(), process.argv[1]))' "$(BINDIR)"
+
+# Project operators verify source releases before activation.
+CONFIG ?= i247.yaml
+RUNTIME ?=
+REF ?= origin/main
+.PHONY: harness-update
+harness-update: export I247_UPDATE_CONFIG := $(value CONFIG)
+harness-update: export I247_UPDATE_RUNTIME := $(value RUNTIME)
+harness-update: export I247_UPDATE_REF := $(value REF)
+harness-update: node_modules/.package-lock.json
+	@node --import tsx src/runtime/project-update-main.ts

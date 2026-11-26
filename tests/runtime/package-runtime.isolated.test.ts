@@ -29,6 +29,7 @@ const nextSha = 'b'.repeat(40);
 beforeEach(() => {
   temp = temporaryDirectory('package-runtime-');
   root = join(temp.path, 'selected');
+  vi.stubEnv('T3CODE_HOME', join(temp.path, 't3-home'));
   config = join(temp.path, 'factory.yaml');
   writeFileSync(config, stringify(configuration()));
   log.mockClear();
@@ -64,6 +65,7 @@ function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i
   const workspace = temporaryDirectory('archive-', temp.path);
   const content = join(workspace.path, 'package');
   mkdirSync(join(content, 'dist'), { recursive: true });
+  cpSync('workflows', join(content, 'workflows'), { recursive: true });
   cpSync('bin', join(content, 'bin'), { recursive: true, filter: path => !path.endsWith('/i247') });
   chmodSync(join(content, 'bin/i247.mjs'), mode);
   writeFileSync(join(content, 'dist/release.json'), JSON.stringify({ sha }));
@@ -191,15 +193,12 @@ it('requires an installation directory and configuration before opening an artif
   expect(existsSync(root)).toBe(false);
 });
 
-it('routes a public source update through the verified runtime installer', async () => {
-  const activate = vi.spyOn(sourceRuntime, 'updateRuntime').mockReturnValue(true);
-  const sourceUpdate = ['update', '--runtime', root, '--config', config, '--format', 'json', '--quiet'];
-  expect(() => runCli([...sourceUpdate, '--ref', 'main'], output)).toThrow('requires --ref with a full source SHA');
-  expect(() => runCli([...sourceUpdate, '--ref', firstSha, '--artifact', 'local.tgz'], output)).toThrow('without artifact options');
+it('refuses an unverified Git SHA before staging a release', () => {
+  const activate = vi.spyOn(sourceRuntime, 'activateRuntime');
+  const args = ['update', '--runtime', root, '--config', config, '--ref', firstSha];
+  expect(() => runCli(args, output)).toThrow('make harness-update');
   expect(activate).not.toHaveBeenCalled();
-  await runCli([...sourceUpdate, '--ref', firstSha], output);
-  expect(activate).toHaveBeenCalledWith('update', root, config, firstSha, undefined, expect.any(Function));
-  expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ command: 'update', status: 'verified', runtime: root, restartRequired: true });
+  expect(existsSync(root)).toBe(false);
 });
 
 it('adopts a source-backed installation and can restore it with the same rollback', async () => {
@@ -227,6 +226,15 @@ it('creates workflow SQLite on update and on the already-active artifact path', 
   expect(existsSync(sqlite)).toBe(false);
   await update(artifact);
   const current = readlinkSync(join(root, 'current'));
+  const mounted = join(temp.path, 't3-home/workflows/i247-management.19.ts');
+  const workflow = readFileSync('workflows/management.ts', 'utf8');
+  expect(readFileSync(mounted, 'utf8')).toBe(workflow);
+  writeFileSync(mounted, 'different deployed workflow');
+  expect(() => update(fixturePackage(nextSha), nextSha)).toThrow('Installed workflow differs');
+  expect(readlinkSync(join(root, 'current'))).toBe(current);
+  writeFileSync(mounted, workflow);
+  expect(existsSync(join(current, 'tests'))).toBe(false);
+  expect(existsSync(join(current, '.verified-runtime.json'))).toBe(false);
   expect(existsSync(sqlite)).toBe(true);
   rmSync(sqlite);
   await update(artifact);

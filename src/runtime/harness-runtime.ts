@@ -121,7 +121,7 @@ function requireActivationPolicy(root: string, current: string | null, proposed:
 
 /** Fresh releases never share dependencies with the development checkout or each other. */
 export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): boolean {
-  if (!['harness-install', 'harness-update', 'harness-rollback', 'update'].includes(action)) throw new Error('Unknown runtime action');
+  if (!['harness-install', 'harness-update', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
   const stage = action === 'harness-rollback' ? null : (release: string, current: string | null) => {
     const config = loadConfig(configPath);
     const smoke = config.harnessSmoke;
@@ -131,7 +131,6 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     commandPhase('resolve revision');
     const sha = run('git', ['rev-parse', '--verify', `${ref}^{commit}`], process.cwd(), env).trim();
     if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Runtime ref did not resolve to a full commit SHA');
-    if (action === 'update' && sha !== ref) throw new Error('Source update requires the exact commit SHA without peeling a tag');
     commandPhase('clone');
     run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
     run('git', ['checkout', '--detach', sha], release, env);

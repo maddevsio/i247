@@ -1,31 +1,41 @@
 # Verified harness runtime
 
-For a live installation, run this command from a checkout containing the exact
-verified source commit:
+## Client package update
+
+Use a retained package and its trusted source SHA and SHA-256 digest. An optional
+package version pin must also match.
 
 ```sh
-i247 update --runtime /path/to/runtime --config /path/to/i247.yaml --ref FULL_SOURCE_SHA
+i247 update --runtime /path/to/runtime --config /path/to/i247.yaml \
+  --artifact /path/to/i247.tgz --sha FULL_SOURCE_SHA --digest SHA256
 ```
 
-The source update uses the same conformance and read-only smoke checks as
-`harness-update`. It migrates the selected installation's SQLite state before
-switching to the verified release. Keep the T3 data directory and project config
-in place when updating. The local package form of `update` remains available
-for offline installation with trusted artifact pins.
+The package contains the built CLI. The updater checks the artifact digest,
+package identity, launcher SHA and configuration. For a T3 installation the
+prepared release installs its versioned workflows and migrates SQLite before
+switching the active pointer. Client update runs without the project test tree.
+It runs no conformance, project tests or project smoke. Package activation
+retains the existing package privilege mode.
 
+## Project source update
 
-Follow the [live-runtime decision](adr/active/verified-live-runtime.md).
-Each explicit `harness-install`
-or `harness-update --ref origin/main` resolves a commit, clones it into a unique
-release directory, installs its locked dependencies, runs `npm run conformance`
-against the candidate's built executable, then runs read-only smoke
-commands before atomically renaming the `current` symlink. Releases have their
-own node_modules.
+Use the project checkout to verify and activate a source release with live
+writer authority. The public CLI refuses Git source updates.
 
-With `--format json`, install, update and rollback print one schema-validated
-result (`command`, `runtime`, `status: verified`) on stdout after completion.
-Runtime logs and smoke progress go to stderr. Text mode keeps the existing log
-output; a failed activation emits no JSON success result.
+```sh
+make harness-update CONFIG=/absolute/i247.yaml RUNTIME=/path/to/runtime REF=FULL_SOURCE_SHA
+```
+
+Each project update, or a first `i247 harness-install`, resolves the selected
+revision, clones it into a unique release directory, installs locked dependencies,
+builds through `npm run conformance`, and runs read-only project smoke before
+mounting workflows, migrating SQLite and activating. Releases have their own
+node_modules. Keep the T3 data directory and project config in place. Follow the
+[live-runtime decision](adr/active/verified-live-runtime.md).
+
+The public install, package update and rollback commands emit a single JSON
+result on stdout with `--format json`. Runtime progress goes to stderr.
+`make harness-update` reports the verified release in text.
 
 Configure smoke targets in the factory YAML passed as CONFIG:
 
@@ -97,15 +107,14 @@ The new updater discovers each revision's catalog independently, accepting eithe
 participate in the same smoke comparison; existing releases are never rewritten.
 The pre-cutover updater only understands the flat catalog and cannot install the
 new layout. For this one-time migration, first update the clean primary checkout
-to the merged `origin/main`, then invoke its **new primary CLI**, rather than the
-old runtime launcher. For this installation the exact invocation is:
+to the merged `origin/main`, then run its Make target. For this installation:
 
 ```sh
 cd /media/blitz/hdd/development/project-24-7
-/media/blitz/hdd/development/project-24-7/bin/i247 harness-update \
-  --config /media/blitz/hdd/development/project-24-7/i247.yaml \
-  --runtime /home/blitz/.local/share/project-24-7/runtime \
-  --ref origin/main
+make harness-update \
+  CONFIG=/media/blitz/hdd/development/project-24-7/i247.yaml \
+  RUNTIME=/home/blitz/.local/share/project-24-7/runtime \
+  REF=origin/main
 ```
 
 This is an operator migration step after merge, not a development verification
@@ -116,18 +125,17 @@ with isolated filesystem fixtures and controlled process boundaries.
 
 The old verified updater puts `--project` in the candidate's smoke commands.
 The new candidate refuses that option. For this one-time upgrade after merge,
-update the clean primary checkout to the merged `origin/main` and run its
-`bin/i247 harness-update` using the same paths and arguments as the cutover
-command above. The updated CLI derives the candidate's identity from the explicit
-config and supplies the retired selector only to the retained release when its
+update the clean primary checkout to the merged `origin/main` and run
+`make harness-update` using the variables in the command above. The updater derives the candidate's
+identity from the explicit config and supplies the retired selector only to the retained release when its
 catalog advertises it. Resume verified-runtime updates after activation.
 
 ## Live coordinator entry point
 
 Live coordinators must use a verified runtime, never a development checkout.
 Run `i247 harness-install --config /absolute/factory.yaml --ref origin/main` once;
-subsequent explicit updates use `harness-update` with the same arguments. These
-commands default to `~/.local/share/i247/runtime`; override
-`HARNESS_RUNTIME` for another location. Invoke live commands with
+subsequent updates use the project Make target above. The runtime defaults to
+`~/.local/share/i247/runtime`. Use `HARNESS_RUNTIME` or the explicit runtime path
+for another location. Invoke live commands with
 `<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
 See [runtime updates](harness-runtime.md).
