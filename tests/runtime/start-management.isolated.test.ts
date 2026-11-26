@@ -98,6 +98,19 @@ it('rejects unconfigured starts and mismatched T3 receipts', async () => {
   });
 });
 
+it('diagnoses an unresolved environment selector before observing workflow readiness', async () => {
+  vi.mocked(probe).mockImplementation(startupProbe('main'));
+  await withStartupFixture(async fixture => {
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3: { ...t3, environmentId: { env: 'I247_TEST_UNSET_SELECTOR' } } }));
+    vi.stubEnv('I247_TEST_UNSET_SELECTOR', undefined);
+    try {
+      await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-config' });
+      expect((await inspectStartup(fixture.path)).checked).toContain('I247_TEST_UNSET_SELECTOR');
+      expect(vi.mocked(probe).mock.calls.some(([, args]) => args[0] === 'workflow')).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
+  });
+});
+
 it('persists STOP and refuses a later start before calling T3', async () => {
   await withStartupFixture(async fixture => {
     writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
