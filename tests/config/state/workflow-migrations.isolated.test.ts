@@ -6,6 +6,7 @@ import { assertManagementRunning, currentManagementRun, managementKey, recordMan
 import * as receipts from '../../../src/runtime/workflow-receipts.js';
 import { prepareWorkflowState } from '../../../src/runtime/prepare-runtime-state.js';
 import { startupFixture, withStartupFixture } from '../../fixtures/onboarding/startup.js';
+import { selectPriorWorkflowSchema } from './fixtures/prior-workflow-schema.js';
 
 const Open = process.getBuiltinModule('node:sqlite').DatabaseSync;
 const run = () => ({ runId: 'retained', workflow: 'i247-management', status: 'running' });
@@ -28,8 +29,10 @@ it('creates schema once and preserves the exact v7 run, assignment and STOP on u
     await stopManagement(config, key);
     const database = new Open(sqlite);
     try {
-      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 3 });
-      database.exec('DROP TABLE management_policy; DROP TABLE management_fact; PRAGMA user_version = 1');
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 4 });
+      selectPriorWorkflowSchema(database, 1);
+      database.prepare('INSERT INTO workflow_decision (run, purpose, head, thread, environment, verdict, notes) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run('retained', 'review', 'old-head', 'reviewer', 'fixture', 'approve', 'Prior approval');
       const terminal = vi.spyOn(receipts, 'verifyTerminalManagementRun').mockRejectedValueOnce(new Error('Still waiting'));
       await expect(prepareWorkflowState(path)).rejects.toThrow('Still waiting');
       expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
@@ -39,17 +42,18 @@ it('creates schema once and preserves the exact v7 run, assignment and STOP on u
       await prepareWorkflowState(path);
       expect(terminal).toHaveBeenLastCalledWith('retained', 'i247-management');
       expect(database.prepare('SELECT COUNT(*) AS facts FROM management_fact').get()).toEqual({ facts: 0 });
-      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 3 });
-      database.exec('DROP TABLE management_policy; DROP TABLE management_fact; PRAGMA user_version = 0');
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 4 });
+      selectPriorWorkflowSchema(database, 0);
       expect(() => assertManagementRunning(config, path)).toThrow('schema version 0');
       await expect(recordWorkflowAssignment(config, key, 878, () => 'refused')).rejects.toThrow('run i247 update');
       expect(() => migrateWorkflowDatabase(sqlite, 'foreign-key')).toThrow('another workflow installation');
       expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
       await prepareWorkflowState(path);
       await prepareWorkflowState(path);
-      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 3 });
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 4 });
       expect(database.prepare('SELECT run FROM management_run').get()).toMatchObject({ run: 'retained' });
       expect(database.prepare('SELECT issue, requirements FROM workflow_assignment').get()).toMatchObject({ issue: 878, requirements: 'approved' });
+      expect(database.prepare('SELECT base, tested, notes FROM workflow_decision').get()).toEqual({ base: '', tested: '', notes: 'Prior approval' });
       expect(() => assertManagementRunning(config, path)).toThrow('STOP is active');
     } finally { database.close(); vi.restoreAllMocks(); }
   });
@@ -80,6 +84,7 @@ it('reports a migration refusal from the prepared command and propagates an unex
     const sqlite = workflowDatabasePath(config);
     const database = new Open(sqlite);
     try { database.exec('PRAGMA user_version = 99'); } finally { database.close(); }
+    const exitCode = process.exitCode;
     const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const argv = process.argv;
     process.argv = ['node', 'prepare-runtime-state-main.js', path];
@@ -87,11 +92,13 @@ it('reports a migration refusal from the prepared command and propagates an unex
       vi.resetModules();
       await import('../../../src/runtime/prepare-runtime-state-main.js');
       expect(output).toHaveBeenCalledWith(expect.stringContaining('schema version 99'));
+      expect(process.exitCode).toBe(1);
       writeFileSync(sqlite, 'invalid SQLite header');
       vi.resetModules();
       await expect(import('../../../src/runtime/prepare-runtime-state-main.js')).rejects.toThrow('file is not a database');
     } finally {
       process.argv = argv;
+      process.exitCode = exitCode;
       output.mockRestore();
     }
   });
