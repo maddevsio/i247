@@ -14,6 +14,7 @@ import { nodeEnvironment } from '../../src/runtime/cli-command.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
 
 vi.mock('node:child_process', async load => ({ ...await load<typeof import('node:child_process')>(), spawnSync: vi.fn() }));
 const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process');
@@ -250,7 +251,7 @@ it('retains workflow rows and retries activation after a failed current switch',
     };
     vi.stubEnv('PATH', temp.path + delimiter + process.env.PATH);
     observeRun('waiting');
-    database.exec('DROP TABLE management_policy; DROP TABLE management_fact; PRAGMA user_version = 0');
+    selectPriorWorkflowSchema(database, 0);
     const artifact = fixturePackage(nextSha);
     const reapply = () => update(artifact, nextSha);
     expect(reapply).toThrow('must reach a terminal state before this SQLite upgrade');
@@ -265,7 +266,7 @@ it('retains workflow rows and retries activation after a failed current switch',
     const blocked = join(root, 'current.pending');
     mkdirSync(blocked);
     expect(reapply).toThrow('current.pending');
-    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 3 });
+    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 4 });
     expect(readlinkSync(join(root, 'current'))).toBe(current);
     rmSync(blocked, { recursive: true });
     await reapply();

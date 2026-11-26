@@ -17,6 +17,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { submissionRoles } from '../board/action-roles.js';
 
 type Status = ReturnType<typeof projectTaskStatus>;
+type WorkflowCandidateObservation = Status['workflowCandidate'];
 
 /** One summary shared by task status and coordinator restart inventory. */
 export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> | null) {
@@ -34,8 +35,8 @@ function resultSummary(revision: string | undefined, ci: Parameters<typeof taskS
 }
 
 /** Replace historical worker instructions only when current candidate evidence permits it. */
-export function taskCandidate(config: ReadinessConfig, status: Status, factory: FactoryConfig, workflowPull?: ReturnType<typeof readTaskCandidatePull> | null) {
-  const evidence = observeCandidate(config, status, workflowPull);
+export function taskCandidate(config: ReadinessConfig, status: Status, factory: FactoryConfig, workflow?: WorkflowCandidateObservation) {
+  const evidence = observeCandidate(config, status, workflow);
   const { candidate, ci, projected } = evidence;
   const retainedReview = evidence.current && retainedReviewEligible(config, evidence);
   projectDeliveredCandidate(config, evidence, factory);
@@ -73,10 +74,10 @@ function candidateRevision(status: Status) {
   return status.source === 'workflow-sqlite' ? status.candidate : status.progress?.revision;
 }
 
-function observeCandidate(config: ReadinessConfig, status: Status, workflowPull?: ReturnType<typeof readTaskCandidatePull> | null) {
-  const candidate = workflowPull === undefined ? readCandidate(config, status) : workflowPull;
+function observeCandidate(config: ReadinessConfig, status: Status, workflow?: WorkflowCandidateObservation) {
+  const candidate = workflow ? workflow.pull : readCandidate(config, status);
   const revision = candidateRevision(status);
-  let ci = revision ? ciSnapshot(config, { sha: candidate?.head.sha ?? revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
+  let ci = workflow ? workflow.ci : observeLegacyCi(config, revision, candidate);
   const current = candidate?.head.sha === revision;
   if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
   const behind = candidate ? baseBehind(config, candidate) : null;
@@ -84,6 +85,10 @@ function observeCandidate(config: ReadinessConfig, status: Status, workflowPull?
   const decisions = candidateDecisions(status, candidate);
   const projected = { ...status, decisions };
   return { status, candidate, ci, current, behind, integration, decisions, projected };
+}
+
+function observeLegacyCi(config: ReadinessConfig, revision: string | undefined, candidate: ReturnType<typeof readCandidate>) {
+  return revision ? ciSnapshot(config, { sha: candidate?.head.sha ?? revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
 }
 
 type CandidateEvidence = ReturnType<typeof observeCandidate>;
