@@ -161,8 +161,7 @@ it('starts one same-PR retry, preserves the refusal and admits only the new inde
 });
 
 it('gives a new exact tuple its own retry while keeping the original receipt', async () => {
-  await withStartupFixture(async ({ config, path }) => {
-    const { assignment, candidate, verify, checkCi, verifiedCi } = await setupRetry(config, path);
+  await withRetryFixture(async ({ path, assignment, candidate, verify, checkCi, verifiedCi }) => {
     verify.mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'Original independent review.' });
     await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'first-reviewer' });
     verify.mockResolvedValue({ head, ...revision, verdict: 'reject', notes: '## Checked\nThe first evaluation failed.' });
@@ -195,8 +194,7 @@ it('gives a new exact tuple its own retry while keeping the original receipt', a
 });
 
 it('verifies a migrated head-only acceptance refusal as history while requiring current review', async () => {
-  await withStartupFixture(async ({ config, path }) => {
-    const { contract, assignment, candidate, verify, read } = await setupRetry(config, path);
+  await withRetryFixture(async ({ config, path, contract, assignment, candidate, verify, read }) => {
     verify.mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'The current tuple was reviewed.' });
     await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' });
     await expect(acceptanceRetryReady(path, assignment, candidate)).rejects.toThrow('published original acceptance refusal');
@@ -217,6 +215,14 @@ it('verifies a migrated head-only acceptance refusal as history while requiring 
     await expect(acceptanceRetryReady(path, assignment, candidate)).resolves.toMatchObject({ rejection: legacyUrl, ...revision });
   });
 });
+
+type RetryFixture = Awaited<ReturnType<typeof setupRetry>> & { config: FactoryConfig; path: string };
+
+async function withRetryFixture(action: (fixture: RetryFixture) => Promise<void>) {
+  await withStartupFixture(async ({ config, path }) => {
+    await action({ config, path, ...await setupRetry(config, path) });
+  });
+}
 
 async function setupRetry(config: FactoryConfig, path: string) {
   const contract = configureDecisions(config, path);
