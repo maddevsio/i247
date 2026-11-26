@@ -31,6 +31,8 @@ it('follows the confirmed child workflow and verifies the completed agent receip
   await expect(verifyTaskAgentReceipt('parent', 'open-implementer', { ...owner, threadId: 'other' })).rejects.toThrow('agent receipt');
   await expect(verifyTaskAgentReceipt('parent', 'wrong-step', owner)).rejects.toThrow('agent receipt');
   await expect(verifyTaskAgentReceipt('child', 'open-implementer', owner)).rejects.toThrow('no confirmed task run');
+  installT3Observations({ parent, child: { ...child, run: { ...child.run, workflow: 'i247-task-implementation' } } });
+  await expect(readTaskAgentReceipt('parent', 'open-implementer', owner)).resolves.toMatchObject({ runId: 'child' });
 });
 
 it('rejects a child from another management run and an agent from another environment', async () => {

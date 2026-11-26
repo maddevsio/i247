@@ -67,7 +67,7 @@ async function taskRun(parentId: string) {
     throw new VerbRefusal('T3 has no confirmed task run for this management workflow.');
   }
   const child = await show(childId);
-  if (child.run.runId !== childId || child.run.workflow !== 'i247-task' || child.run.parentRunId !== parentId) {
+  if (child.run.runId !== childId || !['i247-task', 'i247-task-implementation'].includes(child.run.workflow) || child.run.parentRunId !== parentId) {
     throw new VerbRefusal('T3 task run does not belong to the confirmed management workflow.');
   }
   return child;

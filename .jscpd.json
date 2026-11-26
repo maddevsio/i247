@@ -39,6 +39,8 @@
     ],
     "entry": [
       "workflows/management.ts",
+      "workflows/task-implementation.ts",
+      "workflows/v12/task.ts",
       "workflows/observe-host.ts",
       "src/runtime/management-observation.ts",
       "workflows/retry-acceptance.ts",

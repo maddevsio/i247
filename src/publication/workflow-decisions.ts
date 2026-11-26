@@ -12,7 +12,7 @@ import { decisionNotes, decisionRequest, verifyWorkflowDecisionComment } from '.
 import { withIssueWriter } from '../publication/issue-writer.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { assertManagementRunning, currentManagementRun, managementKey, requireWorkflowAcceptanceRefusal, requireWorkflowApproval, saveWorkflowDecision, type WorkflowAssignment, type WorkflowCandidate, type WorkflowDecision, type WorkflowDecisionRevision } from '../runtime/management-state.js';
-import { assignWorkflowTask } from '../task/workflow-task-admission.js';
+import { assignWorkflowTask, assertCurrentWorkflowScope } from '../task/workflow-task-admission.js';
 import { verifyAcceptanceRetryAgent, verifyRejectedAcceptance, verifyTaskAgentReceipt } from '../runtime/workflow-receipts.js';
 
 type Purpose = WorkflowDecision['purpose'];
@@ -37,10 +37,11 @@ export function decisionRoute(configPath: string, purpose: Purpose) {
   return { role, model: { instanceId: profile.provider, model: profile.model }, ...policy.verdicts };
 }
 
-export async function publishWorkflowDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, receipt: AgentThread) {
+export async function publishWorkflowDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, receipt: AgentThread, attempt = 0) {
   const selected = plannedDecision(configPath, purpose);
   const thread = decisionThread(selected, purpose, receipt);
-  const response = await verifyTaskAgentReceipt(assignment.run, `decision-${purpose}`, thread, `briefing-${purpose}`);
+  const step = attempt ? `${purpose}-${attempt}` : purpose;
+  const response = await verifyTaskAgentReceipt(assignment.run, `decision-${step}`, thread, `briefing-${step}`);
   return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response });
 }
 
@@ -136,10 +137,7 @@ function decisionRevision(ci: unknown, observed?: WorkflowDecisionRevision) {
 }
 
 async function requireCurrentScope(configPath: string, assignment: WorkflowAssignment) {
-  const current = await assignWorkflowTask(configPath, assignment.issue);
-  if (current.run !== assignment.run || current.requirements !== assignment.requirements) {
-    throw new VerbRefusal('Approved requirements changed before decision or delivery admission.');
-  }
+  assertCurrentWorkflowScope(await assignWorkflowTask(configPath, assignment.issue), assignment, 'decision or delivery admission');
 }
 
 async function requireCurrentCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {

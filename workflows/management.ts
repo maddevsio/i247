@@ -1,6 +1,6 @@
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
-import { task } from './v12/task.ts';
+import { task } from './task-implementation/task.ts';
 import { intervals, observationOperations, readHost, roleBudget, rolePasses, roleRoute, sensorOperations } from './v20/roles.ts';
 
 const route = Schema.Struct({
@@ -13,7 +13,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 21, payload: Schema.Struct({
+  { version: 22, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),

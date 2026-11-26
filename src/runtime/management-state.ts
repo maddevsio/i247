@@ -169,15 +169,25 @@ export function bindWorkflowImplementer(config: FactoryConfig, key: string, assi
   });
 }
 
-export function recordWorkflowCandidate(config: FactoryConfig, key: string, assignment: WorkflowAssignment, thread: WorkflowThread, candidate: WorkflowCandidate) {
+export function recordWorkflowCandidate(config: FactoryConfig, key: string, assignment: WorkflowAssignment, thread: WorkflowThread, candidate: WorkflowCandidate, previous?: WorkflowCandidate) {
   return withWorkflowAssignment(config, key, assignment, database => {
     assertImplementer(database, assignment.run, thread);
+    if (previous) {
+      if (previous.pr !== candidate.pr || previous.repository !== candidate.repository || previous.head === candidate.head) {
+        throw new VerbRefusal('Rework requires a new head on the same assigned pull request.');
+      }
+      assertCandidate(database, assignment.run, previous);
+    }
     database.prepare(`
       INSERT INTO workflow_candidate (run, repository, pr, head) VALUES (?, ?, ?, ?)
       ON CONFLICT(run) DO UPDATE SET repository = excluded.repository, pr = excluded.pr, head = excluded.head
     `).run(assignment.run, candidate.repository, candidate.pr, candidate.head);
     return candidate;
   });
+}
+
+export function requireWorkflowRework(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, thread: WorkflowThread) {
+  return withWorkflowCandidate(config, key, assignment, candidate, database => assertImplementer(database, assignment.run, thread));
 }
 
 export function requireWorkflowCandidate(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {

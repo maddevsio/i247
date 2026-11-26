@@ -23,13 +23,28 @@ export async function checkWorkflowCi(configPath: string, assignment: WorkflowAs
   const baseRef = verifyWorkflowPull(route, assignment.issue, candidate);
   requireExactSuccess(result, candidate, source.workflow, baseRef);
   return {
-    status: result.status, reason: result.reason,
+    status: result.status, reason: result.reason, rework: actionableCiFailure(result, candidate, source.workflow, baseRef),
     tested: result.tested_sha, base: result.base_sha,
     run: result.run?.html_url ?? null,
     waitMs: config.policy.ciWaitInitialMs,
     attempts: Math.ceil(config.policy.ciWaitTimeoutMs / config.policy.ciWaitInitialMs),
     wait: result.status === 'pending' || result.status === 'no-run',
   };
+}
+
+const candidateCheckSteps = new Set([
+  'Check repository structure', 'Validate architecture decisions', 'Lint and type-check source and tests',
+  'Check for duplicate code', 'Check for dead code', 'Enforce code quality limits', 'Run tests with full coverage',
+  'Build CLI', 'Verify built CLI smoke in full test results', 'Run conformance matrix',
+]);
+
+function actionableCiFailure(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string, baseRef: string) {
+  if (result.status !== 'failure' || !result.run || !result.base_sha || !result.tested_sha || result.candidate_sha !== candidate.head ||
+      result.repository?.toLowerCase() !== candidate.repository.toLowerCase() || result.pr !== String(candidate.pr) ||
+      result.workflow !== workflow || !matchesWorkflowBase(result, candidate.repository, baseRef)) return null;
+  const step = result.jobs.filter(job => result.required_jobs.includes(job.name) && job.conclusion === 'failure')
+    .flatMap(job => job.steps ?? []).find(step => step.status === 'completed' && step.conclusion === 'failure' && candidateCheckSteps.has(step.name));
+  return step ? `${step.name}: ${result.run.html_url}` : null;
 }
 
 function requireExactSuccess(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string, baseRef: string) {

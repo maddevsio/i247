@@ -1,11 +1,13 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import * as admission from '../../src/task/workflow-task-admission.js';
-import { bindImplementation, implementationRoute, submitImplementation } from '../../src/task/workflow-implementation.js';
-import { managementKey, recordManagementRun, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
+import { bindImplementation, implementationRoute, prepareImplementationRework, submitImplementation } from '../../src/task/workflow-implementation.js';
+import { managementKey, recordManagementRun, recordWorkflowAssignment, requireWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 const owner = { threadId: 'worker', environment: 'environment' };
@@ -51,11 +53,31 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head })).rejects.toThrow('Approved requirements changed');
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head })).resolves.toEqual({ repository, pr: 17, head });
     expect(observe).toHaveBeenLastCalledWith('repos/team/target/pulls/17');
+    const prior = { repository, pr: 17, head };
+    const next = { ...prior, head: 'b'.repeat(40) };
+    await expect(prepareImplementationRework(path, assignment, owner, prior)).resolves.toBe(true);
+    await expect(prepareImplementationRework(path, assignment, { ...owner, threadId: 'foreign' }, prior)).rejects.toThrow('owned by another worker');
+    await expect(submitImplementation(path, assignment, owner, prior, { attempt: 1, previous: prior })).rejects.toThrow('new head on the same');
+    verify.mockResolvedValue(next);
+    observe.mockReturnValue({ number: 17, state: 'open', draft: false, body: 'Closes #878',
+      head: { ref: branch, sha: next.head, repo: { full_name: repository } }, base: { ref: base, repo: { full_name: repository } } });
+    await expect(submitImplementation(path, assignment, owner, next, { attempt: 1, previous: prior })).resolves.toEqual(next);
+    expect(verify).toHaveBeenLastCalledWith(assignment.run, 'rework-implementation-1', owner, 'open-implementer');
+    await expect(requireWorkflowCandidate(config, key, assignment, prior)).rejects.toThrow('recorded workflow candidate');
+    await expect(prepareImplementationRework(path, assignment, owner, prior)).rejects.toThrow('recorded workflow candidate');
+
 
     delete configured.t3?.management?.params.taskBase;
     writeFileSync(path, stringify(configured));
     observe.mockReturnValueOnce({ default_branch: 'trunk' });
     expect(implementationRoute(path, 878)).toMatchObject({ base: 'trunk', branch });
     expect(observe).toHaveBeenLastCalledWith('repos/team/target');
+    await stopManagement(config, key);
+    await expect(prepareImplementationRework(path, assignment, owner, next)).rejects.toThrow('STOP is active');
   });
+});
+
+it.each(['ci', 'review', 'acceptance', 'infra'])('continues the same workflow for actionable %s results only', cause => {
+  const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));
+  expect(() => execFileSync(process.execPath, ['--experimental-strip-types', probe, cause], { stdio: 'pipe' })).not.toThrow();
 });

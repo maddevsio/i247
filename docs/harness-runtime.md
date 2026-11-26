@@ -213,3 +213,12 @@ map repository Variables and Secrets to the corresponding step or job
 environment entries. For example, set `I247_T3_PROJECT` from
 `${{ vars.I247_T3_PROJECT }}` and `I247_TELEGRAM_TOKEN` from
 `${{ secrets.I247_TELEGRAM_TOKEN }}`. The CLI uses that environment directly.
+
+Management v22 starts `i247-task-implementation`. A candidate can return to its
+bound implementer after an identified repository CI failure, a published
+review change request, or a published acceptance refusal. Each rework turn must
+return a different head on the same PR. The workflow rechecks the assignment,
+STOP, exact CI and independent decisions. It allows up to three rework turns
+and stops for ambiguous or infrastructure CI outcomes. Installed v12 task
+assets remain available to existing runs. Delivery admission is the final
+step and does not merge the PR.

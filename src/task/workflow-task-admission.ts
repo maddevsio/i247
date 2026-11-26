@@ -107,3 +107,11 @@ function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig
   driver.requireDependencies(driver.readIssue(contract.repository, issue));
   return createHash('sha256').update(requirementsText(task.body, contract.taskSections)).digest('hex');
 }
+
+type ApprovedAssignment = Awaited<ReturnType<typeof assignWorkflowTask>>;
+
+export function assertCurrentWorkflowScope(current: ApprovedAssignment, assignment: ApprovedAssignment, operation: string) {
+  if (current.run !== assignment.run || current.requirements !== assignment.requirements) {
+    throw new VerbRefusal(`Approved requirements changed before ${operation}.`);
+  }
+}

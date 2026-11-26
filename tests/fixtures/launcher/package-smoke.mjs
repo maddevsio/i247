@@ -52,7 +52,7 @@ esac
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime target config discovery failed');
   execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', join(target, 'i247.yaml')], target);
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime repair did not preserve target config');
-  if (!existsSync(join(temp, 't3/workflows/i247-management.21.ts'))) throw new Error('Package update did not mount the management workflow');
+  if (!existsSync(join(temp, 't3/workflows/i247-management.22.ts'))) throw new Error('Package update did not mount the management workflow');
   if (process.env.GITHUB_ENV) {
     const adapter = join(temp, 'i247-conformance');
     writeFileSync(adapter, `#!/bin/sh\nset -eu\nroot=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)\nexec "$I247_CONFORMANCE_NODE" "$root/prefix/node_modules/i247/bin/i247.mjs" "$@"\n`, { mode: 0o755 });

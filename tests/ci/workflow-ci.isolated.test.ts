@@ -66,6 +66,41 @@ it('dispatches through the existing CI primitive only when needed for the record
   });
 });
 
+it('returns actionable failure evidence only for a terminal repository check on the current exact candidate', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    const { contract, assignment, candidate } = await configureCandidate(config, path);
+    const evidence = nativeCiEvidence();
+    const result = { ...evidence, repository: contract.repository, pr: '17', identity: 'merge-result' as const,
+      base_ref: 'main', base_sha: candidateSha, status: 'failure' as const, reason: 'unsuccessful_conclusion' };
+    const failedJob = { ...evidence.jobs[0], conclusion: 'failure' };
+    const job = (name: string, status = 'completed', conclusion = 'failure') => ({
+      ...failedJob, steps: [{ name, status, conclusion }],
+    });
+    const observed = vi.spyOn(ci, 'ciSnapshot');
+    vi.spyOn(merge, 'observeBaseBranch').mockReturnValue(candidateSha);
+    const repo = { full_name: contract.repository };
+    vi.spyOn(observation, 'github').mockReturnValue({
+      number: 17, state: 'open', draft: false, body: 'Closes #878',
+      head: { ref: 'i247/issue-878', sha: candidateSha, repo }, base: { ref: 'main', repo },
+    });
+    const exact = { ...result, jobs: [job('Run tests with full coverage')] };
+    observed.mockReturnValue(exact);
+    await expect(checkWorkflowCi(path, assignment, candidate, false)).resolves.toMatchObject({
+      rework: 'Run tests with full coverage: https://github.com/run/42',
+    });
+    for (const unavailable of [
+      { run: null }, { base_sha: null }, { tested_sha: null }, { candidate_sha: 'b'.repeat(40) },
+      { repository: 'foreign/repo' }, { repository: null }, { pr: '18' }, { workflow: 'untrusted.yml' }, { base_ref: 'old-base' },
+      { jobs: [failedJob] }, { jobs: [{ ...failedJob, name: 'optional' }] }, { jobs: evidence.jobs },
+      { jobs: [job('Install locked dependencies')] }, { jobs: [job('Build CLI', 'in_progress')] },
+      { jobs: [job('Build CLI', 'completed', 'success')] },
+    ]) {
+      observed.mockReturnValue({ ...exact, ...unavailable });
+      await expect(checkWorkflowCi(path, assignment, candidate, false)).resolves.toMatchObject({ rework: null });
+    }
+  });
+});
+
 async function configureCandidate(config: FactoryConfig, path: string) {
   const contract = config.githubReadiness!;
   contract.testFixture = true;

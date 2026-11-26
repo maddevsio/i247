@@ -46,7 +46,9 @@ it('publishes current-head decisions from independent T3 threads and requires a 
     await expect(review('reviewer')).rejects.toThrow('Approved requirements changed');
     await expect(review(worker.threadId)).rejects.toThrow('independent threads');
     expect(publish).not.toHaveBeenCalled();
-    await expect(publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' })).resolves.toEqual({ approved: true, publication: comment + 1 });
+    await expect(publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' }, 1))
+      .resolves.toEqual({ approved: true, publication: comment + 1 });
+    expect(verify).toHaveBeenLastCalledWith(assignment.run, 'decision-review-1', { threadId: 'reviewer', environment }, 'briefing-review-1');
     verify.mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'Different evidence.' });
     await expect(review('reviewer')).rejects.toThrow('different decision is already recorded');
     verify.mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });
@@ -79,7 +81,7 @@ it('publishes current-head decisions from independent T3 threads and requires a 
 
 function mockDecisions() {
   const currentScope = vi.spyOn(admission, 'assignWorkflowTask');
-  const verifiedCi = { status: 'success' as const, reason: 'verified', ...revision, run: 'run', wait: false, waitMs: 1000, attempts: 1 };
+  const verifiedCi = { status: 'success' as const, reason: 'verified', ...revision, run: 'run', wait: false, waitMs: 1000, attempts: 1, rework: null };
   const checkCi = vi.spyOn(ci, 'checkWorkflowCi').mockResolvedValue(verifiedCi);
   vi.spyOn(github, 'verifyBodyWriter').mockImplementation(() => {});
   const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });

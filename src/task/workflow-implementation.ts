@@ -8,9 +8,9 @@ import { commitShaSchema } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { closesIssue } from '../github/repository-alias.js';
 import { github } from '../pr/pr-observation.js';
-import { assertManagementRunning, bindWorkflowImplementer, managementKey, recordWorkflowCandidate, type WorkflowAssignment } from '../runtime/management-state.js';
+import { assertManagementRunning, bindWorkflowImplementer, managementKey, recordWorkflowCandidate, requireWorkflowRework, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
 import { readTaskAgentReceipt, verifyTaskAgentReceipt } from '../runtime/workflow-receipts.js';
-import { assignWorkflowTask } from './workflow-task-admission.js';
+import { assignWorkflowTask, assertCurrentWorkflowScope } from './workflow-task-admission.js';
 
 import { workflowRole } from '../runtime/workflow-role.js';
 
@@ -63,20 +63,24 @@ function worker(configPath: string, receipt: Thread) {
   return { config, thread: { threadId, environment: expected } };
 }
 
-export async function submitImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread, submission: Submission) {
+export async function prepareImplementationRework(configPath: string, assignment: WorkflowAssignment, receipt: Thread, candidate: WorkflowCandidate) {
   const { config, thread } = worker(configPath, receipt);
-  const receiptValue = submissionSchema.parse(await verifyTaskAgentReceipt(assignment.run, 'implement-approved-issue', thread, 'open-implementer'));
+  assertCurrentWorkflowScope(await assignWorkflowTask(configPath, assignment.issue), assignment, 'implementation submission');
+  await requireWorkflowRework(config, managementKey(configPath), assignment, candidate, thread);
+  return true;
+}
+
+export async function submitImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread, submission: Submission, rework?: { attempt: number; previous: WorkflowCandidate }) {
+  const { config, thread } = worker(configPath, receipt);
+  const receiptValue = submissionSchema.parse(await verifyTaskAgentReceipt(assignment.run, rework ? `rework-implementation-${rework.attempt}` : 'implement-approved-issue', thread, 'open-implementer'));
   if (receiptValue.pr !== submission.pr || receiptValue.head !== submission.head) {
     throw new VerbRefusal('Implementation submission differs from the verified T3 step result.');
   }
   const route = implementationRoute(configPath, assignment.issue);
-  const current = await assignWorkflowTask(configPath, assignment.issue);
-  if (current.run !== assignment.run || current.requirements !== assignment.requirements) {
-    throw new VerbRefusal('Approved requirements changed before implementation submission.');
-  }
+  assertCurrentWorkflowScope(await assignWorkflowTask(configPath, assignment.issue), assignment, 'implementation submission');
   verifyWorkflowPull(route, assignment.issue, submission);
   return recordWorkflowCandidate(config, managementKey(configPath), assignment, thread,
-    { repository: route.repository, pr: submission.pr, head: submission.head });
+    { repository: route.repository, pr: submission.pr, head: submission.head }, rework?.previous);
 }
 
 /** Reobserve the assigned GitHub route before accepting current CI or a decision. */
