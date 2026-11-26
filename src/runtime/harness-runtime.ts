@@ -9,7 +9,7 @@ import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { loadConfig } from '../config/config-file.js';
 import { runtimeSmoke } from './harness-runtime-smoke.js';
-import { prepareRuntimeState } from './prepare-runtime-state.js';
+import { prepareRuntimeState, workflowDecisionPolicyMarker } from './prepare-runtime-state.js';
 
 const runtimeCommandTimeoutMs = 1_200_000;
 const runtimeOutputMebibytes = 16;
@@ -78,6 +78,7 @@ export function activateRuntime(root: string, stage: ((release: string, current:
     finishActivation();
     const current = target(join(root, 'current'));
     const activate = (release: string) => {
+      requireActivationPolicy(root, current, release);
       const bin = join(root, 'bin');
       mkdirSync(bin, { recursive: true });
       switchLink(bin, 'i247', '../current/bin/i247');
@@ -109,6 +110,13 @@ export function activateRuntime(root: string, stage: ((release: string, current:
       throw error;
     }
   } finally { rmSync(lock, { recursive: true }); }
+}
+
+function requireActivationPolicy(root: string, current: string | null, proposed: string) {
+  const usesExactDecisions = (release: string) => existsSync(resolve(root, release, workflowDecisionPolicyMarker));
+  if (current && usesExactDecisions(current) && !usesExactDecisions(proposed)) {
+    throw new Error('Target runtime predates the active exact-CI decision policy. The current runtime remains active.');
+  }
 }
 
 /** Fresh releases never share dependencies with the development checkout or each other. */
