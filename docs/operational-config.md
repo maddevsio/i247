@@ -222,3 +222,31 @@ reading keeps its reason and does not cross the threshold. Briefing and
 Other settings require a separate change to the installation. An incompatible
 reload keeps the accepted revision. If a role signal fails after commit, the
 recorded fact remains available and a repeated reload retries its signal.
+
+## Workflow notifications
+
+An owner channel can opt into `observer-fact`, `supervisor-result`, or
+`task-started`. Set `notifications.workflowOrigin` to the T3 web origin used
+by the recipient, and set `t3.environmentId` to the linked T3 environment.
+The server renders each selected event as a short message with a link to its
+workflow run. The supervisor event reports a structured disposition from the
+scope check. Task start is emitted after the assignee's receipt and briefing
+are confirmed. Chat text stays in T3.
+
+Use the existing channel setup with credential and recipient references, for
+example:
+
+```yaml
+notifications:
+  workflowOrigin: https://t3.example.org
+  channels:
+    operations:
+      driver: telegram
+      events: [observer-fact, supervisor-result, task-started]
+      tokenEnv: I247_TELEGRAM_TOKEN
+      chatIdEnv: I247_TELEGRAM_CHAT_ID
+```
+
+Keep those values in the T3 server environment or use the existing private
+file references. i247 records the event once before sending. An uncertain
+send stays recorded and does not repeat on workflow replay.

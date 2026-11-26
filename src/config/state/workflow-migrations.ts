@@ -93,7 +93,13 @@ const schemaV5 = `
     );
   `;
 
-const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5];
+const schemaV6 = `
+    CREATE TABLE workflow_notification (
+      id TEXT PRIMARY KEY, event TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0 CHECK (sent IN (0, 1))
+    );
+  `;
+
+const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const policyStorageRevision = 4;

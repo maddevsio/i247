@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { SendDriver } from '../schedules/schedule-driver.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { humanDigest } from './human-digest.js';
+import { workflowNotificationText } from './workflow-event.js';
 
 const homePrefix = '~/';
 const telegramRequestTimeoutMs = 30_000;
@@ -36,8 +37,10 @@ function readReference(reference: Reference) {
 
 /** No retries. Never propagate URLs, response bodies or transport errors containing secrets. */
 export function telegramDriver(channel: Channel, http: typeof fetch = fetch, language = 'en'): SendDriver {
-  const format = (message: Parameters<SendDriver['send']>[0]) => channel.format === 'compact'
-    ? message.message : humanDigest(message, language, channel.timezone);
+  const format = (message: Parameters<SendDriver['send']>[0]) => {
+    const rendered = message.event ? { ...message, message: workflowNotificationText(message.event) } : message;
+    return channel.format === 'compact' ? rendered.message : humanDigest(rendered, language, channel.timezone);
+  };
   return { format, async send(message) {
     let stage: FailureStage = 'credential-reference';
     let payloadLength: number | undefined;

@@ -5,6 +5,8 @@ import type { FactoryConfig } from '../config/config.js';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
 import { TaskAdmissionBlocked, VerbRefusal } from '../model/verb-refusal.js';
+import { supervisorOutcome } from '../notifications/workflow-event.js';
+import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { github } from '../pr/pr-observation.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
@@ -29,6 +31,20 @@ function selected(configPath: string, issue: number) {
     throw new VerbRefusal('Workflow issue is not selected by this installation.');
   }
   return { config, contract, key: managementKey(configPath) };
+}
+
+const supervisorResult = z.object({ outcome: supervisorOutcome });
+
+export async function notifySupervisorResult(configPath: string, run: string, issue: number, receipt: { threadId: string; environment?: string }) {
+  const { config, key } = selected(configPath, issue);
+  const environment = config.t3!.environmentId;
+  if ((receipt.environment && receipt.environment !== environment) || await currentManagementRun(config, key) !== run) {
+    throw new VerbRefusal('Notification does not match the admitted supervisor run and issue.');
+  }
+  const thread = { threadId: receipt.threadId, environment };
+  authorize(config, { role: config.topology.entrypoint, sessionId: thread.threadId }, 'supervision.read');
+  const { outcome } = supervisorResult.parse(await verifyManagementAgentReceipt(run, 'supervisor-scope', thread, 'supervisor-briefing'));
+  return notifyWorkflowEvent(config, configPath, { type: 'supervisor-result', payload: { issue, outcome } }, [run, String(issue)], run);
 }
 
 export async function observeWorkflowClaim(configPath: string, issue: number, receipt: { threadId: string; environment?: string }) {
