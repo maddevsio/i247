@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import { loadConfig } from '../config/config-file.js';
@@ -13,7 +12,6 @@ import { verifyActiveManagementRun } from './workflow-receipts.js';
 import { managementRoute } from '../task/workflow-task-admission.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 
-const execute = promisify(execFile);
 const wakeReceipt = managementFactInput.extend({ run: z.string().min(1) });
 
 export function readManagementHostObservation() {
@@ -64,7 +62,8 @@ export async function wakeConfiguredManagementRole(path: string, fact: { audienc
   await confirmRoleFact(config, key, fact.run, fact);
   const channel = roleChannel(run, fact.audience);
   const [command, ...prefix] = cliCommand(['t3']);
-  await execute(command, [...prefix, 'workflow', 'signal', '--workflow', workflow, '--channel', channel,
+  const { execFile } = await import('node:child_process');
+  await promisify(execFile)(command, [...prefix, 'workflow', 'signal', '--workflow', workflow, '--channel', channel,
     '--id', `${channel}-${fact.id}`, JSON.stringify(fact.id)], { encoding: 'utf8', timeout: 30000 });
   return true;
 }
