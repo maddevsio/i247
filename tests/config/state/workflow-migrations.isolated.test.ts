@@ -60,7 +60,7 @@ it('creates schema once and preserves the exact v7 run, assignment and STOP on u
       expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
       expect(database.prepare('SELECT run FROM management_run').get()).toMatchObject({ run: 'retained' });
       expect(database.prepare('SELECT issue, requirements FROM workflow_assignment').get()).toMatchObject({ issue: 878, requirements: 'approved' });
-      expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 5 });
+      expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 6 });
       expect(database.prepare('SELECT base, tested, notes FROM workflow_revision_decision').get()).toEqual({ base: '', tested: '', notes: 'Prior approval' });
       expect(() => assertManagementRunning(config, path)).toThrow('STOP is active');
     } finally { database.close(); vi.restoreAllMocks(); }

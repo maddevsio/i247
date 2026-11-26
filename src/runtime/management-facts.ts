@@ -3,7 +3,7 @@ import { readWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { assignmentRun, managementStopped, recordedManagementRun, updateManagement } from './management-state.js';
+import { assignmentRun, managementKey, managementStopped, readManagement, recordedManagementRun, updateManagement } from './management-state.js';
 
 export const managementFactInput = z.object({
   audience: z.string().regex(/^[a-z][a-z0-9_-]*$/),
@@ -44,13 +44,25 @@ export function recordRoleFact(config: FactoryConfig, key: string, run: string, 
 }
 
 export function writeRoleFact(database: DatabaseSync, run: string, fact: FactInput, read: () => RoleObservation) {
-  const previous = database.prepare('SELECT observation FROM management_fact WHERE run = ? AND audience = ? AND id = ?')
-    .get(run, fact.audience, fact.id);
-  if (previous) return roleObservation.parse(JSON.parse(String(previous.observation)));
+  const previous = storedRoleFact(database, run, fact);
+  if (previous) return previous;
   const observation = roleObservation.parse(read());
   database.prepare('INSERT INTO management_fact (run, audience, id, observation) VALUES (?, ?, ?, ?)')
     .run(run, fact.audience, fact.id, JSON.stringify(observation));
   return observation;
+}
+
+function storedRoleFact(database: DatabaseSync, run: string, fact: FactInput) {
+  const row = database.prepare('SELECT observation FROM management_fact WHERE run = ? AND audience = ? AND id = ?')
+    .get(run, fact.audience, fact.id);
+  return row ? roleObservation.parse(JSON.parse(String(row.observation))) : null;
+}
+
+export function readStoredRoleFact(config: FactoryConfig, path: string, run: string, fact: FactInput) {
+  return readManagement(config, path, database => {
+    requireRun(recordedManagementRun(database, managementKey(path)), run);
+    return storedRoleFact(database, run, fact);
+  });
 }
 
 export function nextRoleFact(config: FactoryConfig, key: string, run: string, audience: ManagementAudience) {

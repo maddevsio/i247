@@ -2,9 +2,10 @@ import { promisify } from 'node:util';
 import { z } from 'zod';
 import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { hostLoadSensor } from '../sensors/host-load.js';
 import { cliCommand } from './cli-command.js';
-import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
+import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, readStoredRoleFact, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
 import { crossedThresholds } from '../sensors/sensor-threshold.js';
 import { activeManagementPolicy } from './active-management-policy.js';
 import { managementKey } from './management-state.js';
@@ -50,6 +51,17 @@ export async function observeManagementRole(input: unknown) {
   const { config, key, run } = await observationTarget(fact.audience, observationConfigPath());
   const observation = await recordRoleFact(config, key, run, fact, readManagementHostObservation);
   return { ...fact, run, observation: hostObservation.parse(observation) };
+}
+
+export async function notifyManagementObservation(input: unknown, sourceRun: string) {
+  const fact = wakeReceipt.parse(input);
+  const path = observationConfigPath();
+  const { config, run } = await observationTarget(fact.audience, path);
+  if (run !== fact.run) throw new VerbRefusal('Notification does not match the active observation run.');
+  const saved = hostObservation.parse(readStoredRoleFact(config, path, run, fact));
+  return notifyWorkflowEvent(config, path, {
+    type: 'observer-fact', payload: { factId: fact.id, audience: fact.audience, load5: saved.load5 },
+  }, [run, fact.audience, fact.id], sourceRun, saved.observedAt);
 }
 
 export async function wakeManagementRole(input: unknown) {

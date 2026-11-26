@@ -1,4 +1,5 @@
 import { env } from 'node:process';
+import { notificationReceipt } from './v17/notification.ts';
 import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { hostReading, observationOperations } from './v11/roles.ts';
@@ -12,13 +13,16 @@ function installedOperations() {
 
 export default T3.workflow(
   'i247-observe-host',
-  { version: 2, payload },
-  Effect.fn(function* (input) {
+  { version: 3, payload },
+  Effect.fn(function* (input: typeof payload.Type, context: T3RunContext) {
     const fact = yield* T3.step('record-host-fact', {
       returns: Schema.Struct({ ...payload.fields, run: Schema.String, observation: hostReading }),
     }, Effect.tryPromise(async () => (await installedOperations()).observeManagementRole(input)));
     yield* T3.step('signal-fact-audience', { returns: Schema.Boolean }, Effect.tryPromise(async () => {
       return (await installedOperations()).wakeManagementRole(fact);
+    }));
+    yield* T3.step('notify-host-fact', { returns: notificationReceipt }, Effect.tryPromise(async () => {
+      return (await installedOperations()).notifyManagementObservation(fact, context.id);
     }));
     return fact;
   }),

@@ -1,0 +1,161 @@
+import { writeFileSync } from 'node:fs';
+import { afterEach, expect, it, vi } from 'vitest';
+import { stringify } from 'yaml';
+import { runCli } from '../../src/cli/cli.js';
+import type { FactoryConfig } from '../../src/config/config.js';
+import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
+import * as channel from '../../src/notifications/notification-driver.js';
+import { notifyWorkflowEvent } from '../../src/notifications/workflow-notification.js';
+import { notifyManagementObservation, observeManagementRole } from '../../src/runtime/management-observation.js';
+import { notifySupervisorResult } from '../../src/task/workflow-task-admission.js';
+import * as receipts from '../../src/runtime/workflow-receipts.js';
+import { hostLoadSensor } from '../../src/sensors/host-load.js';
+import { bindImplementation } from '../../src/task/workflow-implementation.js';
+import * as taskAdmission from '../../src/task/workflow-task-admission.js';
+import { managementKey, recordManagementRun, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
+import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+
+const source = { run: 'native-observer', occurredAt: '2026-11-26T02:05:26.081Z' };
+const observer = { type: 'observer-fact', payload: { factId: 'host-1', audience: 'supervisor', load5: 5.64 } } as const;
+const secret = 'i247-test-credential-value';
+const chat = 'i247-test-private-recipient';
+const managementRun = 'native-management';
+const thread = { threadId: 'authoritative-role', environment: 'fixture-environment' };
+
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+function configure(config: FactoryConfig, path: string) {
+  config.githubReadiness!.testFixture = true;
+  config.t3 = { environmentId: 'fixture-environment', management: {
+    ref: 'i247-management', params: { issue: 878, project: 'fixture' },
+  } };
+  config.notifications = { workflowOrigin: 'https://t3.example.test', channels: {
+    facts: { driver: 'telegram', events: ['observer-fact'], tokenEnv: 'I247_WORKFLOW_TEST_SECRET', chatIdEnv: 'I247_WORKFLOW_TEST_CHAT' },
+  } };
+  writeFileSync(path, stringify(config));
+  vi.stubEnv('I247_WORKFLOW_TEST_SECRET', secret);
+  vi.stubEnv('I247_WORKFLOW_TEST_CHAT', chat);
+  return recordManagementRun(config, managementKey(path), () => ({ runId: managementRun, workflow: 'i247-management', status: 'running' }));
+}
+
+function receipt(config: FactoryConfig) {
+  const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config), { readOnly: true });
+  try { return db.prepare('SELECT id, event, sent FROM workflow_notification ORDER BY id').all(); }
+  finally { db.close(); }
+}
+
+it('routes the typed observer fact and confirms the same identity without sending twice', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    await configure(config, path);
+    const network = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', network);
+    const send = channel.notificationDriver;
+    const driver = vi.fn(send(config, ['observer-fact']).send);
+    vi.spyOn(channel, 'notificationDriver').mockReturnValue({ send: driver });
+    const first = await notifyWorkflowEvent(config, path, observer, ['native-management', 'supervisor', 'host-1'], source.run, source.occurredAt);
+    expect(first).toMatchObject({ status: 'sent', id: expect.stringMatching(/^[a-f0-9]{64}$/) as unknown });
+    const repeated = await notifyWorkflowEvent(config, path, observer, ['native-management', 'supervisor', 'host-1'], 'replayed-native-observer');
+    expect(repeated).toEqual(first);
+    expect(network).toHaveBeenCalledOnce();
+    const [endpoint, options] = network.mock.lastCall!;
+    expect(String(endpoint).includes(secret)).toBe(true);
+    const body = JSON.parse(String(options?.body)) as { chat_id: string; text: string };
+    expect(body).toMatchObject({ chat_id: chat, text: expect.stringContaining('Host load observed for supervisor: load5 5.64.') as unknown });
+    const [saved] = receipt(config);
+    expect(saved).toMatchObject({ id: first.id, sent: 1 });
+    const envelope: unknown = JSON.parse(String(saved.event));
+    expect(envelope).toEqual({ ...observer, id: first.id, version: 1, occurredAt: source.occurredAt,
+      source: 'https://t3.example.test/workflows?env=fixture-environment&run=native-observer' });
+    expect(driver).toHaveBeenCalledWith(expect.objectContaining({ event: envelope }));
+    expect(body.text).toContain('run=native-observer');
+    const outputs: string[] = [];
+    await runCli(['briefing', '--config', path, '--role', 'dispatcher', '--format', 'json'], value => outputs.push(value));
+    const retained = JSON.stringify([first, repeated, saved, ...outputs]);
+    expect(retained).not.toContain(secret);
+    expect(retained).not.toContain(chat);
+  });
+});
+
+it('uses the durable sensor fact and refuses to publish a foreign or missing fact', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    await configure(config, path);
+    config.t3!.management!.intervals = { supervisorWaitMs: 1000, coordinatorWaitMs: 1000 };
+    writeFileSync(path, stringify(config));
+    vi.stubEnv('I247_WORKFLOW_CONFIG', path);
+    const route = { role: 'supervisor', model: { instanceId: 'codex', model: 'model' } };
+    vi.spyOn(taskAdmission, 'managementRoute').mockResolvedValue({
+      project: 'fixture', repository: 'team/target', run: managementRun,
+      supervisor: route, coordinator: { ...route, role: 'dispatcher' }, intervals: config.t3!.management!.intervals,
+    });
+    vi.spyOn(receipts, 'verifyActiveManagementRun').mockResolvedValue();
+    const network = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', network);
+    const sensor = vi.spyOn(hostLoadSensor, 'read').mockReturnValue({ load5: null, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
+    const fact = await observeManagementRole({ audience: 'supervisor', id: 'host-2' });
+    sensor.mockReturnValue({ load5: 22, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
+    await expect(notifyManagementObservation({ ...fact, run: 'foreign' }, source.run)).rejects.toThrow('active observation run');
+    await expect(notifyManagementObservation({ ...fact, id: 'missing' }, source.run)).rejects.toThrow();
+    expect(network).not.toHaveBeenCalled();
+    await expect(notifyManagementObservation(fact, source.run)).resolves.toMatchObject({ status: 'sent' });
+    expect(String(network.mock.lastCall?.[1]?.body)).toContain('load5 unavailable');
+    const [saved] = receipt(config);
+    expect(JSON.parse(String(saved.event))).toMatchObject({ occurredAt: fact.observation.observedAt, payload: { factId: fact.id, load5: null } });
+  });
+});
+
+it('routes only confirmed supervisor and task-start receipts to their configured channel', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    await configure(config, path);
+    config.notifications!.channels.responses = {
+      driver: 'telegram', events: ['supervisor-result', 'task-started'], format: 'compact',
+      tokenEnv: 'I247_WORKFLOW_TEST_SECRET', chatIdEnv: 'I247_WORKFLOW_TEST_CHAT',
+    };
+    config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
+    config.topology.actors = { ...config.topology.actors, implementer: { placement: 'standalone' } };
+    writeFileSync(path, stringify(config));
+    const network = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', network);
+    const assignment = await recordWorkflowAssignment(config, managementKey(path), 878, () => 'approved scope');
+    const supervisor = vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockRejectedValueOnce(new Error('wrong role receipt'));
+    supervisor.mockResolvedValue({ outcome: 'blocked', summary: 'private chat transcript text' });
+    const bind = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ briefingRead: false });
+    await expect(notifySupervisorResult(path, managementRun, 879, thread)).rejects.toThrow('issue is not selected');
+    await expect(notifySupervisorResult(path, managementRun, 878, { ...thread, environment: 'foreign' })).rejects.toThrow('admitted supervisor run and issue');
+    await expect(notifySupervisorResult(path, 'unknown-run', 878, thread)).rejects.toThrow('admitted supervisor run and issue');
+    await expect(notifySupervisorResult(path, managementRun, 878, thread)).rejects.toThrow('Forbidden: supervision.read');
+    config.roles.dispatcher.permissions.push('supervision.read');
+    writeFileSync(path, stringify(config));
+    await expect(notifySupervisorResult(path, managementRun, 878, thread)).rejects.toThrow('wrong role receipt');
+    await expect(bindImplementation(path, assignment, thread)).rejects.toThrow('briefing was not confirmed');
+    expect(network).not.toHaveBeenCalled();
+    await expect(notifySupervisorResult(path, managementRun, 878, thread)).resolves.toMatchObject({ status: 'sent' });
+    bind.mockResolvedValue({ briefingRead: true });
+    await expect(bindImplementation(path, assignment, thread)).resolves.toEqual(thread);
+    await bindImplementation(path, assignment, thread);
+    const rendered = network.mock.calls.map(([, options]) => String(options?.body));
+    expect(rendered).toHaveLength(2);
+    expect(rendered[0]).toContain('Supervisor result for issue #878: blocked.');
+    expect(rendered[0]).not.toContain('private chat transcript text');
+    expect(rendered[1]).toContain('Task #878 started.');
+    expect(receipt(config)).toHaveLength(2);
+  });
+});
+
+it('keeps an uncertain send and never repeats the same effect or exposes the transport failure', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    await configure(config, path);
+    const network = vi.fn<typeof fetch>(async () => { throw new Error(secret + ' ' + chat); });
+    vi.stubGlobal('fetch', network);
+    const disabled = await notifyWorkflowEvent(config, path, { type: 'task-started', payload: { issue: 878, threadId: thread.threadId } }, [managementRun, '878'], managementRun);
+    expect(disabled).toEqual({ id: null, status: 'disabled' });
+    const send = () => notifyWorkflowEvent(config, path, observer, [managementRun, 'supervisor', 'host-3'], source.run);
+    const pending = await send();
+    expect(pending).toMatchObject({ status: 'unknown' });
+    expect(await send()).toEqual(pending);
+    expect(network).toHaveBeenCalledOnce();
+    const saved = receipt(config);
+    expect(saved).toMatchObject([{ id: pending.id, sent: 0 }]);
+    expect(JSON.stringify([pending, saved])).not.toContain(secret);
+    expect(JSON.stringify([pending, saved])).not.toContain(chat);
+  });
+});

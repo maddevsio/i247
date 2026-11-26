@@ -1,3 +1,4 @@
+import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
 import { task } from './v12/task.ts';
 import { intervals, readHost, rolePasses, roleRoute } from './v11/roles.ts';
@@ -11,7 +12,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 16, payload: Schema.Struct({
+  { version: 17, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -26,7 +27,7 @@ export default T3.workflow(
 
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
-    const claimed = issue === undefined ? null : yield* claimAssignment(paths, selected.repository, issue, supervisor, coordinator);
+    const claimed = issue === undefined ? null : yield* claimAssignment(paths, selected.run, selected.repository, issue, supervisor, coordinator);
     const assignment = claimed?.assignment;
     const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment }, {
       key: `assignment-${assignment.run}-${assignment.issue}`,
@@ -57,14 +58,17 @@ function* openManagementRole(step: string, paths: Runtime, selected: ManagementR
   return opened.thread;
 }
 
-function* claimAssignment(paths: Runtime, repository: string, issue: number, supervisor: T3Thread, coordinator: T3Thread) {
+function* claimAssignment(paths: Runtime, run: string, repository: string, issue: number, supervisor: T3Thread, coordinator: T3Thread) {
   const observation = yield* readHost("observe-host-load", paths.runtimeRoot);
   const issueUrl = `https://github.com/${repository}/issues/${issue}`;
   const briefing = yield* T3.agent("supervisor-scope", {
     thread: supervisor,
-    brief: `Read ${issueUrl}. Summarize the existing owner-approved scope and any reported blocker. Host sensor: ${JSON.stringify(observation)}. Keep this step read-only.`,
-    returns: Schema.Struct({ summary: Schema.String }),
+    brief: `Read ${issueUrl}. Summarize the existing owner-approved scope and any reported blocker. Return outcome observed for a confirmed scope, blocked for a reported blocker, or unknown when verification is unavailable. Host sensor: ${JSON.stringify(observation)}. Keep this step read-only.`,
+    returns: Schema.Struct({ summary: Schema.String, outcome: Schema.Union([Schema.Literal("observed"), Schema.Literal("blocked"), Schema.Literal("unknown")]) }),
   });
+  yield* T3.step("notify-supervisor-result", { returns: notificationReceipt }, Effect.tryPromise(async () => {
+    return (await taskOperations(paths.runtimeRoot)).notifySupervisorResult(paths.configPath, run, issue, briefing.thread);
+  }));
   const choice = yield* T3.agent("coordinator-assignment", {
     thread: coordinator,
     brief: `Check ${issueUrl}. Supervisor observation: ${briefing.value.summary}. If this owner-selected issue is ready, return its number as issue. Return zero if blocked. The workflow confirms GitHub scope and records the assignment.`,

@@ -1,3 +1,4 @@
+import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { z } from 'zod';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
@@ -45,7 +46,11 @@ export async function bindImplementation(configPath: string, assignment: Workflo
   const { config, thread } = worker(configPath, receipt);
   const receiptResult = briefing.parse(await verifyTaskAgentReceipt(assignment.run, 'open-implementer', thread));
   if (!receiptResult.briefingRead) throw new VerbRefusal('Implementer briefing was not confirmed.');
-  return bindWorkflowImplementer(config, managementKey(configPath), assignment, thread);
+  const bound = await bindWorkflowImplementer(config, managementKey(configPath), assignment, thread);
+  await notifyWorkflowEvent(config, configPath, {
+    type: 'task-started', payload: { issue: assignment.issue, threadId: bound.threadId },
+  }, [assignment.run, String(assignment.issue)], assignment.run);
+  return bound;
 }
 
 function worker(configPath: string, receipt: Thread) {
