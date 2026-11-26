@@ -78,7 +78,7 @@ export function readWorkflowTaskState(config: FactoryConfig, configPath: string,
     const { run, requirements, threadId, environment, repository, pr, head } = taskStateRow.parse(row);
     const candidate = repository && pr && head ? { repository, pr, head } : null;
     const decisions = candidate ? taskDecisionRow.array().parse(database.prepare(`
-      SELECT purpose, verdict, notes, publication, base, tested FROM workflow_decision
+      SELECT purpose, verdict, notes, publication, base, tested FROM workflow_revision_decision
       WHERE run = ? AND head = ? AND publication IS NOT NULL ORDER BY purpose DESC
     `).all(run, candidate.head)) : [];
     return { assignment: { run, issue, requirements }, threadId, environment, candidate, decisions };
