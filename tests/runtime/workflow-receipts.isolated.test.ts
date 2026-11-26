@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { cliCommand } from '../../src/runtime/cli-command.js';
-import { verifyAcceptanceRetryAgent, verifyManagementAgentReceipt, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from \'../../src/runtime/workflow-receipts.js\';
+import { verifyAcceptanceRetryAgent, verifyManagementAgentReceipt, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
 
 vi.mock('../../src/runtime/cli-command.js', () => ({ cliCommand: vi.fn() }));
 
