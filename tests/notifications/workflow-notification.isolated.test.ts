@@ -40,8 +40,14 @@ function configure(config: FactoryConfig, path: string) {
 
 function receipt(config: FactoryConfig) {
   const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config), { readOnly: true });
-  try { return db.prepare('SELECT id, event, sent FROM workflow_notification ORDER BY id').all(); }
+  try { return db.prepare('SELECT e.id, e.event, r.channel, r.sent FROM workflow_notification e JOIN workflow_notification_route r ON r.id = e.id ORDER BY e.id, r.channel').all(); }
   finally { db.close(); }
+}
+
+function expectSecretFree(artifacts: unknown) {
+  const serialized = JSON.stringify(artifacts);
+  expect(serialized).not.toContain(secret);
+  expect(serialized).not.toContain(chat);
 }
 
 it('routes the typed observer fact and confirms the same identity without sending twice', async () => {
@@ -49,9 +55,8 @@ it('routes the typed observer fact and confirms the same identity without sendin
     await configure(config, path);
     const network = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
     vi.stubGlobal('fetch', network);
-    const send = channel.notificationDriver;
-    const driver = vi.fn(send(config, ['observer-fact']).send);
-    vi.spyOn(channel, 'notificationDriver').mockReturnValue({ send: driver });
+    const driver = vi.fn(channel.notificationChannelDriver(config, config.notifications!.channels.facts).send);
+    vi.spyOn(channel, 'notificationChannelDriver').mockReturnValue({ send: driver });
     const first = await notifyWorkflowEvent(config, path, observer, ['native-management', 'supervisor', 'host-1'], source.run, source.occurredAt);
     expect(first).toMatchObject({ status: 'sent', id: expect.stringMatching(/^[a-f0-9]{64}$/) as unknown });
     const repeated = await notifyWorkflowEvent(config, path, observer, ['native-management', 'supervisor', 'host-1'], 'replayed-native-observer');
@@ -70,9 +75,7 @@ it('routes the typed observer fact and confirms the same identity without sendin
     expect(body.text).toContain('run=native-observer');
     const outputs: string[] = [];
     await runCli(['briefing', '--config', path, '--role', 'dispatcher', '--format', 'json'], value => outputs.push(value));
-    const retained = JSON.stringify([first, repeated, saved, ...outputs]);
-    expect(retained).not.toContain(secret);
-    expect(retained).not.toContain(chat);
+    expectSecretFree([first, repeated, saved, ...outputs]);
   });
 });
 
@@ -118,7 +121,7 @@ it('routes only confirmed supervisor and task-start receipts to their configured
     const assignment = await recordWorkflowAssignment(config, managementKey(path), 878, () => 'approved scope');
     const supervisor = vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockRejectedValueOnce(new Error('wrong role receipt'));
     supervisor.mockResolvedValue({ outcome: 'blocked', summary: 'private chat transcript text' });
-    const bind = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ briefingRead: false });
+    const bind = vi.spyOn(receipts, 'readTaskAgentReceipt').mockResolvedValue({ runId: 'verified-task-child', result: { briefingRead: false } });
     await expect(notifySupervisorResult(path, managementRun, 879, thread)).rejects.toThrow('issue is not selected');
     await expect(notifySupervisorResult(path, managementRun, 878, { ...thread, environment: 'foreign' })).rejects.toThrow('admitted supervisor run and issue');
     await expect(notifySupervisorResult(path, 'unknown-run', 878, thread)).rejects.toThrow('admitted supervisor run and issue');
@@ -129,7 +132,7 @@ it('routes only confirmed supervisor and task-start receipts to their configured
     await expect(bindImplementation(path, assignment, thread)).rejects.toThrow('briefing was not confirmed');
     expect(network).not.toHaveBeenCalled();
     await expect(notifySupervisorResult(path, managementRun, 878, thread)).resolves.toMatchObject({ status: 'sent' });
-    bind.mockResolvedValue({ briefingRead: true });
+    bind.mockResolvedValue({ runId: 'verified-task-child', result: { briefingRead: true } });
     await expect(bindImplementation(path, assignment, thread)).resolves.toEqual(thread);
     await bindImplementation(path, assignment, thread);
     const rendered = network.mock.calls.map(([, options]) => String(options?.body));
@@ -137,6 +140,7 @@ it('routes only confirmed supervisor and task-start receipts to their configured
     expect(rendered[0]).toContain('Supervisor result for issue #878: blocked.');
     expect(rendered[0]).not.toContain('private chat transcript text');
     expect(rendered[1]).toContain('Task #878 started.');
+    expect(rendered[1]).toContain('run=verified-task-child');
     expect(receipt(config)).toHaveLength(2);
   });
 });
@@ -155,7 +159,59 @@ it('keeps an uncertain send and never repeats the same effect or exposes the tra
     expect(network).toHaveBeenCalledOnce();
     const saved = receipt(config);
     expect(saved).toMatchObject([{ id: pending.id, sent: 0 }]);
-    expect(JSON.stringify([pending, saved])).not.toContain(secret);
-    expect(JSON.stringify([pending, saved])).not.toContain(chat);
+    expectSecretFree([pending, saved]);
+  });
+});
+
+
+it('continues healthy routes after send or receipt failure without replaying either route', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    await configure(config, path);
+    const configured = config.notifications!.channels.facts;
+    config.notifications!.channels.healthy = { ...configured, chatIdEnv: 'I247_WORKFLOW_TEST_HEALTHY' };
+    config.notifications!.channels.unconfirmed = { ...configured, chatIdEnv: 'I247_WORKFLOW_TEST_UNCONFIRMED' };
+    vi.stubEnv('I247_WORKFLOW_TEST_HEALTHY', 'healthy-test-route');
+    vi.stubEnv('I247_WORKFLOW_TEST_UNCONFIRMED', 'unconfirmed-test-route');
+    const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+    try {
+      db.exec(`CREATE TRIGGER lose_receipt BEFORE UPDATE ON workflow_notification_route
+        WHEN OLD.channel = 'unconfirmed' BEGIN SELECT RAISE(ABORT, 'controlled reply recording failure'); END`);
+      const network = vi.fn<typeof fetch>(async (_url, options) => {
+        if (String(options?.body).includes(chat)) throw new Error(secret);
+        return Response.json({ ok: true });
+      });
+      vi.stubGlobal('fetch', network);
+      const publish = () => notifyWorkflowEvent(config, path, observer, [managementRun, 'supervisor', 'host-4'], source.run);
+      const outcome = await publish();
+      expect(outcome).toMatchObject({ status: 'unknown' });
+      const rows = receipt(config);
+      expect(rows.map(({ channel: name, sent }) => [name, sent])).toEqual([['facts', 0], ['healthy', 1], ['unconfirmed', 0]]);
+      expect(new Set(rows.map(row => row.event)).size).toBe(1);
+      expect(await publish()).toEqual(outcome);
+      expect(network).toHaveBeenCalledTimes(3);
+    } finally { db.close(); }
+  });
+});
+
+it('preserves a confirmed task binding if the notification reservation cannot be written', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    await configure(config, path);
+    config.notifications!.channels.facts.events = ['task-started'];
+    config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
+    config.topology.actors = { ...config.topology.actors, implementer: { placement: 'standalone' } };
+    writeFileSync(path, stringify(config));
+    const assignment = await recordWorkflowAssignment(config, managementKey(path), 878, () => 'approved scope');
+    vi.spyOn(receipts, 'readTaskAgentReceipt').mockResolvedValue({ runId: 'verified-task-child', result: { briefingRead: true } });
+    const network = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', network);
+    const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+    try {
+      db.exec(`CREATE TRIGGER refuse_reservation BEFORE INSERT ON workflow_notification_route
+        BEGIN SELECT RAISE(ABORT, 'controlled storage unavailable'); END`);
+      await expect(bindImplementation(path, assignment, thread)).resolves.toEqual(thread);
+      expect(db.prepare('SELECT thread FROM workflow_implementer WHERE run = ?').get(managementRun)).toEqual({ thread: thread.threadId });
+      expect(db.prepare('SELECT id FROM workflow_notification').all()).toEqual([]);
+      expect(network).not.toHaveBeenCalled();
+    } finally { db.close(); }
   });
 });

@@ -39,8 +39,13 @@ export function verifyTerminalManagementRun(runId: string, workflow: string) {
 }
 
 export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string) {
+  return (await readTaskAgentReceipt(parentId, name, expected, briefing)).result;
+}
+
+export async function readTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string) {
   const child = await taskRun(parentId);
-  return verifyAgentAfterBriefing(child.steps, name, expected, briefing);
+  const result = verifyAgentAfterBriefing(child.steps, name, expected, briefing);
+  return { runId: child.run.runId, result };
 }
 
 export async function verifyRejectedAcceptance(parentId: string, publication: string) {

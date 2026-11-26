@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { cliCommand } from '../../src/runtime/cli-command.js';
-import { verifyAcceptanceRetryAgent, verifyManagementAgentReceipt, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
+import { readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyManagementAgentReceipt, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
 
 vi.mock('../../src/runtime/cli-command.js', () => ({ cliCommand: vi.fn() }));
 
@@ -24,6 +24,7 @@ function installT3Observations(observations: unknown) {
 it('follows the confirmed child workflow and verifies the completed agent receipt', async () => {
   installT3Observations({ parent, child });
   await expect(verifyTaskAgentReceipt('parent', 'open-implementer', owner)).resolves.toEqual({ briefingRead: true });
+  await expect(readTaskAgentReceipt('parent', 'open-implementer', owner)).resolves.toEqual({ runId: 'child', result: { briefingRead: true } });
   await expect(verifyTaskAgentReceipt('parent', 'implementation', owner, 'open-implementer')).resolves.toBe('candidate');
   await expect(verifyTaskAgentReceipt('parent', 'implementation', owner, 'not-read')).rejects.toThrow('did not confirm reading');
   await expect(verifyManagementAgentReceipt('parent', 'coordinator-assignment', owner, 'coordinator-briefing')).resolves.toEqual({ issue: 878 });
