@@ -9,10 +9,12 @@ import { VerbRefusal } from '../../model/verb-refusal.js';
 const hostSensor = 'host-load';
 const loadPath = 'load5';
 
+const hostConfig = z.object({ root: z.string(), sensor: sensorConfigSchema.nullable() });
 const storedPolicy = z.object({
   revision: z.int().positive(),
   contract: z.string(),
   above: z.number().nullable(),
+  host_config: z.string().transform(encoded => hostConfig.parse(JSON.parse(encoded))),
 });
 
 export type WorkflowPolicy = z.infer<typeof storedPolicy>;
@@ -28,18 +30,16 @@ function selectedPolicy(config: FactoryConfig) {
   const sensor = config.sensors?.[hostSensor];
   const load = sensor?.thresholds.filter(row => row.path === loadPath) ?? [];
   if (load.length > 1) throw new VerbRefusal('Configure only one host-load load5 threshold before starting or reloading management.');
-  const compatibility = sensor ? {
-    ...config,
-    sensors: { ...config.sensors, [hostSensor]: { ...sensor, thresholds: sensor.thresholds.filter(row => row.path !== loadPath) } },
-  } : config;
+  const settings = sensor ? { ...sensor, thresholds: sensor.thresholds.filter(row => row.path !== loadPath) } : null;
+  const compatibility = settings ? { ...config, sensors: { ...config.sensors, [hostSensor]: settings } } : config;
   const contract = createHash('sha256').update(orderedJson(compatibility)).digest('hex');
-  return { contract, above: load[0]?.above ?? null };
+  return { contract, above: load[0]?.above ?? null, host: { root: config.root, sensor: settings } };
 }
 
 export function readWorkflowPolicy(database: DatabaseSync, revision?: number) {
   const row = revision === undefined
-    ? database.prepare('SELECT revision, contract, above FROM management_policy ORDER BY revision DESC LIMIT 1').get()
-    : database.prepare('SELECT revision, contract, above FROM management_policy WHERE revision = ?').get(revision);
+    ? database.prepare('SELECT revision, contract, above, host_config FROM management_policy ORDER BY revision DESC LIMIT 1').get()
+    : database.prepare('SELECT revision, contract, above, host_config FROM management_policy WHERE revision = ?').get(revision);
   return row ? storedPolicy.parse(row) : null;
 }
 
@@ -52,15 +52,19 @@ export function writeWorkflowPolicy(database: DatabaseSync, config: FactoryConfi
   }
   if (previous?.above === desired.above) return previous;
   return storedPolicy.parse(database.prepare(
-    'INSERT INTO management_policy (contract, above) VALUES (?, ?) RETURNING revision, contract, above',
-  ).get(desired.contract, desired.above));
+    'INSERT INTO management_policy (contract, above, host_config) VALUES (?, ?, ?) RETURNING revision, contract, above, host_config',
+  ).get(desired.contract, desired.above, JSON.stringify(desired.host)));
 }
 
 export function applyWorkflowPolicy(config: FactoryConfig, active: WorkflowPolicy) {
-  const sensor = config.sensors?.[hostSensor];
-  if (!sensor && active.above === null) return config;
-  const settings = sensor ?? sensorConfigSchema.parse({});
-  const untouched = settings.thresholds.filter(value => value.path !== loadPath);
-  const thresholds = active.above === null ? untouched : [...untouched, { path: loadPath, above: active.above }];
-  return copyConfigSource(config, { ...config, sensors: { ...config.sensors, [hostSensor]: { ...settings, thresholds } } });
+  const { root, sensor } = active.host_config;
+  if (root !== config.root) throw new VerbRefusal('The active host-load policy belongs to a different project root.');
+  const sensors = { ...config.sensors };
+  if (!sensor) {
+    delete sensors[hostSensor];
+  } else {
+    const thresholds = active.above === null ? sensor.thresholds : [...sensor.thresholds, { path: loadPath, above: active.above }];
+    sensors[hostSensor] = { ...sensor, thresholds };
+  }
+  return copyConfigSource(config, { ...config, sensors });
 }

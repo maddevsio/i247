@@ -81,7 +81,7 @@ const schemaV3 = `
 
 const schemaV4 = `
     CREATE TABLE management_policy (
-      revision INTEGER PRIMARY KEY, contract TEXT NOT NULL, above REAL
+      revision INTEGER PRIMARY KEY, contract TEXT NOT NULL, above REAL, host_config TEXT NOT NULL
     );
   `;
 
