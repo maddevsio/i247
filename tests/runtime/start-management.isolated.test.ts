@@ -154,3 +154,21 @@ it('reports the disabled-workflows diagnostic from T3 stderr', async () => {
     expect(execFileSync).not.toHaveBeenCalled();
   });
 });
+
+it('lets a second SQLite connection take the write lock inside the T3 start call', async () => {
+  await withStartupFixture(async fixture => {
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
+    const { DatabaseSync } = await import('node:sqlite');
+    const { workflowDatabasePath } = await import('../../src/config/state/workflow-migrations.js');
+    const config = loadConfig(fixture.path);
+    vi.mocked(execFileSync).mockImplementation(() => {
+      const db = new DatabaseSync(workflowDatabasePath(config));
+      try {
+        db.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE; ROLLBACK;');
+      } finally { db.close(); }
+      return JSON.stringify({ run: receipt });
+    });
+    await startManagement(cliInput(['start', '--config', fixture.path], () => {}));
+    expect(execFileSync).toHaveBeenCalledOnce();
+  });
+});

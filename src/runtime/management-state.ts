@@ -96,29 +96,34 @@ function assertNotStopped(database: DatabaseSync) {
   }
 }
 
-export function recordManagementRun(config: FactoryConfig, key: string, start: () => ManagementRun) {
+export function recordManagementRun(config: FactoryConfig, key: string, start: () => ManagementRun | Promise<ManagementRun>) {
   const path = workflowDatabasePath(config, true);
   if (!existsSync(path)) migrateWorkflowDatabase(path, key);
   return recordWorkflowOperation(config, key, key, start);
 }
 
-export function recordWorkflowOperation(config: FactoryConfig, key: string, operation: string, start: () => ManagementRun) {
-  return updateManagement(config, key, database => {
+export async function recordWorkflowOperation(config: FactoryConfig, key: string, operation: string, start: () => ManagementRun | Promise<ManagementRun>) {
+  await updateManagement(config, key, database => {
     assertNotStopped(database);
     if (database.prepare('SELECT 1 FROM management_run WHERE key = ? AND exact_ci = 0').get(operation)) {
       throw new VerbRefusal('The existing run uses the earlier decision policy. Use a separately configured workflow installation.');
     }
     if (operation === key && config.t3?.management?.intervals) writeWorkflowPolicy(database, config, true);
-    const run = start();
+  });
+
+  const run = await start();
+  const stopped = await updateManagement(config, key, database => {
     database.prepare('INSERT OR IGNORE INTO management_run (key, run, workflow, exact_ci) VALUES (?, ?, ?, 1)')
       .run(operation, run.runId, run.workflow);
-    const confirmed = database.prepare('SELECT 1 FROM management_run WHERE key = ? AND run = ? AND workflow = ?')
+    const confirmed = database.prepare('SELECT 1 FROM management_run WHERE key = ? AND run = ? AND workflow = ? AND exact_ci = 1')
       .get(operation, run.runId, run.workflow);
     if (!confirmed) {
       throw new VerbRefusal('T3 returned a different run for the confirmed management key.');
     }
-    return run;
+    return managementStopped(database);
   });
+  if (stopped) throw new VerbRefusal('STOP is active for this installation. The T3 launch receipt was retained.');
+  return run;
 }
 
 export function currentManagementRun(config: FactoryConfig, key: string, operation = key) {

@@ -43,3 +43,48 @@ it('ties decisions to the exact assignment and rejects a different publication f
     await expect(requireWorkflowApproval(config, key, assignment, candidate, 'review', 'approve', revision)).resolves.toMatchObject({ publication });
   });
 });
+
+function deferred<Value>() {
+  let resolve!: (value: Value) => void;
+  const promise = new Promise<Value>(complete => { resolve = complete; });
+  return { promise, resolve };
+}
+
+it('reconciles concurrent stable-key launches and records a late receipt without overriding STOP', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    const key = managementKey(path);
+    const launched = deferred<void>();
+    const response = deferred<ReturnType<typeof receipt>>();
+    const first = recordManagementRun(config, key, () => {
+      launched.resolve();
+      return response.promise;
+    });
+    await launched.promise;
+    const secondLaunched = deferred<void>();
+    const second = recordManagementRun(config, key, () => {
+      secondLaunched.resolve();
+      return response.promise;
+    });
+    await secondLaunched.promise;
+
+    const { currentManagementRun, stopManagement, recordedManagementRun, updateManagement } = await import('../../src/runtime/management-state.js');
+    const checked = Promise.all([first, second].map(launch => expect(launch).rejects.toThrow('T3 launch receipt was retained')));
+    await stopManagement(config, key);
+    response.resolve(receipt('same'));
+    await checked;
+    await expect(currentManagementRun(config, key)).rejects.toThrow('STOP is active');
+    expect(await updateManagement(config, key, db => recordedManagementRun(db, key))).toBe('same');
+  });
+});
+
+it('reconciles the same native run after a lost launch response and refuses a foreign one', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    const key = managementKey(path);
+    const native = receipt('already-started');
+    await expect(recordManagementRun(config, key, () => {
+      throw new Error('native launch response lost');
+    })).rejects.toThrow('response lost');
+    await expect(recordManagementRun(config, key, () => native)).resolves.toEqual(native);
+    await expect(recordManagementRun(config, key, () => receipt('foreign'))).rejects.toThrow('different run');
+  });
+});
