@@ -41,14 +41,15 @@ export async function readManagementSensors(path: string, revision: number, audi
   const config = loadConfig(path);
   return Promise.all(ids.map(async id => {
     try {
-      if (id === 'host-load') {
+      if (id === 'host-load' && sensorAvailable(config, id, audience)) {
         const data = policyHostObservation(path, revision, retained);
         return { id, status: data.reason ? 'unavailable' : 'observed', data, reason: data.reason, thresholds: [] };
       }
-      const acquisition = config.sensors?.[id]?.command ? undefined : { bounded: true as const };
-      const { sensors } = await sense(config, config.id, id, audience, acquisition);
-      const entry = sensors[0];
-      if (entry) return { id, status: entry.status, data: entry.data, reason: 'reason' in entry ? entry.reason : null, thresholds: entry.thresholds };
+      if (id !== 'host-load') {
+        const { sensors } = await sense(config, config.id, id, audience, { bounded: true });
+        const entry = sensors[0];
+        if (entry) return { id, status: entry.status, data: entry.data, reason: 'reason' in entry ? entry.reason : null, thresholds: entry.thresholds };
+      }
     } catch {
       return { id, status: 'unavailable', data: null, reason: 'Sensor observation failed', thresholds: [] };
     }

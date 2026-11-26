@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/config-file.js';
 import { managementSensorLists, managementSensorListsFromPath, readManagementSensors } from '../../src/runtime/management-sensors.js';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
@@ -9,6 +9,8 @@ import { startManagement } from '../../src/runtime/start-management.js';
 import * as worker from '../../src/sensors/sensor-process.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+
+afterEach(() => vi.restoreAllMocks());
 
 it('selects role-specific lists once and isolates failing readings', async () => {
   await withStartupFixture(async ({ config, path }) => {
@@ -33,14 +35,22 @@ it('selects role-specific lists once and isolates failing readings', async () =>
     management.sensors.supervisor = [];
     save();
     expect(managementSensorListsFromPath(path).supervisor).toEqual([]);
-    const observed = await readManagementSensors(path, 1, 'supervisor', selected.supervisor);
-    expect(observed).toMatchObject([
-      { id: 'first', status: 'observed', data: { sample: 1 } },
-      { id: 'broken', status: 'unavailable', data: null },
-    ]);
-    expect(observed[1].reason).toBeTruthy();
+    const pending = Promise.withResolvers<unknown>();
+    const acquired = Promise.withResolvers<void>();
+    const acquisition = vi.spyOn(worker, 'sensorProcess').mockImplementation(async (_config, _project, id) => {
+      if (id === 'first') { acquired.resolve(); return pending.promise; }
+      if (id === 'broken') throw new worker.SensorAcquisitionFailure({ status: 'unavailable', reason: 'Sensor source execution failed' });
+      return id === 'second' ? { sample: 2 } : { products: [] };
+    });
+    const supervisor = readManagementSensors(path, 1, 'supervisor', selected.supervisor);
+    await acquired.promise;
     expect(await readManagementSensors(path, 1, 'coordinator', selected.coordinator)).toMatchObject([
       { id: 'second', status: 'observed', data: { sample: 2 } },
+    ]);
+    pending.resolve({ sample: 1 });
+    expect(await supervisor).toMatchObject([
+      { id: 'first', status: 'observed', data: { sample: 1 } },
+      { id: 'broken', status: 'unavailable', data: null, reason: 'Sensor source execution failed' },
     ]);
     expect(await readManagementSensors(path, 1, 'coordinator', selected.supervisor.slice(0, 1))).toMatchObject([
       { id: 'first', status: 'unavailable', data: null },
@@ -50,10 +60,8 @@ it('selects role-specific lists once and isolates failing readings', async () =>
     management.sensors.supervisor = ['capacity', 'thread-observation'];
     save();
     expect(managementSensorListsFromPath(path).supervisor).toEqual(['capacity', 'thread-observation']);
-    const acquisition = vi.spyOn(worker, 'sensorProcess').mockResolvedValue({ products: [] });
-    try {
-      expect(await readManagementSensors(path, 1, 'supervisor', ['capacity'])).toMatchObject([{ status: 'observed' }]);
-    } finally { acquisition.mockRestore(); }
+    expect(await readManagementSensors(path, 1, 'supervisor', ['capacity'])).toMatchObject([{ status: 'observed' }]);
+    acquisition.mockRestore();
     config.sensors['thread-observation'].audience = [];
     for (const invalid of ['absent', 'schedule-health', 'second', 'thread-observation', 'disabled']) {
       management.sensors.supervisor = [invalid];
@@ -75,5 +83,10 @@ it('preserves the pinned host reading and reports a missing revision', async () 
     expect(await read(1, null)).toMatchObject([{ id: 'host-load', status: 'observed', data: { load5: 2, revision: 1 } }]);
     expect(await read(1, 'unavailable')).toMatchObject([{ status: 'unavailable', reason: 'unavailable' }]);
     expect(await read(2, null)).toMatchObject([{ status: 'unavailable', data: null, reason: 'Sensor observation failed' }]);
+    for (const settings of [{ enabled: false }, { audience: ['coordinator'] }]) {
+      config.sensors = { 'host-load': sensorConfigSchema.parse(settings) };
+      writeFileSync(path, stringify(config));
+      expect(await read(1, null)).toMatchObject([{ status: 'unavailable', data: null }]);
+    }
   });
 });
