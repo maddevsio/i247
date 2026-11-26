@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -13,11 +12,11 @@ const observation = z.object({
   })),
 });
 const briefingSchema = z.object({ briefingRead: z.literal(true) });
-const execute = promisify(execFile);
 
 async function show(run: string) {
   const [command, ...prefix] = cliCommand(['t3']);
-  const result = await execute(command, [...prefix, 'workflow', 'show', '--json', run], {
+  const { execFile } = await import('node:child_process');
+  const result = await promisify(execFile)(command, [...prefix, 'workflow', 'show', '--json', run], {
     encoding: 'utf8', timeout: 30000, maxBuffer: 1048576,
   });
   return observation.parse(JSON.parse(result.stdout));
