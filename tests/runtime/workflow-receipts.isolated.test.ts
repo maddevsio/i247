@@ -43,13 +43,6 @@ it('rejects a child from another management run and an agent from another enviro
   await expect(verifyTaskAgentReceipt('parent', 'implementation', { ...owner, environment: 'remote' })).resolves.toBe('candidate');
 });
 
-it('allows a schema-breaking upgrade only after a matching native terminal receipt', async () => {
-  installT3Observations({ parent: { ...parent, run: { ...parent.run, status: 'waiting' } } });
-  await expect(verifyTerminalManagementRun('parent', 'i247-management')).rejects.toThrow('must reach a terminal state');
-  installT3Observations({ parent: { ...parent, run: { ...parent.run, status: 'completed' } } });
-  await expect(verifyTerminalManagementRun('parent', 'i247-management')).resolves.toBeUndefined();
-});
-
 it('verifies the original stopped refusal and a separately recorded retry thread', async () => {
   const refusal = 'https://github.com/team/target/pull/17#issuecomment-3';
   const stopped = { ...child, run: { ...child.run, status: 'stopped', detail: `Acceptance refused: ${refusal}` } };
@@ -62,4 +55,19 @@ it('verifies the original stopped refusal and a separately recorded retry thread
   await expect(verifyRejectedAcceptance('parent', 'other')).rejects.toThrow('not stopped at this published acceptance refusal');
   await expect(verifyAcceptanceRetryAgent('retry', owner)).resolves.toEqual({ verdict: 'accept' });
   await expect(verifyAcceptanceRetryAgent('parent', owner)).rejects.toThrow('did not confirm the recorded acceptance retry');
+});
+
+it('requires a terminal receipt for the exact retained workflow before upgrading', async () => {
+  const workflow = 'i247-management';
+  installT3Observations({
+    stopped: { ...parent, run: { ...parent.run, runId: 'stopped', status: 'stopped' } },
+    active: { ...parent, run: { ...parent.run, runId: 'active', status: 'waiting' } },
+    other: { ...parent, run: { ...parent.run, runId: 'foreign', status: 'stopped' } },
+    legacy: { ...parent, run: { ...parent.run, runId: 'legacy' } },
+  });
+  await expect(verifyTerminalManagementRun('stopped', workflow)).resolves.toBeUndefined();
+  for (const id of ['active', 'other', 'legacy']) {
+    await expect(verifyTerminalManagementRun(id, workflow)).rejects.toThrow('must reach a terminal state');
+  }
+  await expect(verifyTerminalManagementRun('stopped', 'different-workflow')).rejects.toThrow('must reach a terminal state');
 });
