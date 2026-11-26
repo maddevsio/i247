@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { cliCommand } from '../../src/runtime/cli-command.js';
-import { verifyManagementAgentReceipt, verifyTaskAgentReceipt } from '../../src/runtime/workflow-receipts.js';
+import { verifyManagementAgentReceipt, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
 
 vi.mock('../../src/runtime/cli-command.js', () => ({ cliCommand: vi.fn() }));
 
@@ -41,4 +41,19 @@ it('rejects a child from another management run and an agent from another enviro
   installT3Observations({ parent, child: { ...child, steps: [remote] } });
   await expect(verifyTaskAgentReceipt('parent', 'implementation', owner)).rejects.toThrow('agent receipt');
   await expect(verifyTaskAgentReceipt('parent', 'implementation', { ...owner, environment: 'remote' })).resolves.toBe('candidate');
+});
+
+it('requires a terminal receipt for the exact retained workflow before upgrading', async () => {
+  const workflow = 'i247-management';
+  installT3Observations({
+    stopped: { ...parent, run: { ...parent.run, runId: 'stopped', status: 'stopped' } },
+    active: { ...parent, run: { ...parent.run, runId: 'active', status: 'waiting' } },
+    other: { ...parent, run: { ...parent.run, runId: 'foreign', status: 'stopped' } },
+    legacy: { ...parent, run: { ...parent.run, runId: 'legacy' } },
+  });
+  await expect(verifyTerminalManagementRun('stopped', workflow)).resolves.toBeUndefined();
+  for (const id of ['active', 'other', 'legacy']) {
+    await expect(verifyTerminalManagementRun(id, workflow)).rejects.toThrow('must reach a terminal state');
+  }
+  await expect(verifyTerminalManagementRun('stopped', 'different-workflow')).rejects.toThrow('must reach a terminal state');
 });
