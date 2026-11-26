@@ -1,7 +1,7 @@
 {
   "name": "update",
-  "inputs": "--runtime path --config path [--artifact path --sha source-sha --digest sha256 --package-version version]",
-  "description": "Update from a pinned local package; verify Git revisions with make update-from-source",
+  "inputs": "--runtime path --config path [--artifact path --sha source-sha --digest sha256 --package-version version] [--ref git-ref]",
+  "description": "Update from a pinned local package or build a package from a Git revision",
   "permission": null,
   "order": 35
 }

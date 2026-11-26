@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { commandPhase } from '../platform/command-progress.js';
-import { activateRuntime, runtimeCommand } from './harness-runtime.js';
+import { activateRuntime, prepareSourceRelease, runtimeCommand } from './harness-runtime.js';
 import { prepareRuntimeState } from './prepare-runtime-state.js';
 
 type PackagePin = { artifact: string; sha: string; digest: string; version?: string };
@@ -75,4 +76,23 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
     writeFileSync(join(release, packageDigest), pin.digest);
     return `Package activated: i247 ${manifest.version} (${pin.sha}) at ${release}`;
   }, log);
+}
+
+/** Build an explicitly selected local Git revision through the ordinary package path. */
+export function updatePackageFromSource(root: string, config: string, ref: string, log: (line: string) => void): boolean {
+  const staging = mkdtempSync(join(tmpdir(), 'i247-source-package-'));
+  try {
+    const checkout = join(staging, 'source');
+    const env = { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '' };
+    const sha = prepareSourceRelease(checkout, ref, env);
+    commandPhase('build package');
+    runtimeCommand('npm', ['pack', '--pack-destination', staging], checkout, env);
+    const archives = readdirSync(staging).filter(entry => entry.endsWith('.tgz'));
+    if (archives.length !== 1) throw new Error('Source build did not produce one i247 package');
+    const artifact = join(staging, archives[0]);
+    const digest = createHash('sha256').update(readFileSync(artifact)).digest('hex');
+    return updatePackage(root, config, { artifact, sha, digest }, log);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
 }

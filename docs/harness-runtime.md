@@ -17,10 +17,20 @@ switching the active pointer. Client update runs without the project test tree.
 It runs no conformance, project tests or project smoke. Package activation
 retains the existing package privilege mode.
 
+From an i247 Git checkout, the client can also build the package itself:
+
+```sh
+i247 update --runtime /path/to/runtime --config /absolute/i247.yaml --ref origin/main
+```
+
+The CLI resolves the local ref to a commit, builds from a detached checkout with
+locked dependencies and installs the resulting package through the same update
+path. Fetch a remote branch first if you need its newest revision.
+
 ## Project source update
 
 Use the project checkout to verify and activate a source release with live
-writer authority. The public CLI refuses Git source updates.
+writer authority.
 
 ```sh
 make update-from-source CONFIG=/absolute/i247.yaml RUNTIME=/path/to/runtime REF=FULL_SOURCE_SHA

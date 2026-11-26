@@ -9,7 +9,6 @@ import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { runConfigCli } from '../../src/cli/config-cli.js';
-import * as sourceRuntime from '../../src/runtime/harness-runtime.js';
 import { nodeEnvironment } from '../../src/runtime/cli-command.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { configuration } from '../fixtures/fixture.js';
@@ -193,12 +192,36 @@ it('requires an installation directory and configuration before opening an artif
   expect(existsSync(root)).toBe(false);
 });
 
-it('refuses an unverified Git SHA before staging a release', () => {
-  const activate = vi.spyOn(sourceRuntime, 'activateRuntime');
-  const args = ['update', '--runtime', root, '--config', config, '--ref', firstSha];
-  expect(() => runCli(args, output)).toThrow('make update-from-source');
-  expect(activate).not.toHaveBeenCalled();
+it('builds the selected revision without project checks and installs through the package path', async () => {
+  const artifact = fixturePackage(firstSha);
+  const run = vi.mocked(spawnSync).getMockImplementation()!;
+  const commands: string[][] = [];
+  const ref = ['update', '--runtime', root, '--config', config, '--ref', 'origin/topic', '--quiet'];
+  expect(() => runCli([...ref, '--artifact', artifact], output)).toThrow('either --ref or the artifact pins');
   expect(existsSync(root)).toBe(false);
+  let produceArchive = false;
+  vi.mocked(spawnSync).mockImplementation((command, args, options) => {
+    if (command === 'git' || args?.includes('npm')) {
+      const argv = [...args!];
+      commands.push(argv);
+      if (argv[0] === 'rev-parse') return { status: 0, stdout: firstSha } as ReturnType<typeof spawnSync>;
+      if (argv.includes('pack') && produceArchive) cpSync(artifact, join(argv.at(-1)!, 'i247.tgz'));
+      return { status: 0, stdout: '' } as ReturnType<typeof spawnSync>;
+    }
+    return run(command, args, options);
+  });
+  expect(() => runCli(ref, output)).toThrow('did not produce one i247 package');
+  expect(existsSync(root)).toBe(false);
+  expect(existsSync(commands.at(-1)!.at(-1)!)).toBe(false);
+  commands.length = 0;
+  produceArchive = true;
+  await runCli(ref, output);
+  expect(commands.map(argv => argv.includes('npm') ? argv[argv.indexOf('npm') + 1] : argv[0])).toEqual(['rev-parse', 'clone', 'checkout', 'ci', 'pack']);
+  expect(commands[0]).toEqual(['rev-parse', '--verify', '--end-of-options', 'origin/topic^{commit}']);
+  expect(commands[2]).toEqual(['checkout', '--detach', firstSha]);
+  expect(version()).toBe(firstSha);
+  expect(existsSync(join(root, 'current', '.verified-runtime.json'))).toBe(false);
+  expect(existsSync(commands.at(-1)!.at(-1)!)).toBe(false);
 });
 
 it('adopts a source-backed installation and can restore it with the same rollback', async () => {

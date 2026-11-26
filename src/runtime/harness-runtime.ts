@@ -119,6 +119,19 @@ function requireActivationPolicy(root: string, current: string | null, proposed:
   }
 }
 
+export function prepareSourceRelease(release: string, ref: string, env: NodeJS.ProcessEnv, run = runtimeCommand): string {
+  commandPhase('resolve revision');
+  const sha = run('git', ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], process.cwd(), env).trim();
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Runtime ref did not resolve to a full commit SHA');
+  commandPhase('clone');
+  run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
+  run('git', ['checkout', '--detach', sha], release, env);
+  commandPhase('npm install');
+  commandWaiting({ what: 'npm ci' });
+  run('npm', ['ci'], release, env);
+  return sha;
+}
+
 /** Fresh releases never share dependencies with the development checkout or each other. */
 export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): boolean {
   if (!['harness-install', 'harness-update', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
@@ -128,15 +141,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     if (!smoke?.length) throw new Error('Configure harnessSmoke entries with project, config, issue and pr before updating');
     const manifest = smoke.map(entry => ({ ...entry, config: resolve(dirname(configPath), entry.config) }));
     const env = { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '', npm_config_cache: join(release, '.npm-cache') };
-    commandPhase('resolve revision');
-    const sha = run('git', ['rev-parse', '--verify', `${ref}^{commit}`], process.cwd(), env).trim();
-    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Runtime ref did not resolve to a full commit SHA');
-    commandPhase('clone');
-    run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
-    run('git', ['checkout', '--detach', sha], release, env);
-    commandPhase('npm install');
-    commandWaiting({ what: 'npm ci' });
-    run('npm', ['ci'], release, env);
+    const sha = prepareSourceRelease(release, ref, env, run);
     runtimeConformance(release, env, run);
     commandPhase('smoke verification');
     runtimeSmoke(manifest, release, action === 'harness-install' ? null : current, env, run, log);

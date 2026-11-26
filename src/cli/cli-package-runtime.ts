@@ -1,24 +1,25 @@
 import { resolve } from 'node:path';
 import { activateRuntime } from '../runtime/harness-runtime.js';
-import { updatePackage } from '../runtime/package-runtime.js';
+import { updatePackage, updatePackageFromSource } from '../runtime/package-runtime.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
 
 export function runCliPackageRuntime(context: CliContext): void {
   const update = context.command === 'update';
-  if (update && context.values.ref !== undefined) {
-    throw new VerbRefusal('Git revisions require project verification. From the project checkout, run make update-from-source CONFIG=PATH RUNTIME=PATH REF=SHA, or update using a pinned package.');
-  }
   const base = ['runtime', 'config', 'format'];
+  const source = update && context.values.ref !== undefined;
   const pins = ['artifact', 'sha', 'digest', 'package-version'];
-  const required = update ? ['runtime', 'config', 'artifact', 'sha', 'digest'] as const : ['runtime'] as const;
-  const values = requireCliOptions(context, [...required], update ? [...base, ...pins] : base, 'Select an installation with --runtime; update also requires --config and the artifact pins');
-  const root = resolve(values.runtime);
+  const required = update ? ['runtime', 'config', ...(source ? ['ref'] : ['artifact', 'sha', 'digest'])] : ['runtime'];
+  const values = requireCliOptions(context, required, update ? [...base, ...(source ? ['ref'] : pins)] : base,
+    'Select an installation with --runtime; update also requires --config and either --ref or the artifact pins');
+  const root = resolve(values.runtime!);
   const json = values.format === 'json';
   const log = (line: string) => { (json ? process.stderr : process.stdout).write(`${line}\n`); };
   try {
     let restartRequired: boolean;
-    if (update) {
+    if (source) {
+      restartRequired = updatePackageFromSource(root, values.config!, values.ref!, log);
+    } else if (update) {
       restartRequired = updatePackage(root, values.config!, {
         artifact: values.artifact!, sha: values.sha!, digest: values.digest!, version: values['package-version'],
       }, log);
