@@ -176,6 +176,7 @@ export function recordWorkflowCandidate(config: FactoryConfig, key: string, assi
       if (previous.pr !== candidate.pr || previous.repository !== candidate.repository || previous.head === candidate.head) {
         throw new VerbRefusal('Rework requires a new head on the same assigned pull request.');
       }
+      if (hasCandidate(database, assignment.run, candidate)) return candidate;
       assertCandidate(database, assignment.run, previous);
     }
     database.prepare(`
@@ -202,9 +203,12 @@ export function withWorkflowCandidate<T>(config: FactoryConfig, key: string, ass
 }
 
 function assertCandidate(database: DatabaseSync, run: string, candidate: WorkflowCandidate) {
-  const stored = database.prepare('SELECT 1 FROM workflow_candidate WHERE run = ? AND repository = ? AND pr = ? AND head = ?')
-    .get(run, candidate.repository, candidate.pr, candidate.head);
-  if (!stored) throw new VerbRefusal('CI and decisions require the recorded workflow candidate.');
+  if (!hasCandidate(database, run, candidate)) throw new VerbRefusal('CI and decisions require the recorded workflow candidate.');
+}
+
+function hasCandidate(database: DatabaseSync, run: string, candidate: WorkflowCandidate) {
+  return database.prepare('SELECT 1 FROM workflow_candidate WHERE run = ? AND repository = ? AND pr = ? AND head = ?')
+    .get(run, candidate.repository, candidate.pr, candidate.head) !== undefined;
 }
 
 export interface WorkflowDecisionRevision {

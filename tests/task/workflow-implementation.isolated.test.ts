@@ -62,7 +62,14 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     observe.mockReturnValue({ number: 17, state: 'open', draft: false, body: 'Closes #878',
       head: { ref: branch, sha: next.head, repo: { full_name: repository } }, base: { ref: base, repo: { full_name: repository } } });
     await expect(submitImplementation(path, assignment, owner, next, { attempt: 1, previous: prior })).resolves.toEqual(next);
+    await expect(submitImplementation(path, assignment, owner, next, { attempt: 1, previous: prior })).resolves.toEqual(next);
     expect(verify).toHaveBeenLastCalledWith(assignment.run, 'rework-implementation-1', owner, 'open-implementer');
+    await expect(submitImplementation(path, assignment, { ...owner, threadId: 'foreign' }, next, { attempt: 1, previous: prior })).rejects.toThrow('owned by another worker');
+    const competing = { ...next, head: 'c'.repeat(40) };
+    verify.mockResolvedValueOnce(competing);
+    observe.mockReturnValueOnce({ number: 17, state: 'open', draft: false, body: 'Closes #878',
+      head: { ref: branch, sha: competing.head, repo: { full_name: repository } }, base: { ref: base, repo: { full_name: repository } } });
+    await expect(submitImplementation(path, assignment, owner, competing, { attempt: 1, previous: prior })).rejects.toThrow('recorded workflow candidate');
     await expect(requireWorkflowCandidate(config, key, assignment, prior)).rejects.toThrow('recorded workflow candidate');
     await expect(prepareImplementationRework(path, assignment, owner, prior)).rejects.toThrow('recorded workflow candidate');
 
@@ -74,6 +81,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     expect(observe).toHaveBeenLastCalledWith('repos/team/target');
     await stopManagement(config, key);
     await expect(prepareImplementationRework(path, assignment, owner, next)).rejects.toThrow('STOP is active');
+    await expect(submitImplementation(path, assignment, owner, next, { attempt: 1, previous: prior })).rejects.toThrow('STOP is active');
   });
 });
 
