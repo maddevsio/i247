@@ -4,6 +4,9 @@ Run these commands from the target repository root using the installed `i247`
 command. Install the i247 management workflow and enable Workflows in Labs on
 the T3 server you plan to use.
 
+Run `i247 hello` for setup guidance, then `i247 diagnostics` to check readiness.
+Only the owner's explicit `i247 start` launches a T3 management workflow run.
+
 ## 1. Inspect setup with hello
 
 ```sh
@@ -31,8 +34,9 @@ The owner authorizes scope and handles the one-time bootstrap merge.
 
 ## 2. Check readiness with diagnostics
 
-For the `i247-management` workflow, set `t3.management.params.issue` in
-`i247.yaml` to the number of the GitHub issue the owner approved before starting.
+On a clean installation, ask the owner to select the approved GitHub issue for
+the first `i247-management` run. Set `t3.management.params.issue` in `i247.yaml`
+to that issue number before starting.
 
 ```sh
 i247 diagnostics
@@ -41,8 +45,8 @@ i247 diagnostics
 `diagnostics` is read-only. Resolve the first reported blocker and rerun it
 until it reports `step: workflow-ready`. Use `--config PATH` to select a
 specific installation if needed.
-Diagnostics can report `workflow-ready` even when the workflow has no issue
-selected. Confirm the issue setting before starting.
+`workflow-ready` can appear before an issue is selected. Before proceeding,
+confirm that the selected configuration contains the owner's issue number.
 
 ## 3. Have the owner explicitly start the workflow
 
@@ -56,11 +60,11 @@ launch, the owner runs:
 i247 start
 ```
 
-Only `start` launches a T3 management workflow run. If diagnostics selected a
-specific configuration, use the same `--config PATH` with `start`.
+If you ran diagnostics with `--config PATH`, use the same path with `start`.
 
-If the start response is lost, repeat `i247 start` with the same configuration.
-The same launch key lets i247 recover the existing run ID. If T3 shows that
+If the start response is lost, repeat the original `i247 start` command with
+the same configuration path and unchanged management parameters. This preserves
+the launch key so i247 can recover the existing run ID. If T3 shows that
 `resolve-management-roles` paused because the launch receipt was missing,
 resume that run in the same T3 environment after i247 returns its receipt:
 
