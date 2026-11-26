@@ -9,10 +9,11 @@ import { configuration } from '../fixtures/config-fixture.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 
 function current() {
-  return parseConfig(parse(readFileSync('i247.yaml', 'utf8')), process.cwd());
+  const file = 'tests/fixtures/configuration/legacy-i247.yaml';
+  return parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
 }
 
-it.each(['i247.yaml', 'i247.bootstrap.yaml'])('validates the current process in %s and resolves existing policy', file => {
+it.each(['tests/fixtures/configuration/legacy-i247.yaml', 'tests/fixtures/configuration/legacy-bootstrap.yaml'])('validates the legacy workflow in %s and resolves existing policy', file => {
   const config = parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
   const project = [config][0];
   const model = readWorkflow(config, project)!;

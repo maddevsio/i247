@@ -80,7 +80,7 @@ it.each(['runtime', 'user'])('selects the external project through the %s launch
 }, 60000);
 
 function switchReviewGuidance(root: string, run: (args: string[], cwd: string) => ReturnType<typeof spawnSync>) {
-  const config = readTrackedConfig('i247.yaml');
+  const config = readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml');
   config.root = root;
   config.context = { entry: 'README.md' };
   for (const role of Object.values(config.roles)) delete role.context;
@@ -129,14 +129,14 @@ esac
 `, { mode: 0o755 });
     const run = (...args: string[]) => spawnSync(binary, args, { cwd: target.path, encoding: 'utf8', timeout: 15000,
       env: { ...process.env, PATH: `${dirname(gh)}:${dirname(process.execPath)}` } });
-    const initialized = run('init', '--defaults', '--format', 'json');
+    const initialized = run('init', '--defaults', '--t3-project', 'consumer-project', '--t3-environment', 'consumer-environment', '--format', 'json');
     expect(initialized.status, initialized.stderr).toBe(0);
     expect(JSON.parse(initialized.stdout) as unknown).toHaveProperty('project', 'fresh-project');
     const checked = run('config', 'check', '--format', 'json');
     expect(checked.status, checked.stderr).toBe(0);
     expect(JSON.parse(checked.stdout)).toMatchObject({ valid: true });
     const config = readTrackedConfig(join(target.path, 'i247.yaml'));
-    expect(config.githubReadiness?.taskDefaults?.outcomes.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW']);
-    expect(config.workflow?.stages.delivery.requires).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW']);
+    expect(config.githubReadiness?.taskDefaults?.outcomes.map(row => row.id)).toEqual(['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE']);
+    expect(config.t3?.management?.params.project).toBe('consumer-project');
   } finally { target.remove(); release.remove(); }
 }, 30000);

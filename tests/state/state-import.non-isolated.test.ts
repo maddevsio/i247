@@ -14,7 +14,7 @@ function observed() {
 }
 
 it('merges observed pending, application and session facts idempotently and refuses conflicting replacement', () => {
-  const s = observed(), application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('i247.bootstrap.yaml').workflow });
+  const s = observed(), application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('tests/fixtures/configuration/legacy-bootstrap.yaml').workflow });
   const pending = [{ id: 'loan', source: 'Guard', obligation: 'return loan' }];
   const binding = { threadId: 'actual', source: 'T3 readback', observedAt: new Date().toISOString(), status: 'registered' };
   s.write({ pending, application, bindings: { constructor: binding } }); s.apply();

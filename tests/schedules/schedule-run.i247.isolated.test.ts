@@ -19,7 +19,7 @@ afterEach(() => vi.restoreAllMocks());
 it('dry-runs tracked i247 digest routes and alerts at the remaining act-now thresholds', async () => {
   mockSharedSensorWorker();
   // Read tracked structure only: no live operational store, network or T3 process.
-  const config = operational.applyOperational(readTrackedConfig('i247.yaml'), 'i247', {
+  const config = operational.applyOperational(readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml'), 'i247', {
     'supervisor.threadId': 'test-supervisor', 'scheduling.threads': { supervisor: 'test-supervisor', coordinator: 'test-coordinator' },
   });
   const directory = temporaryDirectory('schedule-i247-');

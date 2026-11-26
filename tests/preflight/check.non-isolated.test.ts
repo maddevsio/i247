@@ -40,7 +40,7 @@ it('requires declared reading and handles installed CLI paths and duplicate find
 });
 
 it('uses configured decision purposes and supports projects without a workflow', () => {
-  const live = readTrackedConfig('i247.yaml');
+  const live = readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml');
   expect(preflightExpectations(live, 'reviewer', 'i247', 'i247.yaml').expected).toContain('review');
   const planner = preflightExpectations(live, 'coordinator', 'i247', 'i247.yaml');
   const plan = [...planner.files, ...planner.expected.map(verb => `i247 ${verb}`)].join('\n');

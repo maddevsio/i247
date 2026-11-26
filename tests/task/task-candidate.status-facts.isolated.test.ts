@@ -250,7 +250,7 @@ it.each(currentBaseCases)('routes approved $mode candidate using strict $observa
   const approval = structuredClone(c.status.decisions); if (mode === 'rollback') reviewRoute(c, false);
   expect(c.status.decisions).toEqual(approval);
   const strict = ci.ciSnapshot(c.config, { sha: candidateSha, pr: '17' });
-  const next = ci.ciNext(strict, f.pull.head.ref, '17', resolve('i247.yaml'));
+  const next = ci.ciNext(strict, f.pull.head.ref, '17', resolve('tests/fixtures/configuration/legacy-i247.yaml'));
   const projected = c.project(); const board = new Map(boardMergeObservations(c.config, [{ number: 17, head: { sha: candidateSha } }], 'i247')).get(`${candidateSha}:17`)!;
   const action = matrixBoardAction(c, board, f.pull);
   expect(board).toMatchObject({ status: strict.status, base_sha: strict.base_sha, tested_sha: strict.tested_sha });

@@ -38,7 +38,7 @@ case "$1 $2" in
 esac
 `, { mode: 0o755 });
   process.env.PATH = `${fakeBin}:${process.env.PATH}`;
-  execute(binary, ['init', '--defaults'], target);
+  execute(binary, ['init', '--defaults', '--t3-project', 'consumer-project', '--t3-environment', 'consumer-environment'], target);
   const nested = join(target, 'nested'); mkdirSync(nested);
   if (!execute(binary, ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Installed target config discovery failed');
   const runtime = join(temp, 'runtime');

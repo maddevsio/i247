@@ -182,7 +182,7 @@ it.each(['## Supervisor cleanup', ' ## Cleanup', '  ## Cleanup', '   ## Cleanup'
 });
 
 it('publishes only configured decision checkboxes for the shipped bootstrap', () => {
-  const bootstrap = readTrackedConfig('i247.bootstrap.yaml');
+  const bootstrap = readTrackedConfig('tests/fixtures/configuration/legacy-bootstrap.yaml');
   const contract = ownerPrObservation.readinessForIssue(bootstrap.githubReadiness!, 8);
   const facts = ownerPrObservation.observePr(ownerPrStatusFixture.example(), 16);
   const status = ownerPrStatus.prStatus(contract, facts);
