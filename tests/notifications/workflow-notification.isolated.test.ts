@@ -142,7 +142,7 @@ it('routes only confirmed supervisor and task-start receipts to their configured
     expect(rendered[0]).not.toContain('private chat transcript text');
     const body = JSON.parse(rendered[1]) as { parse_mode: string; text: string };
     expect(body.parse_mode).toBe('HTML');
-    expect(body.text).toBe('<b>Task started</b>\n<a href="https://github.com/team/target/issues/878">Task #878</a> · <a href="https://t3.example.test/workflows?env=fixture-environment&amp;run=verified-task-child">T3 workflow run</a>');
+    expect(body.text).toBe('<b>Task started</b>\n<a href="https://github.com/team/target/issues/878">Task #878</a> · <a href="https://app.t3.codes/threads/fixture-environment/authoritative-role">Открыть тред исполнителя в T3</a> · <a href="https://t3.example.test/workflows?env=fixture-environment&amp;run=verified-task-child">T3 workflow run</a>');
     expect(receipt(config)).toHaveLength(2);
   });
 });
@@ -208,7 +208,7 @@ async function configureTaskStart(config: FactoryConfig, path: string) {
 it('preserves a confirmed task binding if the notification reservation cannot be written', async () => {
   await withStartupFixture(async ({ config, path }) => {
     const assignment = await configureTaskStart(config, path);
-    const network = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    const network = vi.fn<typeof fetch>();
     vi.stubGlobal('fetch', network);
     const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
     try {
@@ -223,23 +223,21 @@ it('preserves a confirmed task binding if the notification reservation cannot be
 });
 
 
-it('preserves the implementer binding and skips unusable configured or persisted task links', async () => {
+it('preserves the implementer binding and uses the confirmed thread when a configured run link is unusable', async () => {
   await withStartupFixture(async ({ config, path }) => {
     const assignment = await configureTaskStart(config, path);
-    const network = vi.fn<typeof fetch>();
+    const network = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
     vi.stubGlobal('fetch', network);
     for (const origin of [undefined, 'http://127.0.0.1:18557', 'http://localhost', 'http://[::1]', 'http://0.0.0.0', 'http://*:18557']) {
       config.notifications!.workflowOrigin = origin;
       writeFileSync(path, stringify(config));
       await expect(bindImplementation(path, assignment, thread)).resolves.toEqual(thread);
     }
-    expect(network).not.toHaveBeenCalled();
-    expect(receipt(config)).toEqual([]);
-
+    expect(network).toHaveBeenCalledOnce();
+    const sent = JSON.parse(String(network.mock.calls[0][1]?.body)) as { text: string };
+    expect(sent.text).toContain('https://app.t3.codes/threads/fixture-environment/authoritative-role');
+    expect(sent.text).not.toContain('T3 workflow run');
     config.notifications!.workflowOrigin = 'https://t3.example.test';
-    writeFileSync(path, stringify(config));
-    network.mockImplementation(async () => Response.json({ ok: true }));
-    await bindImplementation(path, assignment, thread);
     const [saved] = receipt(config);
     const event = JSON.parse(String(saved.event)) as { source: string };
     event.source = 'http://127.0.0.1:18557/workflows?run=verified-task-child';
@@ -261,5 +259,10 @@ it('escapes task link attributes and requires the configured issue repository', 
     source: 'https://t3.example.test/workflows?env=one&run="two"<', payload: { issue: 878, threadId: thread.threadId },
   } as const;
   expect(taskStartedTelegram(event, 'team/target')).toContain('env=one&amp;run=&quot;two&quot;&lt;');
+  for (const threadId of ['.', '..', 'worker/a?b']) {
+    const text = taskStartedTelegram({ ...event, payload: { ...event.payload, environmentId: 'fixture-environment', threadId } }, 'team/target');
+    if (threadId.startsWith('.')) expect(text).not.toContain('app.t3.codes');
+    else expect(text).toContain('https://app.t3.codes/threads/fixture-environment/worker%2Fa%3Fb');
+  }
   expect(() => taskStartedTelegram(event, undefined)).toThrow('configured GitHub repository');
 });

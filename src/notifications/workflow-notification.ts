@@ -6,19 +6,25 @@ import type { FactoryConfig } from '../config/config.js';
 import { managementKey, updateManagement } from '../runtime/management-state.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { notificationChannelDriver, notificationTargets } from './notification-driver.js';
-import { workflowNotification, type WorkflowEvent, type WorkflowNotification } from './workflow-event.js';
+import { implementerThreadUrl, workflowNotification, type WorkflowEvent, type WorkflowNotification } from './workflow-event.js';
 
 export async function notifyWorkflowEvent(config: FactoryConfig, configPath: string, event: WorkflowEvent,
   identity: readonly string[], sourceRun: string, occurredAt = new Date().toISOString()) {
-  const origin = config.notifications?.workflowOrigin;
   const targets = notificationTargets(config, [event.type]);
-  if (!origin || !config.t3 || !targets.length) return { id: null, status: 'disabled' as const };
-  if (event.type === 'task-started' && !taskNotificationOrigin(origin)) return { id: null, status: 'disabled' as const };
+  if (!config.t3 || !targets.length) return { id: null, status: 'disabled' as const };
+  const configuredOrigin = config.notifications?.workflowOrigin;
+  const origin = configuredOrigin && event.type === 'task-started' && !taskNotificationOrigin(configuredOrigin) ? undefined : configuredOrigin;
+  const thread = event.type === 'task-started' ? implementerThreadUrl(event.payload) : undefined;
+  if (!origin && !thread) return { id: null, status: 'disabled' as const };
   const environment = t3Environment(config)!;
-  const source = new URL('/workflows', origin);
-  source.search = new URLSearchParams({ env: environment, run: sourceRun }).toString();
+  let source = thread;
+  if (origin) {
+    const url = new URL('/workflows', origin);
+    url.search = new URLSearchParams({ env: environment, run: sourceRun }).toString();
+    source = url.href;
+  }
   const id = createHash('sha256').update(JSON.stringify([environment, event.type, ...identity])).digest('hex');
-  const envelope = workflowNotification.parse({ ...event, id, version: 1, occurredAt, source: source.href });
+  const envelope = workflowNotification.parse({ ...event, id, version: 1, occurredAt, source });
   const statuses = await Promise.all(targets.map(target => sendRoute(config, configPath, envelope, target)));
   return { id, status: statuses.every(status => status === 'sent') ? 'sent' as const : 'unknown' as const };
 }

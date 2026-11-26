@@ -8,7 +8,7 @@ const payloads = z.discriminatedUnion('type', [
     factId: z.string().min(1), audience: z.string().min(1), load5: z.number().nullable(),
   }) }),
   z.object({ type: z.literal('supervisor-result'), payload: z.object({ issue: issueNumber, outcome: supervisorOutcome }) }),
-  z.object({ type: z.literal('task-started'), payload: z.object({ issue: issueNumber, threadId: z.string().min(1) }) }),
+  z.object({ type: z.literal('task-started'), payload: z.object({ issue: issueNumber, threadId: z.string().min(1), environmentId: z.string().regex(/^[A-Za-z0-9-]+$/).optional() }) }),
 ]);
 
 export type WorkflowEvent = z.input<typeof payloads>;
@@ -19,6 +19,11 @@ export const workflowNotification = payloads.and(z.object({
   source: z.url({ protocol: /^https?$/ }),
 }));
 export type WorkflowNotification = z.infer<typeof workflowNotification>;
+
+export function implementerThreadUrl(payload: { environmentId?: string; threadId: string }) {
+  if (!payload.environmentId || payload.threadId === '.' || payload.threadId === '..') return undefined;
+  return `https://app.t3.codes/threads/${encodeURIComponent(payload.environmentId)}/${encodeURIComponent(payload.threadId)}`;
+}
 
 type TaskStart = Extract<WorkflowNotification, { type: 'task-started' }>;
 
@@ -36,5 +41,9 @@ export function taskStartedTelegram(event: TaskStart, repository: string | undef
   const { issue } = event.payload;
   const issueUrl = new URL(`/${repository}/issues/${issue}`, 'https://github.com');
   const link = (url: string, label: string) => `<a href="${escapeHtml(url).replaceAll('"', '&quot;')}">${label}</a>`;
-  return `<b>Task started</b>\n${link(issueUrl.href, `Task #${issue}`)} · ${link(event.source, 'T3 workflow run')}`;
+  const thread = implementerThreadUrl(event.payload);
+  const links = [link(issueUrl.href, `Task #${issue}`)];
+  if (thread) links.push(link(thread, 'Открыть тред исполнителя в T3'));
+  if (event.source !== thread) links.push(link(event.source, 'T3 workflow run'));
+  return `<b>Task started</b>\n${links.join(' · ')}`;
 }

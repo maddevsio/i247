@@ -49,7 +49,7 @@ export async function bindImplementation(configPath: string, assignment: Workflo
   if (!briefing.parse(confirmed.result).briefingRead) throw new VerbRefusal('Implementer briefing was not confirmed.');
   const bound = await bindWorkflowImplementer(config, managementKey(configPath), assignment, thread);
   await notifyWorkflowEvent(config, configPath, {
-    type: 'task-started', payload: { issue: assignment.issue, threadId: bound.threadId },
+    type: 'task-started', payload: { issue: assignment.issue, threadId: bound.threadId, environmentId: bound.environment },
   }, [assignment.run, String(assignment.issue)], confirmed.runId);
   return bound;
 }
