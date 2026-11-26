@@ -29,6 +29,8 @@ try {
   const fakeBin = join(temp, 'fake-bin');
   mkdirSync(target);
   mkdirSync(fakeBin);
+  execute('git', ['init', '--quiet'], target);
+  writeFileSync(join(target, '.gitignore'), '/.i247/\n');
   writeFileSync(join(target, 'README.md'), '# Target\n');
   writeFileSync(join(fakeBin, 'gh'), `#!/bin/sh
 case "$1 $2" in

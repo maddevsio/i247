@@ -46,6 +46,9 @@ selected. Confirm the issue setting before starting.
 
 ## 3. Have the owner explicitly start the workflow
 
+Before the first start, add `/.i247/` to the target repository’s `.gitignore`
+when using the default local state directory.
+
 Once diagnostics reports `workflow-ready` and the owner has authorized the
 launch, the owner runs:
 
