@@ -1,4 +1,4 @@
-import { model, openRole, runtime, scope, taskOperations } from './shared.ts';
+import { model, openRole, runtime, scope, taskOperations } from '../v9/shared.ts';
 
 const routeSchema = Schema.Struct({
   role: Schema.String,
@@ -36,7 +36,7 @@ const taskPayload = Schema.Struct({ ...runtime.fields, assignment: scope });
 
 export const task = T3.workflow(
   "i247-task",
-  { version: 9, payload: taskPayload },
+  { version: 12, payload: taskPayload },
   Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, assignment }) {
     const current = yield* T3.step("reconcile-approved-scope", { returns: scope }, Effect.tryPromise(async () => {
       return (await taskOperations(runtimeRoot)).assignWorkflowTask(configPath, assignment.issue);
@@ -70,9 +70,9 @@ export const task = T3.workflow(
     }));
     const checked = yield* waitForCandidateCi(runtimeRoot, configPath, assignment, candidate);
     if (checked.status !== "success") return yield* T3.stop(`Candidate CI ${checked.status}: ${checked.reason}`);
-    const reviewed = yield* runDecision(runtimeRoot, configPath, launcherPath, route.project, assignment, candidate, "review");
+    const reviewed = yield* runDecision(runtimeRoot, configPath, launcherPath, route.project, assignment, candidate, checked, "review");
     if (!reviewed.approved) return yield* T3.stop(`Review requested changes: ${reviewed.publication}`);
-    const accepted = yield* runDecision(runtimeRoot, configPath, launcherPath, route.project, assignment, candidate, "acceptance");
+    const accepted = yield* runDecision(runtimeRoot, configPath, launcherPath, route.project, assignment, candidate, checked, "acceptance");
     if (!accepted.approved) return yield* T3.stop(`Acceptance refused: ${accepted.publication}`);
     const admission = yield* T3.step("check-delivery-admission", { returns: deliveryReceipt }, Effect.tryPromise(async () => {
       return (await decisionOperations(runtimeRoot)).checkWorkflowDeliveryAdmission(configPath, assignment, candidate);
@@ -99,7 +99,7 @@ function* waitForCandidateCi(path: string, configPath: string, assignment: typeo
   return result;
 }
 
-function* runDecision(path: string, configPath: string, launcherPath: string, project: string, assignment: typeof scope.Type, candidate: typeof candidateSchema.Type, purpose: "review" | "acceptance") {
+function* runDecision(path: string, configPath: string, launcherPath: string, project: string, assignment: typeof scope.Type, candidate: typeof candidateSchema.Type, checked: typeof ciReceipt.Type, purpose: "review" | "acceptance") {
   const route = yield* T3.step(`resolve-${purpose}`, { returns: decisionRoute }, Effect.tryPromise(async () => {
     const runtime = await decisionOperations(path);
     return runtime.decisionRoute(configPath, purpose);
@@ -113,12 +113,13 @@ function* runDecision(path: string, configPath: string, launcherPath: string, pr
   const decision = yield* T3.agent(`decision-${purpose}`, {
     thread,
     brief: [
-      `Examine only the exact candidate ${candidate.head} in this isolated worktree.`,
+      `Examine head ${candidate.head} against base ${checked.base}. CI tested ${checked.tested}: ${checked.run}.`,
+      "Inspect the diff against the specified base. The checked worktree is the candidate head.",
       `Read the scope at https://github.com/${candidate.repository}/issues/${assignment.issue} and the PR at https://github.com/${candidate.repository}/pull/${candidate.pr}.`,
       purpose === "review" ? "Independently review the diff and the evidence of technical correctness." : "Independently verify the product acceptance criteria. Include a nonempty ## Checked section in the notes.",
-      `Return head, notes and verdict ${route.positive} or ${route.negative}. Leave all edits, GitHub writes and merge to the owning workflow operations.`,
+      `Return head, base, tested, notes and verdict ${route.positive} or ${route.negative}. Leave all edits, GitHub writes and merge to the owning workflow operations.`,
     ].join("\n"),
-    returns: Schema.Struct({ head: Schema.String, verdict: Schema.String, notes: Schema.String }),
+    returns: Schema.Struct({ head: Schema.String, base: Schema.String, tested: Schema.String, verdict: Schema.String, notes: Schema.String }),
   });
   return yield* T3.step(`publish-${purpose}`, { returns: decisionResult }, Effect.tryPromise(async () => {
     const runtime = await decisionOperations(path);

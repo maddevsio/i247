@@ -136,7 +136,13 @@ function assertCandidate(database: DatabaseSync, run: string, candidate: Workflo
   if (!stored) throw new VerbRefusal('CI and decisions require the recorded workflow candidate.');
 }
 
+export interface WorkflowDecisionRevision {
+  base: string;
+  tested: string;
+}
+
 export interface WorkflowDecision {
+  revision: WorkflowDecisionRevision;
   purpose: 'review' | 'acceptance';
   thread: WorkflowThread;
   verdict: string;
@@ -148,31 +154,44 @@ export type WorkflowDecisionSlot = WorkflowDecision['purpose'] | 'acceptance-ret
 export function saveWorkflowDecision(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, decision: WorkflowDecision, publication?: string, slot: WorkflowDecisionSlot = decision.purpose) {
   return withWorkflowAssignment(config, key, assignment, database => {
     assertCandidate(database, assignment.run, candidate);
-    const { thread, verdict, notes } = decision;
+    const { thread, verdict, notes, revision } = decision;
+    const identity = [assignment.run, slot, candidate.head, revision.base, revision.tested] as const;
     const worker = database.prepare('SELECT thread FROM workflow_implementer WHERE run = ?').get(assignment.run);
     const other = database.prepare('SELECT thread FROM workflow_decision WHERE run = ? AND purpose != ? AND thread = ?').get(assignment.run, slot, thread.threadId);
     if (!worker || worker.thread === thread.threadId || other) throw new VerbRefusal('Workflow decisions require independent threads.');
     database.prepare(`
-      INSERT OR IGNORE INTO workflow_decision (run, purpose, head, thread, environment, verdict, notes) VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(assignment.run, slot, candidate.head, thread.threadId, thread.environment, verdict, notes);
+      INSERT OR IGNORE INTO workflow_decision (run, purpose, head, base, tested, thread, environment, verdict, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(...identity, thread.threadId, thread.environment, verdict, notes);
     const stored = database.prepare(`
-      SELECT publication FROM workflow_decision WHERE run = ? AND purpose = ? AND head = ?
+      SELECT publication FROM workflow_decision WHERE run = ? AND purpose = ? AND head = ? AND base = ? AND tested = ?
         AND thread = ? AND environment = ? AND verdict = ? AND notes = ?
-    `).get(assignment.run, slot, candidate.head, thread.threadId, thread.environment, verdict, notes);
+    `).get(...identity, thread.threadId, thread.environment, verdict, notes);
     if (!stored || (publication && stored.publication && stored.publication !== publication)) throw new VerbRefusal('A different decision is already recorded for this candidate.');
-    if (publication) database.prepare('UPDATE workflow_decision SET publication = ? WHERE run = ? AND purpose = ? AND head = ?')
-      .run(publication, assignment.run, slot, candidate.head);
+    if (publication) database.prepare('UPDATE workflow_decision SET publication = ? WHERE run = ? AND purpose = ? AND head = ? AND base = ? AND tested = ?')
+      .run(publication, ...identity);
   });
 }
 
-export function requireWorkflowApproval(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: WorkflowDecision['purpose'], verdict: string, includeRetry = true) {
+export function requireWorkflowApproval(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: WorkflowDecision['purpose'], verdict: string, revision: WorkflowDecisionRevision) {
   return withWorkflowAssignment(config, key, assignment, database => {
     assertCandidate(database, assignment.run, candidate);
-    const retry = includeRetry && purpose === 'acceptance' ? 'acceptance-retry' : purpose;
-    const row = database.prepare('SELECT publication, notes, purpose FROM workflow_decision WHERE run = ? AND purpose IN (?, ?) AND head = ? AND verdict = ?')
-      .get(assignment.run, purpose, retry, candidate.head, verdict);
-    if (typeof row?.publication !== 'string' || typeof row.notes !== 'string') throw new VerbRefusal(`Current candidate requires a published positive ${purpose} decision.`);
+    const alternative = purpose === 'acceptance' ? 'acceptance-retry' : purpose;
+    const row = database.prepare('SELECT publication, notes, purpose FROM workflow_decision WHERE run = ? AND purpose IN (?, ?) AND head = ? AND base = ? AND tested = ? AND verdict = ?')
+      .get(assignment.run, purpose, alternative, candidate.head, revision.base, revision.tested, verdict);
+    if (typeof row?.publication !== 'string' || typeof row.notes !== 'string') throw new VerbRefusal(`Current candidate requires a published positive ${purpose} decision for the exact CI revision.`);
     return { publication: row.publication, notes: row.notes, retry: row.purpose === 'acceptance-retry' };
+  });
+}
+
+/** An original refusal is historical evidence for a retry, never a current approval. */
+export function requireWorkflowAcceptanceRefusal(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, verdict: string) {
+  return withWorkflowAssignment(config, key, assignment, database => {
+    assertCandidate(database, assignment.run, candidate);
+    const row = database.prepare(`SELECT publication, notes, base, tested FROM workflow_decision
+      WHERE run = ? AND purpose = 'acceptance' AND head = ? AND verdict = ? AND publication IS NOT NULL ORDER BY rowid DESC LIMIT 1`)
+      .get(assignment.run, candidate.head, verdict);
+    if (typeof row?.publication !== 'string' || typeof row.notes !== 'string') throw new VerbRefusal('Current candidate requires a published original acceptance refusal.');
+    return { publication: row.publication, notes: row.notes, revision: { base: String(row.base), tested: String(row.tested) } };
   });
 }
 
