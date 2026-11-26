@@ -32,7 +32,7 @@
         "api",
         "--paginate",
         "--jq",
-        ".[]",
+        ".[] | select(.title == \"New task\") | {number, title, body, html_url}",
         "repos/maddevsio/project-24-7/issues?state=open&per_page=100"
       ],
       "input": "",

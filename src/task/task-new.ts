@@ -61,7 +61,9 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
 };
 
 function findCreation(repository: string, title: string, digest: string) {
-  const rows = execFileSync('gh', ['api', '--paginate', '--jq', '.[]', `repos/${repository}/issues?state=open&per_page=100`], { encoding: 'utf8' });
+  // gh applies the filter to each native page before writing to the subprocess pipe.
+  const filter = `.[] | select(.title == ${JSON.stringify(title)}) | {number, title, body, html_url}`;
+  const rows = execFileSync('gh', ['api', '--paginate', '--jq', filter, `repos/${repository}/issues?state=open&per_page=100`], { encoding: 'utf8' });
   const issues = rows.split('\n').filter(line => line.trim()).map(line => JSON.parse(line) as CreatedIssue & { title: string; body: string });
   for (const issue of issues) {
     if (issue.title !== title) continue;
