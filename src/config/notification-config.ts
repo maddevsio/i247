@@ -22,9 +22,10 @@ export const notificationsSchema = z.strictObject({
     channel.extend({ tokenFile: file, chatIdEnv: environment }),
     channel.extend({ tokenFile: file, chatIdFile: file }),
   ])),
-}).refine(value => !Object.values(value.channels).some(channel => channel.events.some(event => workflowEventTypes.some(type => type === event))) || Boolean(value.workflowOrigin),
-  { path: ['workflowOrigin'], message: 'Configure the T3 web origin for workflow events' }).refine(value => {
-    if (!Object.values(value.channels).some(channel => channel.events.includes('task-started'))) return true;
-    const host = value.workflowOrigin && URL.parse(value.workflowOrigin)?.hostname.replace(/\.$/, '');
-    return Boolean(host && !/^(localhost$|127\.|0\.0\.0\.0$|\[::1\]$|\[::\]$|\[::ffff:7f)/.test(host));
-  }, { path: ['workflowOrigin'], message: 'Configure a recipient-accessible T3 web origin for task-started; loopback and wildcard hosts are unavailable' }).describe('Owner channels; select exactly one reference each for bot credential and chat ID. Values resolve only at send time.');
+}).refine(value => !Object.values(value.channels).some(channel => channel.events.some(event => event === 'observer-fact' || event === 'supervisor-result')) || Boolean(value.workflowOrigin),
+  { path: ['workflowOrigin'], message: 'Configure the T3 web origin for workflow events' }).describe('Owner channels; select exactly one reference each for bot credential and chat ID. Values resolve only at send time.');
+
+export function taskNotificationOrigin(origin: string) {
+  const host = new URL(origin).hostname.replace(/\.$/, '');
+  return !/^(localhost$|127\.|0\.0\.0\.0$|\[::1\]$|\[::\]$|\[::ffff:7f)/.test(host);
+}

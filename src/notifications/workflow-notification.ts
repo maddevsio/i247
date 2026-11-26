@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { taskNotificationOrigin } from '../config/notification-config.js';
 import type { FactoryConfig } from '../config/config.js';
 import { managementKey, updateManagement } from '../runtime/management-state.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
@@ -12,6 +13,7 @@ export async function notifyWorkflowEvent(config: FactoryConfig, configPath: str
   const environment = config.t3?.environmentId;
   const targets = notificationTargets(config, [event.type]);
   if (!origin || !environment || !targets.length) return { id: null, status: 'disabled' as const };
+  if (event.type === 'task-started' && !taskNotificationOrigin(origin)) return { id: null, status: 'disabled' as const };
   const source = new URL('/workflows', origin);
   source.search = new URLSearchParams({ env: environment, run: sourceRun }).toString();
   const id = createHash('sha256').update(JSON.stringify([environment, event.type, ...identity])).digest('hex');

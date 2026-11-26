@@ -2,10 +2,10 @@ import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
-import { notificationsSchema } from '../../src/config/notification-config.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import * as channel from '../../src/notifications/notification-driver.js';
+import { taskStartedTelegram } from '../../src/notifications/workflow-event.js';
 import { notifyWorkflowEvent } from '../../src/notifications/workflow-notification.js';
 import { notifyManagementObservation, observeManagementRole } from '../../src/runtime/management-observation.js';
 import { notifySupervisorResult } from '../../src/task/workflow-task-admission.js';
@@ -195,15 +195,19 @@ it('continues healthy routes after send or receipt failure without replaying eit
   });
 });
 
+async function configureTaskStart(config: FactoryConfig, path: string) {
+  await configure(config, path);
+  config.notifications!.channels.facts.events = ['task-started'];
+  config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
+  config.topology.actors = { ...config.topology.actors, implementer: { placement: 'standalone' } };
+  writeFileSync(path, stringify(config));
+  vi.spyOn(receipts, 'readTaskAgentReceipt').mockResolvedValue({ runId: 'verified-task-child', result: { briefingRead: true } });
+  return recordWorkflowAssignment(config, managementKey(path), 878, () => 'approved scope');
+}
+
 it('preserves a confirmed task binding if the notification reservation cannot be written', async () => {
   await withStartupFixture(async ({ config, path }) => {
-    await configure(config, path);
-    config.notifications!.channels.facts.events = ['task-started'];
-    config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
-    config.topology.actors = { ...config.topology.actors, implementer: { placement: 'standalone' } };
-    writeFileSync(path, stringify(config));
-    const assignment = await recordWorkflowAssignment(config, managementKey(path), 878, () => 'approved scope');
-    vi.spyOn(receipts, 'readTaskAgentReceipt').mockResolvedValue({ runId: 'verified-task-child', result: { briefingRead: true } });
+    const assignment = await configureTaskStart(config, path);
     const network = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
     vi.stubGlobal('fetch', network);
     const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
@@ -219,9 +223,27 @@ it('preserves a confirmed task binding if the notification reservation cannot be
 });
 
 
-it('refuses task-start publication from loopback and wildcard origins', () => {
-  const channels = { proof: { driver: 'telegram', events: ['task-started'], tokenEnv: 'TOKEN_REF', chatIdEnv: 'CHAT_REF' } };
-  for (const workflowOrigin of ['http://127.0.0.1:18557', 'http://localhost', 'http://[::1]', 'http://0.0.0.0']) {
-    expect(() => notificationsSchema.parse({ workflowOrigin, channels })).toThrow('recipient-accessible');
-  }
+it('binds the implementer without calling Telegram when the task origin is missing or local', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    const assignment = await configureTaskStart(config, path);
+    const network = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', network);
+    for (const origin of [undefined, 'http://127.0.0.1:18557', 'http://localhost', 'http://[::1]', 'http://0.0.0.0']) {
+      config.notifications!.workflowOrigin = origin;
+      writeFileSync(path, stringify(config));
+      await expect(bindImplementation(path, assignment, thread)).resolves.toEqual(thread);
+    }
+    expect(network).not.toHaveBeenCalled();
+    expect(receipt(config)).toEqual([]);
+  });
+});
+
+
+it('escapes task link attributes and requires the configured issue repository', () => {
+  const event = {
+    type: 'task-started', id: 'a'.repeat(64), version: 1, occurredAt: source.occurredAt,
+    source: 'https://t3.example.test/workflows?env=one&run="two"<', payload: { issue: 878, threadId: thread.threadId },
+  } as const;
+  expect(taskStartedTelegram(event, 'team/target')).toContain('env=one&amp;run=&quot;two&quot;&lt;');
+  expect(() => taskStartedTelegram(event, undefined)).toThrow('configured GitHub repository');
 });

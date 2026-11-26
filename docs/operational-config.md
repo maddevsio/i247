@@ -229,7 +229,7 @@ An owner channel can opt into `observer-fact`, `supervisor-result`, or
 `task-started`. Set `notifications.workflowOrigin` to the T3 web origin used
 by the recipient, and set `t3.environmentId` to the linked T3 environment.
 The server renders each selected event as a short message with a link to its
-workflow run. Task-started links name the GitHub issue and the T3 run. Use an origin reachable from the recipient’s browser. Localhost and wildcard origins are refused for task-started. The supervisor event reports a structured disposition from the
+workflow run. Task-started links name the GitHub issue and the T3 run. Use an origin reachable from the recipient’s browser. When the origin is absent, localhost, or wildcard, task-started is skipped and assignment proceeds. The supervisor event reports a structured disposition from the
 scope check. Task start is emitted after the assignee's receipt and briefing
 are confirmed and links to the verified child task run. Chat text stays in T3.
 
