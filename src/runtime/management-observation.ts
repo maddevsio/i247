@@ -58,7 +58,9 @@ export async function notifyManagementObservation(input: unknown, sourceRun: str
   const path = observationConfigPath();
   const { config, run } = await observationTarget(fact.audience, path);
   if (run !== fact.run) throw new VerbRefusal('Notification does not match the active observation run.');
-  const saved = hostObservation.parse(readStoredRoleFact(config, path, run, fact));
+  const retained = readStoredRoleFact(config, path, run, fact);
+  if (retained === 'retired') return { id: null, status: 'retired' as const };
+  const saved = hostObservation.parse(retained);
   return notifyWorkflowEvent(config, path, {
     type: 'observer-fact', payload: { factId: fact.id, audience: fact.audience, load5: saved.load5 },
   }, [run, fact.audience, fact.id], sourceRun, saved.observedAt);
@@ -71,7 +73,7 @@ export async function wakeManagementRole(input: unknown) {
 
 export async function wakeConfiguredManagementRole(path: string, fact: { audience: ManagementAudience; id: string; run: string }) {
   const { config, key, run, workflow } = await observationTarget(fact.audience, path);
-  await confirmRoleFact(config, key, fact.run, fact);
+  if (!await confirmRoleFact(config, key, fact.run, fact)) return true;
   const channel = roleChannel(run, fact.audience);
   const [command, ...prefix] = cliCommand(['t3']);
   const { execFile } = await import('node:child_process');

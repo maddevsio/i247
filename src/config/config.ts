@@ -110,6 +110,11 @@ const roleLimits = {
   roleCandidateLimit: 32,
 };
 
+const factRetention = z.strictObject({
+  cleanupAt: z.int().positive().describe('Minimum number of aged, acknowledged host facts before sweeping an unassigned run.'),
+  acknowledgedAgeMs: z.int().positive().describe('Keep an acknowledged host fact for at least this many milliseconds.'),
+}).describe('Opt-in cleanup of eligible T3 management facts after a completed role pass.');
+
 export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),
   harnessSmoke: z.array(z.strictObject({ project: identifier.describe("Configured project ID."), config: text.describe("Configuration file path."), issue: githubNumberSchema.describe("Existing GitHub issue number."), pr: githubNumberSchema.describe("Existing pull request number.") })).min(1).optional().describe("Known read-only selectors for runtime verification."),
@@ -135,6 +140,7 @@ export const configSchema = z.strictObject({
     maxBytes: z.int().positive().max(managedState.managedStateByteLimit).default(managedState.defaultManagedStateBytes),
     maxAreaBytes: z.int().positive().max(managedState.managedStateByteLimit).default(managedState.defaultManagedAreaBytes),
     maxHandovers: z.int().positive().max(managedState.managedHandoverLimit).default(managedState.defaultManagedHandovers),
+    factRetention: factRetention.optional(),
   }).prefault({}),
 
     root: text.describe('Project checkout root, relative to the configuration file.'),

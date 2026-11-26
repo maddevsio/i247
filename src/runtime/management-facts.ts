@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { factWasRetired, retireExpiredHostFacts } from './management-fact-retention.js';
 import { readWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
@@ -46,6 +47,7 @@ export function recordRoleFact(config: FactoryConfig, key: string, run: string, 
 export function writeRoleFact(database: DatabaseSync, run: string, fact: FactInput, read: () => RoleObservation) {
   const previous = storedRoleFact(database, run, fact);
   if (previous) return previous;
+  if (factWasRetired(database, run, fact)) throw new VerbRefusal('This acknowledged observation has expired. Its ID is retained.');
   const observation = roleObservation.parse(read());
   database.prepare('INSERT INTO management_fact (run, audience, id, observation) VALUES (?, ?, ?, ?)')
     .run(run, fact.audience, fact.id, JSON.stringify(observation));
@@ -61,7 +63,7 @@ function storedRoleFact(database: DatabaseSync, run: string, fact: FactInput) {
 export function readStoredRoleFact(config: FactoryConfig, path: string, run: string, fact: FactInput) {
   return readManagement(config, path, database => {
     requireRun(recordedManagementRun(database, managementKey(path)), run);
-    return storedRoleFact(database, run, fact);
+    return storedRoleFact(database, run, fact) ?? (factWasRetired(database, run, fact) ? 'retired' as const : null);
   });
 }
 
@@ -82,10 +84,16 @@ export function confirmRoleFact(config: FactoryConfig, key: string, run: string,
     requireRun(recorded, run);
     const identity = [run, fact.audience, fact.id] as const;
     if (!database.prepare('SELECT 1 FROM management_fact WHERE run = ? AND audience = ? AND id = ?').get(...identity)) {
+      if (factWasRetired(database, run, fact)) return acknowledge;
       throw new VerbRefusal('Record the management observation before signalling its role.');
     }
     if (acknowledge) {
-      database.prepare('UPDATE management_fact SET acknowledged = 1 WHERE run = ? AND audience = ? AND id = ?').run(...identity);
+      const now = Date.now();
+      database.prepare(`UPDATE management_fact SET acknowledged = 1,
+        acknowledged_at = CASE WHEN acknowledged = 0 THEN ? ELSE acknowledged_at END
+        WHERE run = ? AND audience = ? AND id = ?`).run(now, ...identity);
+      const retention = config.state.factRetention;
+      if (retention && !managementStopped(database)) retireExpiredHostFacts(database, run, retention, now);
     }
     return true;
   });
