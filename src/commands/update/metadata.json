@@ -1,6 +1,6 @@
 {
   "name": "update",
-  "inputs": "--runtime path --config path [--artifact path --sha source-sha --digest sha256 --package-version version] [--ref git-ref]",
+  "inputs": "--runtime path --config path [--artifact path --sha source-sha --digest sha256 --package-version version] [--ref git-ref --repo git-url]",
   "description": "Update from a pinned local package or build a package from a Git revision",
   "permission": null,
   "order": 35

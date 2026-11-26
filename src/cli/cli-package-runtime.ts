@@ -10,7 +10,7 @@ export function runCliPackageRuntime(context: CliContext): void {
   const source = update && context.values.ref !== undefined;
   const pins = ['artifact', 'sha', 'digest', 'package-version'];
   const required = update ? ['runtime', 'config', ...(source ? ['ref'] : ['artifact', 'sha', 'digest'])] : ['runtime'];
-  const values = requireCliOptions(context, required, update ? [...base, ...(source ? ['ref'] : pins)] : base,
+  const values = requireCliOptions(context, required, update ? [...base, ...(source ? ['ref', 'repo'] : pins)] : base,
     'Select an installation with --runtime; update also requires --config and either --ref or the artifact pins');
   const root = resolve(values.runtime!);
   const json = values.format === 'json';
@@ -18,7 +18,7 @@ export function runCliPackageRuntime(context: CliContext): void {
   try {
     let restartRequired: boolean;
     if (source) {
-      restartRequired = updatePackageFromSource(root, values.config!, values.ref!, log);
+      restartRequired = updatePackageFromSource(root, values.config!, values.ref!, log, values.repo);
     } else if (update) {
       restartRequired = updatePackage(root, values.config!, {
         artifact: values.artifact!, sha: values.sha!, digest: values.digest!, version: values['package-version'],

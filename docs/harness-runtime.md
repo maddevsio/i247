@@ -25,7 +25,17 @@ i247 update --runtime /path/to/runtime --config /absolute/i247.yaml --ref origin
 
 The CLI resolves the local ref to a commit, builds from a detached checkout with
 locked dependencies and installs the resulting package through the same update
-path. Fetch a remote branch first if you need its newest revision.
+path. Without `--repo`, refs are resolved in the current local checkout.
+
+With `--repo`, run from any directory. Git fetches the selected branch or full
+commit SHA directly from the specified repository. The server must allow the
+requested commit to be fetched. Only select repositories and revisions whose
+build scripts you trust.
+
+```sh
+i247 update --runtime /path/to/runtime --config /absolute/i247.yaml \
+  --repo https://github.com/maddevsio/i247.git --ref main
+```
 
 ## Project source update
 

@@ -78,13 +78,13 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
   }, log);
 }
 
-/** Build an explicitly selected local Git revision through the ordinary package path. */
-export function updatePackageFromSource(root: string, config: string, ref: string, log: (line: string) => void): boolean {
+/** Build an explicitly selected Git revision through the ordinary package path. */
+export function updatePackageFromSource(root: string, config: string, ref: string, log: (line: string) => void, repository?: string): boolean {
   const staging = mkdtempSync(join(tmpdir(), 'i247-source-package-'));
   try {
     const checkout = join(staging, 'source');
     const env = { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '' };
-    const sha = prepareSourceRelease(checkout, ref, env);
+    const sha = prepareSourceRelease(checkout, ref, env, runtimeCommand, repository);
     commandPhase('build package');
     runtimeCommand('npm', ['pack', '--pack-destination', staging], checkout, env);
     const archives = readdirSync(staging).filter(entry => entry.endsWith('.tgz'));

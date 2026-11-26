@@ -119,12 +119,24 @@ function requireActivationPolicy(root: string, current: string | null, proposed:
   }
 }
 
-export function prepareSourceRelease(release: string, ref: string, env: NodeJS.ProcessEnv, run = runtimeCommand): string {
+function fetchSourceRevision(release: string, repository: string, ref: string, env: NodeJS.ProcessEnv, run: typeof runtimeCommand) {
+  commandPhase('fetch revision');
+  run('git', ['init', '--quiet', release], process.cwd(), env);
+  run('git', ['check-ref-format', '--allow-onelevel', ref], release, env);
+  run('git', ['fetch', '--no-tags', '--depth=1', '--', repository, ref], release, env);
+  return run('git', ['rev-parse', '--verify', 'FETCH_HEAD^{commit}'], release, env).trim();
+}
+
+export function prepareSourceRelease(release: string, ref: string, env: NodeJS.ProcessEnv, run = runtimeCommand, repository?: string): string {
   commandPhase('resolve revision');
-  const sha = run('git', ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], process.cwd(), env).trim();
+  const sha = repository === undefined
+    ? run('git', ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], process.cwd(), env).trim()
+    : fetchSourceRevision(release, repository, ref, env, run);
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Runtime ref did not resolve to a full commit SHA');
-  commandPhase('clone');
-  run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
+  if (repository === undefined) {
+    commandPhase('clone');
+    run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
+  }
   run('git', ['checkout', '--detach', sha], release, env);
   commandPhase('npm install');
   commandWaiting({ what: 'npm ci' });

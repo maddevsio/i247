@@ -200,10 +200,12 @@ it('builds the selected revision without project checks and installs through the
   expect(() => runCli([...ref, '--artifact', artifact], output)).toThrow('either --ref or the artifact pins');
   expect(existsSync(root)).toBe(false);
   let produceArchive = false;
+  let fetchStatus = 0;
   vi.mocked(spawnSync).mockImplementation((command, args, options) => {
     if (command === 'git' || args?.includes('npm')) {
       const argv = [...args!];
       commands.push(argv);
+      if (argv[0] === 'fetch') return { status: fetchStatus, stdout: '' } as ReturnType<typeof spawnSync>;
       if (argv[0] === 'rev-parse') return { status: 0, stdout: firstSha } as ReturnType<typeof spawnSync>;
       if (argv.includes('pack') && produceArchive) cpSync(artifact, join(argv.at(-1)!, 'i247.tgz'));
       return { status: 0, stdout: '' } as ReturnType<typeof spawnSync>;
@@ -222,7 +224,28 @@ it('builds the selected revision without project checks and installs through the
   expect(version()).toBe(firstSha);
   expect(existsSync(join(root, 'current', '.verified-runtime.json'))).toBe(false);
   expect(existsSync(commands.at(-1)!.at(-1)!)).toBe(false);
-});
+  const repository = 'https://example.invalid/i247.git';
+  const remote = [...ref.slice(0, -3), '--repo', repository];
+  fetchStatus = 1;
+  expect(() => runCli([...remote, '--ref', 'topic', '--quiet'], output)).toThrow('Runtime command failed: git fetch');
+  expect(version()).toBe(firstSha);
+  fetchStatus = 0;
+  for (const selector of ['topic', firstSha]) {
+    commands.length = 0;
+    await runCli([...remote, '--ref', selector, '--quiet'], output);
+    expect(commands.slice(0, 5).map(argv => argv.slice(0, -1))).toEqual([
+      ['init', '--quiet'],
+      ['check-ref-format', '--allow-onelevel'],
+      ['fetch', '--no-tags', '--depth=1', '--', repository],
+      ['rev-parse', '--verify'],
+      ['checkout', '--detach'],
+    ]);
+    expect(commands[2].at(-1)).toBe(selector);
+    expect(commands[3].at(-1)).toBe('FETCH_HEAD^{commit}');
+    expect(commands[4].at(-1)).toBe(firstSha);
+    expect(version()).toBe(firstSha);
+  }
+}, 15_000);
 
 it('adopts a source-backed installation and can restore it with the same rollback', async () => {
   const legacy = join(root, 'release-source');
