@@ -103,7 +103,7 @@ function configure({ config, path }: Startup) {
   contract.repository = native.config.githubReadiness!.repository;
   contract.bodyWriter = native.config.githubReadiness!.bodyWriter;
   config.roles.implementer = { ...config.roles.dispatcher, alias: 'builder', permissions: ['work.submit'] };
-  config.topology.actors.implementer = { placement: 'standalone' };
+  config.topology.actors = { ...config.topology.actors, implementer: { placement: 'standalone' } };
   writeFileSync(path, stringify(config));
   native.issues.get(8)!.body = canonicalText;
   native.issues.get(11)!.body = replaceBodyState(canonicalText, canonicalState(11));
