@@ -23,7 +23,12 @@ export async function startManagement({ values, output }: CliContext) {
   const run = await recordManagementRun(config, key, () => launchWorkflow(execute, {
     ref: management.ref, configPath, key, params: management.params,
   }));
-  output(run, () => `workflow: ${run.workflow}\nrun: ${run.runId}\nstatus: ${run.status}\n`);
+  output(run, () => {
+    const next = run.status === 'paused'
+      ? `next: inspect the paused run in the same T3 environment. If role resolution failed before the launch receipt was recorded, run t3 workflow resume ${JSON.stringify(run.runId)}.\n`
+      : '';
+    return `workflow: ${run.workflow}\nrun: ${run.runId}\nstatus: ${run.status}\n${next}`;
+  });
 }
 
 export async function stopInstallation({ values, output }: CliContext) {

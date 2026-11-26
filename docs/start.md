@@ -55,3 +55,12 @@ i247 start
 
 Only `start` launches a T3 management workflow run. If diagnostics selected a
 specific configuration, use the same `--config PATH` with `start`.
+
+If the start response is lost, repeat `i247 start` with the same configuration.
+The same launch key lets i247 recover the existing run ID. If T3 shows that
+`resolve-management-roles` paused because the launch receipt was missing,
+resume that run in the same T3 environment after i247 returns its receipt:
+
+```sh
+t3 workflow resume RUN_ID
+```

@@ -70,6 +70,10 @@ it('leaves diagnostics read-only and uses the same installation key on repeated 
     expect(output.map(value => JSON.parse(value) as unknown)).toEqual([receipt, receipt]);
     await startManagement(cliInput(['start', '--config', fixture.path], value => output.push(value)));
     expect(output.at(-1)).toContain('run: run-1');
+    expect(output.at(-1)).not.toContain('workflow resume');
+    vi.mocked(execFileSync).mockReturnValueOnce(JSON.stringify({ run: { ...receipt, status: 'paused' } }));
+    await startManagement(cliInput(['start', '--config', fixture.path], value => output.push(value)));
+    expect(output.at(-1)).toContain('t3 workflow resume "run-1"');
     vi.mocked(execFileSync).mockReturnValueOnce(JSON.stringify({ run: { ...receipt, runId: 'unexpected' } }));
     await expect(startManagement(context)).rejects.toThrow('different run for the confirmed management key');
     await expect(startManagement(context)).resolves.toBeUndefined();
