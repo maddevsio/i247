@@ -122,7 +122,8 @@ failure, retry the same assign, release or deliver command to repair stale label
 External issue closure is reconciled on the next such command; no watcher runs.
 
 After verified delivery, the publisher invalidates base-related labels on other
-open PRs targeting the delivered base. A bounded GraphQL query observes up to 100
+open PRs targeting the delivered base whose bodies carry the published i247 readiness summary.
+A state label alone does not identify an i247 PR. A bounded GraphQL query observes up to 100
 PRs and 10 labels per PR; incomplete connections refuse before label writes.
 The query budget is one estimated primary GraphQL point and at most 1100
 connection nodes (100 PRs plus 100 × 10 labels), enforced by the delivery budget
@@ -132,8 +133,8 @@ with a minimum of 1 point.
 One aliased mutation request adds `needs-update` and removes other managed state
 labels only where needed, preserving unrelated labels. The new base commit is
 absent from other PR heads immediately after delivery, including PRs with unknown
-mergeability. Their next own publication recomputes exact readiness. No checks,
-decisions, comparisons or PR bodies are observed or published by this refresh.
+mergeability. Their next own publication recomputes exact readiness. The query reads PR bodies to identify published readiness. The refresh does not
+read checks, decisions or comparisons or publish PR bodies.
 Transient refresh failures after merge and closure preserve successful delivery and
 its durable record, and print a one-line warning with the pr-status-update recovery
 command for affected open PRs. An issue-label synchronization failure instead names
