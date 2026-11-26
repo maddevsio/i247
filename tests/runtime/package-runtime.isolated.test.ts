@@ -14,7 +14,7 @@ import { nodeEnvironment } from '../../src/runtime/cli-command.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { selectPriorWorkflowSchema } from '../fixtures/prior-workflow-schema.js';
+import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
 
 vi.mock('node:child_process', async load => ({ ...await load<typeof import('node:child_process')>(), spawnSync: vi.fn() }));
 const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process');
