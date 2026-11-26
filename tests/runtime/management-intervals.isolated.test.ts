@@ -8,6 +8,8 @@ import { t3Environment, t3Project } from '../../src/config/t3-selectors.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { managementIntervals } from '../../src/runtime/management-intervals.js';
 import { managementContextSettings } from '../../src/runtime/management-observation.js';
+import { readRoleContextBudget } from '../../src/sensors/thread-observation/role-budget.js';
+import { notifyWorkflowEvent } from '../../src/notifications/workflow-notification.js';
 import { startManagement } from '../../src/runtime/start-management.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -44,6 +46,13 @@ it('resolves the same config for two installations while retaining the routed in
       expect(managementContextSettings(path).sourcePath).toBe(join(root, `telemetry-${suffix}.sqlite`));
       expect(managementIntervals(selected)).toEqual({ supervisorWaitMs: 1000, coordinatorWaitMs: 2000 });
     }
+    vi.stubEnv('I247_TEST_CONTEXT', ' ');
+    const budget = managementContextSettings(path);
+    expect(budget.sourcePath).toBe('');
+    expect(readRoleContextBudget('dispatcher', 'test-thread', budget)).toMatchObject({ remaining: null, pause: false });
+    vi.stubEnv('I247_TEST_ENVIRONMENT', undefined);
+    await expect(notifyWorkflowEvent(config, path, { type: 'task-started', payload: { issue: 1, threadId: 'test-thread' } }, ['test'], 'test-run'))
+      .resolves.toEqual({ id: null, status: 'disabled' });
     config.t3.management!.intervals = { supervisorWaitMs: 10, coordinatorWaitMs: 20 };
     expect(() => managementIntervals(config)).toThrow('both selected management roles');
     delete config.roles.dispatcher.observationIntervalMs;

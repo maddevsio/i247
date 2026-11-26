@@ -105,8 +105,10 @@ export function policyHostObservation(path: string, revision: number, retained?:
 export function managementContextSettings(path: string) {
   const config = loadConfig(path);
   const budget = config.t3?.management?.contextBudget ?? { workTokens: 16_000, reserveTokens: 8_000, freshMs: 60_000 };
-  const configured = optionalConfiguredValue(config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath);
-  const sourcePath = configured ? resolve(config.root, configured) : join(process.env.T3CODE_HOME || join(homedir(), '.t3'), 'userdata', 'statev2.sqlite');
+  const selected = config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath;
+  const configured = optionalConfiguredValue(selected);
+  const defaultSource = join(process.env.T3CODE_HOME || join(homedir(), '.t3'), 'userdata', 'statev2.sqlite');
+  const sourcePath = configured ? resolve(config.root, configured) : selected === undefined ? defaultSource : '';
   return { ...budget, sourcePath };
 }
 

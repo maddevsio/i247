@@ -2,7 +2,8 @@ import { contextFacts } from './context.js';
 import { readContextSnapshot } from './context-reader.js';
 
 export function readRoleContextBudget(role: string, threadId: string, budget: { workTokens: number; reserveTokens: number; freshMs: number; sourcePath: string }) {
-  const source = readContextSnapshot(budget.sourcePath, threadId);
+  const source = budget.sourcePath ? readContextSnapshot(budget.sourcePath, threadId)
+    : { context: null, reason: 'The configured T3 telemetry environment variable is unset or blank' };
   const reading = contextFacts({
     subject: { role, instance: role, threadId, bindingSource: 'T3 management role thread' },
     now: new Date().toISOString(), freshMs: budget.freshMs, context: source.context,

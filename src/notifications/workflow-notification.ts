@@ -11,10 +11,10 @@ import { workflowNotification, type WorkflowEvent, type WorkflowNotification } f
 export async function notifyWorkflowEvent(config: FactoryConfig, configPath: string, event: WorkflowEvent,
   identity: readonly string[], sourceRun: string, occurredAt = new Date().toISOString()) {
   const origin = config.notifications?.workflowOrigin;
-  const environment = t3Environment(config);
   const targets = notificationTargets(config, [event.type]);
-  if (!origin || !environment || !targets.length) return { id: null, status: 'disabled' as const };
+  if (!origin || !config.t3 || !targets.length) return { id: null, status: 'disabled' as const };
   if (event.type === 'task-started' && !taskNotificationOrigin(origin)) return { id: null, status: 'disabled' as const };
+  const environment = t3Environment(config)!;
   const source = new URL('/workflows', origin);
   source.search = new URLSearchParams({ env: environment, run: sourceRun }).toString();
   const id = createHash('sha256').update(JSON.stringify([environment, event.type, ...identity])).digest('hex');
