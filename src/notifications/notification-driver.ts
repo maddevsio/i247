@@ -1,3 +1,4 @@
+import { selectedConfigSource } from '../config/config-source.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { SendDriver } from '../schedules/schedule-driver.js';
 import type { z } from 'zod';
@@ -13,7 +14,7 @@ export function notificationTargets(config: FactoryConfig, events: Event[]) {
 }
 
 export function notificationChannelDriver(config: FactoryConfig, channel: Channel) {
-  return telegramDriver(channel, fetch, config.roles.supervisor?.language ?? config.language, config.githubReadiness?.repository);
+  return telegramDriver(channel, fetch, config.roles.supervisor?.language ?? config.language, config.githubReadiness?.repository, selectedConfigSource(config));
 }
 
 /** Channels reuse the digest send interface, so callers know no transport details. */

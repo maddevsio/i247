@@ -1,3 +1,4 @@
+import { selectedConfigSource } from '../config/config-source.js';
 import { optionalConfiguredValue } from '../config/environment-reference.js';
 import { readRoleContextBudget } from '../sensors/thread-observation/role-budget.js';
 import { homedir } from 'node:os';
@@ -106,7 +107,7 @@ export function managementContextSettings(path: string) {
   const config = loadConfig(path);
   const budget = config.t3?.management?.contextBudget ?? { workTokens: 16_000, reserveTokens: 8_000, freshMs: 60_000 };
   const selected = config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath;
-  const configured = optionalConfiguredValue(selected);
+  const configured = optionalConfiguredValue(selected, selectedConfigSource(config));
   let sourcePath = '';
   if (configured) sourcePath = resolve(config.root, configured);
   else if (selected === undefined) sourcePath = join(process.env.T3CODE_HOME || join(homedir(), '.t3'), 'userdata', 'statev2.sqlite');

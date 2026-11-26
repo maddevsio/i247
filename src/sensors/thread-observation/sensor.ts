@@ -1,3 +1,4 @@
+import { selectedConfigSource } from '../../config/config-source.js';
 import { optionalConfiguredValue } from '../../config/environment-reference.js';
 import { projectBoard } from '../../board/board.js';
 import { defaultSensorTimeoutMs } from '../../config/sensor-config.js';
@@ -41,7 +42,7 @@ async function observeThread(config: FactoryConfig, subject: ObservationSubject,
   }
   const facts = await readThreadMetadata(config.scheduling.command, {
     role, instance: key, threadId: binding.threadId, bindingSource: binding.provenance,
-  }, () => new Date().toISOString(), policy?.freshnessMs, optionalConfiguredValue(policy?.contextSourcePath), remaining, queueDeadline);
+  }, () => new Date().toISOString(), policy?.freshnessMs, optionalConfiguredValue(policy?.contextSourcePath, selectedConfigSource(config)), remaining, queueDeadline);
   const warning = queueWarning(config, facts, policy?.queueWarningAt);
   return { status: 'partial', subjectRole: role, key, placement, binding: resolved,
     freshnessPolicy: `freshnessMs=${policy?.freshnessMs ?? 0}; no retained observation reuse`,

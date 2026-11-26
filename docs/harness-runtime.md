@@ -193,3 +193,23 @@ can be a literal or an explicit `{ env: VARIABLE_NAME }` reference. The
 initializer continues to write literal selectors. Telegram also supports the
 existing private file fields. The optional telemetry path can be set via
 `I247_T3_CONTEXT_SOURCE`.
+
+Use the same explicit references for Telegram:
+
+```yaml
+notifications:
+  channels:
+    owner-telegram:
+      driver: telegram
+      token: { env: I247_TELEGRAM_TOKEN }
+      chatId: { env: I247_TELEGRAM_CHAT_ID }
+      events: [task-started]
+```
+
+Values come from the process environment first, then from the private `.env`
+beside the selected installation YAML. Keep `.env` out of Git and use
+[.env.example](../.env.example) for the variable names. In GitHub Actions,
+map repository Variables and Secrets to the corresponding step or job
+environment entries. For example, set `I247_T3_PROJECT` from
+`${{ vars.I247_T3_PROJECT }}` and `I247_TELEGRAM_TOKEN` from
+`${{ secrets.I247_TELEGRAM_TOKEN }}`. The CLI uses that environment directly.

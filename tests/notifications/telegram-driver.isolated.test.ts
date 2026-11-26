@@ -1,6 +1,6 @@
 import * as os from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { telegramDriver } from '../../src/notifications/telegram-driver.js';
@@ -85,4 +85,36 @@ it('validates layout overrides and reset timezones', () => {
   for (const fields of [{ format: 'raw' }, { timezone: 'invalid/timezone' }]) {
     expect(notificationsSchema.safeParse({ channels: { fixture: { ...fixture, ...fields } } }).success).toBe(false);
   }
+});
+
+it('reads canonical references from the selected .env and prefers injected process values', async () => {
+  const directory = temporaryDirectory('telegram-dotenv-');
+  const path = directory.path + '/i247.yaml';
+  const envFile = directory.path + '/.env';
+  const token = { env: 'I247_TEST_CANONICAL_BOT' };
+  const chatId = { env: 'I247_TEST_CANONICAL_CHAT' };
+  try {
+    vi.stubEnv(token.env, undefined);
+    vi.stubEnv(chatId.env, 'injected-chat');
+    writeFileSync(envFile, 'I247_TEST_CANONICAL_BOT="local-bot"\nI247_TEST_CANONICAL_CHAT=local-chat\n', { mode: 0o600 });
+    const { channels } = notificationsSchema.parse({ channels: {
+      fixture: { driver: 'telegram', events: ['message'], token, chatId },
+    } });
+    const http = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    const driver = telegramDriver(channels.fixture, http, 'en', undefined, path);
+    await driver.send(message);
+    expect(String(http.mock.calls[0][0])).toContain('/botlocal-bot/sendMessage');
+    expect(String(http.mock.calls[0][1]?.body)).toContain('"chat_id":"injected-chat"');
+    vi.stubEnv(chatId.env, undefined);
+    await driver.send(message);
+    expect(String(http.mock.calls[1][1]?.body)).toContain('"chat_id":"local-chat"');
+    for (const optionalChat of ['', 'I247_TEST_CANONICAL_CHAT=\n']) {
+      writeFileSync(envFile, 'I247_TEST_CANONICAL_BOT=local-bot\n' + optionalChat);
+      await expect(driver.send(message)).rejects.toThrow('stage=chat-reference');
+    }
+    unlinkSync(envFile);
+    mkdirSync(envFile);
+    await expect(driver.send(message)).rejects.toThrow('stage=credential-reference');
+    expect(http).toHaveBeenCalledTimes(2);
+  } finally { vi.unstubAllEnvs(); directory.remove(); }
 });

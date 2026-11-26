@@ -1,3 +1,4 @@
+import { environmentReference } from './environment-reference.js';
 import { z } from 'zod';
 
 const workflowEventTypes = ['observer-fact', 'supervisor-result', 'task-started'] as const;
@@ -17,6 +18,7 @@ export const notificationsSchema = z.strictObject({
   workflowOrigin: z.url({ protocol: /^https?$/ }).refine(value => URL.parse(value)?.origin === value,
     'Expected the T3 web origin with no path, query, or credentials').optional().describe('T3 web origin for links to the source of workflow notifications.'),
   channels: z.record(z.string().min(1), z.union([
+    channel.extend({ token: environmentReference, chatId: environmentReference }),
     channel.extend({ tokenEnv: environment, chatIdEnv: environment }),
     channel.extend({ tokenEnv: environment, chatIdFile: file }),
     channel.extend({ tokenFile: file, chatIdEnv: environment }),

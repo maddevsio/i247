@@ -267,8 +267,8 @@ notifications:
   channels:
     owner-telegram:
       driver: telegram
-      tokenEnv: I247_TELEGRAM_TOKEN
-      chatIdEnv: I247_TELEGRAM_CHAT_ID
+      token: { env: I247_TELEGRAM_TOKEN }
+      chatId: { env: I247_TELEGRAM_CHAT_ID }
       events: [ schedule-digest, sensor-alert, message ]
 t3:
   environmentId: { env: I247_T3_ENVIRONMENT_ID }

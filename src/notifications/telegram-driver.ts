@@ -1,3 +1,4 @@
+import { optionalConfiguredValue } from '../config/environment-reference.js';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +11,7 @@ const homePrefix = '~/';
 const telegramRequestTimeoutMs = 30_000;
 
 type Reference = { env: string } | { file: string };
-type Channel = ({ tokenEnv: string } | { tokenFile: string }) & ({ chatIdEnv: string } | { chatIdFile: string }) & {
+type Channel = ({ token: { env: string }; chatId: { env: string } } | (({ tokenEnv: string } | { tokenFile: string }) & ({ chatIdEnv: string } | { chatIdFile: string }))) & {
   format?: 'compact' | 'human'; timezone?: string;
 };
 
@@ -23,9 +24,9 @@ export class TelegramDeliveryFailure extends VerbRefusal {
   }
 }
 
-function readReference(reference: Reference) {
+function readReference(reference: Reference, configPath?: string | null) {
   if ('env' in reference) {
-    const value = process.env[reference.env];
+    const value = optionalConfiguredValue(reference, configPath);
     if (!value) throw new Error('Missing reference');
     return value;
   }
@@ -36,7 +37,7 @@ function readReference(reference: Reference) {
 }
 
 /** No retries. Never propagate URLs, response bodies or transport errors containing secrets. */
-export function telegramDriver(channel: Channel, http: typeof fetch = fetch, language = 'en', repository?: string): SendDriver {
+export function telegramDriver(channel: Channel, http: typeof fetch = fetch, language = 'en', repository?: string, configPath?: string | null): SendDriver {
   const format = (message: Parameters<SendDriver['send']>[0]) => {
     if (message.event?.type === 'task-started') return taskStartedTelegram(message.event, repository);
     const rendered = message.event ? { ...message, message: workflowNotificationText(message.event) } : message;
@@ -47,9 +48,15 @@ export function telegramDriver(channel: Channel, http: typeof fetch = fetch, lan
     let payloadLength: number | undefined;
     let status: number | undefined;
     try {
-      const token = readReference('tokenEnv' in channel ? { env: channel.tokenEnv } : { file: channel.tokenFile });
+      let tokenRef: Reference;
+      if ('token' in channel) tokenRef = channel.token;
+      else tokenRef = 'tokenEnv' in channel ? { env: channel.tokenEnv } : { file: channel.tokenFile };
+      const token = readReference(tokenRef, configPath);
       stage = 'chat-reference';
-      const target = readReference('chatIdEnv' in channel ? { env: channel.chatIdEnv } : { file: channel.chatIdFile });
+      let targetRef: Reference;
+      if ('chatId' in channel) targetRef = channel.chatId;
+      else targetRef = 'chatIdEnv' in channel ? { env: channel.chatIdEnv } : { file: channel.chatIdFile };
+      const target = readReference(targetRef, configPath);
       stage = 'render';
       const text = format(message);
       // Rendered text length in UTF-16 code units, excluding credential/chat/body contents.
