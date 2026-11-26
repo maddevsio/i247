@@ -42,11 +42,18 @@ type T3AgentTarget = { thread: T3Thread } | {
   workspace?: { type: 'worktree'; baseRef: string; branch: string; startFromOrigin: boolean };
 };
 
+type T3AgentOptions<Value> = T3AgentTarget & { brief: string; returns: T3Codec<Value> };
+type T3AgentResult<Value> = { thread: T3Thread; value: Value };
+type T3AgentAttempt<Value> = ({ outcome: 'done' } & T3AgentResult<Value>) | { outcome: 'failed'; reason: string; thread?: T3Thread };
+
 declare const T3: {
   workflow<Input, Result>(name: string, options: { version: number; payload: T3Codec<Input> }, run: (input: Input, context: T3RunContext) => T3Effect<Result>): T3Definition<Input, Result>;
   step<Value>(name: string, options: { returns: T3Codec<Value> }, effect: T3Effect<Value>): T3Effect<Value>;
   invoke<Input, Result>(name: string, workflow: T3Definition<Input, Result>, input: Input, options: { key: string }): T3Effect<unknown>;
-  agent<Value>(name: string, options: T3AgentTarget & { brief: string; returns: T3Codec<Value> }): T3Effect<{ thread: T3Thread; value: Value }>;
+  agent: {
+    <Value>(name: string, options: T3AgentOptions<Value>): T3Effect<T3AgentResult<Value>>;
+    try<Value>(name: string, options: T3AgentOptions<Value>): T3Effect<T3AgentAttempt<Value>>;
+  };
   wait<Value>(name: string, options: { returns: T3Codec<Value>; timeout: string; channel?: string }): T3Effect<T3Option<Value>>;
   stop(reason: string): T3Effect<never>;
 };

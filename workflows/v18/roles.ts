@@ -68,14 +68,14 @@ function roleContext(cycle: RoleCycle, step: string) {
     const context = yield* T3.step(step, { returns: contextReading }, Effect.tryPromise(async () => {
       return (await observationOperations(cycle.runtimeRoot)).managementRoleContext(cycle.configPath, cycle.audience, cycle.thread.threadId);
     }));
-    if (context.pause) {
-      yield* T3.agent(`${step}-notice`, {
-        thread: cycle.thread,
-        brief: `Pause this role before accepting more work. The latest provider snapshot reports ${context.remaining} tokens remaining, below the work budget of ${context.workTokens} plus a reserve of ${context.reserveTokens}. Confirm receipt and take no further action.`,
-        returns: Schema.Struct({ acknowledged: Schema.Literal(true) }),
-      });
-    }
-    return context;
+    if (!context.pause) return { context, pauseReason: null };
+    const attempt = yield* T3.agent.try(`${step}-notice`, {
+      thread: cycle.thread,
+      brief: `Pause this role before accepting more work. The latest provider snapshot reports ${context.remaining} tokens remaining, below the work budget of ${context.workTokens} plus a reserve of ${context.reserveTokens}. Confirm receipt and take no further action.`,
+      returns: Schema.Struct({ acknowledged: Schema.Literal(true) }),
+    });
+    const pauseReason = attempt.outcome === 'done' ? 'Role paused for context reserve' : 'Role paused after context notice failed';
+    return { context, pauseReason };
   });
 }
 
@@ -97,7 +97,7 @@ export function rolePasses(cycle: RoleCycle) {
       const changed = revision !== briefingRevision;
       if (changed) {
         const beforeBriefing = yield* roleContext(cycle, `${round}-before-briefing-context`);
-        if (beforeBriefing.pause) return 'Role paused for context reserve';
+        if (beforeBriefing.pauseReason) return beforeBriefing.pauseReason;
         yield* T3.agent(`${round}-briefing`, {
           thread,
           brief: `Run Node.js with the verified i247 launcher ${JSON.stringify(cycle.launcherPath)} and arguments briefing --role ${audience} --config ${JSON.stringify(cycle.configPath)} --format json. Set environment variable I247_POLICY_REVISION=${revision} for this invocation. Read the entire result including policyRevision and host-load policy before confirming. Leave actions for a separate step.`,
@@ -109,8 +109,8 @@ export function rolePasses(cycle: RoleCycle) {
       const observation = yield* T3.step(`${round}-host-load`, { returns: policyReading }, Effect.tryPromise(async () => {
         return (await observationOperations(runtimeRoot)).policyHostObservation(cycle.configPath, revision, retained);
       }));
-      const context = yield* roleContext(cycle, `${round}-context`);
-      if (context.pause) return 'Role paused for context reserve';
+      const { context, pauseReason } = yield* roleContext(cycle, `${round}-context`);
+      if (pauseReason) return pauseReason;
       yield* T3.agent(round, {
         thread,
         brief: `Summarize this read-only ${audience} pass. Reason: ${reason}. Context check: ${context.freshness} (${context.reason}). Observation: ${JSON.stringify({ id: state.fact?.id ?? null, ...observation })}. Do not assign, edit, notify or deliver work.`,
