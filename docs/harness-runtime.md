@@ -159,3 +159,16 @@ subsequent updates use the project Make target above. The runtime defaults to
 for another location. Invoke live commands with
 `<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
 See [runtime updates](harness-runtime.md).
+
+## Continuous role observations
+
+Select sensor IDs under `t3.management.sensors.supervisor` and
+`t3.management.sensors.coordinator`. The lists refer to the existing `sensors`
+definitions and built-in sensors. Each ID must be enabled and available to that
+role. An empty list requests no observations. Installations without these lists
+retain the host-load observation for both roles.
+
+The management workflow captures the lists at startup. Edit YAML and start a new
+management run to change the lists. Each pass receives its own structured
+observations, including unavailable readings. This does not restore the
+legacy schedule-health feed or the separate owner digest.

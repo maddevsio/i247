@@ -275,6 +275,9 @@ t3:
     intervals:
       supervisorWaitMs: 900000
       coordinatorWaitMs: 300000
+    sensors:
+      supervisor: [ capacity, host-load, thread-observation, delivery-waste ]
+      coordinator: [ flow, thread-observation, delivery-waste ]
 supervision: { featureFreeze: false }
 supervisor: {}
 deliveryAuthority:

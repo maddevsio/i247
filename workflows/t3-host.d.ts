@@ -13,6 +13,8 @@ interface T3Definition<Input, Result> {
 }
 
 declare const Schema: {
+  Array<Value>(codec: T3Codec<Value>): T3Codec<readonly Value[]>;
+  Unknown: T3Codec<unknown>;
   String: T3Codec<string>;
   Number: T3Codec<number>;
   Boolean: T3Codec<boolean>;

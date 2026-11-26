@@ -1,18 +1,19 @@
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
 import { task } from './v12/task.ts';
-import { intervals, observationOperations, readHost, roleBudget, rolePasses, roleRoute } from './v19/roles.ts';
+import { intervals, observationOperations, readHost, roleBudget, rolePasses, roleRoute, sensorOperations } from './v20/roles.ts';
 
 const route = Schema.Struct({
   project: Schema.String, repository: Schema.String, run: Schema.String,
   supervisor: roleRoute, coordinator: roleRoute, intervals: Schema.NullOr(intervals), contextBudget: roleBudget,
+  sensors: Schema.Struct({ supervisor: Schema.Array(Schema.String), coordinator: Schema.Array(Schema.String) }),
 });
 type Runtime = typeof runtime.Type;
 type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 19, payload: Schema.Struct({
+  { version: 20, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -22,7 +23,8 @@ export default T3.workflow(
     const selected = yield* T3.step("resolve-management-roles", { returns: route }, Effect.tryPromise(async () => {
       const route = await (await taskOperations(runtimeRoot)).managementRoute(configPath);
       const contextBudget = (await observationOperations(runtimeRoot)).managementContextSettings(configPath);
-      return { ...route, contextBudget };
+      const sensors = await (await sensorOperations(runtimeRoot)).managementSensorListsFromPath(configPath);
+      return { ...route, contextBudget, sensors };
     }));
     if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");
     if (issue === undefined && !selected.intervals) return yield* T3.stop("No owner-selected issue is configured");
@@ -42,8 +44,8 @@ export default T3.workflow(
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget };
     return yield* Effect.all([
       ...work,
-      rolePasses({ ...cycle, audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor }),
-      rolePasses({ ...cycle, audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator }),
+      rolePasses({ ...cycle, audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
+      rolePasses({ ...cycle, audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
     ], { concurrency: 'unbounded' });
   }),
 );

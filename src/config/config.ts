@@ -126,6 +126,10 @@ export const configSchema = z.strictObject({
         supervisorWaitMs: z.int().positive().describe("Maximum T3 wait before the next supervisor pass in milliseconds."),
         coordinatorWaitMs: z.int().positive().describe("Maximum T3 wait before the next coordinator pass in milliseconds."),
       }).optional().describe("Enable continuous role passes with independent waits."),
+      sensors: z.strictObject({
+        supervisor: z.array(identifier).describe("Sensor IDs for supervisor passes."),
+        coordinator: z.array(identifier).describe("Sensor IDs for coordinator passes."),
+      }).optional().describe("Observation lists selected at the start of a continuous management run."),
       contextBudget: z.strictObject({
         workTokens: z.int().positive().describe("Estimated token budget for a continuous role pass."),
         reserveTokens: z.int().positive().describe("Tokens to leave for a final turn and handover."),

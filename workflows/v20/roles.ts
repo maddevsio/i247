@@ -14,7 +14,7 @@ export const roleBudget = Schema.Struct({
   workTokens: Schema.Number, reserveTokens: Schema.Number, freshMs: Schema.Number, sourcePath: Schema.String,
 });
 type RoleCycle = typeof runtime.Type & {
-  run: string; waitMs: number; audience: ManagementAudience; thread: T3Thread; contextBudget: typeof roleBudget.Type;
+  run: string; waitMs: number; audience: ManagementAudience; thread: T3Thread; contextBudget: typeof roleBudget.Type; sensors: readonly string[];
 };
 
 const configurationFact = Schema.Struct({ source: Schema.Literal('configuration'), observedAt: Schema.String, revision: Schema.Number });
@@ -23,9 +23,14 @@ const nextRoleState = Schema.Struct({
   revision: Schema.NullOr(Schema.Number),
   fact: Schema.NullOr(Schema.Struct({ id: Schema.String, observation: Schema.Union([hostReading, configurationFact]) })),
 });
-const policyReading = Schema.Struct({ ...hostReading.fields,
-  revision: Schema.Number, above: Schema.NullOr(Schema.Number), crossed: Schema.Boolean,
+const sensorReading = Schema.Struct({
+  id: Schema.String, status: Schema.String, data: Schema.Unknown,
+  reason: Schema.NullOr(Schema.String), thresholds: Schema.Array(Schema.Unknown),
 });
+
+export function sensorOperations(runtimeRoot: string) {
+  return import(new URL('./management-sensors.js', runtimeRoot).href) as Promise<typeof import('../../src/runtime/management-sensors.js')>;
+}
 
 export function observationOperations(runtimeRoot: string) {
   return import(new URL('./management-observation.js', runtimeRoot).href) as Promise<typeof import('../../src/runtime/management-observation.js')>;
@@ -113,14 +118,14 @@ export function rolePasses(cycle: RoleCycle) {
         briefingRevision = revision;
       }
       const retained = !changed && state.fact?.observation.source === 'host-load' ? state.fact.observation : undefined;
-      const observation = yield* T3.step(`${round}-host-load`, { returns: policyReading }, Effect.tryPromise(async () => {
-        return (await observationOperations(runtimeRoot)).policyHostObservation(cycle.configPath, revision, retained);
-      }));
       const { context, pauseReason } = yield* roleContext(cycle, `${round}-context`);
       if (pauseReason) return pauseReason;
+      const observations = yield* T3.step(`${round}-observations`, { returns: Schema.Array(sensorReading) }, Effect.tryPromise(async () => {
+        return (await sensorOperations(runtimeRoot)).readManagementSensors(cycle.configPath, revision, audience, cycle.sensors, retained);
+      }));
       yield* T3.agent(round, {
         thread,
-        brief: `Summarize this read-only ${audience} pass. Reason: ${reason}. Context check: ${context.freshness} (${context.reason}). Observation: ${JSON.stringify({ id: state.fact?.id ?? null, ...observation })}. Do not assign, edit, notify or deliver work.`,
+        brief: `Summarize this read-only ${audience} pass. Reason: ${reason}. Context check: ${context.freshness} (${context.reason}). Pending fact: ${state.fact?.id ?? "none"}. Observations: ${JSON.stringify(observations)}. Do not assign, edit, notify or deliver work.`,
         returns: Schema.Struct({ summary: Schema.String }),
       });
       if (state.fact) yield* acknowledgePass(cycle, `${round}-acknowledge`, state.fact.id);
