@@ -73,9 +73,10 @@ export function showBriefing(invocation: CliContext) {
     const source = prettyJson(revision === null ? context : { ...context, policyRevision: revision, hostLoadAbove: above }) + '\n';
     const rules = briefingRules(config, values.role!, values.project!, explicitConfig);
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
-    if (mode.section) return write(renderBriefingSection(source, mode.section));
+    const policyLine = revision === null ? '' : `T3 policy revision ${revision}. Host-load load5 above ${above}.\n`;
+    if (mode.section) return write(renderBriefingSection(source, mode.section) + (mode.section === 'all' ? policyLine : ''));
     if (values.format !== 'json' && context.configuration) write(context.configuration.text);
-    write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules));
+    write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules) + policyLine);
   };
   return mode.complete || mode.section === 'sensorAlerts'
     ? sensors.withBriefingSensorAlerts(config, values.project, values.role, values.config, render) : render([]);

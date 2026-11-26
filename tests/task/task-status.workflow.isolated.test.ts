@@ -1,3 +1,4 @@
+import { decisionsFor } from '../../src/config/decision-policy.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
 import { createHash } from 'node:crypto';
@@ -67,6 +68,26 @@ it('withholds decisions if actual exact CI observes a new base for the displayed
     await expect(readStatus()).resolves.toMatchObject({ pull: { base: { sha: native.pull.base.sha } }, ci: { status: 'stale', reason: 'pr_identity_changed' },
       decisions: [{ decision: null, recheck: 'The PR and CI observations differ. Recheck the current candidate.' }, { decision: null }] });
     expect(calls).toHaveBeenCalledWith(`repos/${contract.repository}/pulls/17`);
+  });
+});
+
+it('shows an unassigned installation and preserves the status of unsupported decision purposes', async () => {
+  await withStartupFixture(async fixture => {
+    const context = configure(fixture);
+    const { config, path, native, contract, readStatus } = context;
+    await recordManagementRun(config, managementKey(path), () => ({ runId: 'management', workflow: 'i247-management', status: 'running' }));
+    expect(await readStatus()).toMatchObject({ source: 'workflow-sqlite', workflowAssignment: null, owner: 'Unassigned' });
+    const assigned = await assign(context);
+    await decide(context, assigned);
+    delete config.roles.implementer.alias;
+    const { review } = decisionsFor(contract);
+    contract.decisions = { audit: { ...review, criterion: 'REVIEW', kind: 'human' } };
+    writeFileSync(path, stringify(config));
+    expect(await readStatus()).toMatchObject({ owner: 'implementer', decisions: [
+      { purpose: 'audit', decision: null }, { purpose: 'acceptance', decision: null },
+    ] });
+    Object.assign(native.issues.get(8)!, { body: null });
+    await expect(readStatus()).rejects.toThrow('Issue lacks canonical requirements');
   });
 });
 
@@ -197,6 +218,8 @@ async function checkCandidate({ config, native, contract, readStatus }: Context,
   native.pull.head.repo.full_name = 'outside/other';
   await expect(readStatus()).rejects.toThrow('recorded T3 candidate identity');
   native.pull.head.repo.full_name = contract.repository;
+  native.ciSpy.mockReturnValueOnce({ ...nativeCiEvidence(), candidate_sha: head, base_sha: null });
+  expect(await readStatus()).toMatchObject({ candidate: head, decisions: [{ decision: null }, { decision: null }] });
   native.ciSpy.mockReturnValueOnce({ ...nativeCiEvidence(), candidate_sha: head, base_sha: 'd'.repeat(40), tested_sha: 'e'.repeat(40) });
   expect(await readStatus()).toMatchObject({ candidate: head, decisions: [{ decision: null }, { decision: null }] });
   native.issues.get(8)!.body = canonicalText + '\nScope changed.\n';
