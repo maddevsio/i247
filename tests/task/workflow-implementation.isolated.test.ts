@@ -16,6 +16,14 @@ const base = 'feature/architecture';
 const branch = 'i247/issue-878';
 const head = 'a'.repeat(40);
 
+function observedPull(sha: string) {
+  return {
+    number: 17, state: 'open', draft: false, body: 'Closes #878',
+    head: { ref: branch, sha, repo: { full_name: repository } },
+    base: { ref: base, repo: { full_name: repository } },
+  };
+}
+
 it('verifies a bound worker submission against the live exact PR and requires a distinct worktree branch', async () => {
   await withStartupFixture(async ({ config, path }) => {
     config.t3 = { environmentId: owner.environment, management: {
@@ -40,11 +48,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     await expect(bindImplementation(path, assignment, owner)).resolves.toEqual(owner);
     await expect(bindImplementation(path, assignment, { ...owner, threadId: 'foreign' })).rejects.toThrow('owned by another worker');
     const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ pr: 17, head });
-    const observe = vi.spyOn(observation, 'github').mockReturnValue({
-      number: 17, state: 'open', draft: false, body: 'Closes #878',
-      head: { ref: branch, sha: head, repo: { full_name: repository } },
-      base: { ref: base, sha: head, repo: { full_name: repository } },
-    });
+    const observe = vi.spyOn(observation, 'github').mockReturnValue(observedPull(head));
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head: 'b'.repeat(40) })).rejects.toThrow('verified T3 step result');
     verify.mockResolvedValueOnce({ pr: 17, head: 'b'.repeat(40) });
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head: 'b'.repeat(40) })).rejects.toThrow('current GitHub candidate');
@@ -59,20 +63,17 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     await expect(prepareImplementationRework(path, assignment, { ...owner, threadId: 'foreign' }, prior)).rejects.toThrow('owned by another worker');
     await expect(submitImplementation(path, assignment, owner, prior, { attempt: 1, previous: prior })).rejects.toThrow('new head on the same');
     verify.mockResolvedValue(next);
-    observe.mockReturnValue({ number: 17, state: 'open', draft: false, body: 'Closes #878',
-      head: { ref: branch, sha: next.head, repo: { full_name: repository } }, base: { ref: base, repo: { full_name: repository } } });
+    observe.mockReturnValue(observedPull(next.head));
     await expect(submitImplementation(path, assignment, owner, next, { attempt: 1, previous: prior })).resolves.toEqual(next);
     await expect(submitImplementation(path, assignment, owner, next, { attempt: 1, previous: prior })).resolves.toEqual(next);
     expect(verify).toHaveBeenLastCalledWith(assignment.run, 'rework-implementation-1', owner, 'open-implementer');
     await expect(submitImplementation(path, assignment, { ...owner, threadId: 'foreign' }, next, { attempt: 1, previous: prior })).rejects.toThrow('owned by another worker');
     const competing = { ...next, head: 'c'.repeat(40) };
     verify.mockResolvedValueOnce(competing);
-    observe.mockReturnValueOnce({ number: 17, state: 'open', draft: false, body: 'Closes #878',
-      head: { ref: branch, sha: competing.head, repo: { full_name: repository } }, base: { ref: base, repo: { full_name: repository } } });
+    observe.mockReturnValueOnce(observedPull(competing.head));
     await expect(submitImplementation(path, assignment, owner, competing, { attempt: 1, previous: prior })).rejects.toThrow('recorded workflow candidate');
     await expect(requireWorkflowCandidate(config, key, assignment, prior)).rejects.toThrow('recorded workflow candidate');
     await expect(prepareImplementationRework(path, assignment, owner, prior)).rejects.toThrow('recorded workflow candidate');
-
 
     delete configured.t3?.management?.params.taskBase;
     writeFileSync(path, stringify(configured));
