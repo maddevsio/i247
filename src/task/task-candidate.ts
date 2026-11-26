@@ -38,7 +38,7 @@ function resultSummary(revision: string | undefined, ci: Parameters<typeof taskS
 export function taskCandidate(config: ReadinessConfig, status: Status, factory: FactoryConfig, workflow?: WorkflowCandidateObservation) {
   const evidence = observeCandidate(config, status, workflow);
   const { candidate, ci, projected } = evidence;
-  const retainedReview = evidence.current && retainedReviewEligible(config, evidence);
+  const retainedReview = !workflow && evidence.current && retainedReviewEligible(config, evidence);
   projectDeliveredCandidate(config, evidence, factory);
   if (status.nativeState === 'open' && !status.publication.some(p => p.status === 'pending')) {
     if (candidateRevision(status) && (status.source !== 'workflow-sqlite' || status.requirementsCurrent)) projectOpenCandidate(config, evidence, factory, retainedReview);
@@ -66,8 +66,7 @@ export function readTaskCandidatePull(config: ReadinessConfig, pr: number, expec
 }
 
 function candidateDecisions(status: Status, candidate: ReturnType<typeof readCandidate>) {
-  const decisions = candidate?.head.sha === (status.candidate ?? status.progress?.revision) ? status.decisions : status.decisions.map(d => ({ ...d, decision: null }));
-  return decisions;
+  return candidate?.head.sha === (status.candidate ?? status.progress?.revision) ? status.decisions : status.decisions.map(d => ({ ...d, decision: null }));
 }
 
 function candidateRevision(status: Status) {
@@ -80,11 +79,17 @@ function observeCandidate(config: ReadinessConfig, status: Status, workflow?: Wo
   let ci = workflow ? workflow.ci : observeLegacyCi(config, revision, candidate);
   const current = candidate?.head.sha === revision;
   if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
-  const behind = candidate ? baseBehind(config, candidate) : null;
+  const behind = candidateDistance(config, candidate, ci, workflow);
   const integration = candidate ? prIntegration(candidate, behind, status.owner, config.delivery.freshness) : null;
   const decisions = candidateDecisions(status, candidate);
   const projected = { ...status, decisions };
   return { status, candidate, ci, current, behind, integration, decisions, projected };
+}
+
+function candidateDistance(config: ReadinessConfig, candidate: ReturnType<typeof readCandidate>, ci: ReturnType<typeof ciSnapshot> | null,
+  workflow?: WorkflowCandidateObservation) {
+  if (!candidate || (workflow && ci?.reason === 'pr_identity_changed')) return null;
+  return baseBehind(config, candidate, Boolean(workflow));
 }
 
 function observeLegacyCi(config: ReadinessConfig, revision: string | undefined, candidate: ReturnType<typeof readCandidate>) {
@@ -106,6 +111,7 @@ function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateE
 }
 
 function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig, retainedReview: boolean) {
+  if (projectCandidateRecheck(evidence)) return;
   const { candidate, current, projected, integration, behind } = evidence;
 
   if (!candidate || !current || candidate.state !== 'open' || candidate.merged) {
@@ -124,6 +130,13 @@ function projectOpenCandidate(config: ReadinessConfig, evidence: CandidateEviden
     projected.next = `${submissionRoles(factory).replace(/^./, character => character.toUpperCase())}: verify base ancestry; behind the PR base — merge its remote branch, rerun CI, task-impl`;
     projected.trigger = 'Current base integrated and exact-head evidence published';
   } else projectVerification(config, evidence, factory, retainedReview);
+}
+
+function projectCandidateRecheck({ projected, ci }: CandidateEvidence) {
+  if (projected.source !== 'workflow-sqlite' || ci?.reason !== 'pr_identity_changed') return false;
+  projected.phase = '⏳ pending — recheck the current candidate';
+  projected.next = 'Recheck the PR and exact CI because the observed candidate changed.';
+  return true;
 }
 
 function projectVerification(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig, retainedReview: boolean) {
