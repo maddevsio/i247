@@ -85,7 +85,15 @@ const schemaV4 = `
     );
   `;
 
-const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4];
+const schemaV5 = `
+    CREATE TABLE workflow_delivery (
+      run TEXT NOT NULL, repository TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL,
+      base_ref TEXT NOT NULL, base TEXT NOT NULL, tested TEXT NOT NULL, completed INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (run, repository, pr, head)
+    );
+  `;
+
+const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const policyStorageRevision = 4;

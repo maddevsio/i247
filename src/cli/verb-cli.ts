@@ -11,6 +11,10 @@ export function runVerbCommand(command: string, values: Record<string, string | 
   const input = meaningInput(command, values, positionals);
   const config = loadConfig(values.config!);
   const actor = { role: values.role!, sessionId: values.session! };
+  if (command === 'deliver' && config.t3?.management) return import('../delivery/workflow-delivery.js').then(async ({ deliverWorkflow }) => {
+    const result = await deliverWorkflow(config, actor, input, values.config!);
+    write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${result.alias}: ${result.next}\n`);
+  });
   const output = (result: ReturnType<typeof runTaskVerb>) => {
     if (command === 'task-start' && result.requestId) {
       try { recordStartedSession(config, actor, values.issue!, result.requestId); }

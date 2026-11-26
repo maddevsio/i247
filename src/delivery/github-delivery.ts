@@ -23,7 +23,7 @@ import type { DeliveryForge } from './delivery-forge.js';
 /** GitHub operations retain their independent observation/write/readback boundaries. */
 const deliveryIssueSchema = z.object({ state: z.string(), body: z.string() });
 
-export function githubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }): DeliveryForge {
+export function githubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }): Omit<DeliveryForge, 'pull'> & { pull: () => ReturnType<typeof observeDeliveryPull> } {
   const root = `repos/${settings.repository}`;
   return {
     readiness: () => prepareGithubDelivery(settings, pr, observations),

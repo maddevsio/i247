@@ -37,7 +37,7 @@ export function mergeGithubDelivery(settings: ReadinessConfig, pr: number, head:
   } catch (error) {
     const reason = mergeReason(error);
     const writes = commandAccounting()?.writeLog.map(entry => `${entry.operation} (${entry.outcome})`).join(', ') ?? 'unknown (accounting unavailable)';
-    throw new VerbRefusal(`Merge refused: ${reason}; writes in this invocation: ${writes}; inspect task-status and PR merge state, then retry the same deliver command. If GitHub regenerated the merge commit, ci-status names the required ci-dispatch for the current merge; unchanged head decisions remain valid.`);
+    throw new VerbRefusal(`Merge refused: ${reason}; writes in this invocation: ${writes}; inspect task-status and PR merge state, then retry the same deliver command. If GitHub regenerated the merge commit, ci-status names the required ci-dispatch for the current merge.`);
   }
   fastForwardPrimary(settings.testFixture);
 }
