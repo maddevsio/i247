@@ -18,6 +18,7 @@ import { publishWorkflowDecision } from '../../src/publication/workflow-decision
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
 import { bodyTime, canonicalState, canonicalText, githubFixture } from '../fixtures/github-fixture.js';
 import { mergeCheckSteps, nativeCiEvidence } from '../fixtures/fixture.js';
+import { selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('renders SQLite decisions without issue metadata and clears them for a moved GitHub head', async () => {
@@ -97,26 +98,13 @@ function configure({ config, path }: Startup) {
   native.ciSpy.mockImplementation((_options, request) => ({
     ...nativeCiEvidence(), candidate_sha: request.sha!, base_sha: revision.base, tested_sha: revision.tested,
   }));
-  const contract = config.githubReadiness!;
+  const environment = 'target-environment';
+  const contract = selectFixtureDecisionRoles(config, { issue: 8, environment, project: 'target-workflow', scopeLabel: 'approved' });
   contract.repository = native.config.githubReadiness!.repository;
   contract.bodyWriter = native.config.githubReadiness!.bodyWriter;
-  contract.testFixture = true;
-  contract.taskDefaults = { scopeLabel: 'approved', outcomes: [
-    { id: 'REVIEW', source: 'review', meaning: 'Independent review', next: 'Review current candidate', requiredForDelivery: true },
-    { id: 'ACCEPT', source: 'decision', meaning: 'Independent acceptance', next: 'Check current candidate', requiredForDelivery: true },
-  ] };
-  contract.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
-  const environment = 'target-environment';
-  config.t3 = { environmentId: environment, management: {
-    ref: 'i247-management', params: { project: 'target-workflow', issue: 8, taskBase: 'main' },
-  } };
   config.roles.implementer = { ...config.roles.dispatcher, alias: 'builder', permissions: ['work.submit'] };
-  config.roles.reviewer = { ...config.roles.dispatcher, permissions: ['review.record'] };
-  config.roles.acceptor = { ...config.roles.dispatcher, permissions: ['acceptance.record'] };
-  const placement = { placement: 'standalone' };
-  writeFileSync(path, stringify({
-    ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: placement, reviewer: placement, acceptor: placement } },
-  }));
+  config.topology.actors.implementer = { placement: 'standalone' };
+  writeFileSync(path, stringify(config));
   native.issues.get(8)!.body = canonicalText;
   native.issues.get(11)!.body = replaceBodyState(canonicalText, canonicalState(11));
   Object.assign(native.pull.base, { repo: { full_name: contract.repository } });
