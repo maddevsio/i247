@@ -31,13 +31,13 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     expect(implementationRoute(path, 878)).toMatchObject({ repository, branch, base });
     expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer profile');
     await expect(bindImplementation(path, assignment, { ...owner, environment: 'foreign' })).rejects.toThrow('another T3 environment');
-    const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ briefingRead: false });
+    const binding = vi.spyOn(receipts, 'readTaskAgentReceipt').mockResolvedValue({ runId: 'child', result: { briefingRead: false } });
     await expect(bindImplementation(path, assignment, owner)).rejects.toThrow('briefing was not confirmed');
-    verify.mockResolvedValue({ briefingRead: true });
+    binding.mockResolvedValue({ runId: 'child', result: { briefingRead: true } });
 
     await expect(bindImplementation(path, assignment, owner)).resolves.toEqual(owner);
     await expect(bindImplementation(path, assignment, { ...owner, threadId: 'foreign' })).rejects.toThrow('owned by another worker');
-    verify.mockResolvedValue({ pr: 17, head });
+    const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ pr: 17, head });
     const observe = vi.spyOn(observation, 'github').mockReturnValue({
       number: 17, state: 'open', draft: false, body: 'Closes #878',
       head: { ref: branch, sha: head, repo: { full_name: repository } },

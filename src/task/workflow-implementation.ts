@@ -8,7 +8,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { closesIssue } from '../github/repository-alias.js';
 import { github } from '../pr/pr-observation.js';
 import { assertManagementRunning, bindWorkflowImplementer, managementKey, recordWorkflowCandidate, type WorkflowAssignment } from '../runtime/management-state.js';
-import { verifyTaskAgentReceipt } from '../runtime/workflow-receipts.js';
+import { readTaskAgentReceipt, verifyTaskAgentReceipt } from '../runtime/workflow-receipts.js';
 import { assignWorkflowTask } from './workflow-task-admission.js';
 
 import { workflowRole } from '../runtime/workflow-role.js';
@@ -44,12 +44,12 @@ export function implementationRoute(configPath: string, issue: number) {
 
 export async function bindImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread) {
   const { config, thread } = worker(configPath, receipt);
-  const receiptResult = briefing.parse(await verifyTaskAgentReceipt(assignment.run, 'open-implementer', thread));
-  if (!receiptResult.briefingRead) throw new VerbRefusal('Implementer briefing was not confirmed.');
+  const confirmed = await readTaskAgentReceipt(assignment.run, 'open-implementer', thread);
+  if (!briefing.parse(confirmed.result).briefingRead) throw new VerbRefusal('Implementer briefing was not confirmed.');
   const bound = await bindWorkflowImplementer(config, managementKey(configPath), assignment, thread);
   await notifyWorkflowEvent(config, configPath, {
     type: 'task-started', payload: { issue: assignment.issue, threadId: bound.threadId },
-  }, [assignment.run, String(assignment.issue)], assignment.run);
+  }, [assignment.run, String(assignment.issue)], confirmed.runId);
   return bound;
 }
 

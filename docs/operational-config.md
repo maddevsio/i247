@@ -231,7 +231,7 @@ by the recipient, and set `t3.environmentId` to the linked T3 environment.
 The server renders each selected event as a short message with a link to its
 workflow run. The supervisor event reports a structured disposition from the
 scope check. Task start is emitted after the assignee's receipt and briefing
-are confirmed. Chat text stays in T3.
+are confirmed and links to the verified child task run. Chat text stays in T3.
 
 Use the existing channel setup with credential and recipient references, for
 example:
@@ -248,5 +248,6 @@ notifications:
 ```
 
 Keep those values in the T3 server environment or use the existing private
-file references. i247 records the event once before sending. An uncertain
-send stays recorded and does not repeat on workflow replay.
+file references. i247 records one event and reserves each configured channel
+before sending. A failed channel does not prevent attempts to the others.
+A channel with an uncertain outcome keeps its reservation on workflow replay.
