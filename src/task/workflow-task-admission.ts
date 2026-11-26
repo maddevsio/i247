@@ -4,7 +4,7 @@ import { requirementsText } from '../cli/markdown-source.js';
 import type { FactoryConfig } from '../config/config.js';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
+import { TaskAdmissionBlocked, VerbRefusal } from '../model/verb-refusal.js';
 import { github } from '../pr/pr-observation.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
@@ -29,6 +29,15 @@ function selected(configPath: string, issue: number) {
     throw new VerbRefusal('Workflow issue is not selected by this installation.');
   }
   return { config, contract, key: managementKey(configPath) };
+}
+
+export async function observeWorkflowClaim(configPath: string, issue: number, receipt: { threadId: string; environment?: string }) {
+  try {
+    return { assignment: await claimWorkflowTask(configPath, issue, receipt), blocked: null };
+  } catch (error) {
+    if (!(error instanceof TaskAdmissionBlocked)) throw error;
+    return { assignment: null, blocked: error.message };
+  }
 }
 
 export async function assignWorkflowTask(configPath: string, issue: number) {
@@ -72,10 +81,10 @@ function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig
   const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${issue}`));
   const driver = taskFieldsDriver(config);
   driver.assertIdentity(contract.repository, issue, { number: task.number, url: task.html_url });
-  if (task.state !== 'open' || task.pull_request !== undefined) throw new VerbRefusal('Only an open GitHub issue may be assigned.');
+  if (task.state !== 'open' || task.pull_request !== undefined) throw new TaskAdmissionBlocked('Only an open GitHub issue may be assigned.');
   requireReadyTask(task.labels.map(label => label.name), config.policy);
   if (readStoredBodyState(task.body, task.html_url)?.assignment?.active) {
-    throw new VerbRefusal('The GitHub issue already has an active assignment.');
+    throw new TaskAdmissionBlocked('The GitHub issue already has an active assignment.');
   }
   driver.requireDependencies(driver.readIssue(contract.repository, issue));
   return createHash('sha256').update(requirementsText(task.body, contract.taskSections)).digest('hex');

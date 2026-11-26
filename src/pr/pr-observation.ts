@@ -73,12 +73,16 @@ export function liveBaseComparison(config: Pick<ReadinessConfig, 'repository'>, 
   const root = `repos/${config.repository}`;
   const repository = repositoryDefaultSchema.parse(github(root));
   const base = baseBranchSchema.parse(github(`${root}/branches/${encodeURIComponent(repository.default_branch)}`));
-  const comparison = headComparisonSchema.parse(github(`${root}/compare/${base.commit.sha}...${head}`));
-  return { ref: repository.default_branch, sha: base.commit.sha, behind: comparison.behind_by };
+  return { ref: repository.default_branch, sha: base.commit.sha, behind: compareBaseHead(config, base.commit.sha, head) };
 }
 
-export function baseBehind(config: Pick<ReadinessConfig, 'repository'>, pull: { head: { sha: string }; base?: { sha: string } }): number | null {
-  return pull.base ? liveBaseComparison(config, pull.head.sha).behind : null;
+function compareBaseHead(config: Pick<ReadinessConfig, 'repository'>, base: string, head: string) {
+  return headComparisonSchema.parse(github(`repos/${config.repository}/compare/${base}...${head}`)).behind_by;
+}
+
+export function baseBehind(config: Pick<ReadinessConfig, 'repository'>, pull: { head: { sha: string }; base?: { sha: string } }, useObservedBase = false): number | null {
+  if (!pull.base) return null;
+  return useObservedBase ? compareBaseHead(config, pull.base.sha, pull.head.sha) : liveBaseComparison(config, pull.head.sha).behind;
 }
 
 /** Read the PR for publication and its exact body readback. */

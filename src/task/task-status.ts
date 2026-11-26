@@ -135,8 +135,14 @@ function currentWorkflowDecisions(config: StatusConfig, parent: TaskParent, pull
   const recorded = task?.candidate;
   if (!task || !recorded || recorded.head !== pull?.head.sha || !parent.requirementsCurrent) return rows;
   const ci = workflow?.ci;
-  if (ci?.status !== 'success' || ci.candidate_sha !== recorded.head || !ci.base_sha || !ci.tested_sha) return rows;
-  return observeWorkflowDecisions(config, task, recorded, rows, { base: ci.base_sha, tested: ci.tested_sha });
+  if (ci?.reason === 'pr_identity_changed') return rows.map(row => ({ ...row, recheck: 'The PR and CI observations differ. Recheck the current candidate.' }));
+  const revision = observedDecisionRevision(ci, recorded.head);
+  return revision ? observeWorkflowDecisions(config, task, recorded, rows, revision) : rows;
+}
+
+function observedDecisionRevision(ci: ReturnType<typeof ciSnapshot> | null | undefined, head: string) {
+  if (ci?.status !== 'success' || ci.candidate_sha !== head || !ci.base_sha || !ci.tested_sha) return null;
+  return { base: ci.base_sha, tested: ci.tested_sha };
 }
 
 function observeWorkflowStatus(config: StatusConfig, issue: number, { factory, path }: { factory: FactoryConfig; path: string }) {
@@ -148,8 +154,17 @@ function observeWorkflowStatus(config: StatusConfig, issue: number, { factory, p
     throw new VerbRefusal('Recorded T3 candidate belongs to another GitHub repository.');
   }
   const pull = readTaskCandidatePull(config, candidate.pr, expectedRepository);
-  const ci = ciSnapshot(config, { sha: pull.head.sha, pr: String(pull.number) });
+  const ci = observeWorkflowCandidateCi(config, pull);
   return { factory, task, pull, ci };
+}
+
+function observeWorkflowCandidateCi(config: StatusConfig, pull: ReturnType<typeof readTaskCandidatePull>) {
+  const ci = ciSnapshot(config, { sha: pull.head.sha, pr: String(pull.number) });
+  if (ci.identity === 'merge-result' && ci.base_sha
+    && (ci.base_sha !== pull.base?.sha || ci.base_ref !== pull.base?.ref)) {
+    return { ...ci, status: 'stale' as const, reason: 'pr_identity_changed' };
+  }
+  return ci;
 }
 
 function projectWorkflowAssignment(facts: TaskObservation, parent: TaskParent, workflow?: ReturnType<typeof observeWorkflowStatus>): TaskParent {
