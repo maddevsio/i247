@@ -87,7 +87,8 @@ const schemaV4 = `
 
 const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4];
 const supportedLegacyLayout = 2;
-const exactDecisionRevision = 3;
+export const exactDecisionRevision = 3;
+export const policyStorageRevision = 4;
 
 function tableExists(database: DatabaseSync, name: string) {
   return database.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(name) !== undefined;
@@ -103,9 +104,10 @@ function schemaVersion(database: DatabaseSync) {
   return Number(database.prepare('SELECT revision FROM workflow_schema WHERE id = 1').get()!.revision);
 }
 
-export function requireWorkflowSchema(database: DatabaseSync) {
+export function requireWorkflowSchema(database: DatabaseSync, minimumRevision = migrations.length) {
   const version = schemaVersion(database);
-  if (compatibilityVersion(database) > supportedLegacyLayout || version < migrations.length) refuseVersion(version);
+  if (compatibilityVersion(database) > supportedLegacyLayout || version < minimumRevision) refuseVersion(version);
+  return version;
 }
 
 function refuseVersion(version: number): never {

@@ -1,3 +1,5 @@
+import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
+import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FactoryConfig } from '../../src/config/config.js';
@@ -161,5 +163,21 @@ it('commits a compatible policy and both role facts before waking, keeping froze
     await expect(runCli(args, output)).rejects.toThrow('only change the host-load load5 threshold');
     expect(activeManagementConfig(loadConfig(path), path)).toMatchObject({ revision: 2, above: 1 });
     expect(wake).toHaveBeenCalledTimes(4);
+  });
+});
+
+it('briefs against the retained schema before preparing the active policy', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    configureCycle(config, path);
+    await recordManagementRun(loadConfig(path), managementKey(path), () => run);
+    const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+    try {
+      selectPriorWorkflowSchema(database, 1);
+      const briefing = vi.fn<(value: string) => void>();
+      await runCli(['briefing', '--config', path, '--role', 'observer', '--format', 'json'], briefing);
+      expect(JSON.parse(briefing.mock.lastCall![0])).not.toHaveProperty('policyRevision');
+      expect(() => activeManagementConfig(loadConfig(path), path, '1')).toThrow('pinned T3 policy revision is unavailable');
+      expect(database.prepare("SELECT name FROM sqlite_schema WHERE name = 'management_policy'").get()).toBeUndefined();
+    } finally { database.close(); }
   });
 });
