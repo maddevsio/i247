@@ -34,11 +34,12 @@ it('ties decisions to the exact assignment and rejects a different publication f
     for (const stale of [{ run: 'old' }, { issue: 879 }, { requirements: 'edited' }]) {
       await expect(requireWorkflowCandidate(config, key, { ...assignment, ...stale }, candidate)).rejects.toThrow('assignment no longer matches');
     }
-    const decision = { purpose: 'review' as const, thread: { ...worker, threadId: 'reviewer' }, verdict: 'approve', notes: 'Checked.' };
+    const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40) };
+    const decision = { revision, purpose: 'review' as const, thread: { ...worker, threadId: 'reviewer' }, verdict: 'approve', notes: 'Checked.' };
     const publication = 'https://github.com/team/target/pull/17#issuecomment-1';
     await saveWorkflowDecision(config, key, assignment, candidate, decision, publication);
     await saveWorkflowDecision(config, key, assignment, candidate, decision, publication);
     await expect(saveWorkflowDecision(config, key, assignment, candidate, decision, publication + '2')).rejects.toThrow('different decision');
-    await expect(requireWorkflowApproval(config, key, assignment, candidate, 'review', 'approve')).resolves.toMatchObject({ publication });
+    await expect(requireWorkflowApproval(config, key, assignment, candidate, 'review', 'approve', revision)).resolves.toMatchObject({ publication });
   });
 });
