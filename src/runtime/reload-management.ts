@@ -1,3 +1,4 @@
+import { managementIntervals } from './management-intervals.js';
 import { realpathSync } from 'node:fs';
 import type { CliContext } from '../cli/cli-input.js';
 import { loadConfig } from '../config/config-file.js';
@@ -14,11 +15,10 @@ export async function reloadManagement({ values, output }: CliContext) {
   if (!values.config) throw new VerbRefusal('Select the running workflow installation with --config.');
   const path = realpathSync(values.config);
   const config = loadConfig(path);
-  const management = config.t3?.management;
-  if (!management?.intervals) throw new VerbRefusal('Reload requires a configured continuous T3 management workflow.');
+  if (!managementIntervals(config)) throw new VerbRefusal('Reload requires a configured continuous T3 management workflow.');
   requireReleasedWriter(config.githubReadiness?.testFixture === true, path);
   const route = await managementRoute(path);
-  await verifyActiveManagementRun(route.run, management.ref);
+  await verifyActiveManagementRun(route.run, config.t3!.management!.ref);
   const key = managementKey(path);
   const { revision, above, facts } = await updateManagement(config, key, database => {
     const run = assignmentRun(database, key);

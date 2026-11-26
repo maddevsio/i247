@@ -1,3 +1,4 @@
+import { managementIntervals } from './management-intervals.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -108,7 +109,7 @@ export async function recordWorkflowOperation(config: FactoryConfig, key: string
     if (database.prepare('SELECT 1 FROM management_run WHERE key = ? AND exact_ci = 0').get(operation)) {
       throw new VerbRefusal('The existing run uses the earlier decision policy. Use a separately configured workflow installation.');
     }
-    if (operation === key && config.t3?.management?.intervals) writeWorkflowPolicy(database, config, true);
+    if (operation === key && managementIntervals(config)) writeWorkflowPolicy(database, config, true);
   });
 
   const run = await start();

@@ -1,3 +1,4 @@
+import { t3Environment } from '../config/t3-selectors.js';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { taskNotificationOrigin } from '../config/notification-config.js';
@@ -10,7 +11,7 @@ import { workflowNotification, type WorkflowEvent, type WorkflowNotification } f
 export async function notifyWorkflowEvent(config: FactoryConfig, configPath: string, event: WorkflowEvent,
   identity: readonly string[], sourceRun: string, occurredAt = new Date().toISOString()) {
   const origin = config.notifications?.workflowOrigin;
-  const environment = config.t3?.environmentId;
+  const environment = t3Environment(config);
   const targets = notificationTargets(config, [event.type]);
   if (!origin || !environment || !targets.length) return { id: null, status: 'disabled' as const };
   if (event.type === 'task-started' && !taskNotificationOrigin(origin)) return { id: null, status: 'disabled' as const };

@@ -180,3 +180,16 @@ The management workflow captures the lists at startup. Edit YAML and start a new
 management run to change the lists. Each pass receives its own structured
 observations, including unavailable readings. This does not restore the
 legacy schedule-health feed or the separate owner digest.
+
+The management workflow selects its role IDs from the topology and their
+capabilities. Set `roles.<roleId>.observationIntervalMs` on both selected roles
+for continuous passes. Existing YAML with `t3.management.intervals` remains
+valid. Choose one format per installation.
+
+The tracked configuration names its local selectors and owner Telegram
+credentials in [.env.example](../.env.example). Pass the environment to the
+launcher and the T3 workflow host through the process supervisor. A selector
+can be a literal or an explicit `{ env: VARIABLE_NAME }` reference. The
+initializer continues to write literal selectors. Telegram also supports the
+existing private file fields. The optional telemetry path can be set via
+`I247_T3_CONTEXT_SOURCE`.

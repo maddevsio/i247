@@ -1,3 +1,4 @@
+import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { z } from 'zod';
 import { checkWorkflowCi } from '../ci/workflow-ci.js';
 import { publishReviewComment } from '../cli/verb-publication.js';
@@ -52,7 +53,7 @@ export async function acceptanceRetryReady(configPath: string, assignment: Workf
   const revision = decisionRevision(await requireCurrentCi(configPath, assignment, candidate));
   await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
   const rejection = await originalAcceptanceRefusal(configPath, assignment, candidate);
-  return { ...decisionRoute(configPath, 'acceptance'), project: loadConfig(configPath).t3!.management!.params.project, rejection, ...revision };
+  return { ...decisionRoute(configPath, 'acceptance'), project: t3Project(loadConfig(configPath))!, rejection, ...revision };
 }
 
 function recordedAcceptanceRetry(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision) {
@@ -88,7 +89,7 @@ async function originalAcceptanceRefusal(configPath: string, assignment: Workflo
 }
 
 function decisionThread({ config, contract, role }: ReturnType<typeof plannedDecision>, purpose: Purpose, receipt: AgentThread) {
-  const environment = config.t3?.environmentId;
+  const environment = t3Environment(config);
   if (!environment || (receipt.environment && receipt.environment !== environment)) throw new VerbRefusal('Decision receipt belongs to another environment.');
   const thread = { threadId: receipt.threadId, environment };
   authorize(config, { role, sessionId: thread.threadId }, decisionPermission(contract, purpose));

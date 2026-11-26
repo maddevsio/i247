@@ -1,3 +1,5 @@
+import { t3Environment, t3Project } from '../config/t3-selectors.js';
+import { managementIntervals } from './management-intervals.js';
 import type { ExecFileSyncOptionsWithStringEncoding } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -23,9 +25,12 @@ export async function startManagement({ values, output }: CliContext) {
     const { validateRoleSensorLists } = await import('./management-sensors.js');
     validateRoleSensorLists(config);
   }
+  t3Environment(config);
+  const project = t3Project(config);
+  managementIntervals(config);
   const execute = await workflowExecutor();
   const run = await recordManagementRun(config, key, () => launchWorkflow(execute, {
-    ref: management.ref, configPath, key, params: management.params,
+    ref: management.ref, configPath, key, params: { ...management.params, project },
   }));
   output(run, () => {
     const next = run.status === 'paused'

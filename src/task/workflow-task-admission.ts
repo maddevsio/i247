@@ -1,3 +1,5 @@
+import { t3Environment, t3Project } from '../config/t3-selectors.js';
+import { managementIntervals } from '../runtime/management-intervals.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
@@ -37,7 +39,7 @@ const supervisorResult = z.object({ outcome: supervisorOutcome });
 
 export async function notifySupervisorResult(configPath: string, run: string, issue: number, receipt: { threadId: string; environment?: string }) {
   const { config, key } = selected(configPath, issue);
-  const environment = config.t3!.environmentId;
+  const environment = t3Environment(config)!;
   if ((receipt.environment && receipt.environment !== environment) || await currentManagementRun(config, key) !== run) {
     throw new VerbRefusal('Notification does not match the admitted supervisor run and issue.');
   }
@@ -64,7 +66,7 @@ export async function assignWorkflowTask(configPath: string, issue: number) {
 
 export async function claimWorkflowTask(configPath: string, issue: number, receipt: { threadId: string; environment?: string }) {
   const { config, contract, key } = selected(configPath, issue);
-  const environment = config.t3!.environmentId;
+  const environment = t3Environment(config)!;
   if (receipt.environment && receipt.environment !== environment) throw new VerbRefusal('Coordinator receipt belongs to another environment.');
   const thread = { threadId: receipt.threadId, environment };
   authorize(config, { role: workflowRole(config, 'task.assign'), sessionId: thread.threadId }, 'task.assign');
@@ -77,7 +79,7 @@ export async function claimWorkflowTask(configPath: string, issue: number, recei
 
 export async function managementRoute(configPath: string) {
   const config = loadConfig(configPath);
-  const project = config.t3?.management?.params.project;
+  const project = t3Project(config);
   const repository = config.githubReadiness?.repository;
   if (!project || !repository) throw new VerbRefusal('Management workflow requires a T3 project and a GitHub repository.');
   const run = await currentManagementRun(config, managementKey(configPath));
@@ -88,7 +90,7 @@ export async function managementRoute(configPath: string) {
     return { role, model: { instanceId: profile.provider, model: profile.model } };
   };
   const coordinator = workflowRole(config, 'task.assign');
-  const intervals = config.t3?.management?.intervals ?? null;
+  const intervals = managementIntervals(config);
   if (intervals && supervisor === coordinator) throw new VerbRefusal('Continuous observation requires distinct supervisor and coordinator roles.');
   return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator) };
 }

@@ -162,9 +162,11 @@ t3:
     ref: i247-management
     params:
       project: example-project
-    intervals:
-      supervisorWaitMs: 300000
-      coordinatorWaitMs: 120000
+roles:
+  supervisor:
+    observationIntervalMs: 300000
+  coordinator:
+    observationIntervalMs: 120000
 ```
 
 A configuration without a selected issue runs only the observation cycles.
@@ -192,8 +194,9 @@ run still needs its current schema.
 
 ## Continuous T3 management
 
-Set positive `t3.management.intervals.supervisorWaitMs` and
-`t3.management.intervals.coordinatorWaitMs` to enable separate role waits.
+Set a positive `roles.<roleId>.observationIntervalMs` for each selected role
+to enable separate waits. Existing configurations with the legacy interval
+pair remain supported.
 A configured issue can be assigned only after scope and coordinator admission.
 The role cycle continues observing when that issue is blocked.
 

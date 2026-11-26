@@ -1,3 +1,4 @@
+import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { z } from 'zod';
 import { authorize } from '../config/authorization.js';
@@ -37,7 +38,7 @@ export function implementationRoute(configPath: string, issue: number) {
   const role = workflowRole(config, 'work.submit');
   const profile = config.profiles[config.roles[role].profile];
   const base = installation.params.taskBase ?? defaultBranch.parse(github(`repos/${repository}`)).default_branch;
-  return { project: installation.params.project, role, repository, base, branch: `i247/issue-${issue}`,
+  return { project: t3Project(config)!, role, repository, base, branch: `i247/issue-${issue}`,
     model: { instanceId: profile.provider, model: profile.model } };
 }
 
@@ -56,7 +57,7 @@ export async function bindImplementation(configPath: string, assignment: Workflo
 function worker(configPath: string, receipt: Thread) {
   const config = loadConfig(configPath);
   const { threadId, environment } = threadSchema.parse(receipt);
-  const expected = config.t3?.environmentId;
+  const expected = t3Environment(config);
   if (!expected || environment && environment !== expected) throw new VerbRefusal('Worker receipt belongs to another T3 environment.');
   authorize(config, { role: workflowRole(config, 'work.submit'), sessionId: threadId }, 'work.submit');
   return { config, thread: { threadId, environment: expected } };

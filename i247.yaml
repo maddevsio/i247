@@ -22,6 +22,7 @@ profiles:
 
 roles:
   supervisor:
+    observationIntervalMs: 900000
     sensors: [ capacity, host-load, thread-observation, delivery-waste ]
     human: ask
     alias: "sup"
@@ -39,6 +40,7 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    observationIntervalMs: 300000
     sensors: [ flow, thread-observation, delivery-waste ]
     human: inform
     alias: "crd"
@@ -210,7 +212,7 @@ sensors:
       workerRoles: [ implementer ]
       queueWarningAt: 5
       freshnessMs: 900000
-      contextSourcePath: /home/blitz/.t3/userdata/statev2.sqlite
+      contextSourcePath: { env: I247_T3_CONTEXT_SOURCE }
   schedule-health:
     timeoutMs: 30000
     enabled: true
@@ -265,18 +267,15 @@ notifications:
   channels:
     owner-telegram:
       driver: telegram
-      tokenFile: ~/.config/i247/telegram.token
-      chatIdFile: ~/.config/i247/telegram.chat
+      tokenEnv: I247_TELEGRAM_TOKEN
+      chatIdEnv: I247_TELEGRAM_CHAT_ID
       events: [ schedule-digest, sensor-alert, message ]
 t3:
-  environmentId: 5f46fbca-43e3-4d86-a47e-b8ce2c080c7a
+  environmentId: { env: I247_T3_ENVIRONMENT_ID }
   management:
     ref: i247-management
     params:
-      project: mcp:8b9693b4-c3dd-464e-b606-e6337713b271
-    intervals:
-      supervisorWaitMs: 900000
-      coordinatorWaitMs: 300000
+      project: { env: I247_T3_PROJECT }
 supervision: { featureFreeze: false }
 supervisor: {}
 deliveryAuthority:

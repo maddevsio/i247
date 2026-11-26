@@ -1,3 +1,4 @@
+import { optionalConfiguredValue } from '../config/environment-reference.js';
 import { readRoleContextBudget } from '../sensors/thread-observation/role-budget.js';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -104,7 +105,7 @@ export function policyHostObservation(path: string, revision: number, retained?:
 export function managementContextSettings(path: string) {
   const config = loadConfig(path);
   const budget = config.t3?.management?.contextBudget ?? { workTokens: 16_000, reserveTokens: 8_000, freshMs: 60_000 };
-  const configured = config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath;
+  const configured = optionalConfiguredValue(config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath);
   const sourcePath = configured ? resolve(config.root, configured) : join(process.env.T3CODE_HOME || join(homedir(), '.t3'), 'userdata', 'statev2.sqlite');
   return { ...budget, sourcePath };
 }

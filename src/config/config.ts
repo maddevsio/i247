@@ -1,3 +1,4 @@
+import { environmentReference } from './environment-reference.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { taskSectionsSchema } from './task-headings.js';
 import { notificationsSchema } from './notification-config.js';
@@ -119,7 +120,7 @@ export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),
   harnessSmoke: z.array(z.strictObject({ project: identifier.describe("Configured project ID."), config: text.describe("Configuration file path."), issue: githubNumberSchema.describe("Existing GitHub issue number."), pr: githubNumberSchema.describe("Existing pull request number.") })).min(1).optional().describe("Known read-only selectors for runtime verification."),
   t3: z.strictObject({
-    environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/).describe("Linked T3 environment ID."),
+    environmentId: z.union([z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/), environmentReference]).describe("Linked T3 environment ID."),
     management: z.strictObject({
       ref: z.string().regex(/^[a-z][a-z0-9-]*$/).describe("Installed management workflow name."),
       intervals: z.strictObject({
@@ -132,7 +133,7 @@ export const configSchema = z.strictObject({
         freshMs: z.int().positive().describe("Maximum age in milliseconds of actionable provider token usage."),
       }).optional().describe("Context budget for continuous role passes. Defaults to 16000 work tokens, 8000 reserve tokens and 60000 milliseconds."),
       params: z.strictObject({
-        project: text.describe("T3 project selector."),
+        project: z.union([text, environmentReference]).describe("T3 project selector."),
         issue: githubNumberSchema.optional().describe("Owner-selected issue for the management run."),
         taskBase: text.optional().describe("Published branch for task worktrees and pull requests; defaults to the GitHub default branch."),
       }),
@@ -246,6 +247,7 @@ export const configSchema = z.strictObject({
       why: z.string().trim().min(1).max(roleLimits.roleContextReasonLimit).describe("Short reason this role should read the file or section."),
     })).max(roleLimits.roleContextEntryLimit).optional().describe("Additional context in explicit reading order; shared project context comes first."),
     candidates: z.array(identifier).min(1).max(roleLimits.roleCandidateLimit).optional().describe("Ordered configured profile IDs selected by observed quota."),
+    observationIntervalMs: z.int().positive().optional().describe("Milliseconds between this role’s continuous observation passes."),
     sensors: z.array(identifier).optional().describe("Sensor IDs selected for this role in workflow observations."),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),

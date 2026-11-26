@@ -1,3 +1,5 @@
+import { t3Environment, t3Project } from '../config/t3-selectors.js';
+import { managementIntervals } from '../runtime/management-intervals.js';
 import { configCommandFlag } from '../config/config-source.js';
 import { existsSync } from 'node:fs';
 import { discoverConfig } from '../config/config-discovery.js';
@@ -34,6 +36,8 @@ export async function inspectStartup(path?: string): Promise<StartupStep> {
     for (const [, option] of Object.entries(driver.priorityOptions(project.priorities))) driver.option(catalog, option);
   } catch (error) { return step('task-fields', `Task fields or priority mappings are unavailable for tasks.driver: ${project.tasks.driver}. Use labels with configured mappings for personal repositories, or native where GitHub supports native fields. ${String(error)}`, `i247 config check ${selector}`); }
   if (config.t3?.management) {
+    try { t3Environment(config); t3Project(config); managementIntervals(config); }
+    catch (error) { return step('workflow-config', String(error), `i247 diagnostics ${selector}`); }
     return config.scheduling || config.workflow
       ? step('workflow-config', 'T3 workflow startup requires a clean installation configuration.', `i247 config reference`)
       : workflowStartup(selector);
