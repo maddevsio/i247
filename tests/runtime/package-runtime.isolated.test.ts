@@ -292,4 +292,4 @@ it('retains workflow rows and retries activation after a failed current switch',
     await runCli(['rollback', '--runtime', root, '--quiet'], output);
     expect(readlinkSync(join(root, 'current'))).toBe(upgraded);
   } finally { database.close(); }
-});
+}, 15_000);

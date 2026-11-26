@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path';
-import { existsSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, writeFileSync } from 'node:fs';
 import type { FactoryConfig } from '../../../src/config/config.js';
 import { stringify } from 'yaml';
 import { expect, it, onTestFinished, vi } from 'vitest';
@@ -25,10 +25,13 @@ it('creates schema once and preserves the exact v7 run, assignment and STOP on u
     await prepareWorkflowState(path);
     expect(existsSync(sqlite)).toBe(false);
     selectManagement(config, path);
+    const release = dirname(path);
+    cpSync('workflows', join(release, 'workflows'), { recursive: true });
+    vi.stubEnv('T3CODE_HOME', join(release, 't3'));
     const argv = process.argv;
     process.argv = ['node', join(dirname(path), 'dist', 'runtime', 'prepare-runtime-state-main.js'), path];
     try { await import('../../../src/runtime/prepare-runtime-state-main.js'); }
-    finally { process.argv = argv; }
+    finally { process.argv = argv; vi.unstubAllEnvs(); }
     expect(existsSync(join(dirname(path), workflowDecisionPolicyMarker))).toBe(true);
     await expect(currentManagementRun(config, key)).rejects.toThrow('no confirmed launch receipt');
     await recordManagementRun(config, key, run);
