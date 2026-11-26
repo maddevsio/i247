@@ -107,8 +107,9 @@ export function managementContextSettings(path: string) {
   const budget = config.t3?.management?.contextBudget ?? { workTokens: 16_000, reserveTokens: 8_000, freshMs: 60_000 };
   const selected = config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath;
   const configured = optionalConfiguredValue(selected);
-  const defaultSource = join(process.env.T3CODE_HOME || join(homedir(), '.t3'), 'userdata', 'statev2.sqlite');
-  const sourcePath = configured ? resolve(config.root, configured) : selected === undefined ? defaultSource : '';
+  let sourcePath = '';
+  if (configured) sourcePath = resolve(config.root, configured);
+  else if (selected === undefined) sourcePath = join(process.env.T3CODE_HOME || join(homedir(), '.t3'), 'userdata', 'statev2.sqlite');
   return { ...budget, sourcePath };
 }
 
