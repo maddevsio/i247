@@ -178,6 +178,13 @@ export function requireWorkflowCandidate(config: FactoryConfig, key: string, ass
   return withWorkflowAssignment(config, key, assignment, database => assertCandidate(database, assignment.run, candidate));
 }
 
+export function withWorkflowCandidate<T>(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, operation: (database: DatabaseSync) => T) {
+  return withWorkflowAssignment(config, key, assignment, database => {
+    assertCandidate(database, assignment.run, candidate);
+    return operation(database);
+  });
+}
+
 function assertCandidate(database: DatabaseSync, run: string, candidate: WorkflowCandidate) {
   const stored = database.prepare('SELECT 1 FROM workflow_candidate WHERE run = ? AND repository = ? AND pr = ? AND head = ?')
     .get(run, candidate.repository, candidate.pr, candidate.head);

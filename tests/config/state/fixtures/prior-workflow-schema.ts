@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 /** Re-create the prior installation format, including its head-only decision identity. */
 export function selectPriorWorkflowSchema(database: DatabaseSync, version: 0 | 1) {
   database.exec(`
+    DROP TABLE IF EXISTS workflow_delivery;
     DROP TABLE IF EXISTS management_policy;
     DROP TABLE management_fact;
     DROP TABLE workflow_schema;
