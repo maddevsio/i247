@@ -6,7 +6,7 @@ import { assertManagementRunning, currentManagementRun, managementKey, recordMan
 import * as receipts from '../../../src/runtime/workflow-receipts.js';
 import { prepareWorkflowState } from '../../../src/runtime/prepare-runtime-state.js';
 import { startupFixture, withStartupFixture } from '../../fixtures/onboarding/startup.js';
-import { selectPriorWorkflowSchema } from '../../fixtures/prior-workflow-schema.js';
+import { selectPriorWorkflowSchema } from './fixtures/prior-workflow-schema.js';
 
 const Open = process.getBuiltinModule('node:sqlite').DatabaseSync;
 const run = () => ({ runId: 'retained', workflow: 'i247-management', status: 'running' });
