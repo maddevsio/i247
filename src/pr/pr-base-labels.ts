@@ -2,20 +2,27 @@ import { githubNumberSchema } from '../model/github-number.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
-import { prReference } from './pr-reference.js';
+import { readStoredBodyState } from '../publication/github-body.js';
 import type { ReadinessConfig } from './pr-observation.js';
 
 const page = { pageInfo: z.object({ hasNextPage: z.boolean().refine(value => !value, 'GraphQL label refresh exceeds the PR or label page limit; narrow the repository before retrying') }) };
 const schema = z.object({ repository: z.object({ label: z.object({ id: z.string() }).nullable(), pullRequests: z.object({ ...page, nodes: z.array(z.object({
-  id: z.string(), number: githubNumberSchema, baseRefName: z.string(), body: z.string(),
+  id: z.string(), number: githubNumberSchema, baseRefName: z.string(),
+  closingIssuesReferences: z.object({ nodes: z.array(z.object({ number: githubNumberSchema, url: z.string(), body: z.string() })) }),
   labels: z.object({ ...page, nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
 })) }) }) });
 
-function hasPublishedReadiness(body: string, repository: string): boolean {
-  const candidate = /^## Summary\n[\s\S]*?\nCloses #[1-9]\d*\n\n## Evidence\n\nCandidate: (.+)\n[\s\S]*?\n## Notes\n[\s\S]*?\n## Final acceptance\n/.exec(body.replaceAll('\r\n', '\n'))?.[1];
-  if (!candidate) return false;
-  const sha = /\/commit\/([a-f0-9]{40})\)$/.exec(candidate)?.[1];
-  return sha !== undefined && candidate === prReference(`https://github.com/${repository}/commit/${sha}`);
+function hasPublishedReadiness(pull: z.infer<typeof schema>['repository']['pullRequests']['nodes'][number], repository: string): boolean {
+  return pull.closingIssuesReferences.nodes.some(issue => {
+    if (issue.url.toLowerCase() !== `https://github.com/${repository.toLowerCase()}/issues/${issue.number}`) return false;
+    try {
+      const state = readStoredBodyState(issue.body, issue.url);
+      return state?.requests.some(receipt => receipt.publication?.pr === pull.number && receipt.publication.status === 'published') ?? false;
+    } catch {
+      // Missing or invalid issue metadata cannot authorize label writes.
+      return false;
+    }
+  });
 }
 
 /** One bounded bulk query and at most one aliased mutation; no readiness or body publication. */
@@ -23,13 +30,13 @@ export function refreshOtherPrStateLabels(settings: ReadinessConfig, delivered: 
   if (!settings.stateLabels) return;
   const [owner, name] = settings.repository.split('/');
   const desired = settings.stateLabels['needs-update'].name;
-  const query = `query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){label(name:$label){id} pullRequests(first:100,states:OPEN){pageInfo{hasNextPage} nodes{id number baseRefName body labels(first:10){pageInfo{hasNextPage} nodes{id name}}}}}}`;
+  const query = `query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){label(name:$label){id} pullRequests(first:100,states:OPEN){pageInfo{hasNextPage} nodes{id number baseRefName closingIssuesReferences(first:1){nodes{number url body}} labels(first:10){pageInfo{hasNextPage} nodes{id name}}}}}}`;
   const { repository } = schema.parse(githubGraphqlRequest(query, { owner: owner!, name: name!, label: desired }));
   if (!repository.label) throw new VerbRefusal(`Missing configured label ${desired}; fix: gh label create ${JSON.stringify(desired)} --repo ${settings.repository} --color ${settings.stateLabels['needs-update'].color} --force; bootstrap all labels with i247 config labels --config <config> --role <coordinator> --session <bound-session>`);
   const managed = new Set(Object.values(settings.stateLabels).map(label => label.name));
   const mutations: string[] = [];
   for (const pull of repository.pullRequests.nodes) {
-    if (pull.number === delivered || pull.baseRefName !== base || !hasPublishedReadiness(pull.body, settings.repository)) continue;
+    if (pull.number === delivered || pull.baseRefName !== base || !hasPublishedReadiness(pull, settings.repository)) continue;
     // Delivery creates a new base commit absent from every other PR head at that
     // instant, even with clean or unknown mergeability. Each PR's next own
     // publication recomputes exact readiness; here only base labels are invalidated.

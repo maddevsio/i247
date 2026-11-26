@@ -25,29 +25,32 @@ it('invalidates published readiness in two requests and preserves unrelated labe
   nodes[2].labels.nodes = [{ id: 'update', name: 'state:needs-update' }, { id: 'bug', name: 'bug' }, { id: 'review', name: 'state:in-review' }];
   refresh();
   expect(requests).toHaveLength(2);
-  expect(requests[0].query).toContain('baseRefName body');
+  expect(requests[0].query).toContain('closingIssuesReferences(first:1){nodes{number url body}}');
   expect(requests[0].variables).toEqual({ owner: 'maddevsio', name: 'i247', label: 'state:needs-update' });
   expect(requests[1].query).toContain('add20:addLabelsToLabelable');
   expect(requests[1].query).toContain('add21:addLabelsToLabelable');
   expect(requests[1].query).toContain('remove22:removeLabelsFromLabelable');
   for (const absent of ['add22:', '23:', '24:', '"bug"', '"update","review"']) expect(requests[1].query).not.toContain(absent);
 });
-it('leaves Dependabot, external bot, manual and previously mislabeled PRs untouched', () => {
+it('leaves Dependabot, external bot, manual and previously mislabeled PRs with copied closing references untouched', () => {
   const { data, requests, refresh } = fixture();
   const [managed, dependabot, externalBot, manual, polluted] = data.repository.pullRequests.nodes;
-  dependabot.body = 'Bumps a dependency.';
-  externalBot.body = 'Automated update';
-  manual.body = '## Summary\n\nFix a typo.\n\nCloses #8';
-  polluted.body = managed.body.replace('maddevsio/i247', 'other/repository');
-  for (const pull of [dependabot, externalBot, manual]) pull.labels.nodes = [];
+  for (const pull of [dependabot, externalBot, manual]) {
+    pull.closingIssuesReferences.nodes = [];
+    pull.labels.nodes = [];
+  }
+  polluted.closingIssuesReferences = managed.closingIssuesReferences;
   refresh();
   expect(requests).toHaveLength(2);
   expect(requests[1].query).toBe('mutation{add20:addLabelsToLabelable(input:{labelableId:"pr0",labelIds:["update"]}){clientMutationId} remove20:removeLabelsFromLabelable(input:{labelableId:"pr0",labelIds:["ready"]}){clientMutationId}}');
 });
-it('skips a PR with an invalid candidate reference', () => {
-  const { data, requests, refresh } = fixture(1);
-  const pull = data.repository.pullRequests.nodes[0];
-  pull.body = pull.body.replace('Candidate: [', 'Candidate: example [').replace(/a{40}/, 'abc');
+it('requires a same-repository issue with valid published metadata', () => {
+  const { data, requests, refresh } = fixture(4);
+  const [foreign, unmanaged, invalid, pending] = data.repository.pullRequests.nodes.map(pull => pull.closingIssuesReferences.nodes[0]);
+  foreign.url = foreign.url.replace('maddevsio/i247', 'other/repository');
+  unmanaged.body = 'Manual issue';
+  invalid.body = invalid.body.replace('schemaVersion', 'invalid');
+  pending.body = pending.body.replace('"status": "published"', '"status": "pending"');
   refresh();
   expect(requests).toHaveLength(1);
 });
