@@ -65,7 +65,7 @@ export function showBriefing(invocation: CliContext) {
   validateBriefingPlan(values);
   const mode = briefingMode(values);
   const rawConfig = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);
-  const { config, revision, above } = activeManagementConfig(rawConfig, values.config, process.env.I247_POLICY_REVISION);
+  const { config, revision, above } = activeManagementConfig(rawConfig, values.config, process.env.I247_POLICY_REVISION, true);
   if (values['check-plan']) return checkBriefingPlan(invocation, config);
   const { context, task } = briefingContext(config, invocation, mode);
   const render = (alerts: sensors.BriefingAlert[]) => {

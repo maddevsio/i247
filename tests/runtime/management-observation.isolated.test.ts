@@ -1,6 +1,6 @@
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { stringify } from 'yaml';
@@ -176,8 +176,40 @@ it('briefs against the retained schema before preparing the active policy', asyn
       const briefing = vi.fn<(value: string) => void>();
       await runCli(['briefing', '--config', path, '--role', 'observer', '--format', 'json'], briefing);
       expect(JSON.parse(briefing.mock.lastCall![0])).not.toHaveProperty('policyRevision');
-      expect(() => activeManagementConfig(loadConfig(path), path, '1')).toThrow('pinned T3 policy revision is unavailable');
+      expect(() => activeManagementConfig(loadConfig(path), path, '1', true)).toThrow('run i247 update');
+      await expect(runCli(['sense', '--config', path, '--sensor', 'host-load'], briefing)).rejects.toThrow('run i247 update');
       expect(database.prepare("SELECT name FROM sqlite_schema WHERE name = 'management_policy'").get()).toBeUndefined();
     } finally { database.close(); }
+  });
+});
+
+it('keeps the executable host-load inputs after refusing an incompatible reload', async () => {
+  await withStartupFixture(async ({ config, path, root }) => {
+    configureCycle(config, path);
+    config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 15 }] }) };
+    writeFileSync(path, stringify(config));
+    await recordManagementRun(loadConfig(path), managementKey(path), () => run);
+    const sentinel = join(root, 'rejected-sensor-executed');
+    const replacement = [process.execPath, '-e', `require('node:fs').writeFileSync(${JSON.stringify(sentinel)}, "called"); console.log('{"load5":999}');`];
+    config.sensors['host-load'].command = replacement;
+    config.sensors['host-load'].thresholds[0].above = 1;
+    writeFileSync(path, stringify(config));
+    const fakeT3 = t3Process(join(root, 'reload-signal.json'));
+    const output = vi.fn<(value: string) => void>();
+    await expect(runCli(['reload', '--config', path], output)).rejects.toThrow('only change the host-load load5 threshold');
+    fakeT3.mockRestore();
+    const sense = ['sense', '--config', path, '--sensor', 'host-load', '--format', 'json'];
+    await runCli(sense, output);
+    expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ policyRevision: 1 });
+    expect(existsSync(sentinel)).toBe(false);
+    delete config.t3!.management;
+    writeFileSync(path, stringify(config));
+    await runCli(sense, output);
+    expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ policyRevision: 1 });
+    expect(existsSync(sentinel)).toBe(false);
+    const pinned = activeManagementConfig(loadConfig(path), path, '1');
+    expect(pinned.above).toBe(15);
+    expect(pinned.config.sensors?.['host-load']?.command).toBeUndefined();
+    expect(() => activeManagementConfig({ ...loadConfig(path), root: join(root, 'other') }, path)).toThrow('different project root');
   });
 });
