@@ -281,6 +281,8 @@ hosts or external GitHub clients still require operational single-writer routing
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
 `i247 deliver-queue --role coordinator --session actual-thread-id [--max n]`
+
+T3 installations use explicit `i247 deliver` with the recorded assignment and exact candidate. The legacy queue refuses T3 installations before selecting candidates.
 processes published approved candidates in configured native Priority rank order.
 Unprioritized tasks follow configured priorities; ties use oldest completed approval and then
 issue number. `MAX` limits candidate attempts, including skipped candidates; pending
