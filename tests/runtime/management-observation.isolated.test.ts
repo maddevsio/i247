@@ -278,6 +278,9 @@ it('selects the continuous role context budget and read-only source at the manag
     config.sensors = { 'thread-observation': sensorConfigSchema.parse({ threadObservation: { contextSourcePath: 'context.sqlite' } }) };
     writeFileSync(path, stringify(config));
     expect(check()).toEqual({ workTokens: 12, reserveTokens: 21, freshMs: 100, sourcePath: join(config.root, 'context.sqlite') });
+    expect(managementObservations.managementRoleContext(path, 'observer', 'thread-absent')).toMatchObject({
+      freshness: 'unknown', workTokens: 12, reserveTokens: 21, pause: false,
+    });
     expect(defaults.workTokens).toBe(16_000);
     vi.stubEnv('T3CODE_HOME', undefined);
     delete config.sensors;

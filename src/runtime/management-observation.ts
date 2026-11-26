@@ -1,3 +1,4 @@
+import { readRoleContextBudget } from '../sensors/thread-observation/role-budget.js';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -106,4 +107,9 @@ export function managementContextSettings(path: string) {
   const configured = config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath;
   const sourcePath = configured ? resolve(config.root, configured) : join(process.env.T3CODE_HOME || join(homedir(), '.t3'), 'userdata', 'statev2.sqlite');
   return { ...budget, sourcePath };
+}
+
+// Retained v18 workflows can start against the upgraded runtime before scenarios are reinstalled.
+export function managementRoleContext(path: string, audience: ManagementAudience, thread: string) {
+  return readRoleContextBudget(audience, thread, managementContextSettings(path));
 }
