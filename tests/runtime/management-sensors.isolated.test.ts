@@ -62,6 +62,7 @@ it('selects role-specific lists once and isolates failing readings', async () =>
     expect(managementSensorListsFromPath(path).supervisor).toEqual(['capacity', 'thread-observation']);
     expect(await readManagementSensors(path, 1, 'audit-lead', ['capacity'])).toMatchObject([{ status: 'observed' }]);
     acquisition.mockRestore();
+    expect(() => roleSensorLists(path, ['missing-role'], ['host-load'])).toThrow('Unknown sensor audience role "missing-role"');
     config.sensors['thread-observation'].audience = [];
     for (const invalid of ['absent', 'schedule-health', 'second', 'thread-observation', 'disabled']) {
       config.roles['audit-lead'].sensors = [invalid];
@@ -69,7 +70,6 @@ it('selects role-specific lists once and isolates failing readings', async () =>
       expect(() => validateRoleSensorLists(loadConfig(path))).toThrow(/unavailable to audit-lead/);
     }
     await expect(startManagement(cliInput(['start', '--config', path], () => {}))).rejects.toThrow(/unavailable to audit-lead/);
-    expect(() => roleSensorLists(path, ['missing-role'], ['host-load'])).toThrow('Unknown sensor audience role "missing-role"');
   });
 }, 15_000);
 
