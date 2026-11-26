@@ -8,6 +8,8 @@ import * as schema from './board-graphql-schema.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import * as pagination from './board-pagination.js';
 import { boardMergeObservations } from './board-merge-observation.js';
+import { rethrowGithubRateLimit } from '../github/github-process.js';
+import { ciSnapshot } from '../ci/ci.js';
 import { boardCi as observeBoardCi } from './board-ci.js';
 import type { FactoryConfig } from '../config/config.js';
 
@@ -54,9 +56,17 @@ export function observeBoard(project: FactoryConfig) {
   if (heads.length && settings.delivery.freshness !== 'head-contains-base') {
     for (const [key, value] of boardMergeObservations(settings, candidates, project.id)) ciByHead.set(key, value);
   } else if (heads.length) {
-    const fields = heads.map(sha => `head${sha}:object(oid:"${sha}"){...on Commit{${query.boardSuiteFields}}}`);
+    const fields = heads.map(sha => `head${sha}:object(oid:"${sha}"){...on Commit{${query.boardHeadFields}}}`);
     const data = boardHeadsSchema.parse(observeGraphql(`query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${fields.join(' ')}} rateLimit{cost remaining resetAt}}`, { owner, name })).repository;
-    for (const sha of heads) ciByHead.set(sha, observeBoardCi(settings, sha, data[`head${sha}`]));
+    for (const sha of heads) {
+      try {
+        ciByHead.set(sha, observeBoardCi(settings, sha, data[`head${sha}`]));
+      } catch (error) {
+        rethrowGithubRateLimit(error);
+        // Recover only this head through the paginated Actions reader.
+        ciByHead.set(sha, ciSnapshot(settings, { sha }));
+      }
+    }
   }
   commandPhase('board projection');
   return { issues, pulls, ciByHead, catalog };
