@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import type { FactoryConfig } from '../config/config.js';
-import { migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
+import { exactDecisionRevision, migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 export interface WorkflowAssignment {
@@ -40,15 +40,15 @@ export function assertManagementRunning(config: FactoryConfig, configPath: strin
   readManagement(config, configPath, assertNotStopped);
 }
 
-function readManagement<T>(config: FactoryConfig, configPath: string, read: (database: DatabaseSync) => T) {
+function readManagement<T>(config: FactoryConfig, configPath: string, read: (database: DatabaseSync, revision: number) => T, minimumRevision?: number) {
   const path = workflowDatabasePath(config);
   if (!existsSync(path)) return null;
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(path, { readOnly: true });
   try {
     database.exec('BEGIN');
-    requireWorkflowSchema(database);
+    const revision = requireWorkflowSchema(database, minimumRevision);
     requireWorkflowInstallation(database, managementKey(configPath));
-    return read(database);
+    return read(database, revision);
   } finally {
     database.close();
   }
@@ -66,7 +66,7 @@ const taskDecisionRow = z.object({
 
 export function readWorkflowTaskState(config: FactoryConfig, configPath: string, issue: number) {
   const key = managementKey(configPath);
-  return readManagement(config, configPath, database => {
+  return readManagement(config, configPath, (database, revision) => {
     const row = database.prepare(`
       SELECT a.run, a.issue, a.requirements, w.thread AS threadId, w.environment, c.repository, c.pr, c.head
       FROM management_run m JOIN workflow_assignment a ON a.run = m.run
@@ -77,12 +77,12 @@ export function readWorkflowTaskState(config: FactoryConfig, configPath: string,
     if (!row) return null;
     const { run, requirements, threadId, environment, repository, pr, head } = taskStateRow.parse(row);
     const candidate = repository && pr && head ? { repository, pr, head } : null;
-    const decisions = candidate ? taskDecisionRow.array().parse(database.prepare(`
+    const decisions = candidate && revision >= exactDecisionRevision ? taskDecisionRow.array().parse(database.prepare(`
       SELECT purpose, verdict, notes, publication, base, tested FROM workflow_revision_decision
       WHERE run = ? AND head = ? AND publication IS NOT NULL ORDER BY purpose DESC
     `).all(run, candidate.head)) : [];
     return { assignment: { run, issue, requirements }, threadId, environment, candidate, decisions };
-  });
+  }, 1);
 }
 
 export function managementStopped(database: DatabaseSync) {

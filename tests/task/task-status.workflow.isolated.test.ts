@@ -1,3 +1,5 @@
+import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
+import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -23,6 +25,23 @@ it('renders SQLite decisions without issue metadata and clears them for a moved 
     await checkComments(context);
     await checkCandidate(context, receipts);
     await checkCorrections(context, receipts, agent);
+  });
+});
+
+it('reads the retained assignment from prior SQLite before activation without changing the schema', async () => {
+  await withStartupFixture(async fixture => {
+    const context = configure(fixture);
+    const { assignment, candidate } = await assign(context);
+    const sqlite = workflowDatabasePath(fixture.config);
+    const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(sqlite);
+    try {
+      selectPriorWorkflowSchema(database, 1);
+      const status = await context.readStatus();
+      expect(status).toMatchObject({ workflowAssignment: assignment, candidate: candidate.head,
+        decisions: [{ decision: null }, { decision: null }] });
+      expect(database.prepare("SELECT name FROM sqlite_schema WHERE name = 'workflow_schema'").get()).toBeUndefined();
+      expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 });
+    } finally { database.close(); }
   });
 });
 
