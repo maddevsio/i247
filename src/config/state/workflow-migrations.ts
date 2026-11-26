@@ -62,26 +62,48 @@ const schemaV2 = `
   `;
 
 const schemaV3 = `
-    ALTER TABLE workflow_decision RENAME TO prior_workflow_decision;
-    CREATE TABLE workflow_decision (
+    ALTER TABLE management_run ADD COLUMN exact_ci INTEGER NOT NULL DEFAULT 0 CHECK (exact_ci IN (0, 1));
+    CREATE TABLE workflow_revision_decision (
       run TEXT NOT NULL, purpose TEXT NOT NULL, head TEXT NOT NULL, base TEXT NOT NULL, tested TEXT NOT NULL,
       thread TEXT NOT NULL, environment TEXT NOT NULL, verdict TEXT NOT NULL, notes TEXT NOT NULL, publication TEXT,
       PRIMARY KEY (run, purpose, head, base, tested)
     );
-    INSERT INTO workflow_decision (run, purpose, head, base, tested, thread, environment, verdict, notes, publication)
-      SELECT run, purpose, head, '', '', thread, environment, verdict, notes, publication FROM prior_workflow_decision;
-    DROP TABLE prior_workflow_decision;
+    INSERT INTO workflow_revision_decision (run, purpose, head, base, tested, thread, environment, verdict, notes, publication)
+      SELECT run, purpose, head, '', '', thread, environment, verdict, notes, publication FROM workflow_decision;
+    DELETE FROM workflow_decision;
+    CREATE TRIGGER refuse_legacy_workflow_decision BEFORE INSERT ON workflow_decision
+      BEGIN SELECT RAISE(ABORT, 'Workflow decisions require the current exact-CI policy'); END;
+    CREATE TRIGGER refuse_legacy_workflow_assignment BEFORE INSERT ON workflow_assignment
+      WHEN EXISTS (SELECT 1 FROM management_run WHERE run = NEW.run AND exact_ci = 0)
+      BEGIN SELECT RAISE(ABORT, 'Workflow assignment requires the current exact-CI policy'); END;
+    CREATE TABLE workflow_schema (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL);
   `;
 
 const migrations = [adoptInitialSchema, schemaV2, schemaV3];
+const supportedLegacyLayout = 2;
+const exactDecisionRevision = 3;
+
+function tableExists(database: DatabaseSync, name: string) {
+  return database.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(name) !== undefined;
+}
+
+function compatibilityVersion(database: DatabaseSync) {
+  return Number(database.prepare('PRAGMA user_version').get()!.user_version);
+}
 
 function schemaVersion(database: DatabaseSync) {
-  return Number(database.prepare('PRAGMA user_version').get()!.user_version);
+  const compatibility = compatibilityVersion(database);
+  if (compatibility < 1 || compatibility > supportedLegacyLayout || !tableExists(database, 'workflow_schema')) return compatibility;
+  return Number(database.prepare('SELECT revision FROM workflow_schema WHERE id = 1').get()!.revision);
 }
 
 export function requireWorkflowSchema(database: DatabaseSync) {
   const version = schemaVersion(database);
-  if (version !== migrations.length) throw new VerbRefusal(`Unsupported workflow SQLite schema version ${version}; run i247 update with a compatible release.`);
+  if (compatibilityVersion(database) > supportedLegacyLayout || version < migrations.length) refuseVersion(version);
+}
+
+function refuseVersion(version: number): never {
+  throw new VerbRefusal(`Unsupported workflow SQLite schema version ${version}; run i247 update with a compatible release.`);
 }
 
 export function workflowDatabasePath(config: FactoryConfig, writing = false) {
@@ -97,17 +119,22 @@ export function requireWorkflowInstallation(database: DatabaseSync, key: string)
 type PriorWorkflowRun = { key: string; run: string; workflow: string };
 
 function incompatibleRuns(database: DatabaseSync, key: string, version: number): PriorWorkflowRun[] {
-  if (version >= migrations.length || !database.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'management_run'").get()) return [];
+  if (!tableExists(database, 'management_run')) return [];
   requireWorkflowInstallation(database, key);
-  return database.prepare('SELECT key, run, workflow FROM management_run ORDER BY key').all()
+  const legacy = version >= exactDecisionRevision ? ' WHERE exact_ci = 0' : '';
+  return database.prepare(`SELECT key, run, workflow FROM management_run${legacy} ORDER BY key`).all()
     .map(row => ({ key: String(row.key), run: String(row.run), workflow: String(row.workflow) }));
 }
 
-/** Observe recorded management and continuation runs before a schema-breaking upgrade. */
+/** Recheck prior workflow policy even when a failed activation left the additive DDL in place. */
 export function inspectWorkflowUpgrade(path: string, key: string): PriorWorkflowRun[] {
   if (!existsSync(path)) return [];
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(safePath(path), { readOnly: true });
-  try { return incompatibleRuns(database, key, schemaVersion(database)); }
+  try {
+    const version = schemaVersion(database);
+    if (version > migrations.length || compatibilityVersion(database) > supportedLegacyLayout) refuseVersion(version);
+    return incompatibleRuns(database, key, version);
+  }
   finally { database.close(); }
 }
 
@@ -118,15 +145,18 @@ export function migrateWorkflowDatabase(path: string, key: string, checkedTermin
   try {
     database.exec('PRAGMA busy_timeout = 35000; BEGIN IMMEDIATE;');
     const version = schemaVersion(database);
-    if (version < 0 || version > migrations.length) requireWorkflowSchema(database);
+    if (version < 0 || version > migrations.length || compatibilityVersion(database) > supportedLegacyLayout) refuseVersion(version);
     if (!isDeepStrictEqual(incompatibleRuns(database, key, version), checkedTerminalRuns)) {
       throw new VerbRefusal('The recorded management run changed or was not checked before the SQLite upgrade.');
     }
-    migrations.slice(version).forEach((migrate, index) => {
+    migrations.slice(version).forEach(migrate => {
       if (typeof migrate === 'string') database.exec(migrate);
       else migrate(database);
-      database.exec(`PRAGMA user_version = ${version + index + 1};`);
     });
+    if (version === 0) database.exec('PRAGMA user_version = 1');
+    if (version < migrations.length) {
+      database.prepare('INSERT OR REPLACE INTO workflow_schema (id, revision) VALUES (1, ?)').run(migrations.length);
+    }
     database.prepare('INSERT OR IGNORE INTO management_installation (id, key) VALUES (1, ?)').run(key);
     requireWorkflowInstallation(database, key);
     database.exec('COMMIT');
