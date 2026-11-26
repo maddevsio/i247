@@ -1,7 +1,7 @@
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
@@ -9,12 +9,16 @@ import { requirementsText } from '../../src/cli/markdown-source.js';
 import * as github from '../../src/pr/pr-observation.js';
 import * as scopes from '../../src/task/workflow-task-admission.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
+import * as ciBoundary from '../../src/ci/ci-api.js';
+import { ciSnapshot } from '../../src/ci/ci.js';
+import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 import * as workflowCi from '../../src/ci/workflow-ci.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
 import { publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
 import { bodyTime, canonicalState, canonicalText, githubFixture } from '../fixtures/github-fixture.js';
-import { nativeCiEvidence } from '../fixtures/fixture.js';
+import { mergeCheckSteps, nativeCiEvidence } from '../fixtures/fixture.js';
+import { selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('renders SQLite decisions without issue metadata and clears them for a moved GitHub head', async () => {
@@ -45,6 +49,47 @@ it('reads the retained assignment from prior SQLite before activation without ch
   });
 });
 
+it('withholds decisions if actual exact CI observes a new base for the displayed head', async () => {
+  await withStartupFixture(async fixture => {
+    const context = configure(fixture);
+    const assigned = await assign(context);
+    const { candidate } = assigned;
+    await decide(context, assigned);
+    const { native, config, path, contract, readStatus } = context;
+    config.delivery.freshness = 'merge-result';
+    contract.delivery = { freshness: 'merge-result' };
+    contract.ciSource = { repository: contract.repository, workflow: 'check.yml', requiredJobs: ['check'] };
+    writeFileSync(path, stringify(config));
+    native.pull.base.sha = revision.base;
+    const calls = useLiveMergeCi(context, candidate.head);
+    await expect(readStatus()).resolves.toMatchObject({ ci: { status: 'success' }, decisions: [{ decision: { verdict: 'passed' } }, { decision: { verdict: 'failed' } }] });
+    native.pull.base.sha = 'd'.repeat(40);
+    await expect(readStatus()).resolves.toMatchObject({ pull: { base: { sha: native.pull.base.sha } }, ci: { status: 'stale', reason: 'pr_identity_changed' },
+      decisions: [{ decision: null, recheck: 'The PR and CI observations differ. Recheck the current candidate.' }, { decision: null }] });
+    expect(calls).toHaveBeenCalledWith(`repos/${contract.repository}/pulls/17`);
+  });
+});
+
+const observeNativeCi = ciSnapshot;
+
+function useLiveMergeCi({ native }: Context, head: string) {
+  native.ciSpy.mockImplementation(observeNativeCi);
+  const source = nativeCiEvidence();
+  const run = { ...source.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', revision.tested, head, revision.base, false) };
+  const jobs = source.jobs.map(job => ({ ...job, steps: mergeCheckSteps() }));
+  return vi.spyOn(ciBoundary, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint.includes('/contents/.github/workflows/')) return { content: readFileSync('.github/workflows/check.yml').toString('base64') };
+    if (endpoint.includes('/git/matching-refs/')) return [];
+    if (endpoint.endsWith('/pulls/17')) return { state: 'open', mergeable: true, head: { sha: head }, base: { sha: revision.base, ref: 'main' }, merge_commit_sha: revision.tested };
+    if (endpoint.endsWith('/branches/main')) return { commit: { sha: revision.base } };
+    if (endpoint.endsWith(`/commits/${revision.tested}`)) return { sha: revision.tested, parents: [{ sha: revision.base }, { sha: head }] };
+    if (endpoint.includes('/runs?')) return { total_count: 1, workflow_runs: [run] };
+    if (endpoint.endsWith('/runs/42')) return run;
+    if (endpoint.endsWith('/attempts/1/jobs?per_page=100')) return { total_count: jobs.length, jobs };
+    throw new Error(`Unexpected native CI endpoint ${endpoint}`);
+  });
+}
+
 const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40) };
 
 type Startup = Parameters<Parameters<typeof withStartupFixture>[0]>[0];
@@ -53,26 +98,13 @@ function configure({ config, path }: Startup) {
   native.ciSpy.mockImplementation((_options, request) => ({
     ...nativeCiEvidence(), candidate_sha: request.sha!, base_sha: revision.base, tested_sha: revision.tested,
   }));
-  const contract = config.githubReadiness!;
+  const environment = 'target-environment';
+  const contract = selectFixtureDecisionRoles(config, { issue: 8, environment, project: 'target-workflow', scopeLabel: 'approved' });
   contract.repository = native.config.githubReadiness!.repository;
   contract.bodyWriter = native.config.githubReadiness!.bodyWriter;
-  contract.testFixture = true;
-  contract.taskDefaults = { scopeLabel: 'approved', outcomes: [
-    { id: 'REVIEW', source: 'review', meaning: 'Independent review', next: 'Review current candidate', requiredForDelivery: true },
-    { id: 'ACCEPT', source: 'decision', meaning: 'Independent acceptance', next: 'Check current candidate', requiredForDelivery: true },
-  ] };
-  contract.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
-  const environment = 'target-environment';
-  config.t3 = { environmentId: environment, management: {
-    ref: 'i247-management', params: { project: 'target-workflow', issue: 8, taskBase: 'main' },
-  } };
   config.roles.implementer = { ...config.roles.dispatcher, alias: 'builder', permissions: ['work.submit'] };
-  config.roles.reviewer = { ...config.roles.dispatcher, permissions: ['review.record'] };
-  config.roles.acceptor = { ...config.roles.dispatcher, permissions: ['acceptance.record'] };
-  const placement = { placement: 'standalone' };
-  writeFileSync(path, stringify({
-    ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: placement, reviewer: placement, acceptor: placement } },
-  }));
+  config.topology.actors.implementer = { placement: 'standalone' };
+  writeFileSync(path, stringify(config));
   native.issues.get(8)!.body = canonicalText;
   native.issues.get(11)!.body = replaceBodyState(canonicalText, canonicalState(11));
   Object.assign(native.pull.base, { repo: { full_name: contract.repository } });

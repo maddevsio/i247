@@ -11,7 +11,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 14, payload: Schema.Struct({
+  { version: 16, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -26,12 +26,13 @@ export default T3.workflow(
 
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
-    const assignment = issue === undefined ? null : yield* claimAssignment(paths, selected.repository, issue, supervisor, coordinator);
+    const claimed = issue === undefined ? null : yield* claimAssignment(paths, selected.repository, issue, supervisor, coordinator);
+    const assignment = claimed?.assignment;
     const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment }, {
       key: `assignment-${assignment.run}-${assignment.issue}`,
     })] : [];
     if (!selected.intervals) {
-      if (!assignment) return yield* T3.stop("Coordinator did not select the owner-approved issue");
+      if (!assignment) return yield* T3.stop(claimed?.blocked ?? "Coordinator did not select the owner-approved issue");
       return yield* work[0];
     }
 
@@ -70,7 +71,9 @@ function* claimAssignment(paths: Runtime, repository: string, issue: number, sup
     returns: Schema.Struct({ issue: Schema.Number }),
   });
   if (choice.value.issue !== issue) return null;
-  return yield* T3.step("assign-approved-issue", { returns: scope }, Effect.tryPromise(async () => {
-    return (await taskOperations(paths.runtimeRoot)).claimWorkflowTask(paths.configPath, issue, choice.thread);
+  return yield* T3.step("assign-approved-issue", {
+    returns: Schema.Struct({ assignment: Schema.NullOr(scope), blocked: Schema.NullOr(Schema.String) }),
+  }, Effect.tryPromise(async () => {
+    return (await taskOperations(paths.runtimeRoot)).observeWorkflowClaim(paths.configPath, issue, choice.thread);
   }));
 }
