@@ -35,7 +35,7 @@ export async function checkWorkflowCi(configPath: string, assignment: WorkflowAs
 const candidateCheckSteps = new Set([
   'Check repository structure', 'Validate architecture decisions', 'Lint and type-check source and tests',
   'Check for duplicate code', 'Check for dead code', 'Enforce code quality limits', 'Run tests with full coverage',
-  'Build CLI', 'Verify built CLI smoke in full test results', 'Run conformance matrix',
+  'Build CLI', 'Verify built CLI smoke in full test results', 'Launcher and offline package smoke', 'Run conformance matrix',
 ]);
 
 function actionableCiFailure(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string, baseRef: string) {

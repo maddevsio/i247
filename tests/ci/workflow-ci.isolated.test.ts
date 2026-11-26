@@ -88,6 +88,9 @@ it('returns actionable failure evidence only for a terminal repository check on 
     await expect(checkWorkflowCi(path, assignment, candidate, false)).resolves.toMatchObject({
       rework: 'Run tests with full coverage: https://github.com/run/42',
     });
+    const packaging = 'Launcher and offline package smoke';
+    observed.mockReturnValue({ ...exact, jobs: [job(packaging)] });
+    await expect(checkWorkflowCi(path, assignment, candidate, false)).resolves.toMatchObject({ rework: `${packaging}: https://github.com/run/42` });
     for (const unavailable of [
       { run: null }, { base_sha: null }, { tested_sha: null }, { candidate_sha: 'b'.repeat(40) },
       { repository: 'foreign/repo' }, { repository: null }, { pr: '18' }, { workflow: 'untrusted.yml' }, { base_ref: 'old-base' },

@@ -8,6 +8,8 @@ const failure = process.argv[2];
 const sandbox = mkdtempSync(join(tmpdir(), 'i247-task-loop-'));
 const before = 'a'.repeat(40);
 const after = 'b'.repeat(40);
+const headFor = attempt => ['a', 'b', 'e', 'f'][attempt].repeat(40);
+let recorded;
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const assignment = { run: 'management-run', issue: 878, requirements: 'approved-scope' };
 const candidate = head => ({ repository: 'team/target', pr: 17, head });
@@ -29,7 +31,8 @@ globalThis.T3 = {
     if (name === 'open-implementer') return { thread: worker, value: { briefingRead: true } };
     if (name.startsWith('briefing-')) return { thread: { threadId: name, environment: 'sandbox' }, value: { briefingRead: true } };
     if (name.startsWith('decision-')) return { thread: options.thread, value: {} };
-    return { thread: options.thread, value: candidate(name === 'implement-approved-issue' ? before : after) };
+    const attempt = name === 'implement-approved-issue' ? 0 : Number(name.split('-').at(-1));
+    return { thread: options.thread, value: candidate(headFor(attempt)) };
   }),
   stop: reason => effect(() => { throw new Error(reason); }),
 };
@@ -46,15 +49,19 @@ const fixture = {
   prepare: async (_path, observed, thread, previous) => {
     assert.deepEqual(observed, assignment);
     assert.deepEqual(thread, worker);
-    assert.deepEqual(previous, candidate(before));
+    assert.deepEqual(previous, recorded);
     return true;
   },
   submit: async (_path, observed, thread, value, rerun) => {
     assert.deepEqual(observed, assignment);
     assert.deepEqual(thread, worker);
     assert.equal(value.pr, 17);
-    if (rerun) assert.deepEqual(rerun, { attempt: 1, previous: candidate(before) });
-    return candidate(value.head);
+    if (rerun) {
+      assert.deepEqual(rerun.previous, recorded);
+      assert.equal(value.head, headFor(rerun.attempt));
+    }
+    recorded = candidate(value.head);
+    return recorded;
   },
   ci: async (_path, _assignment, selected) => (selected.head === before && ['ci', 'infra'].includes(failure)
     ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null } : checked),
@@ -62,7 +69,8 @@ const fixture = {
   publish: async (_path, _assignment, selected, purpose, thread, attempt) => {
     assert.equal(thread.threadId, `briefing-${attempt ? purpose + '-' + attempt : purpose}`);
     events.push({ name: 'decision-receipt', head: selected.head, purpose, attempt });
-    return { approved: selected.head === after || purpose !== failure, publication: verdictUrl };
+    const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== failure;
+    return { approved, publication: verdictUrl };
   },
   admit: async (_path, _assignment, selected) => {
     assert.deepEqual(selected, candidate(after));
@@ -90,6 +98,9 @@ try {
   if (failure === 'infra') {
     await assert.rejects(execute(task.run(input)), /Candidate CI failure/);
     assert(!events.some(event => event.name.startsWith('rework-')));
+  } else if (failure === 'acceptance-limit') {
+    await assert.rejects(execute(task.run(input)), { message: `Acceptance refused: ${verdictUrl}` });
+    assert.equal(events.filter(event => event.name.startsWith('rework-implementation-')).length, 3);
   } else {
     const result = await execute(task.run(input));
     const retry = events.find(event => event.name === 'rework-implementation-1');

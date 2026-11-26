@@ -44,7 +44,8 @@ export const task = T3.workflow('i247-task-implementation', {
   const seenHeads = new Set<string>();
   let previous: Candidate | undefined;
   let rework = '';
-  for (let attempt = 0; attempt <= 3; attempt++) {
+  const reworkLimit = 3;
+  for (let attempt = 0; attempt <= reworkLimit; attempt++) {
     const prior = previous;
     if (prior) yield* checkpoint(`authorize-rework-${attempt}`, Schema.Boolean,
       async () => (await workerOps(input)).prepareImplementationRework(configPath, assignment, bound, prior));
@@ -74,6 +75,7 @@ export const task = T3.workflow('i247-task-implementation', {
           return { status: 'accepted', ...candidate, ...admission };
         }
         rework = `Acceptance refused: ${acceptance.publication}`;
+        if (attempt === reworkLimit) return yield* T3.stop(rework);
       }
     }
     previous = candidate;
