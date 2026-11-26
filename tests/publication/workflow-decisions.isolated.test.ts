@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as locks from '../../src/platform/node-lock.js';
 import * as launcher from '../../src/runtime/start-management.js';
@@ -13,6 +15,7 @@ import * as github from '../../src/pr/pr-observation.js';
 import * as management from '../../src/runtime/management-state.js';
 import { acceptanceRetryReady, acceptanceRetryRoute, checkWorkflowDeliveryAdmission, decisionRoute, publishAcceptanceRetry, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
+import { selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 const head = 'a'.repeat(40);
@@ -21,20 +24,8 @@ const environment = 'fixture';
 const comment = 'https://github.com/team/target/pull/17#issuecomment-';
 
 function configureDecisions(config: FactoryConfig, path: string) {
-  const contract = config.githubReadiness!;
-  contract.testFixture = true;
-  contract.taskDefaults = { scopeLabel: 'Approved scope', outcomes: [
-    { id: 'REVIEW', source: 'review', meaning: 'Review passed', next: 'Review exact candidate', requiredForDelivery: true },
-    { id: 'ACCEPT', source: 'decision', meaning: 'Acceptance passed', next: 'Check approved criteria', requiredForDelivery: true },
-  ] };
-  contract.decisionRoles = { review: ['reviewer'], acceptance: ['acceptor'] };
-  config.t3 = { environmentId: environment, management: { ref: 'i247-management', params: { project: 't3-project', issue: 878 } } };
-  config.roles.reviewer = { ...config.roles.dispatcher, permissions: ['review.record'] };
-  config.roles.acceptor = { ...config.roles.dispatcher, permissions: ['acceptance.record'] };
-  const placement = { placement: 'standalone' };
-  writeFileSync(path, stringify({
-    ...config, topology: { ...config.topology, actors: { ...config.topology.actors, reviewer: placement, acceptor: placement } },
-  }));
+  const contract = selectFixtureDecisionRoles(config, { issue: 878, environment, project: 't3-project', scopeLabel: 'Approved scope' });
+  writeFileSync(path, stringify(config));
   return contract;
 }
 
@@ -199,6 +190,30 @@ it('gives a new exact tuple its own retry while keeping the original receipt', a
     const agent = vi.spyOn(receipts, 'verifyAcceptanceRetryAgent').mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nAccepted old revision only.' });
     await expect(publishAcceptanceRetry(path, assignment, candidate, latest, { threadId: 'new-acceptor' })).rejects.toThrow('current exact CI revision');
     expect(agent).toHaveBeenLastCalledWith('new-run', { threadId: 'new-acceptor', environment });
+  });
+});
+
+it('verifies a migrated head-only acceptance refusal as history while requiring current review', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    const { contract, assignment, candidate, verify, read } = await setupRetry(config, path);
+    verify.mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'The current tuple was reviewed.' });
+    await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' });
+    await expect(acceptanceRetryReady(path, assignment, candidate)).rejects.toThrow('published original acceptance refusal');
+    const legacyNotes = '## Checked\nA prior acceptance refused.';
+    const legacyUrl = comment + 3;
+    const sqlite = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+    try {
+      sqlite.prepare(`INSERT INTO workflow_revision_decision (run, purpose, head, base, tested, thread, environment, verdict, notes, publication)
+        VALUES (?, 'acceptance', ?, '', '', 'prior-acceptor', ?, 'reject', ?, ?)`)
+        .run(assignment.run, head, environment, legacyNotes, legacyUrl);
+    } finally { sqlite.close(); }
+    const request = createHash('sha256').update(JSON.stringify([assignment.run, 'acceptance', head])).digest('hex');
+    const oldComment = publication.decisionCommentBody(head, 'reject', legacyNotes, request, 'Acceptance');
+    const observe = read.getMockImplementation()!;
+    read.mockImplementation((endpoint, ...input) => endpoint.endsWith('/comments/3')
+      ? { html_url: legacyUrl, body: oldComment, user: { login: contract.bodyWriter }, created_at: '2026-03-01T00:00:00Z' } : observe(endpoint, ...input));
+    vi.spyOn(receipts, 'verifyRejectedAcceptance').mockResolvedValue(undefined);
+    await expect(acceptanceRetryReady(path, assignment, candidate)).resolves.toMatchObject({ rejection: legacyUrl, ...revision });
   });
 });
 
