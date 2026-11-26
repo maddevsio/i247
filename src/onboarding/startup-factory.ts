@@ -3,17 +3,25 @@ import { resolveBinding } from '../config/state/bindings.js';
 import type { FactoryConfig } from '../config/config.js';
 import { observeT3ThreadLifecycle } from '../runtime/t3-thread-projection.js';
 import { probe, quote } from './process.js';
+import { bootstrapFileHeaders } from './bootstrap-transport.js';
 import { step, type StartupStep } from './start.js';
 import { scheduleStatus } from '../schedules/schedule-observations.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
 
 type Project = FactoryConfig;
 
-function mergedBootstrap(repo: string, root: string): boolean {
+function mergedBootstrap(repo: string, root: string): 'present' | 'missing' | 'unknown' {
   const raw = probe('gh', ['repo', 'view', repo, '--json', 'defaultBranchRef'], root);
-  if (!raw) return false;
+  if (!raw) return 'unknown';
   const branch = (JSON.parse(raw) as { defaultBranchRef: { name: string } }).defaultBranchRef.name;
-  return ['i247.yaml', 'Makefile', '.github/ISSUE_TEMPLATE/task.md'].every(path => probe('gh', ['api', `repos/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`], root) !== undefined);
+  for (const path of ['i247.yaml', 'Makefile', '.github/ISSUE_TEMPLATE/task.md']) {
+    const endpoint = `repos/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`;
+    const result = bootstrapFileHeaders(endpoint, root);
+    if (result.status === 0) continue;
+    // gh can fail to decode the empty HEAD error body. Read the included HTTP status.
+    return !result.error && /^HTTP\/\S+ 404(?:\s|$)/.test(result.stdout) ? 'missing' : 'unknown';
+  }
+  return 'present';
 }
 
 /** Continue through externally provisioned state, keeping unknown observations explicit. */
@@ -21,7 +29,9 @@ export async function startupFactory(config: FactoryConfig, selector: string): P
 
   const project = config;
   const repo = project.githubReadiness!.repository;
-  if (!mergedBootstrap(repo, project.root)) return step('bootstrap', 'Root config, Makefile and task template have not all been observed on the default branch. Prepare the CI identity contract, product context, quality gate and labels per docs/onboarding.md in a bootstrap PR. A human OWNER must merge it once; diagnostics never merges.', `gh pr list --repo ${quote(repo)} --state open`);
+  const bootstrap = mergedBootstrap(repo, project.root);
+  if (bootstrap === 'unknown') return step('bootstrap-observation', 'GitHub could not confirm the bootstrap files on the default branch. Check authentication and connectivity, then retry diagnostics.', 'gh auth status');
+  if (bootstrap === 'missing') return step('bootstrap', 'Root config, Makefile and task template have not all been observed on the default branch. Prepare the CI identity contract, product context, quality gate and labels per docs/onboarding.md in a bootstrap PR. A human OWNER must merge it once; diagnostics never merges.', `gh pr list --repo ${quote(repo)} --state open`);
   const admission = startupAdmission(config, selector);
   if (typeof admission !== 'string') return admission;
   return graphStartup(config, selector, admission);
