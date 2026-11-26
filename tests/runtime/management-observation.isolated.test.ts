@@ -159,6 +159,10 @@ it('commits a compatible policy and both role facts before waking, keeping froze
     const briefing = vi.fn<(value: string) => void>();
     await runCli(['briefing', '--config', path, '--role', 'observer', '--format', 'json'], briefing);
     expect(JSON.parse(briefing.mock.lastCall![0])).toMatchObject({ policyRevision: 2, hostLoadAbove: 1 });
+    for (const flags of [[], ['--section', 'all'], ['--section', 'hostLoadAbove']]) {
+      await runCli(['briefing', '--config', path, '--role', 'observer', ...flags], briefing);
+      expect(briefing.mock.lastCall![0]).toContain(flags[1] === 'hostLoadAbove' ? '1\n' : 'T3 policy revision 2. Host-load load5 above 1.');
+    }
 
     config.t3!.management!.intervals!.coordinatorWaitMs = 3000;
     config.sensors!['host-load'].thresholds[0].above = 20;
