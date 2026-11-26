@@ -18,20 +18,41 @@ function fixture(count = 5) {
   });
   return { config, data, requests, execute, refresh: () => refreshOtherPrStateLabels(config, 17, 'main') };
 }
-it('invalidates every mergeability value in two requests and preserves unrelated labels', () => {
+it('invalidates published readiness in two requests and preserves unrelated labels', () => {
   const { data, requests, refresh } = fixture();
   const nodes = data.repository.pullRequests.nodes;
-  nodes[0].mergeable = 'CONFLICTING'; nodes[1].mergeable = 'UNKNOWN';
   nodes[3].number = 17; nodes[4].baseRefName = 'release';
   nodes[2].labels.nodes = [{ id: 'update', name: 'state:needs-update' }, { id: 'bug', name: 'bug' }, { id: 'review', name: 'state:in-review' }];
   refresh();
   expect(requests).toHaveLength(2);
-  expect(requests[0].query).toContain('headRefOid baseRefOid baseRefName mergeable mergeStateStatus');
+  expect(requests[0].query).toContain('closingIssuesReferences(first:1){nodes{number url body}}');
   expect(requests[0].variables).toEqual({ owner: 'maddevsio', name: 'i247', label: 'state:needs-update' });
   expect(requests[1].query).toContain('add20:addLabelsToLabelable');
   expect(requests[1].query).toContain('add21:addLabelsToLabelable');
   expect(requests[1].query).toContain('remove22:removeLabelsFromLabelable');
   for (const absent of ['add22:', '23:', '24:', '"bug"', '"update","review"']) expect(requests[1].query).not.toContain(absent);
+});
+it('leaves Dependabot, external bot, manual and previously mislabeled PRs with copied closing references untouched', () => {
+  const { data, requests, refresh } = fixture();
+  const [managed, dependabot, externalBot, manual, polluted] = data.repository.pullRequests.nodes;
+  for (const pull of [dependabot, externalBot, manual]) {
+    pull.closingIssuesReferences.nodes = [];
+    pull.labels.nodes = [];
+  }
+  polluted.closingIssuesReferences = managed.closingIssuesReferences;
+  refresh();
+  expect(requests).toHaveLength(2);
+  expect(requests[1].query).toBe('mutation{add20:addLabelsToLabelable(input:{labelableId:"pr0",labelIds:["update"]}){clientMutationId} remove20:removeLabelsFromLabelable(input:{labelableId:"pr0",labelIds:["ready"]}){clientMutationId}}');
+});
+it('requires a same-repository issue with valid published metadata', () => {
+  const { data, requests, refresh } = fixture(4);
+  const [foreign, unmanaged, invalid, pending] = data.repository.pullRequests.nodes.map(pull => pull.closingIssuesReferences.nodes[0]);
+  foreign.url = foreign.url.replace('maddevsio/i247', 'other/repository');
+  unmanaged.body = 'Manual issue';
+  invalid.body = invalid.body.replace('schemaVersion', 'invalid');
+  pending.body = pending.body.replace('"status": "published"', '"status": "pending"');
+  refresh();
+  expect(requests).toHaveLength(1);
 });
 it('skips drift-free writes and disabled configuration', () => {
   const { data, requests, refresh, config } = fixture(1);
