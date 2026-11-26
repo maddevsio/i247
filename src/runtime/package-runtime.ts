@@ -65,12 +65,13 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
     commandPhase('verify installed package and configuration');
     symlinkSync('i247.mjs', join(release, 'bin/i247'));
     verifyLauncher('./bin/i247', release, pin.sha, configPath);
-    prepareRuntimeState(release, configPath, runtimeCommand);
     if (current && alreadyActive(current, release, pin.digest)) {
       verifyLauncher(resolve(root, 'bin/i247'), current, pin.sha, configPath);
+      prepareRuntimeState(current, configPath, runtimeCommand);
       log(`Package already active: i247 ${manifest.version} (${pin.sha}) at ${current}`);
       return null;
     }
+    prepareRuntimeState(release, configPath, runtimeCommand);
     writeFileSync(join(release, packageDigest), pin.digest);
     return `Package activated: i247 ${manifest.version} (${pin.sha}) at ${release}`;
   }, log);
