@@ -7,6 +7,7 @@ export function selectPriorWorkflowSchema(database: DatabaseSync, version: 0 | 1
     DROP TABLE IF EXISTS workflow_notification;
     DROP TABLE IF EXISTS workflow_delivery;
     DROP TABLE IF EXISTS management_policy;
+    DROP TABLE IF EXISTS management_fact_tombstone;
     DROP TABLE management_fact;
     DROP TABLE workflow_schema;
     DROP TRIGGER refuse_legacy_workflow_decision;

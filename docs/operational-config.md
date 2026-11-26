@@ -251,3 +251,18 @@ Keep those values in the T3 server environment or use the existing private
 file references. i247 records one event and reserves each configured channel
 before sending. A failed channel does not prevent attempts to the others.
 A channel with an uncertain outcome keeps its reservation on workflow replay.
+
+## Retaining management facts
+
+Set `state.factRetention.cleanupAt` and `state.factRetention.acknowledgedAgeMs`
+to opt into fact cleanup for a continuous T3 installation. When a role
+acknowledges its pass, i247 checks the current run. Once the specified count
+of acknowledged host-load facts is older than the configured age, it
+removes those payloads in the acknowledgement transaction.
+
+Unread facts, configuration facts, and facts without a recorded
+acknowledgement time remain. A run with any assignment, decision, or delivery
+evidence is excluded. Notification receipts remain available. A retained ID
+prevents an expired fact from being measured, signaled, or inserted again.
+Per-fact IDs are still retained indefinitely. Cleanup does not set an overall
+SQLite size limit or shrink the file.
