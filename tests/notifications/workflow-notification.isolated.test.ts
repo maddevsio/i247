@@ -228,6 +228,11 @@ it('preserves the implementer binding and uses the confirmed thread when a confi
     const assignment = await configureTaskStart(config, path);
     const network = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
     vi.stubGlobal('fetch', network);
+    config.notifications!.workflowOrigin = undefined;
+    const unconfirmed = { type: 'task-started', payload: { issue: 878, threadId: thread.threadId } } as const;
+    await expect(notifyWorkflowEvent(config, path, unconfirmed, [managementRun, '878'], managementRun))
+      .resolves.toEqual({ id: null, status: 'disabled' });
+    expect(network).not.toHaveBeenCalled();
     for (const origin of [undefined, 'http://127.0.0.1:18557', 'http://localhost', 'http://[::1]', 'http://0.0.0.0', 'http://*:18557']) {
       config.notifications!.workflowOrigin = origin;
       writeFileSync(path, stringify(config));
