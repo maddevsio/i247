@@ -86,6 +86,15 @@ it('rejects unconfigured starts and mismatched T3 receipts', async () => {
   await withStartupFixture(async fixture => {
     const context = cliInput(['start', '--config', fixture.path], () => {});
     await expect(startManagement(context)).rejects.toThrow('Configure t3.management');
+    const selector = 'I247_TEST_UNSET_SELECTOR';
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3: { ...t3, environmentId: { env: selector } } }));
+    vi.stubEnv(selector, undefined);
+    try {
+      const diagnostics = await inspectStartup(fixture.path);
+      expect(diagnostics.step).toBe('workflow-config');
+      expect(diagnostics.checked).toContain(selector);
+      expect(vi.mocked(probe).mock.calls.some(([, args]) => args[0] === 'workflow')).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
     const scheduling = schedulingSchema.parse({ command: ['t3'], threads: {}, schedules: {} });
     writeFileSync(fixture.path, stringify({ ...fixture.config, t3, scheduling }));
     await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-config' });
@@ -95,19 +104,6 @@ it('rejects unconfigured starts and mismatched T3 receipts', async () => {
     writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
     vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ run: { ...receipt, workflow: 'different' } }));
     await expect(startManagement(context)).rejects.toThrow('receipt for another workflow');
-  });
-});
-
-it('diagnoses an unresolved environment selector before observing workflow readiness', async () => {
-  vi.mocked(probe).mockImplementation(startupProbe('main'));
-  await withStartupFixture(async fixture => {
-    writeFileSync(fixture.path, stringify({ ...fixture.config, t3: { ...t3, environmentId: { env: 'I247_TEST_UNSET_SELECTOR' } } }));
-    vi.stubEnv('I247_TEST_UNSET_SELECTOR', undefined);
-    try {
-      await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-config' });
-      expect((await inspectStartup(fixture.path)).checked).toContain('I247_TEST_UNSET_SELECTOR');
-      expect(vi.mocked(probe).mock.calls.some(([, args]) => args[0] === 'workflow')).toBe(false);
-    } finally { vi.unstubAllEnvs(); }
   });
 });
 
