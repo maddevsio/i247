@@ -1,10 +1,18 @@
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import * as ownerBoardFixture from '../fixtures/board-fixture.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as ownerBoard from '../../src/board/board.js';
 import * as ownerCli from '../../src/cli/cli.js';
+
+import { boardCi } from '../../src/board/board-ci.js';
+import { ciSnapshot } from '../../src/ci/ci.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { flowFacts } from '../../src/sensors/flow.js';
+import { completePage, graphqlHead } from '../fixtures/board-graphql-fixture.js';
+import { nativeCiEvidence } from '../fixtures/fixture.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 const fixtureFile = scopedConfigFile();
 
@@ -66,4 +74,88 @@ it('reuses organization definitions from the same board observation', () => {
   ownerBoardFixture.boardState.issues = [ownerBoardFixture.issue(1)];
   expect(ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example').tasks).toHaveLength(1);
   expect(ownerBoardFixture.boardState.calls).toEqual(['graphql']);
+});
+
+function checkFixture(size: number, status: 'success' | 'pending' | 'failure' | 'unavailable') {
+  const native = nativeCiEvidence();
+  const jobStatus = status === 'pending' ? 'in_progress' : 'completed';
+  const conclusions = { pending: null, failure: 'failure', success: 'success', unavailable: 'success' };
+  const run = { ...native.run, status: jobStatus, conclusion: conclusions[status] };
+  const required = { ...native.jobs[0], status: run.status, conclusion: run.conclusion };
+  const requiredIndex = status === 'unavailable' ? 0 : size - 1;
+  const jobs = Array.from({ length: size }, (_, index) => index === requiredIndex ? required : {
+    ...required, id: required.id + index + 1, name: `extra-${index}`, html_url: `${required.html_url}-${index}`,
+  });
+  const head = graphqlHead();
+  const suite = head.checkSuites.nodes[0];
+  suite.checkRuns = {
+    pageInfo: { hasNextPage: size > 20 },
+    nodes: jobs.slice(0, 20).map(job => ({
+      ...suite.checkRuns.nodes[0], name: job.name, url: job.html_url, detailsUrl: job.html_url,
+    })),
+  };
+  return { run, jobs, head };
+}
+
+it.each([
+  [1, 'success', 1],
+  [15, 'success', 1],
+  [101, 'success', 4],
+  [101, 'pending', 4],
+  [101, 'failure', 4],
+  [101, 'unavailable', 4],
+] as const)('projects %i checks as %s through board and flow in %i CI reads', (size, status, calls) => {
+  const { config } = ownerBoardFixture.boardState;
+  const workflow = readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
+  config.workflow = workflow.workflow;
+  config.githubReadiness!.decisions = workflow.githubReadiness!.decisions;
+  config.githubReadiness!.taskDefaults = workflow.githubReadiness!.taskDefaults;
+  Object.assign(config.roles, workflow.roles);
+  const first = ownerBoardFixture.pull(1);
+  const second = ownerBoardFixture.pull(2);
+  second.head.sha = 'b'.repeat(40);
+  Object.assign(ownerBoardFixture.boardState, {
+    issues: [ownerBoardFixture.issue(1, ownerBoardFixture.owned(1, 1)), ownerBoardFixture.issue(2)],
+    pulls: [first, second],
+  });
+  vi.mocked(boardCi).mockRestore();
+  vi.mocked(ciSnapshot).mockRestore();
+
+  const { run, jobs, head } = checkFixture(size, status);
+  const original = vi.mocked(execFileSync).getMockImplementation()!;
+  const ciReads: string[] = [];
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    const endpoint = args![1];
+    if (endpoint === 'graphql') {
+      const { query } = readGithubInput(options, githubGraphqlInputSchema);
+      if (query.includes('checkRuns')) {
+        ownerBoardFixture.boardState.calls.push(endpoint);
+        expect(query).toContain('checkRuns(first:20)');
+        return JSON.stringify({ data: { repository: {
+          [`head${first.head.sha}`]: head,
+          [`head${second.head.sha}`]: { oid: second.head.sha, checkSuites: { ...completePage, nodes: [] } },
+        } } });
+      }
+    }
+    return original(command, args, options);
+  });
+  const spawn = vi.mocked(spawnSync).getMockImplementation()!;
+  vi.mocked(spawnSync).mockImplementation((command, args, options) => {
+    const endpoint = args?.[3] ?? '';
+    if (command !== 'gh' || !endpoint.includes('/actions/')) return spawn(command, args, options);
+    ciReads.push(endpoint);
+    const respond = (body: unknown) => ({ status: 0, stdout: JSON.stringify(body), stderr: '', output: [], pid: 0, signal: null });
+    if (endpoint.includes('/workflows/')) return respond({ total_count: 1, workflow_runs: [run] });
+    if (!endpoint.includes('/jobs?')) return respond(run);
+    const tail = status === 'unavailable' ? [] : jobs.slice(100);
+    const page = endpoint.endsWith('&page=2') ? tail : jobs.slice(0, 100);
+    return respond({ total_count: size, jobs: page });
+  });
+  const board = ownerBoard.projectBoard(config, 'example');
+  vi.mocked(spawnSync).mockImplementation(spawn);
+  expect(board.tasks.find(task => task.issue === 1)?.ci?.status).toBe(status);
+  expect(board.tasks.find(task => task.issue === 2)?.ci?.status).toBe('no-run');
+  expect(flowFacts(config, board, Date.parse('2027-01-01')).greenPrs).toEqual(status === 'success' ? [101] : []);
+  expect(ciReads).toHaveLength(calls);
+  expect(ownerBoardFixture.boardState.calls).toEqual(['graphql', 'graphql', 'graphql']);
 });

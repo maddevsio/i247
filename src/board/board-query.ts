@@ -14,3 +14,5 @@ export const boardSuiteFields = `oid checkSuites(first:5){pageInfo{hasNextPage} 
  workflowRun{url event runAttempt createdAt updatedAt file{path} workflow{name}}
  checkRuns(first:10){pageInfo{hasNextPage} nodes{name status conclusion startedAt completedAt detailsUrl url}}
 }}`;
+
+export const boardHeadFields = boardSuiteFields.replace('checkRuns(first:10)', 'checkRuns(first:20)');
