@@ -1,10 +1,11 @@
 import type { FactoryConfig } from '../config/config.js';
-import { readWorkflowTaskState, type WorkflowCandidate } from '../runtime/management-state.js';
+import { readWorkflowTaskState, type WorkflowCandidate, type WorkflowDecisionRevision } from '../runtime/management-state.js';
 import { workflowRole } from '../runtime/workflow-role.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { readTaskCandidatePull } from './task-candidate.js';
 import { verifyWorkflowDecisionComment, WorkflowDecisionEvidenceError } from '../publication/workflow-decision-comment.js';
 import { isoHourMinute } from '../model/time-units.js';
+import { ciSnapshot } from '../ci/ci.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { workflowResult } from '../publication/workflow-admission.js';
 import { stalledSignal } from './task-stalled.js';
@@ -72,7 +73,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   const native = taskFieldsDriver(config).readIssue(config.repository, number);
   return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
     number => statusPullSchema.parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType, workflow),
-    ...(workflow ? { workflowPull: workflow.pull } : {}) };
+    ...(workflow ? { workflowCandidate: { pull: workflow.pull, ci: workflow.ci } } : {}) };
 }
 
 /** Shared projection for single-task and project-wide observations. */
@@ -120,7 +121,7 @@ function projectCandidate(config: StatusConfig, parent: TaskParent, metadata: Ta
   let pull: TaskPull = workflow?.pull ?? null;
   if (!workflow && pr) pull = observePull(pr);
   const rows = decisionRows(config, parent, metadata, pull);
-  const decisions = currentWorkflowDecisions(config, parent, pull, rows, workflow?.task);
+  const decisions = currentWorkflowDecisions(config, parent, pull, rows, workflow);
   return { pull, candidate: pull ? { candidate: recorded?.head ?? pull.head.sha, candidatePr: pr } : {}, decisions };
 }
 
@@ -129,21 +130,26 @@ function legacyPublicationPr(metadata: TaskMetadata) {
 }
 
 function currentWorkflowDecisions(config: StatusConfig, parent: TaskParent, pull: TaskPull, rows: DecisionStatus[],
-  task?: ReturnType<typeof readWorkflowTaskState>) {
+  workflow?: ReturnType<typeof observeWorkflowStatus>) {
+  const task = workflow?.task;
   const recorded = task?.candidate;
   if (!task || !recorded || recorded.head !== pull?.head.sha || !parent.requirementsCurrent) return rows;
-  return observeWorkflowDecisions(config, task, recorded, rows);
+  const ci = workflow?.ci;
+  if (ci?.status !== 'success' || ci.candidate_sha !== recorded.head || !ci.base_sha || !ci.tested_sha) return rows;
+  return observeWorkflowDecisions(config, task, recorded, rows, { base: ci.base_sha, tested: ci.tested_sha });
 }
 
 function observeWorkflowStatus(config: StatusConfig, issue: number, { factory, path }: { factory: FactoryConfig; path: string }) {
   const task = readWorkflowTaskState(factory, path, issue);
   const candidate = task?.candidate;
-  if (!candidate) return { factory, task, pull: null };
+  if (!candidate) return { factory, task, pull: null, ci: null };
   const expectedRepository = repositoryAlias(config.repository).toLowerCase();
   if (repositoryAlias(candidate.repository).toLowerCase() !== expectedRepository) {
     throw new VerbRefusal('Recorded T3 candidate belongs to another GitHub repository.');
   }
-  return { factory, task, pull: readTaskCandidatePull(config, candidate.pr, expectedRepository) };
+  const pull = readTaskCandidatePull(config, candidate.pr, expectedRepository);
+  const ci = ciSnapshot(config, { sha: pull.head.sha, pr: String(pull.number) });
+  return { factory, task, pull, ci };
 }
 
 function projectWorkflowAssignment(facts: TaskObservation, parent: TaskParent, workflow?: ReturnType<typeof observeWorkflowStatus>): TaskParent {
@@ -171,18 +177,21 @@ function projectWorkflowAssignment(facts: TaskObservation, parent: TaskParent, w
   };
 }
 
-function observeWorkflowDecisions(config: StatusConfig, state: NonNullable<ReturnType<typeof readWorkflowTaskState>>, candidate: WorkflowCandidate, rows: ReturnType<typeof decisionRows>) {
+function observeWorkflowDecisions(config: StatusConfig, state: NonNullable<ReturnType<typeof readWorkflowTaskState>>, candidate: WorkflowCandidate, rows: ReturnType<typeof decisionRows>, revision: WorkflowDecisionRevision) {
   const policies = decisionsFor(config);
   return rows.map(row => {
     const purpose = row.purpose;
     if (purpose !== 'review' && purpose !== 'acceptance') return row;
     const policy = policies[purpose];
     if (!policy) return row;
-    const decision = state.decisions.find(value => value.purpose === purpose || (purpose === 'acceptance' && value.purpose === 'acceptance-retry'));
+    const decision = state.decisions.find(value => {
+      return value.base === revision.base && value.tested === revision.tested
+        && (value.purpose === purpose || (purpose === 'acceptance' && value.purpose === 'acceptance-retry'));
+    });
     if (!decision || ![policy.verdicts.positive, policy.verdicts.negative].includes(decision.verdict)) return row;
     try {
       const published = verifyWorkflowDecisionComment(state.assignment, candidate, purpose, {
-        ...decision, retry: decision.purpose === 'acceptance-retry', marker: policy.marker, writer: config.bodyWriter,
+        ...decision, revision, retry: decision.purpose === 'acceptance-retry', marker: policy.marker, writer: config.bodyWriter,
       });
       return { ...row, decision: {
         verdict: decision.verdict === policy.verdicts.positive ? 'passed' as const : 'failed' as const,

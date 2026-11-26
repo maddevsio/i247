@@ -12,6 +12,7 @@ import { replaceBodyState } from '../../src/publication/github-body.js';
 import { publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
 import { bodyTime, canonicalState, canonicalText, githubFixture } from '../fixtures/github-fixture.js';
+import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('renders SQLite decisions without issue metadata and clears them for a moved GitHub head', async () => {
@@ -25,9 +26,14 @@ it('renders SQLite decisions without issue metadata and clears them for a moved 
   });
 });
 
+const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40) };
+
 type Startup = Parameters<Parameters<typeof withStartupFixture>[0]>[0];
 function configure({ config, path }: Startup) {
   const native = githubFixture('test-spy');
+  native.ciSpy.mockImplementation((_options, request) => ({
+    ...nativeCiEvidence(), candidate_sha: request.sha!, base_sha: revision.base, tested_sha: revision.tested,
+  }));
   const contract = config.githubReadiness!;
   contract.repository = native.config.githubReadiness!.repository;
   contract.bodyWriter = native.config.githubReadiness!.bodyWriter;
@@ -92,10 +98,10 @@ type Assignment = Awaited<ReturnType<typeof assign>>;
 async function decide({ path, native, contract, readStatus }: Context, { assignment, candidate, worker }: Assignment) {
   const head = candidate.head;
   vi.spyOn(scopes, 'assignWorkflowTask').mockResolvedValue(assignment);
-  vi.spyOn(workflowCi, 'checkWorkflowCi').mockResolvedValue({ status: 'success', reason: 'verified', tested: head, base: null, run: 'run', wait: false, waitMs: 1000, attempts: 1 });
-  const agent = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, verdict: 'approve', notes: 'Exact candidate reviewed.' });
+  vi.spyOn(workflowCi, 'checkWorkflowCi').mockResolvedValue({ status: 'success', reason: 'verified', ...revision, run: 'run', wait: false, waitMs: 1000, attempts: 1 });
+  const agent = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'Exact candidate reviewed.' });
   const review = await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' });
-  agent.mockResolvedValue({ head, verdict: 'reject', notes: '## Checked\nThe independent acceptance refused this candidate.' });
+  agent.mockResolvedValue({ head, ...revision, verdict: 'reject', notes: '## Checked\nThe independent acceptance refused this candidate.' });
   const acceptance = await publishWorkflowDecision(path, assignment, candidate, 'acceptance', { threadId: 'acceptor' });
   const prReads = () => native.calls.filter(call => call.endpoint === `repos/${contract.repository}/pulls/17`).length;
   const beforeStatus = prReads();
@@ -140,6 +146,8 @@ async function checkCandidate({ config, native, contract, readStatus }: Context,
   native.pull.head.repo.full_name = 'outside/other';
   await expect(readStatus()).rejects.toThrow('recorded T3 candidate identity');
   native.pull.head.repo.full_name = contract.repository;
+  native.ciSpy.mockReturnValueOnce({ ...nativeCiEvidence(), candidate_sha: head, base_sha: 'd'.repeat(40), tested_sha: 'e'.repeat(40) });
+  expect(await readStatus()).toMatchObject({ candidate: head, decisions: [{ decision: null }, { decision: null }] });
   native.issues.get(8)!.body = canonicalText + '\nScope changed.\n';
   expect(await readStatus()).toMatchObject({
     requirementsCurrent: false, phase: expect.stringContaining('requirements changed') as unknown,
@@ -157,7 +165,7 @@ async function checkCandidate({ config, native, contract, readStatus }: Context,
 async function checkCorrections({ config, path, native, readStatus }: Context, { key, assignment, worker, candidate }: Assignment,
   agent: Awaited<ReturnType<typeof decide>>['agent']) {
   const corrected = await recordWorkflowCandidate(config, key, assignment, worker, { ...candidate, head: native.pull.head.sha });
-  agent.mockResolvedValue({ head: corrected.head, verdict: 'changes', notes: 'Correct the current candidate.' });
+  agent.mockResolvedValue({ head: corrected.head, ...revision, verdict: 'changes', notes: 'Correct the current candidate.' });
   await publishWorkflowDecision(path, assignment, corrected, 'review', { threadId: 'reviewer' });
   await stopManagement(config, key);
   expect(await readStatus()).toMatchObject({
