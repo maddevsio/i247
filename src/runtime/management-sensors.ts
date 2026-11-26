@@ -21,7 +21,7 @@ export function managementSensorLists(config: FactoryConfig) {
   const lists = config.t3?.management?.sensors;
   if (!lists) return { supervisor: ['host-load'], coordinator: ['host-load'] };
   const audiences = { supervisor: config.topology.entrypoint, coordinator: workflowRole(config, 'task.assign') };
-  for (const key of ['supervisor', 'coordinator'] as const) {
+  for (const key of Object.keys(audiences) as (keyof typeof audiences)[]) {
     const audience = audiences[key];
     for (const id of lists[key]) {
       if (!sensorAvailable(config, id, audience)) {
