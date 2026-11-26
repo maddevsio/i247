@@ -41,7 +41,7 @@ async function prepare({ config, path }: Startup) {
   vi.spyOn(taskFields, 'requireDeliveryTaskFields').mockImplementation(() => {});
   vi.spyOn(throttle, 'requireThrottle').mockImplementation(() => {});
   vi.spyOn(github, 'githubPages').mockReturnValue([]);
-  const native = nativeDelivery(candidate.repository);
+  const native = nativeDelivery(candidate.repository, config.githubReadiness!.bodyWriter);
   const observeTuple = vi.spyOn(target, 'observeMergeResult').mockReturnValue({ head, base, merge: tested, ref: 'main', pr: 17 });
   const output = vi.fn<(value: string) => void>();
   const invoke = (issue = '878', pr = '17', role = 'dispatcher', format = 'json') => runCli(['deliver', '--config', path, '--issue', issue, '--pr', pr,
@@ -49,9 +49,10 @@ async function prepare({ config, path }: Startup) {
   return { native, verified, observeTuple, invoke, output, path, assignment, candidate };
 }
 
-function nativeDelivery(repository: string) {
-  const state = { merged: false, closed: false, draft: false, pullClosed: false, loseReply: false, actualTree: tree };
+function nativeDelivery(repository: string, login: string) {
+  const state = { merged: false, closed: false, draft: false, pullClosed: false, loseReply: false, actualTree: tree, viewer: login };
   const read = vi.spyOn(github, 'github').mockImplementation(endpoint => {
+    if (endpoint === 'user') return { login: state.viewer };
     if (endpoint.endsWith('/pulls/17')) return {
       number: 17, draft: state.draft, state: state.merged || state.pullClosed ? 'closed' : 'open', merged: state.merged,
       merge_commit_sha: state.merged ? mergedCommit : tested, body: 'Closes #878',
@@ -158,11 +159,14 @@ it('refuses a merge without an intent, a changed PR and an unpinned CI revision'
     await expect(invoke()).rejects.toThrow('without a retained T3 delivery receipt');
     native.state.merged = false;
     const read = native.read.getMockImplementation()!;
-    native.read.mockImplementationOnce(endpoint => {
-      const pull = read(endpoint) as { head: { sha: string } };
+    native.read.mockImplementation(endpoint => {
+      const observed = read(endpoint);
+      if (!endpoint.endsWith('/pulls/17')) return observed;
+      const pull = observed as { head: { sha: string } };
       return { ...pull, head: { ...pull.head, sha: mergedCommit } };
     });
     await expect(invoke()).rejects.toThrow('differs from the recorded T3 delivery candidate');
+    native.read.mockImplementation(read);
     const evidence = await verified.getMockImplementation()!(path, assignment, candidate);
     verified.mockResolvedValueOnce({ ...evidence, ci: { ...evidence.ci, base: null } });
     await expect(invoke()).rejects.toThrow('requires the exact base and tested commit');
@@ -199,5 +203,17 @@ it('refuses to mark delivery complete if the retained intent disappears during r
     await expect(invoke()).rejects.toThrow('no matching retained SQLite receipt');
     await expect(invoke()).rejects.toThrow('without a retained T3 delivery receipt');
     expect(mutations(native).filter(([verb]) => verb === 'pr')).toEqual([['pr', 'merge']]);
+  });
+});
+
+it.each([false, true])('checks the account before merge or recovery writes (merged: %s)', async merged => {
+  await withDeliveryFixture(async ({ native, invoke }) => {
+    if (merged) {
+      native.state.loseReply = true;
+      await expect(invoke()).rejects.toThrow('inspect task-status and PR merge state');
+    }
+    native.state.viewer = 'different-account';
+    await expect(invoke()).rejects.toThrow('Authenticated account is not the configured sole body writer');
+    expect(mutations(native)).toEqual(merged ? [['pr', 'merge']] : []);
   });
 });
