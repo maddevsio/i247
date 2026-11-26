@@ -11,6 +11,7 @@ import { loadConfig } from '../../src/config/config-file.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { activeManagementConfig } from '../../src/runtime/active-management-policy.js';
 import * as managementObservations from '../../src/runtime/management-observation.js';
+import * as workflowReceipts from '../../src/runtime/workflow-receipts.js';
 import { hostLoadSensor } from '../../src/sensors/host-load.js';
 import { managementKey, recordManagementRun, stopManagement } from '../../src/runtime/management-state.js';
 import { acknowledgeManagementRolePass, observeManagementRole, readManagementHostObservation, readManagementRolePass, wakeManagementRole } from '../../src/runtime/management-observation.js';
@@ -215,5 +216,52 @@ it('keeps the executable host-load inputs after refusing an incompatible reload'
     expect(pinned.above).toBe(15);
     expect(pinned.config.sensors?.['host-load']?.command).toBeUndefined();
     expect(() => activeManagementConfig({ ...loadConfig(path), root: join(root, 'other') }, path)).toThrow('different project root');
+  });
+});
+
+
+it.each([false, true])('retains the initial policy without a load threshold (host sensor configured: %s)', async configured => {
+  await withStartupFixture(async ({ config, path, root }) => {
+    if (configured) config.sensors = { 'host-load': sensorConfigSchema.parse({}) };
+    configureCycle(config, path);
+    const key = managementKey(path);
+    t3Process(join(root, 'unexpected-signal.json'));
+    await recordManagementRun(loadConfig(path), key, () => run);
+    await recordManagementRun(loadConfig(path), key, () => run);
+    const output = vi.fn<(value: string) => void>();
+    const args = ['reload', '--config', path];
+    await runCli(args, output);
+    expect(output.mock.lastCall?.[0]).toContain('host-load load5 above: unset');
+    expect(activeManagementConfig(loadConfig(path), path)).toMatchObject({ revision: 1, above: null });
+    expect(managementObservations.policyHostObservation(path, 1)).toMatchObject({ revision: 1, crossed: false });
+    expect(existsSync(join(root, 'unexpected-signal.json'))).toBe(false);
+    config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 1 }, { path: 'load5', above: 2 }] }) };
+    writeFileSync(path, stringify(config));
+    await expect(runCli(args, output)).rejects.toThrow('Configure only one host-load load5 threshold');
+    expect(activeManagementConfig(loadConfig(path), path).config.sensors?.['host-load']?.thresholds).toEqual(configured ? [] : undefined);
+  });
+});
+
+it('checks the admitted run and requires an established policy before reloading', async () => {
+  await withStartupFixture(async ({ config, path, root }) => {
+    const output = vi.fn<(value: string) => void>();
+    const args = ['reload', '--config', path];
+    await expect(runCli(['reload'], output)).rejects.toThrow('Select the running workflow installation');
+    await expect(runCli(args, output)).rejects.toThrow('configured continuous T3 management workflow');
+    configureCycle(config, path);
+    const key = managementKey(path);
+    const old = loadConfig(path);
+    delete old.t3!.management!.intervals;
+    await recordManagementRun(old, key, () => run);
+    t3Process(join(root, 'no-signal.json'));
+    await expect(readManagementRolePass(path, run.runId, fact.audience)).resolves.toMatchObject({ revision: null });
+    await expect(runCli(args, output)).rejects.toThrow('Start management before reloading');
+    const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+    try {
+      vi.spyOn(workflowReceipts, 'verifyActiveManagementRun').mockImplementationOnce(async () => {
+        db.prepare('UPDATE management_run SET run = ? WHERE key = ?').run('changed-run', key);
+      });
+      await expect(runCli(args, output)).rejects.toThrow('admitted management run changed');
+    } finally { db.close(); }
   });
 });
