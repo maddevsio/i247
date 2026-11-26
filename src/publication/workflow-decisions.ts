@@ -10,13 +10,14 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { github, readinessForIssue, verifyBodyWriter } from '../pr/pr-observation.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
-import { assertManagementRunning, currentManagementRun, managementKey, requireWorkflowApproval, saveWorkflowDecision, type WorkflowAssignment, type WorkflowCandidate, type WorkflowDecision } from '../runtime/management-state.js';
+import { assertManagementRunning, currentManagementRun, managementKey, requireWorkflowAcceptanceRefusal, requireWorkflowApproval, saveWorkflowDecision, type WorkflowAssignment, type WorkflowCandidate, type WorkflowDecision, type WorkflowDecisionRevision } from '../runtime/management-state.js';
 import { assignWorkflowTask } from '../task/workflow-task-admission.js';
 import { verifyAcceptanceRetryAgent, verifyRejectedAcceptance, verifyTaskAgentReceipt } from '../runtime/workflow-receipts.js';
 
 type Purpose = WorkflowDecision['purpose'];
 const commentSchema = z.object({ html_url: z.url(), body: z.string(), user: z.object({ login: z.string() }) });
-const submission = z.object({ head: commitShaSchema, verdict: z.string().min(1), notes: z.string().trim().min(1) });
+const revisionSchema = z.object({ base: commitShaSchema, tested: commitShaSchema });
+const submission = revisionSchema.extend({ head: commitShaSchema, verdict: z.string().min(1), notes: z.string().trim().min(1) });
 type AgentThread = { threadId: string; environment?: string };
 
 function plannedDecision(configPath: string, purpose: Purpose) {
@@ -49,10 +50,10 @@ export function acceptanceRetryKey(assignment: WorkflowAssignment, candidate: Wo
 
 export async function acceptanceRetryReady(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
   await requireCurrentScope(configPath, assignment);
-  await requireCurrentCi(configPath, assignment, candidate);
-  await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'));
+  const revision = decisionRevision(await requireCurrentCi(configPath, assignment, candidate));
+  await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
   const rejection = await originalAcceptanceRefusal(configPath, assignment, candidate);
-  return { ...decisionRoute(configPath, 'acceptance'), project: loadConfig(configPath).t3!.management!.params.project, rejection };
+  return { ...decisionRoute(configPath, 'acceptance'), project: loadConfig(configPath).t3!.management!.params.project, rejection, ...revision };
 }
 
 function recordedAcceptanceRetry(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
@@ -75,7 +76,11 @@ export async function publishAcceptanceRetry(configPath: string, assignment: Wor
 
 async function originalAcceptanceRefusal(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
   const acceptance = plannedDecision(configPath, 'acceptance');
-  const rejection = await verifyPublication(configPath, assignment, candidate, 'acceptance', acceptance, acceptance.policy.verdicts.negative, false);
+  const { config, contract, policy } = acceptance;
+  const verdict = policy.verdicts.negative;
+  const previous = await requireWorkflowAcceptanceRefusal(config, managementKey(configPath), assignment, candidate, verdict);
+  const revision = revisionSchema.safeParse(previous.revision);
+  const rejection = verifyPublication(assignment, candidate, 'acceptance', { ...previous, verdict, revision: revision.success ? revision.data : undefined, retry: false, marker: policy.marker, writer: contract.bodyWriter });
   await verifyRejectedAcceptance(assignment.run, rejection);
   return rejection;
 }
@@ -98,28 +103,44 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
   requireReleasedWriter(contract.testFixture, configPath);
   const settings = readinessForIssue(contract, assignment.issue);
   const key = managementKey(configPath);
-  const decision = { purpose, thread, verdict: observed.verdict, notes: observed.notes };
+  const revision = { base: observed.base, tested: observed.tested };
+  const decision = { purpose, revision, thread, verdict: observed.verdict, notes: observed.notes };
   const slot = retry ? 'acceptance-retry' : purpose;
-  const request = decisionRequest(assignment, candidate, purpose, retry);
+  const request = decisionRequest(assignment, candidate, purpose, retry, revision);
   const publication = await withIssueWriter(candidate.repository, candidate.pr, async () => {
     await requireCurrentScope(configPath, assignment);
+    decisionRevision(await requireCurrentCi(configPath, assignment, candidate), revision);
     if (purpose === 'acceptance') {
-      await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'));
+      await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
     }
     await saveWorkflowDecision(config, key, assignment, candidate, decision, undefined, slot);
-    await requireCurrentCi(configPath, assignment, candidate);
+    decisionRevision(await requireCurrentCi(configPath, assignment, candidate), revision);
     verifyBodyWriter(settings);
     assertManagementRunning(config, configPath);
-    return publishReviewComment(settings, candidate.pr, candidate.head, decision.verdict, decision.notes, request, policy.marker);
+    return publishReviewComment(settings, candidate.pr, candidate.head, decision.verdict, decisionNotes(decision.notes, revision), request, policy.marker);
   });
   await saveWorkflowDecision(config, key, assignment, candidate, decision, publication, slot);
   return { approved: decision.verdict === policy.verdicts.positive, publication };
 }
 
-function decisionRequest(assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, retry = false) {
+function decisionRequest(assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, retry = false, revision?: WorkflowDecisionRevision) {
   const identity = [assignment.run, purpose, candidate.head];
+  if (revision) identity.push(revision.base, revision.tested);
   if (retry) identity.push('retry', candidate.repository, String(candidate.pr));
   return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+}
+
+function decisionNotes(notes: string, revision: WorkflowDecisionRevision) {
+  return `${notes}\n\nCI base SHA: \`${revision.base}\`\n\nCI tested SHA: \`${revision.tested}\``;
+}
+
+function decisionRevision(ci: Awaited<ReturnType<typeof requireCurrentCi>>, observed?: WorkflowDecisionRevision) {
+  const revision = revisionSchema.safeParse(ci);
+  if (!revision.success) throw new VerbRefusal('Decision and delivery require CI evidence with exact base and tested SHAs.');
+  if (observed && (observed.base !== revision.data.base || observed.tested !== revision.data.tested)) {
+    throw new VerbRefusal('Decision does not identify the current exact CI revision.');
+  }
+  return revision.data;
 }
 
 async function requireCurrentScope(configPath: string, assignment: WorkflowAssignment) {
@@ -135,30 +156,37 @@ async function requireCurrentCi(configPath: string, assignment: WorkflowAssignme
   return ci;
 }
 
-function verifyPublishedApproval(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, decision: ReturnType<typeof plannedDecision>) {
-  return verifyPublication(configPath, assignment, candidate, purpose, decision, decision.policy.verdicts.positive);
+async function verifyPublishedApproval(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose,
+  { config, contract, policy }: ReturnType<typeof plannedDecision>, revision: WorkflowDecisionRevision) {
+  const verdict = policy.verdicts.positive;
+  const approved = await requireWorkflowApproval(config, managementKey(configPath), assignment, candidate, purpose, verdict, revision);
+  return verifyPublication(assignment, candidate, purpose, { ...approved, verdict, revision, marker: policy.marker, writer: contract.bodyWriter });
 }
 
-async function verifyPublication(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose,
-  { config, contract, policy }: ReturnType<typeof plannedDecision>, verdict: string, includeRetry = true) {
-  const approved = await requireWorkflowApproval(config, managementKey(configPath), assignment, candidate, purpose, verdict, includeRetry);
-  const url = new URL(approved.publication);
+function verifyPublication(assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, receipt: {
+  publication: string; notes: string; verdict: string; revision?: WorkflowDecisionRevision; retry: boolean; marker: string; writer: string;
+}) {
+  const url = new URL(receipt.publication);
   const id = /^#issuecomment-([1-9]\d*)$/.exec(url.hash)?.[1];
   if (url.origin !== 'https://github.com' || url.pathname.toLowerCase() !== `/${candidate.repository}/pull/${candidate.pr}`.toLowerCase() || !id) {
     throw new VerbRefusal(`Published ${purpose} link does not belong to the candidate PR.`);
   }
   const observed = commentSchema.parse(github(`repos/${candidate.repository}/issues/comments/${id}`));
-  const expected = decisionCommentBody(candidate.head, verdict, approved.notes, decisionRequest(assignment, candidate, purpose, approved.retry), policy.marker);
-  if (observed.html_url !== approved.publication || observed.user.login !== contract.bodyWriter || observed.body !== expected) {
+  const notes = receipt.revision ? decisionNotes(receipt.notes, receipt.revision) : receipt.notes;
+  const request = decisionRequest(assignment, candidate, purpose, receipt.retry, receipt.revision);
+  const expected = decisionCommentBody(candidate.head, receipt.verdict, notes, request, receipt.marker);
+  if (observed.html_url !== receipt.publication || observed.user.login !== receipt.writer || observed.body !== expected) {
     throw new VerbRefusal(`Published ${purpose} no longer matches the recorded decision.`);
   }
-  return approved.publication;
+  return receipt.publication;
 }
 
 export async function checkWorkflowDeliveryAdmission(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
   await requireCurrentScope(configPath, assignment);
-  const review = await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'));
-  const acceptance = await verifyPublishedApproval(configPath, assignment, candidate, 'acceptance', plannedDecision(configPath, 'acceptance'));
+  const revision = decisionRevision(await requireCurrentCi(configPath, assignment, candidate));
+  const review = await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
+  const acceptance = await verifyPublishedApproval(configPath, assignment, candidate, 'acceptance', plannedDecision(configPath, 'acceptance'), revision);
   const ci = await requireCurrentCi(configPath, assignment, candidate);
+  decisionRevision(ci, revision);
   return { review, acceptance, ci };
 }

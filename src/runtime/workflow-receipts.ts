@@ -23,6 +23,14 @@ async function show(run: string) {
   return observation.parse(JSON.parse(result.stdout));
 }
 
+export function verifyTerminalManagementRun(runId: string, workflow: string) {
+  return show(runId).then(({ run }) => {
+    if (run.runId !== runId || run.workflow !== workflow || !['completed', 'stopped', 'cancelled', 'skipped'].includes(run.status ?? '')) {
+      throw new VerbRefusal(`Management workflow ${runId} must reach a terminal state before this SQLite upgrade.`);
+    }
+  });
+}
+
 export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string) {
   const child = await taskRun(parentId);
   return verifyAgentAfterBriefing(child.steps, name, expected, briefing);
