@@ -136,6 +136,19 @@ canonical task/PR/check data. The following entity migration moves findings,
 observations and historical handovers; this foundation does not claim those
 stores or external task truth have already moved.
 
+### Updating T3 workflow state
+
+`i247 update` applies the prepared release's ordered SQLite migrations before it
+activates that release. The migration revision lives in `workflow_schema`.
+`PRAGMA user_version` retains the existing reader's compatible format, so an
+interrupted activation leaves STOP and existing assignments readable by the old
+launcher. Retry the same update after correcting the activation error.
+
+After the exact-CI decision policy is prepared, the database retains historical
+head-only decisions and refuses new assignments or decisions from the old
+policy. An older recorded workflow must reach a terminal state before update
+proceeds. Rollback refuses releases that predate the active decision policy.
+
 ## Continuous T3 observation
 
 Set both role intervals to keep the supervisor and coordinator active after
@@ -187,5 +200,5 @@ The role cycle continues observing when that issue is blocked.
 For a new continuous cycle, use a clean installation with a dedicated
 `state.directory` and run `i247 start` after diagnostics reports
 `workflow-ready`. Updating a previous installation preserves its recorded
-management run. The SQLite schema 1→2 update requires retained runs to be
-terminal. A repeated start for a retained terminal run returns that run.
+management run. A repeated start for a retained run on the current decision
+policy returns that run.

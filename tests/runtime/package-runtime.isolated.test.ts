@@ -266,7 +266,8 @@ it('retains workflow rows and retries activation after a failed current switch',
     const blocked = join(root, 'current.pending');
     mkdirSync(blocked);
     expect(reapply).toThrow('current.pending');
-    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 3 });
+    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
+    expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 3 });
     expect(readlinkSync(join(root, 'current'))).toBe(current);
     rmSync(blocked, { recursive: true });
     await reapply();
@@ -274,5 +275,13 @@ it('retains workflow rows and retries activation after a failed current switch',
     expect(database.prepare('SELECT run FROM management_run').get()).toMatchObject({ run: 'retained' });
     expect(database.prepare('SELECT issue, requirements FROM workflow_assignment').get()).toMatchObject({ issue: 878, requirements: 'approved' });
     expect(database.prepare('SELECT stopped FROM management_stop').get()).toMatchObject({ stopped: 1 });
+    const upgraded = readlinkSync(join(root, 'current'));
+    expect(() => runCli(['rollback', '--runtime', root, '--quiet'], output)).toThrow('predates the active exact-CI decision policy');
+    expect(readlinkSync(join(root, 'current'))).toBe(upgraded);
+    expect(readlinkSync(join(root, 'previous'))).toBe(current);
+    const compatible = 'c'.repeat(40);
+    await update(fixturePackage(compatible), compatible);
+    await runCli(['rollback', '--runtime', root, '--quiet'], output);
+    expect(readlinkSync(join(root, 'current'))).toBe(upgraded);
   } finally { database.close(); }
 });
