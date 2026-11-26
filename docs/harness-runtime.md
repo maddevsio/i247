@@ -23,7 +23,7 @@ Use the project checkout to verify and activate a source release with live
 writer authority. The public CLI refuses Git source updates.
 
 ```sh
-make harness-update CONFIG=/absolute/i247.yaml RUNTIME=/path/to/runtime REF=FULL_SOURCE_SHA
+make update-from-source CONFIG=/absolute/i247.yaml RUNTIME=/path/to/runtime REF=FULL_SOURCE_SHA
 ```
 
 Each project update, or a first `i247 harness-install`, resolves the selected
@@ -35,7 +35,7 @@ node_modules. Keep the T3 data directory and project config in place. Follow the
 
 The public install, package update and rollback commands emit a single JSON
 result on stdout with `--format json`. Runtime progress goes to stderr.
-`make harness-update` reports the verified release in text.
+`make update-from-source` reports the verified release in text.
 
 Configure smoke targets in the factory YAML passed as CONFIG:
 
@@ -111,7 +111,7 @@ to the merged `origin/main`, then run its Make target. For this installation:
 
 ```sh
 cd /media/blitz/hdd/development/project-24-7
-make harness-update \
+make update-from-source \
   CONFIG=/media/blitz/hdd/development/project-24-7/i247.yaml \
   RUNTIME=/home/blitz/.local/share/project-24-7/runtime \
   REF=origin/main
@@ -126,7 +126,7 @@ with isolated filesystem fixtures and controlled process boundaries.
 The old verified updater puts `--project` in the candidate's smoke commands.
 The new candidate refuses that option. For this one-time upgrade after merge,
 update the clean primary checkout to the merged `origin/main` and run
-`make harness-update` using the variables in the command above. The updater derives the candidate's
+`make update-from-source` using the variables in the command above. The updater derives the candidate's
 identity from the explicit config and supplies the retired selector only to the retained release when its
 catalog advertises it. Resume verified-runtime updates after activation.
 

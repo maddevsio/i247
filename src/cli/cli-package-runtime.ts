@@ -7,7 +7,7 @@ import { requireCliOptions, type CliContext } from './cli-input.js';
 export function runCliPackageRuntime(context: CliContext): void {
   const update = context.command === 'update';
   if (update && context.values.ref !== undefined) {
-    throw new VerbRefusal('Git revisions require project verification. From the project checkout, run make harness-update CONFIG=PATH RUNTIME=PATH REF=SHA, or update using a pinned package.');
+    throw new VerbRefusal('Git revisions require project verification. From the project checkout, run make update-from-source CONFIG=PATH RUNTIME=PATH REF=SHA, or update using a pinned package.');
   }
   const base = ['runtime', 'config', 'format'];
   const pins = ['artifact', 'sha', 'digest', 'package-version'];

@@ -196,7 +196,7 @@ it('requires an installation directory and configuration before opening an artif
 it('refuses an unverified Git SHA before staging a release', () => {
   const activate = vi.spyOn(sourceRuntime, 'activateRuntime');
   const args = ['update', '--runtime', root, '--config', config, '--ref', firstSha];
-  expect(() => runCli(args, output)).toThrow('make harness-update');
+  expect(() => runCli(args, output)).toThrow('make update-from-source');
   expect(activate).not.toHaveBeenCalled();
   expect(existsSync(root)).toBe(false);
 });

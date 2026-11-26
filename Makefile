@@ -1,7 +1,7 @@
 .PHONY: help setup dependencies build typecheck lint lint-fix test conformance duplicates deadcode health quick check ci-check docs docs-refresh
 
 help:
-	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | harness-update | typecheck | lint | lint-fix | test | duplicates | deadcode | health | docs | docs-refresh' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
+	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | update-from-source | typecheck | lint | lint-fix | test | duplicates | deadcode | health | docs | docs-refresh' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
 
 setup:
 	@sh scripts/check-prerequisites.sh
@@ -54,9 +54,9 @@ install: build
 CONFIG ?= i247.yaml
 RUNTIME ?=
 REF ?= origin/main
-.PHONY: harness-update
-harness-update: export I247_UPDATE_CONFIG := $(value CONFIG)
-harness-update: export I247_UPDATE_RUNTIME := $(value RUNTIME)
-harness-update: export I247_UPDATE_REF := $(value REF)
-harness-update: node_modules/.package-lock.json
+.PHONY: update-from-source
+update-from-source: export I247_UPDATE_CONFIG := $(value CONFIG)
+update-from-source: export I247_UPDATE_RUNTIME := $(value RUNTIME)
+update-from-source: export I247_UPDATE_REF := $(value REF)
+update-from-source: node_modules/.package-lock.json
 	@node --import tsx --input-type=module -e 'import { runtimeRoot, updateRuntime } from "./src/runtime/harness-runtime.ts"; const { I247_UPDATE_CONFIG, I247_UPDATE_RUNTIME, I247_UPDATE_REF } = process.env; updateRuntime("harness-update", I247_UPDATE_RUNTIME || runtimeRoot(), I247_UPDATE_CONFIG, I247_UPDATE_REF)'

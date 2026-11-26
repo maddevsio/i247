@@ -57,7 +57,7 @@ Every registered verb and its advertised flags was checked against the shared sc
 | board | `--project id [--config path] [--format text/json] ` | unsupported; follow-up |
 | finding | `--project id --role id --session actual-thread-id --class class --title text [--input-file file.md --problem text --row N --status fixing/verifying/closed --fixed-by #N --format json] ` | text |
 | harness-install | `[--runtime path] --config path [--ref origin/main] ` | unsupported; follow-up |
-| harness-update | `make harness-update` | Project verification moved out of the public CLI. |
+| harness-update | `make update-from-source` | Project verification moved out of the public CLI. |
 | harness-rollback | `[--runtime path] --config path [--ref origin/main] ` | unsupported; follow-up |
 | github-inventory | `[--format text/json] ` | unsupported; follow-up |
 | owner-report | `--input-file snapshot.json [--project id] [--format text/json] ` | unsupported; follow-up |

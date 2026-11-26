@@ -1,7 +1,7 @@
 {
   "name": "update",
   "inputs": "--runtime path --config path [--artifact path --sha source-sha --digest sha256 --package-version version]",
-  "description": "Update from a pinned local package; verify Git revisions with make harness-update",
+  "description": "Update from a pinned local package; verify Git revisions with make update-from-source",
   "permission": null,
   "order": 35
 }
