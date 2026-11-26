@@ -95,7 +95,8 @@ function mockDecisions() {
   const read = vi.spyOn(github, 'github').mockImplementation(endpoint => notes.get(endpoint));
   const publish = vi.spyOn(publication, 'publishReviewComment').mockImplementation((settings, _pr, sha, verdict, text, request, marker = 'Review') => {
     const acceptanceId = verdict === 'reject' ? 3 : 2;
-    const id = marker === 'Review' ? 1 : acceptanceId;
+    const reviewId = notes.has(`repos/${settings.repository}/issues/comments/1`) ? 4 : 1;
+    const id = marker === 'Review' ? reviewId : acceptanceId;
     const url = comment + id;
     notes.set(`repos/${settings.repository}/issues/comments/${id}`, {
       html_url: url, body: publication.decisionCommentBody(sha, verdict, text, request, marker), user: { login: settings.bodyWriter },
@@ -120,7 +121,7 @@ it('starts one same-PR retry, preserves the refusal and admits only the new inde
     const original = vi.spyOn(receipts, 'verifyRejectedAcceptance').mockResolvedValue(undefined);
     const retryAgent = vi.spyOn(receipts, 'verifyAcceptanceRetryAgent')
       .mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nThe independent repeat passed.' });
-    await expect(acceptanceRetryRoute(path, assignment, candidate, 'not-started')).rejects.toThrow('no confirmed launch receipt');
+    await expect(acceptanceRetryRoute(path, assignment, candidate, revision, 'not-started')).rejects.toThrow('no confirmed launch receipt');
     checkCi.mockResolvedValueOnce({ ...verifiedCi, status: 'stale', reason: 'merge_result_base_stale' });
     await expect(acceptanceRetryReady(path, assignment, candidate)).rejects.toThrow('merge_result_base_stale');
     await expect(acceptanceRetryReady(path, assignment, { ...candidate, head: 'b'.repeat(40) })).rejects.toThrow('recorded workflow candidate');
@@ -137,22 +138,22 @@ it('starts one same-PR retry, preserves the refusal and admits only the new inde
       'workflow', 'start', '--key', expect.stringMatching(/^i247-acceptance-retry-[a-f0-9]{64}$/),
       '--json', '--input', expect.stringContaining(candidate.head), 'i247-retry-acceptance',
     ]);
-    await expect(acceptanceRetryRoute(path, assignment, candidate, 'another-native-run')).resolves.toBeNull();
+    await expect(acceptanceRetryRoute(path, assignment, candidate, revision, 'another-native-run')).resolves.toBeNull();
     expect(publish).toHaveBeenCalledTimes(2);
-    await expect(acceptanceRetryRoute(path, assignment, candidate, run.runId)).resolves.toMatchObject({ role: 'acceptor', rejection: comment + 3 });
+    await expect(acceptanceRetryRoute(path, assignment, candidate, revision, run.runId)).resolves.toMatchObject({ role: 'acceptor', rejection: comment + 3 });
 
-    await expect(publishAcceptanceRetry(path, assignment, candidate, { threadId: 'rejecting-acceptor' })).rejects.toThrow('independent threads');
+    await expect(publishAcceptanceRetry(path, assignment, candidate, revision, { threadId: 'rejecting-acceptor' })).rejects.toThrow('independent threads');
     const acquire = locks.acquireLock;
     const lock = vi.spyOn(locks, 'acquireLock').mockImplementationOnce(path => {
       checkCi.mockResolvedValueOnce({ ...verifiedCi, status: 'stale', reason: 'merge_result_base_stale' });
       return acquire(path);
     });
-    await expect(publishAcceptanceRetry(path, assignment, candidate, { threadId: 'another-acceptor' }))
+    await expect(publishAcceptanceRetry(path, assignment, candidate, revision, { threadId: 'another-acceptor' }))
       .rejects.toThrow('merge_result_base_stale');
     expect(lock).toHaveBeenCalled();
     lock.mockRestore();
     expect(publish).toHaveBeenCalledTimes(2);
-    await expect(publishAcceptanceRetry(path, assignment, candidate, { threadId: 'another-acceptor' }))
+    await expect(publishAcceptanceRetry(path, assignment, candidate, revision, { threadId: 'another-acceptor' }))
       .resolves.toEqual({ approved: true, publication: comment + 2 });
     expect(retryAgent).toHaveBeenLastCalledWith(run.runId, { threadId: 'another-acceptor', environment });
     expect(original).toHaveBeenLastCalledWith(assignment.run, comment + 3);
@@ -164,6 +165,40 @@ it('starts one same-PR retry, preserves the refusal and admits only the new inde
     });
     await expect(runCli(['start', '--mode', 'retry-acceptance', '--issue', '878', '--pr', '17', '--sha', head], output))
       .rejects.toThrow('Select the existing workflow installation');
+  });
+});
+
+it('gives a new exact tuple its own retry while keeping the original receipt', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    const { assignment, candidate, verify, checkCi, verifiedCi } = await setupRetry(config, path);
+    verify.mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'Original independent review.' });
+    await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'first-reviewer' });
+    verify.mockResolvedValue({ head, ...revision, verdict: 'reject', notes: '## Checked\nThe first evaluation failed.' });
+    await publishWorkflowDecision(path, assignment, candidate, 'acceptance', { threadId: 'first-acceptor' });
+    vi.spyOn(receipts, 'verifyRejectedAcceptance').mockResolvedValue(undefined);
+    const execute = vi.fn<Awaited<ReturnType<typeof launcher.workflowExecutor>>>()
+      .mockReturnValueOnce(JSON.stringify({ run: { runId: 'old-run', workflow: 'i247-retry-acceptance', status: 'running' } }))
+      .mockReturnValue(JSON.stringify({ run: { runId: 'new-run', workflow: 'i247-retry-acceptance', status: 'running' } }));
+    vi.spyOn(launcher, 'workflowExecutor').mockResolvedValue(execute);
+    const output = vi.fn<(value: string) => void>();
+    const args = ['start', '--mode', 'retry-acceptance', '--issue', '878', '--pr', '17', '--sha', head, '--config', path];
+    await runCli(args, output);
+    const latest = { base: 'd'.repeat(40), tested: 'e'.repeat(40) };
+    checkCi.mockResolvedValue({ ...verifiedCi, ...latest });
+    await expect(acceptanceRetryRoute(path, assignment, candidate, revision, 'old-run')).rejects.toThrow('published positive review');
+    await expect(runCli(args, output)).rejects.toThrow('published positive review');
+    verify.mockResolvedValue({ head, ...latest, verdict: 'approve', notes: 'New base independently reviewed.' });
+    await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'second-reviewer' });
+    await runCli(args, output);
+    await runCli(args, output);
+    expect(execute.mock.calls[0][1]).not.toEqual(execute.mock.calls[1][1]);
+    expect(execute.mock.calls[1]).toEqual(execute.mock.calls[2]);
+    await expect(acceptanceRetryRoute(path, assignment, candidate, latest, 'old-run')).resolves.toBeNull();
+    await expect(acceptanceRetryRoute(path, assignment, candidate, revision, 'old-run')).rejects.toThrow('current exact CI revision');
+    await expect(acceptanceRetryRoute(path, assignment, candidate, latest, 'new-run')).resolves.toMatchObject(latest);
+    const agent = vi.spyOn(receipts, 'verifyAcceptanceRetryAgent').mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nAccepted old revision only.' });
+    await expect(publishAcceptanceRetry(path, assignment, candidate, latest, { threadId: 'new-acceptor' })).rejects.toThrow('current exact CI revision');
+    expect(agent).toHaveBeenLastCalledWith('new-run', { threadId: 'new-acceptor', environment });
   });
 });
 
