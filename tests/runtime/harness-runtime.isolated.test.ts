@@ -10,6 +10,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { runtimeCommand, runtimeRoot, updateRuntime } from '../../src/runtime/harness-runtime.js';
 
+import { prepareRuntimeState } from '../../src/runtime/prepare-runtime-state.js';
+
 import { spawnSync } from 'node:child_process';
 
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -38,6 +40,17 @@ it('bounds process failures and resolves configurable runtime paths', () => {
   vi.stubEnv('HARNESS_RUNTIME', '/tmp/controlled-runtime');
   expect(runtimeRoot()).toBe('/tmp/controlled-runtime');
 });
+it('reports an unavailable migration subprocess without activating the prepared release', () => {
+  const temp = temporaryDirectory('prepared-runtime-');
+  try {
+    const release = join(temp.path, 'dist', 'runtime');
+    mkdirSync(release, { recursive: true });
+    writeFileSync(join(release, 'prepare-runtime-state-main.js'), '');
+    const run = () => { throw new Error('subprocess did not start'); };
+    expect(() => prepareRuntimeState(temp.path, 'selected.yaml', run)).toThrow('Workflow SQLite migration failed');
+  } finally { temp.remove(); }
+});
+
 it('installs isolated candidates, preserves current on failures and restores previous across restarts', async () => {
   const actualFs = await vi.importActual<typeof fs>('node:fs');
   const context = runtimeScenario(actualFs);
