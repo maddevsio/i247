@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { observeMergeResult } from '../ci/ci-merge-result.js';
 import { requestSchema } from '../ci/ci-evidence.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
@@ -6,7 +7,7 @@ import { loadConfig } from '../config/config-file.js';
 import type { FactoryConfig } from '../config/config.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { readinessForIssue } from '../pr/pr-observation.js';
+import { github, readinessForIssue } from '../pr/pr-observation.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import { checkWorkflowDeliveryAdmission } from '../publication/workflow-decisions.js';
 import { assertManagementRunning, readWorkflowTaskState, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
@@ -19,8 +20,11 @@ import { closeAndReadback, mergeAndReadback } from './delivery.js';
 import type { DeliveryPull } from './delivery-forge.js';
 import { githubDelivery } from './github-delivery.js';
 import { requireWorkflowScope } from './github-delivery-refusal.js';
+import { requireDeliveryWriter } from './github-delivery-schema.js';
 import { observeDeliveryVerification } from './github-delivery-verification.js';
 import { finishWorkflowDelivery, pendingWorkflowDelivery, rememberWorkflowDelivery, type WorkflowDeliveryIntent } from './workflow-delivery-state.js';
+
+const viewer = z.object({ login: z.string().min(1) });
 
 type Route = ReturnType<typeof implementationRoute>;
 type Settings = ReturnType<typeof readinessForIssue>;
@@ -55,6 +59,7 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
     tasks: config.tasks, priorities: config.priorities, root: config.root, policy: config.policy }, assignment.issue);
   let intent: WorkflowDeliveryIntent | null = null;
   const forge = githubDelivery({ ...settings, beforeMerge: () => admitWorkflowMerge(path, actor, selected, intent!) }, candidate.pr);
+  requireDeliveryWriter(settings, viewer.parse(github('user')).login);
   const before = forge.pull();
   requireSelectedPull(before, route, candidate);
   if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR.');
