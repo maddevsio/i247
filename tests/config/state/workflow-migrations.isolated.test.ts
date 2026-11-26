@@ -30,7 +30,10 @@ it('creates schema once and preserves the exact v7 run, assignment and STOP on u
     vi.stubEnv('T3CODE_HOME', join(release, 't3'));
     const argv = process.argv;
     process.argv = ['node', join(dirname(path), 'dist', 'runtime', 'prepare-runtime-state-main.js'), path];
-    try { await import('../../../src/runtime/prepare-runtime-state-main.js'); }
+    try {
+      await expect(prepareWorkflowState(path, join(release, 'missing'))).rejects.toThrow('Could not install T3 workflows');
+      await import('../../../src/runtime/prepare-runtime-state-main.js');
+    }
     finally { process.argv = argv; vi.unstubAllEnvs(); }
     expect(existsSync(join(dirname(path), workflowDecisionPolicyMarker))).toBe(true);
     await expect(currentManagementRun(config, key)).rejects.toThrow('no confirmed launch receipt');

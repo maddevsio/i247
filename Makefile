@@ -59,4 +59,4 @@ harness-update: export I247_UPDATE_CONFIG := $(value CONFIG)
 harness-update: export I247_UPDATE_RUNTIME := $(value RUNTIME)
 harness-update: export I247_UPDATE_REF := $(value REF)
 harness-update: node_modules/.package-lock.json
-	@node --import tsx src/runtime/project-update-main.ts
+	@node --import tsx --input-type=module -e 'import { runtimeRoot, updateRuntime } from "./src/runtime/harness-runtime.ts"; const { I247_UPDATE_CONFIG, I247_UPDATE_RUNTIME, I247_UPDATE_REF } = process.env; updateRuntime("harness-update", I247_UPDATE_RUNTIME || runtimeRoot(), I247_UPDATE_CONFIG, I247_UPDATE_REF)'
