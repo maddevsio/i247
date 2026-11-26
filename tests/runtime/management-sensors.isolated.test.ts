@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/config-file.js';
-import { managementSensorLists, managementSensorListsFromPath, readManagementSensors } from '../../src/runtime/management-sensors.js';
+import { roleSensorLists, managementSensorListsFromPath, readManagementSensors, validateRoleSensorLists } from '../../src/runtime/management-sensors.js';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { startManagement } from '../../src/runtime/start-management.js';
@@ -14,40 +14,40 @@ afterEach(() => vi.restoreAllMocks());
 
 it('selects role-specific lists once and isolates failing readings', async () => {
   await withStartupFixture(async ({ config, path }) => {
-    expect(managementSensorLists(config)).toEqual({ supervisor: ['host-load'], coordinator: ['host-load'] });
-    const management = { ref: 'i247-management', params: { project: 'fixture' },
-      sensors: { supervisor: ['first', 'broken', 'first'], coordinator: ['second'] } };
+    const management = { ref: 'i247-management', params: { project: 'fixture' } };
     const command = (program: string) => [process.execPath, '-e', program];
-    config.roles.supervisor = { ...config.roles.dispatcher, permissions: ['supervision.read'] };
-    config.roles.coordinator = { ...config.roles.dispatcher, permissions: ['task.assign'] };
-    config.topology = { ...config.topology, entrypoint: 'supervisor',
-      actors: { ...config.topology.actors, supervisor: { placement: 'standalone' }, coordinator: { placement: 'standalone' } } };
+    config.roles['audit-lead'] = { ...config.roles.dispatcher, permissions: ['supervision.read'], sensors: ['first', 'broken', 'first'] };
+    config.roles.coordinator = { ...config.roles.dispatcher, permissions: ['task.assign'], sensors: ['second'] };
+    config.topology = { ...config.topology, entrypoint: 'audit-lead',
+      actors: { ...config.topology.actors, 'audit-lead': { placement: 'standalone' }, coordinator: { placement: 'standalone' } } };
     config.t3 = { environmentId: 'fixture', management };
     config.sensors = {
-      first: { command: command('console.log(JSON.stringify({ sample: 1 }))'), enabled: true, waitingMinutes: 20, audience: ['supervisor'], thresholds: [] },
+      first: { command: command('console.log(JSON.stringify({ sample: 1 }))'), enabled: true, waitingMinutes: 20, audience: ['audit-lead'], thresholds: [] },
       second: { command: command('console.log(JSON.stringify({ sample: 2 }))'), enabled: true, waitingMinutes: 20, audience: ['coordinator'], thresholds: [] },
       broken: { command: command('process.exit(1)'), enabled: true, waitingMinutes: 20, audience: [], thresholds: [] },
     };
     const save = () => writeFileSync(path, stringify(config));
     save();
     const selected = managementSensorListsFromPath(path);
+    expect(roleSensorLists(path, ['audit-lead', 'coordinator'])).toEqual([['first', 'broken'], ['second']]);
+    expect(roleSensorLists(path, ['dispatcher'], ['host-load'])).toEqual([['host-load']]);
     expect(selected).toEqual({ supervisor: ['first', 'broken'], coordinator: ['second'] });
-    management.sensors.supervisor = [];
+    config.roles['audit-lead'].sensors = [];
     save();
     expect(managementSensorListsFromPath(path).supervisor).toEqual([]);
-    const pending = Promise.withResolvers<unknown>();
-    const acquired = Promise.withResolvers<void>();
+    let release!: (value: unknown) => void;
+    const pending = new Promise<unknown>(resolve => { release = resolve; });
     const acquisition = vi.spyOn(worker, 'sensorProcess').mockImplementation(async (_config, _project, id) => {
-      if (id === 'first') { acquired.resolve(); return pending.promise; }
+      if (id === 'first') return pending;
       if (id === 'broken') throw new worker.SensorAcquisitionFailure({ status: 'unavailable', reason: 'Sensor source execution failed' });
       return id === 'second' ? { sample: 2 } : { products: [] };
     });
-    const supervisor = readManagementSensors(path, 1, 'supervisor', selected.supervisor);
-    await acquired.promise;
+    const supervisor = readManagementSensors(path, 1, 'audit-lead', selected.supervisor);
+    expect(acquisition.mock.calls.some(([, , id]) => id === 'first')).toBe(true);
     expect(await readManagementSensors(path, 1, 'coordinator', selected.coordinator)).toMatchObject([
       { id: 'second', status: 'observed', data: { sample: 2 } },
     ]);
-    pending.resolve({ sample: 1 });
+    release({ sample: 1 });
     expect(await supervisor).toMatchObject([
       { id: 'first', status: 'observed', data: { sample: 1 } },
       { id: 'broken', status: 'unavailable', data: null, reason: 'Sensor source execution failed' },
@@ -56,19 +56,20 @@ it('selects role-specific lists once and isolates failing readings', async () =>
       { id: 'first', status: 'unavailable', data: null },
     ]);
     config.sensors.disabled = sensorConfigSchema.parse({ enabled: false });
-    config.sensors['thread-observation'] = sensorConfigSchema.parse({ audience: ['supervisor'] });
-    management.sensors.supervisor = ['capacity', 'thread-observation'];
+    config.sensors['thread-observation'] = sensorConfigSchema.parse({ audience: ['audit-lead'] });
+    config.roles['audit-lead'].sensors = ['capacity', 'thread-observation'];
     save();
     expect(managementSensorListsFromPath(path).supervisor).toEqual(['capacity', 'thread-observation']);
-    expect(await readManagementSensors(path, 1, 'supervisor', ['capacity'])).toMatchObject([{ status: 'observed' }]);
+    expect(await readManagementSensors(path, 1, 'audit-lead', ['capacity'])).toMatchObject([{ status: 'observed' }]);
     acquisition.mockRestore();
     config.sensors['thread-observation'].audience = [];
     for (const invalid of ['absent', 'schedule-health', 'second', 'thread-observation', 'disabled']) {
-      management.sensors.supervisor = [invalid];
+      config.roles['audit-lead'].sensors = [invalid];
       save();
-      expect(() => managementSensorLists(loadConfig(path))).toThrow(/unavailable to supervisor/);
+      expect(() => validateRoleSensorLists(loadConfig(path))).toThrow(/unavailable to audit-lead/);
     }
-    await expect(startManagement(cliInput(['start', '--config', path], () => {}))).rejects.toThrow(/unavailable to supervisor/);
+    await expect(startManagement(cliInput(['start', '--config', path], () => {}))).rejects.toThrow(/unavailable to audit-lead/);
+    expect(() => roleSensorLists(path, ['missing-role'], ['host-load'])).toThrow('Unknown sensor audience role "missing-role"');
   });
 }, 15_000);
 
@@ -79,7 +80,7 @@ it('preserves the pinned host reading and reports a missing revision', async () 
     writeFileSync(path, stringify(config));
     await recordManagementRun(config, managementKey(path), () => ({ runId: 'fixture-run', workflow: 'i247-management', status: 'running' }));
     const retained = { source: 'host-load' as const, observedAt: new Date().toISOString(), load5: 2, reason: null };
-    const read = (revision: number, reason: string | null) => readManagementSensors(path, revision, 'supervisor', ['host-load'], { ...retained, reason });
+    const read = (revision: number, reason: string | null) => readManagementSensors(path, revision, 'audit-lead', ['host-load'], { ...retained, reason });
     expect(await read(1, null)).toMatchObject([{ id: 'host-load', status: 'observed', data: { load5: 2, revision: 1 } }]);
     expect(await read(1, 'unavailable')).toMatchObject([{ status: 'unavailable', reason: 'unavailable' }]);
     expect(await read(2, null)).toMatchObject([{ status: 'unavailable', data: null, reason: 'Sensor observation failed' }]);

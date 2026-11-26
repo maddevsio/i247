@@ -13,7 +13,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 20, payload: Schema.Struct({
+  { version: 21, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -23,8 +23,8 @@ export default T3.workflow(
     const selected = yield* T3.step("resolve-management-roles", { returns: route }, Effect.tryPromise(async () => {
       const route = await (await taskOperations(runtimeRoot)).managementRoute(configPath);
       const contextBudget = (await observationOperations(runtimeRoot)).managementContextSettings(configPath);
-      const sensors = await (await sensorOperations(runtimeRoot)).managementSensorListsFromPath(configPath);
-      return { ...route, contextBudget, sensors };
+      const [supervisor, coordinator] = (await sensorOperations(runtimeRoot)).roleSensorLists(configPath, [route.supervisor.role, route.coordinator.role], ['host-load']);
+      return { ...route, contextBudget, sensors: { supervisor, coordinator } };
     }));
     if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");
     if (issue === undefined && !selected.intervals) return yield* T3.stop("No owner-selected issue is configured");

@@ -162,11 +162,19 @@ See [runtime updates](harness-runtime.md).
 
 ## Continuous role observations
 
-Select sensor IDs under `t3.management.sensors.supervisor` and
-`t3.management.sensors.coordinator`. The lists refer to the existing `sensors`
-definitions and built-in sensors. Each ID must be enabled and available to that
-role. An empty list requests no observations. Installations without these lists
-retain the host-load observation for both roles.
+List selected sensor IDs in `roles.<roleId>.sensors`, beside the role profile.
+All workflows can use these lists. Sensor definitions and access still come
+from `sensors` and built-in defaults. The sensor's `audience` restricts who may
+read it. An empty list requests no observations. The continuous management
+workflow defaults to host-load for a role with no list.
+
+```yaml
+roles:
+  supervisor:
+    sensors: [capacity, host-load]
+  coordinator:
+    sensors: [flow]
+```
 
 The management workflow captures the lists at startup. Edit YAML and start a new
 management run to change the lists. Each pass receives its own structured

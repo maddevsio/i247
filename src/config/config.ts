@@ -126,10 +126,6 @@ export const configSchema = z.strictObject({
         supervisorWaitMs: z.int().positive().describe("Maximum T3 wait before the next supervisor pass in milliseconds."),
         coordinatorWaitMs: z.int().positive().describe("Maximum T3 wait before the next coordinator pass in milliseconds."),
       }).optional().describe("Enable continuous role passes with independent waits."),
-      sensors: z.strictObject({
-        supervisor: z.array(identifier).describe("Sensor IDs for supervisor passes."),
-        coordinator: z.array(identifier).describe("Sensor IDs for coordinator passes."),
-      }).optional().describe("Observation lists selected at the start of a continuous management run."),
       contextBudget: z.strictObject({
         workTokens: z.int().positive().describe("Estimated token budget for a continuous role pass."),
         reserveTokens: z.int().positive().describe("Tokens to leave for a final turn and handover."),
@@ -250,6 +246,7 @@ export const configSchema = z.strictObject({
       why: z.string().trim().min(1).max(roleLimits.roleContextReasonLimit).describe("Short reason this role should read the file or section."),
     })).max(roleLimits.roleContextEntryLimit).optional().describe("Additional context in explicit reading order; shared project context comes first."),
     candidates: z.array(identifier).min(1).max(roleLimits.roleCandidateLimit).optional().describe("Ordered configured profile IDs selected by observed quota."),
+    sensors: z.array(identifier).optional().describe("Sensor IDs selected for this role in workflow observations."),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),
   topology: executionTopologySchema,

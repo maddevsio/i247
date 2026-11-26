@@ -17,23 +17,33 @@ function sensorAvailable(config: FactoryConfig, id: string, audience: string): b
   return id !== 'thread-observation' || observationAudience(config, settings.audience).includes(audience);
 }
 
-export function managementSensorLists(config: FactoryConfig) {
-  const lists = config.t3?.management?.sensors;
-  if (!lists) return { supervisor: ['host-load'], coordinator: ['host-load'] };
-  const audiences = { supervisor: config.topology.entrypoint, coordinator: workflowRole(config, 'task.assign') };
-  for (const key of Object.keys(audiences) as (keyof typeof audiences)[]) {
-    const audience = audiences[key];
-    for (const id of lists[key]) {
+export function validateRoleSensorLists(config: FactoryConfig): void {
+  for (const [audience, settings] of Object.entries(config.roles)) {
+    for (const id of settings.sensors ?? []) {
       if (!sensorAvailable(config, id, audience)) {
-        throw new VerbRefusal(`Sensor "${id}" is unknown, disabled or unavailable to ${audience} under t3.management.sensors.`);
+        throw new VerbRefusal(`Sensor "${id}" is unknown, disabled or unavailable to ${audience} under roles.${audience}.sensors.`);
       }
     }
   }
-  return { supervisor: [...new Set(lists.supervisor)], coordinator: [...new Set(lists.coordinator)] };
 }
 
+function selectSensors(config: FactoryConfig, roles: readonly string[], fallback: readonly string[]) {
+  validateRoleSensorLists(config);
+  return roles.map(role => {
+    if (!Object.hasOwn(config.roles, role)) throw new VerbRefusal(`Unknown sensor audience role "${role}".`);
+    return [...new Set(config.roles[role].sensors ?? fallback)];
+  });
+}
+
+export function roleSensorLists(path: string, roles: readonly string[], fallback: readonly string[] = []) {
+  return selectSensors(loadConfig(path), roles, fallback);
+}
+
+/** Retained v20 workflow calls this entry point with its original routed pair. */
 export function managementSensorListsFromPath(path: string) {
-  return managementSensorLists(loadConfig(path));
+  const config = loadConfig(path);
+  const [supervisor, coordinator] = selectSensors(config, [config.topology.entrypoint, workflowRole(config, 'task.assign')], ['host-load']);
+  return { supervisor, coordinator };
 }
 
 export async function readManagementSensors(path: string, revision: number, audience: ManagementAudience, ids: readonly string[],

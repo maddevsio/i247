@@ -12,7 +12,7 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
   try {
     const path = installWorkflows(process.cwd(), directory.path);
     expect(readFileSync(path)).toEqual(readFileSync('workflows/management.ts'));
-    const priorScenarios = ['i247-management.9.ts', 'i247-management.17.ts', 'i247-management.18.ts', 'i247-management.19.ts', 'v19/roles.ts', 'i247-observe-host.4.ts', 'i247-observe-host.5.ts', 'i247-retry-acceptance.1.ts'];
+    const priorScenarios = ['i247-management.9.ts', 'i247-management.17.ts', 'i247-management.18.ts', 'i247-management.19.ts', 'i247-management.20.ts', 'v19/roles.ts', 'i247-observe-host.4.ts', 'i247-observe-host.5.ts', 'i247-retry-acceptance.1.ts'];
     mkdirSync(join(directory.path, 'workflows', 'v19'));
     for (const file of priorScenarios) writeFileSync(join(directory.path, 'workflows', file), file);
     expect(installWorkflows(process.cwd(), directory.path)).toBe(path);
@@ -33,8 +33,8 @@ it('selects the T3 data directory from the environment or the current home', () 
   const home = vi.mocked(os.homedir).mockReturnValue(directory.path);
   try {
     vi.stubEnv('T3CODE_HOME', directory.path);
-    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.20.ts'));
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.21.ts'));
     vi.stubEnv('T3CODE_HOME', undefined);
-    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.20.ts'));
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.21.ts'));
   } finally { vi.unstubAllEnvs(); home.mockRestore(); directory.remove(); }
 });

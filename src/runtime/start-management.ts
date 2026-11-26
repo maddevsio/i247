@@ -19,9 +19,9 @@ const receiptSchema = z.object({ run: z.object({
 export async function startManagement({ values, output }: CliContext) {
   if (values.issue || values.pr || values.sha) throw new VerbRefusal('--issue, --pr and --sha require --mode retry-acceptance');
   const { configPath, config, management, key } = managementConfiguration(values.config);
-  if (management.sensors) {
-    const { managementSensorLists } = await import('./management-sensors.js');
-    managementSensorLists(config);
+  if (Object.values(config.roles).some(role => role.sensors)) {
+    const { validateRoleSensorLists } = await import('./management-sensors.js');
+    validateRoleSensorLists(config);
   }
   const execute = await workflowExecutor();
   const run = await recordManagementRun(config, key, () => launchWorkflow(execute, {
