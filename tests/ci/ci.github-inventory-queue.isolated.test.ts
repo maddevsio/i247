@@ -23,7 +23,7 @@ it('binds a full queue delivery including actual native CI and bulk GraphQL labe
     vi.mocked(child.execFileSync).mockImplementation((...args) => {
       const query = args[1]?.[1] === 'graphql' ? readGithubInput(args[2], githubGraphqlInputSchema).query : '';
       return query.includes('pullRequests(first:100,states:OPEN)')
-        ? JSON.stringify({ data: { repository: { label: { id: 'label-needs-update' }, pullRequests: { nodes: [], pageInfo: { hasNextPage: false } } }, rateLimit: { cost: 1 } } }) : real(...args);
+        ? JSON.stringify({ data: { repository: { label: { id: 'label-needs-update' }, pullRequests: { nodes: [], pageInfo: { hasNextPage: false } } }, rateLimit: { cost: 2 } } }) : real(...args);
     });
     await assertBudget('queue one ready candidate', async () => {
       const result = await run();

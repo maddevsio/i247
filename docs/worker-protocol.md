@@ -122,18 +122,19 @@ failure, retry the same assign, release or deliver command to repair stale label
 External issue closure is reconciled on the next such command; no watcher runs.
 
 After verified delivery, the publisher invalidates base-related labels on other
-open PRs targeting the delivered base. A bounded GraphQL query observes up to 100
-PRs and 10 labels per PR; incomplete connections refuse before label writes.
-The query budget is one estimated primary GraphQL point and at most 1100
-connection nodes (100 PRs plus 100 × 10 labels), enforced by the delivery budget
-test. The [GitHub cost estimate](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#predicting-the-point-value-of-a-query)
-counts 1 PR connection plus 100 label connections, divided by 100 and rounded,
+open PRs targeting the delivered base. A closing issue in the same repository
+must carry a published i247 receipt for that PR number. A bounded GraphQL query
+observes up to 100 PRs, 10 labels and the first closing issue per PR. Incomplete
+PR or label connections refuse before label writes. The query budget is two
+estimated primary GraphQL points and at most 1200 connection nodes, enforced by
+the delivery budget test. The [GitHub cost estimate](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#predicting-the-point-value-of-a-query)
+counts 1 PR connection plus 100 label and 100 closing issue connections, divided by 100 and rounded,
 with a minimum of 1 point.
 One aliased mutation request adds `needs-update` and removes other managed state
 labels only where needed, preserving unrelated labels. The new base commit is
 absent from other PR heads immediately after delivery, including PRs with unknown
-mergeability. Their next own publication recomputes exact readiness. No checks,
-decisions, comparisons or PR bodies are observed or published by this refresh.
+mergeability. Their next own publication recomputes exact readiness. The refresh
+reads issue bodies to identify publication receipts and writes only PR labels.
 Transient refresh failures after merge and closure preserve successful delivery and
 its durable record, and print a one-line warning with the pr-status-update recovery
 command for affected open PRs. An issue-label synchronization failure instead names

@@ -212,13 +212,13 @@ function observeLabelRefresh(count: number) {
         expect(query).toContain('labels(first:10)');
         expect(query.match(/pageInfo\{hasNextPage\}/g)).toHaveLength(2);
         const limits = Array.from(String(query).matchAll(/first:(\d+)/g), match => Number(match[1]));
-        expect(limits).toEqual([100, 10]);
-        // GitHub's primary-cost estimate counts connection requests: one PR
-        // connection plus one labels connection per PR, normalized by 100.
-        expect(Math.max(1, Math.round((1 + limits[0]!) / 100))).toBeLessThanOrEqual(1);
-        expect(limits[0]! * (1 + limits[1]!)).toBeLessThanOrEqual(1100);
+        expect(limits).toEqual([100, 1, 10]);
+        // GitHub's primary-cost estimate counts connection requests: one PR connection plus one
+        // labels and one closing issues connection per PR, normalized by 100.
+        expect(Math.max(1, Math.round((1 + 2 * limits[0]!) / 100))).toBeLessThanOrEqual(2);
+        expect(limits[0]! * (1 + limits[1]! + limits[2]!)).toBeLessThanOrEqual(1200);
       }
-      return JSON.stringify({ data: query.startsWith('query') ? { ...bulkLabels(count), rateLimit: { cost: 1 } } : {} });
+      return JSON.stringify({ data: query.startsWith('query') ? { ...bulkLabels(count), rateLimit: { cost: 2 } } : {} });
     }
     return real(...args);
   });
