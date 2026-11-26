@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { escapeHtml } from './human-digest.js';
 
 export const supervisorOutcome = z.enum(['observed', 'blocked', 'unknown']);
 const issueNumber = z.int().positive();
@@ -19,13 +20,21 @@ export const workflowNotification = payloads.and(z.object({
 }));
 export type WorkflowNotification = z.infer<typeof workflowNotification>;
 
-export function workflowNotificationText(event: WorkflowNotification) {
+type TaskStart = Extract<WorkflowNotification, { type: 'task-started' }>;
+
+export function workflowNotificationText(event: Exclude<WorkflowNotification, TaskStart>) {
   switch (event.type) {
     case 'observer-fact':
       return `Host load observed for ${event.payload.audience}: load5 ${event.payload.load5 ?? 'unavailable'}.\n${event.source}`;
     case 'supervisor-result':
       return `Supervisor result for issue #${event.payload.issue}: ${event.payload.outcome}.\n${event.source}`;
-    case 'task-started':
-      return `Task #${event.payload.issue} started.\n${event.source}`;
   }
+}
+
+export function taskStartedTelegram(event: TaskStart, repository: string | undefined) {
+  if (!repository) throw new Error('Task notification requires its configured GitHub repository');
+  const { issue } = event.payload;
+  const issueUrl = new URL(`/${repository}/issues/${issue}`, 'https://github.com');
+  const link = (url: string, label: string) => `<a href="${escapeHtml(url).replaceAll('"', '&quot;')}">${label}</a>`;
+  return `<b>Task started</b>\n${link(issueUrl.href, `Task #${issue}`)} · ${link(event.source, 'T3 workflow run')}`;
 }

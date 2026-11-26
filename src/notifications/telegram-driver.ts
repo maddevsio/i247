@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { SendDriver } from '../schedules/schedule-driver.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { humanDigest } from './human-digest.js';
-import { workflowNotificationText } from './workflow-event.js';
+import { taskStartedTelegram, workflowNotificationText } from './workflow-event.js';
 
 const homePrefix = '~/';
 const telegramRequestTimeoutMs = 30_000;
@@ -36,8 +36,9 @@ function readReference(reference: Reference) {
 }
 
 /** No retries. Never propagate URLs, response bodies or transport errors containing secrets. */
-export function telegramDriver(channel: Channel, http: typeof fetch = fetch, language = 'en'): SendDriver {
+export function telegramDriver(channel: Channel, http: typeof fetch = fetch, language = 'en', repository?: string): SendDriver {
   const format = (message: Parameters<SendDriver['send']>[0]) => {
+    if (message.event?.type === 'task-started') return taskStartedTelegram(message.event, repository);
     const rendered = message.event ? { ...message, message: workflowNotificationText(message.event) } : message;
     return channel.format === 'compact' ? rendered.message : humanDigest(rendered, language, channel.timezone);
   };
@@ -53,7 +54,7 @@ export function telegramDriver(channel: Channel, http: typeof fetch = fetch, lan
       const text = format(message);
       // Rendered text length in UTF-16 code units, excluding credential/chat/body contents.
       payloadLength = text.length;
-      const body = JSON.stringify({ chat_id: target, text, ...(channel.format === 'compact' ? {} : { parse_mode: 'HTML' }) });
+      const body = JSON.stringify({ chat_id: target, text, ...(channel.format === 'compact' && message.event?.type !== 'task-started' ? {} : { parse_mode: 'HTML' }) });
       stage = 'network';
       const response = await http(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(telegramRequestTimeoutMs),

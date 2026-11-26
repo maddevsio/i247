@@ -13,7 +13,7 @@ export function notificationTargets(config: FactoryConfig, events: Event[]) {
 }
 
 export function notificationChannelDriver(config: FactoryConfig, channel: Channel) {
-  return telegramDriver(channel, fetch, config.roles.supervisor?.language ?? config.language);
+  return telegramDriver(channel, fetch, config.roles.supervisor?.language ?? config.language, config.githubReadiness?.repository);
 }
 
 /** Channels reuse the digest send interface, so callers know no transport details. */

@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
+import { notificationsSchema } from '../../src/config/notification-config.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import * as channel from '../../src/notifications/notification-driver.js';
@@ -139,8 +140,9 @@ it('routes only confirmed supervisor and task-start receipts to their configured
     expect(rendered).toHaveLength(2);
     expect(rendered[0]).toContain('Supervisor result for issue #878: blocked.');
     expect(rendered[0]).not.toContain('private chat transcript text');
-    expect(rendered[1]).toContain('Task #878 started.');
-    expect(rendered[1]).toContain('run=verified-task-child');
+    const body = JSON.parse(rendered[1]) as { parse_mode: string; text: string };
+    expect(body.parse_mode).toBe('HTML');
+    expect(body.text).toBe('<b>Task started</b>\n<a href="https://github.com/team/target/issues/878">Task #878</a> · <a href="https://t3.example.test/workflows?env=fixture-environment&amp;run=verified-task-child">T3 workflow run</a>');
     expect(receipt(config)).toHaveLength(2);
   });
 });
@@ -214,4 +216,12 @@ it('preserves a confirmed task binding if the notification reservation cannot be
       expect(network).not.toHaveBeenCalled();
     } finally { db.close(); }
   });
+});
+
+
+it('refuses task-start publication from loopback and wildcard origins', () => {
+  const channels = { proof: { driver: 'telegram', events: ['task-started'], tokenEnv: 'TOKEN_REF', chatIdEnv: 'CHAT_REF' } };
+  for (const workflowOrigin of ['http://127.0.0.1:18557', 'http://localhost', 'http://[::1]', 'http://0.0.0.0']) {
+    expect(() => notificationsSchema.parse({ workflowOrigin, channels })).toThrow('recipient-accessible');
+  }
 });
