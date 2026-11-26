@@ -114,17 +114,20 @@ it('reports unavailable and failed host reads without inventing a measurement', 
 });
 
 
+async function recordHostPolicy(config: FactoryConfig, path: string) {
+  configureCycle(config, path);
+  config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 15 }] }) };
+  writeFileSync(path, stringify(config));
+  await recordManagementRun(loadConfig(path), managementKey(path), () => run);
+}
+
 it('commits a compatible policy and both role facts before waking, keeping frozen pass inputs', async () => {
   await withStartupFixture(async ({ config, path, root }) => {
-    configureCycle(config, path);
-    config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 15 }] }) };
-    writeFileSync(path, stringify(config));
-    const key = managementKey(path);
-    await recordManagementRun(loadConfig(path), key, () => run);
+    await recordHostPolicy(config, path);
     vi.spyOn(hostLoadSensor, 'read').mockReturnValue(host);
     const first = managementObservations.policyHostObservation(path, 1);
     expect(first).toMatchObject({ revision: 1, above: 15, crossed: false });
-    config.sensors['host-load'].thresholds[0].above = 1;
+    config.sensors!['host-load'].thresholds[0].above = 1;
     writeFileSync(path, stringify(config));
     expect(activeManagementConfig(loadConfig(path), path)).toMatchObject({ revision: 1, above: 15 });
 
@@ -158,7 +161,7 @@ it('commits a compatible policy and both role facts before waking, keeping froze
     expect(JSON.parse(briefing.mock.lastCall![0])).toMatchObject({ policyRevision: 2, hostLoadAbove: 1 });
 
     config.t3!.management!.intervals!.coordinatorWaitMs = 3000;
-    config.sensors['host-load'].thresholds[0].above = 20;
+    config.sensors!['host-load'].thresholds[0].above = 20;
     writeFileSync(path, stringify(config));
     await expect(runCli(args, output)).rejects.toThrow('only change the host-load load5 threshold');
     expect(activeManagementConfig(loadConfig(path), path)).toMatchObject({ revision: 2, above: 1 });
@@ -185,14 +188,11 @@ it('briefs against the retained schema before preparing the active policy', asyn
 
 it('keeps the executable host-load inputs after refusing an incompatible reload', async () => {
   await withStartupFixture(async ({ config, path, root }) => {
-    configureCycle(config, path);
-    config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 15 }] }) };
-    writeFileSync(path, stringify(config));
-    await recordManagementRun(loadConfig(path), managementKey(path), () => run);
+    await recordHostPolicy(config, path);
     const sentinel = join(root, 'rejected-sensor-executed');
     const replacement = [process.execPath, '-e', `require('node:fs').writeFileSync(${JSON.stringify(sentinel)}, "called"); console.log('{"load5":999}');`];
-    config.sensors['host-load'].command = replacement;
-    config.sensors['host-load'].thresholds[0].above = 1;
+    config.sensors!['host-load'].command = replacement;
+    config.sensors!['host-load'].thresholds[0].above = 1;
     writeFileSync(path, stringify(config));
     const fakeT3 = t3Process(join(root, 'reload-signal.json'));
     const output = vi.fn<(value: string) => void>();
