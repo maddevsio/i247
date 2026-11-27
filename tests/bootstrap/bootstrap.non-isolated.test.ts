@@ -213,3 +213,13 @@ it('describes workflow-owned roles without offering legacy coordinator launches'
   }
   expect(config.topology.actors.implementer).toMatchObject({ placement: 'delegate', parent: 'coordinator' });
 });
+
+it('withholds legacy dispatch guidance from roles that also implement or decide', () => {
+  const config = configuration();
+  config.roles.coordinator.permissions.push('work.submit');
+  expect(readStartupBriefing(startupContext(config, 'coordinator', config.id)).coordinationPolicy).toBeNull();
+  config.roles.reviewer.permissions.push('task.assign');
+  const reviewer = readStartupBriefing(startupContext(config, 'reviewer', config.id));
+  expect(reviewer.decisionGuidance).not.toBeNull();
+  expect(reviewer.coordinationPolicy).toBeNull();
+});
