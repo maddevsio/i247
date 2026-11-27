@@ -33,7 +33,7 @@ it('dispatches through the existing CI primitive only when needed for the record
     await expect(checkWorkflowCi(path, assignment, { ...candidate, head: 'b'.repeat(40) }, true)).rejects.toThrow('recorded workflow candidate');
     await expect(checkWorkflowCi(path, assignment, { ...candidate, repository: 'foreign/repo' }, true)).rejects.toThrow('No trusted CI workflow');
     expect(observe).not.toHaveBeenCalled();
-    await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'no-run', wait: true });
+    await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'no-run', wait: true, waitMs: 20, attempts: 5 });
     expect(dispatch).toHaveBeenCalledWith(expect.any(Object), config.id, 17, candidateSha, 'i247/issue-878', noRun, 'ordinary', undefined, expect.any(Function));
     await expect(checkWorkflowCi(path, assignment, candidate, false)).resolves.toMatchObject({ wait: true });
     expect(dispatch).toHaveBeenCalledOnce();
@@ -112,7 +112,7 @@ async function configureCandidate(config: FactoryConfig, path: string) {
     ref: 'i247-management', params: { project: 'fixture', issue: 878, taskBase: 'main' },
   } };
   config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
-  writeFileSync(path, stringify({ ...config, topology: {
+  writeFileSync(path, stringify({ ...config, ci: { ...config.ci, waitInitialMs: 20, waitMaxMs: 50, waitTimeoutMs: 90 }, topology: {
     ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' } },
   } }));
   const key = managementKey(path);

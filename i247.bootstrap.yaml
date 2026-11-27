@@ -98,27 +98,18 @@ roles:
       - github.decision
       - acceptance.record
 # Coordinating role; specialists stay independent.
+# Management selects this configured role as its supervisor.
+# Init replaces these references with the selected project and environment.
+t3:
+  environmentId: { env: I247_T3_ENVIRONMENT_ID }
+  management:
+    ref: i247-management
+    params:
+      project: { env: I247_T3_PROJECT }
 topology:
-  actors:
-    supervisor:
-      placement: standalone
-    coordinator:
-      placement: standalone
-    implementer:
-      placement: delegate
-      parent: coordinator
-    reviewer:
-      placement: delegate
-      parent: coordinator
-    product-acceptance:
-      placement: delegate
-      parent: coordinator
   entrypoint: supervisor
 # Timing, label and input defaults; structural policy stays reviewed.
 policy:
-  ciWaitInitialMs: 15000
-  ciWaitMaxMs: 60000
-  ciWaitTimeoutMs: 1800000
   capacityReuseMs: 60000
   capacityFreshMs: 300000
   capacityHistoryMs: 3600000
@@ -129,6 +120,9 @@ policy:
   taskInputBytes: 60000
 id: example
 ci:
+  waitInitialMs: 15000
+  waitMaxMs: 60000
+  waitTimeoutMs: 1800000
   # Available CI runner count, a positive integer.
   runners: 1
   # always, cancel-when-saturated or never.

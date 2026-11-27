@@ -43,7 +43,8 @@ it.each(['issue', 'pr', 'sha'] as const)('refuses a stray %s selector on the def
 it('leaves diagnostics read-only and uses the same installation key on repeated explicit starts', async () => {
   vi.mocked(probe).mockImplementation(startupProbe('main'));
   await withStartupFixture(async fixture => {
-    writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
+    const topology = { entrypoint: fixture.config.topology.entrypoint };
+    writeFileSync(fixture.path, stringify({ ...fixture.config, topology, t3 }));
     const output: string[] = [];
     const context = cliInput(['start', '--config', fixture.path, '--format', 'json'], value => output.push(value));
     expect((await inspectStartup(fixture.path)).next).toContain('i247 start');

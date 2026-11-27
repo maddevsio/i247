@@ -38,7 +38,7 @@ it.each([false, true])('candidate CLI waits for runner admission and retries dis
       '--pr', '17', '--ref', 'feature', '--lane', 'candidate', '--format', 'json', ...(quiet ? ['--quiet'] : [])], value => output.push(value));
     expect(output).toEqual([]);
     observe.mockReturnValue(started);
-    await vi.advanceTimersByTimeAsync(config.policy.ciWaitInitialMs);
+    await vi.advanceTimersByTimeAsync(config.ci.waitInitialMs);
     await waiting;
     expect(JSON.parse(output[0])).toMatchObject({ status: 'pending', run: { status: 'in_progress' } });
     const path = join(temp.path, config.delivery.queue.stateDirectory, `${fixture.candidateSha}-99.ci-retry`);
@@ -59,7 +59,7 @@ it('retains the sent receipt when candidate dispatch discovers a new run', async
   try {
     const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--sha', fixture.candidateSha,
       '--pr', '17', '--ref', 'feature', '--lane', 'candidate', '--quiet'], text => output.push(text));
-    await vi.advanceTimersByTimeAsync(config.policy.ciWaitInitialMs);
+    await vi.advanceTimersByTimeAsync(config.ci.waitInitialMs);
     await waiting;
     expect(output[0]).toContain('CI dispatch sent; run observed: success');
     expect(output[0]).toContain(`--after-run ${green.run.id}`);

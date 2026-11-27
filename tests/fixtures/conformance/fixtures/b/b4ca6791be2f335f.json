@@ -1,9 +1,6 @@
 {
   "version": 1,
   "policy": {
-    "ciWaitInitialMs": 15000,
-    "ciWaitMaxMs": 60000,
-    "ciWaitTimeoutMs": 1800000,
     "capacityReuseMs": 60000,
     "capacityFreshMs": 300000,
     "capacityHistoryMs": 3600000,
@@ -18,9 +15,6 @@
       "root": ".",
       "decisions": "adrs",
       "policy": {
-        "ciWaitInitialMs": 15000,
-        "ciWaitMaxMs": 60000,
-        "ciWaitTimeoutMs": 1800000,
         "capacityReuseMs": 60000,
         "capacityFreshMs": 300000,
         "capacityHistoryMs": 3600000,
@@ -144,6 +138,11 @@
             "condition": "threshold"
           }
         }
+      },
+      "ci": {
+        "waitInitialMs": 15000,
+        "waitMaxMs": 60000,
+        "waitTimeoutMs": 1800000
       }
     },
     "other": {
@@ -245,5 +244,10 @@
     },
     "coordinator": "coordinator",
     "entrypoint": "supervisor"
+  },
+  "ci": {
+    "waitInitialMs": 15000,
+    "waitMaxMs": 60000,
+    "waitTimeoutMs": 1800000
   }
 }

@@ -7,7 +7,7 @@ import communicationSchema from './communication.js';
 import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from './sensor-config.js';
 import { labelSchema } from './label.js';
-import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
+import { ciWaitFields, defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { configProblem, schemaConfigError } from './config-diagnostics.js';
 import {
   deliveryBatchSchema,
@@ -17,7 +17,7 @@ import {
   operationalDeliveryStrategySchema,
 } from './delivery-config.js';
 import { policiesSchema } from './policy-config.js';
-import { resolveExecutionTopology, validateConfigReferences } from './config-validation.js';
+import { resolveConfiguredTopology, validateConfigReferences } from './config-validation.js';
 import { executionTopologySchema } from './execution-topology/schema.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
 import { z } from 'zod';
@@ -155,10 +155,13 @@ export const configSchema = z.strictObject({
       z.strictObject({ driver: z.literal('github-variables').describe("Operational store implementation.") }),
     ]).optional().describe("Selected operational value store."),
     ci: z.strictObject({
+      ...ciWaitFields,
       runners: z.int().positive().default(1).meta({ operational: true, description: 'Available CI runner count.' }),
       precedence: z.enum(['always', 'cancel-when-saturated', 'never']).default('always').meta({ operational: true, description: 'When priority CI may displace queued ordinary runs.' }),
       staleQueuedMinutes: z.int().positive().default(configurationLimits.defaultStaleQueuedMinutes).describe('Ignore queued runs without jobs older than this many minutes when counting CI occupancy.'),
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
+    }).refine(ci => ci.waitInitialMs <= ci.waitMaxMs, {
+      path: ['waitInitialMs'], message: 'CI initial interval must not exceed maximum',
     }).prefault({}),
     scheduling: schedulingSchema.optional(),
     notifications: notificationsSchema.optional(),
@@ -251,11 +254,11 @@ export const configSchema = z.strictObject({
     sensors: z.array(identifier).optional().describe("Sensor IDs selected for this role in workflow observations."),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),
-  topology: executionTopologySchema,
+  topology: executionTopologySchema.partial({ actors: true }),
 }).transform(config => {
   if (Object.hasOwn(config.roles, 'root')) configProblem('roles.root', 'Role root was renamed; use supervisor', 'The supervisor role name', 'supervisor');
   return { ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
-  topology: resolveExecutionTopology(config.roles, config.topology),
+  topology: resolveConfiguredTopology(config.roles, config.topology, Boolean(config.t3?.management)),
   githubReadiness: config.githubReadiness ? { ...config.githubReadiness, localCheck: config.ci.localCheck,
     delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch } as z.infer<typeof contractDeliverySchema> } : undefined };
 });

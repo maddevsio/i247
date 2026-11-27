@@ -26,8 +26,8 @@ export async function checkWorkflowCi(configPath: string, assignment: WorkflowAs
     status: result.status, reason: result.reason, rework: actionableCiFailure(result, candidate, source.workflow, baseRef),
     tested: result.tested_sha, base: result.base_sha,
     run: result.run?.html_url ?? null,
-    waitMs: config.policy.ciWaitInitialMs,
-    attempts: Math.ceil(config.policy.ciWaitTimeoutMs / config.policy.ciWaitInitialMs),
+    waitMs: config.ci.waitInitialMs,
+    attempts: Math.ceil(config.ci.waitTimeoutMs / config.ci.waitInitialMs),
     wait: result.status === 'pending' || result.status === 'no-run',
   };
 }

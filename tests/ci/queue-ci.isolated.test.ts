@@ -277,7 +277,7 @@ it.each(['ordinary', 'candidate'] as const)('ci-dispatch requests %s CI and note
   vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ total_count: 1, workflow_runs: [] }));
   const output: string[] = [];
   const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--sha', candidateSha, '--pr', '17', '--ref', 'feature', '--format', 'json', '--lane', lane], value => output.push(value));
-  await vi.advanceTimersByTimeAsync(config.policy.ciWaitInitialMs);
+  await vi.advanceTimersByTimeAsync(config.ci.waitInitialMs);
   await waiting;
   expect(requests().filter(call => call[1]![0] === 'workflow')).toHaveLength(1);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('count/list mismatch for queued (reported 1, received 0)'));

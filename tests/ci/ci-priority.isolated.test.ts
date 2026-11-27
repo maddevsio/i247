@@ -114,7 +114,7 @@ it('prints notices in priority rank and issue order while allowing dispatch', ()
 });
 
 it('applies precedence only at configured saturation and never when disabled', () => {
-  config.ci = { runners: 2, precedence: 'cancel-when-saturated', staleQueuedMinutes: 60, localCheck: 'quick' };
+  config.ci = { ...config.ci, runners: 2, precedence: 'cancel-when-saturated', staleQueuedMinutes: 60, localCheck: 'quick' };
   vi.mocked(ci.ciSnapshot).mockReturnValue(missing());
   const previous = vi.mocked(execFileSync).getMockImplementation()!;
   let queued = 0; let running = 1; let complete = true;
@@ -196,7 +196,7 @@ it.each([false, true])('keeps explicit candidate dispatch until runner start; qu
   try {
     const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--sha', candidateSha, '--pr', '17', '--ref', 'critical', '--lane', 'candidate', ...(quiet ? ['--quiet'] : [])], value => output.push(value));
     expect(output).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(config.policy.ciWaitInitialMs);
+    await vi.advanceTimersByTimeAsync(config.ci.waitInitialMs);
     await waiting;
     expect(output[0]).toContain('CI request observed: pending');
   } finally { loader.mockRestore(); vi.useRealTimers(); }

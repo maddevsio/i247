@@ -1,7 +1,4 @@
 version: 1
-policy:
-  ciWaitInitialMs: 30000
-  ciWaitMaxMs: 30000
 profiles:
   gpt-6-2-sol-low-priority:
     provider: codex
@@ -121,7 +118,12 @@ topology:
       parent: coordinator
   entrypoint: supervisor
 id: i247
-ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
+ci:
+  waitInitialMs: 30000
+  waitMaxMs: 30000
+  runners: 2
+  precedence: cancel-when-saturated
+  localCheck: quick
 delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 } }
 tasks:
   {

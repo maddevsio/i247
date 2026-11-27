@@ -16,7 +16,9 @@ it.each(['i247.yaml', 'i247.bootstrap.yaml', 'tests/fixtures/workflow-no-accepto
     expect(context.executionTopology.entrypoint).toBe(config.topology.entrypoint);
     expect(context.humanContact).toBe(role.human);
     const text = briefingOutput.renderBriefingDetails(source);
-    if (roleId === config.topology.entrypoint) expect(text).toContain('preferred cold-start entrypoint');
+    if (roleId === config.topology.entrypoint) expect(text).toContain(config.t3?.management
+      ? 'T3 management opens the supervisor and coordinator'
+      : 'preferred cold-start entrypoint');
     expect(text).toContain(role.human);
     expect(resolveHumanContact(config, roleId)).toBe(role.human);
   }
