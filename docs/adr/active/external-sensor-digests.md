@@ -32,6 +32,12 @@ superseded_by: null
 - Recovery — retry uncertain sends at the next due interval, allowing duplicates; never claim exactly-once delivery.
 - Comparison — use stable sensor briefs, retaining current unknown observations in delivered text.
 
+- T3 selection (069c) — Resolve actual role IDs at startup. Each role selects predefined sensor IDs in `roles.<roleId>.sensors`.
+- Sensor definitions — The top-level `sensors` map defines sources and parameters. Validate references before start.
+- Role readings — Pin lists for the run. Reuse the [collector](../../../src/runtime/management-sensors.ts) for structured results and per-source errors.
+- Cadence — The [T3 management workflow](../../../workflows/management.ts) chooses when to read and which role receives each observation.
+- External polling — Keep bounded command acquisition where the source requires it. The legacy scheduler above remains a separate route.
+
 ## Why
 
 - Separating observations from agent ticks avoids spending model turns on routine polling.
@@ -39,3 +45,5 @@ superseded_by: null
 ## Consequences
 
 - Record — T3 owns conversations and agent execution; i247 owns these sensor passes. Live delivery trials require separate observed evidence.
+- Observer — The [host observer](../../../workflows/observe-host.ts) can record a fact and wake its addressed role.
+- Deferred — Role list hot reload and a replacement for the legacy scheduled owner digest remain open. See [notifications](messenger-owner-notifications.md).
