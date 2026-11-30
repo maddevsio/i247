@@ -17,9 +17,9 @@ export function reserveRuntimePin(database: DatabaseSync, operation: string, pin
   }
 }
 
-export function hasRuntimePin(database: DatabaseSync, run: string, pin: WorkflowRuntimePin) {
-  return Boolean(database.prepare(`
-      SELECT 1 FROM management_run m JOIN workflow_runtime_pin p ON p.operation = m.key
-      WHERE m.run = ? AND m.exact_ci = 1 AND p.source = ? AND p.sha = ?
-    `).get(run, pin.source, pin.sha));
+export function readRuntimePin(database: DatabaseSync, run: string, workflow: string) {
+  return database.prepare(`
+      SELECT p.source, p.sha FROM management_run m LEFT JOIN workflow_runtime_pin p ON p.operation = m.key
+      WHERE m.run = ? AND m.workflow = ? AND m.exact_ci = 1
+    `).get(run, workflow);
 }

@@ -8,7 +8,7 @@ import { runtimeRoot } from '../runtime/harness-runtime.js';
 import type { FactoryConfig } from '../config/config.js';
 import { managementStopped, readManagement } from '../runtime/management-state.js';
 import { verifyActiveManagementRun, verifyActiveTaskRun } from '../runtime/workflow-receipts.js';
-import { hasRuntimePin } from '../runtime/workflow-runtime-pin.js';
+import { readRuntimePin } from '../runtime/workflow-runtime-pin.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const releaseBudgetMs = 60_000;
@@ -63,10 +63,12 @@ function cleanVerifiedPin(forLaunch = false) {
 }
 
 /** Inspect a retained release using the same marker, tracked source and commit evidence as the writer. */
-export function requireVerifiedRelease(source: string): void {
-  if (!verifiedRevision(source, git(source, 'rev-parse', 'HEAD')) || !cleanWriterSource(source)) {
+export function requireVerifiedRelease(source: string): string {
+  const sha = git(source, 'rev-parse', 'HEAD');
+  if (!verifiedRevision(source, sha) || !cleanWriterSource(source)) {
     throw new VerbRefusal('The recorded workflow release fails retained source verification.');
   }
+  return sha;
 }
 
 export function requireCurrentWorkflowWriter(testFixture: boolean, root: string): void {
@@ -80,15 +82,22 @@ export async function requireWorkflowWriter(config: FactoryConfig, path: string,
   if (config.githubReadiness!.testFixture) return;
   if (workflow === 'task') await verifyActiveTaskRun(run);
   else await verifyActiveManagementRun(run, workflow);
-  if (releasedWriter(sourceRoot, true)) return;
-  const pin = cleanVerifiedPin();
-  const admitted = pin && readManagement(config, path, database => {
+  const recorded = readManagement(config, path, database => {
     if (managementStopped(database)) throw new VerbRefusal('STOP is active for this installation.');
-    return hasRuntimePin(database, run, pin);
+    return readRuntimePin(database, run, workflow === 'task' ? 'i247-management' : workflow);
   });
+  const admitted = recorded && (recorded.source === null && recorded.sha === null
+    ? releasedWriter(sourceRoot, true)
+    : matchesVerifiedPin(recorded));
+
   if (!admitted) {
     throw new VerbRefusal('Live workflow writes require a verified release pinned to the confirmed run.');
   }
+}
+
+function matchesVerifiedPin(recorded: { source?: unknown; sha?: unknown }) {
+  const actual = cleanVerifiedPin();
+  return actual && actual.source === recorded.source && actual.sha === recorded.sha;
 }
 
 /** Only a desired-config operation may separate its exact tracked target from executing code. */

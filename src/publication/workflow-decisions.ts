@@ -1,3 +1,4 @@
+import { decisionRecoveryGrant } from '../runtime/decision-recovery-grant.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { z } from 'zod';
@@ -21,8 +22,7 @@ const revisionSchema = z.object({ base: commitShaSchema, tested: commitShaSchema
 const submission = revisionSchema.extend({ head: commitShaSchema, verdict: z.string().min(1), notes: z.string().trim().min(1) });
 type AgentThread = { threadId: string; environment?: string };
 
-function plannedDecision(configPath: string, purpose: Purpose) {
-  const config = loadConfig(configPath);
+function plannedDecision(configPath: string, purpose: Purpose, config = loadConfig(configPath)) {
   const contract = config.githubReadiness;
   const policy = contract && decisionsFor(contract)[purpose];
   if (!contract || !policy || policy.kind !== 'agent' || policy.roles.length !== 1) {
@@ -44,6 +44,15 @@ export async function publishWorkflowDecision(configPath: string, assignment: Wo
   const step = attempt ? `${purpose}-${attempt}` : purpose;
   const response = await verifyTaskAgentReceipt(assignment.run, `decision-${step}`, thread, `briefing-${step}`);
   return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response });
+}
+
+export async function publishRecoveredDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
+  const config = loadConfig(configPath);
+  const recovery = await decisionRecoveryGrant(config, configPath, assignment);
+  const { checkpoint: { purpose, run, thread: receipt, result: response } } = recovery;
+  const selected = plannedDecision(configPath, purpose, config);
+  const thread = decisionThread(selected, purpose, { threadId: receipt.threadId, environment: receipt.environment ?? undefined });
+  return { run, ...await publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response, recovery }) };
 }
 
 export function acceptanceRetryKey(assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision) {
@@ -99,8 +108,8 @@ function decisionThread({ config, contract, role }: ReturnType<typeof plannedDec
 }
 
 async function publishVerifiedDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, {
-  selected, purpose, thread, response, retryRun,
-}: { selected: ReturnType<typeof plannedDecision>; purpose: Purpose; thread: WorkflowDecision['thread']; response: unknown; retryRun?: string }) {
+  selected, purpose, thread, response, retryRun, recovery,
+}: { selected: ReturnType<typeof plannedDecision>; purpose: Purpose; thread: WorkflowDecision['thread']; response: unknown; retryRun?: string; recovery?: Awaited<ReturnType<typeof decisionRecoveryGrant>> }) {
   const { config, contract, policy } = selected;
   const observed = submission.parse(response);
   if (observed.head !== candidate.head) throw new VerbRefusal('Decision does not identify the candidate head.');
@@ -118,7 +127,8 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
     if (purpose === 'acceptance') {
       await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
     }
-    await requireWorkflowWriter(config, configPath, retryRun ?? assignment.run,
+    if (recovery) await recovery.verify();
+    else await requireWorkflowWriter(config, configPath, retryRun ?? assignment.run,
       retryRun ? 'i247-retry-acceptance' : 'task');
     const saved = await saveWorkflowDecision(config, key, assignment, candidate, decision, undefined, slot);
     if (saved) return verifyWorkflowDecisionComment(assignment, candidate, purpose, {
@@ -126,6 +136,7 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
     }).html_url;
     decisionRevision(await requireCurrentCi(configPath, assignment, candidate), revision);
     verifyBodyWriter(settings);
+    if (recovery) await recovery.verify();
     assertManagementRunning(config, configPath);
     const url = publishReviewComment(settings, candidate.pr, candidate.head, decision.verdict, decisionNotes(decision.notes, revision), request, policy.marker);
     await saveWorkflowDecision(config, key, assignment, candidate, decision, url, slot);

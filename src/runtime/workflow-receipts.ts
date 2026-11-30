@@ -112,6 +112,7 @@ function verifyAgent(steps: z.infer<typeof observation>['steps'], name: string, 
   return step.result;
 }
 
+const recoveryPurpose = z.enum(['review', 'acceptance']);
 const pausedDecision = /^(record-(review|acceptance)(?:-[1-9]\d*)?): .*Live writes require a verified release;/;
 
 export async function readDecisionRecovery(parentId: string) {
@@ -132,17 +133,5 @@ export async function readDecisionRecovery(parentId: string) {
   if (decision?.threadId !== thread.threadId || decision.environmentId !== thread.environment) {
     throw new VerbRefusal('T3 did not confirm the paused decision receipt on the briefed thread.');
   }
-  return { run: child.run.runId, step, thread, result: decision.result };
-}
-
-const recordedPublication = z.object({ approved: z.boolean(), publication: z.url() });
-
-export async function readRecoveredDecision(parentId: string, expected: { run: string; step: string }) {
-  const child = await taskRun(parentId);
-  if (child.run.runId !== expected.run) throw new VerbRefusal('The confirmed T3 task changed during decision recovery.');
-  const completed = child.steps.find(entry => entry.name === expected.step && entry.kind === 'step' && entry.status === 'completed');
-  if (completed) return recordedPublication.parse(completed.result);
-  if (child.run.retired || !['running', 'waiting'].includes(child.run.status ?? '')) {
-    throw new VerbRefusal('T3 did not complete the resumed decision checkpoint.');
-  }
+  return { run: child.run.runId, step, purpose: recoveryPurpose.parse(paused[2]), thread, result: decision.result };
 }

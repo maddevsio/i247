@@ -1,3 +1,6 @@
+import * as fs from 'node:fs';
+import * as processes from 'node:child_process';
+import { vi } from 'vitest';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, type WorkflowCandidate, type WorkflowThread } from '../../../src/runtime/management-state.js';
 import type { FactoryConfig } from '../../../src/config/config.js';
 
@@ -28,4 +31,18 @@ export async function recordFixtureWorkflowCandidate(config: FactoryConfig, path
   await bindWorkflowImplementer(config, key, assignment, worker);
   const candidate = await recordWorkflowCandidate(config, key, assignment, worker, selected.candidate);
   return { key, assignment, candidate };
+}
+
+export async function mockVerifiedDecisionRuntime(release: string, path: string, head: string) {
+  const state = { marker: JSON.stringify({ sha: head }), dirty: '' };
+  const { existsSync, readFileSync: read } = await vi.importActual<typeof fs>('node:fs');
+  const { spawnSync: spawn } = await vi.importActual<typeof processes>('node:child_process');
+  vi.spyOn(fs, 'existsSync').mockImplementation(file => file === path || existsSync(file));
+  vi.spyOn(fs, 'readFileSync').mockImplementation((file, options) => file === path ? state.marker : read(file, options));
+  vi.spyOn(processes, 'spawnSync').mockImplementation((command, args, options) => {
+    if (options?.cwd !== release) return spawn(command, args, options);
+    const stdout = Array.isArray(args) && args[0] === 'rev-parse' ? head : state.dirty;
+    return { status: command === 'git' ? 0 : 1, stdout } as ReturnType<typeof processes.spawnSync>;
+  });
+  return state;
 }

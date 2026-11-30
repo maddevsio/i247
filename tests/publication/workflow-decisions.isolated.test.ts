@@ -1,5 +1,4 @@
 import * as fs from 'node:fs';
-import * as processes from 'node:child_process';
 import { join } from 'node:path';
 import { activateRuntime } from '../../src/runtime/harness-runtime.js';
 import { requireWorkflowWriter, workflowLaunchPin } from '../../src/task/writer-release.js';
@@ -21,7 +20,7 @@ import * as github from '../../src/pr/pr-observation.js';
 import * as management from '../../src/runtime/management-state.js';
 import { acceptanceRetryReady, acceptanceRetryRoute, checkWorkflowDeliveryAdmission, decisionRoute, publishAcceptanceRetry, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
-import { selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
+import { mockVerifiedDecisionRuntime, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 vi.mock('node:fs', { spy: true });
@@ -257,7 +256,7 @@ it('publishes and reconciles an exact review from a pinned release after two act
     const runtime = temporaryDirectory('decision-runtime-');
     const release = process.cwd(), verifyMarker = join(release, '.verified-runtime.json');
     const current = join(runtime.path, 'current');
-    const releaseState = await mockVerifiedDecisionRuntime(release, verifyMarker);
+    const releaseState = await mockVerifiedDecisionRuntime(release, verifyMarker, head);
     const activate = (stage: Parameters<typeof activateRuntime>[1]) => activateRuntime(runtime.path, stage, () => {});
     try {
       vi.stubEnv('HARNESS_RUNTIME', runtime.path);
@@ -272,6 +271,15 @@ it('publishes and reconciles an exact review from a pinned release after two act
       const active = vi.spyOn(receipts, 'verifyActiveManagementRun').mockResolvedValue(undefined);
       await requireWorkflowWriter(config, path, assignment.run, 'i247-management');
       expect(active).toHaveBeenCalledWith(assignment.run, 'i247-management');
+      const setPin = (source: string | null, sha: string | null) => management.updateManagement(config, managementKey(path), database =>
+        database.prepare('UPDATE workflow_runtime_pin SET source = ?, sha = ?').run(source, sha));
+      for (const [source, sha] of [[release, 'd'.repeat(40)], ['/different/verified-release', head]]) {
+        await setPin(source, sha);
+        await expect(review()).rejects.toThrow('pinned to the confirmed run');
+      }
+      await setPin(null, null);
+      await requireWorkflowWriter(config, path, assignment.run, 'task');
+      await setPin(release, head);
       activate(() => 'second release');
       activate(() => 'third release');
       expect(workflowLaunchPin()).toBeUndefined();
@@ -297,17 +305,3 @@ it('publishes and reconciles an exact review from a pinned release after two act
     }
   });
 });
-
-async function mockVerifiedDecisionRuntime(release: string, path: string) {
-  const state = { marker: JSON.stringify({ sha: head }), dirty: '' };
-  const { existsSync, readFileSync: read } = await vi.importActual<typeof fs>('node:fs');
-  const { spawnSync: spawn } = await vi.importActual<typeof processes>('node:child_process');
-  vi.spyOn(fs, 'existsSync').mockImplementation(file => file === path || existsSync(file));
-  vi.spyOn(fs, 'readFileSync').mockImplementation((file, options) => file === path ? state.marker : read(file, options));
-  vi.spyOn(processes, 'spawnSync').mockImplementation((command, args, options) => {
-    if (options?.cwd !== release) return spawn(command, args, options);
-    const stdout = Array.isArray(args) && args[0] === 'rev-parse' ? head : state.dirty;
-    return { status: command === 'git' ? 0 : 1, stdout } as ReturnType<typeof processes.spawnSync>;
-  });
-  return state;
-}

@@ -125,6 +125,7 @@ const schemaV8 = `
 const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
+export const workflowRuntimePinRevision = 8;
 export const policyStorageRevision = 4;
 
 function tableExists(database: DatabaseSync, name: string) {
