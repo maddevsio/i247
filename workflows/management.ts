@@ -1,12 +1,15 @@
-import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow-v25.ts';
+import { queueLanes } from './management-queue-v30.ts';
+import { candidateReceipt, guardedDelivery } from './management-delivery-v29.ts';
+import { continuousRolePasses } from './management-role-pass-v29.ts';
+import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
-import { task } from './task-implementation-v5/task.ts';
-import { intervals, observationOperations, readHost, roleBudget, rolePasses, roleRoute, sensorOperations } from './v20/roles.ts';
+import { task } from './task-implementation-v6/task.ts';
+import { intervals, observationOperations, readHost, roleBudget, roleRoute, sensorOperations } from './management-observation.ts';
 
 const route = Schema.Struct({
   project: Schema.String, repository: Schema.String, run: Schema.String,
-  supervisor: roleRoute, coordinator: roleRoute, intervals: Schema.NullOr(intervals), contextBudget: roleBudget,
+  supervisor: roleRoute, coordinator: roleRoute, intervals: Schema.NullOr(intervals), contextBudget: roleBudget, capacity: Schema.NullOr(Schema.Number),
   sensors: Schema.Struct({ supervisor: Schema.Array(Schema.String), coordinator: Schema.Array(Schema.String) }),
 });
 type Runtime = typeof runtime.Type;
@@ -14,7 +17,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 29, payload: Schema.Struct({
+  { version: 30, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -22,37 +25,39 @@ export default T3.workflow(
   Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, issue }: Runtime & { issue?: number }, context: T3RunContext) {
     const paths = { configPath, runtimeRoot, launcherPath };
     const selected = yield* T3.step("resolve-management-roles", { returns: route }, Effect.tryPromise(async () => {
-      const route = await (await taskOperations(runtimeRoot)).managementRoute(configPath);
+      const operations = await taskOperations(runtimeRoot);
+      const route = await operations.managementRoute(configPath);
       const contextBudget = (await observationOperations(runtimeRoot)).managementContextSettings(configPath);
       const [supervisor, coordinator] = (await sensorOperations(runtimeRoot)).boundedManagementSensorLists(configPath, [route.supervisor.role, route.coordinator.role], ['host-load']);
-      return { ...route, contextBudget, sensors: { supervisor, coordinator } };
+      return { ...route, contextBudget, capacity: operations.managementQueueCapacity(configPath), sensors: { supervisor, coordinator } };
     }));
     if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");
     if (issue === undefined && !selected.intervals) return yield* T3.stop("No owner-selected issue is configured");
 
     const flowScope = { ...paths, run: selected.run };
-    const initialFlow = yield* observeCoordinatorReadiness(flowScope, "initial", []);
+    const initialFlow = selected.capacity ? { recorded: [] } : yield* observeCoordinatorReadiness(flowScope, "initial", []);
 
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
     const claimed = issue === undefined ? null : yield* claimAssignment(paths, selected.run, selected.repository, issue, supervisor, coordinator);
     const assignment = claimed?.assignment;
-    const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment }, {
+    const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment, recheck: undefined }, {
       key: `assignment-${assignment.run}-${assignment.issue}`,
     })] : [];
     if (!selected.intervals) {
       if (!assignment) return yield* T3.stop(claimed?.blocked ?? "Coordinator did not select the owner-approved issue");
       const finished = yield* work[0];
       if (finished.outcome !== 'completed') return yield* T3.stop(finished.reason);
-      return yield* deliverAssignedTask(paths, assignment, finished.value, selected.coordinator.role, coordinator);
+      return yield* guardedDelivery("deliver-admitted-task", paths, assignment, finished.value, selected.coordinator.role, coordinator);
     }
 
-    const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget };
+    const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget, issue };
     return yield* Effect.all([
-      ...work,
-      coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded),
-      rolePasses({ ...cycle, audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
-      rolePasses({ ...cycle, audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
+      ...(assignment ? [recordContinuousTask(paths, assignment, work[0])] : []),
+      ...(selected.capacity ? queueLanes({ ...flowScope, project: selected.project, waitMs: selected.intervals.coordinatorWaitMs, role: selected.coordinator.role, coordinator }, selected.capacity)
+        : [coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded)]),
+      continuousRolePasses({ ...cycle, direction: "scope", audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
+      continuousRolePasses({ ...cycle, direction: "execution", audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
     ], { concurrency: 'unbounded' });
   }),
 );
@@ -93,14 +98,14 @@ function* claimAssignment(paths: Runtime, run: string, repository: string, issue
   }));
 }
 
-function deliverAssignedTask(paths: Runtime, assignment: typeof scope.Type, candidate: {
-  pr: number; head: string; repository: string;
-}, role: string, coordinator: T3Thread) {
-  return T3.step("deliver-admitted-task", {
-    returns: Schema.Struct({ head: Schema.String, merged: Schema.Boolean, closed: Schema.Boolean }),
-  }, Effect.tryPromise(async () => {
-    const source = new URL('../delivery/workflow-delivery.js', paths.runtimeRoot);
-    const { deliverAssignedWorkflowTask } = await import(source.href) as typeof import('../src/delivery/workflow-delivery.js');
-    return deliverAssignedWorkflowTask(paths.configPath, { role, sessionId: coordinator.threadId }, assignment, candidate);
-  }));
+function recordContinuousTask(paths: Runtime, assignment: typeof scope.Type, work: T3Effect<
+  { outcome: 'completed'; value: typeof candidateReceipt.Type } | { outcome: 'stopped' | 'skipped' | 'cancelled'; reason: string }
+>) {
+  return Effect.gen(function* () {
+    const finished = yield* work;
+    return yield* T3.step('record-continuous-task-outcome', { returns: Schema.Boolean }, Effect.tryPromise(async () => {
+      const result = finished.outcome === 'completed' ? { candidate: finished.value } : { reason: finished.reason };
+      return (await observationOperations(paths.runtimeRoot)).recordManagementTaskOutcome(paths.configPath, assignment, result);
+    }));
+  });
 }

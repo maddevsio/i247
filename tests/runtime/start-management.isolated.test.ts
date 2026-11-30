@@ -186,3 +186,26 @@ it('lets a second SQLite connection take the write lock inside the T3 start call
     expect(execFileSync).toHaveBeenCalledOnce();
   });
 });
+
+it('keeps repeated starts idempotent within each independently configured state directory', async () => {
+  await withStartupFixture(async first => withStartupFixture(async second => {
+    const emitted: string[] = [];
+    const runs = new Map<string, string>();
+    vi.mocked(execFileSync).mockImplementation((_command, args) => {
+      const key = (args as string[])[3];
+      const runId = runs.get(key) ?? `run-${runs.size + 1}`;
+      runs.set(key, runId);
+      return JSON.stringify({ run: { ...receipt, runId } });
+    });
+    for (const { config, path } of [first, second]) {
+      writeFileSync(path, stringify({ ...config, t3 }));
+      const start = cliInput(['start', '--config', path, '--format', 'json'], value => emitted.push(value));
+      await startManagement(start);
+      await startManagement(start);
+    }
+    expect(runs.size).toBe(2);
+    expect(emitted.map(value => JSON.parse(value) as unknown)).toEqual(
+      ['run-1', 'run-1', 'run-2', 'run-2'].map(runId => ({ ...receipt, runId })),
+    );
+  }));
+});

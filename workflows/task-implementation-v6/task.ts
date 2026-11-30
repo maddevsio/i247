@@ -12,7 +12,8 @@ const ci = Schema.Struct({
   status: Schema.String, tested: Schema.NullOr(Schema.String), reason: Schema.String, run: Schema.NullOr(Schema.String), base: Schema.NullOr(Schema.String),
 });
 const decisionValue = Schema.Struct({ notes: Schema.String, verdict: Schema.String, head: Schema.String, base: Schema.String, tested: Schema.String });
-type Input = typeof runtime.Type & { assignment: typeof scope.Type };
+const recheckType = Schema.Struct({ candidate: candidateType, ordinal: Schema.Number, project: Schema.String });
+type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: typeof recheckType.Type };
 type Candidate = typeof candidateType.Type;
 
 function checkpoint<T>(name: string, returns: T3Codec<T>, run: (signal: AbortSignal) => Promise<T>) {
@@ -28,8 +29,13 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 5, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
+  version: 6, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType) }),
 }, Effect.fn(function* (input: Input) {
+  if (input.recheck) return yield* recheckCandidate(input, input.recheck);
+  return yield* implement(input);
+}));
+
+function* implement(input: Input) {
   const { configPath, assignment, launcherPath } = input;
   const confirmed = yield* checkpoint('confirm-approved-assignment', scope,
     async () => (await taskOperations(input.runtimeRoot)).assignWorkflowTask(configPath, assignment.issue));
@@ -71,9 +77,7 @@ export const task = T3.workflow('i247-task-implementation', {
       if (review.approved) {
         const acceptance = yield* decide(input, route.project, candidate, checked, 'acceptance', attempt);
         if (acceptance.approved) {
-          const admission = yield* checkpoint(`delivery-admission-${attempt}`, Schema.Struct({ review: Schema.String, acceptance: Schema.String, ci }),
-            async signal => (await decisions(input)).checkWorkflowDeliveryAdmission(configPath, assignment, candidate, signal));
-          return { status: 'accepted', ...candidate, ...admission };
+          return yield* acceptedResult(input, candidate, checked, review.publication, acceptance.publication, attempt);
         }
         rework = `Acceptance refused: ${acceptance.publication}`;
         if (attempt === reworkLimit) return yield* T3.stop(rework);
@@ -82,7 +86,30 @@ export const task = T3.workflow('i247-task-implementation', {
     previous = candidate;
   }
   return yield* T3.stop(`Rework limit reached. ${rework}`);
-}));
+}
+
+function* recheckCandidate(input: Input, recheck: typeof recheckType.Type) {
+  const { candidate, project, ordinal } = recheck;
+  let checked = yield* candidateCi(input, candidate, 'ci-recheck');
+  if (checked.reason === 'retained_ci_base_changed') {
+    checked = yield* candidateCi(input, candidate, 'ci-recheck-new-base');
+  }
+  if (checked.status !== 'success') return yield* T3.stop(`Candidate recheck CI ${checked.status}: ${checked.reason}`);
+  const review = yield* decide(input, project, candidate, checked, 'review', 0, ordinal);
+  if (!review.approved) return yield* T3.stop(`Candidate recheck review refused: ${review.publication}`);
+  const acceptance = yield* decide(input, project, candidate, checked, 'acceptance', 0, ordinal);
+  if (!acceptance.approved) return yield* T3.stop(`Candidate recheck acceptance refused: ${acceptance.publication}`);
+  return { status: 'accepted', ...candidate, ci: checked, review: review.publication, acceptance: acceptance.publication };
+}
+
+function* acceptedResult(input: Input, candidate: Candidate, checked: typeof ci.Type, review: string, acceptance: string, attempt: number) {
+  const { configPath, assignment } = input;
+  // Queue delivery checks the live revision and both publications before any merge.
+  if (assignment.run.endsWith(`/issue-${assignment.issue}`)) return { status: 'accepted', ...candidate, ci: checked, review, acceptance };
+  const admission = yield* checkpoint(`delivery-admission-${attempt}`, Schema.Struct({ review: Schema.String, acceptance: Schema.String, ci }),
+    async signal => (await decisions(input)).checkWorkflowDeliveryAdmission(configPath, assignment, candidate, signal));
+  return { status: 'accepted', ...candidate, ...admission };
+}
 
 function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Thread, attempt: number) {
   const key = `ci-${attempt}`;
@@ -182,8 +209,9 @@ function retainRun(state: typeof ci.Type) {
   return state.status === 'pending' && state.runId !== null ? state : undefined;
 }
 
-function* decide(input: Input, project: string, candidate: Candidate, checked: typeof ci.Type, purpose: 'review' | 'acceptance', attempt: number) {
-  const key = attempt ? `${purpose}-${attempt}` : purpose;
+function* decide(input: Input, project: string, candidate: Candidate, checked: typeof ci.Type, purpose: 'review' | 'acceptance', attempt: number, recheck?: number) {
+  const original = attempt ? `${purpose}-${attempt}` : purpose;
+  const key = recheck ? `${purpose}-recheck-${recheck}` : original;
   const { configPath, launcherPath, assignment } = input;
   const role = yield* checkpoint(`route-${key}`, verdictRoute, async () => (await decisions(input)).decisionRoute(configPath, purpose));
   const target = worktreeTarget(project, role.model, `i247 ${key} #${assignment.issue}`, candidate.head, `i247/issue-${assignment.issue}-${key}`, false);
@@ -198,7 +226,7 @@ function* decide(input: Input, project: string, candidate: Candidate, checked: t
     returns: decisionValue,
   });
   return yield* checkpoint(`record-${key}`, publication,
-    async () => (await decisions(input)).publishWorkflowDecision(configPath, assignment, candidate, purpose, result.thread, attempt));
+    async signal => (await decisions(input)).publishWorkflowDecision(configPath, assignment, candidate, purpose, result.thread, attempt, recheck, signal));
 }
 
 function worktreeTarget(project: string, selectedModel: typeof model.Type, title: string, baseRef: string, branch: string, startFromOrigin: boolean): T3AgentTarget {

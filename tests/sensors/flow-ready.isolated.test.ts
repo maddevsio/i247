@@ -43,9 +43,9 @@ it('reads a single ready-labelled page without fetching PRs or CI', async () => 
     expect(observeReadyWork(config, new Set([1, 2]))).toBeNull();
     expect(read).not.toHaveBeenCalled();
     expect(observeReadyWork(config, new Set([1]))).toEqual({
-      states: [[1, false], [2, true], [3, false], [4, false], [5, null], [6, false], [7, false]], complete: false,
+      states: [[1, false], [2, true], [3, false], [4, false], [5, null], [6, false], [7, false]], complete: false, cursor: null, external: [],
     });
-    expect(read).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('issues(first:20,states:OPEN,labels:[$ready]'),
+    expect(read).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('issues(first:20,after:$cursor,states:OPEN,labels:[$ready]'),
       { owner: 'team', name: 'target', ready: 'i247:ready', active: 'in-progress' });
     expect(read.mock.lastCall![0]).not.toMatch(/pullRequests|checkSuites/);
   });
@@ -64,7 +64,7 @@ it('handles labels tasks and declines to infer capacity without a configured cei
     state.taskFields = { blockedBy: [{ id: 'dep', number: 1, url: issue(1).url, state: 'CLOSED' }] };
     dependent.body = replaceBodyState('', state);
     vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(page([issue(1), ready, dependent])));
-    expect(observeReadyWork(config, new Set())).toEqual({ states: [[1, false], [2, true], [3, null]], complete: true });
+    expect(observeReadyWork(config, new Set())).toEqual({ states: [[1, false], [2, true], [3, null]], complete: true, cursor: null, external: [] });
   });
 });
 
@@ -92,5 +92,19 @@ it('withholds wakes when a legacy assignment can be missing from a valid empty l
     const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(page([issue(2)])));
     expect(observeReadyWork(config, new Set())).toBeNull();
     expect(read).not.toHaveBeenCalled();
+  });
+});
+
+it('reads one bounded page for the approved waiting label and exposes the next cursor', async () => {
+  await withStartupFixture(async ({ config }) => {
+    configureManagement(config, true);
+    config.tasks.maxActive = 3;
+    const waiting = { ...issue(8), labels: page([{ name: 'waiting' }]) };
+    const issues = { nodes: [waiting], pageInfo: { hasNextPage: true, endCursor: 'next' } };
+    const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(issues, page([{ number: 2 }])));
+    expect(observeReadyWork(config, new Set(), { cursor: 'current', waiting: true })).toEqual({
+      states: [[8, true]], complete: false, cursor: 'next', external: [2],
+    });
+    expect(read.mock.lastCall?.[1]).toMatchObject({ ready: 'waiting', cursor: 'current' });
   });
 });

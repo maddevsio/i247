@@ -181,7 +181,9 @@ it('gives a new exact tuple its own retry while keeping the original receipt', a
     await expect(acceptanceRetryRoute(path, assignment, candidate, revision, 'old-run')).rejects.toThrow('published positive review');
     await expect(runCli(args, output)).rejects.toThrow('published positive review');
     verify.mockResolvedValue({ head, ...latest, verdict: 'approve', notes: 'New base independently reviewed.' });
-    await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'second-reviewer' });
+    await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'second-reviewer' }, 0, 2);
+    expect(verify).toHaveBeenLastCalledWith(assignment.run, 'decision-review-recheck-2',
+      { threadId: 'second-reviewer', environment }, 'briefing-review-recheck-2', 2);
     await runCli(args, output);
     await runCli(args, output);
     expect(execute.mock.calls[0][1]).not.toEqual(execute.mock.calls[1][1]);
