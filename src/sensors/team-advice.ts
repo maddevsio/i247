@@ -129,12 +129,19 @@ function adviceMessage(condition: Condition, issues: number[], input: Input, ass
 }
 
 function assignedWorkers(input: Input) {
-  return input.board!.tasks.filter(row => row.assignment?.active && input.settings.workerRoles.includes(row.assignment.role)).length;
+  const assigned = new Set(input.board!.workflowAssignments);
+  for (const row of input.board!.tasks) {
+    if (row.assignment?.active && input.settings.workerRoles.includes(row.assignment.role)) assigned.add(row.issue);
+  }
+  return assigned.size;
 }
 
 function opportunityAdvice(input: Input, assigned: number, team: ReturnType<typeof workers>, targetKnown: boolean) {
+  const board = input.board!;
+  if (board.workflowAssignments === null) return {};
+  const workflowAssignments = new Set(board.workflowAssignments);
   const capacity = capacityKnown(input, assigned);
-  const candidates = input.board!.tasks.filter(row => !row.assignment?.active && !admissionRefusal(row.labels, input.config.policy))
+  const candidates = board.tasks.filter(row => !workflowAssignments.has(row.issue) && !row.assignment?.active && !admissionRefusal(row.labels, input.config.policy))
     .map(row => ({ issue: row.issue, state: candidateEvidence(row, input, capacity, assigned, targetKnown).state }));
   const confirmed = candidates.filter(candidate => candidate.state === 'confirmed').slice(0, 1).map(candidate => candidate.issue);
   const uncertain = candidates.filter(candidate => candidate.state === 'uncertain').slice(0, uncertainIssueLimit).map(candidate => candidate.issue);
