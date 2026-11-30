@@ -77,3 +77,21 @@ it('removes an old pair even with a different retained pair and tolerates unrela
   cleanupGithubMerges(repository, { ...pair, head });
   expect(artifacts).toEqual([other]);
 });
+
+it.each(['open', 'unknown', 'closed'])('handles a retired base with PR state %s', pullState => {
+  artifacts = [{ ref, object: { sha: merge } }];
+  const read = vi.mocked(api.github).getMockImplementation()!;
+  vi.mocked(api.github).mockImplementation(endpoint => {
+    if (endpoint.includes('/pulls/')) return { state: pullState, head: { sha: head }, base: { ref: 'retired' } };
+    if (endpoint.endsWith('/branches/retired')) throw new Error('HTTP 404');
+    return read(endpoint);
+  });
+  const cleanup = () => cleanupGithubMerges(repository, undefined, pair.pr);
+  if (pullState === 'closed') {
+    cleanup();
+    expect(processBoundary.githubExec).toHaveBeenCalledWith('git', expect.arrayContaining([`--force-with-lease=${ref}:${merge}`]), expect.any(Object));
+  } else {
+    expect(cleanup).toThrow(pullState === 'open' ? 'HTTP 404' : 'Invalid option');
+    expect(processBoundary.githubExec).not.toHaveBeenCalled();
+  }
+});

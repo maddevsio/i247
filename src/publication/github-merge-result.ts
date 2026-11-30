@@ -44,14 +44,17 @@ function pushMergeResult(repository: string, ref: string, merge: string, project
 }
 
 /** Only obsolete, fully named factory pairs are retired; lease against the observed object. */
-export function cleanupGithubMerges(repository: string, keep?: MergePair) {
+export function cleanupGithubMerges(repository: string, keep?: MergePair, onlyPr?: number) {
   for (const item of githubMergeArtifacts(repository)) {
+    if (onlyPr !== undefined && !item.ref.startsWith(`refs/i247/merge-result/pr-${onlyPr}/`)) continue;
     const match = /^refs\/i247\/merge-result\/pr-([1-9][0-9]*)\/[a-f0-9]{12}\/[a-f0-9]{12}$/.exec(item.ref);
     if (!match) throw new VerbRefusal('Invalid factory merge-result ref; reconcile before cleanup');
     const pull = artifactPullSchema.parse(github(`repos/${repository}/pulls/${match[1]}`));
-    const base = artifactBaseSchema.parse(github(`repos/${repository}/branches/${encodeURIComponent(pull.base.ref)}`));
-    const current = mergeResultRef({ pr: Number(match[1]), head: pull.head.sha, base: base.commit.sha });
-    if (pull.state === 'open' && (item.ref === current || keep && item.ref === mergeResultRef(keep))) continue;
+    if (pull.state === 'open') {
+      const base = artifactBaseSchema.parse(github(`repos/${repository}/branches/${encodeURIComponent(pull.base.ref)}`));
+      const current = mergeResultRef({ pr: Number(match[1]), head: pull.head.sha, base: base.commit.sha });
+      if (item.ref === current || keep && item.ref === mergeResultRef(keep)) continue;
+    }
     try {
       githubExec('git', ['push', `--force-with-lease=${item.ref}:${item.object.sha}`, `https://github.com/${repository}.git`, `:${item.ref}`], { encoding: 'utf8', timeout: 30000 });
     } catch (error) {
