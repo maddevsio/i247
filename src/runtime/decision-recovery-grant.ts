@@ -3,11 +3,12 @@ import { basename, dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { exactDecisionRevision, migrateWorkflowDatabase, workflowDatabasePath, workflowRuntimePinRevision } from '../config/state/workflow-migrations.js';
+import { exactDecisionRevision, migrateWorkflowDatabase, queueStorageRevision, workflowDatabasePath, workflowRuntimePinRevision } from '../config/state/workflow-migrations.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { requireCurrentWorkflowWriter, requireVerifiedRelease } from '../task/writer-release.js';
 import { runtimeRoot } from './harness-runtime.js';
 import { assignmentRun, managementKey, readManagement, type WorkflowAssignment } from './management-state.js';
+import { workflowTaskParent } from './management-queue-scope.js';
 import { readT3Thread } from './t3-thread.js';
 import { workflowDecisionPolicyMarker } from './prepare-runtime-state.js';
 import { readDecisionRecovery } from './workflow-receipts.js';
@@ -39,13 +40,16 @@ function recordedRelease(root: string, configPath: string, issue: number, thread
 export async function decisionRecoveryGrant(config: FactoryConfig, path: string, assignment: WorkflowAssignment) {
   const root = realpathSync(runtimeRoot());
   const key = managementKey(path);
+  const { parent, issue } = workflowTaskParent(assignment.run);
   const verifyInstallation = () => {
     requireCurrentWorkflowWriter(config.githubReadiness!.testFixture, root);
     const admitted = readManagement(config, path, (database, revision) => {
-      if (assignmentRun(database, key) !== assignment.run) return false;
+      if (assignmentRun(database, key) !== parent) return false;
+      if (issue !== null && (issue !== assignment.issue || revision < queueStorageRevision
+        || !database.prepare('SELECT 1 FROM workflow_queue_task WHERE run = ? AND parent = ?').get(assignment.run, parent))) return false;
       const existing = database.prepare('SELECT 1 FROM workflow_assignment WHERE run = ? AND issue = ? AND requirements = ?')
         .get(assignment.run, assignment.issue, assignment.requirements);
-      const pin = revision >= workflowRuntimePinRevision ? readRuntimePin(database, assignment.run, 'i247-management') : undefined;
+      const pin = revision >= workflowRuntimePinRevision ? readRuntimePin(database, parent, 'i247-management') : undefined;
       return existing && (!pin || pin.source === null && pin.sha === null);
     }, exactDecisionRevision);
     if (!admitted) throw new VerbRefusal('Decision recovery requires the recorded legacy assignment without a runtime pin.');

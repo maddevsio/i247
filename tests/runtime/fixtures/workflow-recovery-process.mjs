@@ -15,17 +15,18 @@ if (area === 'thread') {
   }));
 } else {
   assert.equal(action, 'show');
-  const record = { name: 'record-review', kind: 'step', status: 'failed', threadId: null, environmentId: null };
+  assert.equal(args.at(-1), 'child');
+  const record = { name: `record-${state.suffix}`, kind: 'step', status: 'failed', threadId: null, environmentId: null };
   const agent = { kind: 'agent', status: 'completed', threadId: 'reviewer', environmentId: state.briefingEnvironment };
   console.log(JSON.stringify({
     run: {
-      runId: 'child', workflow: 'i247-task-implementation', parentRunId: 'parent', status: state.status, retired: false,
-      detail: state.status === 'completed' ? null : 'record-review: An error occurred: Live writes require a verified release; use the current writer',
+      runId: 'child', workflow: 'i247-task-implementation', parentRunId: state.childParent, status: state.status, retired: false,
+      detail: state.status === 'completed' ? null : `${record.name}: An error occurred: Live writes require a verified release; use the current writer`,
     },
     steps: [
       { ...record, result: null },
-      { ...agent, name: 'briefing-review', result: { briefingRead: state.briefingRead } },
-      { ...agent, name: 'decision-review', threadId: state.threadId, environmentId: state.environmentId, result: { head: state.head, ...revision, verdict: 'changes', notes: 'Exact decision.' } },
+      { ...agent, name: `briefing-${state.suffix}`, result: { briefingRead: state.briefingRead } },
+      { ...agent, name: `decision-${state.suffix}`, threadId: state.threadId, environmentId: state.environmentId, result: { head: state.head, ...revision, verdict: 'changes', notes: 'Exact decision.' } },
     ],
   }));
 }

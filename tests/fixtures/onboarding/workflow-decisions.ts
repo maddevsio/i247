@@ -1,3 +1,5 @@
+import { recordQueueAssignment } from '../../../src/runtime/management-queue-state.js';
+import { writeT3WorkflowJournal } from '../workflow-implementation/journal.js';
 import * as fs from 'node:fs';
 import * as processes from 'node:child_process';
 import { vi } from 'vitest';
@@ -45,4 +47,27 @@ export async function mockVerifiedDecisionRuntime(release: string, path: string,
     return { status: command === 'git' ? 0 : 1, stdout } as ReturnType<typeof processes.spawnSync>;
   });
   return state;
+}
+
+export async function recordFixtureQueuedRecovery(config: FactoryConfig, path: string, root: string,
+  selection: Parameters<typeof recordFixtureWorkflowCandidate>[2]) {
+  const management = config.t3!.management!;
+  management.exclusiveAssignmentAuthority = true;
+  delete management.params.issue;
+  config.tasks.driver = 'native';
+  config.tasks.maxActive = 2;
+  const key = managementKey(path);
+  await recordManagementRun(config, key, () => ({ runId: selection.runId, workflow: 'i247-management', status: 'running' }));
+  const assignment = (await recordQueueAssignment(config, key, {
+    parent: selection.runId, checkpoint: 'claim', issue: selection.issue, requirements: selection.requirements,
+    coordinator: { threadId: 'coordinator', environment: 'fixture' }, external: [],
+  }))!;
+  await bindWorkflowImplementer(config, key, assignment, selection.worker);
+  const candidate = await recordWorkflowCandidate(config, key, assignment, selection.worker, selection.candidate);
+  vi.stubEnv('T3CODE_HOME', root);
+  writeT3WorkflowJournal(root, [{
+    run: { runId: 'parent', workflow: 'i247-management', parentRunId: null, status: 'waiting' },
+    steps: [{ name: 'run-queued-task-878/start', kind: 'step', status: 'completed', result: 'child', threadId: null, environmentId: null }],
+  }], 'parent');
+  return { key, assignment, candidate };
 }
