@@ -4,7 +4,7 @@ import { ciSnapshot } from '../ci/ci.js';
 import { dispatchCi } from '../ci/queue-ci.js';
 import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { requireReleasedWriter } from '../task/writer-release.js';
+import { requireWorkflowWriter } from '../task/writer-release.js';
 import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
 import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implementation.js';
 
@@ -26,7 +26,7 @@ async function observeWorkflowCi(configPath: string, assignment: WorkflowAssignm
   const route = implementationRoute(configPath, assignment.issue);
   const state = ciSnapshot(config, request);
   const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
-  const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(configPath, config, assignment, candidate, route, state) : state;
+  const result = requestDispatch && mayDispatch ? await dispatchWorkflowCi(configPath, config, assignment, candidate, route, state) : state;
   const baseRef = verifyWorkflowPull(route, assignment.issue, candidate);
   requireExactSuccess(result, candidate, source.workflow, baseRef);
   const rework = actionableCiFailure(result, candidate, source.workflow, baseRef);
@@ -65,8 +65,8 @@ function requireExactSuccess(result: ReturnType<typeof ciSnapshot>, candidate: W
   }
 }
 
-function dispatchWorkflowCi(configPath: string, config: ReturnType<typeof loadConfig>, assignment: WorkflowAssignment, candidate: WorkflowCandidate, route: ReturnType<typeof implementationRoute>, state: ReturnType<typeof ciSnapshot>) {
-  requireReleasedWriter(config.githubReadiness!.testFixture, configPath);
+async function dispatchWorkflowCi(configPath: string, config: ReturnType<typeof loadConfig>, assignment: WorkflowAssignment, candidate: WorkflowCandidate, route: ReturnType<typeof implementationRoute>, state: ReturnType<typeof ciSnapshot>) {
+  await requireWorkflowWriter(config, configPath, assignment.run, 'task');
   return dispatchCi(config, config.id, candidate.pr, candidate.head, route.branch, state, 'ordinary', undefined, snapshot => {
     assertManagementRunning(config, configPath);
     const baseRef = verifyWorkflowPull(route, assignment.issue, candidate);

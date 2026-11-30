@@ -5,7 +5,7 @@ import { cliCommand } from './cli-command.js';
 import type { WorkflowThread } from './management-state.js';
 
 const observation = z.object({
-  run: z.object({ runId: z.string(), workflow: z.string(), parentRunId: z.string().nullable(), status: z.string().optional(), detail: z.string().nullable().optional() }),
+  run: z.object({ runId: z.string(), workflow: z.string(), parentRunId: z.string().nullable(), status: z.string().optional(), retired: z.boolean().optional(), detail: z.string().nullable().optional() }),
   steps: z.array(z.object({
     name: z.string(), kind: z.string(), status: z.string(), result: z.unknown(),
     threadId: z.string().nullable(), environmentId: z.string().nullable(),
@@ -30,7 +30,8 @@ async function verifyManagementRunStatus(runId: string, workflow: string, allowe
 }
 
 export function verifyActiveManagementRun(runId: string, workflow: string) {
-  return verifyManagementRunStatus(runId, workflow, ['running', 'waiting'], 'T3 did not confirm the selected active management workflow.');
+  const refusal = 'T3 did not confirm the selected active management workflow.';
+  return namedWorkflow(runId, workflow, refusal).then(({ run }) => assertLive(run, refusal));
 }
 
 export function verifyTerminalManagementRun(runId: string, workflow: string) {
@@ -48,6 +49,17 @@ export async function readTaskAgentReceipt(parentId: string, name: string, expec
   return { runId: child.run.runId, result };
 }
 
+function assertLive(run: z.infer<typeof observation>['run'], refusal = 'T3 did not confirm an active workflow run.') {
+  if (run.retired || !['running', 'waiting'].includes(run.status ?? '')) {
+    throw new VerbRefusal(refusal);
+  }
+}
+
+export async function verifyActiveTaskRun(parentId: string) {
+  const { run } = await taskRun(parentId, true);
+  assertLive(run);
+}
+
 export async function verifyRejectedAcceptance(parentId: string, publication: string) {
   const child = await taskRun(parentId);
   if (child.run.status !== 'stopped' || child.run.detail !== `Acceptance refused: ${publication}`) {
@@ -60,12 +72,13 @@ export async function verifyAcceptanceRetryAgent(runId: string, expected: Workfl
   return verifyAgentAfterBriefing(steps, 'decision-acceptance', expected, 'briefing-acceptance');
 }
 
-async function taskRun(parentId: string) {
+async function taskRun(parentId: string, requireLiveParent = false) {
   const parent = await show(parentId);
   const childId = parent.steps.find(step => step.name === 'run-assigned-task/start' && step.kind === 'step' && step.status === 'completed')?.result;
   if (parent.run.runId !== parentId || parent.run.workflow !== 'i247-management' || typeof childId !== 'string' || !childId) {
     throw new VerbRefusal('T3 has no confirmed task run for this management workflow.');
   }
+  if (requireLiveParent) assertLive(parent.run);
   const child = await show(childId);
   if (child.run.runId !== childId || !['i247-task', 'i247-task-implementation'].includes(child.run.workflow) || child.run.parentRunId !== parentId) {
     throw new VerbRefusal('T3 task run does not belong to the confirmed management workflow.');

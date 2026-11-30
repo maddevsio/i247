@@ -1,3 +1,9 @@
+import * as fs from 'node:fs';
+import * as processes from 'node:child_process';
+import { join } from 'node:path';
+import { activateRuntime } from '../../src/runtime/harness-runtime.js';
+import { requireWorkflowWriter, workflowLaunchPin } from '../../src/task/writer-release.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { createHash } from 'node:crypto';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -17,6 +23,9 @@ import { acceptanceRetryReady, acceptanceRetryRoute, checkWorkflowDeliveryAdmiss
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
 import { selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+
+vi.mock('node:fs', { spy: true });
+vi.mock('node:child_process', { spy: true });
 
 const head = 'a'.repeat(40);
 const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40) };
@@ -226,10 +235,14 @@ async function withRetryFixture(action: (fixture: RetryFixture) => Promise<void>
   });
 }
 
-async function setupRetry(config: FactoryConfig, path: string) {
+async function setupRetry(config: FactoryConfig, path: string, pin?: ReturnType<typeof workflowLaunchPin>) {
   const contract = configureDecisions(config, path);
+  if (pin) {
+    contract.testFixture = false;
+    writeFileSync(path, stringify(config));
+  }
   const key = managementKey(path);
-  await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
+  await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }), pin);
   const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
   const worker = { threadId: 'worker', environment };
   await bindWorkflowImplementer(config, key, assignment, worker);
@@ -237,4 +250,64 @@ async function setupRetry(config: FactoryConfig, path: string) {
   const doubles = mockDecisions();
   doubles.currentScope.mockResolvedValue(assignment);
   return { contract, assignment, candidate, worker, ...doubles };
+}
+
+it('publishes and reconciles an exact review from a pinned release after two activations and rollback', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    const runtime = temporaryDirectory('decision-runtime-');
+    const release = process.cwd(), verifyMarker = join(release, '.verified-runtime.json');
+    const current = join(runtime.path, 'current');
+    const releaseState = await mockVerifiedDecisionRuntime(release, verifyMarker);
+    const activate = (stage: Parameters<typeof activateRuntime>[1]) => activateRuntime(runtime.path, stage, () => {});
+    try {
+      vi.stubEnv('HARNESS_RUNTIME', runtime.path);
+      expect(workflowLaunchPin()).toBeUndefined();
+      fs.symlinkSync(release, current);
+      const pin = workflowLaunchPin();
+      expect(pin).toEqual({ source: release, sha: head });
+      const { assignment, candidate, publish, verify, read } = await setupRetry(config, path, pin);
+      const live = vi.spyOn(receipts, 'verifyActiveTaskRun').mockResolvedValue(undefined);
+      verify.mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'Exact review.' });
+      const review = () => publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' });
+      const active = vi.spyOn(receipts, 'verifyActiveManagementRun').mockResolvedValue(undefined);
+      await requireWorkflowWriter(config, path, assignment.run, 'i247-management');
+      expect(active).toHaveBeenCalledWith(assignment.run, 'i247-management');
+      activate(() => 'second release');
+      activate(() => 'third release');
+      expect(workflowLaunchPin()).toBeUndefined();
+      await expect(requireWorkflowWriter(config, path, 'unknown-run', 'task')).rejects.toThrow('pinned to the confirmed run');
+      for (const invalid of [{ marker: '{' }, { marker: '{"sha":"different"}' }, { dirty: ' M source.ts' }]) {
+        const verified = { ...releaseState };
+        Object.assign(releaseState, invalid);
+        await expect(review()).rejects.toThrow('pinned to the confirmed run');
+        Object.assign(releaseState, verified);
+      }
+      await expect(review()).resolves.toEqual({ approved: true, publication: comment + 1 });
+      activate(null);
+      await expect(review()).resolves.toEqual({ approved: true, publication: comment + 1 });
+      expect(read).toHaveBeenCalledWith('repos/team/target/issues/comments/1');
+      live.mockRejectedValueOnce(new Error('T3 did not confirm an active workflow run.'));
+      await expect(review()).rejects.toThrow('did not confirm an active workflow run');
+      await management.stopManagement(config, managementKey(path));
+      await expect(review()).rejects.toThrow('STOP is active');
+      expect(publish).toHaveBeenCalledTimes(1);
+    } finally {
+      runtime.remove();
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+async function mockVerifiedDecisionRuntime(release: string, path: string) {
+  const state = { marker: JSON.stringify({ sha: head }), dirty: '' };
+  const { existsSync, readFileSync: read } = await vi.importActual<typeof fs>('node:fs');
+  const { spawnSync: spawn } = await vi.importActual<typeof processes>('node:child_process');
+  vi.spyOn(fs, 'existsSync').mockImplementation(file => file === path || existsSync(file));
+  vi.spyOn(fs, 'readFileSync').mockImplementation((file, options) => file === path ? state.marker : read(file, options));
+  vi.spyOn(processes, 'spawnSync').mockImplementation((command, args, options) => {
+    if (options?.cwd !== release) return spawn(command, args, options);
+    const stdout = Array.isArray(args) && args[0] === 'rev-parse' ? head : state.dirty;
+    return { status: command === 'git' ? 0 : 1, stdout } as ReturnType<typeof processes.spawnSync>;
+  });
+  return state;
 }

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { cliCommand } from '../../src/runtime/cli-command.js';
-import { readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyManagementAgentReceipt, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
+import { readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyActiveTaskRun, verifyManagementAgentReceipt, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
 
 vi.mock('../../src/runtime/cli-command.js', () => ({ cliCommand: vi.fn() }));
 
@@ -73,4 +73,17 @@ it('requires a terminal receipt for the exact retained workflow before upgrading
     await expect(verifyTerminalManagementRun(id, workflow)).rejects.toThrow('must reach a terminal state');
   }
   await expect(verifyTerminalManagementRun('stopped', 'different-workflow')).rejects.toThrow('must reach a terminal state');
+});
+
+it('revokes task write authority when the parent or the confirmed child is no longer live', async () => {
+  const active = { ...parent, run: { ...parent.run, status: 'waiting' } };
+  const running = { ...child, run: { ...child.run, status: 'running' } };
+  installT3Observations({ parent: active, child: running });
+  await expect(verifyActiveTaskRun('parent')).resolves.toBeUndefined();
+  installT3Observations({ parent: active, child: { ...running, run: { ...running.run, retired: true } } });
+  await expect(verifyActiveTaskRun('parent')).rejects.toThrow('did not confirm an active workflow run');
+  installT3Observations({ parent: active, child: { ...running, run: { ...running.run, status: 'completed' } } });
+  await expect(verifyActiveTaskRun('parent')).rejects.toThrow('did not confirm an active workflow run');
+  installT3Observations({ parent, child: running });
+  await expect(verifyActiveTaskRun('parent')).rejects.toThrow('did not confirm an active workflow run');
 });

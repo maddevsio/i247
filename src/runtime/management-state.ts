@@ -1,3 +1,4 @@
+import { reserveRuntimePin, type WorkflowRuntimePin } from './workflow-runtime-pin.js';
 import { managementIntervals } from './management-intervals.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -97,23 +98,25 @@ function assertNotStopped(database: DatabaseSync) {
   }
 }
 
-export function recordManagementRun(config: FactoryConfig, key: string, start: () => ManagementRun | Promise<ManagementRun>) {
+export function recordManagementRun(config: FactoryConfig, key: string, start: () => ManagementRun | Promise<ManagementRun>, pin?: WorkflowRuntimePin) {
   const path = workflowDatabasePath(config, true);
   if (!existsSync(path)) migrateWorkflowDatabase(path, key);
-  return recordWorkflowOperation(config, key, key, start);
+  return recordWorkflowOperation(config, key, key, start, pin);
 }
 
-export async function recordWorkflowOperation(config: FactoryConfig, key: string, operation: string, start: () => ManagementRun | Promise<ManagementRun>) {
+export async function recordWorkflowOperation(config: FactoryConfig, key: string, operation: string, start: () => ManagementRun | Promise<ManagementRun>, pin?: WorkflowRuntimePin) {
   await updateManagement(config, key, database => {
     assertNotStopped(database);
     if (database.prepare('SELECT 1 FROM management_run WHERE key = ? AND exact_ci = 0').get(operation)) {
       throw new VerbRefusal('The existing run uses the earlier decision policy. Use a separately configured workflow installation.');
     }
+    reserveRuntimePin(database, operation, pin);
     if (operation === key && managementIntervals(config)) writeWorkflowPolicy(database, config, true);
   });
 
   const run = await start();
   const stopped = await updateManagement(config, key, database => {
+    reserveRuntimePin(database, operation, pin);
     database.prepare('INSERT OR IGNORE INTO management_run (key, run, workflow, exact_ci) VALUES (?, ?, ?, 1)')
       .run(operation, run.runId, run.workflow);
     const confirmed = database.prepare('SELECT 1 FROM management_run WHERE key = ? AND run = ? AND workflow = ? AND exact_ci = 1')
@@ -244,6 +247,7 @@ export function saveWorkflowDecision(config: FactoryConfig, key: string, assignm
     if (!stored || (publication && stored.publication && stored.publication !== publication)) throw new VerbRefusal('A different decision is already recorded for this candidate.');
     if (publication) database.prepare('UPDATE workflow_revision_decision SET publication = ? WHERE run = ? AND purpose = ? AND head = ? AND base = ? AND tested = ?')
       .run(publication, ...identity);
+    return typeof stored.publication === 'string' ? stored.publication : null;
   });
 }
 

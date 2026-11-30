@@ -116,7 +116,13 @@ const schemaV7 = `
       BEGIN SELECT RAISE(ABORT, 'This acknowledged observation has expired. Its ID is retained.'); END;
   `;
 
-const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7];
+const schemaV8 = `
+    CREATE TABLE workflow_runtime_pin (
+      operation TEXT PRIMARY KEY, source TEXT, sha TEXT
+    );
+  `;
+
+const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const policyStorageRevision = 4;

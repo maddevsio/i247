@@ -98,7 +98,21 @@ candidate's isolated smoke environment; the current release is never modified.
 A failed clone, dependency install, conformance matrix or smoke removes the candidate and leaves
 current unchanged. `i247 harness-rollback --runtime /path` restores the
 previous release without reinstalling or rerunning commands. Keep release
-folders while referenced by current or previous. Updates serialize using an
+folders while referenced by current, previous or a live workflow launch.
+A verified release reserves its canonical path and source SHA in the installation's
+SQLite database before starting a T3 management or acceptance-retry run. The pin
+becomes usable with the matching durable launch receipt. A launch with an
+unconfirmed receipt must be retried from the original verified release.
+
+After rotation, the pinned release can dispatch CI, publish decisions and
+perform the management run's admitted delivery. Each path checks T3 liveness
+and its existing assignment, candidate and STOP constraints. Decision retries
+read back completed comments and reconcile pending comments against their
+original publication marker. Terminal or retired T3 runs lose write authority.
+Rollback changes the activation slots without transferring or clearing pins.
+Preserve SQLite receipts and retain the pinned release until the run finishes.
+Runs launched before runtime pins were introduced have the original
+current/previous window. Finish those runs before rotating their release out. Updates serialize using an
 exclusive .update-lock directory. After a crash, inspect current, previous and
 the incomplete release before manually removing a stale lock and retrying.
 There is no automatic retry or promise of exactly-once external execution.
