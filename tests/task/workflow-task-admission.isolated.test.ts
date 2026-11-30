@@ -8,7 +8,7 @@ import { canonicalState } from '../fixtures/github-fixture.js';
 import { nativeIssueSchema } from '../../src/native/native-schema.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import { assignWorkflowTask, claimWorkflowTask, managementRoute, observeWorkflowClaim } from '../../src/task/workflow-task-admission.js';
-import { managementKey, recordManagementRun, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
+import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 vi.mock('../../src/native/native-read.js', async original => ({
@@ -36,6 +36,12 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     writeFileSync(path, stringify(config));
     await expect(assignWorkflowTask(path, 879)).rejects.toThrow('not selected');
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('no confirmed launch');
+    const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(30_001);
+    try {
+      await expect(managementRoute(path)).rejects.toThrow('no confirmed launch');
+    } finally {
+      clock.mockRestore();
+    }
     await recordManagementRun(config, managementKey(path), () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
 
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('No coordinator assignment');
@@ -106,3 +112,47 @@ it('leaves an unfulfilled coordinator choice unassigned when current admission b
     await expect(observeWorkflowClaim(path, 878, owner)).resolves.toMatchObject({ assignment: { issue: 878 }, blocked: null });
   });
 });
+
+
+it('waits without blocking on a locked receipt store and returns the authorized run', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    prepareContinuousRoute(config, path);
+    const key = managementKey(path);
+    let releaseReceipt!: () => void;
+    const pendingReceipt = new Promise<void>(resolve => { releaseReceipt = resolve; });
+    let announceLaunch!: () => void;
+    const launching = new Promise<void>(resolve => { announceLaunch = resolve; });
+    const launched = recordManagementRun(config, key, async () => {
+      announceLaunch();
+      await pendingReceipt;
+      return { runId: 'authorized-run', workflow: 'i247-management', status: 'running' };
+    });
+    await launching;
+    const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(`${config.state.directory}/workflow.sqlite`);
+    database.exec('BEGIN EXCLUSIVE');
+    const routeWhileLocked = managementRoute(path);
+    try {
+      await new Promise(resolve => setImmediate(resolve));
+    } finally {
+      database.close();
+      releaseReceipt();
+    }
+    await launched;
+    await expect(routeWhileLocked).resolves.toMatchObject({ run: 'authorized-run' });
+  });
+});
+
+it('refuses STOP set while the launch receipt is pending', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    prepareContinuousRoute(config, path);
+    const result = expect(managementRoute(path)).rejects.toThrow('STOP is active');
+    await stopManagement(config, managementKey(path));
+    await result;
+  });
+});
+
+function prepareContinuousRoute(config: Parameters<typeof recordManagementRun>[0], path: string) {
+  config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture', issue: 878 } } };
+  config.roles.dispatcher.permissions.push('supervision.read', 'task.assign');
+  writeFileSync(path, stringify(config));
+}
