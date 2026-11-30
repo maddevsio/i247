@@ -290,12 +290,12 @@ it('publishes and reconciles an exact review from a pinned release after two act
         await expect(review()).rejects.toThrow('pinned to the confirmed run');
         Object.assign(releaseState, verified);
       }
+      live.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('T3 did not confirm an active workflow run.'));
+      await expect(review()).rejects.toThrow('did not confirm an active workflow run');
       await expect(review()).resolves.toEqual({ approved: true, publication: comment + 1 });
       activate(null);
       await expect(review()).resolves.toEqual({ approved: true, publication: comment + 1 });
       expect(read).toHaveBeenCalledWith('repos/team/target/issues/comments/1');
-      live.mockRejectedValueOnce(new Error('T3 did not confirm an active workflow run.'));
-      await expect(review()).rejects.toThrow('did not confirm an active workflow run');
       await management.stopManagement(config, managementKey(path));
       await expect(review()).rejects.toThrow('STOP is active');
       expect(publish).toHaveBeenCalledTimes(1);

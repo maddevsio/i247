@@ -3,7 +3,7 @@ import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { z } from 'zod';
 import { checkWorkflowCi } from '../ci/workflow-ci.js';
-import { publishReviewComment } from '../cli/verb-publication.js';
+import { publishReviewComment, reconcileDecisionComment } from '../cli/verb-publication.js';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
 import { decisionPermission, decisionsFor, validateDecisionNotes } from '../config/decision-policy.js';
@@ -121,24 +121,25 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
   const decision = { purpose, revision, thread, verdict: observed.verdict, notes: observed.notes };
   const slot = retry ? 'acceptance-retry' : purpose;
   const request = decisionRequest(assignment, candidate, purpose, retry, revision);
+  const admitWriter = () => recovery ? recovery.verify()
+    : requireWorkflowWriter(config, configPath, retryRun ?? assignment.run, retryRun ? 'i247-retry-acceptance' : 'task');
   const publication = await withIssueWriter(candidate.repository, candidate.pr, async () => {
     await requireCurrentScope(configPath, assignment);
     decisionRevision(await requireCurrentCi(configPath, assignment, candidate), revision);
     if (purpose === 'acceptance') {
       await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
     }
-    if (recovery) await recovery.verify();
-    else await requireWorkflowWriter(config, configPath, retryRun ?? assignment.run,
-      retryRun ? 'i247-retry-acceptance' : 'task');
+    await admitWriter();
     const saved = await saveWorkflowDecision(config, key, assignment, candidate, decision, undefined, slot);
     if (saved) return verifyWorkflowDecisionComment(assignment, candidate, purpose, {
       ...decision, publication: saved, retry, marker: policy.marker, writer: contract.bodyWriter,
     }).html_url;
     decisionRevision(await requireCurrentCi(configPath, assignment, candidate), revision);
     verifyBodyWriter(settings);
-    if (recovery) await recovery.verify();
+    await admitWriter();
     assertManagementRunning(config, configPath);
-    const url = publishReviewComment(settings, candidate.pr, candidate.head, decision.verdict, decisionNotes(decision.notes, revision), request, policy.marker);
+    const publish = recovery ? reconcileDecisionComment : publishReviewComment;
+    const url = publish(settings, candidate.pr, candidate.head, decision.verdict, decisionNotes(decision.notes, revision), request, policy.marker);
     await saveWorkflowDecision(config, key, assignment, candidate, decision, url, slot);
     return url;
   });

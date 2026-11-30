@@ -14,6 +14,11 @@ const publicationCommentSchema = z.object({ html_url: z.url(), body: z.string(),
 
 export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review', observations?: PublicationObservations) {
   if (!observations?.candidate) retirePublications(settings, settings.issue);
+  return reconcileDecisionComment(settings, pr, sha, verdict, notes, requestId, marker, observations);
+}
+
+/** Reconcile the exact comment without retiring issue-body publications. */
+export function reconcileDecisionComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker: string, observations?: PublicationObservations) {
   const root = `repos/${settings.repository}`;
   const current = publishedPullHeadSchema.parse(github(`${root}/pulls/${pr}`));
   if (current.head.sha !== sha) throw new Error('Decision candidate changed before comment publication');

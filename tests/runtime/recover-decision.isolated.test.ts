@@ -1,3 +1,6 @@
+import * as githubProcess from '../../src/github/github-process.js';
+import { replaceBodyState } from '../../src/publication/github-body.js';
+import { canonicalState, canonicalText } from '../fixtures/github-fixture.js';
 import * as ci from '../../src/ci/workflow-ci.js';
 import * as publication from '../../src/cli/verb-publication.js';
 import * as github from '../../src/pr/pr-observation.js';
@@ -68,7 +71,7 @@ function mockDecisionPublication(assignment: Awaited<ReturnType<typeof recordFix
   });
   vi.spyOn(github, 'verifyBodyWriter').mockReturnValue(undefined);
   const read = vi.spyOn(github, 'github');
-  return vi.spyOn(publication, 'publishReviewComment').mockImplementation((settings, _pr, head, verdict, notes, request, marker = 'Review') => {
+  return vi.spyOn(publication, 'reconcileDecisionComment').mockImplementation((settings, _pr, head, verdict, notes, request, marker = 'Review') => {
     const body = publication.decisionCommentBody(head, verdict, notes, request, marker);
     read.mockReturnValue({ html_url: reviewUrl, body, user: { login: settings.bodyWriter }, created_at: '2026-03-01T00:00:00Z' });
     return reviewUrl;
@@ -216,5 +219,39 @@ it('requires the recoverer itself to be the current verified runtime on live con
     rmSync(slot);
     symlinkSync(process.cwd(), slot);
     await refuse('fails retained source verification');
+  });
+});
+
+it('reconciles the recovered comment while preserving an unrelated stale issue-body receipt', async () => {
+  await recoveryFixture(async ({ recover, publish }) => {
+    publish.mockRestore();
+    const state = canonicalState(878);
+    state.issue = 'https://github.com/team/target/issues/878';
+    state.requests.push({
+      id: 'unrelated-pending', digest: 'd'.repeat(64),
+      publication: { pr: 18, sha: 'd'.repeat(40), workCycle: 1, status: 'pending', error: null },
+    });
+    const issueBody = replaceBodyState(canonicalText, state);
+    let body: string | undefined;
+    const account = { login: 'writer' };
+    const issueEndpoint = 'repos/team/target/issues/878';
+    const githubRead = vi.mocked(github.github).mockImplementation((endpoint, update) => {
+      if (endpoint === issueEndpoint && !update) return { body: issueBody };
+      if (endpoint.endsWith('/pulls/18')) return { head: { sha }, state: 'open', merged: false };
+      if (endpoint.endsWith('/pulls/17')) return { head: { sha }, state: 'open', merged: false };
+      if (endpoint === 'user') return account;
+      if (endpoint.endsWith('/comments/1')) return { html_url: reviewUrl, body, user: account, created_at: '2026-03-01T00:00:00Z' };
+      throw new Error(`Unexpected GitHub request ${endpoint}`);
+    });
+    vi.spyOn(github, 'githubPages').mockImplementation(() => body ? [{ html_url: reviewUrl, body, user: account }] as never[] : []);
+    const transport = vi.spyOn(githubProcess, 'githubExec').mockImplementation((_file, args, options) => {
+      expect(args).toEqual(['api', 'repos/team/target/issues/17/comments', '--method', 'POST', '--input', '-']);
+      body = (JSON.parse(String(options?.input)) as { body: string }).body;
+      return '';
+    });
+    await recover();
+    await recover();
+    expect(transport).toHaveBeenCalledOnce();
+    expect(githubRead.mock.calls.some(([endpoint]) => endpoint === issueEndpoint || endpoint.endsWith('/pulls/18'))).toBe(false);
   });
 });

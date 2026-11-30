@@ -1,5 +1,6 @@
+import * as writer from '../../src/task/writer-release.js';
 import { writeFileSync } from 'node:fs';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
 import * as target from '../../src/ci/ci-merge-result.js';
@@ -245,5 +246,33 @@ it('delivers only the admitted T3 result and reconciles a replay without duplica
     await expect(deliver()).resolves.toMatchObject(delivered);
     expect(native.write).toHaveBeenCalledTimes(2);
     expect(native.read).not.toHaveBeenCalledWith(`repos/${candidate.repository}/pulls/908`);
+  });
+});
+
+it.each(['merge', 'close'])('revalidates the run before the %s mutation', async boundary => {
+  await withDeliveryFixture(async ({ native, verified, path, assignment, candidate }) => {
+    let retired = false;
+    const admission = vi.spyOn(writer, 'requireWorkflowWriter').mockImplementation(async () => {
+      if (retired) throw new Error('T3 did not confirm the selected active management workflow.');
+    });
+    onTestFinished(() => admission.mockRestore());
+    if (boundary === 'merge') {
+      const planned = verified.getMockImplementation()!;
+      verified.mockImplementationOnce(async (...args) => {
+        const result = await planned(...args);
+        retired = true;
+        return result;
+      });
+    } else {
+      const write = native.write.getMockImplementation()!;
+      native.write.mockImplementationOnce((...args) => {
+        const result = write(...args);
+        retired = true;
+        return result;
+      });
+    }
+    const actor = { role: 'dispatcher', sessionId: 'coordinator' };
+    await expect(deliverAssignedWorkflowTask(path, actor, assignment, candidate)).rejects.toThrow('selected active management workflow');
+    expect(mutations(native)).toEqual(boundary === 'merge' ? [] : [['pr', 'merge']]);
   });
 });
