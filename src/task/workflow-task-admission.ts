@@ -1,3 +1,4 @@
+import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { queueCapacity } from '../runtime/management-queue-scope.js';
 import { finishQueueAssignment, queuedCheckpoint, recordQueueAssignment } from '../runtime/management-queue-state.js';
 import type { WorkflowAssignment, WorkflowThread } from '../runtime/management-state.js';
@@ -160,9 +161,16 @@ export function managementQueueCapacity(path: string) {
   return queueCapacity(loadConfig(path));
 }
 
-export async function claimManagementQueuePage(path: string, input: {
+type QueueClaim = {
   parent: string; checkpoint: string; cursor: string | null; coordinator: { threadId: string; environment?: string };
-}) {
+};
+export function claimManagementQueuePage(path: string, input: QueueClaim, signal?: AbortSignal) {
+  return signal
+    ? runWorkflowCheck<Awaited<ReturnType<typeof observeManagementQueuePage>>>(new URL(import.meta.url), 'claimManagementQueuePage', [path, input], signal)
+    : observeManagementQueuePage(path, input);
+}
+
+async function observeManagementQueuePage(path: string, input: QueueClaim) {
   const config = loadConfig(path);
   const key = managementKey(path);
   const contract = config.githubReadiness;

@@ -14,6 +14,7 @@ export function readT3WorkflowSteps(runId: string, names: readonly string[]) {
         SELECT run_id AS runId, workflow, parent_run_id AS parentRunId, status, detail
         FROM workflow_runs WHERE run_id = ?
       `).get(runId);
+      if (names.length === 0) return { run, steps: [] };
       const step = db.prepare(`
         SELECT name, kind, status, thread_id AS threadId, environment_id AS environmentId, result_json
         FROM workflow_steps WHERE run_id = ? AND name = ?

@@ -6,8 +6,12 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { cliCommand } from './cli-command.js';
 import type { WorkflowThread } from './management-state.js';
 
+const runSchema = z.object({
+  runId: z.string(), workflow: z.string(), parentRunId: z.string().nullable(),
+  status: z.string().optional(), detail: z.string().nullable().optional(),
+});
 const observation = z.object({
-  run: z.object({ runId: z.string(), workflow: z.string(), parentRunId: z.string().nullable(), status: z.string().optional(), detail: z.string().nullable().optional() }),
+  run: runSchema,
   steps: z.array(z.object({
     name: z.string(), kind: z.string(), status: z.string(), result: z.unknown(),
     threadId: z.string().nullable(), environmentId: z.string().nullable(),
@@ -24,28 +28,30 @@ async function show(run: string) {
   return observation.parse(JSON.parse(result.stdout));
 }
 
-async function verifyManagementRunStatus(runId: string, workflow: string, allowed: string[], refusal: string) {
-  const { run } = await show(runId);
-  if (run.runId !== runId || run.workflow !== workflow || !allowed.includes(run.status ?? '')) {
+function requireManagementRunStatus(run: unknown, runId: string, workflow: string, allowed: string[], refusal: string) {
+  const parsed = runSchema.safeParse(run);
+  if (!parsed.success || parsed.data.runId !== runId || parsed.data.workflow !== workflow || !allowed.includes(parsed.data.status ?? '')) {
     throw new VerbRefusal(refusal);
   }
 }
 
-export function verifyActiveManagementRun(runId: string, workflow: string) {
-  return verifyManagementRunStatus(runId, workflow, ['running', 'waiting'], 'T3 did not confirm the selected active management workflow.');
+export async function verifyActiveManagementRun(runId: string, workflow: string) {
+  const { run } = readT3WorkflowSteps(runId, []);
+  requireManagementRunStatus(run, runId, workflow, ['running', 'waiting'], 'T3 did not confirm the selected active management workflow.');
 }
 
-export function verifyTerminalManagementRun(runId: string, workflow: string) {
-  return verifyManagementRunStatus(runId, workflow, ['completed', 'stopped', 'cancelled', 'skipped'],
+export async function verifyTerminalManagementRun(runId: string, workflow: string) {
+  const { run } = await show(runId);
+  requireManagementRunStatus(run, runId, workflow, ['completed', 'stopped', 'cancelled', 'skipped'],
     `Management workflow ${runId} must reach a terminal state before this SQLite upgrade.`);
 }
 
-export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string) {
-  return (await readTaskAgentReceipt(parentId, name, expected, briefing)).result;
+export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string, recheck?: number) {
+  return (await readTaskAgentReceipt(parentId, name, expected, briefing, recheck)).result;
 }
 
-export async function readTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string) {
-  const child = await taskRun(parentId, briefing ? [name, briefing] : [name]);
+export async function readTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string, recheck?: number) {
+  const child = await taskRun(parentId, briefing ? [name, briefing] : [name], recheck);
   const result = verifyAgentAfterBriefing(child.steps, name, expected, briefing);
   return { runId: child.run.runId, result };
 }
@@ -62,9 +68,10 @@ export async function verifyAcceptanceRetryAgent(runId: string, expected: Workfl
   return verifyAgentAfterBriefing(steps, 'decision-acceptance', expected, 'briefing-acceptance');
 }
 
-async function taskRun(taskId: string, names: readonly string[]) {
+async function taskRun(taskId: string, names: readonly string[], recheck?: number) {
   const { parent: parentId, issue } = workflowTaskParent(taskId);
-  const start = issue === null ? 'run-assigned-task/start' : `run-queued-task-${issue}/start`;
+  const invocation = recheck ? `run-queued-recheck-${issue}-${recheck}` : `run-queued-task-${issue}`;
+  const start = issue === null ? 'run-assigned-task/start' : `${invocation}/start`;
   const targeted = issue !== null;
   const parent = targeted ? observation.parse(readT3WorkflowSteps(parentId, [start])) : await show(parentId);
   const childId = parent.steps.find(step => step.name === start && step.kind === 'step' && step.status === 'completed')?.result;

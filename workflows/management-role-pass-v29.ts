@@ -1,6 +1,6 @@
 import { notificationReceipt } from './v17/notification.ts';
 import { hostReading, observationOperations, roleBudget, sensorOperations } from './management-observation.ts';
-import { candidateReceipt, guardedDelivery } from './management-delivery.ts';
+import { candidateReceipt, guardedDelivery } from './management-delivery-v29.ts';
 import { runtime } from './v9/shared.ts';
 
 type Cycle = typeof runtime.Type & {
@@ -130,14 +130,24 @@ export function continuousRolePasses(cycle: Cycle) {
       const actionable = (fact !== null && retained === undefined) || revision !== briefingRevision
         || Boolean(signature && (signature !== previousAlerts || retained));
       previousAlerts = signature;
+      const scoped = yield* passScope(cycle, round, actionable);
       const result = actionable
-        ? yield* act(cycle, round, fact, observations, revision, briefingRevision)
+        ? yield* act(scoped, round, fact, observations, revision, briefingRevision)
         : { action: 'no-action' as const, report: 'No actionable management input.' };
       briefingRevision = revision;
-      const failure = yield* finish(cycle, round, fact, result);
+      const failure = yield* finish(scoped, round, fact, result);
       if (failure) return failure;
     }
   });
+}
+
+function* passScope(cycle: Cycle, round: string, actionable: boolean) {
+  if (!actionable || cycle.issue !== undefined) return cycle;
+  const issue = yield* T3.step(`${round}-queue-scope`, { returns: Schema.NullOr(Schema.Number) }, Effect.tryPromise(async () => {
+    const operations = await observationOperations(cycle.runtimeRoot);
+    return operations.readManagementQueueIssue(cycle.configPath, cycle.run);
+  }));
+  return { ...cycle, issue: issue ?? undefined };
 }
 
 function* act(cycle: Cycle, round: string, fact: typeof factType.Type | null, observations: readonly typeof readingType.Type[], revision: number, previous: number) {

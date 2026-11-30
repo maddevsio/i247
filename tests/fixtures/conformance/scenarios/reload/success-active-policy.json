@@ -35,15 +35,6 @@
           "i247-management"
         ],
         "stdout": "{\"run\": {\"runId\": \"fixture-run\", \"workflow\": \"i247-management\", \"status\": \"running\"}}"
-      },
-      {
-        "args": [
-          "workflow",
-          "show",
-          "--json",
-          "fixture-run"
-        ],
-        "stdout": "{\"run\": {\"runId\": \"fixture-run\", \"workflow\": \"i247-management\", \"status\": \"running\", \"parentRunId\": null}, \"steps\": []}"
       }
     ]
   },
@@ -53,5 +44,10 @@
       "revision": 1,
       "above": 15
     }
+  },
+  "t3Journal": {
+    "runId": "fixture-run",
+    "workflow": "i247-management",
+    "status": "running"
   }
 }

@@ -218,3 +218,16 @@ function managementIssueAllowed(config: ReturnType<typeof loadConfig>, path: str
   const recorded = readWorkflowTaskState(config, path, issue);
   return recorded !== null && workflowTaskParent(recorded.assignment.run).parent === parent;
 }
+
+export function readManagementQueueIssue(path: string, run: string) {
+  const config = loadConfig(path);
+  if (!queueCapacity(config)) return null;
+  return readManagement(config, path, database => {
+    if (managementStopped(database) || recordedManagementRun(database, managementKey(path)) !== run) return null;
+    const row = database.prepare(`
+      SELECT a.issue FROM workflow_queue_task q JOIN workflow_assignment a ON a.run = q.run
+      WHERE q.parent = ? AND q.finished = 0 ORDER BY a.issue LIMIT 1
+    `).get(run);
+    return row ? Number(row.issue) : null;
+  });
+}

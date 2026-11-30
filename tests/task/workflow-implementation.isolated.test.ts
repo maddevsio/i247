@@ -87,7 +87,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
   });
 });
 
-it.each(['ci', 'review', 'acceptance', 'infra', 'stale', 'delivery', 'delivery-stop', 'acceptance-limit', 'infinite'])('continues the same workflow for actionable %s results only', cause => {
+it.each(['ci', 'review', 'acceptance', 'infra', 'stale', 'delivery', 'delivery-stop', 'parallel-delivery', 'acceptance-limit', 'infinite'])('continues the same workflow for actionable %s results only', cause => {
   const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));
   expect(() => execFileSync(process.execPath, ['--experimental-strip-types', probe, cause], { stdio: 'pipe' })).not.toThrow();
 });

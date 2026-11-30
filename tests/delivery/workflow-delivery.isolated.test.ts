@@ -4,7 +4,7 @@ import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
 import * as target from '../../src/ci/ci-merge-result.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
-import { deliverAssignedWorkflowTask } from '../../src/delivery/workflow-delivery.js';
+import { attemptAcceptedWorkflowDelivery, deliverAssignedWorkflowTask } from '../../src/delivery/workflow-delivery.js';
 import { mergeResultRef } from '../../src/delivery/merge-result.js';
 import * as githubProcess from '../../src/github/github-process.js';
 import * as github from '../../src/pr/pr-observation.js';
@@ -251,15 +251,25 @@ it('delivers only the admitted T3 result and reconciles a replay without duplica
   });
 });
 
-it('retries a transient pre-merge observation with the same accepted head and a single merge', async () => {
+it('distinguishes changed exact evidence from transport failures and recovers the same accepted head', async () => {
   await withDeliveryFixture(async ({ native, path, assignment, candidate, observeTuple, verified }) => {
     const actor = { role: 'dispatcher', sessionId: 'coordinator' };
+    const latestBase = vi.spyOn(target, 'observeBaseBranch').mockReturnValue(base);
+    const attempt = () => attemptAcceptedWorkflowDelivery(path, actor, { assignment, candidate }, { base, tested });
     observeTuple.mockImplementationOnce(() => { throw new Error('temporary GitHub outage'); });
-    const deliver = () => deliverAssignedWorkflowTask(path, actor, assignment, candidate);
-    await expect(deliver()).rejects.toThrow('temporary GitHub outage');
-    expect(mutations(native)).toEqual([]);
-    await expect(deliver()).resolves.toMatchObject({ head: candidate.head, merged: true, closed: true });
-    expect(verified).toHaveBeenCalledTimes(2);
-    expect(mutations(native)).toEqual([['pr', 'merge'], ['issue', 'close']]);
+    await expect(attempt()).resolves.toMatchObject({ status: 'blocked' });
+    verified.mockRejectedValueOnce('transport unavailable');
+    latestBase.mockImplementationOnce(() => { throw new Error('base lookup unavailable'); });
+    await expect(attempt()).resolves.toEqual({ status: 'blocked', reason: 'transport unavailable' });
+    latestBase.mockReturnValueOnce(tree);
+    verified.mockRejectedValueOnce(new Error('exact CI is stale'));
+    await expect(attempt()).resolves.toMatchObject({ status: 'stale' });
+    verified.mockRejectedValueOnce(new Error('GitHub regenerated the merge commit'));
+    observeTuple.mockReturnValueOnce({ head, base, merge: tree, ref: 'main', pr: 17 });
+    await expect(attempt()).resolves.toMatchObject({ status: 'stale' });
+    expect(native.write).not.toHaveBeenCalled();
+    await expect(attempt()).resolves.toEqual({ status: 'delivered', reason: null });
+    expect(native.write).toHaveBeenCalledTimes(2);
+    expect(native.state).toMatchObject({ merged: true, closed: true });
   });
 });

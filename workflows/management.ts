@@ -1,10 +1,10 @@
-import { queueLanes } from './management-queue-v28.ts';
-import { candidateReceipt, guardedDelivery } from './management-delivery.ts';
-import { continuousRolePasses } from './management-role-pass.ts';
+import { queueLanes } from './management-queue-v29.ts';
+import { candidateReceipt, guardedDelivery } from './management-delivery-v29.ts';
+import { continuousRolePasses } from './management-role-pass-v29.ts';
 import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
-import { task } from './task-implementation-v4/task.ts';
+import { task } from './task-implementation-v5/task.ts';
 import { intervals, observationOperations, readHost, roleBudget, roleRoute, sensorOperations } from './management-observation.ts';
 
 const route = Schema.Struct({
@@ -17,7 +17,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 28, payload: Schema.Struct({
+  { version: 29, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -41,7 +41,7 @@ export default T3.workflow(
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
     const claimed = issue === undefined ? null : yield* claimAssignment(paths, selected.run, selected.repository, issue, supervisor, coordinator);
     const assignment = claimed?.assignment;
-    const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment }, {
+    const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment, recheck: undefined }, {
       key: `assignment-${assignment.run}-${assignment.issue}`,
     })] : [];
     if (!selected.intervals) {
@@ -54,7 +54,7 @@ export default T3.workflow(
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget, issue };
     return yield* Effect.all([
       ...(assignment ? [recordContinuousTask(paths, assignment, work[0])] : []),
-      ...(selected.capacity ? queueLanes({ ...flowScope, waitMs: selected.intervals.coordinatorWaitMs, role: selected.coordinator.role, coordinator }, selected.capacity)
+      ...(selected.capacity ? queueLanes({ ...flowScope, project: selected.project, waitMs: selected.intervals.coordinatorWaitMs, role: selected.coordinator.role, coordinator }, selected.capacity)
         : [coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded)]),
       continuousRolePasses({ ...cycle, direction: "scope", audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
       continuousRolePasses({ ...cycle, direction: "execution", audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),

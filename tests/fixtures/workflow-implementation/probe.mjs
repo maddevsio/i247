@@ -18,12 +18,12 @@ const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), test
 const verdictUrl = 'https://example.invalid/pr/17#decision';
 const events = [];
 const ciRequests = [];
-const effect = run => ({ *[Symbol.iterator]() { return yield run; } });
+const effect = run => ({ *[Symbol.iterator]() { return yield () => run(AbortSignal.timeout(5000)); } });
 
 const signal = new AbortController().signal;
 globalThis.Effect = { fn: run => run, gen: run => ({ [Symbol.iterator]: run }), tryPromise: run => effect(() => run(signal)) };
 globalThis.Schema = {
-  Struct: fields => ({ fields }), NullOr: schema => schema,
+  Struct: fields => ({ fields }), NullOr: schema => schema, optional: schema => schema,
   Union: schemas => schemas, Literal: value => value,
   String: {}, Number: {}, Boolean: {},
 };
@@ -38,11 +38,14 @@ globalThis.T3 = {
     const attempt = name === 'implement-approved-issue' ? 0 : Number(name.split('-').at(-1));
     return { thread: options.thread, value: candidate(headFor(attempt)) };
   }),
-  invoke: (name, _definition, input, options) => effect(() => {
-    assert.deepEqual(input.assignment, assignment);
-    assert.equal(options.key, assignment.run);
+  invoke: (name, definition, input, options) => effect(async () => {
     events.push({ name });
-    return { outcome: 'completed', value: candidate(before) };
+    if (input.recheck) {
+      assert.equal(options.key, `${input.assignment.run}/recheck-${input.recheck.ordinal}`);
+      return { outcome: 'completed', value: await execute(definition.run(input)) };
+    }
+    assert.equal(options.key, input.assignment.run);
+    return { outcome: 'completed', value: { ...queuedCandidate(input.assignment), ci: checked } };
   }),
   wait: name => effect(() => { events.push({ name }); return { _tag: 'None' }; }),
   stop: reason => effect(() => { throw new Error(reason); }),
@@ -97,39 +100,73 @@ const fixture = {
   },
 };
 
+const queuedCandidate = selected => ({ ...candidate(before), pr: selected.issue });
+
 async function checkQueueDelivery(input) {
-  let claimed = false;
+  const parallel = failure === 'parallel-delivery';
+  const count = parallel ? 2 : 1;
+  const refreshed = { ...checked, base: 'e'.repeat(40), tested: 'f'.repeat(40) };
+  let headBase = checked.base;
   let attempts = 0;
+  const released = [];
+  let started = 0;
+  let both;
+  const accepted = new Promise(resolve => { both = resolve; });
   Object.assign(fixture, {
-    claimQueue: async () => {
-      const result = { stopped: claimed, assignment: claimed ? null : assignment, cursor: null };
-      claimed = true;
-      return result;
+    claimQueue: async (_path, { checkpoint }, signal) => {
+      assert(signal instanceof AbortSignal);
+      const slot = Number(checkpoint.split('-')[1]);
+      if (!checkpoint.endsWith('-1')) return { stopped: true, assignment: null, cursor: null };
+      const issue = assignment.issue + slot - 1;
+      return { stopped: false, assignment: { ...assignment, issue, run: `${assignment.run}/issue-${issue}` }, cursor: null };
     },
-    releaseSlot: async (_path, scope) => {
-      assert.deepEqual(scope, assignment);
-      assert.equal(attempts, 2);
-      return true;
-    },
+    releaseSlot: async (_path, scope) => { released.push(scope.issue); return true; },
     readPass: async () => ({ stopped: failure === 'delivery-stop' && attempts === 1 }),
-    deliver: async (_path, actor, scope, revision) => {
+    deliver: async (_path, actor, selected, revision, signal) => {
+      assert(signal instanceof AbortSignal);
       assert.deepEqual(actor, { role: 'dispatch', sessionId: worker.threadId });
-      assert.deepEqual(scope, assignment);
-      assert.deepEqual(revision, candidate(before));
-      if (++attempts === 1) throw new Error('GitHub temporarily unavailable before merge');
-      return { merged: true, closed: true };
+      assert.deepEqual({ repository: selected.candidate.repository, head: selected.candidate.head, pr: selected.candidate.pr }, queuedCandidate(selected.assignment));
+      attempts++;
+      if (!parallel && attempts === 1) throw new Error('GitHub temporarily unavailable before merge');
+      if (parallel && ++started <= count) {
+        if (started === count) both();
+        await accepted;
+      }
+      if (revision.base !== headBase) return { status: 'stale', reason: 'base moved' };
+      headBase = refreshed.base;
+      events.push({ name: 'merged', issue: selected.assignment.issue });
+      return { status: 'delivered', reason: null };
+    },
+    ci: async (_path, _scope, _candidate, dispatch) => {
+      ciRequests.push(dispatch);
+      return refreshed;
+    },
+    publish: async (_path, _scope, selected, purpose, thread, attempt, ordinal) => {
+      assert.equal(attempt, 0);
+      assert.equal(thread.threadId, `briefing-${purpose}-recheck-${ordinal}`);
+      assert.equal(selected.head, before);
+      events.push({ name: 'recheck-decision', purpose });
+      return { approved: true, publication: verdictUrl };
     },
   });
   adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass' });
   adapter('task/workflow-task-admission.js', { claimManagementQueuePage: 'claimQueue', releaseManagementQueueSlot: 'releaseSlot' });
-  adapter('delivery/workflow-delivery.js', { deliverAssignedWorkflowTask: 'deliver' });
-  const { queueLanes } = await import('../../../workflows/management-queue-v28.ts');
-  const [lane] = queueLanes({ ...input, run: assignment.run, coordinator: worker, role: 'dispatch', waitMs: 1 }, 1);
-  assert.equal(await execute(lane[Symbol.iterator]()), 'STOP is active');
-  assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, 1);
-  assert(events.some(event => event.name === 'queue-1-1-deliver-1-retry'));
-  assert.equal(attempts, failure === 'delivery-stop' ? 1 : 2);
-  assert.equal(events.filter(event => event.name === 'queue-1-1-release').length, failure === 'delivery-stop' ? 0 : 1);
+  adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
+  adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
+  adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish' });
+  const { queueLanes } = await import('../../../workflows/management-queue-v29.ts');
+  const lanes = queueLanes({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 }, count);
+  assert.deepEqual(await Promise.all(lanes.map(lane => execute(lane[Symbol.iterator]()))), Array(count).fill('STOP is active'));
+  assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, count);
+  assert(!events.some(event => event.name === 'open-implementer'));
+  assert.equal(released.length, failure === 'delivery-stop' ? 0 : count);
+  if (parallel) {
+    assert.deepEqual(events.filter(event => event.name === 'recheck-decision').map(event => event.purpose), ['review', 'acceptance']);
+    assert.deepEqual(ciRequests, [true]);
+    assert.equal(events.filter(event => event.name === 'merged').length, 2);
+  } else {
+    assert(events.some(event => event.name === 'queue-1-1-deliver-1-retry'));
+  }
 }
 
 function adapter(path, names) {
@@ -145,9 +182,9 @@ try {
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
 
-  const { task } = await import('../../../workflows/task-implementation-v4/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v5/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
-  if (failure === 'delivery' || failure === 'delivery-stop') {
+  if (['delivery', 'delivery-stop', 'parallel-delivery'].includes(failure)) {
     await checkQueueDelivery(input);
   } else if (failure === 'infra') {
     await assert.rejects(execute(task.run(input)), /Candidate CI failure/);

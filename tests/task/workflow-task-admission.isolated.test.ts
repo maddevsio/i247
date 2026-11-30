@@ -9,7 +9,7 @@ import { replaceBodyState } from '../../src/publication/github-body.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
 import { nativeIssueSchema } from '../../src/native/native-schema.js';
 import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
-import { recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
+import { readManagementQueueIssue, recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
 import { implementationRoute } from '../../src/task/workflow-implementation.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import { assignWorkflowTask, claimManagementQueuePage, claimWorkflowTask, managementQueueCapacity, managementRoute, observeWorkflowClaim, releaseManagementQueueSlot } from '../../src/task/workflow-task-admission.js';
@@ -189,6 +189,8 @@ it('admits independent work with a large history and revisits a dependency under
     const [first, duplicate] = await Promise.all([claim('first'), claim('parallel')]);
     expect([first, duplicate].filter(result => result.assignment)).toHaveLength(1);
     const winner = first.assignment ? first : duplicate;
+    expect(readManagementQueueIssue(path, receipt.runId)).toBe(878);
+    expect(readManagementQueueIssue(path, 'another-run')).toBeNull();
     expect(winner.assignment).toMatchObject({ run: 'queue-run/issue-878', issue: 878 });
     await expect(claim(first.assignment ? 'first' : 'parallel')).resolves.toEqual(winner);
     await expect(claim('next')).resolves.toMatchObject({ assignment: null, cursor: 'waiting:' });
@@ -196,6 +198,7 @@ it('admits independent work with a large history and revisits a dependency under
     blocker = 'CLOSED';
     await expect(claim('still-full', 'waiting:')).resolves.toMatchObject({ assignment: null });
     await releaseManagementQueueSlot(path, winner.assignment!);
+    expect(readManagementQueueIssue(path, receipt.runId)).toBeNull();
     const second = await claim('after-close', 'waiting:');
     expect(second.assignment).toMatchObject({ run: 'queue-run/issue-879', issue: 879 });
     await expect(assignWorkflowTask(path, 879)).resolves.toEqual(second.assignment);
@@ -204,6 +207,7 @@ it('admits independent work with a large history and revisits a dependency under
     readIssue.mockReturnValueOnce({ ...issue, number: 879, html_url: delayedUrl, body: 'Scope changed' });
     await expect(assignWorkflowTask(path, 879)).rejects.toThrow('approved requirements changed');
     await stopManagement(config, key);
+    expect(readManagementQueueIssue(path, receipt.runId)).toBeNull();
     observe.mockClear();
     await expect(claim('stop')).resolves.toMatchObject({ stopped: true });
     expect(observe).not.toHaveBeenCalled();
@@ -227,6 +231,7 @@ it('bounds queue reads and verifies scope, capacity and the selected coordinator
   await withStartupFixture(async ({ config, path }) => {
     const claim = (checkpoint: string, cursor: string | null = null) =>
       claimManagementQueuePage(path, { parent: 'queue-run', checkpoint, cursor, coordinator: owner });
+    expect(readManagementQueueIssue(path, 'queue-run')).toBeNull();
     await expect(claim('disabled')).rejects.toThrow('Configure exclusive management');
     const { key, receipt } = await prepareQueue(config, path);
     delete config.tasks.maxActive;
