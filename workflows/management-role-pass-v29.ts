@@ -47,8 +47,8 @@ function* finish(cycle: Cycle, round: string, fact: typeof factType.Type | null,
     yield* guardedDelivery(`${round}-deliver`, cycle, { run, issue: ready.issue, requirements: ready.requirements }, ready, audience, thread);
   }
   if (result.action === 'handoff' || result.action === 'escalate') {
-    const failure = yield* routeReport(cycle, round, fact, result.action, result.report);
-    if (failure) return failure;
+    const refusal = yield* routeReport(cycle, round, fact, result.action, result.report);
+    if (refusal) return refusal.stopReason;
   }
   if (fact) yield* T3.step(`${round}-acknowledge`, { returns: Schema.Boolean }, Effect.tryPromise(async () => {
     const operations = await observationOperations(runtimeRoot);
@@ -61,8 +61,11 @@ function* routeReport(cycle: Cycle, round: string, fact: typeof factType.Type | 
   const { audience, configPath, run, thread } = cycle;
   const observation = fact?.observation;
   const issue = observation?.source === 'management-report' ? observation.issue : cycle.issue;
-  if (issue === undefined || (action === 'handoff' && fact?.observation.source === 'management-report')) {
-    return 'Management routing requires approved scope and cannot return a routed blocker to its sender. The fact is retained.';
+  if (issue === undefined || (action === 'handoff' && observation?.source === 'management-report')) {
+    const reason = 'Management routing requires approved scope and cannot return a routed blocker to its sender. The fact is retained.';
+    if (cycle.direction !== 'scope' || action !== 'handoff') return { stopReason: reason };
+    yield* T3.step(`${round}-handoff-refused`, { returns: Schema.String }, Effect.tryPromise(async () => reason));
+    return { stopReason: null };
   }
   const routed = yield* T3.step(`${round}-${action}`, { returns: notificationReceipt }, Effect.tryPromise(async () => {
     const operations = await observationOperations(cycle.runtimeRoot);
@@ -71,7 +74,7 @@ function* routeReport(cycle: Cycle, round: string, fact: typeof factType.Type | 
     });
   }));
   return routed.status === 'unknown' || routed.status === 'disabled'
-    ? `Management ${action} is ${routed.status}. The disposition is recorded and any pending fact is retained.`
+    ? { stopReason: `Management ${action} is ${routed.status}. The disposition is recorded and any pending fact is retained.` }
     : null;
 }
 
