@@ -17,7 +17,7 @@ import { workflowDatabasePath } from '../../src/config/state/workflow-migrations
 import { runCli } from '../../src/cli/cli.js';
 import { activateRuntime } from '../../src/runtime/harness-runtime.js';
 import { readWorkflowTaskState, stopManagement } from '../../src/runtime/management-state.js';
-import { recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
+import { recordFixtureQueuedRecovery, recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 vi.mock('node:child_process', { spy: true });
@@ -27,20 +27,23 @@ const sha = 'a'.repeat(40);
 const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40) };
 const reviewUrl = 'https://github.com/team/target/pull/17#issuecomment-1';
 
-async function recoveryFixture(action: (fixture: Awaited<ReturnType<typeof prepareRecovery>>) => Promise<void>) {
+async function recoveryFixture(action: (fixture: Awaited<ReturnType<typeof prepareRecovery>>) => Promise<void>, queued = false) {
   await withStartupFixture(async ({ config, path, root }) => {
-    await action(await prepareRecovery(config, path, root));
+    await action(await prepareRecovery(config, path, root, queued));
   });
 }
 
-async function prepareRecovery(config: Parameters<typeof selectFixtureDecisionRoles>[0], path: string, root: string) {
+async function prepareRecovery(config: Parameters<typeof selectFixtureDecisionRoles>[0], path: string, root: string, queued: boolean) {
   const contract = selectFixtureDecisionRoles(config, { issue: 878, environment: 'fixture', project: 't3-project', scopeLabel: 'Approved' });
-  writeFileSync(path, stringify(config));
-  const { key, assignment, candidate } = await recordFixtureWorkflowCandidate(config, path, {
+  const selection = {
     runId: 'parent', issue: 878, requirements: 'scope',
     worker: { threadId: 'implementer', environment: 'fixture' },
     candidate: { pr: 17, head: sha, repository: contract.repository },
-  });
+  };
+  const { key, assignment, candidate } = queued
+    ? await recordFixtureQueuedRecovery(config, path, root, selection)
+    : await recordFixtureWorkflowCandidate(config, path, selection);
+  writeFileSync(path, stringify(config));
 
   const release = join(root, 'release-legacy'), previous = join(root, 'previous');
   const launcher = join(release, 'bin', 'i247.mjs');
@@ -54,7 +57,7 @@ async function prepareRecovery(config: Parameters<typeof selectFixtureDecisionRo
     writeFileSync(join(candidate, '.exact-ci-decisions'), 'exact-ci\n');
     return label;
   }, () => {});
-  const runtime = await mockNativeRecovery(path, launcher, release, root);
+  const runtime = await mockNativeRecovery(path, launcher, release, root, queued);
   const output = vi.fn<(value: string) => void>();
   const args = ['start', '--mode', 'recover-decision', '--config', path, '--issue', '878', '--pr', '17', '--sha', sha, '--format', 'json'];
   const recover = (flags = args) => runCli(flags, output);
@@ -78,9 +81,9 @@ function mockDecisionPublication(assignment: Awaited<ReturnType<typeof recordFix
   });
 }
 
-async function mockNativeRecovery(path: string, launcher: string, release: string, root: string) {
+async function mockNativeRecovery(path: string, launcher: string, release: string, root: string, queued: boolean) {
   const initial = {
-    status: 'paused', systemRole: 'system', head: sha, threadId: 'reviewer', environmentId: null as string | null,
+    status: 'paused', suffix: queued ? 'review-1' : 'review', childParent: 'parent', systemRole: 'system', head: sha, threadId: 'reviewer', environmentId: null as string | null,
     briefingRead: true, briefingEnvironment: null as string | null, briefingText: '', dirty: false, revision: sha,
   };
   const statePath = join(root, 'steps.json');
@@ -122,6 +125,39 @@ it('recovers and deduplicates the original decision after two rotations without 
     await refuse('no paused decision checkpoint');
     expect(publish).toHaveBeenCalledTimes(1);
   });
+});
+
+it('recovers the numbered checkpoint of the recorded queue child and rejects a foreign child or parent pin', async () => {
+  await recoveryFixture(async ({ recover, refuse, runtime, config, key, publish, output, assignment, candidate, path }) => {
+    for (const run of ['parent/issue-879', 'parent/issue-0878']) {
+      await expect(publishRecoveredDecision(path, { ...assignment, run }, candidate)).rejects.toThrow('recorded legacy assignment');
+    }
+    const observe = vi.mocked(ci.checkWorkflowCi);
+    const current = await observe(path, assignment, candidate, false);
+    observe.mockResolvedValueOnce({ ...current, base: 'd'.repeat(40) });
+    await refuse('does not identify the current exact CI revision');
+    expect(publish).not.toHaveBeenCalled();
+    runtime.edit({ childParent: 'foreign' });
+    await refuse('does not belong');
+    runtime.edit({ childParent: 'parent' });
+    await recover();
+    await recover();
+    expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ run: 'child', publication: reviewUrl });
+    const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+    try {
+      const verifyAssignment = () => expect(publishRecoveredDecision(path, assignment, candidate)).rejects.toThrow('recorded legacy assignment');
+      db.exec("UPDATE workflow_queue_task SET parent = 'foreign'");
+      await verifyAssignment();
+      db.exec("UPDATE workflow_queue_task SET parent = 'parent'; UPDATE workflow_schema SET revision = 7");
+      await verifyAssignment();
+      db.exec('UPDATE workflow_schema SET revision = 9');
+      db.prepare('UPDATE workflow_runtime_pin SET source = ?, sha = ? WHERE operation = ?').run('/other/release', sha, key);
+    } finally { db.close(); }
+    await refuse('without a runtime pin');
+    await stopManagement(config, key);
+    await refuse('STOP is active');
+    expect(publish).toHaveBeenCalledOnce();
+  }, true);
 });
 
 it('refuses untrusted briefing evidence, a different candidate and STOP', async () => {
