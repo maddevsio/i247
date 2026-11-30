@@ -1,3 +1,4 @@
+import { workflowTaskParent } from '../runtime/management-queue-scope.js';
 import { configCommandFlag } from '../config/config-source.js';
 import { repositoryDefaultBranch } from '../github/repository-default.js';
 import { spawnSync } from 'node:child_process';
@@ -5,6 +6,10 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runtimeRoot } from '../runtime/harness-runtime.js';
+import type { FactoryConfig } from '../config/config.js';
+import { managementStopped, readManagement } from '../runtime/management-state.js';
+import { activeDispatchTask, verifyActiveManagementRun, verifyActiveTaskRun } from '../runtime/workflow-receipts.js';
+import { readRuntimePin } from '../runtime/workflow-runtime-pin.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const releaseBudgetMs = 60_000;
@@ -22,11 +27,7 @@ function releasedWriter(source: string, wait = false, desiredConfig?: string): b
   try {
     const head = git(source, 'rev-parse', 'HEAD');
     if (cleanWriterSource(source, desiredConfig)) {
-      const marker = join(source, '.verified-runtime.json');
-      if (existsSync(marker) && ['current', 'previous'].some(name => {
-        const link = join(runtimeRoot(), name);
-        return existsSync(link) && realpathSync(link) === source;
-      }) && (JSON.parse(readFileSync(marker, 'utf8')) as { sha: string }).sha === head) return true;
+      if (verifiedRevision(source, head) && activatedRuntime(source)) return true;
       const branch = repositoryDefaultBranch(source);
       if (cleanPrimary(source, branch, desiredConfig)) {
         if (git(source, 'rev-parse', `origin/${branch}`) === head) return true;
@@ -35,6 +36,85 @@ function releasedWriter(source: string, wait = false, desiredConfig?: string): b
     }
   } catch { /* Missing or invalid release evidence fails closed. */ }
   return false;
+}
+
+function activatedRuntime(source: string) {
+  return ['current', 'previous'].some(name => {
+    const link = join(runtimeRoot(), name);
+    return existsSync(link) && realpathSync(link) === source;
+  });
+}
+
+function verifiedRevision(source: string, head: string) {
+  const marker = join(source, '.verified-runtime.json');
+  return existsSync(marker) && (JSON.parse(readFileSync(marker, 'utf8')) as { sha: string }).sha === head;
+}
+
+/** Only a clean verified release in an activation slot can reserve a launch pin. */
+export function workflowLaunchPin() {
+  return cleanVerifiedPin(true);
+}
+
+function cleanVerifiedPin(forLaunch = false) {
+  try {
+    if (forLaunch && !activatedRuntime(sourceRoot)) return;
+    const sha = git(sourceRoot, 'rev-parse', 'HEAD');
+    if (verifiedRevision(sourceRoot, sha) && cleanWriterSource(sourceRoot)) return { source: sourceRoot, sha };
+  } catch { /* Missing or invalid release evidence grants no pin. */ }
+}
+
+/** Inspect a retained release using the same marker, tracked source and commit evidence as the writer. */
+export function requireVerifiedRelease(source: string): string {
+  const sha = git(source, 'rev-parse', 'HEAD');
+  if (!verifiedRevision(source, sha) || !cleanWriterSource(source)) {
+    throw new VerbRefusal('The recorded workflow release fails retained source verification.');
+  }
+  return sha;
+}
+
+export function requireCurrentWorkflowWriter(testFixture: boolean, root: string): void {
+  if (testFixture) return;
+  if (realpathSync(join(root, 'current')) !== sourceRoot) throw new VerbRefusal('Decision recovery requires the current verified runtime.');
+  requireVerifiedRelease(sourceRoot);
+}
+
+/** Check the exact T3 run before allowing an activated or pinned release to write. */
+export async function requireWorkflowWriter(config: FactoryConfig, path: string, run: string, workflow: 'task' | 'i247-management' | 'i247-retry-acceptance', recheck?: number) {
+  if (config.githubReadiness!.testFixture) return;
+  const { parent } = workflowTaskParent(run);
+  if (workflow === 'task') await verifyActiveTaskRun(run, recheck);
+  else await verifyActiveManagementRun(parent, workflow);
+  requireRunPin(config, path, parent, workflow === 'task' ? 'i247-management' : workflow);
+}
+
+export function bindWorkflowDispatchWriter(config: FactoryConfig, path: string, task: string): () => void {
+  if (config.githubReadiness!.testFixture) return () => {};
+  const { parent } = workflowTaskParent(task);
+  const child = activeDispatchTask(task);
+  requireRunPin(config, path, parent, 'i247-management');
+  return () => {
+    requireRunPin(config, path, parent, 'i247-management');
+    if (activeDispatchTask(task) !== child) throw new VerbRefusal('The active T3 task changed during CI dispatch.');
+  };
+}
+
+function requireRunPin(config: FactoryConfig, path: string, parent: string, workflow: string) {
+  const recorded = readManagement(config, path, database => {
+    if (managementStopped(database)) throw new VerbRefusal('STOP is active for this installation.');
+    return readRuntimePin(database, parent, workflow);
+  });
+  const admitted = recorded && (recorded.source === null && recorded.sha === null
+    ? releasedWriter(sourceRoot, true)
+    : matchesVerifiedPin(recorded));
+
+  if (!admitted) {
+    throw new VerbRefusal('Live workflow writes require a verified release pinned to the confirmed run.');
+  }
+}
+
+function matchesVerifiedPin(recorded: { source?: unknown; sha?: unknown }) {
+  const actual = cleanVerifiedPin();
+  return actual && actual.source === recorded.source && actual.sha === recorded.sha;
 }
 
 /** Only a desired-config operation may separate its exact tracked target from executing code. */

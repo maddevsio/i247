@@ -124,9 +124,16 @@ const schemaV8 = `
   );
 `;
 
-const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8];
+const schemaV9 = `
+    CREATE TABLE workflow_runtime_pin (
+      operation TEXT PRIMARY KEY, source TEXT, sha TEXT
+    );
+  `;
+
+const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8, schemaV9];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
+export const workflowRuntimePinRevision = 9;
 export const policyStorageRevision = 4;
 export const queueStorageRevision = 8;
 

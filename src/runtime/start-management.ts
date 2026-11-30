@@ -1,3 +1,4 @@
+import { workflowLaunchPin } from '../task/writer-release.js';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { managementIntervals } from './management-intervals.js';
 import type { ExecFileSyncOptionsWithStringEncoding } from 'node:child_process';
@@ -19,7 +20,7 @@ const receiptSchema = z.object({ run: z.object({
 }) });
 
 export async function startManagement({ values, output }: CliContext) {
-  if (values.issue || values.pr || values.sha) throw new VerbRefusal('--issue, --pr and --sha require --mode retry-acceptance');
+  if (values.issue || values.pr || values.sha) throw new VerbRefusal('--issue, --pr and --sha require --mode retry-acceptance or recover-decision');
   const { configPath, config, management, key } = managementConfiguration(values.config);
   if (Object.values(config.roles).some(role => role.sensors)) {
     const { validateRoleSensorLists } = await import('./management-sensors.js');
@@ -31,7 +32,7 @@ export async function startManagement({ values, output }: CliContext) {
   const execute = await workflowExecutor();
   const run = await recordManagementRun(config, key, () => launchWorkflow(execute, {
     ref: management.ref, configPath, key, params: { ...management.params, project },
-  }));
+  }), workflowLaunchPin());
   output(run, () => {
     const next = run.status === 'paused'
       ? `next: inspect the paused run in the same T3 environment. If role resolution failed before the launch receipt was recorded, run t3 workflow resume ${JSON.stringify(run.runId)}.\n`

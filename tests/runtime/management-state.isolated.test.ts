@@ -1,6 +1,6 @@
 import { copyFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, requireWorkflowApproval, requireWorkflowCandidate, saveWorkflowDecision } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -77,14 +77,22 @@ it('reconciles concurrent stable-key launches and records a late receipt without
   });
 });
 
-it('reconciles the same native run after a lost launch response and refuses a foreign one', async () => {
+it('reconciles an uncertain launch only from the reserved runtime and leaves confirmed pins intact', async () => {
   await withStartupFixture(async ({ config, path }) => {
     const key = managementKey(path);
+    const pin = { source: '/runtime/release-original', sha: 'a'.repeat(40) };
+    const newRuntime = { source: '/runtime/release-updated', sha: 'b'.repeat(40) };
     const native = receipt('already-started');
+    const launch = vi.fn(() => native);
     await expect(recordManagementRun(config, key, () => {
       throw new Error('native launch response lost');
-    })).rejects.toThrow('response lost');
-    await expect(recordManagementRun(config, key, () => native)).resolves.toEqual(native);
-    await expect(recordManagementRun(config, key, () => receipt('foreign'))).rejects.toThrow('different run');
+    }, pin)).rejects.toThrow('response lost');
+    for (const conflicting of [undefined, newRuntime, { ...pin, sha: newRuntime.sha }]) {
+      await expect(recordManagementRun(config, key, launch, conflicting)).rejects.toThrow('original verified runtime');
+    }
+    expect(launch).not.toHaveBeenCalled();
+    await expect(recordManagementRun(config, key, launch, pin)).resolves.toEqual(native);
+    await expect(recordManagementRun(config, key, launch, newRuntime)).resolves.toEqual(native);
+    await expect(recordManagementRun(config, key, () => receipt('foreign'), pin)).rejects.toThrow('different run');
   });
 });

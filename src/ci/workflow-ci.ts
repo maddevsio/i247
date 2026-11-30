@@ -5,7 +5,7 @@ import { ciEvidence, ciResult, requestSchema, type CiRequest } from './ci-eviden
 import { dispatchCi } from '../ci/queue-ci.js';
 import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { requireReleasedWriter } from '../task/writer-release.js';
+import { bindWorkflowDispatchWriter } from '../task/writer-release.js';
 import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
 import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implementation.js';
 
@@ -163,7 +163,11 @@ function requireExactSuccess(result: Snapshot, candidate: WorkflowCandidate, wor
 }
 
 function dispatchWorkflowCi({ configPath, config, assignment, candidate }: CiContext, route: ReturnType<typeof implementationRoute>, state: Snapshot) {
-  requireReleasedWriter(config.githubReadiness!.testFixture, configPath);
+  const verifyWriter = bindWorkflowDispatchWriter(config, configPath, assignment.run);
+  const beforeWrite = () => {
+    verifyWriter();
+    assertManagementRunning(config, configPath);
+  };
   return dispatchCi(config, config.id, candidate.pr, candidate.head, route.branch, state, 'ordinary', undefined, snapshot => {
     assertManagementRunning(config, configPath);
     const baseRef = verifyWorkflowPull(route, assignment.issue, candidate);
@@ -171,7 +175,7 @@ function dispatchWorkflowCi({ configPath, config, assignment, candidate }: CiCon
       throw new VerbRefusal('CI dispatch snapshot does not match the current assigned PR base.');
     }
     assertManagementRunning(config, configPath);
-  });
+  }, beforeWrite);
 }
 
 
