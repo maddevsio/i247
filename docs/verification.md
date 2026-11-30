@@ -92,3 +92,24 @@ that reloads the whole CLI graph. Keep distinct module mock environments isolate
 A consolidation must preserve every assertion and map original test names/files
 to their replacement; 100% coverage alone does not prove behavioral equivalence.
 See the [suite review](test-suite-review.md) for inventory and mapping evidence.
+
+## Issue #901 T3 pilot
+
+On 2026-11-30, the standard `i247 start` command launched
+`i247-management` v24 run `6a3cb21fbc065002c93f41d8978270e0` using
+implementation revision `8f4c4c95f914055e48fd724ea0abd1bd9c1f3414`.
+The pilot used a separate local T3 server and workflow state directory. Its
+continuous observation configuration supplied no issue for assignment. The live
+GitHub board exposed ready issues #878 and #901 to the isolated installation.
+
+| Completed checkpoint | Result |
+| --- | --- |
+| `initial-flow` | `{"stopped":false,"wouldWake":[878,901],"recorded":[878,901]}` |
+| `initial-would-wake-coordinator` | `{"run":"6a3cb21fbc065002c93f41d8978270e0","issues":[878,901]}` |
+| `coordinator-flow-pass-1-flow` | `{"stopped":false,"wouldWake":[],"recorded":[878,901]}` |
+| `coordinator-flow-pass-2-flow` | `{"stopped":true,"wouldWake":[],"recorded":[878,901]}` |
+
+The T3 run receipt contained exactly one `would-wake-coordinator` checkpoint.
+The first periodic observation retained both issues and emitted no second
+diagnostic. The second periodic observation saw the pilot's STOP and returned no
+wake candidates. The receipt contained no assignment or task invocation steps.
