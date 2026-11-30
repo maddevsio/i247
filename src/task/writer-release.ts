@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { runtimeRoot } from '../runtime/harness-runtime.js';
 import type { FactoryConfig } from '../config/config.js';
 import { managementStopped, readManagement } from '../runtime/management-state.js';
-import { verifyActiveManagementRun, verifyActiveTaskRun } from '../runtime/workflow-receipts.js';
+import { activeDispatchTask, verifyActiveManagementRun, verifyActiveTaskRun } from '../runtime/workflow-receipts.js';
 import { readRuntimePin } from '../runtime/workflow-runtime-pin.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
@@ -79,14 +79,29 @@ export function requireCurrentWorkflowWriter(testFixture: boolean, root: string)
 }
 
 /** Check the exact T3 run before allowing an activated or pinned release to write. */
-export async function requireWorkflowWriter(config: FactoryConfig, path: string, run: string, workflow: 'task' | 'i247-management' | 'i247-retry-acceptance', recheck?: number | 'active-recheck') {
+export async function requireWorkflowWriter(config: FactoryConfig, path: string, run: string, workflow: 'task' | 'i247-management' | 'i247-retry-acceptance', recheck?: number) {
   if (config.githubReadiness!.testFixture) return;
   const { parent } = workflowTaskParent(run);
   if (workflow === 'task') await verifyActiveTaskRun(run, recheck);
   else await verifyActiveManagementRun(parent, workflow);
+  requireRunPin(config, path, parent, workflow === 'task' ? 'i247-management' : workflow);
+}
+
+export function bindWorkflowDispatchWriter(config: FactoryConfig, path: string, task: string): () => void {
+  if (config.githubReadiness!.testFixture) return () => {};
+  const { parent } = workflowTaskParent(task);
+  const child = activeDispatchTask(task);
+  requireRunPin(config, path, parent, 'i247-management');
+  return () => {
+    requireRunPin(config, path, parent, 'i247-management');
+    if (activeDispatchTask(task) !== child) throw new VerbRefusal('The active T3 task changed during CI dispatch.');
+  };
+}
+
+function requireRunPin(config: FactoryConfig, path: string, parent: string, workflow: string) {
   const recorded = readManagement(config, path, database => {
     if (managementStopped(database)) throw new VerbRefusal('STOP is active for this installation.');
-    return readRuntimePin(database, parent, workflow === 'task' ? 'i247-management' : workflow);
+    return readRuntimePin(database, parent, workflow);
   });
   const admitted = recorded && (recorded.source === null && recorded.sha === null
     ? releasedWriter(sourceRoot, true)

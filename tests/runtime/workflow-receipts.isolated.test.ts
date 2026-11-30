@@ -3,7 +3,7 @@ import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/jour
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cliCommand } from '../../src/runtime/cli-command.js';
-import { readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyActiveTaskRun, verifyManagementAgentReceipt, verifyManagementQueueCoordinator, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
+import { activeDispatchTask, readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyActiveTaskRun, verifyManagementAgentReceipt, verifyManagementQueueCoordinator, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
 
 vi.mock('node:os', { spy: true });
 vi.mock('../../src/runtime/cli-command.js', () => ({ cliCommand: vi.fn() }));
@@ -114,12 +114,14 @@ it('binds each queued receipt to its issue invocation without reading unrelated 
     await expect(verifyTaskAgentReceipt('parent/issue-880', 'implementation', owner)).rejects.toThrow('no confirmed task run');
     await expect(verifyTaskAgentReceipt('parent/issue-879', 'implementation', owner, 'open-implementer', 2)).resolves.toBe('fresh');
     await expect(verifyActiveTaskRun('parent/issue-879', 2)).resolves.toBeUndefined();
-    await expect(verifyActiveTaskRun('parent/issue-879', 'active-recheck')).resolves.toBeUndefined();
-    await expect(verifyActiveTaskRun('parent/issue-878', 'active-recheck')).resolves.toBeUndefined();
+    expect(activeDispatchTask('parent/issue-879')).toBe('child-new');
+    expect(activeDispatchTask('parent/issue-878')).toBe('child-878');
+    writeT3WorkflowJournal(host.path, [{ ...parent, steps: [parent.steps[0]] }, child], 'parent');
+    expect(activeDispatchTask('parent')).toBe('child');
     const additional = { ...refreshed, run: { ...refreshed.run, runId: 'child-extra' } };
     const anotherStart = { ...recheck, name: 'run-queued-recheck-879-3/start', result: additional.run.runId };
     writeT3WorkflowJournal(host.path, [{ ...parent, steps: [anotherStart] }, additional], 'parent');
-    await expect(verifyActiveTaskRun('parent/issue-879', 'active-recheck')).rejects.toThrow('more than one active recheck');
+    expect(() => activeDispatchTask('parent/issue-879')).toThrow('more than one active recheck');
     expect(cliCommand).not.toHaveBeenCalled();
   } finally {
     home.mockRestore();
@@ -131,7 +133,7 @@ it('revokes task write authority when the parent or the confirmed child is no lo
   const active = { ...parent, run: { ...parent.run, status: 'waiting' } };
   const running = { ...child, run: { ...child.run, status: 'running' } };
   installT3Observations({ parent: active, child: running });
-  await expect(verifyActiveTaskRun('parent', 'active-recheck')).resolves.toBeUndefined();
+  await expect(verifyActiveTaskRun('parent')).resolves.toBeUndefined();
   installT3Observations({ parent: active, child: { ...running, run: { ...running.run, retired: true } } });
   await expect(verifyActiveTaskRun('parent')).rejects.toThrow('did not confirm an active workflow run');
   installT3Observations({ parent: active, child: { ...running, run: { ...running.run, status: 'completed' } } });

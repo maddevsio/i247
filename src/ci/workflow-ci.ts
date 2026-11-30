@@ -5,7 +5,7 @@ import { ciEvidence, ciResult, requestSchema, type CiRequest } from './ci-eviden
 import { dispatchCi } from '../ci/queue-ci.js';
 import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { requireWorkflowWriter } from '../task/writer-release.js';
+import { bindWorkflowDispatchWriter } from '../task/writer-release.js';
 import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
 import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implementation.js';
 
@@ -33,12 +33,12 @@ async function observeCandidateCi(configPath: string, assignment: WorkflowAssign
     throw new VerbRefusal('No trusted CI workflow is configured for this candidate repository.');
   }
   await requireWorkflowCandidate(config, managementKey(configPath), assignment, candidate);
-  const result = await observeCandidate({ configPath, config, assignment, candidate, workflow: source.workflow }, requestDispatch, observation);
+  const result = observeCandidate({ configPath, config, assignment, candidate, workflow: source.workflow }, requestDispatch, observation);
   assertManagementRunning(config, configPath);
   return result;
 }
 
-async function observeCandidate(context: CiContext, requestDispatch: boolean, { retained, retryRun, afterRun }: { retained?: RetainedRun; retryRun?: number; afterRun?: number }) {
+function observeCandidate(context: CiContext, requestDispatch: boolean, { retained, retryRun, afterRun }: { retained?: RetainedRun; retryRun?: number; afterRun?: number }) {
   const { config, candidate } = context;
   const run = retained?.runId ?? retryRun;
   const request = { project: config.id, sha: candidate.head, pr: String(candidate.pr), afterRun, run: run ? String(run) : '' };
@@ -50,7 +50,7 @@ async function observeCandidate(context: CiContext, requestDispatch: boolean, { 
   if (retained && !sameRevision(state, retained)) return changedRevision(config, state, retained);
   if (retryRun !== undefined) return retryStartupFailure(context, state, verify.route!, request, retryRun);
   const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
-  const result = requestDispatch && mayDispatch ? await dispatchWorkflowCi(context, verify.route!, state) : state;
+  const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(context, verify.route!, state) : state;
   return result === state ? receipt(config, state, verify.rework, isStartupFailure(state)) : checkedReceipt(context, result);
 }
 
@@ -67,12 +67,12 @@ function isStartupFailure(state: Snapshot) {
   return state.status === 'failure' && state.reason === 'startup_failure';
 }
 
-async function retryStartupFailure(context: CiContext, state: Snapshot, route: ReturnType<typeof implementationRoute>, request: CiRequest, previous: number) {
+function retryStartupFailure(context: CiContext, state: Snapshot, route: ReturnType<typeof implementationRoute>, request: CiRequest, previous: number) {
   const { config } = context;
   if (!isStartupFailure(state) || state.run?.id !== previous) return receipt(config, state);
   const newer = observeWorkflowCi(config, { ...request, run: '', afterRun: previous });
   if (newer.status === 'no-run') {
-    await dispatchWorkflowCi(context, route, state);
+    dispatchWorkflowCi(context, route, state);
     return receipt(config, { ...state, status: 'no-run', reason: 'retry_requested', run: null });
   }
   return checkedReceipt(context, newer);
@@ -162,8 +162,12 @@ function requireExactSuccess(result: Snapshot, candidate: WorkflowCandidate, wor
   }
 }
 
-async function dispatchWorkflowCi({ configPath, config, assignment, candidate }: CiContext, route: ReturnType<typeof implementationRoute>, state: Snapshot) {
-  await requireWorkflowWriter(config, configPath, assignment.run, 'task', 'active-recheck');
+function dispatchWorkflowCi({ configPath, config, assignment, candidate }: CiContext, route: ReturnType<typeof implementationRoute>, state: Snapshot) {
+  const verifyWriter = bindWorkflowDispatchWriter(config, configPath, assignment.run);
+  const beforeWrite = () => {
+    verifyWriter();
+    assertManagementRunning(config, configPath);
+  };
   return dispatchCi(config, config.id, candidate.pr, candidate.head, route.branch, state, 'ordinary', undefined, snapshot => {
     assertManagementRunning(config, configPath);
     const baseRef = verifyWorkflowPull(route, assignment.issue, candidate);
@@ -171,7 +175,7 @@ async function dispatchWorkflowCi({ configPath, config, assignment, candidate }:
       throw new VerbRefusal('CI dispatch snapshot does not match the current assigned PR base.');
     }
     assertManagementRunning(config, configPath);
-  });
+  }, beforeWrite);
 }
 
 

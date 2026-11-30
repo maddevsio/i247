@@ -106,3 +106,12 @@ it('preserves a stale artifact for an open PR during workflow delivery cleanup',
   expect(api.github).not.toHaveBeenCalledWith(expect.stringContaining('/branches/'));
   expect(processBoundary.githubExec).not.toHaveBeenCalled();
 });
+
+it('rechecks dispatch authority before each merge-artifact mutation', () => {
+  const refused = () => { throw new Error('dispatch authority expired'); };
+  expect(() => publishGithubMerge(configuration(), pair, refused)).toThrow('dispatch authority expired');
+  artifacts = [{ ref, object: { sha: merge } }];
+  state = 'closed';
+  expect(() => cleanupGithubMerges(repository, undefined, pair.pr, refused)).toThrow('dispatch authority expired');
+  expect(processBoundary.githubExec).not.toHaveBeenCalled();
+});

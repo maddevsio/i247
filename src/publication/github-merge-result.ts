@@ -18,7 +18,7 @@ export function githubMergeArtifacts(repository: string, read = github) {
 }
 
 /** Immutable ref publication has a readback; a failed call may still have executed. */
-export function publishGithubMerge(config: FactoryConfig, pair: MergePair) {
+export function publishGithubMerge(config: FactoryConfig, pair: MergePair, beforeWrite?: () => void) {
 
   const project = config;
   const repository = project.githubReadiness!.repository;
@@ -26,7 +26,10 @@ export function publishGithubMerge(config: FactoryConfig, pair: MergePair) {
   const retained = githubMergeArtifacts(repository).find(item => item.ref === ref);
   return prepareMergeResult(pair, { root: project.root, remote: `https://github.com/${repository}.git`, directory: resolve(project.root, project.delivery.queue.stateDirectory), timeout: project.delivery.queue.gitTimeoutMs }, (target, merge) => {
     if (retained && retained.object.sha !== merge) throw new VerbRefusal('Merge-result ref collision; reconcile full parents and tree before retrying');
-    if (!retained) pushMergeResult(repository, target, merge, project);
+    if (!retained) {
+      beforeWrite?.();
+      pushMergeResult(repository, target, merge, project);
+    }
     if (githubMergeArtifacts(repository).find(item => item.ref === target)?.object.sha !== merge) throw new VerbRefusal('Merge-result push readback uncertain; explicitly retry ci-dispatch');
   });
 }
@@ -44,7 +47,7 @@ function pushMergeResult(repository: string, ref: string, merge: string, project
 }
 
 /** Only obsolete, fully named factory pairs are retired; lease against the observed object. */
-export function cleanupGithubMerges(repository: string, keep?: MergePair, onlyPr?: number) {
+export function cleanupGithubMerges(repository: string, keep?: MergePair, onlyPr?: number, beforeWrite?: () => void) {
   for (const item of githubMergeArtifacts(repository)) {
     if (onlyPr !== undefined && !item.ref.startsWith(`refs/i247/merge-result/pr-${onlyPr}/`)) continue;
     const match = /^refs\/i247\/merge-result\/pr-([1-9][0-9]*)\/[a-f0-9]{12}\/[a-f0-9]{12}$/.exec(item.ref);
@@ -56,6 +59,7 @@ export function cleanupGithubMerges(repository: string, keep?: MergePair, onlyPr
       const current = mergeResultRef({ pr: Number(match[1]), head: pull.head.sha, base: base.commit.sha });
       if (item.ref === current || keep && item.ref === mergeResultRef(keep)) continue;
     }
+    beforeWrite?.();
     try {
       githubExec('git', ['push', `--force-with-lease=${item.ref}:${item.object.sha}`, `https://github.com/${repository}.git`, `:${item.ref}`], { encoding: 'utf8', timeout: 30000 });
     } catch (error) {

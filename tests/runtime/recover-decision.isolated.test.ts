@@ -71,7 +71,7 @@ function mockDecisionPublication(assignment: Awaited<ReturnType<typeof recordFix
   });
   vi.spyOn(github, 'verifyBodyWriter').mockReturnValue(undefined);
   const read = vi.spyOn(github, 'github');
-  return vi.spyOn(publication, 'reconcileDecisionComment').mockImplementation((settings, _pr, head, verdict, notes, request, marker = 'Review') => {
+  return vi.spyOn(publication, 'reconcileDecisionComment').mockImplementation(async (settings, _pr, head, verdict, notes, request, marker = 'Review') => {
     const body = publication.decisionCommentBody(head, verdict, notes, request, marker);
     read.mockReturnValue({ html_url: reviewUrl, body, user: { login: settings.bodyWriter }, created_at: '2026-03-01T00:00:00Z' });
     return reviewUrl;
@@ -223,7 +223,7 @@ it('requires the recoverer itself to be the current verified runtime on live con
 });
 
 it('reconciles the recovered comment while preserving an unrelated stale issue-body receipt', async () => {
-  await recoveryFixture(async ({ recover, publish }) => {
+  await recoveryFixture(async ({ recover, config, publish }) => {
     publish.mockRestore();
     const state = canonicalState(878);
     state.issue = 'https://github.com/team/target/issues/878';
@@ -250,8 +250,31 @@ it('reconciles the recovered comment while preserving an unrelated stale issue-b
       return '';
     });
     await recover();
+    const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+    try { database.exec('UPDATE workflow_revision_decision SET publication = NULL'); }
+    finally { database.close(); }
     await recover();
     expect(transport).toHaveBeenCalledOnce();
     expect(githubRead.mock.calls.some(([endpoint]) => endpoint === issueEndpoint || endpoint.endsWith('/pulls/18'))).toBe(false);
+  });
+});
+
+it.each([
+  { changed: 'STOP', sql: 'INSERT INTO management_stop (id, stopped) VALUES (1, 1)', refusal: 'STOP is active' },
+  { changed: 'pin', sql: "UPDATE workflow_runtime_pin SET source = '/other/release', sha = 'wrong'", refusal: 'without a runtime pin' },
+  { changed: 'checkpoint', sql: 'SELECT 1', refusal: 'checkpoint changed' },
+])('refuses a recovered comment when $changed changes during lookup', async ({ changed, sql, refusal }) => {
+  await recoveryFixture(async ({ refuse, config, runtime, publish }) => {
+    publish.mockRestore();
+    vi.mocked(github.github).mockImplementation(endpoint => endpoint === 'user' ? { login: 'writer' } : { head: { sha } });
+    vi.spyOn(github, 'githubPages').mockImplementationOnce(() => {
+      const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+      try { db.exec(sql); } finally { db.close(); }
+      if (changed === 'checkpoint') runtime.edit({ head: 'b'.repeat(40) });
+      return [];
+    });
+    const write = vi.spyOn(githubProcess, 'githubExec');
+    await refuse(refusal);
+    expect(write).not.toHaveBeenCalled();
   });
 });

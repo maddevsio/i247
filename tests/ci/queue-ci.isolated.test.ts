@@ -133,7 +133,7 @@ it.each(['ordinary', 'candidate'] as const)('records queued PR displacement and 
     const firstRunStatus = cancelled ? 'completed' : 'queued';
     return JSON.stringify({ status: endpoint.endsWith('/1') ? firstRunStatus : 'in_progress', conclusion: cancelled ? 'cancelled' : null });
   });
-  dispatchCi(config, 'example', 17, candidateSha, 'feature', missing, lane);
+  dispatchCi(config, 'example', 17, candidateSha, 'feature', missing, lane, undefined, undefined, vi.fn());
   vi.mocked(ci.ciSnapshot).mockReset().mockReturnValue(green);
   const waiting = queueCi(config, 'example', 17, candidateSha, 'feature');
   await vi.advanceTimersByTimeAsync(100); expect(await waiting).toEqual(green);
@@ -264,7 +264,7 @@ it('prepares a stale tuple before explicit CI on the current base workflow and l
   expect(verify).toHaveBeenNthCalledWith(2, fresh);
   expect(requests()).toHaveLength(0);
   dispatchCi(config, 'example', 17, candidateSha, 'feature', stale);
-  expect(publish).toHaveBeenCalledWith(config, { pr: 17, head: candidateSha, base: stale.base_sha });
+  expect(publish).toHaveBeenCalledWith(config, { pr: 17, head: candidateSha, base: stale.base_sha }, undefined);
   expect(requests()[0][1]).toEqual(expect.arrayContaining(['--ref', 'main', '--field', `expected_sha=${candidateSha}`]));
 });
 

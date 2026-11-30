@@ -19,8 +19,9 @@ it('dispatches through the existing CI primitive only when needed for the record
       status: 'success' as const, base_sha: candidateSha, candidate_sha: candidateSha, tested_sha: candidateSha };
     const noRun = { ...green, run: null, status: 'no-run' as const };
     const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(noRun);
-    const dispatch = vi.spyOn(queue, 'dispatchCi').mockImplementation((_config, _project, _pr, _sha, _ref, snapshot, _lane, _onSent, verify) => {
+    const dispatch = vi.spyOn(queue, 'dispatchCi').mockImplementation((_config, _project, _pr, _sha, _ref, snapshot, _lane, _onSent, verify, beforeWrite) => {
       verify!(snapshot!);
+      beforeWrite!();
       return snapshot!;
     });
     const observeBase = vi.spyOn(merge, 'observeBaseBranch').mockReturnValue(candidateSha);
@@ -28,7 +29,7 @@ it('dispatches through the existing CI primitive only when needed for the record
     await expect(checkWorkflowCi(path, assignment, { ...candidate, repository: 'foreign/repo' }, true)).rejects.toThrow('No trusted CI workflow');
     expect(observe).not.toHaveBeenCalled();
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'no-run', wait: true, waitMs: 20, attempts: 5 });
-    expect(dispatch).toHaveBeenCalledWith(expect.any(Object), config.id, 17, candidateSha, 'i247/issue-878', noRun, 'ordinary', undefined, expect.any(Function));
+    expect(dispatch).toHaveBeenCalledWith(expect.any(Object), config.id, 17, candidateSha, 'i247/issue-878', noRun, 'ordinary', undefined, expect.any(Function), expect.any(Function));
     await expect(checkWorkflowCi(path, assignment, candidate, false)).resolves.toMatchObject({ wait: true });
     expect(dispatch).toHaveBeenCalledOnce();
 
@@ -135,7 +136,7 @@ it('keeps the exact run on failed reads and reconciles one guarded retry for sta
     observe.mockReturnValueOnce(failed).mockReturnValueOnce(noRun);
     await expect(retry()).resolves.toMatchObject({ status: 'no-run', reason: 'retry_requested', runId: null, wait: true });
     expect(dispatch).toHaveBeenCalledExactlyOnceWith(expect.any(Object), config.id, 17, candidateSha,
-      'i247/issue-878', failed, 'ordinary', undefined, expect.any(Function));
+      'i247/issue-878', failed, 'ordinary', undefined, expect.any(Function), expect.any(Function));
   });
 });
 

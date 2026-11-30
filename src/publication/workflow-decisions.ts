@@ -140,8 +140,8 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
     verifyBodyWriter(settings);
     await admitWriter();
     assertManagementRunning(config, configPath);
-    const publish = recovery ? reconcileDecisionComment : publishReviewComment;
-    const url = publish(settings, candidate.pr, candidate.head, decision.verdict, decisionNotes(decision.notes, revision), request, policy.marker);
+    const comment = [settings, candidate.pr, candidate.head, decision.verdict, decisionNotes(decision.notes, revision), request, policy.marker] as const;
+    const url = recovery ? await reconcileDecisionComment(...comment, admitWriter) : publishReviewComment(...comment);
     await saveWorkflowDecision(config, key, assignment, candidate, decision, url, slot);
     return url;
   });
