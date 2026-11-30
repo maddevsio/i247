@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite';
+import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
@@ -7,13 +9,13 @@ import * as observation from '../../src/pr/pr-observation.js';
 import * as queue from '../../src/ci/queue-ci.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
-import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
+import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { candidateSha, nativeCiEvidence } from '../fixtures/fixture.js';
 
 it('dispatches through the existing CI primitive only when needed for the recorded exact candidate', async () => {
   await withStartupFixture(async ({ config, path }) => {
-    const { contract, key, assignment, candidate } = await configureCandidate(config, path);
+    const { contract, assignment, candidate } = await configureCandidate(config, path);
 
     const green = { ...nativeCiEvidence(), repository: contract.repository, workflow: 'check.yml', pr: '17',
       status: 'success' as const, base_sha: candidateSha, candidate_sha: candidateSha, tested_sha: candidateSha };
@@ -62,7 +64,14 @@ it('dispatches through the existing CI primitive only when needed for the record
     await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('current assigned PR base');
     observe.mockReturnValue(mergeResult);
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ wait: true });
-    await verifyStopped(config, path, key, assignment, candidate);
+    observePull.mockImplementationOnce(() => {
+      const database = new DatabaseSync(workflowDatabasePath(config));
+      try { database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)'); }
+      finally { database.close(); }
+      return pull;
+    });
+    await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('STOP is active');
+    await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
   });
 });
 
@@ -122,9 +131,4 @@ async function configureCandidate(config: FactoryConfig, path: string) {
   await bindWorkflowImplementer(config, key, assignment, worker);
   const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: contract.repository, pr: 17, head: candidateSha });
   return { contract, key, assignment, candidate };
-}
-
-async function verifyStopped(config: FactoryConfig, path: string, key: string, assignment: Parameters<typeof checkWorkflowCi>[1], candidate: Parameters<typeof checkWorkflowCi>[2]) {
-  await stopManagement(config, key);
-  await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
 }

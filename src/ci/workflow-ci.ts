@@ -1,3 +1,4 @@
+import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { observeBaseBranch } from './ci-merge-result.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { dispatchCi } from '../ci/queue-ci.js';
@@ -7,7 +8,13 @@ import { requireReleasedWriter } from '../task/writer-release.js';
 import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
 import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implementation.js';
 
-export async function checkWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean) {
+export function checkWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean, signal?: AbortSignal) {
+  return signal
+    ? runWorkflowCheck<Awaited<ReturnType<typeof observeWorkflowCi>>>(new URL(import.meta.url), 'checkWorkflowCi', [configPath, assignment, candidate, requestDispatch], signal)
+    : observeWorkflowCi(configPath, assignment, candidate, requestDispatch);
+}
+
+async function observeWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean) {
   const config = loadConfig(configPath);
   const contract = config.githubReadiness;
   const source = contract?.ciSource;
@@ -22,8 +29,10 @@ export async function checkWorkflowCi(configPath: string, assignment: WorkflowAs
   const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(configPath, config, assignment, candidate, route, state) : state;
   const baseRef = verifyWorkflowPull(route, assignment.issue, candidate);
   requireExactSuccess(result, candidate, source.workflow, baseRef);
+  const rework = actionableCiFailure(result, candidate, source.workflow, baseRef);
+  assertManagementRunning(config, configPath);
   return {
-    status: result.status, reason: result.reason, rework: actionableCiFailure(result, candidate, source.workflow, baseRef),
+    status: result.status, reason: result.reason, rework,
     tested: result.tested_sha, base: result.base_sha,
     run: result.run?.html_url ?? null,
     waitMs: config.ci.waitInitialMs,
@@ -64,6 +73,7 @@ function dispatchWorkflowCi(configPath: string, config: ReturnType<typeof loadCo
     if (!matchesWorkflowBase(snapshot, candidate.repository, baseRef)) {
       throw new VerbRefusal('CI dispatch snapshot does not match the current assigned PR base.');
     }
+    assertManagementRunning(config, configPath);
   });
 }
 
