@@ -131,11 +131,17 @@ it.each([
 });
 
 it('observes a lost merge response before retrying and closes the issue once', async () => {
-  await withDeliveryFixture(async ({ native, invoke, output, verified }) => {
+  await withDeliveryDatabase(async ({ native, invoke, output, verified, path, assignment, candidate }, database) => {
     native.state.loseReply = true;
     await expect(invoke()).rejects.toThrow('inspect task-status and PR merge state');
     expect(native.state.merged).toBe(true);
     expect(native.state.closed).toBe(false);
+    database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)');
+    const actor = { role: 'dispatcher', sessionId: 'coordinator' };
+    await expect(deliverAssignedWorkflowTask(path, actor, assignment, candidate)).rejects.toThrow('STOP is active');
+    expect(mutations(native)).toEqual([['pr', 'merge']]);
+    expect(native.state.closed).toBe(false);
+    database.exec('DELETE FROM management_stop');
     await invoke();
     await invoke();
     expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ merged: true, closed: true, verification: { status: 'matched' } });

@@ -82,8 +82,10 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
   requireSelectedPull(finished, route, candidate);
   const verification = observeDeliveryVerification(settings, candidate.pr, finished, { expectedBase: intent.base, testedMerge: intent.tested });
   if (verification.status !== 'matched') throw new VerbRefusal(verification.warning!);
+  assertManagementRunning(config, path);
   closeAndReadback(forge);
   await finishWorkflowDelivery(config, path, selected, intent);
+  assertManagementRunning(config, path);
   const branchCleanup = forge.cleanup(finished.head);
   return { command: 'deliver', alias: roleAlias(config, actor.role), requestId: `deliver-${assignment.issue}-${candidate.pr}-${candidate.head}`,
     head: candidate.head, merged: true, closed: true,
