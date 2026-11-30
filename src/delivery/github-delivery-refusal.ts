@@ -31,12 +31,13 @@ function requireScopes(scopes: string) {
 
 /** A failed write is uncertain: retain published evidence and require observation before retrying. */
 export function mergeGithubDelivery(settings: ReadinessConfig, pr: number, head: string) {
+  settings.beforeMerge?.();
   try {
     githubExec('gh', ['pr', 'merge', String(pr), '--repo', settings.repository, '--squash', '--match-head-commit', head], { encoding: 'utf8', timeout: 30000 });
   } catch (error) {
     const reason = mergeReason(error);
     const writes = commandAccounting()?.writeLog.map(entry => `${entry.operation} (${entry.outcome})`).join(', ') ?? 'unknown (accounting unavailable)';
-    throw new VerbRefusal(`Merge refused: ${reason}; writes in this invocation: ${writes}; inspect task-status and PR merge state, then retry the same deliver command. If GitHub regenerated the merge commit, ci-status names the required ci-dispatch for the current merge; unchanged head decisions remain valid.`);
+    throw new VerbRefusal(`Merge refused: ${reason}; writes in this invocation: ${writes}; inspect task-status and PR merge state, then retry the same deliver command. If GitHub regenerated the merge commit, ci-status names the required ci-dispatch for the current merge.`);
   }
   fastForwardPrimary(settings.testFixture);
 }

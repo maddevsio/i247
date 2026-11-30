@@ -18,9 +18,13 @@ const deliverySnapshotSchema = z.object({ viewer: z.object({ login: z.string() }
       commits: connection(z.object({ commit })) }).passthrough(),
   }) });
 
+export function requireDeliveryWriter(settings: ReadinessConfig, login: string) {
+  if (login !== settings.bodyWriter) throw new Error('Authenticated account is not the configured sole body writer');
+}
+
 export function decodeDeliverySnapshot(settings: ReadinessConfig, pr: number, payload: unknown) {
   const data = deliverySnapshotSchema.parse(payload);
-  if (data.viewer.login !== settings.bodyWriter) throw new Error('Authenticated account is not the configured sole body writer');
+  requireDeliveryWriter(settings, data.viewer.login);
   const repository = data.repository;
   const pull = boardPull.parse(repository.pullRequest);
   if (pull.number !== pr || repository.issue.number !== settings.issue) throw new Error('GitHub returned a different delivery candidate');

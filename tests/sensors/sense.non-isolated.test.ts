@@ -175,7 +175,7 @@ it('renders the direct automatic host signal only when its configured load thres
 
 it('keeps internal counters out of the tracked owner feed Telegram payload', async () => {
   const { config } = scheduleInstallation();
-  const tracked = readTrackedConfig('i247.yaml');
+  const tracked = readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml');
   config.sensors = tracked.sensors;
   config.scheduling = { ...tracked.scheduling!, schedules: { 'owner-feed': tracked.scheduling!.schedules['owner-feed'] } };
   config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'UTC',

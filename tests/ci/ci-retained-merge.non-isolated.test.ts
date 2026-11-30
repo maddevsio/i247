@@ -95,7 +95,7 @@ it.each([false, true])('follows the emitted wait through base movement, replacin
   vi.useFakeTimers();
   const f = fixture(), generated = 'e'.repeat(40);
   f.pull.merge_commit_sha = generated;
-  f.config.policy.ciWaitInitialMs = 10;
+  f.config.ci.waitInitialMs = 10;
   const current: CiRun = { ...f.run, id: 43, head_sha: moved, status: 'in_progress', conclusion: null, display_title: mergeResultTitle('17', generated, head, moved) };
   const jobs: CiJob[] = f.jobs.map(job => ({ ...job, run_id: 43, head_sha: moved, status: 'in_progress', conclusion: null,
     steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', generated, head, moved, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()] }));

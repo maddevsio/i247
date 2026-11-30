@@ -47,8 +47,11 @@ export function stateLocation(config: Pick<FactoryConfig, 'root' | 'state'>, wri
   if (!ancestor.startsWith('..') && !isAbsolute(ancestor)) throw new VerbRefusal('Managed state cannot be the project root or its ancestor');
   if (!local || local === '..' || local.startsWith(`..${sep}`) && !isAbsolute(config.state.directory)) throw new VerbRefusal('State must be a dedicated directory under the primary root or an explicit absolute external directory');
   if (writing && !local.startsWith('..') && !isAbsolute(local)) {
-    const ignored = spawnSync('git', ['-C', root, 'check-ignore', '--quiet', '--', local], { encoding: 'utf8', timeout: 30000 });
-    if (ignored.status !== 0) throw new VerbRefusal(`Managed state directory must be ignored: ${directory}; add its path to .gitignore before initialization`);
+    const args = ['-C', root, 'check-ignore', '--quiet', '--'];
+    const options = { encoding: 'utf8', timeout: 30000 } as const;
+    const file = spawnSync('git', [...args, local], options);
+    const directoryRule = file.status === 1 && spawnSync('git', [...args, `${local}/`], options).status === 0;
+    if (file.status !== 0 && !directoryRule) throw new VerbRefusal(`Managed state directory must be ignored: ${directory}; add its path to .gitignore before initialization`);
   }
   return { root, directory };
 }

@@ -1,5 +1,5 @@
 import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
+import { TaskAdmissionBlocked, VerbRefusal } from '../model/verb-refusal.js';
 
 /** State is an enumeration; omitted requests retain dependency-derived admission. */
 export function taskState(value: string | boolean | undefined): 'auto' | 'backlog' {
@@ -14,4 +14,10 @@ export function admissionRefusal(labels: string[], policy = defaultPolicy): stri
   if (labels.some(name => taskLabelEqual(name, policy.taskWaitingLabel))) return 'waiting blocks assignment; coordinator may run task-ready after dependencies close';
   if (!labels.some(name => taskLabelEqual(name, policy.taskReadyLabel))) return 'ready label required; coordinator may run task-ready after checking dependencies';
   return null;
+}
+
+/** An implementation assignment requires the current GitHub readiness labels. */
+export function requireReadyTask(labels: string[], policy?: typeof defaultPolicy): void {
+  const refusal = admissionRefusal(labels, policy);
+  if (refusal) throw new TaskAdmissionBlocked(refusal);
 }

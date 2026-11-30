@@ -1,0 +1,110 @@
+import { z } from 'zod';
+import { observeMergeResult } from '../ci/ci-merge-result.js';
+import { requestSchema } from '../ci/ci-evidence.js';
+import { alias as roleAlias } from '../bootstrap/message-alias.js';
+import { authorize, type Actor } from '../config/authorization.js';
+import { loadConfig } from '../config/config-file.js';
+import type { FactoryConfig } from '../config/config.js';
+import { repositoryAlias } from '../github/repository-alias.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { github, readinessForIssue } from '../pr/pr-observation.js';
+import { withIssueWriter } from '../publication/issue-writer.js';
+import { checkWorkflowDeliveryAdmission } from '../publication/workflow-decisions.js';
+import { assertManagementRunning, readWorkflowTaskState, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
+import { requireDeliveryTaskFields } from '../task/task-delivery-verbs.js';
+import { verbInput } from '../task/task-verb-input.js';
+import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implementation.js';
+import { requireReleasedWriter } from '../task/writer-release.js';
+import { requireThrottle } from '../throttle/throttle-runtime.js';
+import { closeAndReadback, mergeAndReadback } from './delivery.js';
+import type { DeliveryPull } from './delivery-forge.js';
+import { githubDelivery } from './github-delivery.js';
+import { requireWorkflowScope } from './github-delivery-refusal.js';
+import { requireDeliveryWriter } from './github-delivery-schema.js';
+import { observeDeliveryVerification } from './github-delivery-verification.js';
+import { finishWorkflowDelivery, pendingWorkflowDelivery, rememberWorkflowDelivery, type WorkflowDeliveryIntent } from './workflow-delivery-state.js';
+
+const viewer = z.object({ login: z.string().min(1) });
+
+type Route = ReturnType<typeof implementationRoute>;
+type Settings = ReturnType<typeof readinessForIssue>;
+type Selected = { assignment: WorkflowAssignment; candidate: WorkflowCandidate };
+
+export async function deliverWorkflow(config: FactoryConfig, actor: Actor, raw: unknown, path: string) {
+  const input = verbInput.parse(raw);
+  if (input.command !== 'deliver' || input.projectId !== config.id || config.t3?.management?.params.issue !== input.issue) {
+    throw new VerbRefusal('Delivery requires the selected T3 installation and assigned issue.');
+  }
+  authorize(config, actor, 'github.update');
+  authorize(config, actor, 'delivery.execute');
+  const contract = config.githubReadiness;
+  if (!contract || config.delivery.freshness !== 'merge-result') {
+    throw new VerbRefusal('T3 delivery requires the configured GitHub repository and merge-result CI.');
+  }
+  requireReleasedWriter(contract.testFixture, path);
+  const route = implementationRoute(path, input.issue);
+  const stored = readWorkflowTaskState(config, path, input.issue);
+  if (!stored?.candidate || stored.candidate.pr !== input.pr
+    || repositoryAlias(stored.candidate.repository).toLowerCase() !== repositoryAlias(contract.repository).toLowerCase()) {
+    throw new VerbRefusal('Delivery requires the recorded T3 candidate for this issue and repository.');
+  }
+  const selected = { assignment: stored.assignment, candidate: stored.candidate };
+  return withIssueWriter(contract.repository, input.pr, () => executeWorkflowDelivery(config, actor, path, route, selected));
+}
+
+async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path: string, route: Route, selected: Selected) {
+  const { assignment, candidate } = selected;
+  requireThrottle(config, config.id);
+  const settings = readinessForIssue({ ...config.githubReadiness!, delivery: config.delivery, invocationConfigPath: path,
+    tasks: config.tasks, priorities: config.priorities, root: config.root, policy: config.policy }, assignment.issue);
+  let intent: WorkflowDeliveryIntent | null = null;
+  const forge = githubDelivery({ ...settings, beforeMerge: () => admitWorkflowMerge(path, actor, selected, intent!) }, candidate.pr);
+  requireDeliveryWriter(settings, viewer.parse(github('user')).login);
+  const before = forge.pull();
+  requireSelectedPull(before, route, candidate);
+  if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR.');
+  intent = before.merged ? pendingWorkflowDelivery(config, path, selected) : await planWorkflowDelivery(config, path, route, selected, settings);
+  if (!intent) throw new VerbRefusal('GitHub reports a merge without a retained T3 delivery receipt.');
+  const finished = mergeAndReadback(forge, before);
+  requireSelectedPull(finished, route, candidate);
+  const verification = observeDeliveryVerification(settings, candidate.pr, finished, { expectedBase: intent.base, testedMerge: intent.tested });
+  if (verification.status !== 'matched') throw new VerbRefusal(verification.warning!);
+  closeAndReadback(forge);
+  await finishWorkflowDelivery(config, path, selected, intent);
+  const branchCleanup = forge.cleanup(finished.head);
+  return { command: 'deliver', alias: roleAlias(config, actor.role), requestId: `deliver-${assignment.issue}-${candidate.pr}-${candidate.head}`,
+    head: candidate.head, merged: true, closed: true,
+    verification, branchCleanup, next: 'Report the verified merge and issue closure to the coordinator.' };
+}
+
+function requireSelectedPull(pull: DeliveryPull, route: Route, candidate: WorkflowCandidate) {
+  if (pull.head.sha !== candidate.head || pull.head.ref !== route.branch || pull.base.ref !== route.base
+    || repositoryAlias(pull.head.repo.full_name).toLowerCase() !== repositoryAlias(candidate.repository).toLowerCase()) {
+    throw new VerbRefusal('The live GitHub PR differs from the recorded T3 delivery candidate.');
+  }
+}
+
+async function planWorkflowDelivery(config: FactoryConfig, path: string, route: Route, selected: Selected, settings: Settings) {
+  const { assignment, candidate } = selected;
+  requireDeliveryTaskFields(config, assignment.issue);
+  requireWorkflowScope(settings, candidate.pr);
+  const { ci } = await checkWorkflowDeliveryAdmission(path, assignment, candidate);
+  if (!ci.base || !ci.tested) throw new VerbRefusal('Delivery requires the exact base and tested commit.');
+  return rememberWorkflowDelivery(config, path, selected, route.base, { base: ci.base, tested: ci.tested });
+}
+
+function admitWorkflowMerge(path: string, actor: Actor, { assignment, candidate }: Selected, intent: WorkflowDeliveryIntent) {
+  const current = loadConfig(path);
+  authorize(current, actor, 'github.update');
+  authorize(current, actor, 'delivery.execute');
+  const ref = verifyWorkflowPull(implementationRoute(path, assignment.issue), assignment.issue, candidate);
+  const observed = observeMergeResult(`repos/${candidate.repository}`, requestSchema.parse({ pr: String(candidate.pr), sha: candidate.head, mode: 'merge-result' }));
+  if (ref !== intent.base_ref || observed?.ref !== ref || observed.base !== intent.base || observed.merge !== intent.tested) {
+    throw new VerbRefusal('The exact GitHub delivery tuple changed before merge.');
+  }
+  const selected = readWorkflowTaskState(current, path, assignment.issue);
+  if (selected?.assignment.run !== assignment.run || selected.assignment.requirements !== assignment.requirements
+    || selected.candidate?.head !== candidate.head || selected.candidate.pr !== candidate.pr
+    || selected.candidate.repository !== candidate.repository) throw new VerbRefusal('The T3 delivery assignment or candidate changed.');
+  assertManagementRunning(current, path);
+}

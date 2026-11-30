@@ -1,5 +1,25 @@
 # Coordinator entry
 
+## T3 management installations
+
+With `t3.management` configured, the owner starts the management run with
+`i247 start`. Management opens the supervisor selected by `topology.entrypoint`
+and the coordinator selected by `task.assign`. The coordinator confirms the
+owner-selected issue through its workflow step. The task workflow opens the
+implementer, reviewer and acceptor separately, using the configured capabilities
+and decision roles. It checks T3 receipts and records assignment and implementer
+binding in SQLite. The coordinator waits for workflow instructions.
+
+`topology.actors.*.placement` and `parent` still describe legacy session routing
+and observation eligibility. They can be omitted from T3 YAML. i247 derives
+the legacy routing view for specialist roles in that form. Explicit old actor
+maps keep their placements and binding keys. A delegate parent is required
+for legacy binding and does not launch or acquire authority over a
+workflow-owned role.
+
+## Legacy coordinator route
+
+
 For this repository's default configuration, run `i247 briefing --role coordinator`. Keep the selected configuration consistent.
 Read the configured intake, then `i247 task-status --issue N --format json`.
 Create tasks only through `i247 task-new`; see [creation inputs](interfaces.md#creating-tasks).

@@ -2,20 +2,20 @@ import { millisecondsPerSecond } from '../model/time-units.js';
 import { reportTestProgress } from './ci-test-progress.js';
 import { commandWaiting } from '../platform/command-progress.js';
 import { reportCiFailure } from './ci-step-failure.js';
-import { defaultPolicy, type Policy } from '../config/policy.js';
+import { defaultCiWait } from '../config/policy.js';
 import { ciSnapshot } from './ci.js';
 
 const pollBackoffFactor = 2;
 
 /** Bounded polling; delivery callers own the optional queued/start actions. */
 export async function waitForCi(
-  config: Parameters<typeof ciSnapshot>[0] & { policy?: Policy }, request: Parameters<typeof ciSnapshot>[1],
+  config: Parameters<typeof ciSnapshot>[0], request: Parameters<typeof ciSnapshot>[1],
   progress: (message: string) => void,
   options: { discover?: boolean; ignoreRun?: number; initial?: ReturnType<typeof ciSnapshot>; intervalMs?: number; timeoutMs?: number; onStarted?: () => void; onRun?: (run: NonNullable<ReturnType<typeof ciSnapshot>['run']>) => void; untilStarted?: boolean; whileQueued?: (snapshot: ReturnType<typeof ciSnapshot>) => Promise<void> } = {},
 ) {
-  const policy = config.policy ?? defaultPolicy;
-  const deadline = Date.now() + (options.timeoutMs ?? policy.ciWaitTimeoutMs);
-  let interval = options.intervalMs ?? policy.ciWaitInitialMs;
+  const wait = config.ci ?? defaultCiWait;
+  const deadline = Date.now() + (options.timeoutMs ?? wait.waitTimeoutMs);
+  let interval = options.intervalMs ?? wait.waitInitialMs;
   const observe = (snapshot: ReturnType<typeof ciSnapshot>) => snapshot.run?.id === options.ignoreRun && options.ignoreRun !== undefined
     ? { ...snapshot, status: 'no-run' as const, run: null, jobs: [] } : snapshot;
   let snapshot = observe(options.initial ?? ciSnapshot(config, request));
@@ -39,7 +39,7 @@ export async function waitForCi(
     try { await new Promise(resolve => setTimeout(resolve, Math.min(interval, remaining))); }
     finally { commandWaiting(null); }
     if (Date.now() >= deadline) continue;
-    interval = options.intervalMs ?? Math.min(interval * pollBackoffFactor, policy.ciWaitMaxMs);
+    interval = options.intervalMs ?? Math.min(interval * pollBackoffFactor, wait.waitMaxMs);
     snapshot = observe(ciSnapshot(config, selected));
   }
 }

@@ -25,7 +25,9 @@ it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets ever
     budget(output);
     expect(output.split('\n').findIndex(line => line.startsWith('next:')) + 1).toBeLessThanOrEqual(30);
     const first = output.split('\n').slice(0, 30).join('\n');
-    expect(first).toContain('While waiting for CI, assignment or decisions, end your turn; events wake you.');
+    expect(first).toContain(config.t3?.management
+      ? 'T3 management controls observation passes and task wakeups.'
+      : 'While waiting for CI, assignment or decisions, end your turn; events wake you.');
     for (const rule of rules) expect(first).toContain(rule);
     for (const rule of config.operatingRules ?? []) {
       if (rule.appliesTo.includes(role)) expect(first).toContain(rule.text);
@@ -33,12 +35,13 @@ it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets ever
     expect(output.indexOf('identity:')).toBeLessThan(output.indexOf('scheduling:'));
     expect(output.indexOf('next:')).toBeLessThan(output.indexOf('scheduling:'));
     expect(output.indexOf('next:')).toBeLessThan(output.indexOf('sections:'));
-    expect(output).not.toMatch(/acceptance/i);
+    if (role === 'acceptor') expect(output).toMatch(/acceptance/i);
+    else expect(output).not.toMatch(/acceptance/i);
     if (readStartupBriefing(source).decisionGuidance) {
       expect(first).toContain('git switch --detach <sha>');
       expect(first).toContain('Run targeted tests only; reuse exact-SHA CI.');
     }
-    if (role === 'acceptor') expect(first).toContain('No decision for this role in the configured workflow');
+    if (role === 'acceptor') expect(first).toContain('Acceptance: ACCEPT|REJECT @ <sha>');
   }
 });
 

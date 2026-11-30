@@ -17,6 +17,7 @@ export type Scenario = {
   modes?: Record<string, number>;
   links?: Record<string, string>;
   processes?: Record<string, { args: string[]; stdout?: string; files?: Record<string, string>; exit?: number }[]>;
+  before?: string[][];
   attempts?: Scenario['expected'][];
   expected: { exit: number; stderr?: string; output?: unknown; operational?: {
     config: string; project: string; overrides?: { key: string; value: unknown; source: string }[];
@@ -90,6 +91,11 @@ export async function runScenario(scenario: Scenario, schema?: z.ZodType) {
   try {
     prepare(root, scenario);
     stop = fixtureResponder(root, elapsed => { timings.fixture_calls++; timings.fixture_response_ms += Math.round(elapsed); });
+    for (const args of scenario.before ?? []) {
+      const prepared = await launch(args, root);
+      expect(prepared.error).toBeUndefined();
+      expect(prepared.status, prepared.stderr).toBe(0);
+    }
     for (const expected of scenario.attempts ?? [scenario.expected]) await checkInvocation(scenario, expected, root, schema);
     const requests = readFileSync(join(root, 'requests.jsonl'), 'utf8').trim();
     const actual = requests ? requests.split('\n').map(line => recordedRequest.parse(JSON.parse(line))) : [];

@@ -64,6 +64,7 @@ export function readStartupBriefing(source: string): StartupBriefing {
 
 /** Placement describes eligible host requests, never permission or task admission. */
 function launchProfiles(config: FactoryConfig, roleId: string) {
+  if (config.t3?.management) return [];
   const graph = config.topology.actors;
   return Object.entries(config.roles).filter(([id]) => graph[id].placement === 'delegate'
     ? graph[id].parent === roleId : roleId === config.topology.entrypoint && id !== roleId)

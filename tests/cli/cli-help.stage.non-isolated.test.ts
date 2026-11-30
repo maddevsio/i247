@@ -11,7 +11,7 @@ import { configuration, scopedConfigFile } from '../fixtures/fixture.js';
 
 const file = scopedConfigFile();
 const fixture = configuration();
-const example = tracked.readTrackedConfig('i247.bootstrap.yaml');
+const example = tracked.readTrackedConfig('tests/fixtures/configuration/legacy-bootstrap.yaml');
 fixture.workflow = example.workflow;
 fixture.githubReadiness!.decisions = example.githubReadiness!.decisions;
 delete fixture.githubReadiness!.decisionRoles;

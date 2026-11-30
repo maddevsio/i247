@@ -1,0 +1,68 @@
+import type { FactoryConfig } from '../config/config.js';
+import { loadConfig } from '../config/config-file.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { builtinSensors } from '../sensors/builtin-sensors.js';
+import { sense } from '../sensors/sense.js';
+import { observationAudience } from '../sensors/thread-observation/subjects.js';
+import { policyHostObservation } from './management-observation.js';
+import { workflowRole } from './workflow-role.js';
+import type { hostObservation, ManagementAudience } from './management-facts.js';
+
+function sensorAvailable(config: FactoryConfig, id: string, audience: string): boolean {
+  const settings = Object.hasOwn(config.sensors ?? {}, id) ? config.sensors![id] : undefined;
+  const builtin = Object.hasOwn(builtinSensors, id) ? builtinSensors[id as keyof typeof builtinSensors] : undefined;
+  if (!builtin && !settings?.command) return false;
+  if (!settings) return !(builtin && 'defaultEnabled' in builtin && !builtin.defaultEnabled);
+  if (!settings.enabled || (settings.audience.length && !settings.audience.includes(audience))) return false;
+  return id !== 'thread-observation' || observationAudience(config, settings.audience).includes(audience);
+}
+
+export function validateRoleSensorLists(config: FactoryConfig): void {
+  for (const [audience, settings] of Object.entries(config.roles)) {
+    for (const id of settings.sensors ?? []) {
+      if (!sensorAvailable(config, id, audience)) {
+        throw new VerbRefusal(`Sensor "${id}" is unknown, disabled or unavailable to ${audience} under roles.${audience}.sensors.`);
+      }
+    }
+  }
+}
+
+function selectSensors(config: FactoryConfig, roles: readonly string[], fallback: readonly string[]) {
+  validateRoleSensorLists(config);
+  return roles.map(role => {
+    if (!Object.hasOwn(config.roles, role)) throw new VerbRefusal(`Unknown sensor audience role "${role}".`);
+    return [...new Set(config.roles[role].sensors ?? fallback)];
+  });
+}
+
+export function roleSensorLists(path: string, roles: readonly string[], fallback: readonly string[] = []) {
+  return selectSensors(loadConfig(path), roles, fallback);
+}
+
+/** Retained v20 workflow calls this entry point with its original routed pair. */
+export function managementSensorListsFromPath(path: string) {
+  const config = loadConfig(path);
+  const [supervisor, coordinator] = selectSensors(config, [config.topology.entrypoint, workflowRole(config, 'task.assign')], ['host-load']);
+  return { supervisor, coordinator };
+}
+
+export async function readManagementSensors(path: string, revision: number, audience: ManagementAudience, ids: readonly string[],
+  retained?: ReturnType<typeof hostObservation.parse>) {
+  const config = loadConfig(path);
+  return Promise.all(ids.map(async id => {
+    try {
+      if (id === 'host-load' && sensorAvailable(config, id, audience)) {
+        const data = policyHostObservation(path, revision, retained);
+        return { id, status: data.reason ? 'unavailable' : 'observed', data, reason: data.reason, thresholds: [] };
+      }
+      if (id !== 'host-load') {
+        const { sensors } = await sense(config, config.id, id, audience, { bounded: true });
+        const entry = sensors[0];
+        if (entry) return { id, status: entry.status, data: entry.data, reason: 'reason' in entry ? entry.reason : null, thresholds: entry.thresholds };
+      }
+    } catch {
+      return { id, status: 'unavailable', data: null, reason: 'Sensor observation failed', thresholds: [] };
+    }
+    return { id, status: 'unavailable', data: null, reason: 'Sensor is no longer enabled for this role', thresholds: [] };
+  }));
+}

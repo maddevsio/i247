@@ -15,7 +15,6 @@ superseded_by: null
 - Internal guidance is scattered across bootstrap strings, communication rules, sensor configuration and operator messages.
 - Consumers need relevant context when acting, without memorizing hidden operating conventions.
 - Issues #606 and #616 need one observation at action time and on schedules; #614 needs channel-specific presentation.
-- The [Go plan](https://github.com/maddevsio/i247/pull/622) assigns the shared policy package to platform #628.
 
 ## Decision
 
@@ -33,11 +32,17 @@ superseded_by: null
 - Dependencies — Keep the resolver pure and dependent only on foundation contracts; register domain units at composition time.
 - Portability — Embed defaults in the binary; resolve overrides from the target root i247.yaml per #623; keep product context as pointers.
 
+- Full role entry (069d) — Assemble each role's complete briefing from its applicable permissions, rules, thresholds and strategies.
+- First message — Its budget governs the split. When the briefing exceeds it, point to the remaining parts and require the agent to read all of them.
+- Confirmation — Before the first work instruction, require the role to confirm complete reading. Apply the same requirement at future handover.
+- Current delivery — The [briefing command](../../../src/commands/briefing/entry.ts) exposes individual sections and full output via `--section all`.
+- Current gate — [T3 role entry](../../../workflows/v9/shared.ts) asks the agent to read the full output and requires `briefingRead: true` before work.
+
 ## Why
 
 - A named, validated unit makes ownership, applicability and expiry reviewable.
 - One structured observation supports compact agent and human presentations.
-- Domain-owned execution preserves the acyclic Go plan and existing authority.
+- Domain-owned execution preserves existing authority and keeps imports acyclic.
 
 ## Consequences
 
@@ -46,4 +51,4 @@ superseded_by: null
 - Workflow — Prose conditions do not become executable expressions.
 - Tests — Require per-unit goldens and consumer-resolution tests as units port.
 - Unknowns — Missing observations stay unknown; interim units expire only on observed facts.
-- language-neutral — Go: implement the policy contract in platform; domain descriptors register units without Node dependencies.
+- Deferred verification — Automatic budget-based splitting and a long-briefing run proving the last part was read before work remain unverified.

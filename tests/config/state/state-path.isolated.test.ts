@@ -61,9 +61,10 @@ it('resolves relative custom paths from the primary root and accepts dedicated a
 it('refuses malformed Git worktree metadata and nonignored placement without initializing another store', () => {
   const { primary, worker } = repository();
   const config = workerConfiguration(worker);
-  vi.mocked(spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof spawnSync>);
+  const unignored = { status: 1 } as ReturnType<typeof spawnSync>;
+  vi.mocked(spawnSync).mockReturnValueOnce(unignored).mockReturnValueOnce(unignored);
   expect(() => coreStore(config).initialize()).toThrow('ignored');
-  vi.mocked(spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof spawnSync>);
+  vi.mocked(spawnSync).mockReturnValueOnce(unignored).mockReturnValueOnce(unignored);
   expect(directoryHealth(config).violations.some(value => value.includes('must be ignored'))).toBe(true);
   writeFileSync(join(worker, '.git'), 'invalid marker');
   expect(() => primaryRoot(worker)).toThrow('metadata');
@@ -84,4 +85,11 @@ it('refuses another selected config sharing defaults and supports its explicit i
   const independent = readTrackedConfig(second); independent.state.directory = join(temp, 'second-state');
   const separate = coreStore(independent); separate.initialize();
   expect(separate.read()?.installation.id).not.toBe(store.read()?.installation.id);
+});
+
+it('checks directory-only ignore rules before creating a clean state directory', () => {
+  const { primary, worker } = repository();
+  vi.mocked(spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof spawnSync>);
+  expect(stateLocation(workerConfiguration(worker), true).directory).toBe(join(primary, '.i247'));
+  expect(spawnSync).toHaveBeenLastCalledWith('git', ['-C', primary, 'check-ignore', '--quiet', '--', '.i247/'], expect.anything());
 });

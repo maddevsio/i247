@@ -1,5 +1,6 @@
 # Illustrative single-project installation, never the live i247 config.
-# Prefer i247 init --defaults from your target root; it detects facts and uses your README.
+# Run i247 init --t3-project PROJECT --t3-environment ENVIRONMENT from your target root.
+# init supplies the T3 selectors and detects GitHub and CI facts; review before writing.
 # Paths resolve relative to this template; init sets root to the target directory.
 # Add role context only when your project owns those files. Replace repository and identity.
 # Example: i247 config set --config i247.bootstrap.yaml --role coordinator
@@ -90,25 +91,25 @@ roles:
     permissions:
       - github.decision
       - review.record
+  product-acceptance:
+    human: none
+    profile: decision
+    permissions:
+      - github.decision
+      - acceptance.record
 # Coordinating role; specialists stay independent.
+# Management selects this configured role as its supervisor.
+# Init replaces these references with the selected project and environment.
+t3:
+  environmentId: { env: I247_T3_ENVIRONMENT_ID }
+  management:
+    ref: i247-management
+    params:
+      project: { env: I247_T3_PROJECT }
 topology:
-  actors:
-    supervisor:
-      placement: standalone
-    coordinator:
-      placement: standalone
-    implementer:
-      placement: delegate
-      parent: coordinator
-    reviewer:
-      placement: delegate
-      parent: coordinator
   entrypoint: supervisor
 # Timing, label and input defaults; structural policy stays reviewed.
 policy:
-  ciWaitInitialMs: 15000
-  ciWaitMaxMs: 60000
-  ciWaitTimeoutMs: 1800000
   capacityReuseMs: 60000
   capacityFreshMs: 300000
   capacityHistoryMs: 3600000
@@ -119,6 +120,9 @@ policy:
   taskInputBytes: 60000
 id: example
 ci:
+  waitInitialMs: 15000
+  waitMaxMs: 60000
+  waitTimeoutMs: 1800000
   # Available CI runner count, a positive integer.
   runners: 1
   # always, cancel-when-saturated or never.
@@ -319,6 +323,14 @@ githubReadiness:
       kind: agent
       guidance: code-review
       carryOverOnBaseMerge: false
+    acceptance:
+      roles: [product-acceptance]
+      criterion: TASK-ACCEPTANCE
+      marker: Acceptance
+      verdicts: { positive: accept, negative: reject }
+      required: all
+      guidance: product
+      carryOverOnBaseMerge: false
   # Required issue outcomes; each independent decision criterion must match one.
   taskDefaults:
     scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
@@ -341,53 +353,14 @@ githubReadiness:
         next: Assigned reviewer records own scoped decision
         # False makes an informational outcome; true gates delivery.
         requiredForDelivery: true
+      - id: TASK-ACCEPTANCE
+        meaning: Independent product acceptance for the exact candidate
+        source: decision
+        next: The assigned acceptor checks the approved issue criteria
+        requiredForDelivery: true
   testFixture: false
   metadataBudgetBytes: 60000
   progressLimitMs: 1800000
-workflow:
-  entry:
-    roles: [ coordinator ]
-    method: Approved scope is assigned by the configured planning actor.
-  # Process entry precedes assignment; initial remains the per-task default stage.
-  initial: implementation
-  stages:
-    implementation:
-      owner: { roles: [ implementer ] }
-      entry: [ Approved scope and active implementer assignment ]
-      output: Scoped result for the exact candidate
-      criteria: [ TASK-IMPL ]
-      transitions:
-        - { to: ci, when: Candidate pushed and local gate passes }
-    ci:
-      owner: { roles: [ implementer ] }
-      entry: [ Exact candidate available for configured CI ]
-      output: Green exact-revision CI
-      criteria: [ TASK-CHECK ]
-      transitions:
-        - { to: review, when: Configured review prerequisites pass }
-        - { to: implementation, when: CI fails and code needs correction }
-    review:
-      owner: { decision: review }
-      requires: [ TASK-IMPL ]
-      entry: [ Independent reviewer assigned and configured review prerequisites pass ]
-      output: Independent exact-revision code review decision
-      transitions:
-        - { to: delivery, when: Review approves }
-        - { to: implementation, when: Review requests changes }
-    delivery:
-      owner: { roles: [ coordinator ] }
-      requires: [ TASK-IMPL, TASK-CHECK, TASK-REVIEW ]
-      entry: [ All required outcomes pass and current-base delivery gate passes ]
-      output: Verified merge and issue closure
-      transitions:
-        - { to: done, when: Merge and issue closure verified }
-        - { to: ci, when: Current-base CI needs refresh }
-        - { to: implementation, when: Candidate needs conflict resolution or correction }
-    done:
-      owner: { roles: [ coordinator ] }
-      entry: [ Delivery verified ]
-      output: Durable delivered record
-      terminal: true
 context:
   entry: README.md
 decisions: docs/adr

@@ -56,17 +56,22 @@ export function taskFromIssue(issue: z.infer<typeof issueSchema>) {
 }
 
 /** Read bounded, authored source records. Generated headers/labels are never assignment evidence. */
-export function observeTask(config: ReadinessConfig, number: number, attachments = false) {
+export function observeTask(config: ReadinessConfig, number: number, attachments = false, workflowState = false) {
   const endpoint = `repos/${config.repository}/issues/${number}`;
   const issue = issueSchema.parse(github(endpoint, undefined, attachments));
   if (issue.number !== number) throw new Error('GitHub returned a different issue');
-  const metadata = readBodyState(issue.body ?? '', issue.html_url, config.taskSections);
-  const comments = !metadata || attachments ? githubPages(`${endpoint}/comments`, commentSchema, attachments) : [];
+  const metadata = workflowState ? null : readBodyState(issue.body ?? '', issue.html_url, config.taskSections);
+  const comments = (!workflowState && !metadata) || attachments ? githubPages(`${endpoint}/comments`, commentSchema, attachments) : [];
   const images = attachments ? imageAttachments(issue, comments) : [];
+  if (workflowState) return { issue, records: [], metadata, images, source: 'workflow-sqlite' as const };
   if (metadata) return { issue, records: bodyRecords(metadata), metadata, images, source: 'managed-body' as const };
+  return { issue, records: authoredCommentRecords(comments, config.bodyWriter), metadata: null, images, source: 'legacy-comments-read-only' as const };
+}
+
+function authoredCommentRecords(comments: z.infer<typeof commentSchema>[], writer: string) {
   const records: SourceRecord[] = [];
   for (const comment of comments) {
-    if (comment.user.login !== config.bodyWriter) continue;
+    if (comment.user.login !== writer) continue;
     const marker = /<!-- project-24-7:(assignment|requirements-reconcile|binding-receipt|worker-progress):v1 -->/g;
     const matches = [...comment.body.matchAll(marker)];
     if (matches.length === 0) continue;
@@ -76,7 +81,6 @@ export function observeTask(config: ReadinessConfig, number: number, attachments
     if (record.kind !== matches[0][1]) throw new Error(`Canonical marker/kind mismatch ${comment.html_url}`);
     records.push({ record, url: comment.html_url, timestamp: comment.created_at, id: comment.id });
   }
-  records.sort((a, b) => a.id - b.id);
-  return { issue, records, metadata: null, images, source: 'legacy-comments-read-only' as const };
+  return records.sort((a, b) => a.id - b.id);
 }
 export type TaskObservation = Omit<ReturnType<typeof observeTask>, 'images'> & { taskSections?: string[]; images?: ReturnType<typeof imageAttachments> };

@@ -54,6 +54,7 @@
   "files": [
     "bin/",
     "dist/",
+    "workflows/",
     "docs/",
     "README.md",
     "!dist/.build-stamp.json",

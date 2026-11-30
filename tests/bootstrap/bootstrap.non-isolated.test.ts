@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
+import { parseConfig } from '../../src/config/config.js';
 import { authorize } from '../../src/config/authorization.js';
 import { readStartupBriefing, startupContext } from '../../src/bootstrap/bootstrap.js';
 import { commandHelp, roleCommands } from '../../src/cli/command-catalog.js';
@@ -189,4 +190,36 @@ it('requires a stable delegate clientRequestId matching the full assignment alia
   expect(guidance.indexOf('delegate_task')).toBeLessThan(guidance.indexOf('task-assign'));
   expect(guidance).toContain('reuse it unchanged on retry');
   expect(renderBriefing(source)).toContain('--issue N --next-alias <role>');
+});
+
+it('describes workflow-owned roles without offering legacy coordinator launches', () => {
+  const config = configuration();
+  config.t3 = { environmentId: 'environment', management: {
+    ref: 'i247-management', params: { project: 'project', issue: 878 },
+  } };
+  const topology = { entrypoint: config.topology.entrypoint };
+  const managed = parseConfig({ ...config, topology });
+  expect(managed.topology).toEqual(config.topology);
+  expect(() => parseConfig({ ...config, topology, t3: undefined })).toThrow('Legacy execution requires explicit actor placement');
+  for (const role of ['supervisor', 'coordinator', 'implementer', 'reviewer', 'acceptor']) {
+    const source = startupContext(managed, role, config.id, undefined, undefined, false);
+    const briefing = readStartupBriefing(source);
+    expect(briefing.launch).toEqual([]);
+    expect(briefing.coordinationPolicy).toBeNull();
+    expect(briefing.queue).toBeNull();
+    expect(briefing.threadTitles).toContain('task workflow opens and binds');
+    expect(briefing.next).toContain('wait for the workflow instruction');
+    expect(renderBriefing(source)).not.toMatch(/delegate_task|t3_thread_launch|Dispatch all ready|have the coordinator launch/);
+  }
+  expect(config.topology.actors.implementer).toMatchObject({ placement: 'delegate', parent: 'coordinator' });
+});
+
+it('withholds legacy dispatch guidance from roles that also implement or decide', () => {
+  const config = configuration();
+  config.roles.coordinator.permissions.push('work.submit');
+  expect(readStartupBriefing(startupContext(config, 'coordinator', config.id)).coordinationPolicy).toBeNull();
+  config.roles.reviewer.permissions.push('task.assign');
+  const reviewer = readStartupBriefing(startupContext(config, 'reviewer', config.id));
+  expect(reviewer.decisionGuidance).not.toBeNull();
+  expect(reviewer.coordinationPolicy).toBeNull();
 });

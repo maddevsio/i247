@@ -1,7 +1,5 @@
-import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
-import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { parseConfig } from '../../src/config/config.js';
@@ -11,8 +9,10 @@ import { cliInput } from '../../src/cli/cli-input.js';
 import { probe } from '../../src/onboarding/process.js';
 vi.mock('../../src/onboarding/process.js', () => ({ probe: vi.fn() }));
 vi.mock('node:readline/promises', () => ({ createInterface: vi.fn() }));
-vi.mock('node:fs', async original => ({ ...await original<typeof fs>() }));
 import { createInterface } from 'node:readline/promises';
+
+const workflow = { project: 'example-project', environmentId: 'example-environment' };
+const initArgs = ['init', '--t3-project', workflow.project, '--t3-environment', workflow.environmentId];
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -32,7 +32,7 @@ it('renders the standard topology with detected facts and valid root-relative co
   const directory = fixture();
   try {
     writeFileSync(join(directory.path, 'README.md'), 'Target');
-    const result = renderInitialConfig(directory.path);
+    const result = renderInitialConfig(directory.path, workflow);
     const config = parseConfig(parse(result.text), directory.path);
     expect(result.id).toBe('project');
     expect(result.text).toContain('default branch: trunk; source language: TypeScript');
@@ -41,19 +41,14 @@ it('renders the standard topology with detected facts and valid root-relative co
     expect(result.text).not.toContain('Paths resolve relative to this template');
     expect(config.tasks.driver).toBe('native');
     expect(config.githubReadiness).toMatchObject({ repository: 'team/project', bodyWriter: 'publisher', requiredChecks: ['check', 'Lint'] });
-    expect(config.scheduling?.threads).toEqual({});
-    expect(Object.keys(config.scheduling?.schedules ?? {}).sort()).toEqual(['coordinator-tick', 'flow', 'supervisor-tick']);
-    for (const role of ['supervisor', 'coordinator']) {
-      expect(config.scheduling?.schedules?.[`${role}-tick`]).toMatchObject({
-        backend: 't3', owner: role, audience: [role], timing: { kind: 'interval', intervalSeconds: 300 },
-        contents: { kind: 'prompt', prompt: asymmetric.stringContaining(`one i247 ${role} pass for team/project`) },
-      });
-    }
-    expect(config.scheduling?.schedules?.flow).toMatchObject({ backend: 'i247', contents: { kind: 'sensors' } });
+    expect(config.scheduling).toBeUndefined();
+    expect(config.t3).toEqual({ environmentId: workflow.environmentId, management: {
+      ref: 'i247-management', params: { project: workflow.project },
+    } });
     expect(config.deliveryAuthority).toBeUndefined();
     expect(config.roles.implementer.context).toBeUndefined();
     expect(config.topology).not.toHaveProperty('coordinator');
-    expect(config.workflow!.entry!.roles).toEqual(['coordinator']);
+    expect(config.workflow).toBeUndefined();
     expect(config.topology.entrypoint).toBe('supervisor');
     expect(config.topology.actors.implementer).toEqual({ placement: 'delegate', parent: 'coordinator' });
     expect(parse(result.text)).toHaveProperty('topology.entrypoint', 'supervisor');
@@ -64,7 +59,7 @@ it('derives a valid project ID with absent readme/language and the first discove
   const directory = fixture();
   try {
     vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'person/1.App', defaultBranchRef: { name: 'main' }, primaryLanguage: null, isInOrganization: false }));
-    const result = renderInitialConfig(directory.path);
+    const result = renderInitialConfig(directory.path, workflow);
     expect(result.id).toBe('project-app');
     expect(parse(result.text)).toMatchObject({ context: {}, tasks: { driver: 'labels' } });
     expect(probe).toHaveBeenCalledWith('gh', expect.arrayContaining([expect.stringContaining('isInOrganization')]), directory.path);
@@ -77,7 +72,7 @@ it.each([0, 1, 2])('refuses unavailable repository facts at probe %s', index => 
     const original = vi.mocked(probe).getMockImplementation()!;
     let call = 0;
     vi.mocked(probe).mockImplementation((...args) => call++ === index ? undefined : original(...args));
-    expect(() => renderInitialConfig(directory.path)).toThrow(/Cannot detect/);
+    expect(() => renderInitialConfig(directory.path, workflow)).toThrow(/Cannot detect/);
   } finally { directory.remove(); }
 });
 
@@ -87,7 +82,7 @@ it('uses explicit check defaults when CI still needs bootstrapping', () => {
     const original = vi.mocked(probe).getMockImplementation()!;
     for (const workflows of [[], [{ path: '.github/workflows/absent.yml' }]]) {
       vi.mocked(probe).mockImplementation((cmd, args, cwd) => args[1]?.includes('actions/workflows') ? JSON.stringify({ workflows }) : original(cmd, args, cwd));
-      expect(parse(renderInitialConfig(directory.path).text)).toHaveProperty('githubReadiness.requiredChecks', expect.arrayContaining([expect.any(String)]));
+      expect(parse(renderInitialConfig(directory.path, workflow).text)).toHaveProperty('githubReadiness.requiredChecks', expect.arrayContaining([expect.any(String)]));
     }
   } finally { directory.remove(); }
 });
@@ -100,12 +95,12 @@ it('requires confirmation, writes exclusively with defaults, and refuses alterna
     process.chdir(directory.path);
     const output: string[] = [];
     await expect(runInit(cliInput(['init', '--config', '/elsewhere'], text => output.push(text)))).rejects.toThrow('only');
-    await expect(runInit(cliInput(['init'], () => {}))).rejects.toThrow('terminal');
+    await expect(runInit(cliInput(initArgs, () => {}))).rejects.toThrow('terminal');
     expect(existsSync('i247.yaml')).toBe(false);
-    await runInit(cliInput(['init', '--defaults'], text => output.push(text), true));
+    await runInit(cliInput([...initArgs, '--defaults'], text => output.push(text), true));
     expect(readFileSync('i247.yaml', 'utf8')).toContain('id: project');
     expect(output.join('')).toContain('i247 hello');
-    await expect(runInit(cliInput(['init', '--defaults'], () => {}))).rejects.toThrow('overwrite');
+    await expect(runInit(cliInput([...initArgs, '--defaults'], () => {}))).rejects.toThrow('overwrite');
   } finally { process.chdir(cwd); directory.remove(); }
 });
 
@@ -119,7 +114,7 @@ it.each(['y', 'n'])('honors interactive answer %s and closes its reader', async 
     process.chdir(directory.path);
     Object.defineProperty(process.stdin, 'isTTY', { configurable: true, value: true });
     vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    await runInit(cliInput(['init'], () => {}));
+    await runInit(cliInput(initArgs, () => {}));
     expect(existsSync('i247.yaml')).toBe(answer === 'y');
     expect(close).toHaveBeenCalledOnce();
   } finally {
@@ -129,15 +124,24 @@ it.each(['y', 'n'])('honors interactive answer %s and closes its reader', async 
   }
 });
 
-it('refuses to generate a schedule when the template has no planning actor', () => {
-  const directory = fixture(), read = fs.readFileSync;
-  vi.spyOn(fs, 'readFileSync').mockImplementation((path, options) => {
-    const content = read(path, options);
-    if (!(path instanceof URL) || !path.pathname.endsWith('/i247.bootstrap.yaml')) return content;
-    return String(content).replace(/roles: \[ coordinator \]/, 'roles: []');
-  });
+it('initializes a clean T3 workflow configuration from explicit project and environment selectors', async () => {
+  const directory = fixture();
+  const cwd = process.cwd();
   try {
-    expect(() => renderInitialConfig(directory.path)).toThrow('Initial configuration requires one explicit workflow entry actor');
-    expect(existsSync(join(directory.path, 'i247.yaml'))).toBe(false);
-  } finally { directory.remove(); }
+    process.chdir(directory.path);
+    const options = ['init', '--defaults', '--t3-project', 'pilot-project'];
+    const output = () => {};
+    await expect(runInit(cliInput(['init', '--defaults'], output, true))).rejects.toThrow('requires both');
+    await expect(runInit(cliInput(options, output, true))).rejects.toThrow('requires both');
+    expect(existsSync('i247.yaml')).toBe(false);
+
+    await runInit(cliInput([...options, '--t3-environment', 'pilot-environment'], output, true));
+    const config = parseConfig(parse(readFileSync('i247.yaml', 'utf8')), directory.path);
+    expect(config.workflow).toBeUndefined();
+    expect(config.scheduling).toBeUndefined();
+    expect(config.t3).toMatchObject({
+      environmentId: 'pilot-environment',
+      management: { ref: 'i247-management', params: { project: 'pilot-project' } },
+    });
+  } finally { process.chdir(cwd); directory.remove(); }
 });

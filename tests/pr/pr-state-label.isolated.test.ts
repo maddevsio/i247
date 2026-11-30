@@ -236,7 +236,7 @@ it('keeps a clean behind merge-result candidate eligible without head integratio
 
 it('uses workflow edges for labels when a decision precedes CI', () => {
   const { config, facts, rows } = labeled();
-  const installation = loadConfig(new URL('../../i247.yaml', import.meta.url).pathname);
+  const installation = loadConfig(new URL('../fixtures/configuration/legacy-i247.yaml', import.meta.url).pathname);
   const model = readWorkflow(installation, installation)!;
   model.stages.implementation.transitions = [{ to: 'review', when: 'Result' }];
   model.stages.review.transitions = [{ to: 'ci', when: 'Approved' }];

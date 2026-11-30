@@ -11,7 +11,7 @@ import { configuration } from '../fixtures/config-fixture.js';
 
 it('routes coordinator blocking questions to the configured supervisor in JSON and text', () => {
   const config = configuration();
-  config.workflow = readTrackedConfig('i247.bootstrap.yaml').workflow;
+  config.workflow = readTrackedConfig('tests/fixtures/configuration/legacy-bootstrap.yaml').workflow;
   config.supervisor = { threadId: ' supervisor-role-thread ' };
   config.deliveryAuthority!.threadId = 'different-product-owner';
   renameRoles(config, { coordinator: 'dispatcher' });

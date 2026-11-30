@@ -135,3 +135,137 @@ throttling and schedule stores, disposable build/cache outputs, and external
 canonical task/PR/check data. The following entity migration moves findings,
 observations and historical handovers; this foundation does not claim those
 stores or external task truth have already moved.
+
+### Updating T3 workflow state
+
+`i247 update` applies the prepared release's ordered SQLite migrations before it
+activates that release. The migration revision lives in `workflow_schema`.
+`PRAGMA user_version` retains the existing reader's compatible format, so an
+interrupted activation leaves STOP and existing assignments readable by the old
+launcher. Retry the same update after correcting the activation error.
+
+After the exact-CI decision policy is prepared, the database retains historical
+head-only decisions and refuses new assignments or decisions from the old
+policy. An older recorded workflow must reach a terminal state before update
+proceeds. Rollback refuses releases that predate the active decision policy.
+
+## Continuous T3 observation
+
+Set both role intervals to keep the supervisor and coordinator active after
+their first briefings. Each interval is the maximum time that role waits in
+the absence of observations.
+
+```yaml
+t3:
+  environmentId: example-environment
+  management:
+    ref: i247-management
+    params:
+      project: example-project
+roles:
+  supervisor:
+    observationIntervalMs: 300000
+  coordinator:
+    observationIntervalMs: 120000
+```
+
+A configuration without a selected issue runs only the observation cycles.
+An owner-selected issue uses the existing single-task assignment path.
+
+To use the built-in host observer, point `HARNESS_RUNTIME` and
+`I247_WORKFLOW_CONFIG` in the T3 server environment to the verified installation
+and its selected configuration. Run the installed observer scenario from the
+same T3 environment:
+
+```sh
+t3 workflow start --key host-observation-1 --input '{"audience":"supervisor","id":"host-observation-1"}' i247-observe-host
+```
+
+The observer records the host reading in installation SQLite and then sends
+its ID on the selected role's channel. If signalling fails, the next role pass
+can still read the record. Reuse the same observation ID when retrying the same
+event. Configure external triggers only after verifying their T3 access.
+
+A schema-breaking source update requires recorded management and continuation
+runs to be terminal. A running, waiting or paused run keeps the old schema and active
+launcher. Use a fresh installation to try a new scenario while an existing
+run still needs its current schema.
+
+
+## Continuous T3 management
+
+Set a positive `roles.<roleId>.observationIntervalMs` for each selected role
+to enable separate waits. Existing configurations with the legacy interval
+pair remain supported.
+A configured issue can be assigned only after scope and coordinator admission.
+The role cycle continues observing when that issue is blocked.
+
+For a new continuous cycle, use a clean installation with a dedicated
+`state.directory` and run `i247 start` after diagnostics reports
+`workflow-ready`. Updating a previous installation preserves its recorded
+management run. A repeated start for a retained run on the current decision
+policy returns that run.
+
+### Apply the active host-load threshold
+
+In a running continuous installation, change
+`sensors.host-load.thresholds` for `path: load5` and run
+`i247 reload --config PATH`. The CLI validates the change against the
+installation's accepted configuration, commits a new policy revision and
+records a fact for each management role before signaling T3. A repeated
+reload uses the same revision and signal IDs.
+
+Each role finishes its current pass with its pinned revision. Before issuing
+its next work instruction under the new revision, T3 asks the role to read
+the full briefing and collects a fresh host-load reading. The comparison
+uses the existing strict `above` rule for the five-minute load. An unavailable
+reading keeps its reason and does not cross the threshold. Briefing and
+`sense --sensor host-load --format json` show the active revision.
+
+Other settings require a separate change to the installation. An incompatible
+reload keeps the accepted revision. If a role signal fails after commit, the
+recorded fact remains available and a repeated reload retries its signal.
+
+## Workflow notifications
+
+An owner channel can opt into `observer-fact`, `supervisor-result`, or
+`task-started`. Set `notifications.workflowOrigin` to the T3 web origin used
+by the recipient, and set `t3.environmentId` to the linked T3 environment.
+The server renders each selected event as a short message with a link to its
+workflow run. Task-started links name the GitHub issue and the T3 run. Use an origin reachable from the recipient’s browser. When the origin is absent, localhost, or wildcard, task-started is skipped and assignment proceeds. The supervisor event reports a structured disposition from the
+scope check. Task start is emitted after the assignee's receipt and briefing
+are confirmed and links to the verified child task run. Chat text stays in T3.
+
+Use the existing channel setup with credential and recipient references, for
+example:
+
+```yaml
+notifications:
+  workflowOrigin: https://t3.example.org
+  channels:
+    operations:
+      driver: telegram
+      events: [observer-fact, supervisor-result, task-started]
+      tokenEnv: I247_TELEGRAM_TOKEN
+      chatIdEnv: I247_TELEGRAM_CHAT_ID
+```
+
+Keep those values in the T3 server environment or use the existing private
+file references. i247 records one event and reserves each configured channel
+before sending. A failed channel does not prevent attempts to the others.
+A channel with an uncertain outcome keeps its reservation on workflow replay.
+
+## Retaining management facts
+
+Set `state.factRetention.cleanupAt` and `state.factRetention.acknowledgedAgeMs`
+to opt into fact cleanup for a continuous T3 installation. When a role
+acknowledges its pass, i247 checks the current run. Once the specified count
+of acknowledged host-load facts is older than the configured age, it
+removes those payloads in the acknowledgement transaction.
+
+Unread facts, configuration facts, and facts without a recorded
+acknowledgement time remain. A run with any assignment, decision, or delivery
+evidence is excluded. Notification receipts remain available. A retained ID
+prevents an expired fact from being measured, signaled, or inserted again.
+Per-fact IDs are still retained indefinitely. Cleanup does not set an overall
+SQLite size limit or shrink the file.

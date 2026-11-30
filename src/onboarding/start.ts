@@ -1,3 +1,5 @@
+import { t3Environment, t3Project } from '../config/t3-selectors.js';
+import { managementIntervals } from '../runtime/management-intervals.js';
 import { configCommandFlag } from '../config/config-source.js';
 import { existsSync } from 'node:fs';
 import { discoverConfig } from '../config/config-discovery.js';
@@ -33,7 +35,36 @@ export async function inspectStartup(path?: string): Promise<StartupStep> {
     const catalog = driver.catalog(project.githubReadiness.repository);
     for (const [, option] of Object.entries(driver.priorityOptions(project.priorities))) driver.option(catalog, option);
   } catch (error) { return step('task-fields', `Task fields or priority mappings are unavailable for tasks.driver: ${project.tasks.driver}. Use labels with configured mappings for personal repositories, or native where GitHub supports native fields. ${String(error)}`, `i247 config check ${selector}`); }
+  if (config.t3?.management) {
+    try { t3Environment(config); t3Project(config); managementIntervals(config); }
+    catch (error) { return step('workflow-config', String(error), `i247 diagnostics ${selector}`); }
+    return config.scheduling || config.workflow
+      ? step('workflow-config', 'T3 workflow startup requires a clean installation configuration.', `i247 config reference`)
+      : workflowStartup(selector);
+  }
   return startupFactory(config, selector);
+}
+
+function workflowStartup(selector: string) {
+  const [command, ...prefix] = cliCommand(['t3']);
+  let disabled = false;
+  const observed = probe(command, [...prefix, 'workflow', 'list', '--status', 'running', '--json'], undefined, message => {
+    disabled = message.includes('Workflows are off');
+  });
+  const retry = `i247 diagnostics ${selector}`;
+  if (disabled) {
+    return step('workflow-disabled', 'Workflows are off on the selected T3 server. Enable Workflows in its Labs settings.', retry);
+  }
+  if (!workflowRunList(observed)) {
+    return step('workflow-unavailable', 'The selected T3 server did not return a workflow run list. Check the server and run t3 workflow list --json.', retry);
+  }
+  return step('workflow-ready', 'Startup diagnostics passed. The owner can now start the T3 management workflow.', `i247 start ${selector}`);
+}
+
+function workflowRunList(observed: string | undefined) {
+  if (observed === undefined) return false;
+  try { return Array.isArray(JSON.parse(observed)); }
+  catch { return false; }
 }
 
 export async function runStart({ values, output }: CliContext) {

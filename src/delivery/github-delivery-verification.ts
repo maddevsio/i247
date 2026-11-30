@@ -31,7 +31,7 @@ export function verifyDeliveryMerge(settings: ReadinessConfig, pr: number, pull:
   const current = saved?.pr === pr && saved.head === pull.head.sha ? saved : null;
   const commit = pull.mergeCommit ?? null;
   const cached = cachedEvidence(current, commit);
-  const evidence = cached ?? observeVerification(settings, pr, pull, current);
+  const evidence = cached ?? observeDeliveryVerification(settings, pr, pull, current);
   if (evidence.warning) process.stderr.write(evidence.warning + '\n');
   writeDeliveryState(settings, body, (state, at) => {
     if (cached) return false;
@@ -47,7 +47,7 @@ function cachedEvidence(saved: BodyState['deliveryVerification'] | null, commit:
   return { pr, head, expectedBase, testedMerge, mergeCommit, actualParent, status, warning, actualTree, testedTree };
 }
 
-function observeVerification(settings: ReadinessConfig, pr: number, pull: DeliveryPull, saved: BodyState['deliveryVerification'] | null): DeliveryVerification {
+export function observeDeliveryVerification(settings: ReadinessConfig, pr: number, pull: DeliveryPull, saved: Pick<DeliveryVerification, 'expectedBase' | 'testedMerge'> | null): DeliveryVerification {
   const mergeCommit = pull.mergeCommit ?? null;
   const actual = observeCommit(settings, mergeCommit);
   const actualParent = actual?.parents[0].sha ?? null;

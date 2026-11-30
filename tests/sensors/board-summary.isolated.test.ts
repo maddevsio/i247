@@ -9,7 +9,7 @@ import { checkpointState } from '../fixtures/github-fixture.js';
 it('summarizes only open tasks, all open PRs and configured state labels from the bulk board', async () => {
   const [ci, fixtures] = await Promise.all([import('../../src/ci/ci.js'), import('../fixtures/fixture.js')]);
   const project = boardState.config;
-  const tracked = readTrackedConfig('i247.yaml');
+  const tracked = readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml');
   project.workflow = tracked.workflow;
   project.githubReadiness!.decisions = tracked.githubReadiness!.decisions;
   project.policy.taskReadyLabel = 'Ready-now';
@@ -41,7 +41,7 @@ it('counts only evidenced work stages while readiness labels remain independent'
     import('../../src/board/board.js'), import('../../src/board/render-board.js'),
     import('../../src/config/tracked-config.js'), import('../../src/board/board-ci.js'), import('../fixtures/fixture.js'),
   ]);
-  const tracked = trackedConfig.readTrackedConfig('i247.yaml');
+  const tracked = trackedConfig.readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml');
   const project = boardState.config;
   project.workflow = tracked.workflow;
   project.githubReadiness!.decisions = tracked.githubReadiness!.decisions;
