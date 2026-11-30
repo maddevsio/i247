@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { boardState, issue, owned } from '../fixtures/board-fixture.js';
+import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
 import { renderBoard } from '../../src/board/render-board.js';
@@ -40,13 +40,15 @@ it('projects three continuous assignments and releases exactly one slot when a t
       await bindWorkflowImplementer(config, key, assignment, { threadId, environment: 'fixture' });
       assignments.push(assignment);
       expect(await statusAt(path, number)).toMatchObject({ workflowAssignment: assignment, threadId,
-        ownerRole: 'implementer', next: 'Read the assigned T3 workflow for the current action.' });
+        ownerRole: 'implementer', next: 'Read the assigned T3 workflow for the current action.',
+        advisory: { admission: { state: 'no', reason: 'active_workflow_assignment', next: 'Read the assigned T3 workflow for the current action.' } } });
     }
     const occupied = board();
     expect(occupied.workflowAssignments).toEqual([1, 2, 3]);
     expect(renderBoard(occupied)).toContain('Active T3 assignments: 3');
     expect(occupied.tasks.every(task => !task.actionable && !task.next.action.includes('Verify admission and assign'))).toBe(true);
     expect(flowFacts(config, occupied)).toMatchObject({ freeSlots: 0, readyIssues: [] });
+    checkReviewGuidance(board);
     await finishQueueAssignment(config, key, assignments[0]);
     const remaining = board();
     expect(remaining.workflowAssignments).toEqual([2, 3]);
@@ -56,9 +58,27 @@ it('projects three continuous assignments and releases exactly one slot when a t
     expect(await statusAt(path, 2)).not.toHaveProperty('workflowAssignment');
     config.t3.management!.params.issue = 2;
     expect(board().workflowAssignments).toBeUndefined();
-
   });
 });
+
+function checkReviewGuidance(board: () => ReturnType<typeof projectBoard>) {
+  boardState.pulls = [pull(2)];
+  expect(board().tasks[1]).toMatchObject({
+    assignment: null,
+    facts: { workflowAssignment: { issue: 2 } },
+    actionable: true,
+    next: { action: 'Publish task-impl (CI green)' },
+  });
+  boardState.issues[1] = issue(2, owned(2, 1));
+  const review = board().tasks[1];
+  expect(review).toMatchObject({
+    facts: { workflowAssignment: { issue: 2 } },
+    actionable: true,
+  });
+  expect(review.next.action).toContain('Obtain independent review');
+  boardState.pulls = [];
+  boardState.issues[1] = issue(2);
+}
 
 function checkUnavailable(config: typeof boardState.config, path: string) {
   expect(projectBoard({ ...config }, config.id).workflowAssignments).toBeNull();

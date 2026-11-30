@@ -39,7 +39,7 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
   const { task, pull, readiness, contract } = facts;
   const marks = Object.fromEntries(contract.outcomes.map(outcome => [outcome.id, readiness?.rows.find(row => row.id === outcome.id)?.verdict ?? 'unknown']));
   const epic = epicAction(issue, issues, planningRoles(context.config));
-  const action = epic ?? queueAction(task, context) ?? rowAction(facts, marks, project, context.config);
+  const action = epic ?? rowAction(facts, marks, project, context.config);
   const gate = pull && !epic ? taskFieldsDriver(project).deliveryBlocker(project.priorities, option, issues.map(issue => issue.native), fieldId) : null;
   if (gate) {
     readiness!.wait = gate;
@@ -52,13 +52,6 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
     pr: pull ? { number: pull.number, url: pull.html_url, head: pull.head.sha } : null, marks, next: { actor: action.actor, action: action.next }, actionable: action.actionable,
     assignment: task.assignment, decisionAssignments: task.decisionAssignments, decisions: task.decisions, updatedAt: issue.updated_at, ci: pull ? rowCi(contract, pull, context.ciByHead) : null,
     stalled: task.stalled, dependencies: task.dependencies, readiness, source: task.source, facts: task };
-}
-
-function queueAction(task: Task, context: BoardContext) {
-  if (task.workflowAssignment) return { actor: task.owner, next: task.next, actionable: false };
-  if (context.assignments === null && !task.assignment?.active) {
-    return { actor: planningRoles(context.config), next: 'Verify T3 assignment occupancy before assigning work', actionable: false };
-  }
 }
 
 /** Readiness labels are a separate dimension: only a recorded start, substantive progress, result or linked candidate proves active work. */
@@ -84,7 +77,7 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const readiness = rowReadiness(contract, task, observation, pull, issue, ciByHead);
   const ci = pull ? rowCi(contract, pull, ciByHead) : undefined;
   const retainedReview = reviewFromRetainedCi(contract, task, pull, readiness, ci);
-  return { task, candidates, pull, integration, readiness, contract, ci, retainedReview };
+  return { task, candidates, pull, integration, readiness, contract, ci, retainedReview, occupancyUnknown: context.assignments === null };
 }
 
 function reviewFromRetainedCi(contract: ReturnType<typeof readinessForIssue>, task: Task, pull: ReturnType<typeof readPull> | null, readiness: ReturnType<typeof rowReadiness>, ci: ReturnType<typeof observeCi> | undefined) {

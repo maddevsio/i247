@@ -86,11 +86,11 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const { pull, candidate, decisions } = projectCandidate(config, parent, metadata, observePull, workflow);
   const { publication, screen } = publicationScreen(metadata, parent);
   const execution = currentTaskExecution(metadata);
-  const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution);
+  const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution, activeAssignment);
   const diagnostic = taskDiagnostic(config, observation, parent, advisory, nativeType);
 
   return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...candidate,
-    ...workflowAssignment(workflow, activeAssignment), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
+    ...(activeAssignment || workflow ? { workflowAssignment: activeAssignment?.task.assignment ?? null } : {}), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
     commands: statusCommands(metadata),
     ...canonicalTaskState(metadata), decisions, publication,
     criteria: statusCriteria(config, metadata, pull) };
@@ -107,11 +107,6 @@ function statusCommands(metadata: TaskMetadata) {
 
 function statusCriteria(config: StatusConfig, metadata: TaskMetadata, pull: TaskPull) {
   return config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) }));
-}
-
-function workflowAssignment(workflow: ReturnType<typeof observeWorkflowStatus>, active: AssignmentProjection | undefined) {
-  if (active || workflow) return { workflowAssignment: active?.task.assignment ?? null };
-  return {};
 }
 
 function projectCandidate(config: StatusConfig, parent: TaskParent, metadata: TaskMetadata, observePull: (number: number) => TaskPull,
@@ -292,15 +287,20 @@ function publicationScreen(metadata: TaskMetadata, parent: TaskParent) {
   return { publication, screen };
 }
 
-function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation: TaskObservation, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, now: number, execution: ReturnType<typeof currentTaskExecution>) {
+function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation: TaskObservation, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, now: number, execution: ReturnType<typeof currentTaskExecution>, workflow?: AssignmentProjection) {
   const advisory = evaluateAdvisory({ reference: observation.issue.html_url, assignmentId: metadata?.assignment?.active ? metadata.assignment.id : null, owner: metadata?.assignment?.active ? metadata.assignment.owner : null,
     execution, progressLimitMs: config.progressLimitMs ?? null, dependencies, active: null }, now);
+  if (workflow && workflow.factory.t3?.management?.params.issue === undefined) {
+    return { ...advisory, admission: { state: 'no' as const, reason: 'active_workflow_assignment',
+      references: [observation.issue.html_url], next: 'Read the assigned T3 workflow for the current action.' } };
+  }
   // Native dependency admission is known independently of runtime resource/capacity advice.
   if (dependencies.complete && dependencies.items.every(item => item.satisfied)) advisory.admission = { state: 'yes', reason: 'native_dependencies_closed', references: dependencies.items.map(item => item.reference), next: 'Native dependencies satisfied; verify ownership, resource conflicts and runtime capacity before assignment' };
   return advisory;
 }
 
 function taskDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, nativeType?: TaskFieldsIssue['issueType']) {
+  if (advisory.admission.reason === 'active_workflow_assignment') return null;
   let diagnostic: string | null = null;
   // Existing canonical assignments retain their historical requirements contract.
   const assigned = observation.records.some(item => item.record.kind === 'assignment') || (observation.source === 'workflow-sqlite' && parent.ownerRole !== null);
