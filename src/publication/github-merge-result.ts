@@ -51,6 +51,7 @@ export function cleanupGithubMerges(repository: string, keep?: MergePair, onlyPr
     if (!match) throw new VerbRefusal('Invalid factory merge-result ref; reconcile before cleanup');
     const pull = artifactPullSchema.parse(github(`repos/${repository}/pulls/${match[1]}`));
     if (pull.state === 'open') {
+      if (onlyPr !== undefined) continue;
       const base = artifactBaseSchema.parse(github(`repos/${repository}/branches/${encodeURIComponent(pull.base.ref)}`));
       const current = mergeResultRef({ pr: Number(match[1]), head: pull.head.sha, base: base.commit.sha });
       if (item.ref === current || keep && item.ref === mergeResultRef(keep)) continue;

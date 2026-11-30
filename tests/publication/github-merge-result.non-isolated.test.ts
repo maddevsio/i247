@@ -91,7 +91,18 @@ it.each(['open', 'unknown', 'closed'])('handles a retired base with PR state %s'
     cleanup();
     expect(processBoundary.githubExec).toHaveBeenCalledWith('git', expect.arrayContaining([`--force-with-lease=${ref}:${merge}`]), expect.any(Object));
   } else {
-    expect(cleanup).toThrow(pullState === 'open' ? 'HTTP 404' : 'Invalid option');
+    if (pullState === 'open') cleanup();
+    else expect(cleanup).toThrow('Invalid option');
     expect(processBoundary.githubExec).not.toHaveBeenCalled();
   }
+});
+
+
+it('preserves a stale artifact for an open PR during workflow delivery cleanup', () => {
+  artifacts = [{ ref, object: { sha: merge } }];
+  head = 'd'.repeat(40);
+  cleanupGithubMerges(repository, undefined, pair.pr);
+  expect(artifacts).toHaveLength(1);
+  expect(api.github).not.toHaveBeenCalledWith(expect.stringContaining('/branches/'));
+  expect(processBoundary.githubExec).not.toHaveBeenCalled();
 });
