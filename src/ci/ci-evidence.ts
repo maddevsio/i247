@@ -22,6 +22,7 @@ export const ciModeSchema = z.enum(['head', 'pr-merge', 'merge-result']);
 export const requestSchema = z.object({
   sha, run: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
   mode: ciModeSchema.default('head'),
+  afterRun: z.int().positive().optional(),
   pr: z.string().regex(/^[1-9][0-9]*$/).or(z.literal('')).default(''),
 }).refine(input => input.mode !== 'pr-merge' || input.pr !== '' && input.run !== '', 'pr-merge requires PR and run').refine(input => input.mode !== 'merge-result' || input.pr !== '', 'merge-result requires PR');
 export type Status = 'no-run' | 'pending' | 'success' | 'failure' | 'cancelled' | 'stale' | 'unavailable';
@@ -30,7 +31,7 @@ export type CiRun = z.infer<typeof runSchema>;
 export type CiJob = z.infer<typeof jobSchema>;
 export type CiInput = z.infer<typeof requestSchema>;
 export type CiConfig = { localCheck?: 'quick' | 'full'; delivery?: { freshness: 'merge-result' | 'head-contains-base' };  ciSource?: NonNullable<FactoryConfig['githubReadiness']>['ciSource'] } & { requiredChecks?: string[] } & Partial<Pick<FactoryConfig, 'id' | 'githubReadiness' | 'ci' | 'policy'>>;
-export type CiRequest = { allowPreviousBase?: boolean; merge?: { merge: string; base: string }; sha?: string; run?: string; mode?: string; pr?: string; project?: string };
+export type CiRequest = { afterRun?: number; allowPreviousBase?: boolean; merge?: { merge: string; base: string }; sha?: string; run?: string; mode?: string; pr?: string; project?: string };
 
 export function ciEvidence(config: CiConfig, request: CiRequest, input: CiInput) {
   const readiness = selectedReadiness(config, request);

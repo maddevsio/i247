@@ -10,7 +10,7 @@ export function discoverRun(context: RunObservation) {
   const inspect = (runId: string) => inspectRun(context, runId);
   const runs = workflowRuns(root, source.workflow, input.mode === 'merge-result' ? [evidence.base_sha!, input.sha] : [testedSha]);
   if (!runs) return finish('unavailable', 'incomplete_runs');
-  const candidates = runs.filter(run => ['push', 'workflow_dispatch'].includes(run.event)).filter(run => input.mode !== 'merge-result' || [true, false].some(short => run.display_title === mergeResultTitle(input.pr, testedSha, input.sha, evidence.base_sha!, short))).sort((a, b) => b.id - a.id);
+  const candidates = runs.filter(run => run.id > (input.afterRun ?? 0) && ['push', 'workflow_dispatch'].includes(run.event)).filter(run => input.mode !== 'merge-result' || [true, false].some(short => run.display_title === mergeResultTitle(input.pr, testedSha, input.sha, evidence.base_sha!, short))).sort((a, b) => b.id - a.id);
   if (candidates.length === 0) return finish('no-run', 'no_matching_run');
   // A separate cancellation/pending run does not invalidate verified green at this SHA.
   const successful = candidates.filter(run => run.status === 'completed' && run.conclusion === 'success');

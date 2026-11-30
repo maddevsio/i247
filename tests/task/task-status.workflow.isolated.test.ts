@@ -170,7 +170,7 @@ type Assignment = Awaited<ReturnType<typeof assign>>;
 async function decide({ path, native, contract, readStatus }: Context, { assignment, candidate, worker }: Assignment) {
   const head = candidate.head;
   vi.spyOn(scopes, 'assignWorkflowTask').mockResolvedValue(assignment);
-  vi.spyOn(workflowCi, 'checkWorkflowCi').mockResolvedValue({ status: 'success', reason: 'verified', ...revision, run: 'run', wait: false, waitMs: 1000, attempts: 1, rework: null });
+  vi.spyOn(workflowCi, 'checkWorkflowCi').mockResolvedValue({ status: 'success', reason: 'verified', ...revision, run: 'run', wait: false, waitMs: 1000, waitMaxMs: 1000, timeoutMs: 1000, attempts: 1, rework: null, retryable: false, runId: 42 });
   const agent = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'Exact candidate reviewed.' });
   const review = await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' });
   agent.mockResolvedValue({ head, ...revision, verdict: 'reject', notes: '## Checked\nThe independent acceptance refused this candidate.' });

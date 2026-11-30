@@ -1,22 +1,20 @@
-import { DatabaseSync } from 'node:sqlite';
-import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
-import { expect, it, vi } from 'vitest';
+import { expect, it, vi, type MockInstance } from 'vitest';
 import * as merge from '../../src/ci/ci-merge-result.js';
 import * as ci from '../../src/ci/ci.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as queue from '../../src/ci/queue-ci.js';
+import { GithubRateLimit, GithubTransient } from '../../src/github/github-process.js';
+import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
-import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
+import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { candidateSha, nativeCiEvidence } from '../fixtures/fixture.js';
 
 it('dispatches through the existing CI primitive only when needed for the recorded exact candidate', async () => {
-  await withStartupFixture(async ({ config, path }) => {
-    const { contract, assignment, candidate } = await configureCandidate(config, path);
-
+  await withCandidate(async ({ config, path, contract, key, assignment, candidate, pull, observePull }) => {
     const green = { ...nativeCiEvidence(), repository: contract.repository, workflow: 'check.yml', pr: '17',
       status: 'success' as const, base_sha: candidateSha, candidate_sha: candidateSha, tested_sha: candidateSha };
     const noRun = { ...green, run: null, status: 'no-run' as const };
@@ -25,13 +23,7 @@ it('dispatches through the existing CI primitive only when needed for the record
       verify!(snapshot!);
       return snapshot!;
     });
-    const pull = {
-      number: 17, state: 'open', draft: false, body: 'Closes #878',
-      head: { ref: 'i247/issue-878', sha: candidateSha, repo: { full_name: contract.repository } },
-      base: { ref: 'main', sha: candidateSha, repo: { full_name: contract.repository } },
-    };
     const observeBase = vi.spyOn(merge, 'observeBaseBranch').mockReturnValue(candidateSha);
-    const observePull = vi.spyOn(observation, 'github').mockReturnValue(pull);
     await expect(checkWorkflowCi(path, assignment, { ...candidate, head: 'b'.repeat(40) }, true)).rejects.toThrow('recorded workflow candidate');
     await expect(checkWorkflowCi(path, assignment, { ...candidate, repository: 'foreign/repo' }, true)).rejects.toThrow('No trusted CI workflow');
     expect(observe).not.toHaveBeenCalled();
@@ -64,34 +56,19 @@ it('dispatches through the existing CI primitive only when needed for the record
     await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('current assigned PR base');
     observe.mockReturnValue(mergeResult);
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ wait: true });
-    observePull.mockImplementationOnce(() => {
-      const database = new DatabaseSync(workflowDatabasePath(config));
-      try { database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)'); }
-      finally { database.close(); }
-      return pull;
-    });
-    await expect(checkWorkflowCi(path, assignment, candidate, false)).rejects.toThrow('STOP is active');
-    await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
+    await verifyStopped(config, path, key, assignment, candidate);
   });
 });
 
 it('returns actionable failure evidence only for a terminal repository check on the current exact candidate', async () => {
-  await withStartupFixture(async ({ config, path }) => {
-    const { contract, assignment, candidate } = await configureCandidate(config, path);
-    const evidence = nativeCiEvidence();
-    const result = { ...evidence, repository: contract.repository, pr: '17', identity: 'merge-result' as const,
-      base_ref: 'main', base_sha: candidateSha, status: 'failure' as const, reason: 'unsuccessful_conclusion' };
+  await withCandidate(async ({ path, assignment, candidate, evidence }) => {
+    const result = { ...mergeEvidence(evidence), status: 'failure' as const, reason: 'unsuccessful_conclusion' };
     const failedJob = { ...evidence.jobs[0], conclusion: 'failure' };
     const job = (name: string, status = 'completed', conclusion = 'failure') => ({
       ...failedJob, steps: [{ name, status, conclusion }],
     });
     const observed = vi.spyOn(ci, 'ciSnapshot');
     vi.spyOn(merge, 'observeBaseBranch').mockReturnValue(candidateSha);
-    const repo = { full_name: contract.repository };
-    vi.spyOn(observation, 'github').mockReturnValue({
-      number: 17, state: 'open', draft: false, body: 'Closes #878',
-      head: { ref: 'i247/issue-878', sha: candidateSha, repo }, base: { ref: 'main', repo },
-    });
     const exact = { ...result, jobs: [job('Run tests with full coverage')] };
     observed.mockReturnValue(exact);
     await expect(checkWorkflowCi(path, assignment, candidate, false)).resolves.toMatchObject({
@@ -113,6 +90,146 @@ it('returns actionable failure evidence only for a terminal repository check on 
   });
 });
 
+it('keeps the exact run on failed reads and reconciles one guarded retry for startup failure', async () => {
+  await withCandidate(async ({ config, path, assignment, candidate, pull, observePull, evidence: green }) => {
+    const failed = { ...green, status: 'failure' as const, reason: 'startup_failure' };
+    const noRun = { ...green, status: 'no-run' as const, run: null };
+    const retained = { runId: 42, tested: candidateSha, base: null };
+    const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);
+    const dispatch = vi.spyOn(queue, 'dispatchCi').mockReturnValue(failed);
+    const read = () => checkWorkflowCi(path, assignment, candidate, false, { retained });
+    const retry = () => checkWorkflowCi(path, assignment, candidate, false, { retained, retryRun: 42 });
+
+    observe.mockImplementationOnce(() => { throw new Error('observer implementation error'); });
+    await expect(read()).rejects.toThrow('observer implementation error');
+    observe.mockImplementationOnce(() => { throw new GithubRateLimit('private rate response'); });
+    await expect(read()).resolves.toMatchObject({ status: 'unavailable', reason: 'github_rate_limited', wait: true });
+    observePull.mockImplementationOnce(() => { throw new GithubTransient('private API response'); });
+    await expect(read()).resolves.toMatchObject({ status: 'unavailable', reason: 'github_read_failed', wait: true });
+    observePull.mockImplementationOnce(() => { throw Object.assign(new Error('private process stderr'), { status: 1 }); });
+    await expect(read()).resolves.toMatchObject({ status: 'unavailable', reason: 'github_read_failed', wait: true });
+    await expect(read()).resolves.toMatchObject({ status: 'success', runId: 42 });
+    expect(observe).toHaveBeenLastCalledWith(expect.any(Object), expect.objectContaining({ run: '42' }));
+    observe.mockReturnValueOnce({ ...green, tested_sha: 'b'.repeat(40) });
+    await expect(read()).resolves.toMatchObject({ status: 'stale', reason: 'retained_ci_revision_changed' });
+    observe.mockReturnValueOnce({ ...green, status: 'unavailable', reason: 'missing_required_jobs' });
+    await expect(read()).resolves.toMatchObject({ status: 'unavailable', wait: false });
+    await expect(retry()).resolves.toMatchObject({ status: 'success', runId: 42 });
+    expect(dispatch).not.toHaveBeenCalled();
+
+    observe.mockReturnValue(failed);
+    await expect(read()).resolves.toMatchObject({ status: 'failure', retryable: true });
+    observe.mockReturnValueOnce({ ...failed, workflow: 'wrong.yml' });
+    await expect(retry()).rejects.toThrow('startup failure does not identify');
+    const newer = { ...green, run: { ...green.run, id: 43 } };
+    observe.mockReturnValueOnce(failed).mockReturnValueOnce(newer);
+    await expect(retry()).resolves.toMatchObject({ status: 'success', runId: 43 });
+    expect(observe).toHaveBeenLastCalledWith(expect.any(Object), expect.objectContaining({ run: '', afterRun: 42 }));
+    observePull.mockReturnValueOnce(pull).mockImplementationOnce(() => { throw new GithubTransient('private read error'); });
+    observe.mockReturnValueOnce(failed).mockReturnValueOnce(newer);
+    await expect(retry()).resolves.toMatchObject({ status: 'unavailable', reason: 'github_read_failed', wait: true });
+    observe.mockReturnValueOnce(failed).mockReturnValueOnce({ ...newer, status: 'unavailable', reason: 'incomplete_runs' });
+    await expect(retry()).resolves.toMatchObject({ status: 'unavailable', reason: 'incomplete_runs', wait: true });
+    expect(dispatch).not.toHaveBeenCalled();
+
+    observe.mockReturnValueOnce(failed).mockReturnValueOnce(noRun);
+    await expect(retry()).resolves.toMatchObject({ status: 'no-run', reason: 'retry_requested', runId: null, wait: true });
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(expect.any(Object), config.id, 17, candidateSha,
+      'i247/issue-878', failed, 'ordinary', undefined, expect.any(Function));
+  });
+});
+
+it.each(['no-run', 'merge_result_base_stale'])('allows one ordinary dispatch after an unavailable observation becomes %s', async reason => {
+  await withCandidate(async ({ path, assignment, candidate, evidence }) => {
+    const green = mergeEvidence(evidence);
+    const missing = { ...green, status: 'no-run' as const, reason: 'no_matching_run', run: null };
+    const recovered = reason === 'no-run' ? missing : { ...missing, tested_sha: null, status: 'stale' as const, reason };
+    const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValueOnce({ ...missing, status: 'unavailable', reason: 'github_read_failed' })
+      .mockReturnValueOnce(recovered).mockReturnValue(green);
+    vi.spyOn(merge, 'observeBaseBranch').mockReturnValue(candidateSha);
+    const dispatch = vi.spyOn(queue, 'dispatchCi').mockImplementation((_config, _project, _pr, _sha, _ref, _state, _lane, _sent, guard) => {
+      guard!(recovered);
+      return missing;
+    });
+    const read = (allowDispatch: boolean) => checkWorkflowCi(path, assignment, candidate, allowDispatch);
+    await expect(read(true)).resolves.toMatchObject({ status: 'unavailable', wait: true });
+    expect(dispatch).not.toHaveBeenCalled();
+    await expect(read(true)).resolves.toMatchObject({ status: 'no-run', wait: true });
+    await expect(read(false)).resolves.toMatchObject({ status: 'success', tested: green.tested_sha, base: green.base_sha });
+    expect(observe).toHaveBeenCalledTimes(3);
+    expect(dispatch).toHaveBeenCalledOnce();
+  });
+});
+
+it('refuses dispatch if STOP arrives during live base verification', async () => {
+  await withCandidate(async ({ config, path, assignment, candidate, evidence }) => {
+    const state = { ...mergeEvidence(evidence), status: 'no-run' as const, run: null };
+    vi.spyOn(ci, 'ciSnapshot').mockReturnValue(state);
+    vi.spyOn(merge, 'observeBaseBranch').mockImplementation(() => {
+      const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+      try {
+        database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)');
+      } finally {
+        database.close();
+      }
+      return candidateSha;
+    });
+    const writeRemote = vi.fn();
+    vi.spyOn(queue, 'dispatchCi').mockImplementation((_config, _project, _pr, _sha, _ref, snapshot, _lane, _sent, guard) => {
+      guard!(snapshot!);
+      writeRemote();
+      return snapshot!;
+    });
+    await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
+    expect(writeRemote).not.toHaveBeenCalled();
+  });
+});
+
+it('routes base movement to the worker even if the retained run just turned green', async () => {
+  await withCandidate(async ({ path, assignment, candidate, evidence }) => {
+    const green = mergeEvidence(evidence, 'b'.repeat(40));
+    const newBase = 'c'.repeat(40);
+    const retained = { runId: green.run.id, base: green.base_sha, tested: green.tested_sha };
+    const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);
+    const live = vi.spyOn(merge, 'observeBaseBranch').mockReturnValue(green.base_sha);
+    const read = () => checkWorkflowCi(path, assignment, candidate, false, { retained });
+    await expect(read()).resolves.toMatchObject({ status: 'success', base: green.base_sha });
+    live.mockReturnValue(newBase);
+    await expect(read()).resolves.toMatchObject({ status: 'stale', reason: 'retained_ci_base_changed', base: newBase });
+    observe.mockReturnValue({ ...green, base_sha: newBase, status: 'stale', reason: 'run_identity_mismatch' });
+    await expect(read()).resolves.toMatchObject({ status: 'stale', reason: 'retained_ci_base_changed', base: newBase, wait: false });
+  });
+});
+
+function mergeEvidence(evidence: ReturnType<typeof nativeCiEvidence>, base = candidateSha) {
+  return { ...evidence, identity: 'merge-result' as const, base_sha: base, base_ref: 'main' };
+}
+
+type CandidateFixture = Awaited<ReturnType<typeof configureCandidate>> & {
+  config: FactoryConfig; path: string; pull: ReturnType<typeof workflowPull>;
+  observePull: MockInstance<typeof observation.github>;
+  evidence: ReturnType<typeof nativeCiEvidence>;
+};
+
+async function withCandidate(run: (fixture: CandidateFixture) => Promise<void>) {
+  await withStartupFixture(async ({ config, path }) => {
+    const fixture = await configureCandidate(config, path);
+    const repository = fixture.contract.repository;
+    const pull = workflowPull(repository);
+    const observePull = vi.spyOn(observation, 'github').mockReturnValue(pull);
+    await run({ ...fixture, config, path, pull, observePull, evidence: { ...nativeCiEvidence(), repository, pr: '17' } });
+  });
+}
+
+function workflowPull(repository: string) {
+  const repo = { full_name: repository };
+  return {
+    number: 17, state: 'open', draft: false, body: 'Closes #878',
+    head: { ref: 'i247/issue-878', sha: candidateSha, repo },
+    base: { ref: 'main', sha: candidateSha, repo },
+  };
+}
+
 async function configureCandidate(config: FactoryConfig, path: string) {
   const contract = config.githubReadiness!;
   contract.testFixture = true;
@@ -132,3 +249,17 @@ async function configureCandidate(config: FactoryConfig, path: string) {
   const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: contract.repository, pr: 17, head: candidateSha });
   return { contract, key, assignment, candidate };
 }
+
+async function verifyStopped(config: FactoryConfig, path: string, key: string, assignment: Parameters<typeof checkWorkflowCi>[1], candidate: Parameters<typeof checkWorkflowCi>[2]) {
+  await stopManagement(config, key);
+  await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
+}
+
+it('honors cancellation for both installed and recovery-aware workflow callers', async () => {
+  await withCandidate(async ({ path, assignment, candidate }) => {
+    const reason = new Error('workflow cancelled');
+    const signal = AbortSignal.abort(reason);
+    await expect(checkWorkflowCi(path, assignment, candidate, true, signal)).rejects.toBe(reason);
+    await expect(checkWorkflowCi(path, assignment, candidate, true, { afterRun: 42 }, signal)).rejects.toBe(reason);
+  });
+});
