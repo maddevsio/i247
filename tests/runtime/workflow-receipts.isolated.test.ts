@@ -99,16 +99,16 @@ it('binds each queued receipt to its issue invocation without reading unrelated 
   vi.stubEnv('T3CODE_HOME', undefined);
   vi.mocked(cliCommand).mockClear();
   try {
-    expect(() => verifyManagementQueueCoordinator('parent', owner)).toThrow('local T3 workflow journal');
+    expect(() => verifyManagementQueueCoordinator('parent', owner, 'missing-selection')).toThrow('local T3 workflow journal');
     vi.stubEnv('T3CODE_HOME', host.path);
     const recheck = { ...parent.steps[0], name: 'run-queued-recheck-879-2/start', result: 'child-new' };
     const refreshed = childFor(879);
     refreshed.run.runId = recheck.result;
     refreshed.steps = refreshed.steps.map(step => step.name === 'implementation' ? { ...step, result: 'fresh' } : step);
     writeT3WorkflowJournal(host.path, [{ ...parent, steps: [...queued, recheck, parent.steps[1]] }, childFor(878), childFor(879), refreshed], 'parent');
-    expect(verifyManagementQueueCoordinator('parent', owner)).toEqual({ briefingRead: true });
-    expect(() => verifyManagementQueueCoordinator('child-878', owner)).toThrow('did not confirm the management workflow');
-    expect(() => verifyManagementQueueCoordinator('parent', { ...owner, threadId: 'wrong-thread' })).toThrow('agent receipt');
+    expect(() => verifyManagementQueueCoordinator('parent', owner, 'missing-selection')).toThrow('agent receipt');
+    expect(() => verifyManagementQueueCoordinator('child-878', owner, 'missing-selection')).toThrow('did not confirm the management workflow');
+    expect(() => verifyManagementQueueCoordinator('parent', { ...owner, threadId: 'wrong-thread' }, 'missing-selection')).toThrow('agent receipt');
     await expect(verifyTaskAgentReceipt('parent/issue-878', 'implementation', owner, 'open-implementer')).resolves.toBe(878);
     await expect(verifyTaskAgentReceipt('parent/issue-879', 'implementation', owner)).resolves.toBe(879);
     await expect(verifyTaskAgentReceipt('parent/issue-880', 'implementation', owner)).rejects.toThrow('no confirmed task run');

@@ -273,11 +273,14 @@ SQLite size limit or shrink the file.
 ### Continuous approved queue
 
 For continuous queue dispatch with the native task driver, configure both management observation intervals,
-set `t3.management.exclusiveAssignmentAuthority: true`, set `tasks.maxActive`,
+set `tasks.maxActive`,
 and omit `t3.management.params.issue`. Configure the GitHub in-progress issue
 label so management can account for existing assignments. Management pages only
-through the factory ready and dependency-waiting labels. It rechecks dependencies
-and the approved requirements before assigning a slot. The configured owner
+through the factory ready and dependency-waiting labels. The coordinator sees
+eligible candidates and verified free slots and records its selection in the
+workflow journal. Admission rechecks STOP, approval, dependencies, occupancy
+and existing assignments before writing and starting each selected task. An
+unavailable occupancy observation leaves capacity unknown and skips selection. The configured owner
 channel can subscribe to `management-escalation` for new blocker reports.
 
 Use one active management run for a working queue. Start retries for the same
@@ -285,6 +288,6 @@ configuration reuse its launch identity. Separate configurations with separate
 state directories remain independent installations.
 
 The queue reads its named coordinator and child receipts from the local T3
-workflow journal. After an accepted child returns, the lane retains its exact
+workflow journal. After an accepted child returns, the workflow retains its exact
 candidate and retries guarded delivery on the configured interval until delivery
-succeeds or STOP takes effect. The lane remains occupied while delivery is blocked.
+succeeds or STOP takes effect. The slot remains occupied while delivery is blocked.

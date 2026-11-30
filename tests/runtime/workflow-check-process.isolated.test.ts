@@ -1,7 +1,7 @@
 import { stringify } from 'yaml';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
-import { claimManagementQueuePage } from '../../src/task/workflow-task-admission.js';
+import { admitManagementQueueIssue, observeManagementQueue } from '../../src/task/workflow-task-admission.js';
 import { attemptAcceptedWorkflowDelivery } from '../../src/delivery/workflow-delivery.js';
 import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
 import { checkWorkflowDeliveryAdmission, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
@@ -95,8 +95,9 @@ it('rejects an already cancelled CI or admission checkpoint before loading proje
       .rejects.toThrow('Checkpoint cancelled');
   }
   const actor = { role: 'dispatch', sessionId: 'coordinator' };
-  await expect(claimManagementQueuePage('unused.yaml', {
-    parent: assignment.run, checkpoint: 'queue-1-1', cursor: null, coordinator: { threadId: actor.sessionId },
+  await expect(observeManagementQueue('unused.yaml', assignment.run, null, signal)).rejects.toThrow('Checkpoint cancelled');
+  await expect(admitManagementQueueIssue('unused.yaml', {
+    parent: assignment.run, step: 'queue-1-select', coordinator: { threadId: actor.sessionId }, candidates: [878], slots: 1, issue: 878,
   }, signal)).rejects.toThrow('Checkpoint cancelled');
   await expect(attemptAcceptedWorkflowDelivery('unused.yaml', actor, { assignment, candidate }, { base: candidate.head, tested: candidate.head }, signal))
     .rejects.toThrow('Checkpoint cancelled');
@@ -130,8 +131,7 @@ it('keeps the host responsive while queue admission waits on a real subprocess G
     vi.stubEnv('I247_GH_REPLY', reply);
     const controller = new AbortController();
     try {
-      const pending = claimManagementQueuePage(path, { parent, cursor: null, checkpoint: 'queue-1-1',
-        coordinator: { threadId: 'worker' } }, controller.signal);
+      const pending = observeManagementQueue(path, parent, null, controller.signal);
       void pending.catch(() => {});
       await Promise.race([
         expect.poll(() => existsSync(started), { timeout: 6_000 }).toBe(true),
@@ -139,7 +139,7 @@ it('keeps the host responsive while queue admission waits on a real subprocess G
       ]);
       await delay(10);
       writeFileSync(release, '');
-      await expect(pending).resolves.toEqual({ stopped: false, assignment: null, cursor: 'waiting:' });
+      await expect(pending).resolves.toEqual({ stopped: false, candidates: [], slots: 1, cursor: 'waiting:' });
     } finally { controller.abort(); vi.unstubAllEnvs(); }
   });
 }, 12_000);

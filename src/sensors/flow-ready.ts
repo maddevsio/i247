@@ -27,9 +27,13 @@ const response = z.object({ repository: z.object({
   issues: githubConnection(node), activeLabel: z.object({ id: z.string() }).nullable(), active: githubConnection(z.object({ number: z.int().positive() })),
 }) });
 
-export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<number>, page?: { cursor: string | null; waiting: boolean }) {
-  // State labels can lag behind legacy assignment writes.
-  if (config.t3?.management?.exclusiveAssignmentAuthority !== true) return null;
+function canObserveQueue(config: FactoryConfig, queue: boolean | undefined) {
+  // Older observation-only callers require exclusive authority because labels can lag.
+  return queue || config.t3?.management?.exclusiveAssignmentAuthority === true;
+}
+
+export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<number>, page?: { cursor: string | null; waiting: boolean; queue?: boolean }) {
+  if (!canObserveQueue(config, page?.queue)) return null;
   const contract = config.githubReadiness;
   const activeLabel = contract?.issueStateLabels?.['in-progress'].name;
   const ceiling = config.tasks.maxActive;
@@ -41,7 +45,7 @@ export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<numb
   })).repository;
   if (!observed.activeLabel || observed.active.pageInfo.hasNextPage) return null;
   const occupied = new Set([...active, ...observed.active.nodes.map(issue => issue.number)]);
-  if (occupied.size >= ceiling) return null;
+  if (occupied.size >= ceiling && !page?.queue) return null;
   const issues = observed.issues;
   const states = issues.nodes.map(issue => {
     assertNativeIdentity(repository, issue.number, issue);
