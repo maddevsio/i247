@@ -383,7 +383,7 @@ async function checkSupervisorHandoff(input) {
     assert(brief.includes(JSON.stringify(fact)));
     return { value: { action: 'handoff', report: 'Return the blocker' } };
   });
-  const { continuousRolePasses } = await import('../../../workflows/management-role-pass-v29.ts');
+  const { continuousRolePasses } = await import('../../../workflows/management-role-pass-v30.ts');
   const loop = continuousRolePasses({
     ...input, run: assignment.run, issue: assignment.issue, audience: 'supervisor',
     direction: 'scope', thread: worker, waitMs: 1, sensors: [], contextBudget: {},
