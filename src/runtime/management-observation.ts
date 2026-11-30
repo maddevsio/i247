@@ -128,7 +128,14 @@ export function observeCoordinatorFlow(path: string, run: string, recorded: read
     const assignments = () => readManagement(config, path, database => {
       if (managementStopped(database)) return 'stopped' as const;
       if (recordedManagementRun(database, key) !== run) return null;
-      return new Set(database.prepare('SELECT issue FROM workflow_assignment').all().map(row => Number(row.issue)));
+      // Historical assignment receipts remain after the owning run or delivery ends.
+      const active = database.prepare(`
+        SELECT assignment.issue FROM workflow_assignment assignment
+        WHERE assignment.run = ? AND NOT EXISTS (
+          SELECT 1 FROM workflow_delivery delivery WHERE delivery.run = assignment.run AND delivery.completed = 1
+        )
+      `).all(run);
+      return new Set(active.map(row => Number(row.issue)));
     });
     const before = assignments();
     const stopped = { stopped: true, wouldWake: [], recorded };
