@@ -87,6 +87,14 @@ it('uses the same acquired board with zero incremental GitHub requests and no hi
   expect(before.length).toBeGreaterThan(0);
 });
 
+it('does not propose active workflow issues or assignments with unknown occupancy', () => {
+  const input = setup([1, 2]);
+  input.board!.workflowAssignments = [1];
+  expect(evaluateTeamAdvice(input).advice).toMatchObject([{ issues: [2] }]);
+  input.board!.workflowAssignments = null;
+  expect(evaluateTeamAdvice(input).advice).toEqual([]);
+});
+
 it('requires fresh substantive checkpoints plus runtime evidence and counts a worker session once', () => {
   const input = setup();
   const active = worker(input, 10, 'Implemented evaluator');

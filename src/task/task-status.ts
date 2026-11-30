@@ -79,9 +79,9 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
 /** Shared projection for single-task and project-wide observations. */
 export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, observation: TaskObservation, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, now: number,
   observePull: (number: number) => Pick<PrObservation['pull'], 'head' | 'base'> | null, nativeType?: TaskFieldsIssue['issueType'],
-  workflow?: ReturnType<typeof observeWorkflowStatus>) {
+  workflow?: ReturnType<typeof observeWorkflowStatus>, activeAssignment: AssignmentProjection | undefined = workflow?.task ? { factory: workflow.factory, task: workflow.task } : undefined) {
   const facts = { ...observation, taskSections: config.taskSections };
-  const parent = projectWorkflowAssignment(facts, taskStatus(facts), workflow);
+  const parent = projectWorkflowAssignment(facts, taskStatus(facts), activeAssignment);
   const metadata = observation.metadata;
   const { pull, candidate, decisions } = projectCandidate(config, parent, metadata, observePull, workflow);
   const { publication, screen } = publicationScreen(metadata, parent);
@@ -90,7 +90,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const diagnostic = taskDiagnostic(config, observation, parent, advisory, nativeType);
 
   return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...candidate,
-    ...workflowAssignment(workflow), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
+    ...workflowAssignment(workflow, activeAssignment), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
     commands: statusCommands(metadata),
     ...canonicalTaskState(metadata), decisions, publication,
     criteria: statusCriteria(config, metadata, pull) };
@@ -109,8 +109,8 @@ function statusCriteria(config: StatusConfig, metadata: TaskMetadata, pull: Task
   return config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) }));
 }
 
-function workflowAssignment(workflow?: ReturnType<typeof observeWorkflowStatus>) {
-  if (workflow) return { workflowAssignment: workflow.task?.assignment ?? null };
+function workflowAssignment(workflow: ReturnType<typeof observeWorkflowStatus>, active: AssignmentProjection | undefined) {
+  if (active || workflow) return { workflowAssignment: active?.task.assignment ?? null };
   return {};
 }
 
@@ -146,7 +146,9 @@ function observedDecisionRevision(ci: ReturnType<typeof ciSnapshot> | null | und
 }
 
 function observeWorkflowStatus(config: StatusConfig, issue: number, { factory, path }: { factory: FactoryConfig; path: string }) {
-  const task = readWorkflowTaskState(factory, path, issue);
+  const continuous = factory.t3?.management?.params.issue === undefined;
+  const task = readWorkflowTaskState(factory, path, issue, continuous);
+  if (continuous && !task) return undefined;
   const candidate = task?.candidate;
   if (!candidate) return { factory, task, pull: null, ci: null };
   const expectedRepository = repositoryAlias(config.repository).toLowerCase();
@@ -167,9 +169,14 @@ function observeWorkflowCandidateCi(config: StatusConfig, pull: ReturnType<typeo
   return ci;
 }
 
-function projectWorkflowAssignment(facts: TaskObservation, parent: TaskParent, workflow?: ReturnType<typeof observeWorkflowStatus>): TaskParent {
-  const task = workflow?.task;
-  if (!workflow || !task) return parent;
+type AssignmentProjection = {
+  factory: FactoryConfig;
+  task: Pick<NonNullable<ReturnType<typeof readWorkflowTaskState>>, 'assignment' | 'threadId' | 'environment'>;
+};
+
+function projectWorkflowAssignment(facts: TaskObservation, parent: TaskParent, workflow?: AssignmentProjection): TaskParent {
+  if (!workflow) return parent;
+  const { task } = workflow;
   const ownerRole = workflowRole(workflow.factory, 'work.submit');
   const hash = createHash('sha256').update(issueRequirements(facts.issue.body ?? '', facts.taskSections)).digest('hex');
   const requirementsCurrent = hash === task.assignment.requirements;

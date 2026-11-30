@@ -14,7 +14,7 @@ const schema = z.object({
 });
 
 /** Pure projection of the board snapshot: no extra CI, runner or task polling. */
-export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(), deliveries: { pr: number; head: string }[] = [], workflowAssignments = new Set<number>()) {
+export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(), deliveries: { pr: number; head: string }[] = [], workflowAssignments = new Set(board.workflowAssignments)) {
 
   const project = config;
   const settings = project.sensors?.flow ?? sensorConfigSchema.parse({});
@@ -31,16 +31,23 @@ export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(),
     }
   }
   const runningJobs = new Set(board.tasks.flatMap(task => (task.ci?.jobs ?? []).filter(job => job.status === 'in_progress').map(job => job.id)));
-  const active = board.tasks.filter(task => workflowAssignments.has(task.issue)
-    || (task.assignment?.active && config.roles[task.assignment.role].permissions.includes('work.submit'))).length;
-  const ceiling = project.tasks.maxActive;
-  const freeSlots = ceiling === undefined ? null : Math.max(0, ceiling - active);
+  const freeSlots = availableSlots(config, board, workflowAssignments);
   const eligibleIssues = board.tasks.filter(task => task.actionable && !task.assignment?.active
     && !workflowAssignments.has(task.issue)).map(task => task.issue);
   const readyIssues = freeSlots !== null && freeSlots > 0 ? eligibleIssues : [];
   return { deliveringPrs, waitingMinutes: settings.waitingMinutes, greenWaiting: greenPrs.length, greenPrs, decidedWaiting: decidedPrs.length, decidedPrs,
     readyWaiting: readyIssues.length, readyIssues,
     eligibleIssues, freeSlots, idleRunners: Math.max(0, project.ci.runners - runningJobs.size), runners: project.ci.runners };
+}
+
+function availableSlots(config: FactoryConfig, board: Board, workflowAssignments: Set<number>) {
+  const ceiling = config.tasks.maxActive;
+  if (ceiling === undefined || board.workflowAssignments === null) return null;
+  const active = new Set(workflowAssignments);
+  for (const task of board.tasks) {
+    if (task.assignment?.active && config.roles[task.assignment.role].permissions.includes('work.submit')) active.add(task.issue);
+  }
+  return Math.max(0, ceiling - active.size);
 }
 
 function waitingPull(task: Board['tasks'][number], stages: ReturnType<typeof workflowStages>, old: (timestamp: string) => boolean) {
