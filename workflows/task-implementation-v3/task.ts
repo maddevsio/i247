@@ -64,7 +64,7 @@ export const task = T3.workflow('i247-task-implementation', {
     const checked = yield* recoverCandidateCi(input, candidate, worker, attempt);
     if (checked.status !== 'success') {
       if (!checked.rework) return yield* T3.stop(`Candidate CI ${checked.status}: ${checked.reason}${checked.run ? ` (${checked.run})` : ''}`);
-      rework = `CI failed: ${checked.rework}`;
+      rework = `CI rework: ${checked.rework}`;
     } else {
       const review = yield* decide(input, route.project, candidate, checked, 'review', attempt);
       rework = `Review requested changes: ${review.publication}`;
@@ -87,16 +87,33 @@ export const task = T3.workflow('i247-task-implementation', {
 function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Thread, attempt: number) {
   const key = `ci-${attempt}`;
   let state = yield* candidateCi(input, candidate, key);
+  if (state.reason === 'retained_ci_base_changed') {
+    const decision = yield* chooseBaseRecovery(worker, candidate, key, state);
+    if (decision.outcome === 'done' && decision.value.action === 'fix') {
+      return { ...state, rework: `Update the branch for the new main base ${state.base}.` };
+    }
+    if (decision.outcome === 'done' && decision.value.action === 'retry') {
+      state = yield* candidateCi(input, candidate, `${key}-new-base`);
+    }
+  }
   if (state.retryable && state.runId !== null) {
     yield* notifyWorker(worker, candidate, key, state);
     state = yield* candidateCi(input, candidate, `${key}-retry`, state);
   }
-  if (state.wait || state.status === 'unavailable') {
+  if (state.wait || state.status === 'unavailable' || state.reason === 'retained_ci_base_changed') {
     yield* notifyWorker(worker, candidate, `${key}-blocked`, state);
     const diagnostic = state.wait ? `observation budget exhausted (${state.reason})` : state.reason;
     return { ...state, reason: `${diagnostic}. Observe PR #${candidate.pr} at ${candidate.head} using ci-status${state.runId ? ` --run ${state.runId}` : ''} before any dispatch` };
   }
   return state;
+}
+
+function chooseBaseRecovery(worker: T3Thread, candidate: Candidate, key: string, state: typeof ci.Type) {
+  return T3.agent.try(`${key}-choose-base-recovery`, {
+    thread: worker,
+    brief: `The base of https://github.com/${candidate.repository}/pull/${candidate.pr} moved to ${state.base} while checking head ${candidate.head}. Inspect the current base and candidate. Return fix if the branch needs changes, or retry if the same head can be checked against the new base. Leave edits and CI to the next workflow step.`,
+    returns: Schema.Struct({ action: Schema.Union([Schema.Literal('fix'), Schema.Literal('retry')]) }),
+  });
 }
 
 function notifyWorker(worker: T3Thread, candidate: Candidate, key: string, state: typeof ci.Type) {
@@ -116,6 +133,7 @@ function* candidateCi(input: Input, candidate: Candidate, key: string, retry?: t
   let state = yield* checkpoint(`${key}-initial`, ci, () => retry
     ? read(false, { retryRun: afterRun, retained: retry })
     : read(true));
+  let dispatchPending = !retry && state.status === 'unavailable';
   let remaining = state.timeoutMs;
   let interval = state.waitMs;
   let retained = retainRun(state);
@@ -127,8 +145,11 @@ function* candidateCi(input: Input, candidate: Candidate, key: string, retry?: t
     interval = Math.min(interval * 2, state.waitMaxMs);
     state = yield* checkpoint(`${key}-poll-${poll}`, ci, () => retryPending
       ? read(false, { retryRun: afterRun, retained: retryPending })
-      : read(false, { retained, afterRun }));
-    if (state.status !== 'unavailable') retryPending = undefined;
+      : read(dispatchPending, { retained, afterRun }));
+    if (state.status !== 'unavailable') {
+      retryPending = undefined;
+      dispatchPending = false;
+    }
     retained = retainRun(state) ?? retained;
   }
   const lastRun = retained ?? retry;
@@ -138,6 +159,7 @@ function* candidateCi(input: Input, candidate: Candidate, key: string, retry?: t
 }
 
 function retainRun(state: typeof ci.Type) {
+  if (state.status === 'no-run' && state.tested && state.base) return state;
   return state.status === 'pending' && state.runId !== null ? state : undefined;
 }
 

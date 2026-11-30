@@ -61,8 +61,7 @@ it('dispatches through the existing CI primitive only when needed for the record
 
 it('returns actionable failure evidence only for a terminal repository check on the current exact candidate', async () => {
   await withCandidate(async ({ path, assignment, candidate, evidence }) => {
-    const result = { ...evidence, identity: 'merge-result' as const,
-      base_ref: 'main', base_sha: candidateSha, status: 'failure' as const, reason: 'unsuccessful_conclusion' };
+    const result = { ...mergeEvidence(evidence), status: 'failure' as const, reason: 'unsuccessful_conclusion' };
     const failedJob = { ...evidence.jobs[0], conclusion: 'failure' };
     const job = (name: string, status = 'completed', conclusion = 'failure') => ({
       ...failedJob, steps: [{ name, status, conclusion }],
@@ -128,6 +127,8 @@ it('keeps the exact run on failed reads and reconciles one guarded retry for sta
     observePull.mockReturnValueOnce(pull).mockImplementationOnce(() => { throw new GithubTransient('private read error'); });
     observe.mockReturnValueOnce(failed).mockReturnValueOnce(newer);
     await expect(retry()).resolves.toMatchObject({ status: 'unavailable', reason: 'github_read_failed', wait: true });
+    observe.mockReturnValueOnce(failed).mockReturnValueOnce({ ...newer, status: 'unavailable', reason: 'incomplete_runs' });
+    await expect(retry()).resolves.toMatchObject({ status: 'unavailable', reason: 'incomplete_runs', wait: true });
     expect(dispatch).not.toHaveBeenCalled();
 
     observe.mockReturnValueOnce(failed).mockReturnValueOnce(noRun);
@@ -136,6 +137,48 @@ it('keeps the exact run on failed reads and reconciles one guarded retry for sta
       'i247/issue-878', failed, 'ordinary', undefined, expect.any(Function));
   });
 });
+
+it.each(['no-run', 'merge_result_base_stale'])('allows one ordinary dispatch after an unavailable observation becomes %s', async reason => {
+  await withCandidate(async ({ path, assignment, candidate, evidence }) => {
+    const green = mergeEvidence(evidence);
+    const missing = { ...green, status: 'no-run' as const, reason: 'no_matching_run', run: null };
+    const recovered = reason === 'no-run' ? missing : { ...missing, tested_sha: null, status: 'stale' as const, reason };
+    const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValueOnce({ ...missing, status: 'unavailable', reason: 'github_read_failed' })
+      .mockReturnValueOnce(recovered).mockReturnValue(green);
+    vi.spyOn(merge, 'observeBaseBranch').mockReturnValue(candidateSha);
+    const dispatch = vi.spyOn(queue, 'dispatchCi').mockImplementation((_config, _project, _pr, _sha, _ref, _state, _lane, _sent, guard) => {
+      guard!(recovered);
+      return missing;
+    });
+    const read = (allowDispatch: boolean) => checkWorkflowCi(path, assignment, candidate, allowDispatch);
+    await expect(read(true)).resolves.toMatchObject({ status: 'unavailable', wait: true });
+    expect(dispatch).not.toHaveBeenCalled();
+    await expect(read(true)).resolves.toMatchObject({ status: 'no-run', wait: true });
+    await expect(read(false)).resolves.toMatchObject({ status: 'success', tested: green.tested_sha, base: green.base_sha });
+    expect(observe).toHaveBeenCalledTimes(3);
+    expect(dispatch).toHaveBeenCalledOnce();
+  });
+});
+
+it('routes base movement to the worker even if the retained run just turned green', async () => {
+  await withCandidate(async ({ path, assignment, candidate, evidence }) => {
+    const green = mergeEvidence(evidence, 'b'.repeat(40));
+    const newBase = 'c'.repeat(40);
+    const retained = { runId: green.run.id, base: green.base_sha, tested: green.tested_sha };
+    const observe = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);
+    const live = vi.spyOn(merge, 'observeBaseBranch').mockReturnValue(green.base_sha);
+    const read = () => checkWorkflowCi(path, assignment, candidate, false, { retained });
+    await expect(read()).resolves.toMatchObject({ status: 'success', base: green.base_sha });
+    live.mockReturnValue(newBase);
+    await expect(read()).resolves.toMatchObject({ status: 'stale', reason: 'retained_ci_base_changed', base: newBase });
+    observe.mockReturnValue({ ...green, base_sha: newBase, status: 'stale', reason: 'run_identity_mismatch' });
+    await expect(read()).resolves.toMatchObject({ status: 'stale', reason: 'retained_ci_base_changed', base: newBase, wait: false });
+  });
+});
+
+function mergeEvidence(evidence: ReturnType<typeof nativeCiEvidence>, base = candidateSha) {
+  return { ...evidence, identity: 'merge-result' as const, base_sha: base, base_ref: 'main' };
+}
 
 type CandidateFixture = Awaited<ReturnType<typeof configureCandidate>> & {
   config: FactoryConfig; path: string; pull: ReturnType<typeof workflowPull>;

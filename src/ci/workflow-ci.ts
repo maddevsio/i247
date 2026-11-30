@@ -29,15 +29,19 @@ function observeCandidate(context: CiContext, requestDispatch: boolean, { retain
   const request = { project: config.id, sha: candidate.head, pr: String(candidate.pr), afterRun, run: run ? String(run) : '' };
   const state = observeWorkflowCi(config, request);
   if (state.status === 'unavailable') return receipt(config, state);
-  const verify = checkedPull(context, state);
+  const verify = checkedPull(context, state, retained);
+  if (verify.movedBase) return changedRevision(config, { ...state, base_sha: verify.movedBase }, retained!);
   if (verify.failure) return receipt(config, { ...state, status: 'unavailable', reason: verify.failure });
-  if (retained && !sameRevision(state, retained)) {
-    return receipt(config, { ...state, status: 'stale', reason: 'retained_ci_revision_changed' });
-  }
+  if (retained && !sameRevision(state, retained)) return changedRevision(config, state, retained);
   if (retryRun !== undefined) return retryStartupFailure(context, state, verify.route!, request, retryRun);
   const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
   const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(context, verify.route!, state) : state;
-  return receipt(config, result, verify.rework, isStartupFailure(result));
+  return result === state ? receipt(config, state, verify.rework, isStartupFailure(state)) : checkedReceipt(context, result);
+}
+
+function changedRevision(config: ReturnType<typeof loadConfig>, state: Snapshot, retained: RetainedRun) {
+  const baseMoved = state.identity === 'merge-result' && state.base_sha !== null && retained.base !== null && state.base_sha !== retained.base;
+  return receipt(config, { ...state, status: 'stale', reason: baseMoved ? 'retained_ci_base_changed' : 'retained_ci_revision_changed' });
 }
 
 function sameRevision(state: Snapshot, retained: RetainedRun) {
@@ -56,8 +60,13 @@ function retryStartupFailure(context: CiContext, state: Snapshot, route: ReturnT
     dispatchWorkflowCi(context, route, state);
     return receipt(config, { ...state, status: 'no-run', reason: 'retry_requested', run: null });
   }
-  const live = checkedPull(context, newer);
-  return receipt(config, live.failure ? { ...newer, status: 'unavailable', reason: live.failure } : newer, live.rework);
+  return checkedReceipt(context, newer);
+}
+
+function checkedReceipt(context: CiContext, state: Snapshot) {
+  if (state.status === 'unavailable') return receipt(context.config, state);
+  const live = checkedPull(context, state);
+  return receipt(context.config, live.failure ? { ...state, status: 'unavailable', reason: live.failure } : state, live.rework);
 }
 
 function observeWorkflowCi(config: ReturnType<typeof loadConfig>, request: CiRequest) {
@@ -71,10 +80,12 @@ function observeWorkflowCi(config: ReturnType<typeof loadConfig>, request: CiReq
   }
 }
 
-function checkedPull({ configPath, assignment: { issue }, candidate, workflow }: CiContext, state: Snapshot) {
+function checkedPull({ configPath, assignment: { issue }, candidate, workflow }: CiContext, state: Snapshot, retained?: RetainedRun) {
   try {
     const route = implementationRoute(configPath, issue);
     const base = verifyWorkflowPull(route, issue, candidate);
+    const movedBase = movedBaseAfterObservation(state, candidate.repository, base, retained);
+    if (movedBase) return { movedBase, failure: null };
     requireExactSuccess(state, candidate, workflow, base);
     const rework = actionableCiFailure(state, candidate, workflow, base);
     if (isStartupFailure(state) && !hasExactIdentity(state, candidate, workflow, base)) {
@@ -86,6 +97,12 @@ function checkedPull({ configPath, assignment: { issue }, candidate, workflow }:
     if (!failure) throw error;
     return { failure };
   }
+}
+
+function movedBaseAfterObservation(state: Snapshot, repository: string, base: string, retained?: RetainedRun) {
+  if (state.status !== 'success' || state.identity !== 'merge-result' || state.base_ref !== base || !retained?.base) return null;
+  const liveBase = observeBaseBranch(`repos/${repository}`, base);
+  return liveBase === retained.base ? null : liveBase;
 }
 
 function receipt(config: ReturnType<typeof loadConfig>, result: Snapshot, rework: string | null = null, retryable = false) {
