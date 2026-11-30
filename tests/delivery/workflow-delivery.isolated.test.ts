@@ -1,3 +1,4 @@
+import * as artifacts from '../../src/publication/github-merge-result.js';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
@@ -52,11 +53,11 @@ async function prepare({ config, path }: Startup) {
 }
 
 function nativeDelivery(repository: string, login: string) {
-  const state = { merged: false, closed: false, draft: false, pullClosed: false, loseReply: false, actualTree: tree, viewer: login };
+  const state = { merged: false, closed: false, draft: false, pullClosed: false, laggingPullState: false, closeUnavailable: false, loseReply: false, actualTree: tree, viewer: login };
   const read = vi.spyOn(github, 'github').mockImplementation(endpoint => {
     if (endpoint === 'user') return { login: state.viewer };
     if (endpoint.endsWith('/pulls/17')) return {
-      number: 17, draft: state.draft, state: state.merged || state.pullClosed ? 'closed' : 'open', merged: state.merged,
+      number: 17, draft: state.draft, state: state.merged && !state.laggingPullState || state.pullClosed ? 'closed' : 'open', merged: state.merged,
       merge_commit_sha: state.merged ? mergedCommit : tested, body: 'Closes #878',
       base: { ref: 'main', repo: { full_name: repository } },
       head: { ref: 'i247/issue-878', sha: head, repo: { full_name: repository } },
@@ -77,6 +78,7 @@ function nativeDelivery(repository: string, login: string) {
       return '';
     }
     if (args[0] === 'issue' && args[1] === 'close') {
+      if (state.closeUnavailable) throw new Error('issue closure unavailable');
       state.closed = true;
       return '';
     }
@@ -271,5 +273,34 @@ it('distinguishes changed exact evidence from transport failures and recovers th
     await expect(attempt()).resolves.toEqual({ status: 'delivered', reason: null });
     expect(native.write).toHaveBeenCalledTimes(2);
     expect(native.state).toMatchObject({ merged: true, closed: true });
+  });
+});
+
+it('recovers a retained merge through closure and cleanup failures even after main advances', async () => {
+  await withDeliveryDatabase(async ({ native, path, assignment, candidate, verified }, database) => {
+    const actor = { role: 'dispatcher', sessionId: 'coordinator' };
+    const attempt = () => attemptAcceptedWorkflowDelivery(path, actor, { assignment, candidate }, { base, tested });
+    native.state.laggingPullState = true;
+    native.state.closeUnavailable = true;
+    const newerBase = vi.spyOn(target, 'observeBaseBranch').mockReturnValue(mergedCommit);
+    await expect(attempt()).resolves.toEqual({ status: 'blocked', reason: 'issue closure unavailable' });
+    expect(native.state).toMatchObject({ merged: true, closed: false });
+    expect(database.prepare('SELECT base, tested, completed FROM workflow_delivery').get()).toEqual({ base, tested, completed: 0 });
+    database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)');
+    await expect(attempt()).rejects.toThrow('STOP is active');
+    expect(native.write).toHaveBeenCalledTimes(2);
+    database.exec('DELETE FROM management_stop');
+
+    native.state.closeUnavailable = false;
+    const cleanup = vi.spyOn(artifacts, 'cleanupGithubMerges').mockImplementationOnce(() => { throw new Error('cleanup unavailable'); });
+    await expect(attempt()).resolves.toEqual({ status: 'blocked', reason: 'cleanup unavailable' });
+    expect(native.state.closed).toBe(true);
+    expect(database.prepare('SELECT completed FROM workflow_delivery').get()).toEqual({ completed: 1 });
+    await expect(attempt()).resolves.toEqual({ status: 'delivered', reason: null });
+    expect(newerBase).not.toHaveBeenCalled();
+    expect(verified).toHaveBeenCalledOnce();
+    expect(cleanup).toHaveBeenCalledTimes(2);
+    expect(mutations(native).filter(([command]) => command === 'pr')).toEqual([['pr', 'merge']]);
+    expect(native.write).toHaveBeenCalledTimes(3);
   });
 });

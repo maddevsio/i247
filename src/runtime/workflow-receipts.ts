@@ -28,21 +28,21 @@ async function show(run: string) {
   return observation.parse(JSON.parse(result.stdout));
 }
 
-function requireManagementRunStatus(run: unknown, runId: string, workflow: string, allowed: string[], refusal: string) {
+function requireManagementRunStatus(run: unknown, workflow: string, allowed: string[], refusal: string) {
   const parsed = runSchema.safeParse(run);
-  if (!parsed.success || parsed.data.runId !== runId || parsed.data.workflow !== workflow || !allowed.includes(parsed.data.status ?? '')) {
+  if (!parsed.success || parsed.data.workflow !== workflow || !allowed.includes(String(parsed.data.status))) {
     throw new VerbRefusal(refusal);
   }
 }
 
 export async function verifyActiveManagementRun(runId: string, workflow: string) {
   const { run } = readT3WorkflowSteps(runId, []);
-  requireManagementRunStatus(run, runId, workflow, ['running', 'waiting'], 'T3 did not confirm the selected active management workflow.');
+  requireManagementRunStatus(run, workflow, ['running', 'waiting'], 'T3 did not confirm the selected active management workflow.');
 }
 
 export async function verifyTerminalManagementRun(runId: string, workflow: string) {
-  const { run } = await show(runId);
-  requireManagementRunStatus(run, runId, workflow, ['completed', 'stopped', 'cancelled', 'skipped'],
+  const { run } = readT3WorkflowSteps(runId, []);
+  requireManagementRunStatus(run, workflow, ['completed', 'stopped', 'cancelled', 'skipped'],
     `Management workflow ${runId} must reach a terminal state before this SQLite upgrade.`);
 }
 

@@ -66,19 +66,24 @@ it('verifies the original stopped refusal and a separately recorded retry thread
   await expect(verifyAcceptanceRetryAgent('parent', owner)).rejects.toThrow('did not confirm the recorded acceptance retry');
 });
 
-it('requires a terminal receipt for the exact retained workflow before upgrading', async () => {
+it('requires terminal metadata for the exact retained workflow with a long journal', async () => {
   const workflow = 'i247-management';
-  installT3Observations({
-    stopped: { ...parent, run: { ...parent.run, runId: 'stopped', status: 'stopped' } },
-    active: { ...parent, run: { ...parent.run, runId: 'active', status: 'waiting' } },
-    other: { ...parent, run: { ...parent.run, runId: 'foreign', status: 'stopped' } },
-    legacy: { ...parent, run: { ...parent.run, runId: 'legacy' } },
-  });
-  await expect(verifyTerminalManagementRun('stopped', workflow)).resolves.toBeUndefined();
-  for (const id of ['active', 'other', 'legacy']) {
-    await expect(verifyTerminalManagementRun(id, workflow)).rejects.toThrow('must reach a terminal state');
+  const host = temporaryDirectory('terminal-workflow-journal-');
+  vi.stubEnv('T3CODE_HOME', host.path);
+  vi.mocked(cliCommand).mockClear();
+  try {
+    const fixtures = ['stopped', 'waiting'].map(status => ({
+      run: { ...parent.run, runId: status, status }, steps: [],
+    }));
+    writeT3WorkflowJournal(host.path, fixtures, 'stopped');
+    await expect(verifyTerminalManagementRun('stopped', workflow)).resolves.toBeUndefined();
+    await expect(verifyTerminalManagementRun('waiting', workflow)).rejects.toThrow('must reach a terminal state');
+    await expect(verifyTerminalManagementRun('missing', workflow)).rejects.toThrow('must reach a terminal state');
+    await expect(verifyTerminalManagementRun('stopped', 'different-workflow')).rejects.toThrow('must reach a terminal state');
+    expect(cliCommand).not.toHaveBeenCalled();
+  } finally {
+    host.remove();
   }
-  await expect(verifyTerminalManagementRun('stopped', 'different-workflow')).rejects.toThrow('must reach a terminal state');
 });
 
 it('binds each queued receipt to its issue invocation without reading unrelated management history', async () => {

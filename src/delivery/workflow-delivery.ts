@@ -1,3 +1,4 @@
+import { deliveryPullResponse } from './delivery-pull-schema.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { queueCapacity } from '../runtime/management-queue-scope.js';
 import { z } from 'zod';
@@ -149,8 +150,10 @@ export async function attemptAcceptedWorkflowDelivery(path: string, actor: Actor
 
 function acceptedRevisionMoved(path: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, accepted: { base: string; tested: string }) {
   try {
-    const ref = verifyWorkflowPull(implementationRoute(path, assignment.issue), assignment.issue, candidate);
     const root = `repos/${candidate.repository}`;
+    const pull = github(`${root}/pulls/${candidate.pr}`);
+    if (deliveryPullResponse.parse(pull).merged) return false;
+    const ref = verifyWorkflowPull(implementationRoute(path, assignment.issue), assignment.issue, candidate, pull);
     if (observeBaseBranch(root, ref) !== accepted.base) return true;
     const observed = observeMergeResult(root, requestSchema.parse({ pr: String(candidate.pr), sha: candidate.head, mode: 'merge-result' }));
     return Boolean(observed?.merge && observed.merge !== accepted.tested);

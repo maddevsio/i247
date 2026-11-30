@@ -85,9 +85,9 @@ export async function submitImplementation(configPath: string, assignment: Workf
     { repository: route.repository, pr: submission.pr, head: submission.head }, rework?.previous);
 }
 
-/** Reobserve the assigned GitHub route before accepting current CI or a decision. */
-export function verifyWorkflowPull(route: ReturnType<typeof implementationRoute>, issue: number, { pr, head }: Submission) {
-  const pull = pullSchema.parse(github(`repos/${route.repository}/pulls/${pr}`));
+/** Validate the assigned GitHub route against the current pull request snapshot. */
+export function verifyWorkflowPull(route: ReturnType<typeof implementationRoute>, issue: number, { pr, head }: Submission, observed?: unknown) {
+  const pull = pullSchema.parse(observed ?? github(`repos/${route.repository}/pulls/${pr}`));
   if (pull.number !== pr || pull.head.sha !== head || pull.head.ref !== route.branch || pull.base.ref !== route.base
     || [pull.head.repo, pull.base.repo].some(repo => repo.full_name.toLowerCase() !== route.repository.toLowerCase())
     || !closesIssue(pull.body, route.repository, issue)) {
