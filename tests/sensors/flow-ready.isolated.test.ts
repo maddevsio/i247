@@ -19,6 +19,7 @@ it('reads a single ready-labelled page without fetching PRs or CI', async () => 
   await withStartupFixture(async ({ config }) => {
     config.githubReadiness!.repository = 'team/target';
     config.githubReadiness!.issueStateLabels = progressLabel;
+    config.t3 = { environmentId: "sandbox", management: { ref: "i247-management", exclusiveAssignmentAuthority: true } };
     config.tasks.maxActive = 2;
     const blocked = { ...issue(3), blockedBy: page([{ id: 'dep', number: 1, url: issue(1).url, state: 'OPEN' }]) };
     const backlog = { ...issue(4), labels: page([{ name: 'ready' }, { name: 'backlog' }]) };
@@ -40,6 +41,7 @@ it('handles labels tasks and declines to infer capacity without a configured cei
   await withStartupFixture(async ({ config }) => {
     config.githubReadiness!.repository = 'team/target';
     config.githubReadiness!.issueStateLabels = progressLabel;
+    config.t3 = { environmentId: "sandbox", management: { ref: "i247-management", exclusiveAssignmentAuthority: true } };
     delete config.tasks.maxActive;
     expect(observeReadyWork(config, new Set())).toBeNull();
     config.tasks.maxActive = 1;
@@ -56,6 +58,7 @@ it('handles labels tasks and declines to infer capacity without a configured cei
 
 it('withholds wakes when the separate occupancy index is full or incomplete', async () => {
   await withStartupFixture(async ({ config }) => {
+    config.t3 = { environmentId: "sandbox", management: { ref: "i247-management", exclusiveAssignmentAuthority: true } };
     config.tasks.maxActive = 1;
     delete config.githubReadiness!.issueStateLabels;
     expect(observeReadyWork(config, new Set())).toBeNull();
@@ -67,5 +70,15 @@ it('withholds wakes when the separate occupancy index is full or incomplete', as
     expect(observeReadyWork(config, new Set())).toBeNull();
     read.mockReturnValueOnce(result(page([issue(2)]), page([], true)));
     expect(observeReadyWork(config, new Set())).toBeNull();
+  });
+});
+
+it('withholds wakes when a legacy assignment can be missing from a valid empty label page', async () => {
+  await withStartupFixture(async ({ config }) => {
+    config.tasks.maxActive = 1;
+    config.githubReadiness!.issueStateLabels = progressLabel;
+    const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(page([issue(2)])));
+    expect(observeReadyWork(config, new Set())).toBeNull();
+    expect(read).not.toHaveBeenCalled();
   });
 });

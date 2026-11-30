@@ -28,6 +28,8 @@ const response = z.object({ repository: z.object({
 }) });
 
 export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<number>) {
+  // State labels can lag behind legacy assignment writes.
+  if (config.t3?.management?.exclusiveAssignmentAuthority !== true) return null;
   const contract = config.githubReadiness;
   const activeLabel = contract?.issueStateLabels?.['in-progress'].name;
   const ceiling = config.tasks.maxActive;

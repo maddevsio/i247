@@ -49,7 +49,11 @@ the initial attempt. The default is five. Zero disables automatic rework.
 The task workflow records the limit when it resolves the implementer route.
 Periodic management skips the built-in full-inventory `board`, `flow`,
 `delivery-waste` and `thread-observation` sensors. The bounded readiness
-checkpoint covers the queue observation. For full inventories, use
+checkpoint can emit wake diagnostics when
+`t3.management.exclusiveAssignmentAuthority: true` declares that this
+management workflow owns all assignments in the repository. Leave it unset
+until other assignment writers are disabled and their active assignments
+are resolved. Occupancy is unknown by default. For full inventories, use
 `i247 sense` explicitly.
 
 For a one-shot run, select one issue and omit management observation intervals.

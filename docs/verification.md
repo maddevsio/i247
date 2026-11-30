@@ -119,6 +119,9 @@ From v25, the `*-flow` checkpoint itself contains the diagnostic in its
 up to 20 open issues with the configured ready label and up to 20 with the
 managed in-progress label. It combines the latter with active workflow receipts.
 An unavailable or incomplete occupancy index produces an unknown observation.
+The current probe additionally requires an explicit exclusive assignment
+authority declaration because a completed GitHub label page can omit active
+legacy assignments. The pilot evidence below predates this requirement.
 It reads no PR or CI inventory. A missing issue on an incomplete page does not reset deduplication.
 
 The v25 follow-up used the standard `i247 start` command in an isolated T3
