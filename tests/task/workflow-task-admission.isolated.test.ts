@@ -7,8 +7,11 @@ import * as native from '../../src/native/native-read.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
 import { nativeIssueSchema } from '../../src/native/native-schema.js';
+import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
+import { recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
+import { implementationRoute } from '../../src/task/workflow-implementation.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
-import { assignWorkflowTask, claimManagementQueuePage, claimWorkflowTask, managementRoute, observeWorkflowClaim, releaseManagementQueueSlot } from '../../src/task/workflow-task-admission.js';
+import { assignWorkflowTask, claimManagementQueuePage, claimWorkflowTask, managementQueueCapacity, managementRoute, observeWorkflowClaim, releaseManagementQueueSlot } from '../../src/task/workflow-task-admission.js';
 import { managementKey, readWorkflowTaskState, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -160,15 +163,7 @@ function prepareContinuousRoute(config: Parameters<typeof recordManagementRun>[0
 
 it('admits independent work while a dependency is open and later admits the waiting issue under the same management run', async () => {
   await withStartupFixture(async ({ config, path }) => {
-    config.t3 = { environmentId: 'fixture', management: {
-      ref: 'i247-management', exclusiveAssignmentAuthority: true, params: { project: 'fixture' },
-    } };
-    config.roles.dispatcher.permissions.push('task.assign');
-    config.tasks.maxActive = 1;
-    writeFileSync(path, stringify(config));
-    const key = managementKey(path);
-    const receipt = { runId: 'queue-run', workflow: 'i247-management', status: 'running' };
-    await recordManagementRun(config, key, () => receipt);
+    const { key, receipt } = await prepareQueue(config, path);
     await expect(recordManagementRun(config, key, () => ({ ...receipt, runId: 'duplicate' }))).rejects.toThrow('different run');
     const observe = vi.spyOn(readiness, 'observeReadyWork').mockImplementation((_config, _active, page) => ({
       states: page?.waiting ? [[879, true]] : [[878, true]], external: [], complete: true, cursor: null,
@@ -184,20 +179,76 @@ it('admits independent work while a dependency is open and later admits the wait
     const claim = (checkpoint: string, cursor: string | null = null, parent = receipt.runId) =>
       claimManagementQueuePage(path, { parent, checkpoint, cursor, coordinator: owner });
     await expect(claim('other', null, 'duplicate')).rejects.toThrow('another management run');
-    const first = await claim('first');
-    expect(first.assignment).toMatchObject({ run: 'queue-run/issue-878', issue: 878 });
-    await expect(claim('first')).resolves.toEqual(first);
+    expect(managementQueueCapacity(path)).toBe(1);
+    const [first, duplicate] = await Promise.all([claim('first'), claim('parallel')]);
+    expect([first, duplicate].filter(result => result.assignment)).toHaveLength(1);
+    const winner = first.assignment ? first : duplicate;
+    expect(winner.assignment).toMatchObject({ run: 'queue-run/issue-878', issue: 878 });
+    await expect(claim(first.assignment ? 'first' : 'parallel')).resolves.toEqual(winner);
     await expect(claim('next')).resolves.toMatchObject({ assignment: null, cursor: 'waiting:' });
     await expect(claim('blocked', 'waiting:')).resolves.toMatchObject({ assignment: null, cursor: null });
-    await releaseManagementQueueSlot(path, first.assignment!);
     blocker = 'CLOSED';
+    await expect(claim('still-full', 'waiting:')).resolves.toMatchObject({ assignment: null });
+    await releaseManagementQueueSlot(path, winner.assignment!);
     const second = await claim('after-close', 'waiting:');
     expect(second.assignment).toMatchObject({ run: 'queue-run/issue-879', issue: 879 });
     await expect(assignWorkflowTask(path, 879)).resolves.toEqual(second.assignment);
     expect(readWorkflowTaskState(config, path, 879)?.assignment).toEqual(second.assignment);
+    const readIssue = vi.mocked(observations.github);
+    readIssue.mockReturnValueOnce({ ...issue, number: 879, html_url: delayedUrl, body: 'Scope changed' });
+    await expect(assignWorkflowTask(path, 879)).rejects.toThrow('approved requirements changed');
     await stopManagement(config, key);
     observe.mockClear();
     await expect(claim('stop')).resolves.toMatchObject({ stopped: true });
     expect(observe).not.toHaveBeenCalled();
+  });
+});
+
+async function prepareQueue(config: Parameters<typeof recordManagementRun>[0], path: string) {
+  config.t3 = { environmentId: 'fixture', management: {
+    ref: 'i247-management', exclusiveAssignmentAuthority: true, params: { project: 'fixture', taskBase: 'main' },
+  } };
+  config.roles.dispatcher.permissions.push('task.assign');
+  config.tasks.maxActive = 1;
+  writeFileSync(path, stringify(config));
+  const key = managementKey(path);
+  const receipt = { runId: 'queue-run', workflow: 'i247-management', status: 'running' };
+  await recordManagementRun(config, key, () => receipt);
+  return { key, receipt };
+}
+
+it('bounds queue reads and verifies scope, capacity and the selected coordinator on replay', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    const claim = (checkpoint: string, cursor: string | null = null) =>
+      claimManagementQueuePage(path, { parent: 'queue-run', checkpoint, cursor, coordinator: owner });
+    await expect(claim('disabled')).rejects.toThrow('Configure exclusive management');
+    const { key, receipt } = await prepareQueue(config, path);
+    const observe = vi.spyOn(readiness, 'observeReadyWork').mockReturnValue(null);
+    await expect(claim('busy')).resolves.toMatchObject({ assignment: null, cursor: null });
+    for (const [cursor, next, expected] of [
+      [null, 'ready-more', 'ready-more'], ['ready-more', 'ready-more', null],
+      ['waiting:', 'wait-more', 'waiting:wait-more'], ['waiting:wait-more', null, null],
+    ] as const) {
+      observe.mockReturnValueOnce({ states: [[878, false]], external: [], complete: false, cursor: next });
+      await expect(claim('page', cursor)).resolves.toMatchObject({ cursor: expected });
+    }
+    observe.mockReturnValue({ states: [[878, true]], external: [], complete: true, cursor: null });
+    await expect(claimManagementQueuePage(path, {
+      parent: receipt.runId, checkpoint: 'wrong-environment', cursor: null, coordinator: { ...owner, environment: 'foreign' },
+    })).rejects.toThrow('another environment');
+    vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockResolvedValue({ briefingRead: true });
+    vi.spyOn(observations, 'github').mockImplementationOnce(() => { throw new Error('GitHub unavailable'); });
+    await expect(claim('transport')).rejects.toThrow('GitHub unavailable');
+    const admitted = { parent: receipt.runId, checkpoint: 'persisted', coordinator: owner, issue: 878, requirements: 'retained', external: [] };
+    await expect(recordQueueAssignment(config, key, { ...admitted, parent: 'other-run' })).rejects.toThrow('current exclusive management');
+    const assignment = await recordQueueAssignment(config, key, admitted);
+    await expect(recordQueueAssignment(config, key, { ...admitted, issue: 879 })).resolves.toEqual(assignment);
+    await expect(recordManagementTaskOutcome(path, { ...assignment!, issue: 879 }, { reason: 'Unknown task' })).rejects.toThrow('owner-selected issue');
+    await expect(recordManagementTaskOutcome(path, { ...assignment!, run: 'other-run/issue-878' }, { reason: 'Wrong run' })).rejects.toThrow('owner-selected issue');
+    await expect(recordManagementTaskOutcome(path, assignment!, { reason: 'Blocked task' })).resolves.toBe(true);
+    config.roles.dispatcher.permissions.push('work.submit');
+    writeFileSync(path, stringify(config));
+    expect(implementationRoute(path, 878).branch).toBe('i247/issue-878');
+    expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer');
   });
 });

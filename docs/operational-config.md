@@ -272,7 +272,7 @@ SQLite size limit or shrink the file.
 
 ### Continuous approved queue
 
-For continuous queue dispatch, configure both management observation intervals,
+For continuous queue dispatch with the native task driver, configure both management observation intervals,
 set `t3.management.exclusiveAssignmentAuthority: true`, set `tasks.maxActive`,
 and omit `t3.management.params.issue`. Configure the GitHub in-progress issue
 label so management can account for existing assignments. Management pages only
