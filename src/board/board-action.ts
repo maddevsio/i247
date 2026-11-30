@@ -99,8 +99,17 @@ export function rowAction(facts: BoardFacts, marks: Record<string, string>, proj
   if (task.advisory.admission.reason === 'state_label_blocks_assignment') return { ...fallback, actor: planningRoles(config), next: task.advisory.admission.next };
   if (!task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied)) return { ...fallback, actor: planningRoles(config), next: 'Wait for dependencies; inspect task-status' };
   if (candidates.length > 1) return { ...fallback, actor: planningRoles(config), next: 'Reconcile multiple candidate PRs' };
-  if (!task.assignment?.active) return { ...fallback, actor: planningRoles(config), next: `Verify admission and assign ${submissionRoles(config)}`, actionable: task.labels.some(name => taskLabelEqual(name, project.policy.taskReadyLabel)) };
+  const assignment = primaryAssignmentAction(facts, project, config);
+  if (assignment) return assignment;
   if (!task.requirementsCurrent || task.publication.some(item => item.status === 'pending')) return { ...fallback, next: task.next, actionable: true };
   if (readiness) return readinessAction(task, pull!, readiness, integration, marks, contract, config, ci, retainedReview);
   return fallback;
+}
+
+function primaryAssignmentAction({ task, occupancyUnknown }: BoardFacts, project: FactoryConfig, config: FactoryConfig) {
+  if (task.workflowAssignment || task.assignment?.active) return;
+  const actor = planningRoles(config);
+  if (occupancyUnknown) return { actor, next: 'Verify T3 assignment occupancy before assigning work', actionable: false };
+  return { actor, next: `Verify admission and assign ${submissionRoles(config)}`,
+    actionable: task.labels.some(name => taskLabelEqual(name, project.policy.taskReadyLabel)) };
 }

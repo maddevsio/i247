@@ -1,3 +1,4 @@
+import type { observeQueueAssignments } from '../runtime/management-queue-observation.js';
 import { decisionAssignees } from '../task/task-decision-assignees.js';
 import * as aliases from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
@@ -28,6 +29,7 @@ type BoardContext = {
   fieldId: string;
   ciByHead: Map<string, ReturnType<typeof observeCi>>;
   now: number;
+  assignments?: ReturnType<typeof observeQueueAssignments>;
 };
 
 export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
@@ -55,7 +57,7 @@ export function boardRow(issue: z.infer<typeof boardIssue>, context: BoardContex
 /** Readiness labels are a separate dimension: only a recorded start, substantive progress, result or linked candidate proves active work. */
 function evidencedStage(task: Task, readiness: ReturnType<typeof rowReadiness>, contract: ReturnType<typeof readinessForIssue>) {
   const execution = task.execution;
-  const active = execution?.startedAt || execution?.progressedAt || execution?.progress || task.progress || readiness;
+  const active = task.workflowAssignment || execution?.startedAt || execution?.progressedAt || execution?.progress || task.progress || readiness;
   return active ? readiness?.stage ?? contract.workflow?.initial : undefined;
 }
 
@@ -65,7 +67,8 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const observation = taskObservation.taskFromIssue(issue);
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
   supersedePublications(contract, observation.metadata, observePull, issue.body ?? '');
-  const task = projectTaskFacts(contract, observation, taskFieldsDriver(context.project).dependencies(issue.native), now, observePull, issue.native.issueType);
+  const active = context.assignments?.get(issue.number);
+  const task = projectTaskFacts(contract, observation, taskFieldsDriver(context.project).dependencies(issue.native), now, observePull, issue.native.issueType, undefined, active ? { factory: context.config, task: active } : undefined);
   const candidates = pulls.filter(pull => task.progress?.refs.map(aliases.repositoryAlias).includes(aliases.repositoryAlias(pull.html_url))
     || aliases.closesIssue(pull.body ?? '', settings.repository, issue.number));
   const listed = candidates.length === 1 ? candidates[0] : null;
@@ -74,7 +77,7 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const readiness = rowReadiness(contract, task, observation, pull, issue, ciByHead);
   const ci = pull ? rowCi(contract, pull, ciByHead) : undefined;
   const retainedReview = reviewFromRetainedCi(contract, task, pull, readiness, ci);
-  return { task, candidates, pull, integration, readiness, contract, ci, retainedReview };
+  return { task, candidates, pull, integration, readiness, contract, ci, retainedReview, occupancyUnknown: context.assignments === null };
 }
 
 function reviewFromRetainedCi(contract: ReturnType<typeof readinessForIssue>, task: Task, pull: ReturnType<typeof readPull> | null, readiness: ReturnType<typeof rowReadiness>, ci: ReturnType<typeof observeCi> | undefined) {
