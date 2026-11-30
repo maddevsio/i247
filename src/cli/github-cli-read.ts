@@ -21,7 +21,8 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
   const { config, settings } = context;
 
   const issue = Number(selector);
-  const workflow = config.t3?.management?.params.issue === issue ? { factory: config, path: values.config! } : undefined;
+  const management = config.t3?.management;
+  const workflow = management && (management.params.issue === undefined || management.params.issue === issue) ? { factory: config, path: values.config! } : undefined;
   const { images, workflowCandidate, ...observed } = projectTaskStatus(settings, issue, undefined, true, workflow);
   if (values['next-alias']) {
     const role = values['next-alias'];

@@ -59,9 +59,9 @@ export async function recordFixtureQueuedRecovery(config: FactoryConfig, path: s
   const key = managementKey(path);
   await recordManagementRun(config, key, () => ({ runId: selection.runId, workflow: 'i247-management', status: 'running' }));
   const assignment = (await recordQueueAssignment(config, key, {
-    parent: selection.runId, checkpoint: 'claim', issue: selection.issue, requirements: selection.requirements,
-    coordinator: { threadId: 'coordinator', environment: 'fixture' }, external: [],
-  }))!;
+    parent: selection.runId, checkpoint: 'claim', issue: selection.issue,
+    coordinator: { threadId: 'coordinator', environment: 'fixture' },
+  }, () => ({ requirements: selection.requirements, external: [] })))!;
   await bindWorkflowImplementer(config, key, assignment, selection.worker);
   const candidate = await recordWorkflowCandidate(config, key, assignment, selection.worker, selection.candidate);
   vi.stubEnv('T3CODE_HOME', root);

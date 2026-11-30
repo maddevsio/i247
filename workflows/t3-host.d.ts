@@ -5,6 +5,7 @@ type T3Decoded<Fields extends T3Fields> = { readonly [Key in keyof Fields]: Fiel
 interface T3Effect<Value> {
   [Symbol.iterator](): Generator<T3Effect<unknown>, Value, unknown>;
 }
+type T3Exit<Value> = T3Effect<Value> & ({ readonly _tag: 'Success'; readonly value: Value } | { readonly _tag: 'Failure' });
 interface T3Definition<Input, Result> {
   readonly name: string;
   readonly version: number;
@@ -31,6 +32,9 @@ declare const Effect: {
   fn<Input, Value>(body: (input: Input, context: T3RunContext) => Generator<T3Effect<unknown>, Value, unknown>): (input: Input, context: T3RunContext) => T3Effect<Value>;
   gen<Value>(body: () => Generator<T3Effect<unknown>, Value, unknown>): T3Effect<Value>;
   all(effects: readonly T3Effect<unknown>[], options: { concurrency: 'unbounded' }): T3Effect<unknown[]>;
+  forkChild<Value>(effect: T3Effect<Value>, options: { startImmediately: boolean }): T3Effect<unknown>;
+  awaitAllChildren<Value>(effect: T3Effect<Value>): T3Effect<Value>;
+  exit<Value>(effect: T3Effect<Value>): T3Effect<T3Exit<Value>>;
   tryPromise<Value>(run: (signal: AbortSignal) => Promise<Value>): T3Effect<Value>;
 };
 interface T3Thread {
