@@ -130,16 +130,15 @@ it('waits without blocking on a locked receipt store and returns the authorized 
     await launching;
     const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(`${config.state.directory}/workflow.sqlite`);
     database.exec('BEGIN EXCLUSIVE');
+    const routeWhileLocked = managementRoute(path);
     try {
-      const result = managementRoute(path);
       await new Promise(resolve => setImmediate(resolve));
-      database.exec('ROLLBACK');
-      releaseReceipt();
-      await launched;
-      await expect(result).resolves.toMatchObject({ run: 'authorized-run' });
     } finally {
       database.close();
+      releaseReceipt();
     }
+    await launched;
+    await expect(routeWhileLocked).resolves.toMatchObject({ run: 'authorized-run' });
   });
 });
 
