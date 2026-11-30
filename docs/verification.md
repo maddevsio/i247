@@ -92,3 +92,52 @@ that reloads the whole CLI graph. Keep distinct module mock environments isolate
 A consolidation must preserve every assertion and map original test names/files
 to their replacement; 100% coverage alone does not prove behavioral equivalence.
 See the [suite review](test-suite-review.md) for inventory and mapping evidence.
+
+## Issue #901 T3 pilot (v24)
+
+On 2026-11-30, the standard `i247 start` command launched
+`i247-management` v24 run `6a3cb21fbc065002c93f41d8978270e0` using
+implementation revision `8f4c4c95f914055e48fd724ea0abd1bd9c1f3414`.
+The pilot used a separate local T3 server and workflow state directory. Its
+continuous observation configuration supplied no issue for assignment. The live
+GitHub board exposed ready issues #878 and #901 to the isolated installation.
+
+| Completed checkpoint | Result |
+| --- | --- |
+| `initial-flow` | `{"stopped":false,"wouldWake":[878,901],"recorded":[878,901]}` |
+| `initial-would-wake-coordinator` | `{"run":"6a3cb21fbc065002c93f41d8978270e0","issues":[878,901]}` |
+| `coordinator-flow-pass-1-flow` | `{"stopped":false,"wouldWake":[],"recorded":[878,901]}` |
+| `coordinator-flow-pass-2-flow` | `{"stopped":true,"wouldWake":[],"recorded":[878,901]}` |
+
+The T3 run receipt contained exactly one `would-wake-coordinator` checkpoint.
+The first periodic observation retained both issues and emitted no second
+diagnostic. The second periodic observation saw the pilot's STOP and returned no
+wake candidates. The receipt contained no assignment or task invocation steps.
+
+From v25, the `*-flow` checkpoint itself contains the diagnostic in its
+`wouldWake` field. The coordinator readiness probe queries one GitHub page of
+up to 20 open issues with the configured ready label and up to 20 with the
+managed in-progress label. It combines the latter with active workflow receipts.
+An unavailable or incomplete occupancy index produces an unknown observation.
+The current probe additionally requires an explicit exclusive assignment
+authority declaration because a completed GitHub label page can omit active
+legacy assignments. The pilot evidence below predates this requirement.
+It reads no PR or CI inventory. A missing issue on an incomplete page does not reset deduplication.
+
+The v25 follow-up used the standard `i247 start` command in an isolated T3
+installation with no issue selected for assignment. Run
+`eb419c2dbbef8e7694172096942b608a` observed #901 and #878 in `initial-flow`.
+Its first two periodic observations recorded an empty `wouldWake` and retained
+both issues. After STOP, `coordinator-flow-pass-3-flow` recorded
+`stopped: true` with an empty `wouldWake`. No assignment or task invocation
+was recorded. The live ready-label query returned both issue IDs at one
+GitHub GraphQL point.
+
+Run `35eb16f7b01cba60b087dcd786c4b2e1` exercised the occupancy-aware
+implementation with `roles.coordinator.sensors: [flow]`. The launcher recorded
+`[901,878]` at startup, an empty `wouldWake` on the next observation, and an
+empty `wouldWake` at STOP. The run completed with no assignment steps.
+Transport instrumentation counted two bounded readiness/occupancy queries.
+There was one full-board read during startup and no additional full-board reads
+during periodic observation. The coordinator's periodic sensor results did not
+include the built-in full-inventory flow.

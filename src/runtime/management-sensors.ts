@@ -39,6 +39,15 @@ export function roleSensorLists(path: string, roles: readonly string[], fallback
   return selectSensors(loadConfig(path), roles, fallback);
 }
 
+const fullInventorySensors = new Set(['board', 'flow', 'delivery-waste', 'thread-observation']);
+
+/** The periodic T3 path uses the bounded readiness checkpoint for built-in flow. */
+export function boundedManagementSensorLists(path: string, roles: readonly string[], fallback: readonly string[]) {
+  const config = loadConfig(path);
+  return selectSensors(config, roles, fallback).map(ids =>
+    ids.filter(id => !fullInventorySensors.has(id) || Boolean(config.sensors?.[id]?.command)));
+}
+
 /** Retained v20 workflow calls this entry point with its original routed pair. */
 export function managementSensorListsFromPath(path: string) {
   const config = loadConfig(path);

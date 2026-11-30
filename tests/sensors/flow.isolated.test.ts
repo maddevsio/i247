@@ -6,6 +6,10 @@ import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as tracked from '../../src/config/tracked-config.js';
 import { flowFacts, flowBrief } from '../../src/sensors/flow.js';
+import * as ready from '../../src/sensors/flow-ready.js';
+import { observeCoordinatorFlow } from '../../src/runtime/management-observation.js';
+import { managementKey, recordManagementRun, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
+import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import * as boards from '../../src/board/board.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
@@ -48,6 +52,7 @@ it('names recently readied unassigned sub-issues and excludes ineligible rows', 
   const board = boards.projectBoard(config, 'example');
   expect(board.tasks.find(task => task.issue === 634)!.dependencies).toEqual({ complete: true, items: [] });
   expect(flowFacts(config, board)).toMatchObject({ readyWaiting: 2, readyIssues: [633, 634], freeSlots: 3 });
+  expect(flowFacts(config, board, Date.now(), [], new Set([633]))).toMatchObject({ readyIssues: [634], freeSlots: 2 });
   expect(renderSense(await sense(config, 'example', 'flow'))).toContain('2 ready unassigned (#633 #634) · 3 implementer slots free · Check write conflicts before assignment. · act-now=yes');
 });
 
@@ -159,4 +164,28 @@ it('reports only deliver-owned markers as delivering, leaving standalone CI acti
     expect(await digest()).toContain('1 decided not delivering (#101)');
     expect(await digest()).toContain('act-now=yes');
   } finally { directory.remove(); }
+});
+
+it('keeps the slot available when the open board contains issues with historical workflow receipts', async () => {
+
+  await withStartupFixture(async ({ config: installation, path }) => {
+    const run = 'current-run', key = managementKey(path);
+    await recordManagementRun(installation, key, () => ({ runId: run, workflow: 'i247-management', status: 'running' }));
+    await recordWorkflowAssignment(installation, key, 902, () => 'current requirements');
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+    const database = new DatabaseSync(join(installation.state.directory, 'workflow.sqlite'));
+    try {
+      database.prepare('INSERT INTO workflow_assignment VALUES (?, ?, ?)').run('ended-run', 901, 'old requirements');
+      const observe = vi.spyOn(ready, 'observeReadyWork').mockImplementation((_config, active) => active.size ? null : { states: [[901, true], [902, true], [903, true]], complete: true });
+      expect(observeCoordinatorFlow(path, run, [])).toBeNull();
+      expect(observe.mock.lastCall?.[1]).toEqual(new Set([902]));
+
+      database.prepare('INSERT INTO workflow_delivery VALUES (?, ?, ?, ?, ?, ?, ?, 1)')
+        .run(run, 'maddevsio/i247', 904, 'head', 'main', 'base', 'tested');
+      expect(observeCoordinatorFlow(path, run, [])?.wouldWake).toEqual([901, 902, 903]);
+      expect(observe.mock.lastCall?.[1]).toEqual(new Set());
+    } finally {
+      database.close();
+    }
+  });
 });
