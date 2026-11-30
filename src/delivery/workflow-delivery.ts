@@ -9,6 +9,7 @@ import { repositoryAlias } from '../github/repository-alias.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { github, readinessForIssue } from '../pr/pr-observation.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
+import { cleanupGithubMerges } from '../publication/github-merge-result.js';
 import { checkWorkflowDeliveryAdmission } from '../publication/workflow-decisions.js';
 import { assertManagementRunning, readWorkflowTaskState, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
 import { requireDeliveryTaskFields } from '../task/task-delivery-verbs.js';
@@ -17,6 +18,7 @@ import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implem
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { requireThrottle } from '../throttle/throttle-runtime.js';
 import { closeAndReadback, mergeAndReadback } from './delivery.js';
+import { deleteDeliveredBranch } from './delivery-branch.js';
 import type { DeliveryPull } from './delivery-forge.js';
 import { githubDelivery } from './github-delivery.js';
 import { requireWorkflowScope } from './github-delivery-refusal.js';
@@ -86,7 +88,8 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
   closeAndReadback(forge);
   await finishWorkflowDelivery(config, path, selected, intent);
   assertManagementRunning(config, path);
-  const branchCleanup = forge.cleanup(finished.head);
+  cleanupGithubMerges(settings.repository, undefined, candidate.pr);
+  const branchCleanup = deleteDeliveredBranch(settings.repository, finished.head);
   return { command: 'deliver', alias: roleAlias(config, actor.role), requestId: `deliver-${assignment.issue}-${candidate.pr}-${candidate.head}`,
     head: candidate.head, merged: true, closed: true,
     verification, branchCleanup, next: 'Report the verified merge and issue closure to the coordinator.' };
