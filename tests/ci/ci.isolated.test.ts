@@ -8,6 +8,18 @@ import { runCli } from '../../src/cli/cli.js';
 import { configuration as config, candidateSha as head, previousSha as merge, scopedConfigFile } from '../fixtures/fixture.js';
 
 {
+  it('ignores the prior run during retry discovery and recognizes exact Actions startup failures', () => {
+    const failed = { ...run, conclusion: 'startup_failure' };
+    reply(failed, { total_count: 0, jobs: [] });
+    expect(ciSnapshot(config(), { project: 'example', sha: head, run: '42' })).toMatchObject({
+      status: 'failure', reason: 'startup_failure',
+    });
+    reply({ total_count: 1, workflow_runs: [failed] });
+    expect(ciSnapshot(config(), { project: 'example', sha: head, afterRun: 42 })).toMatchObject({
+      status: 'no-run', reason: 'no_matching_run',
+    });
+  });
+
   it('observes only the selected project CI contract, without falling back to global CI', () => {
     const settings = config();
     settings.id = 'other';
@@ -34,9 +46,14 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
     delete absent.githubReadiness!.ciSource;
     expect(ciSnapshot(absent, { project: 'example', sha: head }).reason).toBe('unconfigured');
     expect(childProcess.spawnSync).not.toHaveBeenCalled();
-    for (const result of [{ status: 1, stderr: 'secret' }, { status: 0, error: new Error('timeout') }, { status: 0, stdout: 'invalid' }, { status: 0, stdout: '{}' }]) {
+    for (const [result, reason] of [
+      [{ status: 1, stderr: 'secret' }, 'github_read_failed'],
+      [{ status: 0, error: new Error('timeout') }, 'github_read_failed'],
+      [{ status: 0, stdout: 'invalid' }, 'invalid_github_payload'],
+      [{ status: 0, stdout: '{}' }, 'invalid_github_payload'],
+    ]) {
       vi.mocked(childProcess.spawnSync).mockReturnValueOnce(result as unknown as ReturnType<typeof childProcess.spawnSync>);
-      expect(ciSnapshot(config(), { project: 'example', sha: head, run: '42' })).toMatchObject({ status: 'unavailable', reason: 'github_or_payload_unavailable' });
+      expect(ciSnapshot(config(), { project: 'example', sha: head, run: '42' })).toMatchObject({ status: 'unavailable', reason });
     }
     vi.mocked(childProcess.spawnSync).mockImplementationOnce(() => { throw new Error('spawn unavailable'); });
     expect(ciSnapshot(config(), { project: 'example', sha: head }).status).toBe('unavailable');

@@ -37,7 +37,7 @@ async function prepare({ config, path }: Startup) {
   await bindWorkflowImplementer(config, key, assignment, worker);
   const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { pr: 17, head, repository: contract.repository });
   const verified = vi.spyOn(decisions, 'checkWorkflowDeliveryAdmission').mockResolvedValue({
-    review: 'review', acceptance: 'acceptance', ci: { status: 'success', base, tested, reason: 'required checks passed', run: 'ci', wait: false, waitMs: 1000, attempts: 1, rework: null },
+    review: 'review', acceptance: 'acceptance', ci: { status: 'success', base, tested, reason: 'required checks passed', run: 'ci', wait: false, waitMs: 1000, waitMaxMs: 1000, timeoutMs: 1000, attempts: 1, rework: null, retryable: false, runId: 42 },
   });
   vi.spyOn(taskFields, 'requireDeliveryTaskFields').mockImplementation(() => {});
   vi.spyOn(throttle, 'requireThrottle').mockImplementation(() => {});

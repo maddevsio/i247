@@ -14,7 +14,7 @@ let recorded;
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const assignment = { run: 'management-run', issue: 878, requirements: 'approved-scope' };
 const candidate = head => ({ repository: 'team/target', pr: 17, head });
-const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, wait: false, rework: null };
+const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, waitMaxMs: 2, timeoutMs: 3, wait: false, rework: null, retryable: false, runId: 42 };
 const verdictUrl = 'https://example.invalid/pr/17#decision';
 const events = [];
 const effect = run => ({ *[Symbol.iterator]() { return yield run; } });
@@ -36,8 +36,16 @@ globalThis.T3 = {
     const attempt = name === 'implement-approved-issue' ? 0 : Number(name.split('-').at(-1));
     return { thread: options.thread, value: candidate(headFor(attempt)) };
   }),
+  wait: (name, options) => effect(() => { events.push({ name, timeout: options.timeout }); }),
   stop: reason => effect(() => { throw new Error(reason); }),
 };
+globalThis.T3.agent.try = (name, options) => effect(() => {
+  assert.deepEqual(options.thread, worker);
+  assert(options.brief.includes(checked.run));
+  events.push({ name });
+  return { outcome: 'done', thread: worker, value: { received: true } };
+});
+
 async function execute(iterator) {
   let step = iterator.next();
   while (!step.done) step = iterator.next(await step.value());
@@ -65,8 +73,31 @@ const fixture = {
     recorded = candidate(value.head);
     return recorded;
   },
-  ci: async (_path, _assignment, selected) => (selected.head === before && ['ci', 'infra'].includes(failure)
-    ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null } : checked),
+  ci: async (_path, _assignment, selected, dispatch, options) => {
+    if (['read-recovery', 'read-exhausted', 'infra-retry'].includes(failure)) {
+      events.push({ name: 'observe', selected, dispatch, options });
+      assert.deepEqual(selected, candidate(before));
+      const reads = events.filter(event => event.name === 'observe').length;
+      if (failure === 'infra-retry') {
+        if (reads === 1) return { ...checked, status: 'failure', reason: 'startup_failure', retryable: true };
+        if (reads === 2) {
+          assert.equal(options.retryRun, checked.runId);
+          return { ...checked, status: 'no-run', reason: 'retry_requested', runId: null, wait: true };
+        }
+        assert.equal(options.afterRun, checked.runId);
+        return { ...checked, runId: 43 };
+      }
+      if (reads === 1) return { ...checked, status: 'pending', wait: true };
+      assert.equal(options.retained.runId, checked.runId);
+      assert.equal(options.retained.tested, checked.tested);
+      if (reads === 2 || failure === 'read-exhausted') {
+        return { ...checked, status: 'unavailable', reason: 'github_read_failed', run: null, runId: null, wait: true };
+      }
+      return checked;
+    }
+    return selected.head === before && ['ci', 'infra'].includes(failure)
+      ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null } : checked;
+  },
   decisionRoute: (_path, purpose) => ({ ...fixture.route(), role: purpose, positive: 'approve', negative: 'reject' }),
   publish: async (_path, _assignment, selected, purpose, thread, attempt) => {
     assert.equal(thread.threadId, `briefing-${attempt ? purpose + '-' + attempt : purpose}`);
@@ -75,7 +106,7 @@ const fixture = {
     return { approved, publication: verdictUrl };
   },
   admit: async (_path, _assignment, selected) => {
-    assert.deepEqual(selected, candidate(after));
+    assert.deepEqual(selected, candidate(['green', 'read-recovery', 'infra-retry'].includes(failure) ? before : after));
     const fresh = events.filter(event => event.name === 'decision-receipt' && event.head === selected.head);
     assert.deepEqual(fresh.map(event => event.purpose), ['review', 'acceptance']);
     return { review: verdictUrl, acceptance: verdictUrl, ci: checked };
@@ -95,9 +126,22 @@ try {
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
 
-  const { task } = await import('../../../workflows/task-implementation-v2/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v3/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
-  if (failure === 'infra') {
+  if (failure === 'green') {
+    assert.equal((await execute(task.run(input))).status, 'accepted');
+  } else if (['read-recovery', 'read-exhausted', 'infra-retry'].includes(failure)) {
+    if (failure === 'read-exhausted') {
+      await assert.rejects(execute(task.run(input)), /budget exhausted .*--run 42/);
+    } else {
+      assert.equal((await execute(task.run(input))).status, 'accepted');
+    }
+    const reads = events.filter(event => event.name === 'observe');
+    assert.equal(reads.length, 3);
+    assert.equal(reads.filter(event => event.dispatch).length, 1);
+    assert.equal(events.filter(event => event.name.endsWith('notify-implementer')).length, failure === 'read-recovery' ? 0 : 1);
+    assert(!events.some(event => event.name.startsWith('rework-implementation')));
+  } else if (failure === 'infra') {
     await assert.rejects(execute(task.run(input)), /Candidate CI failure/);
     assert(!events.some(event => event.name.startsWith('rework-')));
   } else if (failure === 'acceptance-limit') {

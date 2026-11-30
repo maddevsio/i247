@@ -8,6 +8,7 @@ const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.Strin
 const publication = Schema.Struct({ publication: Schema.String, approved: Schema.Boolean });
 const ci = Schema.Struct({
   rework: Schema.NullOr(Schema.String), waitMs: Schema.Number, attempts: Schema.Number, wait: Schema.Boolean,
+  runId: Schema.NullOr(Schema.Number), retryable: Schema.Boolean, waitMaxMs: Schema.Number, timeoutMs: Schema.Number,
   status: Schema.String, tested: Schema.NullOr(Schema.String), reason: Schema.String, run: Schema.NullOr(Schema.String), base: Schema.NullOr(Schema.String),
 });
 const decisionValue = Schema.Struct({ notes: Schema.String, verdict: Schema.String, head: Schema.String, base: Schema.String, tested: Schema.String });
@@ -27,7 +28,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 2, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
+  version: 3, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
 }, Effect.fn(function* (input: Input) {
   const { configPath, assignment, launcherPath } = input;
   const confirmed = yield* checkpoint('confirm-approved-assignment', scope,
@@ -60,7 +61,7 @@ export const task = T3.workflow('i247-task-implementation', {
     const candidate = yield* checkpoint(`record-candidate-${attempt}`, candidateType, async () =>
       (await workerOps(input)).submitImplementation(configPath, assignment, work.thread, work.value, prior && { attempt, previous: prior }));
     seenHeads.add(candidate.head);
-    const checked = yield* candidateCi(input, candidate, attempt);
+    const checked = yield* recoverCandidateCi(input, candidate, worker, attempt);
     if (checked.status !== 'success') {
       if (!checked.rework) return yield* T3.stop(`Candidate CI ${checked.status}: ${checked.reason}${checked.run ? ` (${checked.run})` : ''}`);
       rework = `CI failed: ${checked.rework}`;
@@ -83,18 +84,61 @@ export const task = T3.workflow('i247-task-implementation', {
   return yield* T3.stop(`Rework limit reached. ${rework}`);
 }));
 
-function* candidateCi(input: Input, candidate: Candidate, attempt: number) {
-  const read = async (dispatch: boolean) => {
-    const module = await import(new URL('../ci/workflow-ci.js', input.runtimeRoot).href) as typeof import('../../src/ci/workflow-ci.js');
-    return module.checkWorkflowCi(input.configPath, input.assignment, candidate, dispatch);
-  };
-  let state = yield* checkpoint(`ci-${attempt}-initial`, ci, () => read(true));
-  const { attempts, waitMs } = state;
-  for (let poll = 1; poll <= attempts && state.wait; poll++) {
-    yield* T3.wait(`ci-${attempt}-wait-${poll}`, { returns: Schema.String, timeout: `${waitMs} millis` });
-    state = yield* checkpoint(`ci-${attempt}-poll-${poll}`, ci, () => read(false));
+function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Thread, attempt: number) {
+  const key = `ci-${attempt}`;
+  let state = yield* candidateCi(input, candidate, key);
+  if (state.retryable && state.runId !== null) {
+    yield* notifyWorker(worker, candidate, key, state);
+    state = yield* candidateCi(input, candidate, `${key}-retry`, state);
+  }
+  if (state.wait || state.status === 'unavailable') {
+    yield* notifyWorker(worker, candidate, `${key}-blocked`, state);
+    const diagnostic = state.wait ? `observation budget exhausted (${state.reason})` : state.reason;
+    return { ...state, reason: `${diagnostic}. Observe PR #${candidate.pr} at ${candidate.head} using ci-status${state.runId ? ` --run ${state.runId}` : ''} before any dispatch` };
   }
   return state;
+}
+
+function notifyWorker(worker: T3Thread, candidate: Candidate, key: string, state: typeof ci.Type) {
+  return T3.agent.try(`${key}-notify-implementer`, {
+    thread: worker,
+    brief: `CI recovery for https://github.com/${candidate.repository}/pull/${candidate.pr} at ${candidate.head}. Run ${state.run ?? 'not observed'}, tested SHA ${state.tested ?? 'unknown'}, base SHA ${state.base ?? 'unknown'}. Diagnostic: ${state.reason}. Acknowledge the diagnostic as received. The workflow owns CI observation and any guarded retry. Leave the branch and PR as they are.`,
+    returns: Schema.Struct({ received: Schema.Boolean }),
+  });
+}
+
+function* candidateCi(input: Input, candidate: Candidate, key: string, retry?: typeof ci.Type) {
+  const read = async (dispatch: boolean, options?: Parameters<typeof import('../../src/ci/workflow-ci.js').checkWorkflowCi>[4]) => {
+    const module = await import(new URL('../ci/workflow-ci.js', input.runtimeRoot).href) as typeof import('../../src/ci/workflow-ci.js');
+    return module.checkWorkflowCi(input.configPath, input.assignment, candidate, dispatch, options);
+  };
+  const afterRun = retry?.runId ?? undefined;
+  let state = yield* checkpoint(`${key}-initial`, ci, () => retry
+    ? read(false, { retryRun: afterRun, retained: retry })
+    : read(true));
+  let remaining = state.timeoutMs;
+  let interval = state.waitMs;
+  let retained = retainRun(state);
+  let retryPending = retry && state.status === 'unavailable' ? retry : undefined;
+  for (let poll = 1; state.wait && remaining > 0; poll++) {
+    const delay = Math.min(interval, remaining);
+    yield* T3.wait(`${key}-wait-${poll}`, { returns: Schema.String, timeout: `${delay} millis` });
+    remaining -= delay;
+    interval = Math.min(interval * 2, state.waitMaxMs);
+    state = yield* checkpoint(`${key}-poll-${poll}`, ci, () => retryPending
+      ? read(false, { retryRun: afterRun, retained: retryPending })
+      : read(false, { retained, afterRun }));
+    if (state.status !== 'unavailable') retryPending = undefined;
+    retained = retainRun(state) ?? retained;
+  }
+  const lastRun = retained ?? retry;
+  return state.wait && lastRun
+    ? { ...state, run: lastRun.run, runId: lastRun.runId, tested: lastRun.tested, base: lastRun.base }
+    : state;
+}
+
+function retainRun(state: typeof ci.Type) {
+  return state.status === 'pending' && state.runId !== null ? state : undefined;
 }
 
 function* decide(input: Input, project: string, candidate: Candidate, checked: typeof ci.Type, purpose: 'review' | 'acceptance', attempt: number) {

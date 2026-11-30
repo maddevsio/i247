@@ -1,5 +1,6 @@
 import { observeBaseBranch } from './ci-merge-result.js';
-import { ciSnapshot } from '../ci/ci.js';
+import { ciObservationFailure, ciSnapshot } from './ci.js';
+import { ciEvidence, ciResult, requestSchema, type CiRequest } from './ci-evidence.js';
 import { dispatchCi } from '../ci/queue-ci.js';
 import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -7,29 +8,101 @@ import { requireReleasedWriter } from '../task/writer-release.js';
 import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
 import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implementation.js';
 
-export async function checkWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean) {
+type Snapshot = ReturnType<typeof ciSnapshot>;
+type CiContext = { configPath: string; config: ReturnType<typeof loadConfig>; assignment: WorkflowAssignment; candidate: WorkflowCandidate; workflow: string };
+type RetainedRun = { runId: number | null; tested: string | null; base: string | null };
+
+export async function checkWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean,
+  observation: { retained?: RetainedRun; retryRun?: number; afterRun?: number } = {}) {
   const config = loadConfig(configPath);
-  const contract = config.githubReadiness;
-  const source = contract?.ciSource;
+  const source = config.githubReadiness?.ciSource;
   if (!source || source.repository.toLowerCase() !== candidate.repository.toLowerCase()) {
     throw new VerbRefusal('No trusted CI workflow is configured for this candidate repository.');
   }
   await requireWorkflowCandidate(config, managementKey(configPath), assignment, candidate);
-  const request = { project: config.id, sha: candidate.head, pr: String(candidate.pr) };
-  const route = implementationRoute(configPath, assignment.issue);
-  const state = ciSnapshot(config, request);
+  return observeCandidate({ configPath, config, assignment, candidate, workflow: source.workflow }, requestDispatch, observation);
+}
+
+function observeCandidate(context: CiContext, requestDispatch: boolean, { retained, retryRun, afterRun }: { retained?: RetainedRun; retryRun?: number; afterRun?: number }) {
+  const { config, candidate } = context;
+  const run = retained?.runId ?? retryRun;
+  const request = { project: config.id, sha: candidate.head, pr: String(candidate.pr), afterRun, run: run ? String(run) : '' };
+  const state = observeWorkflowCi(config, request);
+  if (state.status === 'unavailable') return receipt(config, state);
+  const verify = checkedPull(context, state);
+  if (verify.failure) return receipt(config, { ...state, status: 'unavailable', reason: verify.failure });
+  if (retained && !sameRevision(state, retained)) {
+    return receipt(config, { ...state, status: 'stale', reason: 'retained_ci_revision_changed' });
+  }
+  if (retryRun !== undefined) return retryStartupFailure(context, state, verify.route!, request, retryRun);
   const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
-  const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(configPath, config, assignment, candidate, route, state) : state;
-  const baseRef = verifyWorkflowPull(route, assignment.issue, candidate);
-  requireExactSuccess(result, candidate, source.workflow, baseRef);
+  const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(context, verify.route!, state) : state;
+  return receipt(config, result, verify.rework, isStartupFailure(result));
+}
+
+function sameRevision(state: Snapshot, retained: RetainedRun) {
+  return state.tested_sha === retained.tested && state.base_sha === retained.base;
+}
+
+function isStartupFailure(state: Snapshot) {
+  return state.status === 'failure' && state.reason === 'startup_failure';
+}
+
+function retryStartupFailure(context: CiContext, state: Snapshot, route: ReturnType<typeof implementationRoute>, request: CiRequest, previous: number) {
+  const { config } = context;
+  if (!isStartupFailure(state) || state.run?.id !== previous) return receipt(config, state);
+  const newer = observeWorkflowCi(config, { ...request, run: '', afterRun: previous });
+  if (newer.status === 'no-run') {
+    dispatchWorkflowCi(context, route, state);
+    return receipt(config, { ...state, status: 'no-run', reason: 'retry_requested', run: null });
+  }
+  const live = checkedPull(context, newer);
+  return receipt(config, live.failure ? { ...newer, status: 'unavailable', reason: live.failure } : newer, live.rework);
+}
+
+function observeWorkflowCi(config: ReturnType<typeof loadConfig>, request: CiRequest) {
+  try {
+    return ciSnapshot(config, request);
+  } catch (error) {
+    const reason = ciObservationFailure(error);
+    if (!reason) throw error;
+    const { evidence } = ciEvidence(config, request, requestSchema.parse(request));
+    return ciResult(evidence, 'unavailable', reason);
+  }
+}
+
+function checkedPull({ configPath, assignment: { issue }, candidate, workflow }: CiContext, state: Snapshot) {
+  try {
+    const route = implementationRoute(configPath, issue);
+    const base = verifyWorkflowPull(route, issue, candidate);
+    requireExactSuccess(state, candidate, workflow, base);
+    const rework = actionableCiFailure(state, candidate, workflow, base);
+    if (isStartupFailure(state) && !hasExactIdentity(state, candidate, workflow, base)) {
+      throw new VerbRefusal('CI startup failure does not identify the recorded workflow candidate.');
+    }
+    return { route, rework, failure: null };
+  } catch (error) {
+    const failure = ciObservationFailure(error);
+    if (!failure) throw error;
+    return { failure };
+  }
+}
+
+function receipt(config: ReturnType<typeof loadConfig>, result: Snapshot, rework: string | null = null, retryable = false) {
   return {
-    status: result.status, reason: result.reason, rework: actionableCiFailure(result, candidate, source.workflow, baseRef),
+    status: result.status, reason: result.reason, rework, retryable,
     tested: result.tested_sha, base: result.base_sha,
-    run: result.run?.html_url ?? null,
-    waitMs: config.ci.waitInitialMs,
+    run: result.run?.html_url ?? null, runId: result.run?.id ?? null,
+    waitMs: config.ci.waitInitialMs, waitMaxMs: config.ci.waitMaxMs, timeoutMs: config.ci.waitTimeoutMs,
     attempts: Math.ceil(config.ci.waitTimeoutMs / config.ci.waitInitialMs),
-    wait: result.status === 'pending' || result.status === 'no-run',
+    wait: result.status === 'pending' || result.status === 'no-run' || retryableRead(result),
   };
+}
+
+function retryableRead(result: Snapshot) {
+  return result.status === 'unavailable' && [
+    'github_read_failed', 'github_rate_limited', 'invalid_github_payload', 'github_or_payload_unavailable', 'incomplete_jobs', 'incomplete_runs',
+  ].includes(result.reason);
 }
 
 const candidateCheckSteps = new Set([
@@ -39,24 +112,25 @@ const candidateCheckSteps = new Set([
 ]);
 
 function actionableCiFailure(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string, baseRef: string) {
-  if (result.status !== 'failure' || !result.run || !result.base_sha || !result.tested_sha || result.candidate_sha !== candidate.head ||
-      result.repository?.toLowerCase() !== candidate.repository.toLowerCase() || result.pr !== String(candidate.pr) ||
-      result.workflow !== workflow || !matchesWorkflowBase(result, candidate.repository, baseRef)) return null;
+  if (result.status !== 'failure' || !result.base_sha || !hasExactIdentity(result, candidate, workflow, baseRef)) return null;
   const step = result.jobs.filter(job => result.required_jobs.includes(job.name) && job.conclusion === 'failure')
     .flatMap(job => job.steps ?? []).find(step => step.status === 'completed' && step.conclusion === 'failure' && candidateCheckSteps.has(step.name));
-  return step ? `${step.name}: ${result.run.html_url}` : null;
+  return step ? `${step.name}: ${result.run!.html_url}` : null;
 }
 
-function requireExactSuccess(result: ReturnType<typeof ciSnapshot>, candidate: WorkflowCandidate, workflow: string, baseRef: string) {
-  if (result.status !== 'success') return;
-  if (!result.tested_sha || !result.run || result.candidate_sha !== candidate.head || result.pr !== String(candidate.pr)
-    || result.repository?.toLowerCase() !== candidate.repository.toLowerCase() || result.workflow !== workflow
-    || !matchesWorkflowBase(result, candidate.repository, baseRef)) {
+function hasExactIdentity(result: Snapshot, candidate: WorkflowCandidate, workflow: string, baseRef: string) {
+  return Boolean(result.tested_sha && result.run && result.candidate_sha === candidate.head && result.pr === String(candidate.pr)
+    && result.repository?.toLowerCase() === candidate.repository.toLowerCase() && result.workflow === workflow
+    && matchesWorkflowBase(result, candidate.repository, baseRef));
+}
+
+function requireExactSuccess(result: Snapshot, candidate: WorkflowCandidate, workflow: string, baseRef: string) {
+  if (result.status === 'success' && !hasExactIdentity(result, candidate, workflow, baseRef)) {
     throw new VerbRefusal('Successful CI does not identify the recorded workflow candidate.');
   }
 }
 
-function dispatchWorkflowCi(configPath: string, config: ReturnType<typeof loadConfig>, assignment: WorkflowAssignment, candidate: WorkflowCandidate, route: ReturnType<typeof implementationRoute>, state: ReturnType<typeof ciSnapshot>) {
+function dispatchWorkflowCi({ configPath, config, assignment, candidate }: CiContext, route: ReturnType<typeof implementationRoute>, state: Snapshot) {
   requireReleasedWriter(config.githubReadiness!.testFixture, configPath);
   return dispatchCi(config, config.id, candidate.pr, candidate.head, route.branch, state, 'ordinary', undefined, snapshot => {
     assertManagementRunning(config, configPath);
