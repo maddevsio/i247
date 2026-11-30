@@ -5,6 +5,7 @@ import { runCli } from '../../src/cli/cli.js';
 import * as target from '../../src/ci/ci-merge-result.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { deliverAssignedWorkflowTask } from '../../src/delivery/workflow-delivery.js';
+import { mergeResultRef } from '../../src/delivery/merge-result.js';
 import * as githubProcess from '../../src/github/github-process.js';
 import * as github from '../../src/pr/pr-observation.js';
 import * as decisions from '../../src/publication/workflow-decisions.js';
@@ -234,9 +235,18 @@ it('delivers only the admitted T3 result and reconciles a replay without duplica
     await expect(deliver(assignment, { ...candidate, head: mergedCommit })).rejects.toThrow('changed before delivery');
     await expect(deliver(assignment, { ...candidate, repository: 'other/repo' })).rejects.toThrow('changed before delivery');
     expect(mutations(native)).toEqual([]);
+    const historicalRef = mergeResultRef({ pr: 908, head, base });
+    const read = native.read.getMockImplementation()!;
+    native.read.mockImplementation(endpoint => {
+      if (endpoint.includes('/git/matching-refs/')) return [{ ref: historicalRef, object: { sha: tested } }];
+      if (endpoint.endsWith('/pulls/908')) return { state: 'closed', head: { sha: head }, base: { ref: 'retired' } };
+      if (endpoint.endsWith('/branches/retired')) throw new Error('HTTP 404');
+      return read(endpoint);
+    });
     const delivered = { head, merged: true, closed: true };
     await expect(deliver()).resolves.toMatchObject(delivered);
     await expect(deliver()).resolves.toMatchObject(delivered);
     expect(native.write).toHaveBeenCalledTimes(2);
+    expect(native.read).not.toHaveBeenCalledWith(`repos/${candidate.repository}/pulls/908`);
   });
 });
