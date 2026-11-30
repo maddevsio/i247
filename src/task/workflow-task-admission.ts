@@ -1,6 +1,6 @@
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { queueCapacity } from '../runtime/management-queue-scope.js';
-import { finishQueueAssignment, recordQueueAssignment } from '../runtime/management-queue-state.js';
+import { finishQueueAssignment, queuedCheckpoint, recordQueueAssignment } from '../runtime/management-queue-state.js';
 import type { WorkflowAssignment, WorkflowThread } from '../runtime/management-state.js';
 import { observeReadyWork } from '../sensors/flow-ready.js';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -230,12 +230,12 @@ export async function observeManagementQueue(path: string, parent: string, pageC
 }
 
 type QueueSelection = {
-  parent: string; step: string; coordinator: { threadId: string; environment?: string }; candidates: readonly number[]; slots: number;
+  parent: string; step: string; coordinator: { threadId: string; environment?: string }; candidates: readonly number[]; slots: number; issue: number;
 };
 const selections = z.object({ issues: z.array(z.int().positive()) });
 
-export async function admitManagementQueue(path: string, input: QueueSelection, signal?: AbortSignal): Promise<WorkflowAssignment[]> {
-  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'admitManagementQueue', [path, input], signal);
+export async function admitManagementQueueIssue(path: string, input: QueueSelection, signal?: AbortSignal): Promise<WorkflowAssignment | null> {
+  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'admitManagementQueueIssue', [path, input], signal);
   const config = loadConfig(path);
   const contract = config.githubReadiness;
   if (!contract || !queueCapacity(config)) throw new VerbRefusal('Configure GitHub readiness and tasks.maxActive for the approved queue.');
@@ -243,17 +243,20 @@ export async function admitManagementQueue(path: string, input: QueueSelection, 
   const { parent, step } = input;
   if (!/^queue-[1-9][0-9]*-select$/.test(step)) throw new VerbRefusal('Invalid queue selection checkpoint.');
   const { issues } = selections.parse(verifyManagementQueueCoordinator(parent, coordinator, step));
-  if (issues.length > input.slots || new Set(issues).size !== issues.length || issues.some(issue => !input.candidates.includes(issue))) return [];
-  const assignments: WorkflowAssignment[] = [];
-  for (const issue of issues) {
-    const work = { parent, checkpoint: `${step}-${issue}`, coordinator, issue };
-    const assignment = await recordQueueAssignment(config, managementKey(path), work, active => {
-      const page = observeReadyWork(config, active, { cursor: null, waiting: false, queue: true });
-      if (!page) return null;
-      const requirements = queueRequirements(config, contract, issue);
-      return requirements ? { requirements, external: page.external } : null;
-    });
-    if (assignment) assignments.push(assignment);
-  }
-  return assignments;
+  if (issues.length > input.slots || new Set(issues).size !== issues.length || issues.some(issue => !input.candidates.includes(issue))) return null;
+  const { issue } = input;
+  if (!issues.includes(issue)) return null;
+  const work = { parent, checkpoint: `${step}-${issue}`, coordinator, issue };
+  return recordQueueAssignment(config, managementKey(path), work, active => {
+    const page = observeReadyWork(config, active, { cursor: null, waiting: false, queue: true });
+    if (!page) return null;
+    const requirements = queueRequirements(config, contract, issue);
+    return requirements ? { requirements, external: page.external } : null;
+  });
+}
+
+/** The subprocess may exit after committing. Recover only the exact admission checkpoint. */
+export function recoverManagementQueueIssue(path: string, input: Pick<QueueSelection, 'parent' | 'step' | 'issue'>) {
+  const config = loadConfig(path);
+  return readManagement(config, path, database => queuedCheckpoint(database, input.parent, `${input.step}-${input.issue}`));
 }

@@ -26,7 +26,30 @@ const ciRequests = [];
 const effect = run => ({ *[Symbol.iterator]() { return yield () => run(AbortSignal.timeout(5000)); } });
 
 const signal = new AbortController().signal;
-globalThis.Effect = { fn: run => run, gen: run => ({ [Symbol.iterator]: run }), all: effects => effect(() => Promise.all(effects.map(work => execute(work[Symbol.iterator]())))), tryPromise: run => effect(() => run(signal)) };
+const childEffects = [];
+const runEffect = work => execute(work[Symbol.iterator]());
+globalThis.Effect = {
+  fn: run => run, gen: run => ({ [Symbol.iterator]: run }), tryPromise: run => effect(() => run(signal)),
+  forkChild: (work, options) => effect(() => {
+    assert.equal(options.startImmediately, true);
+    childEffects.push(runEffect(work));
+  }),
+  awaitAllChildren: work => effect(async () => {
+    try {
+      return await runEffect(work);
+    } finally {
+      await Promise.all(childEffects);
+    }
+  }),
+  exit: work => effect(async () => {
+    try {
+      const value = await runEffect(work);
+      return Object.assign(effect(() => value), { _tag: 'Success', value });
+    } catch (error) {
+      return Object.assign(effect(() => { throw error; }), { _tag: 'Failure' });
+    }
+  }),
+};
 globalThis.Schema = {
   Struct: fields => ({ fields }), NullOr: schema => schema, optional: schema => schema,
   Array: schema => [schema], Union: schemas => schemas, Literal: value => value,
@@ -203,11 +226,11 @@ async function checkQueueDelivery(input) {
       if (events.some(event => event.name === 'queue-2-select')) return { stopped: true, candidates: [], slots: null, cursor: null };
       return { stopped: false, candidates: Array.from({ length: count }, (_, index) => assignment.issue + index), slots: count, cursor: null };
     },
-    admitQueue: async (_path, { step, candidates, slots }, signal) => {
+    admitQueue: async (_path, { step, issue, slots }, signal) => {
       assert(signal instanceof AbortSignal);
       assert(events.some(event => event.name === step));
       assert.equal(slots, count);
-      return candidates.map(issue => ({ ...assignment, issue, run: `${assignment.run}/issue-${issue}` }));
+      return { ...assignment, issue, run: `${assignment.run}/issue-${issue}` };
     },
     reportOutcome: async (_path, scope, { reason }) => { events.push({ name: 'reported', issue: scope.issue, reason }); return true; },
     releaseSlot: async (_path, scope) => { released.push(scope.issue); return true; },
@@ -251,11 +274,11 @@ async function checkQueueDelivery(input) {
     },
   });
   adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass', recordManagementTaskOutcome: 'reportOutcome' });
-  adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueue: 'admitQueue', releaseManagementQueueSlot: 'releaseSlot' });
+  adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueueIssue: 'admitQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v31.ts');
+  const { queuePasses } = await import('../../../workflows/management-queue-v32.ts');
   const passes = queuePasses({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 });
   assert.equal(await execute(passes[Symbol.iterator]()), 'STOP is active');
   assert(!events.some(event => event.name === 'queue-1-select'));
@@ -271,6 +294,61 @@ async function checkQueueDelivery(input) {
     assert(events.some(event => event.name === 'queue-3'));
   } else {
     assert(events.some(event => event.name === 'queue-2-878-deliver-1-retry'));
+  }
+}
+
+async function checkQueueContinuity(input) {
+  const interruptedAdmission = failure === 'queue-admission-failure';
+  const firstIssue = assignment.issue;
+  let finishFirst;
+  const firstDelivery = new Promise(resolve => { finishFirst = resolve; });
+  const released = [];
+  let observations = 0;
+  Object.assign(fixture, {
+    observeQueue: async () => {
+      observations++;
+      if (observations === 1) {
+        return { stopped: false, candidates: interruptedAdmission ? [firstIssue, firstIssue + 1] : [firstIssue], slots: 2, cursor: null };
+      }
+      assert(!released.includes(firstIssue));
+      if (observations === 2) return { stopped: false, candidates: [firstIssue + 1], slots: 1, cursor: null };
+      if (!released.includes(firstIssue + 1)) {
+        await new Promise(resolve => setImmediate(resolve));
+        observations--;
+        return { stopped: false, candidates: [], slots: 0, cursor: null };
+      }
+      if (observations === 3) return { stopped: false, candidates: [firstIssue + 2], slots: 1, cursor: null };
+      finishFirst();
+      return { stopped: true, candidates: [], slots: null, cursor: null };
+    },
+    admitQueue: async (_path, { step, issue }) => {
+      assert(events.some(event => event.name === step));
+      if (interruptedAdmission && issue === firstIssue + 1) {
+        assert(events.some(event => event.name === `run-queued-task-${firstIssue}`));
+        throw new Error('Admission transport failed after the first assignment');
+      }
+      return { ...assignment, issue, run: `${assignment.run}/issue-${issue}` };
+    },
+    recoverQueue: (_path, { step, issue }) => {
+      assert.equal(issue, firstIssue + 1);
+      return step === 'queue-1-select' ? null : { ...assignment, issue, run: `${assignment.run}/issue-${issue}` };
+    },
+    readPass: async () => ({ stopped: false }),
+    releaseSlot: async (_path, scope) => { released.push(scope.issue); return true; },
+    deliver: async (_path, _actor, { assignment: selected }) => {
+      if (selected.issue === firstIssue) await firstDelivery;
+      return { status: 'delivered', reason: null };
+    },
+  });
+  adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass' });
+  adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueueIssue: 'admitQueue', recoverManagementQueueIssue: 'recoverQueue', releaseManagementQueueSlot: 'releaseSlot' });
+  adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
+  const { queuePasses } = await import('../../../workflows/management-queue-v32.ts');
+  const passes = queuePasses({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 });
+  assert.equal(await runEffect(passes), 'STOP is active');
+  assert.deepEqual([...released].sort(), [firstIssue, firstIssue + 1, firstIssue + 2]);
+  for (const issue of released) {
+    assert.equal(events.filter(event => event.name === `run-queued-task-${issue}`).length, 1);
   }
 }
 
@@ -296,6 +374,8 @@ try {
   };
   if (['delivery', 'delivery-stop', 'delivery-recheck-stopped', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
     await checkQueueDelivery(input);
+  } else if (['queue-admission-failure', 'queue-refill'].includes(failure)) {
+    await checkQueueContinuity(input);
   } else if (wrongBaseWorker) {
     await expectOutcome(/base_recovery_decision_unavailable/);
     assert.equal(events.filter(event => event.name === 'observe').length, 2);

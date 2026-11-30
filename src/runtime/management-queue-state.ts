@@ -32,7 +32,7 @@ export function recordQueueAssignment(config: FactoryConfig, key: string, work: 
   });
 }
 
-function queuedCheckpoint(database: DatabaseSync, parent: string, checkpoint: string) {
+export function queuedCheckpoint(database: DatabaseSync, parent: string, checkpoint: string) {
   const row = database.prepare(`
     SELECT a.run, a.issue, a.requirements FROM workflow_queue_task q
     JOIN workflow_assignment a ON a.run = q.run WHERE q.parent = ? AND q.checkpoint = ?

@@ -10,45 +10,69 @@ const page = Schema.Struct({
 type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; role: string };
 
 export function queuePasses(lane: Lane) {
-  return Effect.gen(function* () {
+  // One producer serializes selections. Admitted children own their slot until release.
+  return Effect.awaitAllChildren(Effect.gen(function* () {
     let cursor: string | null = null;
+    let outcome: T3Exit<string | null> | undefined;
     for (let pass = 1; ; pass++) {
       const round = `queue-${pass}`;
-      const observed: typeof page.Type = yield* T3.step(round, { returns: page }, Effect.tryPromise(async signal => {
-        try {
-          const operations = await taskOperations(lane.runtimeRoot);
-          return await operations.observeManagementQueue(lane.configPath, lane.run, cursor, signal);
-        } catch {
-          return { stopped: false, candidates: [], slots: null, cursor: null };
-        }
-      }));
+      const observed: typeof page.Type = yield* observeQueue(lane, round, cursor);
+      if (outcome) return yield* outcome;
       if (observed.stopped) return 'STOP is active';
       if (observed.slots && observed.candidates.length) {
-        const assignments = yield* selectQueue(lane, round, observed.candidates, observed.slots);
-        const blockers = yield* Effect.all(assignments.map(assignment =>
-          Effect.gen(() => runQueuedTask(lane, `${round}-${assignment.issue}`, assignment))), { concurrency: 'unbounded' });
-        const blocked = blockers.find(reason => typeof reason === 'string');
-        if (blocked) return blocked;
+        const selection = yield* selectQueue(lane, round, observed.candidates, observed.slots);
+        for (const issue of observed.candidates.filter(candidate => selection?.value.issues.includes(candidate))) {
+          const { assignment } = yield* admitIssue(lane, round, issue, observed, selection!.thread);
+          if (!assignment) continue;
+          yield* Effect.forkChild(Effect.gen(function* () {
+            const work = Effect.gen(() => runQueuedTask(lane, `${round}-${issue}`, assignment));
+            const exit = yield* Effect.exit(work);
+            if (exit._tag === 'Failure' || exit.value) outcome = exit;
+          }), { startImmediately: true });
+        }
       }
       cursor = observed.cursor;
       if (cursor === null) yield* T3.wait(`${round}-wait`, { returns: Schema.String, timeout: `${lane.waitMs} millis` });
     }
-  });
+  }));
+}
+
+function observeQueue(lane: Lane, round: string, cursor: string | null) {
+  return T3.step(round, { returns: page }, Effect.tryPromise(async signal => {
+    try {
+      const operations = await taskOperations(lane.runtimeRoot);
+      return await operations.observeManagementQueue(lane.configPath, lane.run, cursor, signal);
+    } catch {
+      signal.throwIfAborted();
+      return { stopped: false, candidates: [], slots: null, cursor: null };
+    }
+  }));
 }
 
 function* selectQueue(lane: Lane, round: string, candidates: readonly number[], slots: number) {
-  const step = `${round}-select`;
-  const choice = yield* T3.agent.try(step, {
+  const choice = yield* T3.agent.try(`${round}-select`, {
     thread: lane.coordinator,
     brief: `Select up to ${slots} issues for implementation from these eligible candidates: ${JSON.stringify(candidates)}. Return the issue numbers as issues, or an empty array to defer. This step records your selection. The workflow handles admission and launch.`,
     returns: Schema.Struct({ issues: Schema.Array(Schema.Number) }),
   });
-  if (choice.outcome !== 'done' || !choice.value.issues.length) return [];
-  return yield* T3.step(`${round}-admit`, { returns: Schema.Array(scope) }, Effect.tryPromise(async signal => {
+  return choice.outcome === 'done' ? choice : null;
+}
+
+const admission = Schema.Struct({ assignment: Schema.NullOr(scope), failure: Schema.NullOr(Schema.String) });
+
+function admitIssue(lane: Lane, round: string, issue: number, observed: typeof page.Type, coordinator: T3Thread) {
+  return T3.step(`${round}-admit-${issue}`, { returns: admission }, Effect.tryPromise(async signal => {
     const operations = await taskOperations(lane.runtimeRoot);
-    return operations.admitManagementQueue(lane.configPath, {
-      parent: lane.run, step, candidates, slots, coordinator: choice.thread,
-    }, signal);
+    const input = { parent: lane.run, step: `${round}-select`, candidates: observed.candidates, slots: observed.slots!, coordinator, issue };
+    try {
+      return { assignment: await operations.admitManagementQueueIssue(lane.configPath, input, signal), failure: null };
+    } catch (error) {
+      signal.throwIfAborted();
+      return {
+        assignment: operations.recoverManagementQueueIssue(lane.configPath, input),
+        failure: error instanceof Error ? error.message : 'Queue admission failed',
+      };
+    }
   }));
 }
 

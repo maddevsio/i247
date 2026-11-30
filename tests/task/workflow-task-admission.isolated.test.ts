@@ -12,7 +12,7 @@ import { recordQueueAssignment } from '../../src/runtime/management-queue-state.
 import { readManagementQueueIssue, recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
 import { implementationRoute } from '../../src/task/workflow-implementation.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
-import { admitManagementQueue, observeManagementQueue, assignWorkflowTask, claimWorkflowTask, managementQueueCapacity, managementRoute, observeWorkflowClaim, releaseManagementQueueSlot } from '../../src/task/workflow-task-admission.js';
+import { admitManagementQueueIssue, recoverManagementQueueIssue, observeManagementQueue, assignWorkflowTask, claimWorkflowTask, managementQueueCapacity, managementRoute, observeWorkflowClaim, releaseManagementQueueSlot } from '../../src/task/workflow-task-admission.js';
 import { managementKey, readWorkflowTaskState, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -225,46 +225,46 @@ it('admits only recorded selections against current approval, capacity and STOP'
     const observe = vi.spyOn(readiness, 'observeReadyWork').mockReturnValue({
       states: [[878, true]], external: [], complete: true, cursor: null,
     });
-    const input = { parent: receipt.runId, step: 'queue-1-select', coordinator: owner, candidates: [878], slots: 1 };
+    const input = { parent: receipt.runId, step: 'queue-1-select', coordinator: owner, candidates: [878], slots: 1, issue: 878 };
     vi.stubEnv('T3CODE_HOME', root);
     const journal = queueJournal(root, receipt, input.step);
     await expect(observeManagementQueue(path, receipt.runId, null)).resolves.toMatchObject({ slots: 1, candidates: [878] });
     expect(readWorkflowTaskState(config, path, 878)).toBeNull();
     journal();
-    await expect(admitManagementQueue(path, input)).rejects.toThrow('agent receipt');
-    await expect(admitManagementQueue(path, { ...input, step: 'coordinator-briefing' })).rejects.toThrow('checkpoint');
-    await expect(admitManagementQueue(path, { ...input, coordinator: { ...owner, environment: 'foreign' } })).rejects.toThrow('another environment');
+    await expect(admitManagementQueueIssue(path, input)).rejects.toThrow('agent receipt');
+    await expect(admitManagementQueueIssue(path, { ...input, step: 'coordinator-briefing' })).rejects.toThrow('checkpoint');
+    await expect(admitManagementQueueIssue(path, { ...input, coordinator: { ...owner, environment: 'foreign' } })).rejects.toThrow('another environment');
     journal([878, 878]);
-    await expect(admitManagementQueue(path, { ...input, slots: 2 })).resolves.toEqual([]);
-    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    await expect(admitManagementQueueIssue(path, { ...input, slots: 2 })).resolves.toBeNull();
+    await expect(admitManagementQueueIssue(path, input)).resolves.toBeNull();
     journal([879]);
-    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    await expect(admitManagementQueueIssue(path, input)).resolves.toBeNull();
     journal([878]);
     observe.mockReturnValueOnce(null);
-    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    await expect(admitManagementQueueIssue(path, input)).resolves.toBeNull();
     observe.mockReturnValueOnce({ states: [], external: [901], complete: true, cursor: null });
     const live = vi.spyOn(observations, 'github').mockReturnValue(issue);
     vi.mocked(native.readNativeIssue).mockReturnValue(nativeTask());
-    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    await expect(admitManagementQueueIssue(path, input)).resolves.toBeNull();
     live.mockImplementationOnce(() => { throw new Error('GitHub unavailable'); });
-    await expect(admitManagementQueue(path, input)).rejects.toThrow('GitHub unavailable');
+    await expect(admitManagementQueueIssue(path, input)).rejects.toThrow('GitHub unavailable');
     live.mockReturnValueOnce({ ...issue, labels: [] });
-    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    await expect(admitManagementQueueIssue(path, input)).resolves.toBeNull();
     vi.mocked(native.readNativeIssue).mockReturnValueOnce(nativeTask({
       ...fields, nodes: [{ id: '901', number: 901, state: 'OPEN', url: 'https://github.com/team/target/issues/901' }],
     }));
-    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
-    const admitted = await admitManagementQueue(path, input);
-    expect(admitted).toEqual([expect.objectContaining({ issue: 878, run: 'queue-run/issue-878' })]);
-    await expect(admitManagementQueue(path, input)).resolves.toEqual(admitted);
+    await expect(admitManagementQueueIssue(path, input)).resolves.toBeNull();
+    const admitted = await admitManagementQueueIssue(path, input);
+    expect(admitted).toMatchObject({ issue: 878, run: 'queue-run/issue-878' });
+    await expect(admitManagementQueueIssue(path, input)).resolves.toEqual(admitted);
     await expect(observeManagementQueue(path, receipt.runId, null)).resolves.toMatchObject({ slots: 0, candidates: [] });
-    await verifyQueuedAssignment(config, path, receipt.runId, admitted[0]);
+    await verifyQueuedAssignment(config, path, receipt.runId, admitted!);
     const duplicate = { ...input, step: 'queue-2-select' };
     journal([878], duplicate.step);
-    await expect(admitManagementQueue(path, duplicate)).resolves.toEqual([]);
+    await expect(admitManagementQueueIssue(path, duplicate)).resolves.toBeNull();
     journal([878]);
     await stopManagement(config, key);
-    await expect(admitManagementQueue(path, input)).rejects.toThrow('STOP is active');
+    await expect(admitManagementQueueIssue(path, input)).rejects.toThrow('STOP is active');
     await expect(observeManagementQueue(path, receipt.runId, null)).resolves.toMatchObject({ stopped: true, slots: null });
   });
 });
@@ -288,17 +288,22 @@ async function verifyQueuedAssignment(config: Parameters<typeof recordManagement
 
 it('rechecks local slots under the active management writer lock', async () => {
   await withStartupFixture(async ({ config, path, root }) => {
-    const input = { parent: 'queue-run', step: 'queue-1-select', coordinator: owner, candidates: [878, 879], slots: 2 };
-    await expect(admitManagementQueue(path, input)).rejects.toThrow('Configure GitHub readiness and tasks.maxActive');
+    const input = { parent: 'queue-run', step: 'queue-1-select', coordinator: owner, candidates: [878, 879], slots: 2, issue: 878 };
+    await expect(admitManagementQueueIssue(path, input)).rejects.toThrow('Configure GitHub readiness and tasks.maxActive');
     const { key, receipt } = await prepareQueue(config, path);
     vi.stubEnv('T3CODE_HOME', root);
     queueJournal(root, receipt, input.step)([878, 879]);
     vi.spyOn(readiness, 'observeReadyWork').mockReturnValue({ states: [], external: [], complete: true, cursor: null });
     vi.spyOn(observations, 'github').mockReturnValue({ ...issue, labels: [{ name: 'waiting' }] });
     vi.mocked(native.readNativeIssue).mockReturnValue(nativeTask());
-    const admitted = await admitManagementQueue(path, input);
-    expect(admitted.map(item => item.issue)).toEqual([878]);
+    const admitted = await admitManagementQueueIssue(path, input);
+    expect(admitted?.issue).toBe(878);
+    await expect(admitManagementQueueIssue(path, { ...input, issue: 879 })).resolves.toBeNull();
+    queueJournal(root, receipt, input.step)([878]);
+    await expect(admitManagementQueueIssue(path, { ...input, issue: 879 })).resolves.toBeNull();
     expect(readWorkflowTaskState(config, path, 879)).toBeNull();
+    expect(recoverManagementQueueIssue(path, input)).toEqual(admitted);
+    expect(recoverManagementQueueIssue(path, { ...input, issue: 879 })).toBeNull();
     await expect(recordQueueAssignment(config, key, {
       parent: 'stale-run', coordinator: owner, checkpoint: 'stale-selection', issue: 879,
     }, () => null)).rejects.toThrow('current management run');

@@ -1,7 +1,7 @@
 import { stringify } from 'yaml';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
-import { admitManagementQueue, observeManagementQueue } from '../../src/task/workflow-task-admission.js';
+import { admitManagementQueueIssue, observeManagementQueue } from '../../src/task/workflow-task-admission.js';
 import { attemptAcceptedWorkflowDelivery } from '../../src/delivery/workflow-delivery.js';
 import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
 import { checkWorkflowDeliveryAdmission, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
@@ -96,8 +96,8 @@ it('rejects an already cancelled CI or admission checkpoint before loading proje
   }
   const actor = { role: 'dispatch', sessionId: 'coordinator' };
   await expect(observeManagementQueue('unused.yaml', assignment.run, null, signal)).rejects.toThrow('Checkpoint cancelled');
-  await expect(admitManagementQueue('unused.yaml', {
-    parent: assignment.run, step: 'queue-1-select', coordinator: { threadId: actor.sessionId }, candidates: [878], slots: 1,
+  await expect(admitManagementQueueIssue('unused.yaml', {
+    parent: assignment.run, step: 'queue-1-select', coordinator: { threadId: actor.sessionId }, candidates: [878], slots: 1, issue: 878,
   }, signal)).rejects.toThrow('Checkpoint cancelled');
   await expect(attemptAcceptedWorkflowDelivery('unused.yaml', actor, { assignment, candidate }, { base: candidate.head, tested: candidate.head }, signal))
     .rejects.toThrow('Checkpoint cancelled');
