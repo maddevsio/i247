@@ -78,6 +78,23 @@ The [bootstrap template](i247.bootstrap.yaml) explains optional fields.
 Browse [this factory's issues](https://github.com/maddevsio/i247/issues), or run
 `i247 board` for a read-only overview.
 
+## Admit an issue to this factory
+
+The owner approves the issue's scope and asks the supervisor to admit it.
+For an existing task, the supervisor uses `i247 task-edit --state auto` with
+the issue and their bound session. The factory applies `i247:ready` when
+dependencies are closed and `i247:waiting` while they are open. Use
+`i247:backlog` through the backlog transition for parked work.
+
+At cutover, the coordinator runs `i247 config labels` with their bound session
+against the updated installation to create its configured labels. Keep existing
+`ready`, `waiting` and `backlog` labels for the human queue. Admit existing
+issues individually as the owner approves them. A human `ready` label alone
+does not admit an issue, and the bounded readiness query filters on `i247:ready`.
+
+This installation sets `ci.precedence: never` so priority dispatch leaves
+competing runs queued. Delivery still requires the configured exact-SHA CI gate.
+
 ## Read more
 
 - [Principles and roles](docs/principles.md) · [architecture and launcher internals](docs/architecture.md)

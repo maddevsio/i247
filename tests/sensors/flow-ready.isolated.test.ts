@@ -29,18 +29,24 @@ it('reads a single ready-labelled page without fetching PRs or CI', async () => 
   await withStartupFixture(async ({ config }) => {
     configureManagement(config, true);
     config.tasks.maxActive = 2;
-    const blocked = { ...issue(3), blockedBy: page([{ id: 'dep', number: 1, url: issue(1).url, state: 'OPEN' }]) };
-    const backlog = { ...issue(4), labels: page([{ name: 'ready' }, { name: 'backlog' }]) };
-    const unknown = { ...issue(5), blockedBy: page([], true) };
-    const noType = { ...issue(6), issueType: null };
-    const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(page([issue(1), issue(2), blocked, backlog, unknown, noType], true)));
+    config.policy.taskReadyLabel = 'i247:ready';
+    config.policy.taskWaitingLabel = 'i247:waiting';
+    config.policy.taskBacklogLabel = 'i247:backlog';
+    const ready = (number: number) => ({ ...issue(number), labels: page([{ name: 'i247:ready' }]) });
+    const blocked = { ...ready(3), blockedBy: page([{ id: 'dep', number: 1, url: issue(1).url, state: 'OPEN' }]) };
+    const backlog = { ...ready(4), labels: page([{ name: 'i247:ready' }, { name: 'i247:backlog' }]) };
+    const unknown = { ...ready(5), blockedBy: page([], true) };
+    const noType = { ...ready(6), issueType: null };
+    const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(page([
+      ready(1), ready(2), blocked, backlog, unknown, noType, issue(7),
+    ], true)));
     expect(observeReadyWork(config, new Set([1, 2]))).toBeNull();
     expect(read).not.toHaveBeenCalled();
     expect(observeReadyWork(config, new Set([1]))).toEqual({
-      states: [[1, false], [2, true], [3, false], [4, false], [5, null], [6, false]], complete: false,
+      states: [[1, false], [2, true], [3, false], [4, false], [5, null], [6, false], [7, false]], complete: false,
     });
     expect(read).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('issues(first:20,states:OPEN,labels:[$ready]'),
-      { owner: 'team', name: 'target', ready: 'ready', active: 'in-progress' });
+      { owner: 'team', name: 'target', ready: 'i247:ready', active: 'in-progress' });
     expect(read.mock.lastCall![0]).not.toMatch(/pullRequests|checkSuites/);
   });
 });
