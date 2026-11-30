@@ -201,6 +201,16 @@ it.each(['cancelled', 'skipped', 'neutral', 'timed_out', 'action_required', 'sta
   } finally { vi.unstubAllEnvs(); temp.remove(); }
 });
 
+it('recognizes a startup failure for the exact merge candidate before the identity step runs', () => {
+  const f = fixture();
+  f.run.display_title = mergeResultTitle('17', merge, head, base);
+  f.run.conclusion = 'startup_failure';
+  f.jobs.length = 0;
+  expect(f.observe('42')).toMatchObject({ status: 'failure', reason: 'startup_failure', tested_sha: merge, base_sha: base });
+  f.run.display_title = mergeResultTitle('17', merge, head, 'd'.repeat(40));
+  expect(f.observe('42')).toMatchObject({ status: 'stale', reason: 'merge_result_identity_mismatch' });
+});
+
 it('dispatches recovery for a cancelled main candidate despite more than 100 historical main runs', () => {
   const f = fixture();
   const { temp, request } = recoveryFixture(f);
