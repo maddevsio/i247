@@ -1,7 +1,7 @@
 import { environmentReference } from './environment-reference.js';
 import { z } from 'zod';
 
-const workflowEventTypes = ['observer-fact', 'supervisor-result', 'task-started'] as const;
+const workflowEventTypes = ['observer-fact', 'supervisor-result', 'management-escalation', 'task-started'] as const;
 export const notificationEvent = z.enum(['schedule-digest', 'sensor-alert', 'message', ...workflowEventTypes]);
 const environment = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).describe('Environment variable NAME; never the private value.');
 const file = z.string().trim().min(1).describe('Private value file path; ~/ expands using the invoking user home directory.');
@@ -24,7 +24,7 @@ export const notificationsSchema = z.strictObject({
     channel.extend({ tokenFile: file, chatIdEnv: environment }),
     channel.extend({ tokenFile: file, chatIdFile: file }),
   ])),
-}).refine(value => !Object.values(value.channels).some(channel => channel.events.some(event => event === 'observer-fact' || event === 'supervisor-result')) || Boolean(value.workflowOrigin),
+}).refine(value => !Object.values(value.channels).some(channel => channel.events.some(event => event === 'observer-fact' || event === 'supervisor-result' || event === 'management-escalation')) || Boolean(value.workflowOrigin),
   { path: ['workflowOrigin'], message: 'Configure the T3 web origin for workflow events' }).describe('Owner channels; select exactly one reference each for bot credential and chat ID. Values resolve only at send time.');
 
 export function taskNotificationOrigin(origin: string) {

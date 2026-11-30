@@ -116,10 +116,19 @@ const schemaV7 = `
       BEGIN SELECT RAISE(ABORT, 'This acknowledged observation has expired. Its ID is retained.'); END;
   `;
 
-const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7];
+const schemaV8 = `
+  CREATE TABLE workflow_queue_task (
+    run TEXT PRIMARY KEY REFERENCES workflow_assignment(run),
+    parent TEXT NOT NULL, checkpoint TEXT NOT NULL, finished INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(parent, checkpoint)
+  );
+`;
+
+const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const policyStorageRevision = 4;
+export const queueStorageRevision = 8;
 
 function tableExists(database: DatabaseSync, name: string) {
   return database.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(name) !== undefined;

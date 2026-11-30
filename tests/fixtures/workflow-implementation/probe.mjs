@@ -8,7 +8,7 @@ const failure = process.argv[2];
 const reworkLimit = failure === 'infinite' ? 'infinite' : failure === 'acceptance-limit' ? 5 : 1;
 const sandbox = mkdtempSync(join(tmpdir(), 'i247-task-loop-'));
 const before = 'a'.repeat(40);
-const after = (failure === 'infinite' ? '3' : 'b').repeat(40);
+const after = (failure === 'infinite' ? '3' : failure === 'stale' ? 'a' : 'b').repeat(40);
 const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2', '3'][attempt].repeat(40);
 let recorded;
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
@@ -17,6 +17,7 @@ const candidate = head => ({ repository: 'team/target', pr: 17, head });
 const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, wait: false, rework: null };
 const verdictUrl = 'https://example.invalid/pr/17#decision';
 const events = [];
+const ciRequests = [];
 const effect = run => ({ *[Symbol.iterator]() { return yield run; } });
 
 globalThis.Effect = { fn: run => run, tryPromise: effect };
@@ -65,8 +66,13 @@ const fixture = {
     recorded = candidate(value.head);
     return recorded;
   },
-  ci: async (_path, _assignment, selected) => (selected.head === before && ['ci', 'infra'].includes(failure)
-    ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null } : checked),
+  ci: async (_path, _assignment, selected, dispatch) => {
+    ciRequests.push(dispatch);
+    if (failure === 'stale' && ciRequests.length === 1) return { ...checked, status: 'failure', reason: 'merge_result_base_stale' };
+    return selected.head === before && ['ci', 'infra'].includes(failure)
+      ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null }
+      : checked;
+  },
   decisionRoute: (_path, purpose) => ({ ...fixture.route(), role: purpose, positive: 'approve', negative: 'reject' }),
   publish: async (_path, _assignment, selected, purpose, thread, attempt) => {
     assert.equal(thread.threadId, `briefing-${attempt ? purpose + '-' + attempt : purpose}`);
@@ -95,7 +101,7 @@ try {
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
 
-  const { task } = await import('../../../workflows/task-implementation-v2/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v3/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
   if (failure === 'infra') {
     await assert.rejects(execute(task.run(input)), /Candidate CI failure/);
@@ -103,6 +109,12 @@ try {
   } else if (failure === 'acceptance-limit') {
     await assert.rejects(execute(task.run(input)), { message: `Acceptance refused: ${verdictUrl}` });
     assert.equal(events.filter(event => event.name.startsWith('rework-implementation-')).length, reworkLimit);
+  } else if (failure === 'stale') {
+    const result = await execute(task.run(input));
+    assert.equal(result.head, before);
+    assert.deepEqual(ciRequests, [true, true]);
+    assert(events.some(event => event.name === 'ci-0-refresh-1'));
+    assert(!events.some(event => event.name.startsWith('rework-')));
   } else {
     const result = await execute(task.run(input));
     const retry = events.find(event => event.name === 'rework-implementation-1');

@@ -35,7 +35,7 @@ async function sendRoute(config: FactoryConfig, path: string, envelope: Workflow
     requireReleasedWriter(config.githubReadiness?.testFixture === true, path);
     const principal = managementKey(path);
     const reservation = await updateManagement(config, principal, database => {
-      if (envelope.type === 'supervisor-result' && envelope.payload.report && assignmentRun(database, principal) !== sourceRun) {
+      if (envelope.type === 'management-escalation' && assignmentRun(database, principal) !== sourceRun) {
         throw new Error('Management escalation belongs to a different run');
       }
       return reserve(database, envelope, key);

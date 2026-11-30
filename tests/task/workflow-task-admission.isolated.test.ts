@@ -2,13 +2,14 @@ import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import * as observations from '../../src/pr/pr-observation.js';
+import * as readiness from '../../src/sensors/flow-ready.js';
 import * as native from '../../src/native/native-read.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
 import { nativeIssueSchema } from '../../src/native/native-schema.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
-import { assignWorkflowTask, claimWorkflowTask, managementRoute, observeWorkflowClaim } from '../../src/task/workflow-task-admission.js';
-import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
+import { assignWorkflowTask, claimManagementQueuePage, claimWorkflowTask, managementRoute, observeWorkflowClaim, releaseManagementQueueSlot } from '../../src/task/workflow-task-admission.js';
+import { managementKey, readWorkflowTaskState, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 vi.mock('../../src/native/native-read.js', async original => ({
@@ -156,3 +157,47 @@ function prepareContinuousRoute(config: Parameters<typeof recordManagementRun>[0
   config.roles.dispatcher.permissions.push('supervision.read', 'task.assign');
   writeFileSync(path, stringify(config));
 }
+
+it('admits independent work while a dependency is open and later admits the waiting issue under the same management run', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    config.t3 = { environmentId: 'fixture', management: {
+      ref: 'i247-management', exclusiveAssignmentAuthority: true, params: { project: 'fixture' },
+    } };
+    config.roles.dispatcher.permissions.push('task.assign');
+    config.tasks.maxActive = 1;
+    writeFileSync(path, stringify(config));
+    const key = managementKey(path);
+    const receipt = { runId: 'queue-run', workflow: 'i247-management', status: 'running' };
+    await recordManagementRun(config, key, () => receipt);
+    await expect(recordManagementRun(config, key, () => ({ ...receipt, runId: 'duplicate' }))).rejects.toThrow('different run');
+    const observe = vi.spyOn(readiness, 'observeReadyWork').mockImplementation((_config, _active, page) => ({
+      states: page?.waiting ? [[879, true]] : [[878, true]], external: [], complete: true, cursor: null,
+    }));
+    vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockResolvedValue({ briefingRead: true });
+    const delayedUrl = 'https://github.com/team/target/issues/879';
+    vi.spyOn(observations, 'github').mockImplementation(resource => resource.endsWith('/879')
+      ? { ...issue, number: 879, html_url: delayedUrl, labels: [{ name: 'waiting' }] } : issue);
+    let blocker = 'OPEN';
+    vi.mocked(native.readNativeIssue).mockImplementation((_repository, number) => number === 878 ? nativeTask() : {
+      ...nativeTask({ ...fields, nodes: [{ id: '878', number: 878, state: blocker, url }] }), number: 879, url: delayedUrl,
+    });
+    const claim = (checkpoint: string, cursor: string | null = null, parent = receipt.runId) =>
+      claimManagementQueuePage(path, { parent, checkpoint, cursor, coordinator: owner });
+    await expect(claim('other', null, 'duplicate')).rejects.toThrow('another management run');
+    const first = await claim('first');
+    expect(first.assignment).toMatchObject({ run: 'queue-run/issue-878', issue: 878 });
+    await expect(claim('first')).resolves.toEqual(first);
+    await expect(claim('next')).resolves.toMatchObject({ assignment: null, cursor: 'waiting:' });
+    await expect(claim('blocked', 'waiting:')).resolves.toMatchObject({ assignment: null, cursor: null });
+    await releaseManagementQueueSlot(path, first.assignment!);
+    blocker = 'CLOSED';
+    const second = await claim('after-close', 'waiting:');
+    expect(second.assignment).toMatchObject({ run: 'queue-run/issue-879', issue: 879 });
+    await expect(assignWorkflowTask(path, 879)).resolves.toEqual(second.assignment);
+    expect(readWorkflowTaskState(config, path, 879)?.assignment).toEqual(second.assignment);
+    await stopManagement(config, key);
+    observe.mockClear();
+    await expect(claim('stop')).resolves.toMatchObject({ stopped: true });
+    expect(observe).not.toHaveBeenCalled();
+  });
+});

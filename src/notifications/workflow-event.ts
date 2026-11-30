@@ -7,7 +7,10 @@ const payloads = z.discriminatedUnion('type', [
   z.object({ type: z.literal('observer-fact'), payload: z.object({
     factId: z.string().min(1), audience: z.string().min(1), load5: z.number().nullable(),
   }) }),
-  z.object({ type: z.literal('supervisor-result'), payload: z.object({ issue: issueNumber, outcome: supervisorOutcome, report: z.string().trim().min(1).optional() }) }),
+  z.object({ type: z.literal('supervisor-result'), payload: z.object({ issue: issueNumber, outcome: supervisorOutcome }) }),
+  z.object({ type: z.literal('management-escalation'), payload: z.object({
+    issue: issueNumber, report: z.string().trim().min(1),
+  }) }),
   z.object({ type: z.literal('task-started'), payload: z.object({ issue: issueNumber, threadId: z.string().min(1), environmentId: z.string().regex(/^[A-Za-z0-9-]+$/).optional() }) }),
 ]);
 
@@ -31,8 +34,9 @@ export function workflowNotificationText(event: Exclude<WorkflowNotification, Ta
   switch (event.type) {
     case 'observer-fact':
       return `Host load observed for ${event.payload.audience}: load5 ${event.payload.load5 ?? 'unavailable'}.\n${event.source}`;
+    case 'management-escalation':
+      return `${event.payload.report}\n${event.source}`;
     case 'supervisor-result':
-      if (event.payload.report) return `${event.payload.report}\n${event.source}`;
       return `Supervisor result for issue #${event.payload.issue}: ${event.payload.outcome}.\n${event.source}`;
   }
 }

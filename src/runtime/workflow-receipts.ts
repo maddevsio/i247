@@ -1,3 +1,4 @@
+import { workflowTaskParent } from './management-queue-scope.js';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -60,9 +61,11 @@ export async function verifyAcceptanceRetryAgent(runId: string, expected: Workfl
   return verifyAgentAfterBriefing(steps, 'decision-acceptance', expected, 'briefing-acceptance');
 }
 
-async function taskRun(parentId: string) {
+async function taskRun(taskId: string) {
+  const { parent: parentId, issue } = workflowTaskParent(taskId);
+  const start = issue === null ? 'run-assigned-task/start' : `run-queued-task-${issue}/start`;
   const parent = await show(parentId);
-  const childId = parent.steps.find(step => step.name === 'run-assigned-task/start' && step.kind === 'step' && step.status === 'completed')?.result;
+  const childId = parent.steps.find(step => step.name === start && step.kind === 'step' && step.status === 'completed')?.result;
   if (parent.run.runId !== parentId || parent.run.workflow !== 'i247-management' || typeof childId !== 'string' || !childId) {
     throw new VerbRefusal('T3 has no confirmed task run for this management workflow.');
   }

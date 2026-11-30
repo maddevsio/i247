@@ -253,7 +253,7 @@ it('creates workflow SQLite on update and on the already-active artifact path', 
   expect(existsSync(sqlite)).toBe(false);
   await update(artifact);
   const current = readlinkSync(join(root, 'current'));
-  const mounted = join(temp.path, 't3-home/workflows/i247-management.26.ts');
+  const mounted = join(temp.path, 't3-home/workflows/i247-management.27.ts');
   const workflow = readFileSync('workflows/management.ts', 'utf8');
   expect(readFileSync(mounted, 'utf8')).toBe(workflow);
   writeFileSync(mounted, 'different deployed workflow');
@@ -302,7 +302,7 @@ it('retains workflow rows and retries activation after a failed current switch',
     mkdirSync(blocked);
     expect(reapply).toThrow('current.pending');
     expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
-    expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 7 });
+    expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 8 });
     expect(readlinkSync(join(root, 'current'))).toBe(current);
     rmSync(blocked, { recursive: true });
     await reapply();

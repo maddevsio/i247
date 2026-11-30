@@ -74,3 +74,17 @@ it('requires a terminal receipt for the exact retained workflow before upgrading
   }
   await expect(verifyTerminalManagementRun('stopped', 'different-workflow')).rejects.toThrow('must reach a terminal state');
 });
+
+it('binds each queued receipt to its issue invocation in the common management run', async () => {
+  const queued = [878, 879].map(issue => ({
+    ...parent.steps[0], name: `run-queued-task-${issue}/start`, result: `child-${issue}`,
+  }));
+  const childFor = (issue: number) => ({
+    ...child, run: { ...child.run, runId: `child-${issue}`, workflow: 'i247-task-implementation' },
+    steps: child.steps.map(step => step.name === 'implementation' ? { ...step, result: issue } : step),
+  });
+  installT3Observations({ parent: { ...parent, steps: queued }, 'child-878': childFor(878), 'child-879': childFor(879) });
+  await expect(verifyTaskAgentReceipt('parent/issue-878', 'implementation', owner)).resolves.toBe(878);
+  await expect(verifyTaskAgentReceipt('parent/issue-879', 'implementation', owner)).resolves.toBe(879);
+  await expect(verifyTaskAgentReceipt('parent/issue-880', 'implementation', owner)).rejects.toThrow('no confirmed task run');
+});

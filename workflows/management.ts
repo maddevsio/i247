@@ -1,14 +1,15 @@
+import { queueLanes } from './management-queue.ts';
 import { candidateReceipt, guardedDelivery } from './management-delivery.ts';
 import { continuousRolePasses } from './management-role-pass.ts';
 import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
-import { task } from './task-implementation-v2/task.ts';
+import { task } from './task-implementation-v3/task.ts';
 import { intervals, observationOperations, readHost, roleBudget, roleRoute, sensorOperations } from './management-observation.ts';
 
 const route = Schema.Struct({
   project: Schema.String, repository: Schema.String, run: Schema.String,
-  supervisor: roleRoute, coordinator: roleRoute, intervals: Schema.NullOr(intervals), contextBudget: roleBudget,
+  supervisor: roleRoute, coordinator: roleRoute, intervals: Schema.NullOr(intervals), contextBudget: roleBudget, capacity: Schema.NullOr(Schema.Number),
   sensors: Schema.Struct({ supervisor: Schema.Array(Schema.String), coordinator: Schema.Array(Schema.String) }),
 });
 type Runtime = typeof runtime.Type;
@@ -16,7 +17,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 26, payload: Schema.Struct({
+  { version: 27, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -24,16 +25,17 @@ export default T3.workflow(
   Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, issue }: Runtime & { issue?: number }, context: T3RunContext) {
     const paths = { configPath, runtimeRoot, launcherPath };
     const selected = yield* T3.step("resolve-management-roles", { returns: route }, Effect.tryPromise(async () => {
-      const route = await (await taskOperations(runtimeRoot)).managementRoute(configPath);
+      const operations = await taskOperations(runtimeRoot);
+      const route = await operations.managementRoute(configPath);
       const contextBudget = (await observationOperations(runtimeRoot)).managementContextSettings(configPath);
       const [supervisor, coordinator] = (await sensorOperations(runtimeRoot)).boundedManagementSensorLists(configPath, [route.supervisor.role, route.coordinator.role], ['host-load']);
-      return { ...route, contextBudget, sensors: { supervisor, coordinator } };
+      return { ...route, contextBudget, capacity: operations.managementQueueCapacity(configPath), sensors: { supervisor, coordinator } };
     }));
     if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");
     if (issue === undefined && !selected.intervals) return yield* T3.stop("No owner-selected issue is configured");
 
     const flowScope = { ...paths, run: selected.run };
-    const initialFlow = yield* observeCoordinatorReadiness(flowScope, "initial", []);
+    const initialFlow = selected.capacity ? { recorded: [] } : yield* observeCoordinatorReadiness(flowScope, "initial", []);
 
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
@@ -52,9 +54,10 @@ export default T3.workflow(
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget, issue };
     return yield* Effect.all([
       ...(assignment ? [recordContinuousTask(paths, assignment, work[0])] : []),
-      coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded),
-      continuousRolePasses({ ...cycle, supervisor: true, audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
-      continuousRolePasses({ ...cycle, supervisor: false, audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
+      ...(selected.capacity ? queueLanes({ ...flowScope, waitMs: selected.intervals.coordinatorWaitMs, role: selected.coordinator.role, coordinator }, selected.capacity)
+        : [coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded)]),
+      continuousRolePasses({ ...cycle, direction: "scope", audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
+      continuousRolePasses({ ...cycle, direction: "execution", audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
     ], { concurrency: 'unbounded' });
   }),
 );

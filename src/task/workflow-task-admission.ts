@@ -1,3 +1,7 @@
+import { queueCapacity } from '../runtime/management-queue-scope.js';
+import { finishQueueAssignment, queuedCheckpoint, recordQueueAssignment } from '../runtime/management-queue-state.js';
+import type { WorkflowAssignment, WorkflowThread } from '../runtime/management-state.js';
+import { observeReadyWork } from '../sensors/flow-ready.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { managementIntervals } from '../runtime/management-intervals.js';
@@ -13,7 +17,7 @@ import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { github } from '../pr/pr-observation.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
-import { requireReadyTask } from '../task/task-state.js';
+import { queueAdmissionLabels, requireReadyTask } from '../task/task-state.js';
 import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, managementKey, readManagement, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
 
 import { verifyManagementAgentReceipt } from '../runtime/workflow-receipts.js';
@@ -36,6 +40,7 @@ function selected(configPath: string, issue: number) {
   return { config, contract, key: managementKey(configPath) };
 }
 
+const coordinatorBriefing = z.object({ briefingRead: z.literal(true) });
 const supervisorResult = z.object({ outcome: supervisorOutcome });
 
 export async function notifySupervisorResult(configPath: string, run: string, issue: number, receipt: { threadId: string; environment?: string }) {
@@ -60,9 +65,17 @@ export async function observeWorkflowClaim(configPath: string, issue: number, re
 }
 
 export async function assignWorkflowTask(configPath: string, issue: number) {
-  const { config, contract, key } = selected(configPath, issue);
-  await requireWorkflowSelection(config, key, issue);
-  return recordWorkflowAssignment(config, key, issue, () => observeScope(config, contract, issue));
+  const config = loadConfig(configPath);
+  if (!queueCapacity(config)) {
+    const { contract, key } = selected(configPath, issue);
+    await requireWorkflowSelection(config, key, issue);
+    return recordWorkflowAssignment(config, key, issue, () => observeScope(config, contract, issue));
+  }
+  const assignment = await requireWorkflowSelection(config, managementKey(configPath), issue);
+  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, true) !== assignment.requirements) {
+    throw new VerbRefusal('The assigned issue or its approved requirements changed.');
+  }
+  return assignment;
 }
 
 export async function claimWorkflowTask(configPath: string, issue: number, receipt: { threadId: string; environment?: string }) {
@@ -121,12 +134,13 @@ export async function managementRoute(configPath: string) {
   return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator) };
 }
 
-function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number) {
+function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false) {
   const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${issue}`));
   const driver = taskFieldsDriver(config);
   driver.assertIdentity(contract.repository, issue, { number: task.number, url: task.html_url });
   if (task.state !== 'open' || task.pull_request !== undefined) throw new TaskAdmissionBlocked('Only an open GitHub issue may be assigned.');
-  requireReadyTask(task.labels.map(label => label.name), config.policy);
+  const labels = task.labels.map(label => label.name);
+  requireReadyTask(queued ? queueAdmissionLabels(labels, config.policy) : labels, config.policy);
   if (readStoredBodyState(task.body, task.html_url)?.assignment?.active) {
     throw new TaskAdmissionBlocked('The GitHub issue already has an active assignment.');
   }
@@ -140,4 +154,70 @@ export function assertCurrentWorkflowScope(current: ApprovedAssignment, assignme
   if (current.run !== assignment.run || current.requirements !== assignment.requirements) {
     throw new VerbRefusal(`Approved requirements changed before ${operation}.`);
   }
+}
+
+export function managementQueueCapacity(path: string) {
+  return queueCapacity(loadConfig(path));
+}
+
+export async function claimManagementQueuePage(path: string, input: {
+  parent: string; checkpoint: string; cursor: string | null; coordinator: { threadId: string; environment?: string };
+}) {
+  const config = loadConfig(path);
+  const key = managementKey(path);
+  const contract = config.githubReadiness;
+  if (!queueCapacity(config) || !contract) throw new VerbRefusal('Configure exclusive management authority and tasks.maxActive for the approved queue.');
+  const scope = readManagement(config, path, database => {
+    if (database.prepare('SELECT 1 FROM management_stop WHERE id = 1').get()) return null;
+    if (assignmentRun(database, key) !== input.parent) throw new VerbRefusal('Queue observation belongs to another management run.');
+    const assigned = database.prepare(`
+      SELECT a.issue, q.finished FROM workflow_assignment a LEFT JOIN workflow_queue_task q ON q.run = a.run
+    `).all();
+    return { assigned, prior: queuedCheckpoint(database, input.parent, input.checkpoint) };
+  });
+  if (!scope) return { stopped: true, assignment: null, cursor: null };
+  if (scope.prior) return { stopped: false, assignment: scope.prior, cursor: null };
+  const waiting = input.cursor?.startsWith('waiting:') ?? false;
+  const cursor = waiting ? input.cursor!.slice('waiting:'.length) || null : input.cursor;
+  const active = new Set(scope.assigned.filter(row => row.finished !== 1).map(row => Number(row.issue)));
+  const page = observeReadyWork(config, active, { cursor, waiting });
+  if (!page) return { stopped: false, assignment: null, cursor: null };
+  const assigned = new Set(scope.assigned.map(row => Number(row.issue)));
+  const eligible = page.states.filter(([issue, ready]) => ready === true && !assigned.has(issue));
+  const coordinator = eligible.length ? await verifyQueueCoordinator(config, input.parent, input.coordinator) : null;
+  for (const [issue] of eligible) {
+    const requirements = queueRequirements(config, contract, issue);
+    if (!requirements) continue;
+    const assignment = await recordQueueAssignment(config, key, { ...input, coordinator: coordinator!, issue, requirements, external: page.external });
+    if (assignment) return { stopped: false, assignment, cursor: null };
+  }
+  return { stopped: false, assignment: null, cursor: nextQueuePage(page, cursor, waiting) };
+}
+
+function nextQueuePage(page: NonNullable<ReturnType<typeof observeReadyWork>>, cursor: string | null, waiting: boolean) {
+  if (page.complete) return waiting ? null : 'waiting:';
+  if (!page.cursor || cursor === page.cursor) return null;
+  return waiting ? `waiting:${page.cursor}` : page.cursor;
+}
+
+function queueRequirements(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number) {
+  try {
+    return observeScope(config, contract, issue, true);
+  } catch (error) {
+    if (!(error instanceof TaskAdmissionBlocked)) throw error;
+    return null;
+  }
+}
+
+async function verifyQueueCoordinator(config: FactoryConfig, parent: string, receipt: { threadId: string; environment?: string }): Promise<WorkflowThread> {
+  const environment = t3Environment(config);
+  if (!environment || (receipt.environment && receipt.environment !== environment)) throw new VerbRefusal('Coordinator receipt belongs to another environment.');
+  const coordinator = { threadId: receipt.threadId, environment };
+  authorize(config, { role: workflowRole(config, 'task.assign'), sessionId: coordinator.threadId }, 'task.assign');
+  coordinatorBriefing.parse(await verifyManagementAgentReceipt(parent, 'coordinator-briefing', coordinator));
+  return coordinator;
+}
+
+export function releaseManagementQueueSlot(path: string, assignment: WorkflowAssignment) {
+  return finishQueueAssignment(loadConfig(path), managementKey(path), assignment);
 }

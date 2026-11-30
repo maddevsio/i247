@@ -10,7 +10,7 @@ import { startupFixture } from '../fixtures/onboarding/startup.js';
 const run = 'management';
 const issue = 917;
 const report = 'What is happening now\nApproval is missing.\n\nWhat I did\nIdentified the unresolved scope.';
-const turn = { run, issue, role: 'supervisor', sessionId: 'bound-supervisor', id: 'host-alert' };
+const turn = { run, issue, role: 'scope-owner', sessionId: 'bound-supervisor', id: 'host-alert' };
 
 let fixture: ReturnType<typeof startupFixture>;
 
@@ -18,9 +18,9 @@ beforeEach(async () => {
   fixture = startupFixture();
   const { config, path } = fixture;
   config.roles.dispatcher.permissions.push('task.assign');
-  config.roles.supervisor = { profile: 'worker', permissions: ['supervision.read'] };
-  config.topology.entrypoint = 'supervisor';
-  config.topology.actors = { ...config.topology.actors, supervisor: { placement: 'standalone' } };
+  config.roles['scope-owner'] = { profile: 'worker', permissions: ['supervision.read'] };
+  config.topology.entrypoint = 'scope-owner';
+  config.topology.actors = { ...config.topology.actors, 'scope-owner': { placement: 'standalone' } };
   config.githubReadiness!.testFixture = true;
   config.t3 = { environmentId: 'fixture', management: {
     ref: 'i247-management', params: { project: 'fixture', issue },
@@ -46,13 +46,18 @@ it('persists bounded handoffs and escalations once and refuses out-of-scope or s
   await expect(routeManagementReport(path, { ...handoff, run: 'unrelated' })).rejects.toThrow('owner-selected');
   await expect(routeManagementReport(path, { ...handoff, sessionId: '' })).rejects.toThrow('Forbidden');
   await expect(routeManagementReport(path, coordinator)).rejects.toThrow('cannot route');
+  config.roles['scope-owner'].permissions = [];
+  writeFileSync(path, stringify(config));
+  await expect(routeManagementReport(path, handoff)).rejects.toThrow('Forbidden: supervision.read');
+  config.roles['scope-owner'].permissions = ['supervision.read'];
+  writeFileSync(path, stringify(config));
   const receipt = await routeManagementReport(path, handoff);
   await expect(routeManagementReport(path, { ...handoff, report: 'changed' })).resolves.toEqual(receipt);
   await expect(readManagementRolePass(path, run, 'dispatcher')).resolves.toMatchObject({
     fact: { id: receipt.id, observation: { source: 'management-report', issue, report } },
   });
   await expect(routeManagementReport(path, { ...coordinator, action: 'escalate' })).resolves.toMatchObject({ status: 'recorded' });
-  await expect(readManagementRolePass(path, run, 'supervisor')).resolves.toMatchObject({ fact: { observation: { report } } });
+  await expect(readManagementRolePass(path, run, 'scope-owner')).resolves.toMatchObject({ fact: { observation: { report } } });
   await expect(acknowledgeManagementRolePass(path, run, 'dispatcher', receipt.id!, true)).resolves.toBe(true);
   await stopManagement(config, managementKey(path));
   await expect(acknowledgeManagementRolePass(path, run, 'dispatcher', receipt.id!, true)).rejects.toThrow('STOP is active');
@@ -62,7 +67,7 @@ it('persists bounded handoffs and escalations once and refuses out-of-scope or s
 it('sends a supervisor escalation through the existing owner channel without duplicating success or an uncertain send', async () => {
   const { config, path } = fixture;
   config.notifications = { workflowOrigin: 'https://t3.example.test', channels: { owner: {
-    driver: 'telegram', events: ['supervisor-result'], tokenEnv: 'I247_REPORT_TOKEN', chatIdEnv: 'I247_REPORT_CHAT',
+    driver: 'telegram', events: ['management-escalation'], tokenEnv: 'I247_REPORT_TOKEN', chatIdEnv: 'I247_REPORT_CHAT',
   } } };
   writeFileSync(path, stringify(config));
   vi.stubEnv('I247_REPORT_TOKEN', 'fixture-token');
@@ -70,7 +75,7 @@ it('sends a supervisor escalation through the existing owner channel without dup
   const send = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
   vi.stubGlobal('fetch', send);
   const escalation = { ...turn, action: 'escalate' as const, report };
-  await expect(notifyWorkflowEvent(config, path, { type: 'supervisor-result', payload: { issue, outcome: 'blocked', report } }, ['report'], 'another-run'))
+  await expect(notifyWorkflowEvent(config, path, { type: 'management-escalation', payload: { issue, report } }, ['report'], 'another-run'))
     .resolves.toMatchObject({ status: 'unknown' });
   const receipt = await routeManagementReport(path, escalation);
   expect(receipt.status).toBe('sent');

@@ -1,3 +1,4 @@
+import { queueCapacity } from '../runtime/management-queue-scope.js';
 import { z } from 'zod';
 import { observeMergeResult } from '../ci/ci-merge-result.js';
 import { requestSchema } from '../ci/ci-evidence.js';
@@ -34,7 +35,7 @@ type Selected = { assignment: WorkflowAssignment; candidate: WorkflowCandidate }
 
 export async function deliverWorkflow(config: FactoryConfig, actor: Actor, raw: unknown, path: string, expected?: Selected) {
   const input = verbInput.parse(raw);
-  if (input.command !== 'deliver' || input.projectId !== config.id || config.t3?.management?.params.issue !== input.issue) {
+  if (input.command !== 'deliver' || input.projectId !== config.id || (config.t3?.management?.params.issue !== input.issue && !queueCapacity(config))) {
     throw new VerbRefusal('Delivery requires the selected T3 installation and assigned issue.');
   }
   authorize(config, actor, 'github.update');

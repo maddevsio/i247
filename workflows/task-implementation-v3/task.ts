@@ -27,7 +27,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 2, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
+  version: 3, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
 }, Effect.fn(function* (input: Input) {
   const { configPath, assignment, launcherPath } = input;
   const confirmed = yield* checkpoint('confirm-approved-assignment', scope,
@@ -90,7 +90,14 @@ function* candidateCi(input: Input, candidate: Candidate, attempt: number) {
   };
   let state = yield* checkpoint(`ci-${attempt}-initial`, ci, () => read(true));
   const { attempts, waitMs } = state;
-  for (let poll = 1; poll <= attempts && state.wait; poll++) {
+  const refreshed = new Set<string | null>();
+  for (let poll = 1; poll <= attempts; poll++) {
+    if (state.reason === 'merge_result_base_stale' && !refreshed.has(state.base)) {
+      refreshed.add(state.base);
+      state = yield* checkpoint(`ci-${attempt}-refresh-${poll}`, ci, () => read(true));
+      continue;
+    }
+    if (!state.wait) break;
     yield* T3.wait(`ci-${attempt}-wait-${poll}`, { returns: Schema.String, timeout: `${waitMs} millis` });
     state = yield* checkpoint(`ci-${attempt}-poll-${poll}`, ci, () => read(false));
   }
