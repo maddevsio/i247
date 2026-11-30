@@ -181,6 +181,11 @@ it('bounds queue observation and skips unknown or full occupancy', async () => {
     await expect(observeManagementQueue(path, 'queue-run', null)).rejects.toThrow('Configure tasks.maxActive');
     const { receipt } = await prepareQueue(config, path);
     delete config.t3!.management!.exclusiveAssignmentAuthority;
+    delete config.tasks.maxActive;
+    writeFileSync(path, stringify(config));
+    expect(managementQueueCapacity(path)).toBeNull();
+    expect(readManagementQueueIssue(path, receipt.runId)).toBeNull();
+    config.tasks.maxActive = 1;
     writeFileSync(path, stringify(config));
     expect(managementQueueCapacity(path)).toBe(1);
     const observe = vi.spyOn(readiness, 'observeReadyWork').mockReturnValue(null);
