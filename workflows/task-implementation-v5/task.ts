@@ -88,7 +88,7 @@ function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Threa
   const key = `ci-${attempt}`;
   let state = yield* candidateCi(input, candidate, key);
   if (state.reason === 'retained_ci_base_changed') {
-    const decision = yield* chooseBaseRecovery(worker, candidate, key, state);
+    const decision = yield* chooseRecovery(worker, `${key}-choose-base-recovery`, `The base of ${candidateLink(candidate)} moved to ${state.base} while checking head ${candidate.head}. Inspect the current base and candidate.`);
     if (decision.outcome === 'done' && decision.value.action === 'fix') {
       return { ...state, rework: `Update the branch for the new main base ${state.base}.` };
     }
@@ -96,10 +96,7 @@ function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Threa
       state = yield* candidateCi(input, candidate, `${key}-new-base`);
     }
   }
-  if (state.retryable && state.runId !== null) {
-    yield* notifyWorker(worker, candidate, key, state);
-    state = yield* candidateCi(input, candidate, `${key}-retry`, state);
-  }
+  if (state.retryable && state.runId !== null) state = yield* recoverStartup(input, candidate, worker, key, state);
   if (state.wait || state.status === 'unavailable' || state.reason === 'retained_ci_base_changed') {
     yield* notifyWorker(worker, candidate, `${key}-blocked`, state);
     const diagnostic = state.wait ? `observation budget exhausted (${state.reason})` : state.reason;
@@ -108,10 +105,29 @@ function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Threa
   return state;
 }
 
-function chooseBaseRecovery(worker: T3Thread, candidate: Candidate, key: string, state: typeof ci.Type) {
-  return T3.agent.try(`${key}-choose-base-recovery`, {
+function* recoverStartup(input: Input, candidate: Candidate, worker: T3Thread, key: string, state: typeof ci.Type) {
+  const choice = yield* chooseRecovery(worker, `${key}-choose-startup-recovery`,
+    `CI startup failed for ${candidateLink(candidate)} at ${candidate.head}. Run ${state.run}, tested SHA ${state.tested}, base SHA ${state.base}. Inspect the exact candidate and failure.`);
+  if (choice.outcome !== 'done' || choice.thread?.threadId !== worker.threadId || choice.thread.environment !== worker.environment) {
+    return { ...state, reason: 'startup_failure_recovery_decision_unavailable' };
+  }
+  if (choice.value?.action === 'fix') {
+    return { ...state, rework: `Investigate the startup failure at ${state.run} and fix the branch for the current base ${state.base}.` };
+  }
+  if (choice.value?.action !== 'retry') {
+    return { ...state, reason: 'startup_failure_recovery_decision_invalid' };
+  }
+  return yield* candidateCi(input, candidate, `${key}-retry`, state);
+}
+
+function candidateLink(candidate: Candidate) {
+  return `https://github.com/${candidate.repository}/pull/${candidate.pr}`;
+}
+
+function chooseRecovery(worker: T3Thread, name: string, diagnostic: string) {
+  return T3.agent.try(name, {
     thread: worker,
-    brief: `The base of https://github.com/${candidate.repository}/pull/${candidate.pr} moved to ${state.base} while checking head ${candidate.head}. Inspect the current base and candidate. Return fix if the branch needs changes, or retry if the same head can be checked against the new base. Leave edits and CI to the next workflow step.`,
+    brief: `${diagnostic} Return fix if the branch needs changes, or retry to check the same head. Leave edits and CI to the next workflow step.`,
     returns: Schema.Struct({ action: Schema.Union([Schema.Literal('fix'), Schema.Literal('retry')]) }),
   });
 }
@@ -119,7 +135,7 @@ function chooseBaseRecovery(worker: T3Thread, candidate: Candidate, key: string,
 function notifyWorker(worker: T3Thread, candidate: Candidate, key: string, state: typeof ci.Type) {
   return T3.agent.try(`${key}-notify-implementer`, {
     thread: worker,
-    brief: `CI recovery for https://github.com/${candidate.repository}/pull/${candidate.pr} at ${candidate.head}. Run ${state.run ?? 'not observed'}, tested SHA ${state.tested ?? 'unknown'}, base SHA ${state.base ?? 'unknown'}. Diagnostic: ${state.reason}. Acknowledge the diagnostic as received. The workflow owns CI observation and any guarded retry. Leave the branch and PR as they are.`,
+    brief: `CI recovery for ${candidateLink(candidate)} at ${candidate.head}. Run ${state.run ?? 'not observed'}, tested SHA ${state.tested ?? 'unknown'}, base SHA ${state.base ?? 'unknown'}. Diagnostic: ${state.reason}. Acknowledge the diagnostic as received. The workflow owns CI observation and any guarded retry. Leave the branch and PR as they are.`,
     returns: Schema.Struct({ received: Schema.Boolean }),
   });
 }

@@ -6,6 +6,7 @@ import * as ci from '../../src/ci/ci.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as queue from '../../src/ci/queue-ci.js';
 import { GithubRateLimit, GithubTransient } from '../../src/github/github-process.js';
+import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
@@ -157,6 +158,30 @@ it.each(['no-run', 'merge_result_base_stale'])('allows one ordinary dispatch aft
     await expect(read(false)).resolves.toMatchObject({ status: 'success', tested: green.tested_sha, base: green.base_sha });
     expect(observe).toHaveBeenCalledTimes(3);
     expect(dispatch).toHaveBeenCalledOnce();
+  });
+});
+
+it('refuses dispatch if STOP arrives during live base verification', async () => {
+  await withCandidate(async ({ config, path, assignment, candidate, evidence }) => {
+    const state = { ...mergeEvidence(evidence), status: 'no-run' as const, run: null };
+    vi.spyOn(ci, 'ciSnapshot').mockReturnValue(state);
+    vi.spyOn(merge, 'observeBaseBranch').mockImplementation(() => {
+      const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+      try {
+        database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)');
+      } finally {
+        database.close();
+      }
+      return candidateSha;
+    });
+    const writeRemote = vi.fn();
+    vi.spyOn(queue, 'dispatchCi').mockImplementation((_config, _project, _pr, _sha, _ref, snapshot, _lane, _sent, guard) => {
+      guard!(snapshot!);
+      writeRemote();
+      return snapshot!;
+    });
+    await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
+    expect(writeRemote).not.toHaveBeenCalled();
   });
 });
 

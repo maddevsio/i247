@@ -170,6 +170,7 @@ function dispatchWorkflowCi({ configPath, config, assignment, candidate }: CiCon
     if (!matchesWorkflowBase(snapshot, candidate.repository, baseRef)) {
       throw new VerbRefusal('CI dispatch snapshot does not match the current assigned PR base.');
     }
+    assertManagementRunning(config, configPath);
   });
 }
 
