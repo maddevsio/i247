@@ -223,6 +223,11 @@ it('bounds queue reads and verifies scope, capacity and the selected coordinator
       claimManagementQueuePage(path, { parent: 'queue-run', checkpoint, cursor, coordinator: owner });
     await expect(claim('disabled')).rejects.toThrow('Configure exclusive management');
     const { key, receipt } = await prepareQueue(config, path);
+    delete config.tasks.maxActive;
+    writeFileSync(path, stringify(config));
+    expect(managementQueueCapacity(path)).toBeNull();
+    config.tasks.maxActive = 1;
+    writeFileSync(path, stringify(config));
     const observe = vi.spyOn(readiness, 'observeReadyWork').mockReturnValue(null);
     await expect(claim('busy')).resolves.toMatchObject({ assignment: null, cursor: null });
     for (const [cursor, next, expected] of [
