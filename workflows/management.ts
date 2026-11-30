@@ -1,8 +1,10 @@
-import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow-v25.ts';
+import { candidateReceipt, guardedDelivery } from './management-delivery.ts';
+import { continuousRolePasses } from './management-role-pass.ts';
+import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
 import { task } from './task-implementation-v2/task.ts';
-import { intervals, observationOperations, readHost, roleBudget, rolePasses, roleRoute, sensorOperations } from './v20/roles.ts';
+import { intervals, observationOperations, readHost, roleBudget, roleRoute, sensorOperations } from './management-observation.ts';
 
 const route = Schema.Struct({
   project: Schema.String, repository: Schema.String, run: Schema.String,
@@ -14,7 +16,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 25, payload: Schema.Struct({
+  { version: 26, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -44,15 +46,15 @@ export default T3.workflow(
       if (!assignment) return yield* T3.stop(claimed?.blocked ?? "Coordinator did not select the owner-approved issue");
       const finished = yield* work[0];
       if (finished.outcome !== 'completed') return yield* T3.stop(finished.reason);
-      return yield* deliverAssignedTask(paths, assignment, finished.value, selected.coordinator.role, coordinator);
+      return yield* guardedDelivery("deliver-admitted-task", paths, assignment, finished.value, selected.coordinator.role, coordinator);
     }
 
-    const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget };
+    const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget, issue };
     return yield* Effect.all([
-      ...work,
+      ...(assignment ? [recordContinuousTask(paths, assignment, work[0])] : []),
       coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded),
-      rolePasses({ ...cycle, audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
-      rolePasses({ ...cycle, audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
+      continuousRolePasses({ ...cycle, supervisor: true, audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
+      continuousRolePasses({ ...cycle, supervisor: false, audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
     ], { concurrency: 'unbounded' });
   }),
 );
@@ -93,14 +95,14 @@ function* claimAssignment(paths: Runtime, run: string, repository: string, issue
   }));
 }
 
-function deliverAssignedTask(paths: Runtime, assignment: typeof scope.Type, candidate: {
-  pr: number; head: string; repository: string;
-}, role: string, coordinator: T3Thread) {
-  return T3.step("deliver-admitted-task", {
-    returns: Schema.Struct({ head: Schema.String, merged: Schema.Boolean, closed: Schema.Boolean }),
-  }, Effect.tryPromise(async () => {
-    const source = new URL('../delivery/workflow-delivery.js', paths.runtimeRoot);
-    const { deliverAssignedWorkflowTask } = await import(source.href) as typeof import('../src/delivery/workflow-delivery.js');
-    return deliverAssignedWorkflowTask(paths.configPath, { role, sessionId: coordinator.threadId }, assignment, candidate);
-  }));
+function recordContinuousTask(paths: Runtime, assignment: typeof scope.Type, work: T3Effect<
+  { outcome: 'completed'; value: typeof candidateReceipt.Type } | { outcome: 'stopped' | 'skipped' | 'cancelled'; reason: string }
+>) {
+  return Effect.gen(function* () {
+    const finished = yield* work;
+    return yield* T3.step('record-continuous-task-outcome', { returns: Schema.Boolean }, Effect.tryPromise(async () => {
+      const result = finished.outcome === 'completed' ? { candidate: finished.value } : { reason: finished.reason };
+      return (await observationOperations(paths.runtimeRoot)).recordManagementTaskOutcome(paths.configPath, assignment, result);
+    }));
+  });
 }

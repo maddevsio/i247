@@ -5,6 +5,9 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual, promisify } from 'node:util';
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
+import { authorize } from '../config/authorization.js';
+import { workflowRole } from './workflow-role.js';
 import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
@@ -13,7 +16,7 @@ import { cliCommand } from './cli-command.js';
 import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, readStoredRoleFact, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
 import { crossedThresholds } from '../sensors/sensor-threshold.js';
 import { activeManagementPolicy } from './active-management-policy.js';
-import { managementKey, managementStopped, readManagement, recordedManagementRun } from './management-state.js';
+import { currentManagementRun, managementKey, type WorkflowAssignment, type WorkflowCandidate, managementStopped, readManagement, recordedManagementRun } from './management-state.js';
 import { observeReadyWork } from '../sensors/flow-ready.js';
 import { verifyActiveManagementRun } from './workflow-receipts.js';
 import { managementRoute } from '../task/workflow-task-admission.js';
@@ -92,8 +95,8 @@ export function readManagementRolePass(path: string, run: string, audience: Mana
   return nextRoleFact(loadConfig(path), managementKey(path), run, audience);
 }
 
-export function acknowledgeManagementRolePass(path: string, run: string, audience: ManagementAudience, id: string) {
-  return confirmRoleFact(loadConfig(path), managementKey(path), run, { audience, id }, true);
+export function acknowledgeManagementRolePass(path: string, run: string, audience: ManagementAudience, id: string, requireRunning = false) {
+  return confirmRoleFact(loadConfig(path), managementKey(path), run, { audience, id }, requireRunning ? 'acknowledge-running' : 'acknowledge');
 }
 
 export function policyHostObservation(path: string, revision: number, retained?: z.infer<typeof hostObservation>) {
@@ -152,4 +155,57 @@ export function observeCoordinatorFlow(path: string, run: string, recorded: read
   } catch {
     return null;
   }
+}
+
+export async function routeManagementReport(path: string, turn: {
+  run: string; issue: number; role: string; sessionId: string; id: string; action: 'handoff' | 'escalate'; report: string;
+}) {
+  const config = loadConfig(path);
+  const key = managementKey(path);
+  const issue = config.t3?.management?.params.issue;
+  if (issue !== turn.issue || await currentManagementRun(config, key) !== turn.run) {
+    throw new VerbRefusal('A management report requires the current owner-selected issue and run.');
+  }
+  requireReleasedWriter(config.githubReadiness?.testFixture === true, path);
+  const supervisor = config.topology.entrypoint;
+  const coordinator = workflowRole(config, 'task.assign');
+  const actor = { role: turn.role, sessionId: turn.sessionId };
+  if (turn.role === supervisor) {
+    authorize(config, actor, 'supervision.read');
+    if (turn.action === 'escalate') {
+      return notifyWorkflowEvent(config, path, {
+        type: 'supervisor-result', payload: { issue, outcome: 'blocked', report: turn.report },
+      }, [turn.run, turn.role, turn.id], turn.run);
+    }
+  } else {
+    if (turn.role !== coordinator || turn.action !== 'escalate') throw new VerbRefusal('This role cannot route that management report.');
+    authorize(config, actor, 'task.assign');
+  }
+  const audience = turn.role === supervisor ? coordinator : supervisor;
+  const id = createHash('sha256').update(JSON.stringify([turn.role, turn.id])).digest('hex');
+  await recordRoleFact(config, key, turn.run, { audience, id }, () => ({
+    source: 'management-report', observedAt: new Date().toISOString(), issue, report: turn.report,
+  }));
+  return { id, status: 'recorded' };
+}
+
+export function managementReportLanguage(path: string) {
+  return loadConfig(path).language;
+}
+
+export async function recordManagementTaskOutcome(path: string, assignment: WorkflowAssignment,
+  result: { candidate: WorkflowCandidate } | { reason: string }) {
+  const config = loadConfig(path);
+  if (config.t3?.management?.params.issue !== assignment.issue) {
+    throw new VerbRefusal('A task outcome requires the current owner-selected issue.');
+  }
+  const audience = workflowRole(config, 'task.assign');
+  const { issue, run, requirements } = assignment;
+  await recordRoleFact(config, managementKey(path), run, { audience, id: `task-${issue}-outcome` }, () => {
+    const observedAt = new Date().toISOString();
+    return 'candidate' in result
+      ? { source: 'delivery-ready', observedAt, issue, requirements, ...result.candidate }
+      : { source: 'management-report', observedAt, issue, report: result.reason };
+  });
+  return true;
 }

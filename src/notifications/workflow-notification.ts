@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { taskNotificationOrigin } from '../config/notification-config.js';
 import type { FactoryConfig } from '../config/config.js';
-import { managementKey, updateManagement } from '../runtime/management-state.js';
+import { assignmentRun, managementKey, updateManagement } from '../runtime/management-state.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { notificationChannelDriver, notificationTargets } from './notification-driver.js';
 import { implementerThreadUrl, workflowNotification, type WorkflowEvent, type WorkflowNotification } from './workflow-event.js';
@@ -25,16 +25,21 @@ export async function notifyWorkflowEvent(config: FactoryConfig, configPath: str
   }
   const id = createHash('sha256').update(JSON.stringify([environment, event.type, ...identity])).digest('hex');
   const envelope = workflowNotification.parse({ ...event, id, version: 1, occurredAt, source });
-  const statuses = await Promise.all(targets.map(target => sendRoute(config, configPath, envelope, target)));
+  const statuses = await Promise.all(targets.map(target => sendRoute(config, configPath, envelope, target, sourceRun)));
   return { id, status: statuses.every(status => status === 'sent') ? 'sent' as const : 'unknown' as const };
 }
 
 async function sendRoute(config: FactoryConfig, path: string, envelope: WorkflowNotification,
-  [key, channel]: ReturnType<typeof notificationTargets>[number]) {
+  [key, channel]: ReturnType<typeof notificationTargets>[number], sourceRun: string) {
   try {
     requireReleasedWriter(config.githubReadiness?.testFixture === true, path);
     const principal = managementKey(path);
-    const reservation = await updateManagement(config, principal, database => reserve(database, envelope, key));
+    const reservation = await updateManagement(config, principal, database => {
+      if (envelope.type === 'supervisor-result' && envelope.payload.report && assignmentRun(database, principal) !== sourceRun) {
+        throw new Error('Management escalation belongs to a different run');
+      }
+      return reserve(database, envelope, key);
+    });
     if (reservation.status !== 'reserved') return reservation.status;
     await notificationChannelDriver(config, channel).send({ role: 'owner', threadId: 'owner', message: '', event: reservation.event });
     await updateManagement(config, principal, database => {
