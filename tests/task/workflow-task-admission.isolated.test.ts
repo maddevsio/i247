@@ -118,21 +118,23 @@ it('waits without blocking on a locked receipt store and returns the authorized 
   await withStartupFixture(async ({ config, path }) => {
     prepareContinuousRoute(config, path);
     const key = managementKey(path);
-    const releaseReceipt = Promise.withResolvers<void>();
-    const launching = Promise.withResolvers<void>();
+    let releaseReceipt!: () => void;
+    const pendingReceipt = new Promise<void>(resolve => { releaseReceipt = resolve; });
+    let announceLaunch!: () => void;
+    const launching = new Promise<void>(resolve => { announceLaunch = resolve; });
     const launched = recordManagementRun(config, key, async () => {
-      launching.resolve();
-      await releaseReceipt.promise;
+      announceLaunch();
+      await pendingReceipt;
       return { runId: 'authorized-run', workflow: 'i247-management', status: 'running' };
     });
-    await launching.promise;
+    await launching;
     const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(`${config.state.directory}/workflow.sqlite`);
     database.exec('BEGIN EXCLUSIVE');
     try {
       const result = managementRoute(path);
       await new Promise(resolve => setImmediate(resolve));
       database.exec('ROLLBACK');
-      releaseReceipt.resolve();
+      releaseReceipt();
       await launched;
       await expect(result).resolves.toMatchObject({ run: 'authorized-run' });
     } finally {
