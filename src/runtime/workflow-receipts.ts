@@ -104,12 +104,12 @@ function confirmChildIdentity(child: WorkflowObservation, childId: string, paren
   }
 }
 
-async function taskRun(taskId: string, names: readonly string[], recheck?: number, requireLiveParent = false) {
+async function taskRun(taskId: string, names: readonly string[] | null, recheck?: number, requireLiveParent = false) {
   const { parent: parentId, start, targeted } = taskInvocation(taskId, recheck);
   const parent = targeted ? observation.parse(readT3WorkflowSteps(parentId, [start])) : await show(parentId);
   const childId = confirmedChild(parent, parentId, start);
   if (requireLiveParent) assertLive(parent.run);
-  const child = targeted ? observation.parse(readT3WorkflowSteps(childId, names)) : await show(childId);
+  const child = targeted && names !== null ? observation.parse(readT3WorkflowSteps(childId, names)) : await show(childId);
   confirmChildIdentity(child, childId, parentId);
   return child;
 }
@@ -164,8 +164,8 @@ function verifyAgent(steps: z.infer<typeof observation>['steps'], name: string, 
 const recoveryPurpose = z.enum(['review', 'acceptance']);
 const pausedDecision = /^(record-(review|acceptance)(?:-[1-9]\d*)?): .*Live writes require a verified release;/;
 
-export async function readDecisionRecovery(parentId: string) {
-  const child = await taskRun(parentId, [], undefined, true);
+export async function readDecisionRecovery(taskId: string) {
+  const child = await taskRun(taskId, null, undefined, true);
   const paused = pausedDecision.exec(child.run.detail ?? '');
   const failed = child.steps.find(step => step.name === paused?.[1] && step.kind === 'step' && step.status === 'failed');
   if (child.run.retired || child.run.status !== 'paused' || !paused || !failed) {
