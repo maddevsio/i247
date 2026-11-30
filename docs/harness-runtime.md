@@ -77,6 +77,19 @@ revision`; other missing commands fail closed. No board implementation is added
 by the installer. External capacitySource commands are refused because they can
 write outside the smoke boundary.
 
+When using a separate YAML for smoke, give it a dedicated state directory. For
+example, add the following to the smoke YAML and ignore `.state/smoke/` in Git.
+
+```yaml
+state:
+  directory: .state/smoke
+```
+
+Use a distinct directory for each smoke configuration. The updater checks core
+state ownership before cloning or building. If it finds a conflict, change the
+smoke configuration to point at its own directory and retry. Preserve the other
+installation's state in place.
+
 Smoke HOME, provider directories, XDG cache/config/state and temporary paths are
 inside the release's .smoke directory. GitHub uses the existing GH_CONFIG_DIR
 (or ~/.config/gh) for authenticated reads. Provider credentials are deliberately
