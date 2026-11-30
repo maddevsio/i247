@@ -352,6 +352,52 @@ async function checkQueueContinuity(input) {
   }
 }
 
+async function checkSupervisorHandoff(input) {
+  const fact = {
+    id: 'routed-report',
+    observation: { source: 'management-report', observedAt: '2026-11-30T21:10:00Z', issue: assignment.issue, report: 'Coordinator blocker' },
+  };
+  let reads = 0;
+  Object.assign(fixture, {
+    readPass: (_path, run, role) => {
+      assert.equal(run, assignment.run);
+      assert.equal(role, 'supervisor');
+      return { stopped: ++reads === 3, revision: 1, fact };
+    },
+    readSensors: () => [],
+    readBudget: () => ({ pause: false }),
+    language: () => 'en',
+  });
+  adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass', managementReportLanguage: 'language' });
+  adapter('runtime/management-sensors.js', { readManagementSensors: 'readSensors' });
+  mkdirSync(join(sandbox, 'sensors/thread-observation'), { recursive: true });
+  adapter('sensors/thread-observation/role-budget.js', { readRoleContextBudget: 'readBudget' });
+  const step = T3.step;
+  T3.step = (name, options, work) => step(name, options, effect(async () => {
+    const value = await execute(work[Symbol.iterator]());
+    if (name.endsWith('-handoff-refused')) assert.match(value, /cannot return a routed blocker to its sender/);
+    return value;
+  }));
+  T3.agent = (name, { brief }) => effect(() => {
+    events.push({ name });
+    assert(brief.includes(JSON.stringify(fact)));
+    return { value: { action: 'handoff', report: 'Return the blocker' } };
+  });
+  const { continuousRolePasses } = await import('../../../workflows/management-role-pass-v29.ts');
+  const loop = continuousRolePasses({
+    ...input, run: assignment.run, issue: assignment.issue, audience: 'supervisor',
+    direction: 'scope', thread: worker, waitMs: 1, sensors: [], contextBudget: {},
+  });
+  assert.equal(await execute(loop[Symbol.iterator]()), 'STOP is active');
+  assert.deepEqual(events.map(event => event.name), [
+    'supervisor-pass-1-pending', 'supervisor-pass-1-observations', 'supervisor-pass-1-context',
+    'supervisor-pass-1-language', 'supervisor-pass-1', 'supervisor-pass-1-disposition', 'supervisor-pass-1-handoff-refused',
+    'supervisor-pass-2-wait', 'supervisor-pass-2-pending', 'supervisor-pass-2-observations', 'supervisor-pass-2-context',
+    'supervisor-pass-2-language', 'supervisor-pass-2', 'supervisor-pass-2-disposition', 'supervisor-pass-2-handoff-refused',
+    'supervisor-pass-3-wait', 'supervisor-pass-3-pending',
+  ]);
+}
+
 function adapter(path, names) {
   writeFileSync(join(sandbox, path), Object.entries(names).map(([name, key]) => `export const ${name} = globalThis.i247Fixture.${key};`).join('\n'));
 }
@@ -372,7 +418,9 @@ try {
     if (blocker) await assert.rejects(run, blocker);
     else assert.equal((await run).status, 'accepted');
   };
-  if (['delivery', 'delivery-stop', 'delivery-recheck-stopped', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
+  if (failure === 'supervisor-handoff') {
+    await checkSupervisorHandoff(input);
+  } else if (['delivery', 'delivery-stop', 'delivery-recheck-stopped', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
     await checkQueueDelivery(input);
   } else if (['queue-admission-failure', 'queue-refill'].includes(failure)) {
     await checkQueueContinuity(input);
