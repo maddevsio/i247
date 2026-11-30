@@ -48,6 +48,7 @@ it('names recently readied unassigned sub-issues and excludes ineligible rows', 
   const board = boards.projectBoard(config, 'example');
   expect(board.tasks.find(task => task.issue === 634)!.dependencies).toEqual({ complete: true, items: [] });
   expect(flowFacts(config, board)).toMatchObject({ readyWaiting: 2, readyIssues: [633, 634], freeSlots: 3 });
+  expect(flowFacts(config, board, Date.now(), [], new Set([633]))).toMatchObject({ readyIssues: [634], freeSlots: 2 });
   expect(renderSense(await sense(config, 'example', 'flow'))).toContain('2 ready unassigned (#633 #634) · 3 implementer slots free · Check write conflicts before assignment. · act-now=yes');
 });
 

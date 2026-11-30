@@ -1,3 +1,4 @@
+import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
 import { task } from './task-implementation/task.ts';
@@ -13,7 +14,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 23, payload: Schema.Struct({
+  { version: 24, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -28,6 +29,8 @@ export default T3.workflow(
     }));
     if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");
     if (issue === undefined && !selected.intervals) return yield* T3.stop("No owner-selected issue is configured");
+
+    const initialFlow = yield* observeCoordinatorReadiness(paths, "initial", selected.run, [], issue);
 
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
@@ -46,6 +49,7 @@ export default T3.workflow(
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget };
     return yield* Effect.all([
       ...work,
+      coordinatorFlowPasses(paths, selected.run, selected.intervals.coordinatorWaitMs, initialFlow.recorded),
       rolePasses({ ...cycle, audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
       rolePasses({ ...cycle, audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
     ], { concurrency: 'unbounded' });
