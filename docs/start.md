@@ -44,6 +44,10 @@ specific installation if needed.
 Diagnostics can report `workflow-ready` even when the workflow has no issue
 selected. Confirm the issue setting before starting.
 
+Set `t3.management.reworkLimit` to control returns to the implementer after
+the initial attempt. The default is five. Zero disables automatic rework.
+The task workflow records the limit when it resolves the implementer route.
+
 For a one-shot run, select one issue and omit management observation intervals.
 After CI, review and acceptance, the workflow uses the coordinator's delivery
 permissions to run guarded delivery for the admitted PR. The run finishes

@@ -5,20 +5,15 @@ const observation = Schema.NullOr(Schema.Struct({
   stopped: Schema.Boolean, wouldWake: Schema.Array(Schema.Number), recorded: Schema.Array(Schema.Number),
 }));
 
-type FlowScope = typeof runtime.Type & { run: string; issue: number | undefined };
+type FlowScope = typeof runtime.Type & { run: string };
 
 export function* observeCoordinatorReadiness(scope: FlowScope, round: string, recorded: readonly number[]) {
-  const { configPath, runtimeRoot, run, issue } = scope;
+  const { configPath, runtimeRoot, run } = scope;
+  // The diagnostic is part of the observation checkpoint, including its final STOP check.
   const result = yield* T3.step(`${round}-flow`, { returns: observation }, Effect.tryPromise(async () => {
-    return (await observationOperations(runtimeRoot)).observeCoordinatorFlow(configPath, run, recorded, issue);
+    return (await observationOperations(runtimeRoot)).observeCoordinatorFlow(configPath, run, recorded);
   }));
-  if (!result) return { stopped: false, recorded };
-  if (result.wouldWake.length) {
-    yield* T3.step(`${round}-would-wake-coordinator`, {
-      returns: Schema.Struct({ run: Schema.String, issues: Schema.Array(Schema.Number) }),
-    }, Effect.tryPromise(async () => ({ run, issues: result.wouldWake })));
-  }
-  return result;
+  return result ?? { stopped: false, recorded };
 }
 
 export function coordinatorFlowPasses(scope: FlowScope, waitMs: number, initial: readonly number[]) {

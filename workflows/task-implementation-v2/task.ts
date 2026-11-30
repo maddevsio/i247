@@ -3,7 +3,7 @@ import { model, openRole, runtime, scope, taskOperations } from '../v9/shared.ts
 const submission = Schema.Struct({ pr: Schema.Number, head: Schema.String });
 const candidateType = Schema.Struct({ ...submission.fields, repository: Schema.String });
 const workerType = Schema.Struct({ threadId: Schema.String, environment: Schema.String });
-const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, model });
+const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, reworkLimit: Schema.Number, model });
 const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.String, negative: Schema.String, model });
 const publication = Schema.Struct({ publication: Schema.String, approved: Schema.Boolean });
 const ci = Schema.Struct({
@@ -27,7 +27,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 1, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
+  version: 2, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
 }, Effect.fn(function* (input: Input) {
   const { configPath, assignment, launcherPath } = input;
   const confirmed = yield* checkpoint('confirm-approved-assignment', scope,
@@ -44,7 +44,7 @@ export const task = T3.workflow('i247-task-implementation', {
   const seenHeads = new Set<string>();
   let previous: Candidate | undefined;
   let rework = '';
-  const reworkLimit = 3;
+  const { reworkLimit } = route;
   for (let attempt = 0; attempt <= reworkLimit; attempt++) {
     const prior = previous;
     if (prior) yield* checkpoint(`authorize-rework-${attempt}`, Schema.Boolean,

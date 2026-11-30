@@ -6,7 +6,7 @@ import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as tracked from '../../src/config/tracked-config.js';
 import { flowFacts, flowBrief } from '../../src/sensors/flow.js';
-import * as flow from '../../src/sensors/flow.js';
+import * as ready from '../../src/sensors/flow-ready.js';
 import { observeCoordinatorFlow } from '../../src/runtime/management-observation.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
@@ -167,10 +167,6 @@ it('reports only deliver-owned markers as delivering, leaving standalone CI acti
 });
 
 it('keeps the slot available when the open board contains issues with historical workflow receipts', async () => {
-  const config = setup();
-  config.tasks.maxActive = 1;
-  boardState.issues = [issue(901), issue(902), issue(903)];
-  const board = boards.projectBoard(config, config.id);
 
   await withStartupFixture(async ({ config: installation, path }) => {
     const run = 'current-run', key = managementKey(path);
@@ -180,14 +176,14 @@ it('keeps the slot available when the open board contains issues with historical
     const database = new DatabaseSync(join(installation.state.directory, 'workflow.sqlite'));
     try {
       database.prepare('INSERT INTO workflow_assignment VALUES (?, ?, ?)').run('ended-run', 901, 'old requirements');
-      const observe = vi.spyOn(flow, 'observeFlow').mockImplementation((_config, _project, active) => flowFacts(config, board, Date.now(), [], active));
-      expect(observeCoordinatorFlow(path, run, [])?.wouldWake).toEqual([]);
-      expect(observe.mock.lastCall?.[2]).toEqual(new Set([902]));
+      const observe = vi.spyOn(ready, 'observeReadyWork').mockImplementation((_config, active) => active.size ? null : { states: [[901, true], [902, true], [903, true]], complete: true });
+      expect(observeCoordinatorFlow(path, run, [])).toBeNull();
+      expect(observe.mock.lastCall?.[1]).toEqual(new Set([902]));
 
       database.prepare('INSERT INTO workflow_delivery VALUES (?, ?, ?, ?, ?, ?, ?, 1)')
         .run(run, 'maddevsio/i247', 904, 'head', 'main', 'base', 'tested');
       expect(observeCoordinatorFlow(path, run, [])?.wouldWake).toEqual([901, 902, 903]);
-      expect(observe.mock.lastCall?.[2]).toEqual(new Set());
+      expect(observe.mock.lastCall?.[1]).toEqual(new Set());
     } finally {
       database.close();
     }

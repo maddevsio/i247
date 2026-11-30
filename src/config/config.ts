@@ -123,6 +123,7 @@ export const configSchema = z.strictObject({
     environmentId: z.union([z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/), environmentReference]).describe("Linked T3 environment ID."),
     management: z.strictObject({
       ref: z.string().regex(/^[a-z][a-z0-9-]*$/).describe("Installed management workflow name."),
+      reworkLimit: z.int().nonnegative().optional().describe("Maximum task rework attempts after the initial candidate. Defaults to 5."),
       intervals: z.strictObject({
         supervisorWaitMs: z.int().positive().describe("Maximum T3 wait before the next supervisor pass in milliseconds."),
         coordinatorWaitMs: z.int().positive().describe("Maximum T3 wait before the next coordinator pass in milliseconds."),

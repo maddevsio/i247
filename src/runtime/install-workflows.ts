@@ -5,11 +5,10 @@ import { dirname, join } from 'node:path';
 /** Retain prior versions while T3 runs may still reference them. */
 export function installWorkflows(root: string, t3Home = process.env.T3CODE_HOME || join(homedir(), '.t3')) {
   const directory = join(t3Home, 'workflows');
-  for (const path of ['v9/shared.ts', 'v12/task.ts', 'task-implementation/task.ts', 'v20/roles.ts', 'coordinator-flow.ts', 'v17/notification.ts']) installFile(join(root, 'workflows', path), join(directory, path));
-  installFile(join(root, 'workflows', 'task-implementation.ts'), join(directory, 'i247-task-implementation.1.ts'));
+  for (const path of ['v9/shared.ts', 'v12/task.ts', 'task-implementation-v2/task.ts', 'v20/roles.ts', 'coordinator-flow-v25.ts', 'v17/notification.ts']) installFile(join(root, 'workflows', path), join(directory, path));
   installFile(join(root, 'workflows', 'observe-host.ts'), join(directory, 'i247-observe-host.6.ts'));
   installFile(join(root, 'workflows', 'retry-acceptance.ts'), join(directory, 'i247-retry-acceptance.4.ts'));
-  return installFile(join(root, 'workflows', 'management.ts'), join(directory, 'i247-management.24.ts'));
+  return installFile(join(root, 'workflows', 'management.ts'), join(directory, 'i247-management.25.ts'));
 }
 
 function installFile(source: string, target: string) {

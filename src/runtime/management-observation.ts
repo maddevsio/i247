@@ -14,7 +14,7 @@ import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, re
 import { crossedThresholds } from '../sensors/sensor-threshold.js';
 import { activeManagementPolicy } from './active-management-policy.js';
 import { managementKey, managementStopped, readManagement, recordedManagementRun } from './management-state.js';
-import { observeFlow } from '../sensors/flow.js';
+import { observeReadyWork } from '../sensors/flow-ready.js';
 import { verifyActiveManagementRun } from './workflow-receipts.js';
 import { managementRoute } from '../task/workflow-task-admission.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
@@ -121,7 +121,7 @@ export function managementRoleContext(path: string, audience: ManagementAudience
 }
 
 /** Unknown observations preserve the last known readiness period. */
-export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[], selectedIssue?: number) {
+export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[]) {
   try {
     const config = loadConfig(path);
     const key = managementKey(path);
@@ -141,14 +141,14 @@ export function observeCoordinatorFlow(path: string, run: string, recorded: read
     const stopped = { stopped: true, wouldWake: [], recorded };
     if (before === 'stopped') return stopped;
     if (!before || config.sensors?.flow?.enabled === false) return null;
-    const flow = observeFlow(config, config.id, before);
+    const flow = observeReadyWork(config, before);
     const after = assignments();
     if (after === 'stopped') return stopped;
-    if (!isDeepStrictEqual(before, after)) return null;
-    const wouldWake = flow.readyIssues.filter(issue => !recorded.includes(issue)
-      && (selectedIssue === undefined || selectedIssue === issue));
-    const current = new Set([...recorded, ...wouldWake]);
-    return { stopped: false, wouldWake, recorded: flow.eligibleIssues.filter(issue => current.has(issue)) };
+    if (!flow || !isDeepStrictEqual(before, after)) return null;
+    const states = new Map(flow.states);
+    const wouldWake = flow.states.filter(([issue, ready]) => ready === true && !recorded.includes(issue)).map(([issue]) => issue);
+    const retained = recorded.filter(issue => states.get(issue) !== false && (states.has(issue) || !flow.complete));
+    return { stopped: false, wouldWake, recorded: [...new Set([...retained, ...wouldWake])] };
   } catch {
     return null;
   }

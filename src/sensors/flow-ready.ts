@@ -1,0 +1,50 @@
+import { z } from 'zod';
+import type { FactoryConfig } from '../config/config.js';
+import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { githubCompleteConnection, githubConnection } from '../github/github-graphql-pagination.js';
+import { assertNativeIdentity } from '../native/native-read.js';
+import { nativeReference } from '../native/native-schema.js';
+import { readStoredBodyState } from '../publication/github-body.js';
+import { labelsRelations } from '../task-fields/labels-read.js';
+import { admissionRefusal } from '../task/task-state.js';
+
+// One server-filtered page, with no PR inventory, CI reads or per-issue requests.
+const readyQuery = `query($owner:String!,$name:String!,$ready:String!){
+ repository(owner:$owner,name:$name){issues(first:20,states:OPEN,labels:[$ready],orderBy:{field:UPDATED_AT,direction:DESC}){
+ pageInfo{hasNextPage endCursor} nodes{number url body issueType{id}
+ labels(first:20){pageInfo{hasNextPage} nodes{name}}
+ blockedBy(first:10){pageInfo{hasNextPage} nodes{id number url state}}
+ }}} rateLimit{cost remaining resetAt}}`;
+
+const node = z.object({
+  number: z.int().positive(), url: z.url(), body: z.string(), issueType: z.object({ id: z.string() }).nullable(),
+  labels: githubCompleteConnection(z.object({ name: z.string() })), blockedBy: githubConnection(nativeReference),
+});
+const response = z.object({ repository: z.object({ issues: githubConnection(node) }) });
+
+export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<number>) {
+  const repository = config.githubReadiness?.repository;
+  const ceiling = config.tasks.maxActive;
+  if (!repository || ceiling === undefined || active.size >= ceiling) return null;
+  const [owner, name] = repository.split('/');
+  const page = response.parse(githubGraphqlRequest(readyQuery, { owner, name, ready: config.policy.taskReadyLabel })).repository.issues;
+  const states = page.nodes.map(issue => {
+    assertNativeIdentity(repository, issue.number, issue);
+    return [issue.number, readyState(config, issue, active)] as const;
+  });
+  return { states, complete: !page.pageInfo.hasNextPage };
+}
+
+function readyState(config: FactoryConfig, issue: z.infer<typeof node>, active: ReadonlySet<number>) {
+  const labels = issue.labels.nodes.map(label => label.name);
+  if (active.has(issue.number) || admissionRefusal(labels, config.policy)
+    || readStoredBodyState(issue.body, issue.url)?.assignment?.active) return false;
+  if (config.tasks.driver === 'labels') {
+    const types = labels.filter(label => label.startsWith('type:'));
+    if (types.length !== 1 || !types[0].slice('type:'.length)) return false;
+    // Dependency state in a labels receipt is historical, so it cannot prove readiness.
+    return labelsRelations(issue.body, issue.url).blockedBy.length ? null : true;
+  }
+  if (!issue.issueType || issue.blockedBy.nodes.some(blocker => blocker.state === 'OPEN')) return false;
+  return issue.blockedBy.pageInfo.hasNextPage ? null : true;
+}

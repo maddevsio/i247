@@ -1,0 +1,53 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import * as github from '../../src/github/github-graphql.js';
+import { replaceBodyState } from '../../src/publication/github-body.js';
+import { newTaskState } from '../../src/task/task-metadata.js';
+import { observeReadyWork } from '../../src/sensors/flow-ready.js';
+import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+
+afterEach(() => vi.restoreAllMocks());
+
+const page = <T>(nodes: T[], hasNextPage = false) => ({ nodes, pageInfo: { hasNextPage } });
+const issue = (number: number) => ({
+  number, url: `https://github.com/team/target/issues/${number}`, body: '',
+  issueType: { id: 'task' }, labels: page([{ name: 'ready' }]), blockedBy: page<{id: string; number: number; url: string; state: string}>([]),
+});
+
+it('reads a single ready-labelled page without fetching PRs or CI', async () => {
+  await withStartupFixture(async ({ config }) => {
+    config.githubReadiness!.repository = 'team/target';
+    config.tasks.maxActive = 2;
+    const blocked = { ...issue(3), blockedBy: page([{ id: 'dep', number: 1, url: issue(1).url, state: 'OPEN' }]) };
+    const backlog = { ...issue(4), labels: page([{ name: 'ready' }, { name: 'backlog' }]) };
+    const unknown = { ...issue(5), blockedBy: page([], true) };
+    const noType = { ...issue(6), issueType: null };
+    const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue({ repository: { issues: page([
+      issue(1), issue(2), blocked, backlog, unknown, noType,
+    ], true) } });
+    expect(observeReadyWork(config, new Set([1, 2]))).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+    expect(observeReadyWork(config, new Set([1]))).toEqual({
+      states: [[1, false], [2, true], [3, false], [4, false], [5, null], [6, false]], complete: false,
+    });
+    expect(read).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('issues(first:20,states:OPEN,labels:[$ready]'),
+      { owner: 'team', name: 'target', ready: 'ready' });
+    expect(read.mock.lastCall![0]).not.toMatch(/pullRequests|checkSuites/);
+  });
+});
+
+it('handles labels tasks and declines to infer capacity without a configured ceiling', async () => {
+  await withStartupFixture(async ({ config }) => {
+    config.githubReadiness!.repository = 'team/target';
+    delete config.tasks.maxActive;
+    expect(observeReadyWork(config, new Set())).toBeNull();
+    config.tasks.maxActive = 1;
+    config.tasks.driver = 'labels';
+    const ready = { ...issue(2), labels: page([{ name: 'ready' }, { name: 'type:Task' }]) };
+    const dependent = { ...issue(3), labels: ready.labels };
+    const state = newTaskState(dependent.url, '', '2026-11-30T00:00:00Z');
+    state.taskFields = { blockedBy: [{ id: 'dep', number: 1, url: issue(1).url, state: 'CLOSED' }] };
+    dependent.body = replaceBodyState('', state);
+    vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue({ repository: { issues: page([issue(1), ready, dependent]) } });
+    expect(observeReadyWork(config, new Set())).toEqual({ states: [[1, false], [2, true], [3, null]], complete: true });
+  });
+});
