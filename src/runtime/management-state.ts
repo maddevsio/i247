@@ -297,9 +297,15 @@ export function assignmentRun(database: DatabaseSync, key: string) {
   return recordedManagementRun(database, key);
 }
 
+export class ManagementLaunchReceiptPending extends VerbRefusal {
+  constructor() {
+    super('The management workflow has no confirmed launch receipt.');
+  }
+}
+
 export function recordedManagementRun(database: DatabaseSync, key: string) {
   const run = database.prepare('SELECT run FROM management_run WHERE key = ?').get(key)?.run;
-  if (typeof run !== 'string') throw new VerbRefusal('The management workflow has no confirmed launch receipt.');
+  if (typeof run !== 'string') throw new ManagementLaunchReceiptPending();
   return run;
 }
 
@@ -313,7 +319,7 @@ export async function stopManagement(config: FactoryConfig, key: string) {
 
 export async function updateManagement<T>(config: FactoryConfig, key: string, operation: (database: DatabaseSync) => T) {
   const path = workflowDatabasePath(config, true);
-  if (!existsSync(path)) throw new VerbRefusal('The management workflow has no confirmed launch receipt.');
+  if (!existsSync(path)) throw new ManagementLaunchReceiptPending();
   const { DatabaseSync: OpenDatabase } = await import('node:sqlite');
   const database = new OpenDatabase(path);
   try {

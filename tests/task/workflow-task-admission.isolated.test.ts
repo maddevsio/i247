@@ -36,7 +36,11 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     writeFileSync(path, stringify(config));
     await expect(assignWorkflowTask(path, 879)).rejects.toThrow('not selected');
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('no confirmed launch');
+    // Resolve starts before the CLI persists the receipt for this same run.
+    const route = expect(managementRoute(path)).rejects.toThrow('must have supervision.read');
+    await new Promise(resolve => setImmediate(resolve));
     await recordManagementRun(config, managementKey(path), () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
+    await route;
 
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('No coordinator assignment');
     await expect(managementRoute(path)).rejects.toThrow('must have supervision.read');

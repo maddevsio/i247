@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { managementIntervals } from '../runtime/management-intervals.js';
 import { createHash } from 'node:crypto';
@@ -13,7 +14,7 @@ import { github } from '../pr/pr-observation.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { requireReadyTask } from '../task/task-state.js';
-import { currentManagementRun, managementKey, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
+import { ManagementLaunchReceiptPending, currentManagementRun, managementKey, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
 
 import { verifyManagementAgentReceipt } from '../runtime/workflow-receipts.js';
 
@@ -77,12 +78,24 @@ export async function claimWorkflowTask(configPath: string, issue: number, recei
 }
 
 
+async function waitForManagementLaunch(config: FactoryConfig, key: string) {
+  const deadline = performance.now() + 30_000;
+  for (;;) {
+    try {
+      return await currentManagementRun(config, key);
+    } catch (error) {
+      if (!(error instanceof ManagementLaunchReceiptPending) || performance.now() >= deadline) throw error;
+      await delay(250);
+    }
+  }
+}
+
 export async function managementRoute(configPath: string) {
   const config = loadConfig(configPath);
   const project = t3Project(config);
   const repository = config.githubReadiness?.repository;
   if (!project || !repository) throw new VerbRefusal('Management workflow requires a T3 project and a GitHub repository.');
-  const run = await currentManagementRun(config, managementKey(configPath));
+  const run = await waitForManagementLaunch(config, managementKey(configPath));
   const supervisor = config.topology.entrypoint;
   if (!config.roles[supervisor].permissions.includes('supervision.read')) throw new VerbRefusal('The workflow entrypoint must have supervision.read.');
   const route = (role: string) => {
