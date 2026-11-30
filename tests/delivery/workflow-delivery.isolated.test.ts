@@ -4,6 +4,7 @@ import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
 import * as target from '../../src/ci/ci-merge-result.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
+import { deliverAssignedWorkflowTask } from '../../src/delivery/workflow-delivery.js';
 import * as githubProcess from '../../src/github/github-process.js';
 import * as github from '../../src/pr/pr-observation.js';
 import * as decisions from '../../src/publication/workflow-decisions.js';
@@ -130,11 +131,17 @@ it.each([
 });
 
 it('observes a lost merge response before retrying and closes the issue once', async () => {
-  await withDeliveryFixture(async ({ native, invoke, output, verified }) => {
+  await withDeliveryDatabase(async ({ native, invoke, output, verified, path, assignment, candidate }, database) => {
     native.state.loseReply = true;
     await expect(invoke()).rejects.toThrow('inspect task-status and PR merge state');
     expect(native.state.merged).toBe(true);
     expect(native.state.closed).toBe(false);
+    database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)');
+    const actor = { role: 'dispatcher', sessionId: 'coordinator' };
+    await expect(deliverAssignedWorkflowTask(path, actor, assignment, candidate)).rejects.toThrow('STOP is active');
+    expect(mutations(native)).toEqual([['pr', 'merge']]);
+    expect(native.state.closed).toBe(false);
+    database.exec('DELETE FROM management_stop');
     await invoke();
     await invoke();
     expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({ merged: true, closed: true, verification: { status: 'matched' } });
@@ -215,5 +222,21 @@ it.each([false, true])('checks the account before merge or recovery writes (merg
     native.state.viewer = 'different-account';
     await expect(invoke()).rejects.toThrow('Authenticated account is not the configured sole body writer');
     expect(mutations(native)).toEqual(merged ? [['pr', 'merge']] : []);
+  });
+});
+
+it('delivers only the admitted T3 result and reconciles a replay without duplicate mutations', async () => {
+  await withDeliveryFixture(async ({ native, path, assignment, candidate }) => {
+    const actor = { role: 'dispatcher', sessionId: 'coordinator' };
+    const deliver = (scope = assignment, revision = candidate) => deliverAssignedWorkflowTask(path, actor, scope, revision);
+    await expect(deliver({ ...assignment, run: 'another-run' })).rejects.toThrow('changed before delivery');
+    await expect(deliver({ ...assignment, requirements: 'superseded scope' })).rejects.toThrow('changed before delivery');
+    await expect(deliver(assignment, { ...candidate, head: mergedCommit })).rejects.toThrow('changed before delivery');
+    await expect(deliver(assignment, { ...candidate, repository: 'other/repo' })).rejects.toThrow('changed before delivery');
+    expect(mutations(native)).toEqual([]);
+    const delivered = { head, merged: true, closed: true };
+    await expect(deliver()).resolves.toMatchObject(delivered);
+    await expect(deliver()).resolves.toMatchObject(delivered);
+    expect(native.write).toHaveBeenCalledTimes(2);
   });
 });

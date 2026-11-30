@@ -30,7 +30,7 @@ type Route = ReturnType<typeof implementationRoute>;
 type Settings = ReturnType<typeof readinessForIssue>;
 type Selected = { assignment: WorkflowAssignment; candidate: WorkflowCandidate };
 
-export async function deliverWorkflow(config: FactoryConfig, actor: Actor, raw: unknown, path: string) {
+export async function deliverWorkflow(config: FactoryConfig, actor: Actor, raw: unknown, path: string, expected?: Selected) {
   const input = verbInput.parse(raw);
   if (input.command !== 'deliver' || input.projectId !== config.id || config.t3?.management?.params.issue !== input.issue) {
     throw new VerbRefusal('Delivery requires the selected T3 installation and assigned issue.');
@@ -49,7 +49,20 @@ export async function deliverWorkflow(config: FactoryConfig, actor: Actor, raw: 
     throw new VerbRefusal('Delivery requires the recorded T3 candidate for this issue and repository.');
   }
   const selected = { assignment: stored.assignment, candidate: stored.candidate };
+  if (expected) requireAdmittedSelection(selected, expected);
   return withIssueWriter(contract.repository, input.pr, () => executeWorkflowDelivery(config, actor, path, route, selected));
+}
+
+function requireAdmittedSelection(selected: Selected, expected: Selected) {
+  if (selected.assignment.run !== expected.assignment.run || selected.assignment.requirements !== expected.assignment.requirements
+    || selected.candidate.head !== expected.candidate.head || selected.candidate.repository !== expected.candidate.repository) {
+    throw new VerbRefusal('The admitted T3 assignment or candidate changed before delivery.');
+  }
+}
+
+export function deliverAssignedWorkflowTask(path: string, actor: Actor, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
+  const config = loadConfig(path);
+  return deliverWorkflow(config, actor, { command: 'deliver', projectId: config.id, issue: assignment.issue, pr: candidate.pr }, path, { assignment, candidate });
 }
 
 async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path: string, route: Route, selected: Selected) {
@@ -69,8 +82,10 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
   requireSelectedPull(finished, route, candidate);
   const verification = observeDeliveryVerification(settings, candidate.pr, finished, { expectedBase: intent.base, testedMerge: intent.tested });
   if (verification.status !== 'matched') throw new VerbRefusal(verification.warning!);
+  assertManagementRunning(config, path);
   closeAndReadback(forge);
   await finishWorkflowDelivery(config, path, selected, intent);
+  assertManagementRunning(config, path);
   const branchCleanup = forge.cleanup(finished.head);
   return { command: 'deliver', alias: roleAlias(config, actor.role), requestId: `deliver-${assignment.issue}-${candidate.pr}-${candidate.head}`,
     head: candidate.head, merged: true, closed: true,

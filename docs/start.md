@@ -44,6 +44,12 @@ specific installation if needed.
 Diagnostics can report `workflow-ready` even when the workflow has no issue
 selected. Confirm the issue setting before starting.
 
+For a one-shot run, select one issue and omit management observation intervals.
+After CI, review and acceptance, the workflow uses the coordinator's delivery
+permissions to run guarded delivery for the admitted PR. The run finishes
+after it verifies the merge and issue closure. If delivery is refused, the
+workflow records the error in the delivery step.
+
 ## 3. Have the owner explicitly start the workflow
 
 Before the first start, add `/.i247/` to the target repository’s `.gitignore`

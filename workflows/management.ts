@@ -13,7 +13,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 22, payload: Schema.Struct({
+  { version: 23, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -38,7 +38,9 @@ export default T3.workflow(
     })] : [];
     if (!selected.intervals) {
       if (!assignment) return yield* T3.stop(claimed?.blocked ?? "Coordinator did not select the owner-approved issue");
-      return yield* work[0];
+      const finished = yield* work[0];
+      if (finished.outcome !== 'completed') return yield* T3.stop(finished.reason);
+      return yield* deliverAssignedTask(paths, assignment, finished.value, selected.coordinator.role, coordinator);
     }
 
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget };
@@ -83,5 +85,17 @@ function* claimAssignment(paths: Runtime, run: string, repository: string, issue
     returns: Schema.Struct({ assignment: Schema.NullOr(scope), blocked: Schema.NullOr(Schema.String) }),
   }, Effect.tryPromise(async () => {
     return (await taskOperations(paths.runtimeRoot)).observeWorkflowClaim(paths.configPath, issue, choice.thread);
+  }));
+}
+
+function deliverAssignedTask(paths: Runtime, assignment: typeof scope.Type, candidate: {
+  pr: number; head: string; repository: string;
+}, role: string, coordinator: T3Thread) {
+  return T3.step("deliver-admitted-task", {
+    returns: Schema.Struct({ head: Schema.String, merged: Schema.Boolean, closed: Schema.Boolean }),
+  }, Effect.tryPromise(async () => {
+    const source = new URL('../delivery/workflow-delivery.js', paths.runtimeRoot);
+    const { deliverAssignedWorkflowTask } = await import(source.href) as typeof import('../src/delivery/workflow-delivery.js');
+    return deliverAssignedWorkflowTask(paths.configPath, { role, sessionId: coordinator.threadId }, assignment, candidate);
   }));
 }
