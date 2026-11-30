@@ -148,7 +148,7 @@ export function prepareSourceRelease(release: string, ref: string, env: NodeJS.P
 
 /** Fresh releases never share dependencies with the development checkout or each other. */
 export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): boolean {
-  if (!['harness-install', 'harness-update', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
+  if (!['harness-install', 'update', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
   const stage = action === 'harness-rollback' ? null : (release: string, current: string | null) => {
     const config = loadConfig(configPath);
     const smoke = config.harnessSmoke;
