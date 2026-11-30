@@ -14,7 +14,7 @@ import { github } from '../pr/pr-observation.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { requireReadyTask } from '../task/task-state.js';
-import { ManagementLaunchReceiptPending, currentManagementRun, managementKey, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
+import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, managementKey, readManagement, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
 
 import { verifyManagementAgentReceipt } from '../runtime/workflow-receipts.js';
 
@@ -81,16 +81,26 @@ export async function claimWorkflowTask(configPath: string, issue: number, recei
 const launchReceiptTimeoutMs = 30_000;
 const launchReceiptPollMs = 250;
 
-async function waitForManagementLaunch(config: FactoryConfig, key: string) {
+async function waitForManagementLaunch(config: FactoryConfig, configPath: string) {
+  const key = managementKey(configPath);
   const deadline = performance.now() + launchReceiptTimeoutMs;
   for (;;) {
     try {
-      return await currentManagementRun(config, key);
+      const run = readManagement(config, configPath, database => assignmentRun(database, key));
+      if (run === null) throw new ManagementLaunchReceiptPending();
+      return run;
     } catch (error) {
-      if (!(error instanceof ManagementLaunchReceiptPending) || performance.now() >= deadline) throw error;
-      await delay(launchReceiptPollMs);
+      const remaining = deadline - performance.now();
+      if (remaining <= 0 || !(error instanceof ManagementLaunchReceiptPending || isSqliteBusy(error))) throw error;
+      await delay(Math.min(launchReceiptPollMs, remaining));
     }
   }
+}
+
+// SQLite read connections have no busy timeout. Yield before retrying a held lock.
+function isSqliteBusy(error: unknown) {
+  const sqliteBusy = 5;
+  return error instanceof Error && 'errcode' in error && error.errcode === sqliteBusy;
 }
 
 export async function managementRoute(configPath: string) {
@@ -98,7 +108,7 @@ export async function managementRoute(configPath: string) {
   const project = t3Project(config);
   const repository = config.githubReadiness?.repository;
   if (!project || !repository) throw new VerbRefusal('Management workflow requires a T3 project and a GitHub repository.');
-  const run = await waitForManagementLaunch(config, managementKey(configPath));
+  const run = await waitForManagementLaunch(config, configPath);
   const supervisor = config.topology.entrypoint;
   if (!config.roles[supervisor].permissions.includes('supervision.read')) throw new VerbRefusal('The workflow entrypoint must have supervision.read.');
   const route = (role: string) => {
