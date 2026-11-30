@@ -30,7 +30,8 @@ export default T3.workflow(
     if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");
     if (issue === undefined && !selected.intervals) return yield* T3.stop("No owner-selected issue is configured");
 
-    const initialFlow = yield* observeCoordinatorReadiness(paths, "initial", selected.run, [], issue);
+    const flowScope = { ...paths, run: selected.run, issue };
+    const initialFlow = yield* observeCoordinatorReadiness(flowScope, "initial", []);
 
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
@@ -49,7 +50,7 @@ export default T3.workflow(
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget };
     return yield* Effect.all([
       ...work,
-      coordinatorFlowPasses(paths, selected.run, selected.intervals.coordinatorWaitMs, initialFlow.recorded),
+      coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded),
       rolePasses({ ...cycle, audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
       rolePasses({ ...cycle, audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
     ], { concurrency: 'unbounded' });

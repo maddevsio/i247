@@ -5,11 +5,12 @@ const observation = Schema.NullOr(Schema.Struct({
   stopped: Schema.Boolean, wouldWake: Schema.Array(Schema.Number), recorded: Schema.Array(Schema.Number),
 }));
 
-export function* observeCoordinatorReadiness(
-  paths: typeof runtime.Type, round: string, run: string, recorded: readonly number[], issue?: number,
-) {
+type FlowScope = typeof runtime.Type & { run: string; issue: number | undefined };
+
+export function* observeCoordinatorReadiness(scope: FlowScope, round: string, recorded: readonly number[]) {
+  const { configPath, runtimeRoot, run, issue } = scope;
   const result = yield* T3.step(`${round}-flow`, { returns: observation }, Effect.tryPromise(async () => {
-    return (await observationOperations(paths.runtimeRoot)).observeCoordinatorFlow(paths.configPath, run, recorded, issue);
+    return (await observationOperations(runtimeRoot)).observeCoordinatorFlow(configPath, run, recorded, issue);
   }));
   if (!result) return { stopped: false, recorded };
   if (result.wouldWake.length) {
@@ -20,13 +21,13 @@ export function* observeCoordinatorReadiness(
   return result;
 }
 
-export function coordinatorFlowPasses(paths: typeof runtime.Type, run: string, waitMs: number, initial: readonly number[]) {
+export function coordinatorFlowPasses(scope: FlowScope, waitMs: number, initial: readonly number[]) {
   return Effect.gen(function* () {
     let recorded = initial;
     for (let pass = 1; ; pass++) {
       const round = `coordinator-flow-pass-${pass}`;
       yield* T3.wait(`${round}-wait`, { returns: Schema.String, timeout: `${waitMs} millis` });
-      const result = yield* observeCoordinatorReadiness(paths, round, run, recorded);
+      const result = yield* observeCoordinatorReadiness(scope, round, recorded);
       if (result.stopped) return;
       recorded = result.recorded;
     }

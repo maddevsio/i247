@@ -18,7 +18,8 @@ it('records each observed readiness period once and keeps quiet without capacity
     const observe = vi.spyOn(flow, 'observeFlow').mockReturnValue(facts);
     expect(read([], 900)?.wouldWake).toEqual([]);
     expect(read([], 901)).toEqual({ stopped: false, wouldWake: [901], recorded: [901] });
-    expect(read([901])).toEqual({ stopped: false, wouldWake: [], recorded: [901] });
+    observe.mockReturnValueOnce({ ...facts, eligibleIssues: [901, 902], readyIssues: [901, 902] });
+    expect(read([901], 901)).toEqual({ stopped: false, wouldWake: [], recorded: [901] });
     observe.mockReturnValue({ ...facts, readyIssues: [] });
     expect(read([901])?.recorded).toEqual([901]);
     expect(read()?.wouldWake).toEqual([]);
