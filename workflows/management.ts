@@ -24,7 +24,7 @@ export default T3.workflow(
     const selected = yield* T3.step("resolve-management-roles", { returns: route }, Effect.tryPromise(async () => {
       const route = await (await taskOperations(runtimeRoot)).managementRoute(configPath);
       const contextBudget = (await observationOperations(runtimeRoot)).managementContextSettings(configPath);
-      const [supervisor, coordinator] = (await sensorOperations(runtimeRoot)).roleSensorLists(configPath, [route.supervisor.role, route.coordinator.role], ['host-load']);
+      const [supervisor, coordinator] = (await sensorOperations(runtimeRoot)).boundedManagementSensorLists(configPath, [route.supervisor.role, route.coordinator.role], ['host-load']);
       return { ...route, contextBudget, sensors: { supervisor, coordinator } };
     }));
     if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");

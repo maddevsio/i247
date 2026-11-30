@@ -9,28 +9,41 @@ import { labelsRelations } from '../task-fields/labels-read.js';
 import { admissionRefusal } from '../task/task-state.js';
 
 // One server-filtered page, with no PR inventory, CI reads or per-issue requests.
-const readyQuery = `query($owner:String!,$name:String!,$ready:String!){
+const readyQuery = `query($owner:String!,$name:String!,$ready:String!,$active:String!){
  repository(owner:$owner,name:$name){issues(first:20,states:OPEN,labels:[$ready],orderBy:{field:UPDATED_AT,direction:DESC}){
  pageInfo{hasNextPage endCursor} nodes{number url body issueType{id}
  labels(first:20){pageInfo{hasNextPage} nodes{name}}
  blockedBy(first:10){pageInfo{hasNextPage} nodes{id number url state}}
- }}} rateLimit{cost remaining resetAt}}`;
+ }}
+ activeLabel:label(name:$active){id}
+ active:issues(first:20,states:OPEN,labels:[$active]){pageInfo{hasNextPage} nodes{number}}
+ } rateLimit{cost remaining resetAt}}`;
 
 const node = z.object({
   number: z.int().positive(), url: z.url(), body: z.string(), issueType: z.object({ id: z.string() }).nullable(),
   labels: githubCompleteConnection(z.object({ name: z.string() })), blockedBy: githubConnection(nativeReference),
 });
-const response = z.object({ repository: z.object({ issues: githubConnection(node) }) });
+const response = z.object({ repository: z.object({
+  issues: githubConnection(node), activeLabel: z.object({ id: z.string() }).nullable(), active: githubConnection(z.object({ number: z.int().positive() })),
+}) });
 
 export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<number>) {
-  const repository = config.githubReadiness?.repository;
+  const contract = config.githubReadiness;
+  const activeLabel = contract?.issueStateLabels?.['in-progress'].name;
   const ceiling = config.tasks.maxActive;
-  if (!repository || ceiling === undefined || active.size >= ceiling) return null;
+  if (!contract || !activeLabel || ceiling === undefined || active.size >= ceiling) return null;
+  const repository = contract.repository;
   const [owner, name] = repository.split('/');
-  const page = response.parse(githubGraphqlRequest(readyQuery, { owner, name, ready: config.policy.taskReadyLabel })).repository.issues;
+  const observed = response.parse(githubGraphqlRequest(readyQuery, {
+    owner, name, ready: config.policy.taskReadyLabel, active: activeLabel,
+  })).repository;
+  if (!observed.activeLabel || observed.active.pageInfo.hasNextPage) return null;
+  const occupied = new Set([...active, ...observed.active.nodes.map(issue => issue.number)]);
+  if (occupied.size >= ceiling) return null;
+  const page = observed.issues;
   const states = page.nodes.map(issue => {
     assertNativeIdentity(repository, issue.number, issue);
-    return [issue.number, readyState(config, issue, active)] as const;
+    return [issue.number, readyState(config, issue, occupied)] as const;
   });
   return { states, complete: !page.pageInfo.hasNextPage };
 }

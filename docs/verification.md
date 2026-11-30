@@ -116,8 +116,10 @@ wake candidates. The receipt contained no assignment or task invocation steps.
 
 From v25, the `*-flow` checkpoint itself contains the diagnostic in its
 `wouldWake` field. The coordinator readiness probe queries one GitHub page of
-up to 20 open issues with the configured ready label. It reads no PR or CI
-inventory. A missing issue on an incomplete page does not reset deduplication.
+up to 20 open issues with the configured ready label and up to 20 with the
+managed in-progress label. It combines the latter with active workflow receipts.
+An unavailable or incomplete occupancy index produces an unknown observation.
+It reads no PR or CI inventory. A missing issue on an incomplete page does not reset deduplication.
 
 The v25 follow-up used the standard `i247 start` command in an isolated T3
 installation with no issue selected for assignment. Run
