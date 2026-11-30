@@ -54,9 +54,10 @@ const taskDecisionRow = z.object({
   verdict: z.string(), notes: z.string(), publication: z.url(), base: z.string(), tested: z.string(),
 });
 
-export function readWorkflowTaskState(config: FactoryConfig, configPath: string, issue: number) {
+export function readWorkflowTaskState(config: FactoryConfig, configPath: string, issue: number, activeQueueOnly = false) {
   const key = managementKey(configPath);
   return readManagement(config, configPath, (database, revision) => {
+    if (activeQueueOnly && revision < queueStorageRevision) return null;
     const join = revision >= queueStorageRevision
       ? 'JOIN workflow_assignment a ON a.run = m.run OR a.run IN (SELECT run FROM workflow_queue_task WHERE parent = m.run)'
       : 'JOIN workflow_assignment a ON a.run = m.run';
@@ -66,6 +67,7 @@ export function readWorkflowTaskState(config: FactoryConfig, configPath: string,
       LEFT JOIN workflow_implementer w ON w.run = a.run
       LEFT JOIN workflow_candidate c ON c.run = a.run
       WHERE m.key = ? AND a.issue = ?
+      ${activeQueueOnly ? 'AND a.run IN (SELECT run FROM workflow_queue_task WHERE parent = m.run AND finished = 0)' : ''}
     `).get(key, issue);
     if (!row) return null;
     const { run, requirements, threadId, environment, repository, pr, head } = taskStateRow.parse(row);
