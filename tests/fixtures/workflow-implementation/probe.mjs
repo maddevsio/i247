@@ -20,7 +20,7 @@ const events = [];
 const ciRequests = [];
 const effect = run => ({ *[Symbol.iterator]() { return yield run; } });
 
-globalThis.Effect = { fn: run => run, tryPromise: effect };
+globalThis.Effect = { fn: run => run, gen: run => ({ [Symbol.iterator]: run }), tryPromise: effect };
 globalThis.Schema = {
   Struct: fields => ({ fields }), NullOr: schema => schema,
   Union: schemas => schemas, Literal: value => value,
@@ -37,6 +37,13 @@ globalThis.T3 = {
     const attempt = name === 'implement-approved-issue' ? 0 : Number(name.split('-').at(-1));
     return { thread: options.thread, value: candidate(headFor(attempt)) };
   }),
+  invoke: (name, _definition, input, options) => effect(() => {
+    assert.deepEqual(input.assignment, assignment);
+    assert.equal(options.key, assignment.run);
+    events.push({ name });
+    return { outcome: 'completed', value: candidate(before) };
+  }),
+  wait: name => effect(() => { events.push({ name }); return { _tag: 'None' }; }),
   stop: reason => effect(() => { throw new Error(reason); }),
 };
 async function execute(iterator) {
@@ -88,13 +95,48 @@ const fixture = {
   },
 };
 
+async function checkQueueDelivery(input) {
+  let claimed = false;
+  let attempts = 0;
+  Object.assign(fixture, {
+    claimQueue: async () => {
+      const result = { stopped: claimed, assignment: claimed ? null : assignment, cursor: null };
+      claimed = true;
+      return result;
+    },
+    releaseSlot: async (_path, scope) => {
+      assert.deepEqual(scope, assignment);
+      assert.equal(attempts, 2);
+      return true;
+    },
+    readPass: async () => ({ stopped: failure === 'delivery-stop' && attempts === 1 }),
+    deliver: async (_path, actor, scope, revision) => {
+      assert.deepEqual(actor, { role: 'dispatch', sessionId: worker.threadId });
+      assert.deepEqual(scope, assignment);
+      assert.deepEqual(revision, candidate(before));
+      if (++attempts === 1) throw new Error('GitHub temporarily unavailable before merge');
+      return { merged: true, closed: true };
+    },
+  });
+  adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass' });
+  adapter('task/workflow-task-admission.js', { claimManagementQueuePage: 'claimQueue', releaseManagementQueueSlot: 'releaseSlot' });
+  adapter('delivery/workflow-delivery.js', { deliverAssignedWorkflowTask: 'deliver' });
+  const { queueLanes } = await import('../../../workflows/management-queue-v28.ts');
+  const [lane] = queueLanes({ ...input, run: assignment.run, coordinator: worker, role: 'dispatch', waitMs: 1 }, 1);
+  assert.equal(await execute(lane[Symbol.iterator]()), 'STOP is active');
+  assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, 1);
+  assert(events.some(event => event.name === 'queue-1-1-deliver-1-retry'));
+  assert.equal(attempts, failure === 'delivery-stop' ? 1 : 2);
+  assert.equal(events.filter(event => event.name === 'queue-1-1-release').length, failure === 'delivery-stop' ? 0 : 1);
+}
+
 function adapter(path, names) {
   writeFileSync(join(sandbox, path), Object.entries(names).map(([name, key]) => `export const ${name} = globalThis.i247Fixture.${key};`).join('\n'));
 }
 
 try {
   globalThis.i247Fixture = fixture;
-  for (const module of ['runtime', 'task', 'ci', 'publication']) mkdirSync(join(sandbox, module));
+  for (const module of ['runtime', 'task', 'ci', 'publication', 'delivery']) mkdirSync(join(sandbox, module));
   writeFileSync(join(sandbox, 'package.json'), '{"type":"module"}');
   adapter('task/workflow-task-admission.js', { assignWorkflowTask: 'assign' });
   adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', submitImplementation: 'submit' });
@@ -103,7 +145,9 @@ try {
 
   const { task } = await import('../../../workflows/task-implementation-v3/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
-  if (failure === 'infra') {
+  if (failure === 'delivery' || failure === 'delivery-stop') {
+    await checkQueueDelivery(input);
+  } else if (failure === 'infra') {
     await assert.rejects(execute(task.run(input)), /Candidate CI failure/);
     assert(!events.some(event => event.name.startsWith('rework-')));
   } else if (failure === 'acceptance-limit') {

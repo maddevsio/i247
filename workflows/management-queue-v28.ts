@@ -1,4 +1,4 @@
-import { attemptQueuedDelivery } from './management-delivery.ts';
+import { attemptQueuedDelivery, candidateReceipt } from './management-delivery.ts';
 import { observationOperations } from './management-observation.ts';
 import { task } from './task-implementation-v3/task.ts';
 import { runtime, scope, taskOperations } from './v9/shared.ts';
@@ -25,10 +25,11 @@ function consumeQueue(lane: Lane, slot: number) {
         }
       }));
       if (selected.stopped) return 'STOP is active';
-      if (selected.assignment) yield* runQueuedTask(lane, round, selected.assignment);
+      if (selected.assignment && !(yield* runQueuedTask(lane, round, selected.assignment))) return 'STOP is active';
       cursor = selected.cursor;
       if (!selected.assignment && cursor === null) {
-        yield* T3.wait(`${round}-wait`, { returns: Schema.String, timeout: `${lane.waitMs} millis` });
+        const checkpoint = selected.failure ? 'observation-failed' : 'wait';
+        yield* T3.wait(`${round}-${checkpoint}`, { returns: Schema.String, timeout: `${lane.waitMs} millis` });
       }
     }
   });
@@ -37,11 +38,29 @@ function consumeQueue(lane: Lane, slot: number) {
 function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type) {
   const { configPath, runtimeRoot, launcherPath } = lane;
   const finished = yield* T3.invoke(`run-queued-task-${assignment.issue}`, task, { configPath, runtimeRoot, launcherPath, assignment }, { key: assignment.run });
-  const reason = finished.outcome === 'completed'
-    ? yield* attemptQueuedDelivery(`${round}-deliver`, lane, assignment, finished.value, lane.role, lane.coordinator)
-    : finished.reason;
-  if (reason) yield* T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
-    (await observationOperations(lane.runtimeRoot)).recordManagementTaskOutcome(lane.configPath, assignment, { reason })));
+  if (finished.outcome === 'completed') {
+    if (!(yield* deliverAcceptedCandidate(lane, round, assignment, finished.value))) return false;
+  } else {
+    const reason = finished.reason;
+    yield* T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
+      (await observationOperations(runtimeRoot)).recordManagementTaskOutcome(configPath, assignment, { reason })));
+  }
   yield* T3.step(`${round}-release`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
     (await taskOperations(lane.runtimeRoot)).releaseManagementQueueSlot(lane.configPath, assignment)));
+  return true;
+}
+
+function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof scope.Type, candidate: typeof candidateReceipt.Type) {
+  // T3 retains the completed child result and each attempt. Keep this slot until guarded delivery succeeds.
+  for (let attempt = 1; ; attempt++) {
+    const step = `${round}-deliver-${attempt}`;
+    const stopped = yield* T3.step(`${step}-stop`, { returns: Schema.Boolean }, Effect.tryPromise(async () => {
+      const operations = await observationOperations(lane.runtimeRoot);
+      return (await operations.readManagementRolePass(lane.configPath, lane.run, lane.role)).stopped;
+    }));
+    if (stopped) return false;
+    const reason = yield* attemptQueuedDelivery(step, lane, assignment, candidate, lane.role, lane.coordinator);
+    if (reason === null) return true;
+    yield* T3.wait(`${step}-retry`, { returns: Schema.String, timeout: `${lane.waitMs} millis` });
+  }
 }

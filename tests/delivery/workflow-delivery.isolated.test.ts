@@ -250,3 +250,16 @@ it('delivers only the admitted T3 result and reconciles a replay without duplica
     expect(native.read).not.toHaveBeenCalledWith(`repos/${candidate.repository}/pulls/908`);
   });
 });
+
+it('retries a transient pre-merge observation with the same accepted head and a single merge', async () => {
+  await withDeliveryFixture(async ({ native, path, assignment, candidate, observeTuple, verified }) => {
+    const actor = { role: 'dispatcher', sessionId: 'coordinator' };
+    observeTuple.mockImplementationOnce(() => { throw new Error('temporary GitHub outage'); });
+    const deliver = () => deliverAssignedWorkflowTask(path, actor, assignment, candidate);
+    await expect(deliver()).rejects.toThrow('temporary GitHub outage');
+    expect(mutations(native)).toEqual([]);
+    await expect(deliver()).resolves.toMatchObject({ head: candidate.head, merged: true, closed: true });
+    expect(verified).toHaveBeenCalledTimes(2);
+    expect(mutations(native)).toEqual([['pr', 'merge'], ['issue', 'close']]);
+  });
+});

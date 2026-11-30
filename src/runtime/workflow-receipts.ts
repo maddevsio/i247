@@ -1,3 +1,4 @@
+import { readT3WorkflowSteps } from './t3-workflow-steps.js';
 import { workflowTaskParent } from './management-queue-scope.js';
 import { promisify } from 'node:util';
 import { z } from 'zod';
@@ -44,13 +45,13 @@ export async function verifyTaskAgentReceipt(parentId: string, name: string, exp
 }
 
 export async function readTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string) {
-  const child = await taskRun(parentId);
+  const child = await taskRun(parentId, briefing ? [name, briefing] : [name]);
   const result = verifyAgentAfterBriefing(child.steps, name, expected, briefing);
   return { runId: child.run.runId, result };
 }
 
 export async function verifyRejectedAcceptance(parentId: string, publication: string) {
-  const child = await taskRun(parentId);
+  const child = await taskRun(parentId, []);
   if (child.run.status !== 'stopped' || child.run.detail !== `Acceptance refused: ${publication}`) {
     throw new VerbRefusal('The original T3 task is not stopped at this published acceptance refusal.');
   }
@@ -61,15 +62,16 @@ export async function verifyAcceptanceRetryAgent(runId: string, expected: Workfl
   return verifyAgentAfterBriefing(steps, 'decision-acceptance', expected, 'briefing-acceptance');
 }
 
-async function taskRun(taskId: string) {
+async function taskRun(taskId: string, names: readonly string[]) {
   const { parent: parentId, issue } = workflowTaskParent(taskId);
   const start = issue === null ? 'run-assigned-task/start' : `run-queued-task-${issue}/start`;
-  const parent = await show(parentId);
+  const targeted = issue !== null;
+  const parent = targeted ? observation.parse(readT3WorkflowSteps(parentId, [start])) : await show(parentId);
   const childId = parent.steps.find(step => step.name === start && step.kind === 'step' && step.status === 'completed')?.result;
   if (parent.run.runId !== parentId || parent.run.workflow !== 'i247-management' || typeof childId !== 'string' || !childId) {
     throw new VerbRefusal('T3 has no confirmed task run for this management workflow.');
   }
-  const child = await show(childId);
+  const child = targeted ? observation.parse(readT3WorkflowSteps(childId, names)) : await show(childId);
   if (child.run.runId !== childId || !['i247-task', 'i247-task-implementation'].includes(child.run.workflow) || child.run.parentRunId !== parentId) {
     throw new VerbRefusal('T3 task run does not belong to the confirmed management workflow.');
   }
@@ -79,6 +81,13 @@ async function taskRun(taskId: string) {
 export async function verifyManagementAgentReceipt(runId: string, name: string, expected: WorkflowThread, briefing?: string) {
   const { steps } = await namedWorkflow(runId, 'i247-management', 'T3 did not confirm the management workflow.');
   return verifyAgentAfterBriefing(steps, name, expected, briefing);
+}
+
+export function verifyManagementQueueCoordinator(runId: string, expected: WorkflowThread) {
+  const name = 'coordinator-briefing';
+  const { run, steps } = observation.parse(readT3WorkflowSteps(runId, [name]));
+  if (run.runId !== runId || run.workflow !== 'i247-management') throw new VerbRefusal('T3 did not confirm the management workflow.');
+  return verifyAgent(steps, name, expected);
 }
 
 async function namedWorkflow(runId: string, workflow: string, refusal: string) {

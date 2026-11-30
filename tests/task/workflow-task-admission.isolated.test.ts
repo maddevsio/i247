@@ -1,6 +1,7 @@
+import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import * as observations from '../../src/pr/pr-observation.js';
 import * as readiness from '../../src/sensors/flow-ready.js';
 import * as native from '../../src/native/native-read.js';
@@ -161,14 +162,19 @@ function prepareContinuousRoute(config: Parameters<typeof recordManagementRun>[0
   writeFileSync(path, stringify(config));
 }
 
-it('admits independent work while a dependency is open and later admits the waiting issue under the same management run', async () => {
-  await withStartupFixture(async ({ config, path }) => {
+it('admits independent work with a large history and revisits a dependency under the same management run', async () => {
+  await withStartupFixture(async ({ config, path, root }) => {
     const { key, receipt } = await prepareQueue(config, path);
     await expect(recordManagementRun(config, key, () => ({ ...receipt, runId: 'duplicate' }))).rejects.toThrow('different run');
     const observe = vi.spyOn(readiness, 'observeReadyWork').mockImplementation((_config, _active, page) => ({
       states: page?.waiting ? [[879, true]] : [[878, true]], external: [], complete: true, cursor: null,
     }));
-    vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockResolvedValue({ briefingRead: true });
+    vi.stubEnv('T3CODE_HOME', root);
+    writeT3WorkflowJournal(root, [{
+      run: { ...receipt, parentRunId: null },
+      steps: [{ name: 'coordinator-briefing', kind: 'agent', status: 'completed',
+        threadId: owner.threadId, environmentId: owner.environment, result: { briefingRead: true } }],
+    }], receipt.runId);
     const delayedUrl = 'https://github.com/team/target/issues/879';
     vi.spyOn(observations, 'github').mockImplementation(resource => resource.endsWith('/879')
       ? { ...issue, number: 879, html_url: delayedUrl, labels: [{ name: 'waiting' }] } : issue);
@@ -241,7 +247,7 @@ it('bounds queue reads and verifies scope, capacity and the selected coordinator
     await expect(claimManagementQueuePage(path, {
       parent: receipt.runId, checkpoint: 'wrong-environment', cursor: null, coordinator: { ...owner, environment: 'foreign' },
     })).rejects.toThrow('another environment');
-    vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockResolvedValue({ briefingRead: true });
+    vi.spyOn(receipts, 'verifyManagementQueueCoordinator').mockReturnValue({ briefingRead: true });
     vi.spyOn(observations, 'github').mockImplementationOnce(() => { throw new Error('GitHub unavailable'); });
     await expect(claim('transport')).rejects.toThrow('GitHub unavailable');
     const admitted = { parent: receipt.runId, checkpoint: 'persisted', coordinator: owner, issue: 878, requirements: 'retained', external: [] };
@@ -257,3 +263,5 @@ it('bounds queue reads and verifies scope, capacity and the selected coordinator
     expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer');
   });
 });
+
+afterEach(() => vi.unstubAllEnvs());

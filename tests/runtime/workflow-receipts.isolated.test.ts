@@ -1,8 +1,14 @@
-import { expect, it, vi } from 'vitest';
+import * as os from 'node:os';
+import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { afterEach, expect, it, vi } from 'vitest';
 import { cliCommand } from '../../src/runtime/cli-command.js';
-import { readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyManagementAgentReceipt, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
+import { readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyManagementAgentReceipt, verifyManagementQueueCoordinator, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
 
+vi.mock('node:os', { spy: true });
 vi.mock('../../src/runtime/cli-command.js', () => ({ cliCommand: vi.fn() }));
+
+afterEach(() => vi.unstubAllEnvs());
 
 const owner = { threadId: 'worker', environment: 'environment' };
 const briefing = { kind: 'agent', status: 'completed', threadId: 'worker', environmentId: null };
@@ -75,7 +81,7 @@ it('requires a terminal receipt for the exact retained workflow before upgrading
   await expect(verifyTerminalManagementRun('stopped', 'different-workflow')).rejects.toThrow('must reach a terminal state');
 });
 
-it('binds each queued receipt to its issue invocation in the common management run', async () => {
+it('binds each queued receipt to its issue invocation without reading unrelated management history', async () => {
   const queued = [878, 879].map(issue => ({
     ...parent.steps[0], name: `run-queued-task-${issue}/start`, result: `child-${issue}`,
   }));
@@ -83,8 +89,23 @@ it('binds each queued receipt to its issue invocation in the common management r
     ...child, run: { ...child.run, runId: `child-${issue}`, workflow: 'i247-task-implementation' },
     steps: child.steps.map(step => step.name === 'implementation' ? { ...step, result: issue } : step),
   });
-  installT3Observations({ parent: { ...parent, steps: queued }, 'child-878': childFor(878), 'child-879': childFor(879) });
-  await expect(verifyTaskAgentReceipt('parent/issue-878', 'implementation', owner)).resolves.toBe(878);
-  await expect(verifyTaskAgentReceipt('parent/issue-879', 'implementation', owner)).resolves.toBe(879);
-  await expect(verifyTaskAgentReceipt('parent/issue-880', 'implementation', owner)).rejects.toThrow('no confirmed task run');
+  const host = temporaryDirectory('workflow-journal-');
+  const home = vi.mocked(os.homedir).mockReturnValue(host.path);
+  vi.stubEnv('T3CODE_HOME', undefined);
+  vi.mocked(cliCommand).mockClear();
+  try {
+    expect(() => verifyManagementQueueCoordinator('parent', owner)).toThrow('local T3 workflow journal');
+    vi.stubEnv('T3CODE_HOME', host.path);
+    writeT3WorkflowJournal(host.path, [{ ...parent, steps: [...queued, parent.steps[1]] }, childFor(878), childFor(879)], 'parent');
+    expect(verifyManagementQueueCoordinator('parent', owner)).toEqual({ briefingRead: true });
+    expect(() => verifyManagementQueueCoordinator('child-878', owner)).toThrow('did not confirm the management workflow');
+    expect(() => verifyManagementQueueCoordinator('parent', { ...owner, threadId: 'wrong-thread' })).toThrow('agent receipt');
+    await expect(verifyTaskAgentReceipt('parent/issue-878', 'implementation', owner, 'open-implementer')).resolves.toBe(878);
+    await expect(verifyTaskAgentReceipt('parent/issue-879', 'implementation', owner)).resolves.toBe(879);
+    await expect(verifyTaskAgentReceipt('parent/issue-880', 'implementation', owner)).rejects.toThrow('no confirmed task run');
+    expect(cliCommand).not.toHaveBeenCalled();
+  } finally {
+    home.mockRestore();
+    host.remove();
+  }
 });

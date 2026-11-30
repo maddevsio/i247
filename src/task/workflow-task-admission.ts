@@ -20,7 +20,7 @@ import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { queueAdmissionLabels, requireReadyTask } from '../task/task-state.js';
 import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, managementKey, readManagement, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
 
-import { verifyManagementAgentReceipt } from '../runtime/workflow-receipts.js';
+import { verifyManagementAgentReceipt, verifyManagementQueueCoordinator } from '../runtime/workflow-receipts.js';
 
 import { workflowRole } from '../runtime/workflow-role.js';
 
@@ -185,7 +185,7 @@ export async function claimManagementQueuePage(path: string, input: {
   if (!page) return { stopped: false, assignment: null, cursor: null };
   const assigned = new Set(scope.assigned.map(row => Number(row.issue)));
   const eligible = page.states.filter(([issue, ready]) => ready === true && !assigned.has(issue));
-  const coordinator = eligible.length ? await verifyQueueCoordinator(config, input.parent, input.coordinator) : null;
+  const coordinator = eligible.length ? verifyQueueCoordinator(config, input.parent, input.coordinator) : null;
   for (const [issue] of eligible) {
     const requirements = queueRequirements(config, contract, issue);
     if (!requirements) continue;
@@ -210,12 +210,12 @@ function queueRequirements(config: FactoryConfig, contract: NonNullable<FactoryC
   }
 }
 
-async function verifyQueueCoordinator(config: FactoryConfig, parent: string, receipt: { threadId: string; environment?: string }): Promise<WorkflowThread> {
+function verifyQueueCoordinator(config: FactoryConfig, parent: string, receipt: { threadId: string; environment?: string }): WorkflowThread {
   const environment = t3Environment(config);
   if (!environment || (receipt.environment && receipt.environment !== environment)) throw new VerbRefusal('Coordinator receipt belongs to another environment.');
   const coordinator = { threadId: receipt.threadId, environment };
   authorize(config, { role: workflowRole(config, 'task.assign'), sessionId: coordinator.threadId }, 'task.assign');
-  coordinatorBriefing.parse(await verifyManagementAgentReceipt(parent, 'coordinator-briefing', coordinator));
+  coordinatorBriefing.parse(verifyManagementQueueCoordinator(parent, coordinator));
   return coordinator;
 }
 

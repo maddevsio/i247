@@ -279,3 +279,12 @@ label so management can account for existing assignments. Management pages only
 through the factory ready and dependency-waiting labels. It rechecks dependencies
 and the approved requirements before assigning a slot. The configured owner
 channel can subscribe to `management-escalation` for new blocker reports.
+
+Use one active management run for a working queue. Start retries for the same
+configuration reuse its launch identity. Separate configurations with separate
+state directories remain independent installations.
+
+The queue reads its named coordinator and child receipts from the local T3
+workflow journal. After an accepted child returns, the lane retains its exact
+candidate and retries guarded delivery on the configured interval until delivery
+succeeds or STOP takes effect. The lane remains occupied while delivery is blocked.
