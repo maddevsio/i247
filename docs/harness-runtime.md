@@ -77,6 +77,19 @@ revision`; other missing commands fail closed. No board implementation is added
 by the installer. External capacitySource commands are refused because they can
 write outside the smoke boundary.
 
+When using a separate YAML for smoke, give it a dedicated state directory. For
+example, add the following to the smoke YAML and ignore `.state/smoke/` in Git.
+
+```yaml
+state:
+  directory: .state/smoke
+```
+
+Use a distinct directory for each smoke configuration. The updater checks core
+state ownership before cloning or building. If it finds a conflict, change the
+smoke configuration to point at its own directory and retry. Preserve the other
+installation's state in place.
+
 Smoke HOME, provider directories, XDG cache/config/state and temporary paths are
 inside the release's .smoke directory. GitHub uses the existing GH_CONFIG_DIR
 (or ~/.config/gh) for authenticated reads. Provider credentials are deliberately
@@ -134,16 +147,27 @@ the release rotated out, run this command from the current verified runtime.
   --issue ISSUE --pr PR --sha FULL_HEAD_SHA
 ```
 
-Recovery reads the installation's recorded task, the paused T3 checkpoint and
+For a continuous queue, recovery checks the recorded management parent and the
+issue-scoped queue assignment, then follows the parent's recorded invocation to
+the actual T3 child. Recovery reads that child's paused checkpoint and
 the completed decision on its original review or acceptance thread. It verifies
 the retained release identified by the host briefing and checks STOP, the exact
 candidate, and current CI. The current verified runtime reconciles that decision
 using the original durable receipt and comment marker. The recovery grant applies
 to that installation and checkpoint for the duration of the command.
 
-The command returns the publication URL for the existing decision. The legacy
-T3 checkpoint remains paused because native resume still runs the original code.
-Recovery preserves both runtime activation slots and the original run identity.
+The command returns the publication URL, approval status and T3 child run ID.
+Recovery preserves both activation slots and leaves the checkpoint paused.
+
+To continue an approved review, restore write authority for the original verified
+release. If it is in the previous slot, use the documented runtime rollback.
+Then run `t3 workflow resume CHILD_RUN_ID` in the same T3 environment. T3 retries
+the failed record step using its completed agent receipt. The decision writer
+reads back the recovered publication and the child proceeds to independent
+acceptance using the existing exact CI evidence while it remains current.
+If the original release is outside both slots, the rollback command cannot
+restore it. Keep the task paused until the runtime operator can restore the
+original release through a supported activation route.
 
 Runtime smoke passes an explicit `--config` to every command. `briefing` also
 receives `--role`, `task-status` receives `--issue`, and `pr-status` receives
