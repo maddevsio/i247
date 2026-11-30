@@ -104,6 +104,7 @@ t3:
   environmentId: { env: I247_T3_ENVIRONMENT_ID }
   management:
     ref: i247-management
+    reworkLimit: 5
     params:
       project: { env: I247_T3_PROJECT }
 topology:

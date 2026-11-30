@@ -44,6 +44,19 @@ specific installation if needed.
 Diagnostics can report `workflow-ready` even when the workflow has no issue
 selected. Confirm the issue setting before starting.
 
+Set `t3.management.reworkLimit` to control returns to the implementer after
+the initial attempt. The default is five. Zero disables automatic rework. Use `infinite` to keep
+returning actionable failures to the implementer without an attempt limit.
+The task workflow records the limit when it resolves the implementer route.
+Periodic management skips the built-in full-inventory `board`, `flow`,
+`delivery-waste` and `thread-observation` sensors. The bounded readiness
+checkpoint can emit wake diagnostics when
+`t3.management.exclusiveAssignmentAuthority: true` declares that this
+management workflow owns all assignments in the repository. Leave it unset
+until other assignment writers are disabled and their active assignments
+are resolved. Occupancy is unknown by default. For full inventories, use
+`i247 sense` explicitly.
+
 For a one-shot run, select one issue and omit management observation intervals.
 After CI, review and acceptance, the workflow uses the coordinator's delivery
 permissions to run guarded delivery for the admitted PR. The run finishes

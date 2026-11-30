@@ -38,7 +38,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
     const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
     const selection = vi.spyOn(admission, 'assignWorkflowTask').mockResolvedValue(assignment);
-    expect(implementationRoute(path, 878)).toMatchObject({ repository, branch, base });
+    expect(implementationRoute(path, 878)).toMatchObject({ repository, branch, base, reworkLimit: 5 });
     expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer profile');
     await expect(bindImplementation(path, assignment, { ...owner, environment: 'foreign' })).rejects.toThrow('another T3 environment');
     const binding = vi.spyOn(receipts, 'readTaskAgentReceipt').mockResolvedValue({ runId: 'child', result: { briefingRead: false } });
@@ -76,9 +76,10 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     await expect(prepareImplementationRework(path, assignment, owner, prior)).rejects.toThrow('recorded workflow candidate');
 
     delete configured.t3?.management?.params.taskBase;
+    configured.t3!.management!.reworkLimit = 0;
     writeFileSync(path, stringify(configured));
     observe.mockReturnValueOnce({ default_branch: 'trunk' });
-    expect(implementationRoute(path, 878)).toMatchObject({ base: 'trunk', branch });
+    expect(implementationRoute(path, 878)).toMatchObject({ base: 'trunk', branch, reworkLimit: 0 });
     expect(observe).toHaveBeenLastCalledWith('repos/team/target');
     await stopManagement(config, key);
     await expect(prepareImplementationRework(path, assignment, owner, next)).rejects.toThrow('STOP is active');
@@ -86,7 +87,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
   });
 });
 
-it.each(['ci', 'review', 'acceptance', 'infra', 'acceptance-limit'])('continues the same workflow for actionable %s results only', cause => {
+it.each(['ci', 'review', 'acceptance', 'infra', 'acceptance-limit', 'infinite'])('continues the same workflow for actionable %s results only', cause => {
   const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));
   expect(() => execFileSync(process.execPath, ['--experimental-strip-types', probe, cause], { stdio: 'pipe' })).not.toThrow();
 });

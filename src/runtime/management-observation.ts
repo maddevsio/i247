@@ -3,7 +3,7 @@ import { optionalConfiguredValue } from '../config/environment-reference.js';
 import { readRoleContextBudget } from '../sensors/thread-observation/role-budget.js';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 import { z } from 'zod';
 import { loadConfig } from '../config/config-file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -13,7 +13,8 @@ import { cliCommand } from './cli-command.js';
 import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, readStoredRoleFact, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
 import { crossedThresholds } from '../sensors/sensor-threshold.js';
 import { activeManagementPolicy } from './active-management-policy.js';
-import { managementKey } from './management-state.js';
+import { managementKey, managementStopped, readManagement, recordedManagementRun } from './management-state.js';
+import { observeReadyWork } from '../sensors/flow-ready.js';
 import { verifyActiveManagementRun } from './workflow-receipts.js';
 import { managementRoute } from '../task/workflow-task-admission.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
@@ -117,4 +118,38 @@ export function managementContextSettings(path: string) {
 // Retained v18 workflows can start against the upgraded runtime before scenarios are reinstalled.
 export function managementRoleContext(path: string, audience: ManagementAudience, thread: string) {
   return readRoleContextBudget(audience, thread, managementContextSettings(path));
+}
+
+/** Unknown observations preserve the last known readiness period. */
+export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[]) {
+  try {
+    const config = loadConfig(path);
+    const key = managementKey(path);
+    const assignments = () => readManagement(config, path, database => {
+      if (managementStopped(database)) return 'stopped' as const;
+      if (recordedManagementRun(database, key) !== run) return null;
+      // Historical assignment receipts remain after the owning run or delivery ends.
+      const active = database.prepare(`
+        SELECT assignment.issue FROM workflow_assignment assignment
+        WHERE assignment.run = ? AND NOT EXISTS (
+          SELECT 1 FROM workflow_delivery delivery WHERE delivery.run = assignment.run AND delivery.completed = 1
+        )
+      `).all(run);
+      return new Set(active.map(row => Number(row.issue)));
+    });
+    const before = assignments();
+    const stopped = { stopped: true, wouldWake: [], recorded };
+    if (before === 'stopped') return stopped;
+    if (!before || config.sensors?.flow?.enabled === false) return null;
+    const flow = observeReadyWork(config, before);
+    const after = assignments();
+    if (after === 'stopped') return stopped;
+    if (!flow || !isDeepStrictEqual(before, after)) return null;
+    const states = new Map(flow.states);
+    const wouldWake = flow.states.filter(([issue, ready]) => ready === true && !recorded.includes(issue)).map(([issue]) => issue);
+    const retained = recorded.filter(issue => states.get(issue) !== false && (states.has(issue) || !flow.complete));
+    return { stopped: false, wouldWake, recorded: [...new Set([...retained, ...wouldWake])] };
+  } catch {
+    return null;
+  }
 }

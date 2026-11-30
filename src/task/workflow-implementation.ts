@@ -25,6 +25,7 @@ const pullSchema = z.object({
 });
 const threadSchema = z.object({ threadId: z.string().min(1), environment: z.string().optional() });
 type Thread = z.input<typeof threadSchema>;
+const defaultReworkLimit = 5;
 type Submission = { pr: number; head: string };
 
 export function implementationRoute(configPath: string, issue: number) {
@@ -38,7 +39,7 @@ export function implementationRoute(configPath: string, issue: number) {
   const role = workflowRole(config, 'work.submit');
   const profile = config.profiles[config.roles[role].profile];
   const base = installation.params.taskBase ?? defaultBranch.parse(github(`repos/${repository}`)).default_branch;
-  return { project: t3Project(config)!, role, repository, base, branch: `i247/issue-${issue}`,
+  return { project: t3Project(config)!, role, repository, base, reworkLimit: installation.reworkLimit ?? defaultReworkLimit, branch: `i247/issue-${issue}`,
     model: { instanceId: profile.provider, model: profile.model } };
 }
 

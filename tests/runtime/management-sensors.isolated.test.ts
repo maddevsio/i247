@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/config-file.js';
-import { roleSensorLists, managementSensorListsFromPath, readManagementSensors, validateRoleSensorLists } from '../../src/runtime/management-sensors.js';
+import { boundedManagementSensorLists, roleSensorLists, managementSensorListsFromPath, readManagementSensors, validateRoleSensorLists } from '../../src/runtime/management-sensors.js';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { startManagement } from '../../src/runtime/start-management.js';
@@ -89,5 +89,18 @@ it('preserves the pinned host reading and reports a missing revision', async () 
       writeFileSync(path, stringify(config));
       expect(await read(1, null)).toMatchObject([{ status: 'unavailable', data: null }]);
     }
+  });
+});
+
+it('keeps built-in inventory sensors out of periodic T3 turns and retains explicit commands', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    config.roles.dispatcher.sensors = ['flow', 'delivery-waste', 'board', 'host-load'];
+    config.sensors = { 'delivery-waste': sensorConfigSchema.parse({ enabled: true }) };
+    const selected = () => boundedManagementSensorLists(path, ['dispatcher'], []);
+    writeFileSync(path, stringify(config));
+    expect(selected()).toEqual([['host-load']]);
+    config.sensors.flow = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log("{}")'] });
+    writeFileSync(path, stringify(config));
+    expect(selected()).toEqual([['flow', 'host-load']]);
   });
 });

@@ -14,7 +14,7 @@ const schema = z.object({
 });
 
 /** Pure projection of the board snapshot: no extra CI, runner or task polling. */
-export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(), deliveries: { pr: number; head: string }[] = []) {
+export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(), deliveries: { pr: number; head: string }[] = [], workflowAssignments = new Set<number>()) {
 
   const project = config;
   const settings = project.sensors?.flow ?? sensorConfigSchema.parse({});
@@ -31,15 +31,16 @@ export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(),
     }
   }
   const runningJobs = new Set(board.tasks.flatMap(task => (task.ci?.jobs ?? []).filter(job => job.status === 'in_progress').map(job => job.id)));
-  const active = board.tasks.filter(task => task.assignment?.active && config.roles[task.assignment.role].permissions.includes('work.submit')).length;
+  const active = board.tasks.filter(task => workflowAssignments.has(task.issue)
+    || (task.assignment?.active && config.roles[task.assignment.role].permissions.includes('work.submit'))).length;
   const ceiling = project.tasks.maxActive;
   const freeSlots = ceiling === undefined ? null : Math.max(0, ceiling - active);
-  const readyIssues = freeSlots !== null && freeSlots > 0
-    ? board.tasks.filter(task => task.actionable && !task.assignment?.active).map(task => task.issue)
-    : [];
+  const eligibleIssues = board.tasks.filter(task => task.actionable && !task.assignment?.active
+    && !workflowAssignments.has(task.issue)).map(task => task.issue);
+  const readyIssues = freeSlots !== null && freeSlots > 0 ? eligibleIssues : [];
   return { deliveringPrs, waitingMinutes: settings.waitingMinutes, greenWaiting: greenPrs.length, greenPrs, decidedWaiting: decidedPrs.length, decidedPrs,
     readyWaiting: readyIssues.length, readyIssues,
-    freeSlots, idleRunners: Math.max(0, project.ci.runners - runningJobs.size), runners: project.ci.runners };
+    eligibleIssues, freeSlots, idleRunners: Math.max(0, project.ci.runners - runningJobs.size), runners: project.ci.runners };
 }
 
 function waitingPull(task: Board['tasks'][number], stages: ReturnType<typeof workflowStages>, old: (timestamp: string) => boolean) {
@@ -54,9 +55,13 @@ function waitingPull(task: Board['tasks'][number], stages: ReturnType<typeof wor
   if (task.readiness.rows.filter(row => row.requiredForDelivery).every(row => row.verdict === 'passed')) return 'delivery';
 }
 
+export function observeFlow(config: FactoryConfig, project: string, workflowAssignments?: Set<number>) {
+  return flowFacts(config, projectBoard(config, project), Date.now(), deliveryMarker.localDeliveries(config), workflowAssignments);
+}
+
 export const flowSensor = {
   schema,
-  read: (config: FactoryConfig, project: string): z.infer<typeof schema> => flowFacts(config, projectBoard(config, project), Date.now(), deliveryMarker.localDeliveries(config)),
+  read: (config: FactoryConfig, project: string): z.infer<typeof schema> => observeFlow(config, project),
 };
 
 /** Runner counts are configured slots less observed running board jobs, not a pool health probe. */

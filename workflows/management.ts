@@ -1,6 +1,7 @@
+import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow-v25.ts';
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
-import { task } from './task-implementation/task.ts';
+import { task } from './task-implementation-v2/task.ts';
 import { intervals, observationOperations, readHost, roleBudget, rolePasses, roleRoute, sensorOperations } from './v20/roles.ts';
 
 const route = Schema.Struct({
@@ -13,7 +14,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 23, payload: Schema.Struct({
+  { version: 25, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -23,11 +24,14 @@ export default T3.workflow(
     const selected = yield* T3.step("resolve-management-roles", { returns: route }, Effect.tryPromise(async () => {
       const route = await (await taskOperations(runtimeRoot)).managementRoute(configPath);
       const contextBudget = (await observationOperations(runtimeRoot)).managementContextSettings(configPath);
-      const [supervisor, coordinator] = (await sensorOperations(runtimeRoot)).roleSensorLists(configPath, [route.supervisor.role, route.coordinator.role], ['host-load']);
+      const [supervisor, coordinator] = (await sensorOperations(runtimeRoot)).boundedManagementSensorLists(configPath, [route.supervisor.role, route.coordinator.role], ['host-load']);
       return { ...route, contextBudget, sensors: { supervisor, coordinator } };
     }));
     if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");
     if (issue === undefined && !selected.intervals) return yield* T3.stop("No owner-selected issue is configured");
+
+    const flowScope = { ...paths, run: selected.run };
+    const initialFlow = yield* observeCoordinatorReadiness(flowScope, "initial", []);
 
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
@@ -46,6 +50,7 @@ export default T3.workflow(
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget };
     return yield* Effect.all([
       ...work,
+      coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded),
       rolePasses({ ...cycle, audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
       rolePasses({ ...cycle, audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
     ], { concurrency: 'unbounded' });
