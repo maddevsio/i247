@@ -1,6 +1,6 @@
 import { attemptQueuedDelivery, candidateReceipt } from './management-delivery.ts';
 import { observationOperations } from './management-observation.ts';
-import { task } from './task-implementation-v3/task.ts';
+import { task } from './task-implementation-v4/task.ts';
 import { runtime, scope, taskOperations } from './v9/shared.ts';
 
 const page = Schema.Struct({ stopped: Schema.Boolean, assignment: Schema.NullOr(scope), cursor: Schema.NullOr(Schema.String), failure: Schema.NullOr(Schema.String) });

@@ -4,7 +4,7 @@ import { continuousRolePasses } from './management-role-pass.ts';
 import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
-import { task } from './task-implementation-v3/task.ts';
+import { task } from './task-implementation-v4/task.ts';
 import { intervals, observationOperations, readHost, roleBudget, roleRoute, sensorOperations } from './management-observation.ts';
 
 const route = Schema.Struct({

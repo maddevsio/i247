@@ -14,7 +14,7 @@ const decisionValue = Schema.Struct({ notes: Schema.String, verdict: Schema.Stri
 type Input = typeof runtime.Type & { assignment: typeof scope.Type };
 type Candidate = typeof candidateType.Type;
 
-function checkpoint<T>(name: string, returns: T3Codec<T>, run: () => Promise<T>) {
+function checkpoint<T>(name: string, returns: T3Codec<T>, run: (signal: AbortSignal) => Promise<T>) {
   return T3.step(name, { returns }, Effect.tryPromise(run));
 }
 
@@ -27,7 +27,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 3, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
+  version: 4, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
 }, Effect.fn(function* (input: Input) {
   const { configPath, assignment, launcherPath } = input;
   const confirmed = yield* checkpoint('confirm-approved-assignment', scope,
@@ -71,7 +71,7 @@ export const task = T3.workflow('i247-task-implementation', {
         const acceptance = yield* decide(input, route.project, candidate, checked, 'acceptance', attempt);
         if (acceptance.approved) {
           const admission = yield* checkpoint(`delivery-admission-${attempt}`, Schema.Struct({ review: Schema.String, acceptance: Schema.String, ci }),
-            async () => (await decisions(input)).checkWorkflowDeliveryAdmission(configPath, assignment, candidate));
+            async signal => (await decisions(input)).checkWorkflowDeliveryAdmission(configPath, assignment, candidate, signal));
           return { status: 'accepted', ...candidate, ...admission };
         }
         rework = `Acceptance refused: ${acceptance.publication}`;
@@ -84,22 +84,22 @@ export const task = T3.workflow('i247-task-implementation', {
 }));
 
 function* candidateCi(input: Input, candidate: Candidate, attempt: number) {
-  const read = async (dispatch: boolean) => {
+  const read = (dispatch: boolean) => async (signal: AbortSignal) => {
     const module = await import(new URL('../ci/workflow-ci.js', input.runtimeRoot).href) as typeof import('../../src/ci/workflow-ci.js');
-    return module.checkWorkflowCi(input.configPath, input.assignment, candidate, dispatch);
+    return module.checkWorkflowCi(input.configPath, input.assignment, candidate, dispatch, signal);
   };
-  let state = yield* checkpoint(`ci-${attempt}-initial`, ci, () => read(true));
+  let state = yield* checkpoint(`ci-${attempt}-initial`, ci, read(true));
   const { attempts, waitMs } = state;
   const refreshed = new Set<string | null>();
   for (let poll = 1; poll <= attempts; poll++) {
     if (state.reason === 'merge_result_base_stale' && !refreshed.has(state.base)) {
       refreshed.add(state.base);
-      state = yield* checkpoint(`ci-${attempt}-refresh-${poll}`, ci, () => read(true));
+      state = yield* checkpoint(`ci-${attempt}-refresh-${poll}`, ci, read(true));
       continue;
     }
     if (!state.wait) break;
     yield* T3.wait(`ci-${attempt}-wait-${poll}`, { returns: Schema.String, timeout: `${waitMs} millis` });
-    state = yield* checkpoint(`ci-${attempt}-poll-${poll}`, ci, () => read(false));
+    state = yield* checkpoint(`ci-${attempt}-poll-${poll}`, ci, read(false));
   }
   return state;
 }

@@ -12,17 +12,18 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
   try {
     const path = installWorkflows(process.cwd(), directory.path);
     expect(readFileSync(path)).toEqual(readFileSync('workflows/management.ts'));
-    const priorScenarios = ['i247-management.9.ts', 'i247-management.17.ts', 'i247-management.18.ts', 'i247-management.19.ts', 'i247-management.20.ts', 'i247-management.21.ts', 'i247-management.22.ts', 'i247-management.23.ts', 'i247-management.24.ts', 'i247-management.25.ts', 'i247-management.27.ts', 'management-queue.ts', 'i247-task-implementation.1.ts', 'v19/roles.ts', 'v20/roles.ts', 'coordinator-flow-v25.ts', 'i247-observe-host.6.ts', 'i247-observe-host.4.ts', 'i247-observe-host.5.ts', 'i247-retry-acceptance.1.ts'];
+    const priorScenarios = ['i247-management.9.ts', 'i247-management.17.ts', 'i247-management.18.ts', 'i247-management.19.ts', 'i247-management.20.ts', 'i247-management.21.ts', 'i247-management.22.ts', 'i247-management.23.ts', 'i247-management.24.ts', 'i247-management.25.ts', 'i247-management.26.ts', 'i247-management.27.ts', 'task-implementation-v3/task.ts', 'management-queue.ts', 'i247-task-implementation.1.ts', 'v19/roles.ts', 'v20/roles.ts', 'coordinator-flow-v25.ts', 'i247-observe-host.6.ts', 'i247-observe-host.4.ts', 'i247-observe-host.5.ts', 'i247-retry-acceptance.1.ts'];
     mkdirSync(join(directory.path, 'workflows', 'v19'));
     mkdirSync(join(directory.path, 'workflows', 'v20'));
+    mkdirSync(join(directory.path, 'workflows', 'task-implementation-v3'));
     for (const file of priorScenarios) writeFileSync(join(directory.path, 'workflows', file), file);
     expect(installWorkflows(process.cwd(), directory.path)).toBe(path);
     for (const file of priorScenarios) expect(readFileSync(join(directory.path, 'workflows', file), 'utf8')).toBe(file);
-    for (const piece of ['v9/shared.ts', 'v12/task.ts', 'task-implementation-v3/task.ts', 'v17/notification.ts', 'management-observation.ts', 'coordinator-flow.ts', 'management-role-pass.ts', 'management-delivery.ts', 'management-queue-v28.ts']) {
+    for (const piece of ['v9/shared.ts', 'v12/task.ts', 'task-implementation-v4/task.ts', 'v17/notification.ts', 'management-observation.ts', 'coordinator-flow.ts', 'management-role-pass.ts', 'management-delivery.ts', 'management-queue-v28.ts']) {
       expect(readFileSync(join(directory.path, 'workflows', piece))).toEqual(readFileSync(join('workflows', piece)));
     }
     expect(readFileSync(join(directory.path, 'workflows', 'i247-observe-host.7.ts'))).toEqual(readFileSync('workflows/observe-host.ts'));
-    expect(readFileSync(join(directory.path, 'workflows', 'i247-retry-acceptance.4.ts'))).toEqual(readFileSync('workflows/retry-acceptance.ts'));
+    expect(readFileSync(join(directory.path, 'workflows', 'i247-retry-acceptance.5.ts'))).toEqual(readFileSync('workflows/retry-acceptance.ts'));
     writeFileSync(path, 'existing version');
     expect(() => installWorkflows(process.cwd(), directory.path)).toThrow('Publish changes as a new workflow version');
     expect(readFileSync(path, 'utf8')).toBe('existing version');

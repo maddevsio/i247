@@ -20,7 +20,8 @@ const events = [];
 const ciRequests = [];
 const effect = run => ({ *[Symbol.iterator]() { return yield run; } });
 
-globalThis.Effect = { fn: run => run, gen: run => ({ [Symbol.iterator]: run }), tryPromise: effect };
+const signal = new AbortController().signal;
+globalThis.Effect = { fn: run => run, gen: run => ({ [Symbol.iterator]: run }), tryPromise: run => effect(() => run(signal)) };
 globalThis.Schema = {
   Struct: fields => ({ fields }), NullOr: schema => schema,
   Union: schemas => schemas, Literal: value => value,
@@ -73,7 +74,8 @@ const fixture = {
     recorded = candidate(value.head);
     return recorded;
   },
-  ci: async (_path, _assignment, selected, dispatch) => {
+  ci: async (_path, _assignment, selected, dispatch, checkpointSignal) => {
+    assert.equal(checkpointSignal, signal);
     ciRequests.push(dispatch);
     if (failure === 'stale' && ciRequests.length === 1) return { ...checked, status: 'failure', reason: 'merge_result_base_stale' };
     return selected.head === before && ['ci', 'infra'].includes(failure)
@@ -143,7 +145,7 @@ try {
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
 
-  const { task } = await import('../../../workflows/task-implementation-v3/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v4/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
   if (failure === 'delivery' || failure === 'delivery-stop') {
     await checkQueueDelivery(input);
