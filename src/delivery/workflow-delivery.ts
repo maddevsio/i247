@@ -18,7 +18,7 @@ import { assertManagementRunning, readWorkflowTaskState, type WorkflowAssignment
 import { requireDeliveryTaskFields } from '../task/task-delivery-verbs.js';
 import { verbInput } from '../task/task-verb-input.js';
 import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implementation.js';
-import { requireReleasedWriter } from '../task/writer-release.js';
+import { requireReleasedWriter, requireWorkflowWriter } from '../task/writer-release.js';
 import { requireThrottle } from '../throttle/throttle-runtime.js';
 import { closeAndReadback, mergeAndReadback } from './delivery.js';
 import { deleteDeliveredBranch } from './delivery-branch.js';
@@ -46,7 +46,7 @@ export async function deliverWorkflow(config: FactoryConfig, actor: Actor, raw: 
   if (!contract || config.delivery.freshness !== 'merge-result') {
     throw new VerbRefusal('T3 delivery requires the configured GitHub repository and merge-result CI.');
   }
-  requireReleasedWriter(contract.testFixture, path);
+  if (!expected) requireReleasedWriter(contract.testFixture, path);
   const route = implementationRoute(path, input.issue);
   const stored = readWorkflowTaskState(config, path, input.issue);
   if (!stored?.candidate || stored.candidate.pr !== input.pr
@@ -54,8 +54,15 @@ export async function deliverWorkflow(config: FactoryConfig, actor: Actor, raw: 
     throw new VerbRefusal('Delivery requires the recorded T3 candidate for this issue and repository.');
   }
   const selected = { assignment: stored.assignment, candidate: stored.candidate };
-  if (expected) requireAdmittedSelection(selected, expected);
-  return withIssueWriter(contract.repository, input.pr, () => executeWorkflowDelivery(config, actor, path, route, selected));
+  const admitWriter = async () => {
+    if (expected) {
+      requireAdmittedSelection(selected, expected);
+      await requireWorkflowWriter(config, path, selected.assignment.run, 'i247-management');
+    } else requireReleasedWriter(contract.testFixture, path);
+    assertManagementRunning(config, path);
+  };
+  if (expected) await admitWriter();
+  return withIssueWriter(contract.repository, input.pr, () => executeWorkflowDelivery(config, actor, path, route, selected, admitWriter));
 }
 
 function requireAdmittedSelection(selected: Selected, expected: Selected) {
@@ -70,7 +77,7 @@ export function deliverAssignedWorkflowTask(path: string, actor: Actor, assignme
   return deliverWorkflow(config, actor, { command: 'deliver', projectId: config.id, issue: assignment.issue, pr: candidate.pr }, path, { assignment, candidate });
 }
 
-async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path: string, route: Route, selected: Selected) {
+async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path: string, route: Route, selected: Selected, admitWriter: () => Promise<void>) {
   const { assignment, candidate } = selected;
   requireThrottle(config, config.id);
   const settings = readinessForIssue({ ...config.githubReadiness!, delivery: config.delivery, invocationConfigPath: path,
@@ -83,14 +90,15 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
   if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR.');
   intent = before.merged ? pendingWorkflowDelivery(config, path, selected) : await planWorkflowDelivery(config, path, route, selected, settings);
   if (!intent) throw new VerbRefusal('GitHub reports a merge without a retained T3 delivery receipt.');
+  await admitWriter();
   const finished = mergeAndReadback(forge, before);
   requireSelectedPull(finished, route, candidate);
   const verification = observeDeliveryVerification(settings, candidate.pr, finished, { expectedBase: intent.base, testedMerge: intent.tested });
   if (verification.status !== 'matched') throw new VerbRefusal(verification.warning!);
-  assertManagementRunning(config, path);
+  await admitWriter();
   closeAndReadback(forge);
   await finishWorkflowDelivery(config, path, selected, intent);
-  assertManagementRunning(config, path);
+  await admitWriter();
   cleanupGithubMerges(settings.repository, undefined, candidate.pr);
   const branchCleanup = deleteDeliveredBranch(settings.repository, finished.head);
   return { command: 'deliver', alias: roleAlias(config, actor.role), requestId: `deliver-${assignment.issue}-${candidate.pr}-${candidate.head}`,

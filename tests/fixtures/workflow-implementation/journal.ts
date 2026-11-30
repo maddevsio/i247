@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 interface RunFixture {
-  run: { runId: string; workflow: string; parentRunId: string | null; status?: string };
+  run: { runId: string; workflow: string; parentRunId: string | null; status?: string; retired?: boolean };
   steps: { name: string; kind: string; status: string; threadId: string | null; environmentId: string | null; result: unknown }[];
 }
 
@@ -13,14 +13,14 @@ export function writeT3WorkflowJournal(home: string, fixtures: RunFixture[], lon
   const db = new DatabaseSync(join(directory, 'statev2.sqlite'));
   try {
     db.exec(`
-      CREATE TABLE IF NOT EXISTS workflow_runs (run_id TEXT PRIMARY KEY, workflow TEXT, parent_run_id TEXT, status TEXT, detail TEXT);
+      CREATE TABLE IF NOT EXISTS workflow_runs (run_id TEXT PRIMARY KEY, workflow TEXT, parent_run_id TEXT, status TEXT, detail TEXT, engine_pruned_at TEXT);
       CREATE TABLE IF NOT EXISTS workflow_steps (run_id TEXT, name TEXT, kind TEXT, status TEXT, thread_id TEXT, environment_id TEXT,
         result_json TEXT, PRIMARY KEY (run_id, name));
     `);
-    const addRun = db.prepare("INSERT OR REPLACE INTO workflow_runs VALUES (?, ?, ?, ?, NULL)");
+    const addRun = db.prepare("INSERT OR REPLACE INTO workflow_runs VALUES (?, ?, ?, ?, NULL, ?)");
     const addStep = db.prepare('INSERT OR REPLACE INTO workflow_steps VALUES (?, ?, ?, ?, ?, ?, ?)');
     for (const { run, steps } of fixtures) {
-      addRun.run(run.runId, run.workflow, run.parentRunId, run.status ?? 'running');
+      addRun.run(run.runId, run.workflow, run.parentRunId, run.status ?? 'running', run.retired ? 'retired' : null);
       for (const step of steps) {
         addStep.run(run.runId, step.name, step.kind, step.status, step.threadId, step.environmentId, JSON.stringify(step.result));
       }

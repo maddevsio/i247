@@ -19,24 +19,14 @@ import { githubExec, rethrowGithubRateLimit } from '../github/github-process.js'
 import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
 
 /** One durable intent per exact CI candidate; uncertain external execution is observed, never repeated. */
-export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary', onSent?: () => void, verifyCandidate?: (snapshot: ReturnType<typeof ci.ciSnapshot>) => void) {
+export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary', onSent?: () => void, verifyCandidate?: (snapshot: ReturnType<typeof ci.ciSnapshot>) => void, beforeWrite?: () => void) {
   if (initial.reason === 'merge_result_base_stale' && ref) {
-    commandPhase('precedence');
-    admitCiDispatch(config, projectId, pr, lane);
-    commandPhase('merge preparation');
-    admitThrottleCi(config, projectId, pr, sha, initial);
-    const pair = { pr, head: sha, base: initial.base_sha! };
-    withIssueWriter(initial.repository!, pr, () => {
-      verifyCandidate?.(initial);
-      mergeArtifacts.publishGithubMerge(config, pair);
-      mergeArtifacts.cleanupGithubMerges(initial.repository!, pair);
-    });
-    initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
+    initial = refreshDispatchMerge(config, projectId, pr, sha, initial, lane, verifyCandidate, beforeWrite);
   }
   if (['pr_conflicts', 'pr_identity_changed'].includes(initial.reason)) throw new VerbRefusal(`CI dispatch refused: ${initial.reason}; ${initial.reason === 'pr_conflicts' ? 'resolve the actual PR conflicts; push and dispatch the new head' : 'observe the live PR head and newer run'}`);
   const project = config;
   const settings = project.delivery.queue;
-  promoteQueuedCi(config, projectId, pr, sha, initial, lane);
+  promoteQueuedCi(config, projectId, pr, sha, initial, lane, beforeWrite);
   const retry = initial.status === 'cancelled' || initial.status === 'failure';
   if ((initial.status === 'no-run' || retry) && ref) {
     commandPhase('workflow contract');
@@ -64,13 +54,14 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
       if (dispatch) {
         if (precedence) {
           commandPhase('precedence cancellation');
-          cancelPriorityRuns(config, pr, sha, lane);
+          cancelPriorityRuns(config, pr, sha, lane, beforeWrite);
         }
         const fields = { ...(lane === 'candidate' ? { runner_lane: lane } : {}), expected_sha: sha, ...candidateTitle(sha, ref, String(pr)), ...(initial.identity === 'merge-result' ? { expected_merge: initial.tested_sha!, expected_base: initial.base_sha!, merge_short_sha: abbreviateCommitSha(initial.tested_sha!), base_short_sha: abbreviateCommitSha(initial.base_sha!) } : {}) };
         const pending = path + '.request';
         writeFileSync(pending, JSON.stringify({ ...binding, phase: 'workflow-request-uncertain' }), { mode: 0o600, flush: true });
-        renameSync(pending, path);
         commandPhase('workflow request');
+        beforeWrite?.();
+        renameSync(pending, path);
         requestWorkflow(initial, ref, fields, settings.gitTimeoutMs);
         onSent?.();
       }
@@ -79,6 +70,22 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
     });
   }
   return initial;
+}
+
+function refreshDispatchMerge(config: FactoryConfig, projectId: string, pr: number, sha: string,
+  initial: ReturnType<typeof ci.ciSnapshot>, lane: 'ordinary' | 'candidate',
+  verifyCandidate?: (snapshot: ReturnType<typeof ci.ciSnapshot>) => void, beforeWrite?: () => void) {
+  commandPhase('precedence');
+  admitCiDispatch(config, projectId, pr, lane);
+  commandPhase('merge preparation');
+  admitThrottleCi(config, projectId, pr, sha, initial);
+  const pair = { pr, head: sha, base: initial.base_sha! };
+  withIssueWriter(initial.repository!, pr, () => {
+    verifyCandidate?.(initial);
+    mergeArtifacts.publishGithubMerge(config, pair, beforeWrite);
+    mergeArtifacts.cleanupGithubMerges(initial.repository!, pair, undefined, beforeWrite);
+  });
+  return ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
 }
 
 function requestWorkflow(initial: ReturnType<typeof ci.ciSnapshot>, ref: string, fields: Record<string, string>, timeout: number) {
@@ -107,8 +114,8 @@ export async function queueCi(config: FactoryConfig, projectId: string, pr: numb
   });
 }
 
-function promoteQueuedCi(config: FactoryConfig, projectId: string, pr: number, sha: string, initial: ReturnType<typeof ci.ciSnapshot>, lane: 'ordinary' | 'candidate') {
+function promoteQueuedCi(config: FactoryConfig, projectId: string, pr: number, sha: string, initial: ReturnType<typeof ci.ciSnapshot>, lane: 'ordinary' | 'candidate', beforeWrite?: () => void) {
   if (lane === 'candidate' && initial.status === 'pending' && initial.run?.status === 'queued' && admitCiDispatch(config, projectId, pr, lane)) {
-    withIssueWriter(initial.repository!, pr, () => cancelPriorityRuns(config, pr, sha, lane));
+    withIssueWriter(initial.repository!, pr, () => cancelPriorityRuns(config, pr, sha, lane, beforeWrite));
   }
 }

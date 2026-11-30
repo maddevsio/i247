@@ -98,7 +98,21 @@ candidate's isolated smoke environment; the current release is never modified.
 A failed clone, dependency install, conformance matrix or smoke removes the candidate and leaves
 current unchanged. `i247 harness-rollback --runtime /path` restores the
 previous release without reinstalling or rerunning commands. Keep release
-folders while referenced by current or previous. Updates serialize using an
+folders while referenced by current, previous or a live workflow launch.
+A verified release reserves its canonical path and source SHA in the installation's
+SQLite database before starting a T3 management or acceptance-retry run. The pin
+becomes usable with the matching durable launch receipt. A launch with an
+unconfirmed receipt must be retried from the original verified release.
+
+A recorded pin takes precedence over the activation slots. After rotation, the
+pinned release can dispatch CI, publish decisions and
+perform the management run's admitted delivery. Each path checks T3 liveness
+and its existing assignment, candidate and STOP constraints. Decision retries
+read back completed comments and reconcile pending comments against their
+original publication marker. Terminal or retired T3 runs lose write authority.
+Rollback changes the activation slots without transferring or clearing pins.
+Preserve SQLite receipts and retain the pinned release until the run finishes.
+Updates serialize using an
 exclusive .update-lock directory. After a crash, inspect current, previous and
 the incomplete release before manually removing a stale lock and retrying.
 There is no automatic retry or promise of exactly-once external execution.
@@ -109,6 +123,27 @@ failure never deletes it. Retry the same command after fixing the reported
 failure; startup completes the previous-pointer update from the journal before
 starting another operation. A failure before current switches preserves both
 existing pointers. Cleanup only removes candidates referenced by neither pointer.
+
+### Recover a decision from a run launched before runtime pins
+
+If the existing task is paused at `record-review` or `record-acceptance` because
+the release rotated out, run this command from the current verified runtime.
+
+```sh
+<runtime>/bin/i247 start --mode recover-decision --config /absolute/i247.yaml \
+  --issue ISSUE --pr PR --sha FULL_HEAD_SHA
+```
+
+Recovery reads the installation's recorded task, the paused T3 checkpoint and
+the completed decision on its original review or acceptance thread. It verifies
+the retained release identified by the host briefing and checks STOP, the exact
+candidate, and current CI. The current verified runtime reconciles that decision
+using the original durable receipt and comment marker. The recovery grant applies
+to that installation and checkpoint for the duration of the command.
+
+The command returns the publication URL for the existing decision. The legacy
+T3 checkpoint remains paused because native resume still runs the original code.
+Recovery preserves both runtime activation slots and the original run identity.
 
 Runtime smoke passes an explicit `--config` to every command. `briefing` also
 receives `--role`, `task-status` receives `--issue`, and `pr-status` receives
