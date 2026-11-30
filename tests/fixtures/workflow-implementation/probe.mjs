@@ -26,10 +26,10 @@ const ciRequests = [];
 const effect = run => ({ *[Symbol.iterator]() { return yield () => run(AbortSignal.timeout(5000)); } });
 
 const signal = new AbortController().signal;
-globalThis.Effect = { fn: run => run, gen: run => ({ [Symbol.iterator]: run }), tryPromise: run => effect(() => run(signal)) };
+globalThis.Effect = { fn: run => run, gen: run => ({ [Symbol.iterator]: run }), all: effects => effect(() => Promise.all(effects.map(work => execute(work[Symbol.iterator]())))), tryPromise: run => effect(() => run(signal)) };
 globalThis.Schema = {
   Struct: fields => ({ fields }), NullOr: schema => schema, optional: schema => schema,
-  Union: schemas => schemas, Literal: value => value,
+  Array: schema => [schema], Union: schemas => schemas, Literal: value => value,
   String: {}, Number: {}, Boolean: {},
 };
 globalThis.T3 = {
@@ -62,6 +62,10 @@ globalThis.T3 = {
 globalThis.T3.agent.try = (name, options) => effect(() => {
   assert.deepEqual(options.thread, worker);
   events.push({ name });
+  if (name.endsWith('-select')) {
+    const issues = JSON.parse(options.brief.match(/candidates: (\[[^\]]*\])/)[1]);
+    return { outcome: 'done', thread: worker, value: { issues } };
+  }
   if (name.endsWith('choose-base-recovery')) {
     assert(options.brief.includes(newBase));
     return { outcome: 'done', thread: wrongBaseWorker ? { ...worker, threadId: 'different-worker' } : worker, value: { action: failure.endsWith('-fix') ? 'fix' : 'retry' } };
@@ -191,12 +195,19 @@ async function checkQueueDelivery(input) {
   let both;
   const accepted = new Promise(resolve => { both = resolve; });
   Object.assign(fixture, {
-    claimQueue: async (_path, { checkpoint }, signal) => {
+    observeQueue: async (_path, _parent, cursor, signal) => {
       assert(signal instanceof AbortSignal);
-      const slot = Number(checkpoint.split('-')[1]);
-      if (!checkpoint.endsWith('-1')) return { stopped: true, assignment: null, cursor: null };
-      const issue = assignment.issue + slot - 1;
-      return { stopped: false, assignment: { ...assignment, issue, run: `${assignment.run}/issue-${issue}` }, cursor: null };
+      if (cursor === null && !events.some(event => event.name === 'queue-1-wait')) {
+        return { stopped: false, candidates: [], slots: count, cursor: null };
+      }
+      if (events.some(event => event.name === 'queue-2-select')) return { stopped: true, candidates: [], slots: null, cursor: null };
+      return { stopped: false, candidates: Array.from({ length: count }, (_, index) => assignment.issue + index), slots: count, cursor: null };
+    },
+    admitQueue: async (_path, { step, candidates, slots }, signal) => {
+      assert(signal instanceof AbortSignal);
+      assert(events.some(event => event.name === step));
+      assert.equal(slots, count);
+      return candidates.map(issue => ({ ...assignment, issue, run: `${assignment.run}/issue-${issue}` }));
     },
     reportOutcome: async (_path, scope, { reason }) => { events.push({ name: 'reported', issue: scope.issue, reason }); return true; },
     releaseSlot: async (_path, scope) => { released.push(scope.issue); return true; },
@@ -240,13 +251,14 @@ async function checkQueueDelivery(input) {
     },
   });
   adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass', recordManagementTaskOutcome: 'reportOutcome' });
-  adapter('task/workflow-task-admission.js', { claimManagementQueuePage: 'claimQueue', releaseManagementQueueSlot: 'releaseSlot' });
+  adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueue: 'admitQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish' });
-  const { queueLanes } = await import('../../../workflows/management-queue-v30.ts');
-  const lanes = queueLanes({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 }, count);
-  assert.deepEqual(await Promise.all(lanes.map(lane => execute(lane[Symbol.iterator]()))), Array(count).fill('STOP is active'));
+  const { queuePasses } = await import('../../../workflows/management-queue-v31.ts');
+  const passes = queuePasses({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 });
+  assert.equal(await execute(passes[Symbol.iterator]()), 'STOP is active');
+  assert(!events.some(event => event.name === 'queue-1-select'));
   assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, count);
   assert(!events.some(event => event.name === 'open-implementer'));
   assert.equal(released.length, failure === 'delivery-stop' ? 0 : count);
@@ -256,9 +268,9 @@ async function checkQueueDelivery(input) {
     assert.equal(events.filter(event => event.name === 'merged').length, 2);
   } else if (failure === 'delivery-recheck-stopped') {
     assert.deepEqual(events.filter(event => event.name === 'reported'), [{ name: 'reported', issue: assignment.issue, reason: 'CI failed' }]);
-    assert(events.some(event => event.name === 'queue-1-2'));
+    assert(events.some(event => event.name === 'queue-3'));
   } else {
-    assert(events.some(event => event.name === 'queue-1-1-deliver-1-retry'));
+    assert(events.some(event => event.name === 'queue-2-878-deliver-1-retry'));
   }
 }
 

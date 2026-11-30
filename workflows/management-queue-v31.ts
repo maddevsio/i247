@@ -3,39 +3,53 @@ import { observationOperations } from './management-observation.ts';
 import { task } from './task-implementation-v6/task.ts';
 import { runtime, scope, taskOperations } from './v9/shared.ts';
 
-const page = Schema.Struct({ stopped: Schema.Boolean, assignment: Schema.NullOr(scope), cursor: Schema.NullOr(Schema.String), failure: Schema.NullOr(Schema.String) });
+const page = Schema.Struct({
+  stopped: Schema.Boolean, candidates: Schema.Array(Schema.Number),
+  slots: Schema.NullOr(Schema.Number), cursor: Schema.NullOr(Schema.String),
+});
 type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; role: string };
 
-export function queueLanes(lane: Lane, capacity: number) {
-  return Array.from({ length: capacity }, (_, slot) => consumeQueue(lane, slot + 1));
-}
-
-function consumeQueue(lane: Lane, slot: number) {
+export function queuePasses(lane: Lane) {
   return Effect.gen(function* () {
     let cursor: string | null = null;
     for (let pass = 1; ; pass++) {
-      const round = `queue-${slot}-${pass}`;
-      const selected: typeof page.Type = yield* T3.step(round, { returns: page }, Effect.tryPromise(async signal => {
+      const round = `queue-${pass}`;
+      const observed: typeof page.Type = yield* T3.step(round, { returns: page }, Effect.tryPromise(async signal => {
         try {
           const operations = await taskOperations(lane.runtimeRoot);
-          const result = await operations.claimManagementQueuePage(lane.configPath, { parent: lane.run, checkpoint: round, cursor, coordinator: lane.coordinator }, signal);
-          return { ...result, failure: null };
-        } catch (error) {
-          return { stopped: false, assignment: null, cursor: null, failure: error instanceof Error ? error.message : 'Queue observation failed' };
+          return await operations.observeManagementQueue(lane.configPath, lane.run, cursor, signal);
+        } catch {
+          return { stopped: false, candidates: [], slots: null, cursor: null };
         }
       }));
-      if (selected.stopped) return 'STOP is active';
-      if (selected.assignment) {
-        const blocked = yield* runQueuedTask(lane, round, selected.assignment);
+      if (observed.stopped) return 'STOP is active';
+      if (observed.slots && observed.candidates.length) {
+        const assignments = yield* selectQueue(lane, round, observed.candidates, observed.slots);
+        const blockers = yield* Effect.all(assignments.map(assignment =>
+          Effect.gen(() => runQueuedTask(lane, `${round}-${assignment.issue}`, assignment))), { concurrency: 'unbounded' });
+        const blocked = blockers.find(reason => typeof reason === 'string');
         if (blocked) return blocked;
       }
-      cursor = selected.cursor;
-      if (!selected.assignment && cursor === null) {
-        const checkpoint = selected.failure ? 'observation-failed' : 'wait';
-        yield* T3.wait(`${round}-${checkpoint}`, { returns: Schema.String, timeout: `${lane.waitMs} millis` });
-      }
+      cursor = observed.cursor;
+      if (cursor === null) yield* T3.wait(`${round}-wait`, { returns: Schema.String, timeout: `${lane.waitMs} millis` });
     }
   });
+}
+
+function* selectQueue(lane: Lane, round: string, candidates: readonly number[], slots: number) {
+  const step = `${round}-select`;
+  const choice = yield* T3.agent.try(step, {
+    thread: lane.coordinator,
+    brief: `Select up to ${slots} issues for implementation from these eligible candidates: ${JSON.stringify(candidates)}. Return the issue numbers as issues, or an empty array to defer. This step records your selection. The workflow handles admission and launch.`,
+    returns: Schema.Struct({ issues: Schema.Array(Schema.Number) }),
+  });
+  if (choice.outcome !== 'done' || !choice.value.issues.length) return [];
+  return yield* T3.step(`${round}-admit`, { returns: Schema.Array(scope) }, Effect.tryPromise(async signal => {
+    const operations = await taskOperations(lane.runtimeRoot);
+    return operations.admitManagementQueue(lane.configPath, {
+      parent: lane.run, step, candidates, slots, coordinator: choice.thread,
+    }, signal);
+  }));
 }
 
 function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type) {

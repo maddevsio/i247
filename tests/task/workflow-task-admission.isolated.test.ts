@@ -12,7 +12,7 @@ import { recordQueueAssignment } from '../../src/runtime/management-queue-state.
 import { readManagementQueueIssue, recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
 import { implementationRoute } from '../../src/task/workflow-implementation.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
-import { assignWorkflowTask, claimManagementQueuePage, claimWorkflowTask, managementQueueCapacity, managementRoute, observeWorkflowClaim, releaseManagementQueueSlot } from '../../src/task/workflow-task-admission.js';
+import { admitManagementQueue, observeManagementQueue, assignWorkflowTask, claimWorkflowTask, managementQueueCapacity, managementRoute, observeWorkflowClaim, releaseManagementQueueSlot } from '../../src/task/workflow-task-admission.js';
 import { managementKey, readWorkflowTaskState, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -162,58 +162,6 @@ function prepareContinuousRoute(config: Parameters<typeof recordManagementRun>[0
   writeFileSync(path, stringify(config));
 }
 
-it('admits independent work with a large history and revisits a dependency under the same management run', async () => {
-  await withStartupFixture(async ({ config, path, root }) => {
-    const { key, receipt } = await prepareQueue(config, path);
-    await expect(recordManagementRun(config, key, () => ({ ...receipt, runId: 'duplicate' }))).rejects.toThrow('different run');
-    const observe = vi.spyOn(readiness, 'observeReadyWork').mockImplementation((_config, _active, page) => ({
-      states: page?.waiting ? [[879, true]] : [[878, true]], external: [], complete: true, cursor: null,
-    }));
-    vi.stubEnv('T3CODE_HOME', root);
-    writeT3WorkflowJournal(root, [{
-      run: { ...receipt, parentRunId: null },
-      steps: [{ name: 'coordinator-briefing', kind: 'agent', status: 'completed',
-        threadId: owner.threadId, environmentId: owner.environment, result: { briefingRead: true } }],
-    }], receipt.runId);
-    const delayedUrl = 'https://github.com/team/target/issues/879';
-    vi.spyOn(observations, 'github').mockImplementation(resource => resource.endsWith('/879')
-      ? { ...issue, number: 879, html_url: delayedUrl, labels: [{ name: 'waiting' }] } : issue);
-    let blocker = 'OPEN';
-    vi.mocked(native.readNativeIssue).mockImplementation((_repository, number) => number === 878 ? nativeTask() : {
-      ...nativeTask({ ...fields, nodes: [{ id: '878', number: 878, state: blocker, url }] }), number: 879, url: delayedUrl,
-    });
-    const claim = (checkpoint: string, cursor: string | null = null, parent = receipt.runId) =>
-      claimManagementQueuePage(path, { parent, checkpoint, cursor, coordinator: owner });
-    await expect(claim('other', null, 'duplicate')).rejects.toThrow('another management run');
-    expect(managementQueueCapacity(path)).toBe(1);
-    const [first, duplicate] = await Promise.all([claim('first'), claim('parallel')]);
-    expect([first, duplicate].filter(result => result.assignment)).toHaveLength(1);
-    const winner = first.assignment ? first : duplicate;
-    expect(readManagementQueueIssue(path, receipt.runId)).toBe(878);
-    expect(readManagementQueueIssue(path, 'another-run')).toBeNull();
-    expect(winner.assignment).toMatchObject({ run: 'queue-run/issue-878', issue: 878 });
-    await expect(claim(first.assignment ? 'first' : 'parallel')).resolves.toEqual(winner);
-    await expect(claim('next')).resolves.toMatchObject({ assignment: null, cursor: 'waiting:' });
-    await expect(claim('blocked', 'waiting:')).resolves.toMatchObject({ assignment: null, cursor: null });
-    blocker = 'CLOSED';
-    await expect(claim('still-full', 'waiting:')).resolves.toMatchObject({ assignment: null });
-    await releaseManagementQueueSlot(path, winner.assignment!);
-    expect(readManagementQueueIssue(path, receipt.runId)).toBeNull();
-    const second = await claim('after-close', 'waiting:');
-    expect(second.assignment).toMatchObject({ run: 'queue-run/issue-879', issue: 879 });
-    await expect(assignWorkflowTask(path, 879)).resolves.toEqual(second.assignment);
-    expect(readWorkflowTaskState(config, path, 879)?.assignment).toEqual(second.assignment);
-    const readIssue = vi.mocked(observations.github);
-    readIssue.mockReturnValueOnce({ ...issue, number: 879, html_url: delayedUrl, body: 'Scope changed' });
-    await expect(assignWorkflowTask(path, 879)).rejects.toThrow('approved requirements changed');
-    await stopManagement(config, key);
-    expect(readManagementQueueIssue(path, receipt.runId)).toBeNull();
-    observe.mockClear();
-    await expect(claim('stop')).resolves.toMatchObject({ stopped: true });
-    expect(observe).not.toHaveBeenCalled();
-  });
-});
-
 async function prepareQueue(config: Parameters<typeof recordManagementRun>[0], path: string) {
   config.t3 = { environmentId: 'fixture', management: {
     ref: 'i247-management', exclusiveAssignmentAuthority: true, params: { project: 'fixture', taskBase: 'main' },
@@ -227,46 +175,127 @@ async function prepareQueue(config: Parameters<typeof recordManagementRun>[0], p
   return { key, receipt };
 }
 
-it('bounds queue reads and verifies scope, capacity and the selected coordinator on replay', async () => {
+it('bounds queue observation and skips unknown or full occupancy', async () => {
   await withStartupFixture(async ({ config, path }) => {
-    const claim = (checkpoint: string, cursor: string | null = null) =>
-      claimManagementQueuePage(path, { parent: 'queue-run', checkpoint, cursor, coordinator: owner });
-    expect(readManagementQueueIssue(path, 'queue-run')).toBeNull();
-    await expect(claim('disabled')).rejects.toThrow('Configure exclusive management');
-    const { key, receipt } = await prepareQueue(config, path);
-    delete config.tasks.maxActive;
-    writeFileSync(path, stringify(config));
     expect(managementQueueCapacity(path)).toBeNull();
-    config.tasks.maxActive = 1;
+    await expect(observeManagementQueue(path, 'queue-run', null)).rejects.toThrow('Configure tasks.maxActive');
+    const { receipt } = await prepareQueue(config, path);
+    delete config.t3!.management!.exclusiveAssignmentAuthority;
     writeFileSync(path, stringify(config));
+    expect(managementQueueCapacity(path)).toBe(1);
     const observe = vi.spyOn(readiness, 'observeReadyWork').mockReturnValue(null);
-    await expect(claim('busy')).resolves.toMatchObject({ assignment: null, cursor: null });
+    const read = (cursor: string | null = null) => observeManagementQueue(path, receipt.runId, cursor);
+    await expect(observeManagementQueue(path, 'other-run', null)).rejects.toThrow('another management run');
+    await expect(read()).resolves.toMatchObject({ candidates: [], slots: null, cursor: null });
     for (const [cursor, next, expected] of [
       [null, 'ready-more', 'ready-more'], ['ready-more', 'ready-more', null],
       ['waiting:', 'wait-more', 'waiting:wait-more'], ['waiting:wait-more', null, null],
     ] as const) {
       observe.mockReturnValueOnce({ states: [[878, false]], external: [], complete: false, cursor: next });
-      await expect(claim('page', cursor)).resolves.toMatchObject({ cursor: expected });
+      await expect(read(cursor)).resolves.toMatchObject({ cursor: expected });
     }
-    observe.mockReturnValue({ states: [[878, true]], external: [], complete: true, cursor: null });
-    await expect(claimManagementQueuePage(path, {
-      parent: receipt.runId, checkpoint: 'wrong-environment', cursor: null, coordinator: { ...owner, environment: 'foreign' },
-    })).rejects.toThrow('another environment');
-    vi.spyOn(receipts, 'verifyManagementQueueCoordinator').mockReturnValue({ briefingRead: true });
-    vi.spyOn(observations, 'github').mockImplementationOnce(() => { throw new Error('GitHub unavailable'); });
-    await expect(claim('transport')).rejects.toThrow('GitHub unavailable');
-    const admitted = { parent: receipt.runId, checkpoint: 'persisted', coordinator: owner, issue: 878, requirements: 'retained', external: [] };
-    await expect(recordQueueAssignment(config, key, { ...admitted, parent: 'other-run' })).rejects.toThrow('current exclusive management');
-    const assignment = await recordQueueAssignment(config, key, admitted);
-    await expect(recordQueueAssignment(config, key, { ...admitted, issue: 879 })).resolves.toEqual(assignment);
-    await expect(recordManagementTaskOutcome(path, { ...assignment!, issue: 879 }, { reason: 'Unknown task' })).rejects.toThrow('owner-selected issue');
-    await expect(recordManagementTaskOutcome(path, { ...assignment!, run: 'other-run/issue-878' }, { reason: 'Wrong run' })).rejects.toThrow('owner-selected issue');
-    await expect(recordManagementTaskOutcome(path, assignment!, { reason: 'Blocked task' })).resolves.toBe(true);
-    config.roles.dispatcher.permissions.push('work.submit');
-    writeFileSync(path, stringify(config));
-    expect(implementationRoute(path, 878).branch).toBe('i247/issue-878');
-    expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer');
+    observe.mockReturnValueOnce({ states: [[878, true]], external: [901], complete: true, cursor: null });
+    await expect(read()).resolves.toMatchObject({ candidates: [], slots: 0 });
+    observe.mockReturnValueOnce({ states: [], external: [], complete: true, cursor: null });
+    await expect(read('waiting:')).resolves.toMatchObject({ candidates: [], slots: 1, cursor: null });
   });
 });
 
 afterEach(() => vi.unstubAllEnvs());
+
+function queueJournal(root: string, receipt: Awaited<ReturnType<typeof prepareQueue>>['receipt'], selection: string) {
+  return (issues?: number[], step = selection) => writeT3WorkflowJournal(root, [{
+    run: { ...receipt, parentRunId: null }, steps: [
+      { name: 'coordinator-briefing', kind: 'agent', status: 'completed', threadId: owner.threadId,
+        environmentId: owner.environment, result: { briefingRead: true } },
+      ...(issues ? [{ name: step, kind: 'agent' as const, status: 'completed' as const, threadId: owner.threadId,
+        environmentId: owner.environment, result: { issues } }] : []),
+    ],
+  }], receipt.runId);
+}
+
+it('admits only recorded selections against current approval, capacity and STOP', async () => {
+  await withStartupFixture(async ({ config, path, root }) => {
+    const { key, receipt } = await prepareQueue(config, path);
+    const observe = vi.spyOn(readiness, 'observeReadyWork').mockReturnValue({
+      states: [[878, true]], external: [], complete: true, cursor: null,
+    });
+    const input = { parent: receipt.runId, step: 'queue-1-select', coordinator: owner, candidates: [878], slots: 1 };
+    vi.stubEnv('T3CODE_HOME', root);
+    const journal = queueJournal(root, receipt, input.step);
+    await expect(observeManagementQueue(path, receipt.runId, null)).resolves.toMatchObject({ slots: 1, candidates: [878] });
+    expect(readWorkflowTaskState(config, path, 878)).toBeNull();
+    journal();
+    await expect(admitManagementQueue(path, input)).rejects.toThrow('agent receipt');
+    await expect(admitManagementQueue(path, { ...input, step: 'coordinator-briefing' })).rejects.toThrow('checkpoint');
+    await expect(admitManagementQueue(path, { ...input, coordinator: { ...owner, environment: 'foreign' } })).rejects.toThrow('another environment');
+    journal([878, 878]);
+    await expect(admitManagementQueue(path, { ...input, slots: 2 })).resolves.toEqual([]);
+    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    journal([879]);
+    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    journal([878]);
+    observe.mockReturnValueOnce(null);
+    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    observe.mockReturnValueOnce({ states: [], external: [901], complete: true, cursor: null });
+    const live = vi.spyOn(observations, 'github').mockReturnValue(issue);
+    vi.mocked(native.readNativeIssue).mockReturnValue(nativeTask());
+    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    live.mockImplementationOnce(() => { throw new Error('GitHub unavailable'); });
+    await expect(admitManagementQueue(path, input)).rejects.toThrow('GitHub unavailable');
+    live.mockReturnValueOnce({ ...issue, labels: [] });
+    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    vi.mocked(native.readNativeIssue).mockReturnValueOnce(nativeTask({
+      ...fields, nodes: [{ id: '901', number: 901, state: 'OPEN', url: 'https://github.com/team/target/issues/901' }],
+    }));
+    await expect(admitManagementQueue(path, input)).resolves.toEqual([]);
+    const admitted = await admitManagementQueue(path, input);
+    expect(admitted).toEqual([expect.objectContaining({ issue: 878, run: 'queue-run/issue-878' })]);
+    await expect(admitManagementQueue(path, input)).resolves.toEqual(admitted);
+    await expect(observeManagementQueue(path, receipt.runId, null)).resolves.toMatchObject({ slots: 0, candidates: [] });
+    await verifyQueuedAssignment(config, path, receipt.runId, admitted[0]);
+    const duplicate = { ...input, step: 'queue-2-select' };
+    journal([878], duplicate.step);
+    await expect(admitManagementQueue(path, duplicate)).resolves.toEqual([]);
+    journal([878]);
+    await stopManagement(config, key);
+    await expect(admitManagementQueue(path, input)).rejects.toThrow('STOP is active');
+    await expect(observeManagementQueue(path, receipt.runId, null)).resolves.toMatchObject({ stopped: true, slots: null });
+  });
+});
+
+async function verifyQueuedAssignment(config: Parameters<typeof recordManagementRun>[0], path: string, parent: string,
+  assignment: Awaited<ReturnType<typeof assignWorkflowTask>>) {
+  expect(readManagementQueueIssue(path, parent)).toBe(878);
+  expect(readManagementQueueIssue(path, 'other-run')).toBeNull();
+  config.roles.dispatcher.permissions.push('work.submit');
+  writeFileSync(path, stringify(config));
+  expect(implementationRoute(path, 878).branch).toBe('i247/issue-878');
+  expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer');
+  await expect(assignWorkflowTask(path, 878)).resolves.toEqual(assignment);
+  vi.mocked(observations.github).mockReturnValueOnce({ ...issue, body: 'Scope changed' });
+  await expect(assignWorkflowTask(path, 878)).rejects.toThrow('approved requirements changed');
+  await expect(recordManagementTaskOutcome(path, { ...assignment, issue: 879 }, { reason: 'Unknown task' })).rejects.toThrow('owner-selected issue');
+  await expect(recordManagementTaskOutcome(path, assignment, { reason: 'Blocked task' })).resolves.toBe(true);
+  await releaseManagementQueueSlot(path, assignment);
+  expect(readManagementQueueIssue(path, parent)).toBeNull();
+}
+
+it('rechecks local slots under the active management writer lock', async () => {
+  await withStartupFixture(async ({ config, path, root }) => {
+    const input = { parent: 'queue-run', step: 'queue-1-select', coordinator: owner, candidates: [878, 879], slots: 2 };
+    await expect(admitManagementQueue(path, input)).rejects.toThrow('Configure GitHub readiness and tasks.maxActive');
+    const { key, receipt } = await prepareQueue(config, path);
+    vi.stubEnv('T3CODE_HOME', root);
+    queueJournal(root, receipt, input.step)([878, 879]);
+    vi.spyOn(readiness, 'observeReadyWork').mockReturnValue({ states: [], external: [], complete: true, cursor: null });
+    vi.spyOn(observations, 'github').mockReturnValue({ ...issue, labels: [{ name: 'waiting' }] });
+    vi.mocked(native.readNativeIssue).mockReturnValue(nativeTask());
+    const admitted = await admitManagementQueue(path, input);
+    expect(admitted.map(item => item.issue)).toEqual([878]);
+    expect(readWorkflowTaskState(config, path, 879)).toBeNull();
+    await expect(recordQueueAssignment(config, key, {
+      parent: 'stale-run', coordinator: owner, checkpoint: 'stale-selection', issue: 879,
+    }, () => null)).rejects.toThrow('current management run');
+  });
+});

@@ -1,4 +1,4 @@
-import { queueLanes } from './management-queue-v30.ts';
+import { queuePasses } from './management-queue-v31.ts';
 import { candidateReceipt, guardedDelivery } from './management-delivery-v29.ts';
 import { continuousRolePasses } from './management-role-pass-v29.ts';
 import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
@@ -17,7 +17,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 30, payload: Schema.Struct({
+  { version: 31, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -54,7 +54,7 @@ export default T3.workflow(
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget, issue };
     return yield* Effect.all([
       ...(assignment ? [recordContinuousTask(paths, assignment, work[0])] : []),
-      ...(selected.capacity ? queueLanes({ ...flowScope, project: selected.project, waitMs: selected.intervals.coordinatorWaitMs, role: selected.coordinator.role, coordinator }, selected.capacity)
+      ...(selected.capacity ? [queuePasses({ ...flowScope, project: selected.project, waitMs: selected.intervals.coordinatorWaitMs, role: selected.coordinator.role, coordinator })]
         : [coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded)]),
       continuousRolePasses({ ...cycle, direction: "scope", audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
       continuousRolePasses({ ...cycle, direction: "execution", audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
