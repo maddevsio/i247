@@ -129,3 +129,12 @@ both issues. After STOP, `coordinator-flow-pass-3-flow` recorded
 `stopped: true` with an empty `wouldWake`. No assignment or task invocation
 was recorded. The live ready-label query returned both issue IDs at one
 GitHub GraphQL point.
+
+Run `35eb16f7b01cba60b087dcd786c4b2e1` exercised the occupancy-aware
+implementation with `roles.coordinator.sensors: [flow]`. The launcher recorded
+`[901,878]` at startup, an empty `wouldWake` on the next observation, and an
+empty `wouldWake` at STOP. The run completed with no assignment steps.
+Transport instrumentation counted two bounded readiness/occupancy queries.
+There was one full-board read during startup and no additional full-board reads
+during periodic observation. The coordinator's periodic sensor results did not
+include the built-in full-inventory flow.
