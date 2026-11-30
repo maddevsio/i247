@@ -1,3 +1,4 @@
+import { environmentReference } from './environment-reference.js';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
 import { configProblem } from './config-diagnostics.js';
@@ -38,7 +39,7 @@ export const sensorConfigSchema = z.strictObject({
     workerRoles: z.array(z.string().regex(/^[a-z][a-z0-9_-]*$/)).default([]).describe('Opt-in delegated subjects; actual task/parent receipts determine their current owner route.'),
     queueWarningAt: z.int().positive().optional().meta({ operational: true }).describe('Pending T3 messages per recipient at which a complete queue observation shows advisory delivery guidance.'),
     freshnessMs: z.number().nonnegative().optional().describe('Maximum observation age; absent means point observation only.'),
-    contextSourcePath: z.string().trim().min(1).optional().describe('Caller-configured read-only provider telemetry source; no installation path default or inferred capability.'),
+    contextSourcePath: z.union([z.string().trim().min(1), environmentReference]).optional().describe('Caller-configured read-only provider telemetry source; no installation path default or inferred capability.'),
   }).optional().describe('Thread-observation settings; no effect on other sensors.'),
   thresholds: z.array(z.strictObject({
     path: z.string().min(1).describe('Dot-separated numeric data field. Host-load: load5 = five-minute runnable/waiting load (not percent), cpus = logical CPU count, cpuPercent = busy OS CPU counter delta percent (0–100) over cpuIntervalMs milliseconds; disk.availableBytes/disk.totalBytes = bytes, disk.availablePercent = percent available to the process at disk.observedAt for disk.path; null values never cross.'),

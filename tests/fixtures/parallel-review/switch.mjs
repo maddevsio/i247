@@ -17,7 +17,7 @@ const written = scenario.transport.filter(x => x.args?.[1]?.endsWith('/issues/8'
 const reviewed = written.find(s => s.decisions.length && s.requests.some(r => r.id === s.decisions[0].id && r.publication?.status === 'published'));
 assert.ok(reviewed);
 const configPath = join(process.env.I247_SWITCH_DIRECTORY, 'config.json');
-const initial = readTrackedConfig(root+'/i247.yaml');
+const initial = readTrackedConfig(root+'/tests/fixtures/configuration/legacy-i247.yaml');
 initial.githubReadiness.taskDefaults.outcomes = [
   {id:'SCOPE',meaning:'Implementation',source:'result',next:'Implement',requiredForDelivery:true},
   {id:'CI',meaning:'Exact CI',source:'ci',next:'Check',requiredForDelivery:true},

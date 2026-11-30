@@ -49,7 +49,7 @@ it.each([
 
 it('rejects coordinator-only topology without a canonical actor graph', () => {
   const source = configuration();
-  expect(() => parseConfig({ ...source, topology: { coordinator: 'coordinator' } })).toThrow('topology.actors');
+  expect(() => parseConfig({ ...source, topology: { coordinator: 'coordinator' } })).toThrow('topology.entrypoint');
 });
 
 it('revalidates the same graph while applying an independent operational override', () => {

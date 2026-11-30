@@ -3,6 +3,7 @@ import * as ci from '../../src/ci/ci.js';
 import * as childProcess from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
+import { parseConfig } from '../../src/config/config.js';
 import { waitForCi } from '../../src/ci/ci-wait.js';
 import { runCli } from '../../src/cli/cli.js';
 import { scopedConfigFile, configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
@@ -11,10 +12,10 @@ import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/ren
 
 // Timing scenarios own their policy instead of inheriting operational tuning.
 const fixtureFile = scopedConfigFile();
-const waitPolicy = { ciWaitInitialMs: 15000, ciWaitMaxMs: 60000, ciWaitTimeoutMs: 1800000 };
+const waitSettings = { waitInitialMs: 15000, waitMaxMs: 60000, waitTimeoutMs: 1800000 };
 function waitConfig() {
   const config = configuration();
-  Object.assign(config.policy, waitPolicy);
+  Object.assign(config.ci, waitSettings);
   return config;
 }
 writeFileSync(fixtureFile.path, JSON.stringify(waitConfig()));
@@ -143,8 +144,7 @@ it.each([
 
 it('uses resolved project CI wait policy and controlled clock for initial delay, cap and deadline', async () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date(run.created_at));
-  const config = configuration();
-  Object.assign(config.policy, { ciWaitInitialMs: 2, ciWaitMaxMs: 3, ciWaitTimeoutMs: 10 });
+  const config = parseConfig({ ...configuration(), ci: { waitInitialMs: 2, waitMaxMs: 3, waitTimeoutMs: 10 } });
   github('queued', null);
   const delays = vi.spyOn(globalThis, 'setTimeout');
   const waiting = waitForCi(config, { project: 'example', sha: candidateSha }, vi.fn());
@@ -153,11 +153,11 @@ it('uses resolved project CI wait policy and controlled clock for initial delay,
   expect(delays.mock.calls.map(call => call[1])).toEqual([2, 3, 3, 2]);
 });
 
-it.each([false, true])('resolves factory policy or legacy defaults without a project selector (configured=%s)', async configured => {
+it.each([false, true])('resolves configured CI settings or defaults without a project selector (configured=%s)', async configured => {
   startQueuedRun();
   const factory = configuration();
   const config = { ciSource: factory.githubReadiness!.ciSource,
-    ...(configured ? { policy: { ...factory.policy, ciWaitInitialMs: 1 } } : {}) };
+    ...(configured ? { ci: { ...factory.ci, waitInitialMs: 1 } } : {}) };
   const delays = vi.spyOn(globalThis, 'setTimeout');
   const waiting = waitForCi(config, { sha: candidateSha }, vi.fn());
   github('completed', 'success');

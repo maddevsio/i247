@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
 import { sense, renderSense } from '../../../src/sensors/sense.js';
+import { readRoleContextBudget } from '../../../src/sensors/thread-observation/role-budget.js';
 import { readContextSnapshot } from '../../../src/sensors/thread-observation/context-reader.js';
 import { mockMetadata } from '../../fixtures/runtime/thread-metadata.js';
 import { snapshot } from './fixtures.js';
@@ -72,4 +73,23 @@ it('fails closed on incompatible schema and inaccessible caller paths', () => {
   const db = new DatabaseSync(path); db.exec('CREATE TABLE unrelated(value TEXT)'); db.close();
   expect(readContextSnapshot(path, 'thread-A').context).toBeNull();
   expect(readContextSnapshot(join(setup.temp.path, 'missing.sqlite'), 'thread-A').context).toBeNull();
+});
+
+
+it('reserves context only from fresh verified occupancy and reports a reason when the snapshot is stale or unknown', () => {
+  const setup = stateInstallation(), path = join(setup.temp.path, 'context.sqlite');
+  database(path).db.close();
+  vi.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
+  const budget = { workTokens: 15, reserveTokens: 6, freshMs: 10_000, sourcePath: path };
+  expect(readRoleContextBudget('supervisor', 'thread-A', budget)).toMatchObject({
+    observedAt: '2030-01-01T11:59:50Z', remaining: 20, freshness: 'fresh-by-age', pause: true,
+  });
+  expect(readRoleContextBudget('supervisor', 'thread-A', { ...budget, reserveTokens: 5 })).toMatchObject({ pause: false });
+  vi.setSystemTime(new Date('2030-01-01T12:00:01Z'));
+  expect(readRoleContextBudget('supervisor', 'thread-A', budget)).toMatchObject({
+    freshness: 'stale', ageMs: 11_000, reason: 'Provider context snapshot exceeded the freshness limit', pause: false,
+  });
+  const unavailable = readRoleContextBudget('coordinator', 'unbound-thread', budget);
+  expect(unavailable).toMatchObject({ freshness: 'unknown', remaining: null, pause: false });
+  expect(unavailable.reason).toContain('identity uncertain');
 });

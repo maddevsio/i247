@@ -7,7 +7,7 @@ import { renderSense } from '../sensors/sense-render.js';
 import { capacityLines } from './capacity-digest.js';
 import { localeMessages } from '../locales/locale-catalog.js';
 
-function escapeHtml(text: string) {
+export function escapeHtml(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 

@@ -256,15 +256,16 @@ it('prepares a stale tuple before explicit CI on the current base workflow and l
   const stale = { ...missing, status: 'stale' as const, reason: 'merge_result_base_stale', identity: 'merge-result' as const, base_sha: 'b'.repeat(40) };
   const fresh = { ...missing, identity: 'merge-result' as const, base_sha: stale.base_sha, base_ref: 'main', tested_sha: 'c'.repeat(40) };
   const publish = vi.spyOn(artifacts, 'publishGithubMerge').mockReturnValue(fresh.tested_sha);
-  const cleanup = vi.spyOn(artifacts, 'cleanupGithubMerges').mockImplementation(() => {});
+  vi.spyOn(artifacts, 'cleanupGithubMerges').mockImplementation(() => {});
   vi.mocked(ci.ciSnapshot).mockReturnValue(fresh);
-  expect(dispatchCi(config, 'example', 17, candidateSha, '', stale)).toBe(stale);
-  expect(publish).not.toHaveBeenCalled();
+  const verify = vi.fn<NonNullable<Parameters<typeof dispatchCi>[8]>>(snapshot => { if (snapshot === fresh) throw new Error('candidate changed'); });
+  expect(() => dispatchCi(config, 'example', 17, candidateSha, 'feature', stale, 'ordinary', undefined, verify)).toThrow('candidate changed');
+  expect(verify).toHaveBeenNthCalledWith(1, stale);
+  expect(verify).toHaveBeenNthCalledWith(2, fresh);
+  expect(requests()).toHaveLength(0);
   dispatchCi(config, 'example', 17, candidateSha, 'feature', stale);
   expect(publish).toHaveBeenCalledWith(config, { pr: 17, head: candidateSha, base: stale.base_sha });
-  expect(cleanup).toHaveBeenCalled();
   expect(requests()[0][1]).toEqual(expect.arrayContaining(['--ref', 'main', '--field', `expected_sha=${candidateSha}`]));
-  expect(vi.mocked(ci.ciSnapshot).mock.calls[0][1]).toMatchObject({ sha: candidateSha, pr: '17' });
 });
 
 it.each(['ordinary', 'candidate'] as const)('ci-dispatch requests %s CI and notes an occupancy count/list mismatch', async lane => {
@@ -276,7 +277,7 @@ it.each(['ordinary', 'candidate'] as const)('ci-dispatch requests %s CI and note
   vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ total_count: 1, workflow_runs: [] }));
   const output: string[] = [];
   const waiting = runCli(['ci-dispatch', '--config', 'fixture.yaml', '--sha', candidateSha, '--pr', '17', '--ref', 'feature', '--format', 'json', '--lane', lane], value => output.push(value));
-  await vi.advanceTimersByTimeAsync(config.policy.ciWaitInitialMs);
+  await vi.advanceTimersByTimeAsync(config.ci.waitInitialMs);
   await waiting;
   expect(requests().filter(call => call[1]![0] === 'workflow')).toHaveLength(1);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('count/list mismatch for queued (reported 1, received 0)'));

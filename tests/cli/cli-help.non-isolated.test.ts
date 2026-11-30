@@ -24,16 +24,17 @@ it('routes compatibility publication verbs through the existing trusted tool han
   }
 });
 it('routes explicit runtime actions with runtime and revision defaults', async () => {
-  const update = vi.spyOn(runtime, 'updateRuntime').mockImplementation(() => {});
+  const update = vi.spyOn(runtime, 'updateRuntime').mockReturnValue(false);
   const root = vi.spyOn(runtime, 'runtimeRoot').mockReturnValue('/tmp/default-runtime');
   expect(() => runCli(['harness-install'], () => {})).toThrow('require --config');
   await runCli(['harness-install', '--config', 'example.yaml'], () => {});
   expect(update).toHaveBeenLastCalledWith('harness-install', '/tmp/default-runtime', 'example.yaml', 'origin/main', undefined, expect.any(Function));
-  await runCli(['harness-update', '--config', 'example.yaml', '--runtime', '/tmp/selected', '--ref', 'HEAD'], () => {});
-  expect(update).toHaveBeenLastCalledWith('harness-update', '/tmp/selected', 'example.yaml', 'HEAD', undefined, expect.any(Function));
+  await runCli(['harness-install', '--config', 'example.yaml', '--runtime', '/tmp/selected', '--ref', 'HEAD'], () => {});
+  expect(update).toHaveBeenLastCalledWith('harness-install', '/tmp/selected', 'example.yaml', 'HEAD', undefined, expect.any(Function));
   expect(root).toHaveBeenCalledOnce();
   update.mockImplementation(() => { throw new Error('runtime failed'); });
-  expect(() => runCli(['harness-update', '--config', 'example.yaml'], () => {})).toThrow('runtime failed');
+  expect(() => runCli(['harness-install', '--config', 'example.yaml'], () => {})).toThrow('runtime failed');
+  expect(() => runCli(['harness-update', '--help'], () => {})).toThrow('Unknown command');
 });
 
 it.each(commandCatalog)('parses the advertised $name usage', entry => {

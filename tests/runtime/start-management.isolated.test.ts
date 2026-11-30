@@ -1,0 +1,188 @@
+import { assertManagementRunning } from '../../src/runtime/management-state.js';
+import { loadConfig } from '../../src/config/config-file.js';
+import { admitCliWriter } from '../../src/cli/cli-admission.js';
+import '../fixtures/onboarding/startup-mocks.js';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { stringify } from 'yaml';
+import { afterEach, expect, it, vi } from 'vitest';
+import { cliInput } from '../../src/cli/cli-input.js';
+import { inspectStartup } from '../../src/onboarding/start.js';
+import { probe } from '../../src/onboarding/process.js';
+import { startManagement, stopInstallation } from '../../src/runtime/start-management.js';
+import { startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { schedulingSchema } from '../../src/config/schedule-config.js';
+import * as discovery from '../../src/config/config-discovery.js';
+
+vi.mock('node:child_process', async original => ({
+  ...await original<typeof import('node:child_process')>(), execFileSync: vi.fn(),
+}));
+
+const ref = 'i247-management';
+const params = { project: 't3-project' };
+const t3 = { environmentId: 't3-environment', management: { ref, params } };
+const receipt = { runId: 'run-1', workflow: ref, status: 'running' };
+
+afterEach(() => vi.resetAllMocks());
+
+it('points an installation without a discovered config to hello', async () => {
+  const discover = vi.spyOn(discovery, 'discoverConfig').mockReturnValue(undefined);
+  try {
+    await expect(startManagement({ ...cliInput(['start'], () => {}), values: {} })).rejects.toThrow('Run i247 hello');
+    expect(execFileSync).not.toHaveBeenCalled();
+  } finally { discover.mockRestore(); }
+});
+
+it.each(['issue', 'pr', 'sha'] as const)('refuses a stray %s selector on the default start', async flag => {
+  await expect(startManagement({ ...cliInput(['start'], () => {}), values: { [flag]: 'unexpected' } }))
+    .rejects.toThrow('require --mode retry-acceptance');
+});
+
+it('leaves diagnostics read-only and uses the same installation key on repeated explicit starts', async () => {
+  vi.mocked(probe).mockImplementation(startupProbe('main'));
+  await withStartupFixture(async fixture => {
+    const topology = { entrypoint: fixture.config.topology.entrypoint };
+    writeFileSync(fixture.path, stringify({ ...fixture.config, topology, t3 }));
+    const output: string[] = [];
+    const context = cliInput(['start', '--config', fixture.path, '--format', 'json'], value => output.push(value));
+    expect((await inspectStartup(fixture.path)).next).toContain('i247 start');
+    expect(execFileSync).not.toHaveBeenCalled();
+    const config = loadConfig(fixture.path);
+    expect(() => assertManagementRunning(config, fixture.path)).not.toThrow();
+
+    vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ run: receipt }));
+    await startManagement(context);
+    expect(() => assertManagementRunning(config, fixture.path)).not.toThrow();
+    await startManagement(context);
+
+    const calls = vi.mocked(execFileSync).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEqual(calls[1]);
+    expect(calls[0][1]).toEqual([
+      'workflow', 'start', '--key', expect.stringMatching(/^i247-management-[a-f0-9]{64}$/), '--json',
+      '--input', JSON.stringify({
+        ...params, configPath: fixture.path,
+        runtimeRoot: new URL('../../src/runtime/', import.meta.url).href,
+        launcherPath: fileURLToPath(new URL('../../bin/i247.mjs', import.meta.url)),
+      }), ref,
+    ]);
+    expect(output.map(value => JSON.parse(value) as unknown)).toEqual([receipt, receipt]);
+    await startManagement(cliInput(['start', '--config', fixture.path], value => output.push(value)));
+    expect(output.at(-1)).toContain('run: run-1');
+    expect(output.at(-1)).not.toContain('workflow resume');
+    vi.mocked(execFileSync).mockReturnValueOnce(JSON.stringify({ run: { ...receipt, status: 'paused' } }));
+    await startManagement(cliInput(['start', '--config', fixture.path], value => output.push(value)));
+    expect(output.at(-1)).toContain('t3 workflow resume "run-1"');
+    vi.mocked(execFileSync).mockReturnValueOnce(JSON.stringify({ run: { ...receipt, runId: 'unexpected' } }));
+    await expect(startManagement(context)).rejects.toThrow('different run for the confirmed management key');
+    await expect(startManagement(context)).resolves.toBeUndefined();
+    expect(output.at(-1)).toContain('run-1');
+  });
+});
+
+it('rejects unconfigured starts and mismatched T3 receipts', async () => {
+  vi.mocked(probe).mockImplementation(startupProbe('main'));
+  await withStartupFixture(async fixture => {
+    const context = cliInput(['start', '--config', fixture.path], () => {});
+    await expect(startManagement(context)).rejects.toThrow('Configure t3.management');
+    const selector = 'I247_TEST_UNSET_SELECTOR';
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3: { ...t3, environmentId: { env: selector } } }));
+    vi.stubEnv(selector, undefined);
+    try {
+      const diagnostics = await inspectStartup(fixture.path);
+      expect(diagnostics.step).toBe('workflow-config');
+      expect(diagnostics.checked).toContain(selector);
+      expect(vi.mocked(probe).mock.calls.some(([, args]) => args[0] === 'workflow')).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
+    const scheduling = schedulingSchema.parse({ command: ['t3'], threads: {}, schedules: {} });
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3, scheduling }));
+    await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-config' });
+    await expect(startManagement(context)).rejects.toThrow('Remove scheduler');
+    expect(execFileSync).not.toHaveBeenCalled();
+
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
+    vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ run: { ...receipt, workflow: 'different' } }));
+    await expect(startManagement(context)).rejects.toThrow('receipt for another workflow');
+  });
+});
+
+it('persists STOP and refuses a later start before calling T3', async () => {
+  await withStartupFixture(async fixture => {
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
+    const output: string[] = [];
+    await stopInstallation(cliInput(['stop', '--config', fixture.path], value => output.push(value)));
+    expect(output.join('')).toContain('STOP is active');
+    for (const command of ['task-assign', 'ci-dispatch', 'deliver']) {
+      const writer = cliInput([command, '--config', fixture.path], () => {});
+      writer.values.project = fixture.config.id;
+      expect(() => admitCliWriter(writer)).toThrow('STOP is active');
+    }
+    await expect(startManagement(cliInput(['start', '--config', fixture.path], () => {}))).rejects.toThrow('STOP is active');
+    expect(execFileSync).not.toHaveBeenCalled();
+  });
+});
+
+it('isolates STOP and run receipts to the selected installation', async () => {
+  await withStartupFixture(async fixture => {
+    const other = join(fixture.root, 'other.yaml');
+    const content = stringify({ ...fixture.config, t3 });
+    writeFileSync(fixture.path, content);
+    writeFileSync(other, content);
+    const output = () => {};
+    await stopInstallation(cliInput(['stop', '--config', fixture.path, '--format', 'json'], output));
+    const context = cliInput(['start', '--config', other], output);
+    await expect(startManagement(context)).rejects.toThrow('another workflow installation');
+    expect(execFileSync).not.toHaveBeenCalled();
+  });
+});
+
+it.each([
+  [undefined, 'workflow-unavailable'],
+  ['not JSON', 'workflow-unavailable'],
+  ['{}', 'workflow-unavailable'],
+])('reports T3 workflow readiness for %s without starting a run', async (response, expected) => {
+  const normalProbe = startupProbe('main');
+  vi.mocked(probe).mockImplementation((command, args) => args[0] === 'workflow' ? response : normalProbe(command, args));
+  await withStartupFixture(async fixture => {
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
+    const result = await inspectStartup(fixture.path);
+    expect(result.step).toBe(expected);
+    expect(result.next).toContain('i247 diagnostics');
+    expect(probe).toHaveBeenCalledWith(expect.any(String), ['workflow', 'list', '--status', 'running', '--json'], undefined, expect.any(Function));
+    expect(execFileSync).not.toHaveBeenCalled();
+  });
+});
+
+it('reports the disabled-workflows diagnostic from T3 stderr', async () => {
+  const normalProbe = startupProbe('main');
+  vi.mocked(probe).mockImplementation((command, args, _cwd, diagnostic) => {
+    if (args[0] !== 'workflow') return normalProbe(command, args);
+    diagnostic?.('Workflows are off on this server.');
+    return undefined;
+  });
+  await withStartupFixture(async fixture => {
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
+    await expect(inspectStartup(fixture.path)).resolves.toMatchObject({ step: 'workflow-disabled' });
+    expect(execFileSync).not.toHaveBeenCalled();
+  });
+});
+
+it('lets a second SQLite connection take the write lock inside the T3 start call', async () => {
+  await withStartupFixture(async fixture => {
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
+    const { DatabaseSync } = await import('node:sqlite');
+    const { workflowDatabasePath } = await import('../../src/config/state/workflow-migrations.js');
+    const config = loadConfig(fixture.path);
+    vi.mocked(execFileSync).mockImplementation(() => {
+      const db = new DatabaseSync(workflowDatabasePath(config));
+      try {
+        db.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE; ROLLBACK;');
+      } finally { db.close(); }
+      return JSON.stringify({ run: receipt });
+    });
+    await startManagement(cliInput(['start', '--config', fixture.path], () => {}));
+    expect(execFileSync).toHaveBeenCalledOnce();
+  });
+});

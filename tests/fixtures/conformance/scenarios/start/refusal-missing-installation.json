@@ -1,0 +1,14 @@
+{
+  "verb": "start",
+  "kind": "refusal",
+  "name": "missing installation",
+  "args": [
+    "--format",
+    "json"
+  ],
+  "transport": [],
+  "expected": {
+    "exit": 2,
+    "stderr": "refused: No i247.yaml exists. Run i247 hello."
+  }
+}

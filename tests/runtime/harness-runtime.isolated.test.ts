@@ -201,7 +201,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   scenarioState.baseline = { owner: 'Unassigned', decisions: [{ ...passed.decisions[0], decision: { verdict: 'unknown' } }], rows: [{ id: 'RESULT', verdict: 'failed' }] };
 
-  assertBudget('runtime update wrapper delegates smoke CLI', () => updateRuntime('harness-update', root, config, 'HEAD', run, log));
+  assertBudget('runtime install wrapper delegates smoke CLI', () => updateRuntime('harness-update', root, config, 'HEAD', run, log));
 
   assertBudget('runtime rollback wrapper restores previous release', () => updateRuntime('harness-rollback', root, config, '', run, log));
 

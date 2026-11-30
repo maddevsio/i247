@@ -13,7 +13,7 @@ it('enumerates the current schema with defaults, descriptions and exact operatio
   expect(row('ci.localCheck')).toMatchObject({ default: '"full"', operational: 'no' });
   expect(row('capacity.throttle.providers.*.windows')).toMatchObject({ type: 'array', operational: 'yes' });
   expect(row('operational.path')).toMatchObject({ type: 'string' });
-  expect(row('policy.ciWaitInitialMs')).toMatchObject({ default: '15000' });
+  expect(row('ci.waitInitialMs')).toMatchObject({ default: '15000' });
   expect(row('roles.*.permissions[]')).toMatchObject({ type: 'string' });
   expect(rows.every(item => item.description && !item.description.includes('\n'))).toBe(true);
 });

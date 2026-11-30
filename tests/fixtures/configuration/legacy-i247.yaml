@@ -1,0 +1,434 @@
+version: 1
+profiles:
+  gpt-6-2-sol-low-priority:
+    provider: codex
+    model: gpt-6.2-sol
+    effort: low
+    options: { serviceTier: priority }
+  gpt-6-2-sol-medium-default:
+    provider: codex
+    model: gpt-6.2-sol
+    effort: medium
+    options: { serviceTier: default }
+  deepseek-v4-1-flash:
+    provider: opencode
+    model: opencode-go/deepseek-v4.1-flash
+  deepseek-v4-pro:
+    provider: opencode
+    model: opencode-go/deepseek-v4-pro
+
+roles:
+  supervisor:
+    human: ask
+    alias: "sup"
+    language: ru
+    agentLanguage: en
+    profile: gpt-6-2-sol-low-priority
+    permissions:
+      - capacity.snapshot
+      - github.update
+      - config.operational
+      - task.create
+      - task.edit
+      - finding.write
+      - task.triage
+      - task.backlog
+      - supervision.read
+  coordinator:
+    human: inform
+    alias: "crd"
+    language: en
+    profile: gpt-6-2-sol-low-priority
+    permissions:
+      - github.update
+      - config.operational
+      - task.create
+      - task.edit
+      - finding.write
+      - task.triage
+      - capacity.snapshot
+      - task.assign
+      - task.release
+      - task.ready
+      - delivery.execute
+      - capacity.reset
+  implementer:
+    human: none
+    alias: "imp"
+    context:
+      - {
+          path: docs/worker-protocol.md,
+          why: Follow the assigned implementation and verification route.
+        }
+    language: en
+    profile: gpt-6-2-sol-medium-default
+    candidates:
+      - deepseek-v4-1-flash
+      - deepseek-v4-pro
+    permissions:
+      - github.update
+      - verification.run
+      - work.submit
+  reviewer:
+    human: none
+    alias: "rev"
+    context:
+      - {
+          path: docs/worker-protocol.md,
+          why: Check independent review and exact revision evidence.
+        }
+      - {
+          path: docs/task-verbs.md,
+          section: Meaning-only write commands,
+          why: Publish the assigned review through the supported command.
+        }
+    language: en
+    profile: gpt-6-2-sol-medium-default
+    permissions:
+      - github.decision
+      - review.record
+  acceptor:
+    human: none
+    alias: "acc"
+    context:
+      - {
+          path: docs/task-verbs.md,
+          section: Meaning-only write commands,
+          why: Verify acceptance criteria and publish product acceptance evidence.
+        }
+    language: en
+    profile: gpt-6-2-sol-medium-default
+    permissions:
+      - github.decision
+      - acceptance.record
+topology:
+  actors:
+    supervisor:
+      placement: standalone
+    coordinator:
+      placement: standalone
+    implementer:
+      placement: delegate
+      parent: coordinator
+    reviewer:
+      placement: delegate
+      parent: coordinator
+    acceptor:
+      placement: delegate
+      parent: coordinator
+  entrypoint: supervisor
+id: i247
+ci:
+  waitInitialMs: 30000
+  waitMaxMs: 30000
+  runners: 2
+  precedence: cancel-when-saturated
+  localCheck: quick
+delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 } }
+tasks:
+  {
+    driver: native,
+    maxActive: 8,
+    stall: { afterHours: 1, ownReturns: 2, externalReturns: 2 }
+  }
+root: ../../..
+priorities:
+  - {
+      name: critical,
+      rank: 100,
+      urgentMessages: true,
+      blocksOtherDeliveries: true,
+      ciPrecedence: true,
+      useCapacityReserve: true
+    }
+  - { name: high, rank: 80 }
+  - { name: medium, rank: 50 }
+  - { name: low, rank: 20 }
+language: en
+communication:
+  intents: { act: act, ask: ask, fyi: fyi, ack: ack, declined: declined }
+capacity:
+  github:
+    reserve: 200
+  # Explicit policy for this factory; omitted elsewhere means unchanged admission.
+  throttle:
+    providers:
+      codex:
+        onThreshold: [ credits, narrow ]
+        keepResets: 1
+        windows:
+          - windowMinutes: 10080
+            thresholds:
+              - { id: low, belowPercent: 20, recoverPercent: 25, strategy: notify }
+              - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
+      opencode:
+        windows:
+          - windowMinutes: 300
+            thresholds:
+              - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
+          - windowMinutes: 10080
+            thresholds:
+              - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
+      claude:
+        onThreshold: [ narrow ]
+        keepResets: 1
+        windows:
+          - windowMinutes: 300
+            thresholds:
+              - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
+          - windowMinutes: 10080
+            thresholds:
+              - {
+                  id: low,
+                  belowPercent: 2,
+                  recoverPercent: 5,
+                  strategy: narrow,
+                  maxImplementers: 1
+                }
+    github:
+      core:
+        thresholds:
+          - { id: low, belowPercent: 30, recoverPercent: 35, strategy: notify }
+          - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
+      graphql:
+        thresholds:
+          - { id: low, belowPercent: 30, recoverPercent: 35, strategy: notify }
+          - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
+operatingRules:
+  - id: head-contains-main
+    text: "Before deliver the PR head must contain origin/main; otherwise merge
+      main, CI, task-impl, then narrow re-check."
+    appliesTo: [ coordinator ]
+    until: "#125"
+    source: "supervisor 2026-11-11"
+sensors:
+  thread-observation:
+    timeoutMs: 30000
+    enabled: true
+    audience: [ supervisor, coordinator, owner ]
+    threadObservation:
+      workerRoles: [ implementer ]
+      queueWarningAt: 5
+      freshnessMs: 900000
+      contextSourcePath: /home/blitz/.t3/userdata/statev2.sqlite
+  schedule-health:
+    timeoutMs: 30000
+    enabled: true
+    audience: [ supervisor, coordinator ]
+    thresholds:
+      - { path: unknown, above: 0 }
+      - { path: actionable, above: 0 }
+  host-load:
+    timeoutMs: 30000
+    at: [ task-assign, board ]
+    thresholds: [ { path: load5, above: 15 } ]
+  flow:
+    timeoutMs: 30000
+    at: [ task-assign, board ]
+    audience: [ coordinator ]
+    waitingMinutes: 20
+    thresholds:
+      - { path: greenWaiting, above: 0 }
+      - { path: decidedWaiting, above: 0 }
+      - { path: readyWaiting, above: 0 }
+  delivery-waste:
+    timeoutMs: 30000
+    at: [ board ]
+    audience:
+      - supervisor
+      - coordinator
+      - owner
+    thresholds: [ { path: runsPerDelivery, above: 2 } ]
+  coordinator-turn-rate:
+    timeoutMs: 30000
+    audience: [ supervisor ]
+  message-load:
+    timeoutMs: 30000
+    at: [ board ]
+    audience:
+      - supervisor
+      - owner
+  board:
+    timeoutMs: 30000
+  capacity:
+    timeoutMs: 30000
+  ci-times:
+    timeoutMs: 30000
+  conflicts:
+    timeoutMs: 30000
+  lead-time:
+    timeoutMs: 30000
+  local-findings:
+    timeoutMs: 30000
+
+notifications:
+  channels:
+    owner-telegram:
+      driver: telegram
+      tokenFile: ~/.config/i247/telegram.token
+      chatIdFile: ~/.config/i247/telegram.chat
+      events: [ schedule-digest, sensor-alert, message ]
+scheduling:
+  command: [ t3 ]
+  threads: {}
+  alias: '[i247 scheduler · automation]'
+  schedules:
+    sup-feed:
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 900
+      audience:
+        - supervisor
+      contents:
+        kind: sensors
+        sensors:
+          - schedule-health
+          - capacity
+          - host-load
+          - thread-observation
+          - delivery-waste
+        condition: changed
+    crd-feed:
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 300
+      audience:
+        - coordinator
+      contents:
+        kind: sensors
+        sensors:
+          - flow
+          - thread-observation
+          - delivery-waste
+        condition: changed
+    owner-feed:
+      backend: i247
+      owner: coordinator
+      enabled: true
+      timing:
+        kind: interval
+        intervalSeconds: 900
+      audience:
+        - owner
+      contents:
+        kind: sensors
+        sensors:
+          - capacity
+          - host-load
+          - board
+          - thread-observation
+        condition: changed
+supervision: { featureFreeze: false }
+supervisor: {}
+deliveryAuthority:
+  kind: delegated-product-owner
+  scope: Current user-approved GitHub tasks and explicit manual reconciliation for
+    i247; supervisor accepts scope and product decisions.
+verification:
+  quality:
+    target: check
+    timeoutMs: 1200000
+githubReadiness:
+  repository: maddevsio/i247
+  bodyWriter: blitz-1306
+  issueStateLabels:
+    in-progress: { name: 'in-progress', color: 'ededed' }
+  stateLabels:
+    in-progress: { name: 'state:in-progress', color: 'ededed' }
+    in-review: { name: 'state:in-review', color: 'fbca04' }
+    changes-requested: { name: 'state:changes-requested', color: 'd73a4a' }
+    in-acceptance: { name: 'state:in-acceptance', color: '1d76db' }
+    ready-to-deliver: { name: 'state:ready-to-deliver', color: '0e8a16' }
+    needs-update: { name: 'state:needs-update', color: 'd93f0b' }
+  requiredChecks:
+    - check
+  ciSource:
+    repository: maddevsio/i247
+    workflow: check.yml
+    requiredJobs:
+      - check
+  decisions:
+    review:
+      roles: [ reviewer ]
+      criterion: TASK-REVIEW
+      marker: Review
+      verdicts: { positive: approve, negative: changes }
+      required: all
+      kind: agent
+      guidance: code-review
+      carryOverOnBaseMerge: false
+  taskDefaults:
+    scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
+    outcomes:
+      - id: TASK-IMPL
+        meaning: Assigned worker result for this issue and exact candidate
+        source: result
+        next: Assigned owner records scoped evidence through task-update
+      - id: TASK-CHECK
+        meaning: Configured native CI passes for the exact candidate
+        source: ci
+        next: Observe configured native checks
+      - id: TASK-REVIEW
+        meaning: Independent current-cycle review for this issue
+        source: review
+        next: Assigned reviewer records own scoped decision
+workflow:
+  # Process entry precedes assignment; initial remains the per-task default stage.
+  entry:
+    roles: [ coordinator ]
+    method: Approved scope is assigned by the configured planning actor.
+  initial: implementation
+  stages:
+    implementation:
+      owner: { roles: [ implementer ] }
+      entry: [ Approved scope and active implementer assignment ]
+      output: Scoped result for the exact candidate
+      criteria: [ TASK-IMPL ]
+      transitions:
+        - { to: ci, when: Candidate pushed and local gate passes }
+    ci:
+      owner: { roles: [ implementer ] }
+      entry: [ Exact candidate available for configured CI ]
+      output: Green exact-revision CI
+      criteria: [ TASK-CHECK ]
+      transitions:
+        - { to: review, when: Configured review prerequisites pass }
+        - { to: implementation, when: CI fails and code needs correction }
+    review:
+      owner: { decision: review }
+      requires: [ TASK-IMPL ]
+      entry:
+        [
+          Independent reviewer assigned and configured review prerequisites
+            pass
+        ]
+      output: Independent exact-revision code review decision
+      transitions:
+        - { to: delivery, when: Review approves }
+        - { to: implementation, when: Review requests changes }
+    delivery:
+      owner: { roles: [ coordinator ] }
+      requires: [ TASK-IMPL, TASK-CHECK, TASK-REVIEW ]
+      entry: [ All required outcomes pass and current-base delivery gate passes ]
+      output: Verified merge and issue closure
+      transitions:
+        - { to: done, when: Merge and issue closure verified }
+        - { to: ci, when: Current-base CI needs refresh }
+        - { to: implementation, when: Candidate needs conflict resolution or correction }
+    done:
+      owner: { roles: [ coordinator ] }
+      entry: [ Delivery verified ]
+      output: Durable delivered record
+      terminal: true
+context:
+  entry: README.md
+  directory: docs
+  product: README.md
+  architecture: docs/architecture.md
+  reference: docs/interfaces.md

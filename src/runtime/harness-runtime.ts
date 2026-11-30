@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { loadConfig } from '../config/config-file.js';
 import { runtimeSmoke } from './harness-runtime-smoke.js';
+import { prepareRuntimeState, workflowDecisionPolicyMarker } from './prepare-runtime-state.js';
 
 const runtimeCommandTimeoutMs = 1_200_000;
 const runtimeOutputMebibytes = 16;
@@ -21,7 +22,7 @@ export function runtimeCommand(command: string, args: string[], cwd: string, env
   const executable = npm ? process.execPath : resolved[0];
   const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', progressEntry(), command, ...args] : resolved.slice(1);
   const result = spawnSync(executable, parameters, { cwd, env: { ...nodeEnvironment(env), I247_QUIET_PROGRESS: progressQuiet() ? '1' : '0' }, ...(npm ? { stdio: ['ignore', 'pipe', 'inherit'] as const } : {}), encoding: 'utf8', timeout: runtimeCommandTimeoutMs, maxBuffer: runtimeCommandByteLimit });
-  if (result.error || result.status !== 0) throw new Error(`Runtime command failed: ${command} ${args[0]}`);
+  if (result.error || result.status !== 0) throw new Error(`Runtime command failed: ${command} ${args[0]}`, { cause: result.stdout });
   return result.stdout;
 }
 
@@ -77,6 +78,7 @@ export function activateRuntime(root: string, stage: ((release: string, current:
     finishActivation();
     const current = target(join(root, 'current'));
     const activate = (release: string) => {
+      requireActivationPolicy(root, current, release);
       const bin = join(root, 'bin');
       mkdirSync(bin, { recursive: true });
       switchLink(bin, 'i247', '../current/bin/i247');
@@ -110,8 +112,40 @@ export function activateRuntime(root: string, stage: ((release: string, current:
   } finally { rmSync(lock, { recursive: true }); }
 }
 
+function requireActivationPolicy(root: string, current: string | null, proposed: string) {
+  const usesExactDecisions = (release: string) => existsSync(resolve(root, release, workflowDecisionPolicyMarker));
+  if (current && usesExactDecisions(current) && !usesExactDecisions(proposed)) {
+    throw new Error('Target runtime predates the active exact-CI decision policy. The current runtime remains active.');
+  }
+}
+
+function fetchSourceRevision(release: string, repository: string, ref: string, env: NodeJS.ProcessEnv, run: typeof runtimeCommand) {
+  commandPhase('fetch revision');
+  run('git', ['init', '--quiet', release], process.cwd(), env);
+  run('git', ['check-ref-format', '--allow-onelevel', ref], release, env);
+  run('git', ['fetch', '--no-tags', '--depth=1', '--', repository, ref], release, env);
+  return run('git', ['rev-parse', '--verify', 'FETCH_HEAD^{commit}'], release, env).trim();
+}
+
+export function prepareSourceRelease(release: string, ref: string, env: NodeJS.ProcessEnv, run = runtimeCommand, repository?: string): string {
+  commandPhase('resolve revision');
+  const sha = repository === undefined
+    ? run('git', ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], process.cwd(), env).trim()
+    : fetchSourceRevision(release, repository, ref, env, run);
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Runtime ref did not resolve to a full commit SHA');
+  if (repository === undefined) {
+    commandPhase('clone');
+    run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
+  }
+  run('git', ['checkout', '--detach', sha], release, env);
+  commandPhase('npm install');
+  commandWaiting({ what: 'npm ci' });
+  run('npm', ['ci'], release, env);
+  return sha;
+}
+
 /** Fresh releases never share dependencies with the development checkout or each other. */
-export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): void {
+export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): boolean {
   if (!['harness-install', 'harness-update', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
   const stage = action === 'harness-rollback' ? null : (release: string, current: string | null) => {
     const config = loadConfig(configPath);
@@ -119,20 +153,13 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     if (!smoke?.length) throw new Error('Configure harnessSmoke entries with project, config, issue and pr before updating');
     const manifest = smoke.map(entry => ({ ...entry, config: resolve(dirname(configPath), entry.config) }));
     const env = { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '', npm_config_cache: join(release, '.npm-cache') };
-    commandPhase('resolve revision');
-    const sha = run('git', ['rev-parse', '--verify', `${ref}^{commit}`], process.cwd(), env).trim();
-    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Runtime ref did not resolve to a full commit SHA');
-    commandPhase('clone');
-    run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', process.cwd(), release], process.cwd(), env);
-    run('git', ['checkout', '--detach', sha], release, env);
-    commandPhase('npm install');
-    commandWaiting({ what: 'npm ci' });
-    run('npm', ['ci'], release, env);
+    const sha = prepareSourceRelease(release, ref, env, run);
     runtimeConformance(release, env, run);
     commandPhase('smoke verification');
-    runtimeSmoke(manifest, release, action === 'harness-update' ? current : null, env, run, log);
+    runtimeSmoke(manifest, release, action === 'harness-install' ? null : current, env, run, log);
+    prepareRuntimeState(release, configPath, run);
     writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
     return `Runtime verified: ${sha} at ${release}`;
   };
-  activateRuntime(root, stage, log);
+  return activateRuntime(root, stage, log);
 }

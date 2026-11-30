@@ -1,0 +1,120 @@
+import { selectedConfigSource } from '../config/config-source.js';
+import { optionalConfiguredValue } from '../config/environment-reference.js';
+import { readRoleContextBudget } from '../sensors/thread-observation/role-budget.js';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { z } from 'zod';
+import { loadConfig } from '../config/config-file.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
+import { hostLoadSensor } from '../sensors/host-load.js';
+import { cliCommand } from './cli-command.js';
+import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, readStoredRoleFact, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
+import { crossedThresholds } from '../sensors/sensor-threshold.js';
+import { activeManagementPolicy } from './active-management-policy.js';
+import { managementKey } from './management-state.js';
+import { verifyActiveManagementRun } from './workflow-receipts.js';
+import { managementRoute } from '../task/workflow-task-admission.js';
+import { requireReleasedWriter } from '../task/writer-release.js';
+
+const wakeReceipt = managementFactInput.extend({ run: z.string().min(1) });
+
+export function readManagementHostObservation() {
+  const source = 'host-load' as const;
+  const observedAt = new Date().toISOString();
+  try {
+    const { load5 } = hostLoadSensor.schema.parse(hostLoadSensor.read());
+    return { source, observedAt, load5, reason: load5 === null ? 'host load unavailable' : null };
+  } catch {
+    return { source, observedAt, load5: null, reason: 'host load observation failed' };
+  }
+}
+
+function observationConfigPath() {
+  const path = process.env.I247_WORKFLOW_CONFIG;
+  if (!path) throw new VerbRefusal('Configure I247_WORKFLOW_CONFIG in the T3 server environment.');
+  return path;
+}
+
+async function observationTarget(audience: ManagementAudience, path: string) {
+  const config = loadConfig(path);
+  const target = config.t3?.management;
+  if (!target?.intervals) throw new VerbRefusal('Management observation requires a configured continuous role cycle.');
+  requireReleasedWriter(config.githubReadiness?.testFixture === true, path);
+  const key = managementKey(path);
+  const { run, supervisor, coordinator } = await managementRoute(path);
+  if (![supervisor.role, coordinator.role].includes(audience)) {
+    throw new VerbRefusal('Observation audience is not a configured continuous role.');
+  }
+  await verifyActiveManagementRun(run, target.ref);
+  return { config, key, run, workflow: target.ref };
+}
+
+export async function observeManagementRole(input: unknown) {
+  const fact = managementFactInput.parse(input);
+  const { config, key, run } = await observationTarget(fact.audience, observationConfigPath());
+  const observation = await recordRoleFact(config, key, run, fact, readManagementHostObservation);
+  return { ...fact, run, observation: hostObservation.parse(observation) };
+}
+
+export async function notifyManagementObservation(input: unknown, sourceRun: string) {
+  const fact = wakeReceipt.parse(input);
+  const path = observationConfigPath();
+  const { config, run } = await observationTarget(fact.audience, path);
+  if (run !== fact.run) throw new VerbRefusal('Notification does not match the active observation run.');
+  const retained = readStoredRoleFact(config, path, run, fact);
+  if (retained === 'retired') return { id: null, status: 'retired' as const };
+  const saved = hostObservation.parse(retained);
+  return notifyWorkflowEvent(config, path, {
+    type: 'observer-fact', payload: { factId: fact.id, audience: fact.audience, load5: saved.load5 },
+  }, [run, fact.audience, fact.id], sourceRun, saved.observedAt);
+}
+
+export async function wakeManagementRole(input: unknown) {
+  const fact = wakeReceipt.parse(input);
+  return wakeConfiguredManagementRole(observationConfigPath(), fact);
+}
+
+export async function wakeConfiguredManagementRole(path: string, fact: { audience: ManagementAudience; id: string; run: string }) {
+  const { config, key, run, workflow } = await observationTarget(fact.audience, path);
+  if (!await confirmRoleFact(config, key, fact.run, fact)) return true;
+  const channel = roleChannel(run, fact.audience);
+  const [command, ...prefix] = cliCommand(['t3']);
+  const { execFile } = await import('node:child_process');
+  await promisify(execFile)(command, [...prefix, 'workflow', 'signal', '--workflow', workflow, '--channel', channel,
+    '--id', `${channel}-${fact.id}`, JSON.stringify(fact.id)], { encoding: 'utf8', timeout: 30000 });
+  return true;
+}
+
+export function readManagementRolePass(path: string, run: string, audience: ManagementAudience) {
+  return nextRoleFact(loadConfig(path), managementKey(path), run, audience);
+}
+
+export function acknowledgeManagementRolePass(path: string, run: string, audience: ManagementAudience, id: string) {
+  return confirmRoleFact(loadConfig(path), managementKey(path), run, { audience, id }, true);
+}
+
+export function policyHostObservation(path: string, revision: number, retained?: z.infer<typeof hostObservation>) {
+  const config = loadConfig(path);
+  const active = activeManagementPolicy(config, path, revision)!;
+  const observation = retained ?? readManagementHostObservation();
+  const threshold = active.above === null ? [] : [{ path: 'load5', above: active.above }];
+  return { ...observation, revision, above: active.above, crossed: crossedThresholds(observation, threshold).length > 0 };
+}
+
+export function managementContextSettings(path: string) {
+  const config = loadConfig(path);
+  const budget = config.t3?.management?.contextBudget ?? { workTokens: 16_000, reserveTokens: 8_000, freshMs: 60_000 };
+  const selected = config.sensors?.['thread-observation']?.threadObservation?.contextSourcePath;
+  const configured = optionalConfiguredValue(selected, selectedConfigSource(config));
+  let sourcePath = '';
+  if (configured) sourcePath = resolve(config.root, configured);
+  else if (selected === undefined) sourcePath = join(process.env.T3CODE_HOME || join(homedir(), '.t3'), 'userdata', 'statev2.sqlite');
+  return { ...budget, sourcePath };
+}
+
+// Retained v18 workflows can start against the upgraded runtime before scenarios are reinstalled.
+export function managementRoleContext(path: string, audience: ManagementAudience, thread: string) {
+  return readRoleContextBudget(audience, thread, managementContextSettings(path));
+}

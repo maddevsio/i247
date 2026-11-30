@@ -132,6 +132,9 @@ Values describe schema defaults, rather than installation-specific policy.
 - `ci.precedence`: `"always"`
 - `ci.runners`: `1`
 - `ci.staleQueuedMinutes`: `60`
+- `ci.waitInitialMs`: `15000`
+- `ci.waitMaxMs`: `60000`
+- `ci.waitTimeoutMs`: `1800000`
 - `communication`: `{}`
 - `communication.intents`: `{}`
 - `communication.intents.ack`: `"ack"`
@@ -167,13 +170,10 @@ Values describe schema defaults, rather than installation-specific policy.
 - `githubReadiness.taskDefaults.outcomes[].requiredForDelivery`: `true`
 - `githubReadiness.testFixture`: `false`
 - `language`: `"en"`
-- `policy`: `{"ciWaitInitialMs":15000,"ciWaitMaxMs":60000,"ciWaitTimeoutMs":1800000,"capacityReuseMs":60000,"capacityFreshMs":300000,"capacityHistoryMs":3600000,"taskReadyLabel":"ready","taskWaitingLabel":"waiting","taskBacklogLabel":"backlog","decisionNotesCharacters":16000,"taskInputBytes":60000}`
+- `policy`: `{"capacityReuseMs":60000,"capacityFreshMs":300000,"capacityHistoryMs":3600000,"taskReadyLabel":"ready","taskWaitingLabel":"waiting","taskBacklogLabel":"backlog","decisionNotesCharacters":16000,"taskInputBytes":60000}`
 - `policy.capacityFreshMs`: `300000`
 - `policy.capacityHistoryMs`: `3600000`
 - `policy.capacityReuseMs`: `60000`
-- `policy.ciWaitInitialMs`: `15000`
-- `policy.ciWaitMaxMs`: `60000`
-- `policy.ciWaitTimeoutMs`: `1800000`
 - `policy.decisionNotesCharacters`: `16000`
 - `policy.taskBacklogLabel`: `"backlog"`
 - `policy.taskInputBytes`: `60000`
@@ -348,6 +348,19 @@ still proceeds with an explicit notice for the coordinator to choose a launch.
 Provider observations do not prove model-specific availability. Roles without
 candidates keep their configured profile. Coordinator and supervisor stay on Claude;
 OpenCode candidates currently apply only to implementer, pending reviewer quality evidence.
+
+## CI wait settings
+
+Set `ci.waitInitialMs`, `ci.waitMaxMs` and `ci.waitTimeoutMs` in
+the `ci` block. The defaults are 15 seconds, 60 seconds and 30 minutes,
+respectively. Move any former `policy.ciWait*` fields before loading the
+configuration. The schema rejects those keys.
+
+`i247 ci-status --wait` starts at the initial interval, backs off up to the
+maximum and stops at the timeout unless the caller supplies an explicit wait
+override. The T3 task uses a fixed initial interval and a poll count rounded
+up from timeout divided by interval. Its cadence does not use the maximum.
+Legacy delivery queues retain their own explicit polling settings.
 
 ## Inspecting the effective configuration
 

@@ -73,37 +73,58 @@ function decisionInstructions(decision: NonNullable<StartupInputs['decision']>, 
 export function workflowGuidance(context: StartupInputs) {
   const { roleId, config, role, project, selector, decision } = context;
   const supervision = resolveSupervisorGuidance(config, roleId);
+  const managed = config.t3?.management;
   const { entry, threadTitles } = executionInstructions(context);
   const nextCommand = startupNextCommand(context);
   const workerNext = role.permissions.includes('task.assign') ? `On start or compaction run i247 handover read${selector} --role ${roleId} --session <actual-T3-thread-id>; run i247 board first on every tick, then i247 task-status --issue N and follow ${productDocumentationUrl('docs/task-verbs.md')}; private memory is not a factory rule source.` : `i247 task-status --issue <approved-GitHub-task>; then follow ${productDocumentationUrl('docs/task-verbs.md')} for meaning-only writes`;
   return {
-    ...schedulingGuidance(context),
+    ...(managed ? { scheduleLoopHint: undefined, scheduling: 'T3 management controls observation passes and task wakeups. Wait for the next workflow instruction.' } : schedulingGuidance(context)),
     handover: `Replacement: outgoing agent runs i247 handover record. Successor reads briefing, then i247 handover read. Pass --role ${roleId} --session <actual-T3-thread-id>${selector}; record --text <summary> with key facts, decisions in flight, observations, open questions and next triggers. Records are context, not authority.`,
     threadTitles,
     inputModes: 'Reads: i247 task-status --issue N. Writes: i247 <verb> --role <role> --session <actual-thread> --input request.json (or --input - for stdin). Prefer front matter + Markdown (--input request.md) for long text, JSON for short requests. Front matter holds scalar selectors (quote numeric IDs); the body maps to text, or summary for task-impl. JSON keys match flags; use text for inline notes/task prose, summary for results. Use i247 <verb> --schema for input/output contracts and --help for flags.',
     commands: roleCommands(config, roleId).filter(c => !decision || !['i247 review', 'i247 decide'].includes(c.command) || c.command === `i247 ${context.decisionVerb}`),
-    queue: role.permissions.includes('task.assign') && project.githubReadiness ? {
-      command: `i247 board${selector}`,
-      next: 'Select the next ready task in board priority/dependency/age order, then i247 task-status --issue N for its actual owner, criteria, version and next action.',
-    } : null,
     cleanup: cleanupGuidance(context),
     supervision: role.permissions.includes('supervision.read') ? {
       ...supervision,
-      control: configuredScheduleControl(context, supervision.control),
+      ...supervisionExecution(context, supervision),
       stalled: 'Review stalled signals and triage notifications on the supervision tick; override with task-triage when needed.',
       maxActiveImplementers: project.tasks.maxActive ?? supervision.maxActiveImplementers,
       featureFreeze: project.supervision?.featureFreeze ?? supervision.featureFreeze,
     } : null,
     nextCommand,
-    next: `${nextCommand}; ` + entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : workerNext),
+    next: managed ? `${nextCommand}; confirm the full briefing and wait for the workflow instruction.` : `${nextCommand}; ` + entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : workerNext),
     prReadiness: readinessHandoff(context),
-    coordinationPolicy: role.permissions.includes('task.assign') && !role.permissions.includes('work.submit') && !decision ? coordinatorPolicy : null,
+    ...coordinatorExecution(context),
     capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity${selector} --role ${roleId} --session <actual-T3-thread-id>`, routing: 'i247 capacity shows current advisory provider observations'  },
   };
 }
 
+function coordinatorExecution({ config, role, project, selector, decision }: StartupInputs) {
+  if (config.t3?.management || !role.permissions.includes('task.assign')) return { queue: null, coordinationPolicy: null };
+  return {
+    queue: project.githubReadiness ? {
+      command: `i247 board${selector}`,
+      next: 'Select the next ready task in board priority/dependency/age order, then i247 task-status --issue N for its actual owner, criteria, version and next action.',
+    } : null,
+    coordinationPolicy: !role.permissions.includes('work.submit') && !decision ? coordinatorPolicy : null,
+  };
+}
+
+function supervisionExecution(context: StartupInputs, supervision: ReturnType<typeof resolveSupervisorGuidance>) {
+  if (!context.config.t3?.management) return { control: configuredScheduleControl(context, supervision.control) };
+  return {
+    preflight: 'Check the selected config and diagnostics. The owner explicitly starts the management workflow, which opens the roles.',
+    control: {
+      ticks: 'The management workflow owns the configured role intervals.',
+      tickRecord: 'Inspect the native workflow run for role passes and receipts.',
+      stop: 'On owner stop, use the installation STOP boundary and preserve the active run evidence.',
+      resume: 'Follow the supported T3 resume instructions for the same run after explicit authorization.',
+    },
+  };
+}
+
 function startupNextCommand({ config, roleId, role, trusted }: StartupInputs) {
-  if (roleId === config.topology.entrypoint) return `${trusted} diagnostics`;
+  if (config.t3?.management || roleId === config.topology.entrypoint) return `${trusted} diagnostics`;
   if (role.permissions.includes('supervision.read') || role.permissions.includes('task.assign')) {
     return `${trusted} handover read --role ${roleId} --session <actual-T3-thread-id>`;
   }
@@ -136,6 +157,10 @@ function configuredScheduleControl({ project, roleId }: StartupInputs, control: 
 }
 
 function executionInstructions({ config, roleId, selector }: StartupInputs) {
+  if (config.t3?.management) return {
+    entry: '',
+    threadTitles: 'T3 management opens the supervisor and coordinator. The task workflow opens and binds the implementer, reviewer and acceptor. Use the assigned workflow thread and report through its step. Placement and parent describe legacy routing and grant no authority.',
+  };
   const placement = config.topology.actors[roleId];
   const entry = roleId === config.topology.entrypoint
     ? `You are the preferred cold-start entrypoint. Run i247 diagnostics${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';

@@ -4,6 +4,7 @@ import type { StartupInputs } from './bootstrap-project.js';
 
 /** Describe the same resolved graph used by admission, including return edges. */
 export function workflowSequence({ config, project }: StartupInputs): string {
+  if (config.t3?.management) return 'T3 management admits the owner-selected issue. The task workflow runs implementation, exact CI, independent review and acceptance, then checks delivery admission.';
   const model = readWorkflow(config, project);
   const prefix = 'Assign only when task-status shows no pending publication. ';
   if (!model) {

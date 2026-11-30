@@ -8,7 +8,7 @@ import * as decisionPolicy from '../publication/decisions.js';
 import * as bodyState from '../publication/github-body.js';
 import * as githubObservation from '../pr/pr-observation.js';
 import * as publicationState from '../publication/publication-state.js';
-import { admissionRefusal } from './task-state.js';
+import { requireReadyTask } from './task-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 import { positive, type ActiveVerbInput } from './task-verb-input.js';
@@ -49,8 +49,7 @@ export function observeVerb(config: FactoryConfig, actor: Actor, input: ActiveVe
   const { labels, state: nativeState, ...issue } = taskIssueSchema.parse(githubObservation.github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
   if (input.command === 'task-assign' && !Object.values(policies).some(p => p.roles.includes(input.targetRole))) {
-    const refusal = admissionRefusal(labels.map(l => l.name), settings.policy);
-    if (refusal) throw new VerbRefusal(refusal);
+    requireReadyTask(labels.map(label => label.name), settings.policy);
   }
   const state = bodyState.readBodyState(issue.body, issue.html_url, settings.taskSections);
   const candidateFacts = decision && 'pr' in input ? githubObservation.observePr(settings, input.pr, issue) : undefined;

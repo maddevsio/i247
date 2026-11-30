@@ -15,7 +15,7 @@ it('refuses missing state, unknown external reconciliation and outstanding actua
   s.store.update((state, save) => { state!.recovery.status = 'unknown'; save(state!); });
   expect(() => requireStopped(s.store.read()!)).toThrow('External obligations unknown');
   s.store.update((state, save) => {
-    state!.application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('i247.bootstrap.yaml').workflow });
+    state!.application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('tests/fixtures/configuration/legacy-bootstrap.yaml').workflow });
     state!.application.pending = [{ role: 'coordinator', threadId: 'actual-audience' }]; save(state!);
   });
   expect(() => requireStopped(s.store.read()!)).toThrow('External obligations pending');

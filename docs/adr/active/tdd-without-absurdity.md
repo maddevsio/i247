@@ -32,5 +32,3 @@ superseded_by: null
 
 - Reviewers — reject removal-only tests in a PR to main.
 - Removal proof — belongs in the PR description/CI log, not in permanent tests.
-
-- language-neutral — Go: retain behavior-first tests and removal-proof policy in Go tests; this policy is not tied to TS/Node.

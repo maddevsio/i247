@@ -12,7 +12,7 @@ import { requireEarlierDecisions } from '../../src/publication/decisions.js';
 
 function workflowFixture() {
   const settings = configured(false), project = verbState.f.config;
-  project.workflow = readTrackedConfig('i247.yaml').workflow;
+  project.workflow = readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml').workflow;
   project.workflow!.stages.implementation.criteria = ['SCOPE'];
   project.workflow!.stages.ci.criteria = ['CI'];
   project.workflow!.stages.review.requires = ['SCOPE'];

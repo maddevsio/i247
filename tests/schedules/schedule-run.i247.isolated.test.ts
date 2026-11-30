@@ -4,18 +4,22 @@ import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 vi.mock('node:child_process', async original => ({ ...await original<typeof import('node:child_process')>(), execFileSync: vi.fn() }));
+vi.mock('../../src/sensors/thread-observation/sensor.js', async original => ({
+  ...await original<typeof import('../../src/sensors/thread-observation/sensor.js')>(), threadObservationSensor: vi.fn(),
+}));
 import * as childProcess from 'node:child_process';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { mockSharedSensorWorker } from '../fixtures/schedule-fixture.js';
 import { existsSync } from 'node:fs';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { threadObservationSensor } from '../../src/sensors/thread-observation/sensor.js';
 
 afterEach(() => vi.restoreAllMocks());
 
 it('dry-runs tracked i247 digest routes and alerts at the remaining act-now thresholds', async () => {
   mockSharedSensorWorker();
   // Read tracked structure only: no live operational store, network or T3 process.
-  const config = operational.applyOperational(readTrackedConfig('i247.yaml'), 'i247', {
+  const config = operational.applyOperational(readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml'), 'i247', {
     'supervisor.threadId': 'test-supervisor', 'scheduling.threads': { supervisor: 'test-supervisor', coordinator: 'test-coordinator' },
   });
   const directory = temporaryDirectory('schedule-i247-');
@@ -26,7 +30,7 @@ it('dry-runs tracked i247 digest routes and alerts at the remaining act-now thre
   vi.spyOn(builtinSensors.board, 'read').mockReturnValue(boardDigestData());
   let runsPerDelivery = 2;
   vi.spyOn(builtinSensors['delivery-waste'], 'read').mockImplementation(() => ({ runsPerDelivery }) as never);
-  vi.spyOn(builtinSensors['thread-observation'], 'read').mockResolvedValue({ status: 'partial', audience: ['supervisor', 'coordinator'], subjects: [], brief: 'Controlled standalone observation; context unknown' });
+  vi.mocked(threadObservationSensor).mockResolvedValue({ status: 'partial', audience: ['supervisor', 'coordinator'], subjects: [], brief: 'Controlled standalone observation; context unknown' });
   const noIntent = 27;
   vi.mocked(childProcess.execFileSync).mockImplementation(() => JSON.stringify({ thread: { threadId: config.scheduling!.threads.coordinator }, messages: Array.from({ length: noIntent }, () => ({ role: 'user', text: 'Without an intent header' })) }));
   try {

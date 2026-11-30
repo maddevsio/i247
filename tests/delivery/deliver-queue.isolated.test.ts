@@ -3,6 +3,7 @@ import { setNativePriority } from '../fixtures/native-fixture.js';
 import { add, edit, expectDropReason, queueState, run, runWithTimers, staleCi, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
+import * as githubObservation from '../../src/pr/pr-observation.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configFile from '../../src/config/config-file.js';
 import { deliverQueue, renderDeliveryQueue } from '../../src/delivery/deliver-queue.js';
@@ -161,4 +162,15 @@ it('re-reads the original observed run after an unavailable payload', async () =
     expect(result).toMatchObject({ delivered: 1, skipped: 0 });
     expect(loggedSteps()).toEqual(['start', 'retry', 'candidate-green', 'merged']);
   });
+});
+
+
+it('refuses legacy queue delivery in T3 mode before reading GitHub candidates', () => {
+  add(1);
+  queueState.config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture' } } };
+  const readCandidates = vi.spyOn(githubObservation, 'githubPages');
+  expect(() => deliverQueue(queueState.config, 'example', actors.coordinator)).toThrow('Use i247 deliver with the confirmed assignment and exact candidate');
+  expect(readCandidates).not.toHaveBeenCalled();
+  readCandidates.mockRestore();
+  expect(queueState.merged).toEqual([]);
 });

@@ -9,5 +9,9 @@ it('bounds subprocess reads and distinguishes empty success from failure', () =>
   expect(spawnSync).toHaveBeenCalledWith('tool', ['arg'], expect.objectContaining({ cwd: process.cwd(), timeout: 30000 }));
   vi.mocked(spawnSync).mockReturnValue({ status: null } as ReturnType<typeof spawnSync>);
   expect(probe('tool', [], '/target')).toBeUndefined();
+  const diagnostic = vi.fn<(message: string) => void>();
+  vi.mocked(spawnSync).mockReturnValue({ status: 1, stderr: 'disabled \n' } as ReturnType<typeof spawnSync>);
+  expect(probe('tool', [], '/target', diagnostic)).toBeUndefined();
+  expect(diagnostic).toHaveBeenCalledExactlyOnceWith('disabled');
   expect(quote("a'b")).toBe("'a'\\''b'");
 });

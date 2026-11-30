@@ -1,0 +1,17 @@
+{
+  "group": "lifecycle",
+  "publication": false,
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "stopped": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "stopped"
+    ],
+    "additionalProperties": false
+  }
+}

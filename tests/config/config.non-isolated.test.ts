@@ -167,7 +167,10 @@ it('rejects the retired supervising role with migration guidance', () => {
 
 it('defaults CI policy for old installations and validates explicit capacity and modes', () => {
   const source = configuration();
-  expect(ownerConfig.parseConfig({ ...source,  ...{ ...source, ci: undefined } , id: "example"}).ci).toEqual({ runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full' });
+  expect(ownerConfig.parseConfig({ ...source, ci: undefined }).ci).toEqual({
+    runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full',
+    waitInitialMs: 15000, waitMaxMs: 60000, waitTimeoutMs: 1800000,
+  });
   for (const ci of [{ runners: 0 }, { runners: 1.5 }, { precedence: 'sometimes' }, { localCheck: 'skip' }, { staleQueuedMinutes: 0 }, { staleQueuedMinutes: -1 }, { staleQueuedMinutes: 1.5 }]) {
     expect(() => ownerConfig.parseConfig({ ...source,  ...{ ...source, ci } , id: "example"})).toThrow();
   }

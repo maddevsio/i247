@@ -188,7 +188,7 @@ it('does not mistake an old import receipt for successful regeneration of subseq
 });
 
 it('restores consumer snapshots with unknown consumption and refuses overlapping snapshot sources', () => {
-  const s = stoppedInstallation(), application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('i247.bootstrap.yaml').workflow });
+  const s = stoppedInstallation(), application = reconcileApplication({ ...s.config, workflow: readTrackedConfig('tests/fixtures/configuration/legacy-bootstrap.yaml').workflow });
   application.pending = []; application.latestConsumedRevision = application.current.revision;
   s.store.update((state, save) => { state!.application = application; save(state!); });
   expect(() => restoreState(s.config, s.store.directory)).toThrow('outside and separate');

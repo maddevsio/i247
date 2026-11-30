@@ -1,3 +1,4 @@
+import { t3Environment } from '../config/t3-selectors.js';
 import { isoHourMinute } from '../model/time-units.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { releaseTaskCheckouts } from './task-checkout.js';
@@ -38,7 +39,8 @@ function assignmentOwner(context: ReceiptContext, input: AssignmentInput, purpos
 }
 
 function threadReference(config: FactoryConfig, session: string) {
-  return `t3-thread://${config.t3?.environmentId ? `v2/${encodeURIComponent(config.t3.environmentId)}/` : 'thread/'}${encodeURIComponent(session)}`;
+  const environment = t3Environment(config);
+  return `t3-thread://${environment ? `v2/${encodeURIComponent(environment)}/` : 'thread/'}${encodeURIComponent(session)}`;
 }
 
 function assignmentScope(context: VerbContext, purpose: string | undefined, role: string, selected?: string) {

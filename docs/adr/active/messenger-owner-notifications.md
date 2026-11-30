@@ -25,6 +25,12 @@ superseded_by: null
 - Policy — gate human sends by configured human-contact policy and resolve sender tags from trusted assignments.
 - Secrets — use private file/environment references.
 
+- Event contract (069c) — A [typed envelope](../../../src/notifications/workflow-event.ts) carries identity, timestamp, source link and payload.
+- Implemented events — Publish observer facts, supervisor results and confirmed task starts.
+- Routing — [Select and reserve](../../../src/notifications/workflow-notification.ts) delivery per event and configured channel.
+- Rendering — The [driver](../../../src/notifications/notification-driver.ts) renders each event for its channel.
+- Telegram — Render a named task link and confirmed implementer thread link. A web link to the run requires a usable configured origin.
+
 ## Why
 
 - Owner notifications need a configured delivery destination outside T3 conversations.
@@ -32,5 +38,5 @@ superseded_by: null
 ## Consequences
 
 - Record — PR #563 ships this scope; post-landing live receipt remains separate evidence.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.
+- Evidence — The Telegram transport trial and controlled rendering checks cover their respective paths.
+- Deferred — Direct workflow-run navigation in T3 Mobile and a replacement for the legacy scheduled owner digest remain open.

@@ -1,3 +1,4 @@
+import { t3Environment } from '../config/t3-selectors.js';
 import { prettyJson } from '../output/json.js';
 import { resolve } from 'node:path';
 import { quote } from '../onboarding/process.js';
@@ -19,7 +20,9 @@ import type { GithubCliContext, GithubPrHandler } from './github-cli-context.js'
 export function showGithubTask(context: GithubCliContext, selector: string, values: Record<string, string | undefined>, write: (value: string) => void) {
   const { config, settings } = context;
 
-  const { images, ...observed } = projectTaskStatus(settings, Number(selector), undefined, true);
+  const issue = Number(selector);
+  const workflow = config.t3?.management?.params.issue === issue ? { factory: config, path: values.config! } : undefined;
+  const { images, workflowCandidate, ...observed } = projectTaskStatus(settings, issue, undefined, true, workflow);
   if (values['next-alias']) {
     const role = values['next-alias'];
     if (!Object.hasOwn(config.roles, role)) throw new VerbRefusal('Unknown assignment role');
@@ -29,12 +32,12 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
     write(values.format === 'json' ? `${JSON.stringify({ alias })}\n` : `${alias}\n`);
     return;
   }
-  const candidate = taskCandidate(settings, observed, config);
+  const candidate = taskCandidate(settings, observed, config, workflowCandidate);
   const start = taskStatusStart(config, candidate);
   const status = { ...candidate, ...(start ? { ...start, executionPhase: start.phase } : {}), adrs: matchedAdrs(config, observed.labels) };
   status.next = status.next.replace('--config <config>', () => `--config ${quote(resolve(values.config!))}`);
   const finish = (attachments: Awaited<ReturnType<typeof downloadAttachments>>) => {
-    write(values.format === 'json' ? `${prettyJson({ ...status, attachments })}\n` : taskOutput.renderTask(status, { project: values.project!, config: values.config!, ...(config.t3 ? { environmentId: config.t3.environmentId } : {}) }, status.ci).replace('\nnext:', () => `\nattachments: ${attachments.count}\n${attachments.files.map(file => `${file.path} · ${file.source}\n`).join('')}next:`));
+    write(values.format === 'json' ? `${prettyJson({ ...status, attachments })}\n` : taskOutput.renderTask(status, { project: values.project!, config: values.config!, ...(config.t3 ? { environmentId: t3Environment(config)! } : {}) }, status.ci).replace('\nnext:', () => `\nattachments: ${attachments.count}\n${attachments.files.map(file => `${file.path} · ${file.source}\n`).join('')}next:`));
   };
   if (values.attachments !== undefined) return downloadAttachments(images!, values.attachments).then(finish);
   finish({ count: images!.length, files: [] });

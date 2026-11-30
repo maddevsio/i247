@@ -7,6 +7,7 @@ import { refusePendingPublication } from '../publication/github-body.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { readyTask } from './task-dependencies.js';
 import { deliverCandidate } from '../cli/verb-publication.js';
+import { assertManagementRunning } from '../runtime/management-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { VerbContext } from './task-verb-context.js';
@@ -23,7 +24,10 @@ export function markTaskReady(context: VerbContext) {
 export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput, { command: 'deliver' }>, observations: PublicationObservations, reuseLabelsAdmission = false) {
   const { actor, settings } = context;
   requireTaskDelivery(context, input, reuseLabelsAdmission);
-  const delivery = deliverCandidate(settings, input.pr, observations);
+  const delivery = deliverCandidate({ ...settings, beforeMerge: context.config.t3?.management ? () => {
+    if (!settings.invocationConfigPath) throw new VerbRefusal('Workflow delivery requires a selected installation configuration.');
+    assertManagementRunning(context.config, settings.invocationConfigPath);
+  } : undefined }, input.pr, observations);
   const selector = invocationConfigFlag(context.config);
   if (delivery.refreshError) {
     const recovery = delivery.refreshError.target === 'issue'
