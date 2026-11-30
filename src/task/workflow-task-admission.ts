@@ -171,15 +171,16 @@ export async function claimManagementQueuePage(path: string, input: {
     if (database.prepare('SELECT 1 FROM management_stop WHERE id = 1').get()) return null;
     if (assignmentRun(database, key) !== input.parent) throw new VerbRefusal('Queue observation belongs to another management run.');
     const assigned = database.prepare(`
-      SELECT a.issue, q.finished FROM workflow_assignment a LEFT JOIN workflow_queue_task q ON q.run = a.run
-    `).all();
+      SELECT a.issue, CASE WHEN q.parent = ? THEN q.finished ELSE 1 END AS finished
+      FROM workflow_assignment a LEFT JOIN workflow_queue_task q ON q.run = a.run
+    `).all(input.parent);
     return { assigned, prior: queuedCheckpoint(database, input.parent, input.checkpoint) };
   });
   if (!scope) return { stopped: true, assignment: null, cursor: null };
   if (scope.prior) return { stopped: false, assignment: scope.prior, cursor: null };
   const waiting = input.cursor?.startsWith('waiting:') ?? false;
   const cursor = waiting ? input.cursor!.slice('waiting:'.length) || null : input.cursor;
-  const active = new Set(scope.assigned.filter(row => row.finished !== 1).map(row => Number(row.issue)));
+  const active = new Set(scope.assigned.filter(row => row.finished === 0).map(row => Number(row.issue)));
   const page = observeReadyWork(config, active, { cursor, waiting });
   if (!page) return { stopped: false, assignment: null, cursor: null };
   const assigned = new Set(scope.assigned.map(row => Number(row.issue)));
