@@ -51,7 +51,9 @@ type T3AgentAttempt<Value> = ({ outcome: 'done' } & T3AgentResult<Value>) | { ou
 declare const T3: {
   workflow<Input, Result>(name: string, options: { version: number; payload: T3Codec<Input> }, run: (input: Input, context: T3RunContext) => T3Effect<Result>): T3Definition<Input, Result>;
   step<Value>(name: string, options: { returns: T3Codec<Value> }, effect: T3Effect<Value>): T3Effect<Value>;
-  invoke<Input, Result>(name: string, workflow: T3Definition<Input, Result>, input: Input, options: { key: string }): T3Effect<unknown>;
+  invoke<Input, Result>(name: string, workflow: T3Definition<Input, Result>, input: Input, options: { key: string }): T3Effect<
+    { outcome: 'completed'; value: Result } | { outcome: 'stopped' | 'skipped' | 'cancelled'; reason: string }
+  >;
   agent: {
     <Value>(name: string, options: T3AgentOptions<Value>): T3Effect<T3AgentResult<Value>>;
     try<Value>(name: string, options: T3AgentOptions<Value>): T3Effect<T3AgentAttempt<Value>>;
