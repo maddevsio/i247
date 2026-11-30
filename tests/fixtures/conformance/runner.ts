@@ -1,3 +1,4 @@
+import { writeT3WorkflowJournal } from '../workflow-implementation/journal.js';
 import { fixtureResponder } from './responder.js';
 import { checkPayload } from './requests.js';
 import { operationalRows } from './operational.js';
@@ -17,6 +18,7 @@ export type Scenario = {
   modes?: Record<string, number>;
   links?: Record<string, string>;
   processes?: Record<string, { args: string[]; stdout?: string; files?: Record<string, string>; exit?: number }[]>;
+  t3Journal?: { runId: string; workflow: string; status: string };
   before?: string[][];
   attempts?: Scenario['expected'][];
   expected: { exit: number; stderr?: string; output?: unknown; operational?: {
@@ -53,6 +55,10 @@ function launch(args: string[], root: string, input?: unknown) {
 }
 
 function prepare(root: string, scenario: Scenario) {
+  if (scenario.t3Journal) {
+    const run = { ...scenario.t3Journal, parentRunId: null };
+    writeT3WorkflowJournal(join(root, '.t3'), [{ run, steps: [] }], run.runId);
+  }
   mkdirSync(join(root, 'bin'));
   for (const tool of ['cat', 'dirname']) symlinkSync(`/usr/bin/${tool}`, join(root, 'bin', tool));
   // The scheduler uses the real kernel lock inside this sandbox. Keep the rest of PATH isolated.

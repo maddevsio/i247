@@ -38,11 +38,13 @@ export function decisionRoute(configPath: string, purpose: Purpose) {
   return { role, model: { instanceId: profile.provider, model: profile.model }, ...policy.verdicts };
 }
 
-export async function publishWorkflowDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, receipt: AgentThread, attempt = 0) {
+export async function publishWorkflowDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, receipt: AgentThread, attempt = 0, recheck?: number, signal?: AbortSignal): Promise<{ approved: boolean; publication: string }> {
+  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'publishWorkflowDecision', [configPath, assignment, candidate, purpose, receipt, attempt, recheck ?? 0], signal);
   const selected = plannedDecision(configPath, purpose);
   const thread = decisionThread(selected, purpose, receipt);
-  const step = attempt ? `${purpose}-${attempt}` : purpose;
-  const response = await verifyTaskAgentReceipt(assignment.run, `decision-${step}`, thread, `briefing-${step}`);
+  const original = attempt ? `${purpose}-${attempt}` : purpose;
+  const step = recheck ? `${purpose}-recheck-${recheck}` : original;
+  const response = await verifyTaskAgentReceipt(assignment.run, `decision-${step}`, thread, `briefing-${step}`, ...(recheck ? [recheck] : []));
   return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response });
 }
 

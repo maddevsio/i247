@@ -1,5 +1,10 @@
+import { stringify } from 'yaml';
+import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
+import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { claimManagementQueuePage } from '../../src/task/workflow-task-admission.js';
+import { attemptAcceptedWorkflowDelivery } from '../../src/delivery/workflow-delivery.js';
 import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
-import { checkWorkflowDeliveryAdmission } from '../../src/publication/workflow-decisions.js';
+import { checkWorkflowDeliveryAdmission, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -85,4 +90,56 @@ it('rejects an already cancelled CI or admission checkpoint before loading proje
   const signal = AbortSignal.abort(new Error('Checkpoint cancelled'));
   await expect(checkWorkflowCi('unused.yaml', assignment, candidate, false, signal)).rejects.toThrow('Checkpoint cancelled');
   await expect(checkWorkflowDeliveryAdmission('unused.yaml', assignment, candidate, signal)).rejects.toThrow('Checkpoint cancelled');
+  for (const recheck of [undefined, 1]) {
+    await expect(publishWorkflowDecision('unused.yaml', assignment, candidate, 'review', { threadId: 'review' }, 0, recheck, signal))
+      .rejects.toThrow('Checkpoint cancelled');
+  }
+  const actor = { role: 'dispatch', sessionId: 'coordinator' };
+  await expect(claimManagementQueuePage('unused.yaml', {
+    parent: assignment.run, checkpoint: 'queue-1-1', cursor: null, coordinator: { threadId: actor.sessionId },
+  }, signal)).rejects.toThrow('Checkpoint cancelled');
+  await expect(attemptAcceptedWorkflowDelivery('unused.yaml', actor, { assignment, candidate }, { base: candidate.head, tested: candidate.head }, signal))
+    .rejects.toThrow('Checkpoint cancelled');
 });
+
+it('keeps the host responsive while queue admission waits on a real subprocess GitHub read', async () => {
+  await withStartupFixture(async ({ config, path, root }) => {
+    config.tasks.maxActive = 1;
+    config.t3 = { environmentId: 'fixture', management: {
+      ref: 'i247-management', params: { project: 'fixture' }, exclusiveAssignmentAuthority: true,
+    } };
+    config.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'active', color: 'ededed' } };
+    writeFileSync(path, stringify(config));
+    const parent = 'management';
+    await recordManagementRun(config, managementKey(path), () => ({ runId: parent, workflow: 'i247-management', status: 'running' }));
+    const started = join(root, 'gh-started');
+    const release = join(root, 'gh-release');
+    const empty = { nodes: [], pageInfo: { hasNextPage: false } };
+    const reply = JSON.stringify({ data: { repository: { issues: empty, active: empty, activeLabel: { id: 'active' } } } });
+    writeFileSync(join(root, 'gh'), [
+      '#!/bin/sh',
+      'test "$1" = api && test "$2" = graphql || exit 2',
+      'touch "$I247_GH_STARTED"',
+      'while [ ! -e "$I247_GH_RELEASE" ]; do sleep 0.01; done',
+      'printf "%s" "$I247_GH_REPLY"',
+    ].join('\n'), { mode: 0o700 });
+    vi.stubEnv('PATH', `${root}:${process.env.PATH}`);
+    vi.stubEnv('NODE_OPTIONS', '--import tsx');
+    vi.stubEnv('I247_GH_STARTED', started);
+    vi.stubEnv('I247_GH_RELEASE', release);
+    vi.stubEnv('I247_GH_REPLY', reply);
+    const controller = new AbortController();
+    try {
+      const pending = claimManagementQueuePage(path, { parent, cursor: null, checkpoint: 'queue-1-1',
+        coordinator: { threadId: 'worker' } }, controller.signal);
+      void pending.catch(() => {});
+      await Promise.race([
+        expect.poll(() => existsSync(started), { timeout: 6_000 }).toBe(true),
+        pending.then(() => { throw new Error('Admission returned before the GitHub read'); }),
+      ]);
+      await delay(10);
+      writeFileSync(release, '');
+      await expect(pending).resolves.toEqual({ stopped: false, assignment: null, cursor: 'waiting:' });
+    } finally { controller.abort(); vi.unstubAllEnvs(); }
+  });
+}, 12_000);

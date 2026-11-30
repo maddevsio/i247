@@ -176,7 +176,7 @@ it('keeps the slot available when the open board contains issues with historical
     const database = new DatabaseSync(join(installation.state.directory, 'workflow.sqlite'));
     try {
       database.prepare('INSERT INTO workflow_assignment VALUES (?, ?, ?)').run('ended-run', 901, 'old requirements');
-      const observe = vi.spyOn(ready, 'observeReadyWork').mockImplementation((_config, active) => active.size ? null : { states: [[901, true], [902, true], [903, true]], complete: true });
+      const observe = vi.spyOn(ready, 'observeReadyWork').mockImplementation((_config, active) => active.size ? null : { states: [[901, true], [902, true], [903, true]], complete: true, cursor: null, external: [] });
       expect(observeCoordinatorFlow(path, run, [])).toBeNull();
       expect(observe.mock.lastCall?.[1]).toEqual(new Set([902]));
 

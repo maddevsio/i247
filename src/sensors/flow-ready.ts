@@ -6,11 +6,11 @@ import { assertNativeIdentity } from '../native/native-read.js';
 import { nativeReference } from '../native/native-schema.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { labelsRelations } from '../task-fields/labels-read.js';
-import { admissionRefusal } from '../task/task-state.js';
+import { admissionRefusal, queueAdmissionLabels } from '../task/task-state.js';
 
 // One server-filtered page, with no PR inventory, CI reads or per-issue requests.
-const readyQuery = `query($owner:String!,$name:String!,$ready:String!,$active:String!){
- repository(owner:$owner,name:$name){issues(first:20,states:OPEN,labels:[$ready],orderBy:{field:UPDATED_AT,direction:DESC}){
+const readyQuery = `query($owner:String!,$name:String!,$ready:String!,$active:String!,$cursor:String){
+ repository(owner:$owner,name:$name){issues(first:20,after:$cursor,states:OPEN,labels:[$ready],orderBy:{field:UPDATED_AT,direction:DESC}){
  pageInfo{hasNextPage endCursor} nodes{number url body issueType{id}
  labels(first:20){pageInfo{hasNextPage} nodes{name}}
  blockedBy(first:10){pageInfo{hasNextPage} nodes{id number url state}}
@@ -27,7 +27,7 @@ const response = z.object({ repository: z.object({
   issues: githubConnection(node), activeLabel: z.object({ id: z.string() }).nullable(), active: githubConnection(z.object({ number: z.int().positive() })),
 }) });
 
-export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<number>) {
+export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<number>, page?: { cursor: string | null; waiting: boolean }) {
   // State labels can lag behind legacy assignment writes.
   if (config.t3?.management?.exclusiveAssignmentAuthority !== true) return null;
   const contract = config.githubReadiness;
@@ -37,22 +37,27 @@ export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<numb
   const repository = contract.repository;
   const [owner, name] = repository.split('/');
   const observed = response.parse(githubGraphqlRequest(readyQuery, {
-    owner, name, ready: config.policy.taskReadyLabel, active: activeLabel,
+    owner, name, active: activeLabel, ...queueQueryOptions(config, page),
   })).repository;
   if (!observed.activeLabel || observed.active.pageInfo.hasNextPage) return null;
   const occupied = new Set([...active, ...observed.active.nodes.map(issue => issue.number)]);
   if (occupied.size >= ceiling) return null;
-  const page = observed.issues;
-  const states = page.nodes.map(issue => {
+  const issues = observed.issues;
+  const states = issues.nodes.map(issue => {
     assertNativeIdentity(repository, issue.number, issue);
-    return [issue.number, readyState(config, issue, occupied)] as const;
+    return [issue.number, readyState(config, issue, occupied, page?.waiting ?? false)] as const;
   });
-  return { states, complete: !page.pageInfo.hasNextPage };
+  return { states, complete: !issues.pageInfo.hasNextPage, cursor: issues.pageInfo.endCursor, external: observed.active.nodes.map(issue => issue.number) };
 }
 
-function readyState(config: FactoryConfig, issue: z.infer<typeof node>, active: ReadonlySet<number>) {
+function queueQueryOptions(config: FactoryConfig, page?: { cursor: string | null; waiting: boolean }): Record<string, string> {
+  const ready = page?.waiting ? config.policy.taskWaitingLabel : config.policy.taskReadyLabel;
+  return page?.cursor ? { ready, cursor: page.cursor } : { ready };
+}
+
+function readyState(config: FactoryConfig, issue: z.infer<typeof node>, active: ReadonlySet<number>, waiting: boolean) {
   const labels = issue.labels.nodes.map(label => label.name);
-  if (active.has(issue.number) || admissionRefusal(labels, config.policy)
+  if (active.has(issue.number) || admissionRefusal(waiting ? queueAdmissionLabels(labels, config.policy) : labels, config.policy)
     || readStoredBodyState(issue.body, issue.url)?.assignment?.active) return false;
   if (config.tasks.driver === 'labels') {
     const types = labels.filter(label => label.startsWith('type:'));

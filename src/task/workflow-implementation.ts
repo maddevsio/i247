@@ -1,3 +1,4 @@
+import { queueCapacity } from '../runtime/management-queue-scope.js';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { z } from 'zod';
@@ -8,7 +9,7 @@ import { commitShaSchema } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { closesIssue } from '../github/repository-alias.js';
 import { github } from '../pr/pr-observation.js';
-import { assertManagementRunning, bindWorkflowImplementer, managementKey, recordWorkflowCandidate, requireWorkflowRework, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
+import { assertManagementRunning, bindWorkflowImplementer, managementKey, readWorkflowTaskState, recordWorkflowCandidate, requireWorkflowRework, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
 import { readTaskAgentReceipt, verifyTaskAgentReceipt } from '../runtime/workflow-receipts.js';
 import { assignWorkflowTask, assertCurrentWorkflowScope } from './workflow-task-admission.js';
 
@@ -33,7 +34,7 @@ export function implementationRoute(configPath: string, issue: number) {
   assertManagementRunning(config, configPath);
   const installation = config.t3?.management;
   const repository = config.githubReadiness?.repository;
-  if (!installation || installation.params.issue !== issue || !repository) {
+  if (!installation || (installation.params.issue !== issue && !(queueCapacity(config) && readWorkflowTaskState(config, configPath, issue))) || !repository) {
     throw new VerbRefusal('No authorized implementer profile is configured for this workflow issue.');
   }
   const role = workflowRole(config, 'work.submit');
@@ -84,9 +85,9 @@ export async function submitImplementation(configPath: string, assignment: Workf
     { repository: route.repository, pr: submission.pr, head: submission.head }, rework?.previous);
 }
 
-/** Reobserve the assigned GitHub route before accepting current CI or a decision. */
-export function verifyWorkflowPull(route: ReturnType<typeof implementationRoute>, issue: number, { pr, head }: Submission) {
-  const pull = pullSchema.parse(github(`repos/${route.repository}/pulls/${pr}`));
+/** Validate the assigned GitHub route against the current pull request snapshot. */
+export function verifyWorkflowPull(route: ReturnType<typeof implementationRoute>, issue: number, { pr, head }: Submission, observed?: unknown) {
+  const pull = pullSchema.parse(observed ?? github(`repos/${route.repository}/pulls/${pr}`));
   if (pull.number !== pr || pull.head.sha !== head || pull.head.ref !== route.branch || pull.base.ref !== route.base
     || [pull.head.repo, pull.base.repo].some(repo => repo.full_name.toLowerCase() !== route.repository.toLowerCase())
     || !closesIssue(pull.body, route.repository, issue)) {

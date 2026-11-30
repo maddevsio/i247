@@ -1,3 +1,4 @@
+import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -36,13 +37,10 @@ async function setup({ config, root, path }: Fixture) {
     project: 'fixture', repository: 'team/target', run, supervisor: role, coordinator: { ...role, role: 'dispatcher' }, intervals,
   });
   const signals = join(root, 'sent-signals.jsonl');
-  const receipt = { run: { runId: run, workflow, status: 'waiting', parentRunId: null }, steps: [] };
-  const program = [
-    'const [path, receipt, , operation] = process.argv.slice(1);',
-    'if (operation === "show") console.log(receipt);',
-    'else require("node:fs").appendFileSync(path, "signal\\n");',
-  ].join('\n');
-  vi.spyOn(commands, 'cliCommand').mockReturnValue([process.execPath, '-e', program, signals, JSON.stringify(receipt)]);
+  vi.stubEnv('T3CODE_HOME', root);
+  writeT3WorkflowJournal(root, [{ run: { runId: run, workflow, status: 'waiting', parentRunId: null }, steps: [] }], run);
+  const program = 'require("node:fs").appendFileSync(process.argv[1], "signal\\n");';
+  vi.spyOn(commands, 'cliCommand').mockReturnValue([process.execPath, '-e', program, signals]);
   const sensor = vi.spyOn(hostLoadSensor, 'read').mockReturnValue({ load5: 5, cpus: 8, cpuPercent: null, cpuIntervalMs: null });
   const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
   await recordManagementRun(config, managementKey(path), () => ({ runId: run, workflow, status: 'waiting' }));
