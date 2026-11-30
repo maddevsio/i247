@@ -105,3 +105,13 @@ competing runs queued. Delivery still requires the configured exact-SHA CI gate.
 - [Runtime updates](docs/harness-runtime.md) · [capacity](docs/capacity.md) · [external schedules](docs/external-schedules.md)
 - [CLI output compatibility](docs/output-formats.md) · [npm cache](docs/npm-cache.md)
 - [Architecture decisions](docs/adr/README.md)
+
+## License
+
+i247 is released under the [MIT License](LICENSE). Bundled runtime dependencies
+carry their own license files.
+
+## Acknowledgements
+
+Thanks to [@puzanov](https://github.com/puzanov) and
+[@blitz-1306](https://github.com/blitz-1306) for their contributions to i247.
