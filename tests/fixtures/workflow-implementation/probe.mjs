@@ -242,9 +242,10 @@ async function checkQueueDelivery(input) {
   adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass', recordManagementTaskOutcome: 'reportOutcome' });
   adapter('task/workflow-task-admission.js', { claimManagementQueuePage: 'claimQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
+  writeFileSync(join(sandbox, 'runtime/workflow-check-process.js'), 'export const runWorkflowCheck = async () => false;');
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish' });
-  const { queueLanes } = await import('../../../workflows/management-queue-v30.ts');
+  const { queueLanes } = await import('../../../workflows/management-queue-v31.ts');
   const lanes = queueLanes({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 }, count);
   assert.deepEqual(await Promise.all(lanes.map(lane => execute(lane[Symbol.iterator]()))), Array(count).fill('STOP is active'));
   assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, count);

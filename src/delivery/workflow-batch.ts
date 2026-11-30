@@ -1,0 +1,135 @@
+import { authorize, type Actor } from '../config/authorization.js';
+import { loadConfig } from '../config/config-file.js';
+import { deliveryExecution } from '../config/delivery-config.js';
+import { observeBaseBranch } from '../ci/ci-merge-result.js';
+import { batchCi } from '../ci/ci-batch.js';
+import { GithubRateLimit } from '../github/github-process.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { github } from '../pr/pr-observation.js';
+import { withIssueWriter } from '../publication/issue-writer.js';
+import { checkWorkflowDeliveryAdmission } from '../publication/workflow-decisions.js';
+import { workflowTaskParent } from '../runtime/management-queue-scope.js';
+import { assertManagementRunning } from '../runtime/management-state.js';
+import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implementation.js';
+import { requireReleasedWriter } from '../task/writer-release.js';
+import { throttleQueueLimit } from '../throttle/throttle-runtime.js';
+import { composeBatch, publishBatch, removeBatch, type BatchContext } from './delivery-batch-candidate.js';
+import { deliveryPullResponse } from './delivery-pull-schema.js';
+import { batchReady, readBatchPlan, registerBatchReady, saveBatchPlan, type BatchPlan, type BatchReady } from './workflow-batch-state.js';
+import { pendingWorkflowDelivery } from './workflow-delivery-state.js';
+import { attemptAcceptedWorkflowDelivery, deliverWorkflow } from './workflow-delivery.js';
+
+const minimumBatchSize = 2;
+
+export async function stageAcceptedWorkflowDelivery(path: string, actor: Actor, selected: BatchReady): Promise<boolean> {
+  const config = loadConfig(path);
+  if (deliveryExecution(config.delivery).batchMax === 1) return false;
+  authorize(config, actor, 'github.update');
+  authorize(config, actor, 'delivery.execute');
+  await registerBatchReady(config, path, selected);
+  return true;
+}
+
+export async function deliverAcceptedWorkflowBatch(path: string, actor: Actor, selected: BatchReady): ReturnType<typeof attemptAcceptedWorkflowDelivery> {
+  const config = loadConfig(path);
+  const contract = config.githubReadiness;
+  if (!contract || config.delivery.freshness !== 'merge-result') throw new VerbRefusal('T3 batch delivery requires merge-result CI.');
+  authorize(config, actor, 'github.update');
+  authorize(config, actor, 'delivery.execute');
+  requireReleasedWriter(contract.testFixture, path);
+  const context = { config, project: config, projectId: config.id, root: `repos/${contract.repository}`,
+    settings: { ...contract, delivery: config.delivery } };
+  const delivered = await withIssueWriter(contract.repository, 0, () => deliverReady(context, path, actor, selected));
+  return delivered ? { status: 'delivered', reason: null } : attemptAcceptedWorkflowDelivery(path, actor, selected, selected.approval);
+}
+
+async function deliverReady(context: BatchContext, path: string, actor: Actor, requested: BatchReady) {
+  const { config } = context;
+  assertManagementRunning(config, path);
+  const { parent } = workflowTaskParent(requested.assignment.run);
+  const limit = throttleQueueLimit(config, config.id, deliveryExecution(config.delivery).batchMax);
+  let plan = readBatchPlan(config, path, parent);
+  if (!plan) {
+    if (pendingWorkflowDelivery(config, path, requested)?.completed) return true;
+    if (limit < minimumBatchSize) return false;
+    plan = await planDelivery(context, path, parent, limit);
+    if (!plan) return false;
+    await saveBatchPlan(config, path, parent, plan);
+  }
+  const stop = () => assertManagementRunning(config, path);
+  if (plan.selected.some(selected => !pendingWorkflowDelivery(config, path, selected)?.completed)) {
+    publishBatch(context, plan.batch, stop);
+    const ci = await batchCi(context, plan.batch, undefined, undefined, stop);
+    if (ci.status !== 'success' && ci.status !== 'failure') throw new VerbRefusal(`Batch CI ${ci.status}: ${ci.reason}`);
+    if (ci.status === 'success') {
+      if (!ci.run || ci.tested_sha !== plan.batch.merge) throw new VerbRefusal('Successful CI does not identify the retained batch candidate.');
+      await deliverPlan(context, path, actor, plan, ci.run.html_url);
+    }
+  }
+  removeBatch(context, plan.batch, stop);
+  await saveBatchPlan(config, path, parent, null);
+  return pendingWorkflowDelivery(config, path, requested)?.completed === 1;
+}
+
+async function planDelivery(context: BatchContext, path: string, parent: string, limit: number) {
+  const ready = batchReady(context.config, path, parent);
+  const observed = new Map<number, BatchReady & { baseRef: string }>();
+  for (const selected of ready) {
+    if (observed.size === limit) break;
+    const { assignment, candidate, approval } = selected;
+    if (observed.has(candidate.pr) || candidate.repository.toLowerCase() !== context.settings.repository.toLowerCase()) continue;
+    try {
+      const { ci } = await checkWorkflowDeliveryAdmission(path, assignment, candidate);
+      if (ci.base !== approval.base || ci.tested !== approval.tested) continue;
+      const route = implementationRoute(path, assignment.issue);
+      const raw = pullWithBody(context, candidate.pr);
+      const pull = deliveryPullResponse.parse(raw);
+      if (pull.merged || pull.draft || pull.state !== 'open') continue;
+      const baseRef = verifyWorkflowPull(route, assignment.issue, candidate, raw);
+      observed.set(candidate.pr, { ...selected, baseRef });
+    } catch (error) {
+      if (!(error instanceof VerbRefusal)) throw error;
+    }
+  }
+  if (observed.size < minimumBatchSize) return null;
+  const items = [...observed.values()].map(({ assignment, candidate }) => ({
+    issue: assignment.issue, pr: candidate.pr, sha: candidate.head, at: '', priority: 0,
+  }));
+  const batch = composeBatch(context, items, (_item, error) => { if (!(error instanceof VerbRefusal)) throw error; }, item => {
+    const { approval, baseRef, candidate } = observed.get(item.pr)!;
+    return { base: approval.base, baseRef, head: candidate.head };
+  });
+  if (!batch || batch.members.length < minimumBatchSize) return null;
+  return { batch, selected: batch.members.map(member => observed.get(member.pr)!) };
+}
+
+function pullWithBody(context: BatchContext, pr: number) {
+  return github(`${context.root}/pulls/${pr}`);
+}
+
+async function deliverPlan(context: BatchContext, path: string, actor: Actor, plan: BatchPlan, run: string) {
+  let base = plan.batch.base;
+  for (const [index, member] of plan.batch.members.entries()) {
+    const selected = plan.selected[index];
+    assertManagementRunning(context.config, path);
+    const pull = deliveryPullResponse.parse(pullWithBody(context, member.pr));
+    if (pendingWorkflowDelivery(context.config, path, selected)?.completed) {
+      if (!pull.merged || pull.head.sha !== member.head || !pull.merge_commit_sha) throw new VerbRefusal('Completed batch member no longer matches its receipt.');
+      base = pull.merge_commit_sha;
+      continue;
+    }
+    if (!pull.merged && observeBaseBranch(context.root, member.baseRef) !== base) return;
+    try {
+      const result = await deliverWorkflow(context.config, actor,
+        { command: 'deliver', projectId: context.projectId, issue: member.issue, pr: member.pr }, path, selected,
+        { revision: { base, tested: member.merge }, approval: selected.approval, evidence: { candidate: plan.batch.merge, run } });
+      base = result.verification.mergeCommit!;
+    } catch (error) {
+      if (pull.merged || error instanceof GithubRateLimit) throw error;
+      assertManagementRunning(context.config, path);
+      // A merge with incomplete readback must finish against its retained prefix.
+      if (deliveryPullResponse.parse(pullWithBody(context, member.pr)).merged) throw error;
+      return;
+    }
+  }
+}
