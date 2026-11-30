@@ -111,8 +111,7 @@ read back completed comments and reconcile pending comments against their
 original publication marker. Terminal or retired T3 runs lose write authority.
 Rollback changes the activation slots without transferring or clearing pins.
 Preserve SQLite receipts and retain the pinned release until the run finishes.
-Runs launched before runtime pins were introduced have the original
-current/previous window. Finish those runs before rotating their release out. Updates serialize using an
+Updates serialize using an
 exclusive .update-lock directory. After a crash, inspect current, previous and
 the incomplete release before manually removing a stale lock and retrying.
 There is no automatic retry or promise of exactly-once external execution.
@@ -123,6 +122,33 @@ failure never deletes it. Retry the same command after fixing the reported
 failure; startup completes the previous-pointer update from the journal before
 starting another operation. A failure before current switches preserves both
 existing pointers. Cleanup only removes candidates referenced by neither pointer.
+
+### Recover a decision from a run launched before runtime pins
+
+If the existing task is paused at `record-review` or `record-acceptance` because
+the release rotated out, run this command from the current verified runtime.
+
+```sh
+<runtime>/bin/i247 start --mode recover-decision --config /absolute/i247.yaml \
+  --issue ISSUE --pr PR --sha FULL_HEAD_SHA
+```
+
+Recovery reads the installation's recorded task, the paused T3 checkpoint and
+the completed decision on its original review or acceptance thread. The
+host's recorded briefing identifies the retained release. Keep that directory
+intact. The command verifies its source and exact-CI policy, checks STOP and
+temporarily assigns the release to the existing previous slot under the update
+lock. T3 resumes that same checkpoint with its original candidate and receipt.
+The original publisher reconciles a pending comment using its durable request
+marker and verifies current exact CI before writing.
+
+Recovery restores the previous pointer after the checkpoint completes or an
+error occurs. Current stays active. After an interrupted process, inspect
+`decision-recovery.json` alongside the update lock. Once the process is gone,
+clear the stale lock as above and invoke an update or recovery to restore the
+saved previous pointer. Inspect the T3 checkpoint before retrying an uncertain
+resume. A later paused decision in the same legacy run can use the same
+command with its current exact candidate. No assignment or reviewer changes.
 
 Runtime smoke passes an explicit `--config` to every command. `briefing` also
 receives `--role`, `task-status` receives `--issue`, and `pr-status` receives

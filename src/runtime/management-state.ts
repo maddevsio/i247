@@ -39,8 +39,8 @@ export function managementKey(configPath: string) {
 }
 
 /** Observe persisted STOP before a workflow installation admits a new write. */
-export function assertManagementRunning(config: FactoryConfig, configPath: string) {
-  readManagement(config, configPath, assertNotStopped);
+export function assertManagementRunning(config: FactoryConfig, configPath: string, minimumRevision?: number) {
+  readManagement(config, configPath, assertNotStopped, minimumRevision);
 }
 
 export function readManagement<T>(config: FactoryConfig, configPath: string, read: (database: DatabaseSync, revision: number) => T, minimumRevision?: number) {

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { bytesPerMebibyte } from '../model/byte-units.js';
 import { cliCommand, nodeEnvironment } from './cli-command.js';
 import { commandPhase, commandWaiting, progressQuiet } from '../platform/command-progress.js';
@@ -59,6 +60,36 @@ function switchLink(root: string, name: string, destination: string): void {
   renameSync(pending, join(root, name));
 }
 
+const recoveryJournal = 'decision-recovery.json';
+const previousRecord = z.object({ previous: z.string().nullable() });
+
+function restorePrevious(root: string) {
+  const path = join(root, recoveryJournal);
+  if (!existsSync(path)) return;
+  const { previous } = previousRecord.parse(JSON.parse(readFileSync(path, 'utf8')));
+  if (previous) switchLink(root, 'previous', previous);
+  else rmSync(join(root, 'previous'), { force: true });
+  rmSync(path);
+}
+
+/** Lend the existing previous-release admission slot to one confirmed legacy checkpoint. */
+export async function withRecoveredWriter<T>(root: string, prepare: () => Promise<{ source: string; resume: () => Promise<T> }>) {
+  const lock = join(root, '.update-lock');
+  mkdirSync(lock);
+  try {
+    restorePrevious(root);
+    const { source, resume } = await prepare();
+    const journal = join(root, recoveryJournal);
+    const pending = journal + '.pending';
+    writeFileSync(pending, JSON.stringify({ previous: target(join(root, 'previous')) }));
+    renameSync(pending, journal);
+    try {
+      switchLink(root, 'previous', source);
+      return await resume();
+    } finally { restorePrevious(root); }
+  } finally { rmSync(lock, { recursive: true }); }
+}
+
 /** Source and package releases share the same journal and pointer transaction. */
 export function activateRuntime(root: string, stage: ((release: string, current: string | null) => string | null) | null, log: (line: string) => void): boolean {
   root = resolve(root);
@@ -75,6 +106,7 @@ export function activateRuntime(root: string, stage: ((release: string, current:
       rmSync(journal);
     };
     // Complete an interrupted pointer update before accepting another operation.
+    restorePrevious(root);
     finishActivation();
     const current = target(join(root, 'current'));
     const activate = (release: string) => {

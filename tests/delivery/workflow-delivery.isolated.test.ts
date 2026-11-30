@@ -9,10 +9,9 @@ import { mergeResultRef } from '../../src/delivery/merge-result.js';
 import * as githubProcess from '../../src/github/github-process.js';
 import * as github from '../../src/pr/pr-observation.js';
 import * as decisions from '../../src/publication/workflow-decisions.js';
-import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
 import * as taskFields from '../../src/task/task-delivery-verbs.js';
 import * as throttle from '../../src/throttle/throttle-runtime.js';
-import { selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
+import { recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -31,12 +30,10 @@ async function prepare({ config, path }: Startup) {
   config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
   config.topology.actors = { ...config.topology.actors, implementer: { placement: 'standalone' } };
   writeFileSync(path, stringify(config));
-  const key = managementKey(path);
-  await recordManagementRun(config, key, () => ({ runId: 'management', workflow: 'i247-management', status: 'running' }));
-  const assignment = await recordWorkflowAssignment(config, key, 878, () => 'approved scope');
-  const worker = { threadId: 'worker', environment };
-  await bindWorkflowImplementer(config, key, assignment, worker);
-  const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { pr: 17, head, repository: contract.repository });
+  const { assignment, candidate } = await recordFixtureWorkflowCandidate(config, path, {
+    runId: 'management', issue: 878, requirements: 'approved scope', worker: { threadId: 'worker', environment },
+    candidate: { pr: 17, head, repository: contract.repository },
+  });
   const verified = vi.spyOn(decisions, 'checkWorkflowDeliveryAdmission').mockResolvedValue({
     review: 'review', acceptance: 'acceptance', ci: { status: 'success', base, tested, reason: 'required checks passed', run: 'ci', wait: false, waitMs: 1000, attempts: 1, rework: null },
   });

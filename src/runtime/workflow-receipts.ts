@@ -111,3 +111,38 @@ function verifyAgent(steps: z.infer<typeof observation>['steps'], name: string, 
   }
   return step.result;
 }
+
+const pausedDecision = /^(record-(review|acceptance)(?:-[1-9]\d*)?): .*Live writes require a verified release;/;
+
+export async function readDecisionRecovery(parentId: string) {
+  const child = await taskRun(parentId, true);
+  const paused = pausedDecision.exec(child.run.detail ?? '');
+  const failed = child.steps.find(step => step.name === paused?.[1] && step.kind === 'step' && step.status === 'failed');
+  if (child.run.retired || child.run.status !== 'paused' || !paused || !failed) {
+    throw new VerbRefusal('T3 has no paused decision checkpoint refused by the runtime writer guard.');
+  }
+  const step = failed.name;
+  const suffix = step.slice('record-'.length);
+  const briefing = child.steps.find(entry => entry.name === `briefing-${suffix}` && entry.kind === 'agent' && entry.status === 'completed');
+  if (!briefing?.threadId || !briefingSchema.safeParse(briefing.result).success) {
+    throw new VerbRefusal('T3 has no confirmed briefing for the paused decision thread.');
+  }
+  const thread = { threadId: briefing.threadId, environment: briefing.environmentId };
+  const decision = child.steps.find(entry => entry.name === `decision-${suffix}` && entry.kind === 'agent' && entry.status === 'completed');
+  if (decision?.threadId !== thread.threadId || decision.environmentId !== thread.environment) {
+    throw new VerbRefusal('T3 did not confirm the paused decision receipt on the briefed thread.');
+  }
+  return { run: child.run.runId, step, thread, result: decision.result };
+}
+
+const recordedPublication = z.object({ approved: z.boolean(), publication: z.url() });
+
+export async function readRecoveredDecision(parentId: string, expected: { run: string; step: string }) {
+  const child = await taskRun(parentId);
+  if (child.run.runId !== expected.run) throw new VerbRefusal('The confirmed T3 task changed during decision recovery.');
+  const completed = child.steps.find(entry => entry.name === expected.step && entry.kind === 'step' && entry.status === 'completed');
+  if (completed) return recordedPublication.parse(completed.result);
+  if (child.run.retired || !['running', 'waiting'].includes(child.run.status ?? '')) {
+    throw new VerbRefusal('T3 did not complete the resumed decision checkpoint.');
+  }
+}

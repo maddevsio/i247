@@ -20,7 +20,7 @@ const receiptSchema = z.object({ run: z.object({
 }) });
 
 export async function startManagement({ values, output }: CliContext) {
-  if (values.issue || values.pr || values.sha) throw new VerbRefusal('--issue, --pr and --sha require --mode retry-acceptance');
+  if (values.issue || values.pr || values.sha) throw new VerbRefusal('--issue, --pr and --sha require --mode retry-acceptance or recover-decision');
   const { configPath, config, management, key } = managementConfiguration(values.config);
   if (Object.values(config.roles).some(role => role.sensors)) {
     const { validateRoleSensorLists } = await import('./management-sensors.js');

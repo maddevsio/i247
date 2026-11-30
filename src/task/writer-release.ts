@@ -62,6 +62,19 @@ function cleanVerifiedPin(forLaunch = false) {
   } catch { /* Missing or invalid release evidence grants no pin. */ }
 }
 
+/** Inspect a retained release using the same marker, tracked source and commit evidence as the writer. */
+export function requireVerifiedRelease(source: string): void {
+  if (!verifiedRevision(source, git(source, 'rev-parse', 'HEAD')) || !cleanWriterSource(source)) {
+    throw new VerbRefusal('The recorded workflow release fails retained source verification.');
+  }
+}
+
+export function requireCurrentWorkflowWriter(testFixture: boolean, root: string): void {
+  if (testFixture) return;
+  if (realpathSync(join(root, 'current')) !== sourceRoot) throw new VerbRefusal('Decision recovery requires the current verified runtime.');
+  requireVerifiedRelease(sourceRoot);
+}
+
 /** Check the exact T3 run before allowing an activated or pinned release to write. */
 export async function requireWorkflowWriter(config: FactoryConfig, path: string, run: string, workflow: 'task' | 'i247-management' | 'i247-retry-acceptance') {
   if (config.githubReadiness!.testFixture) return;
