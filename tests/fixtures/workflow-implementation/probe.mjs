@@ -17,7 +17,8 @@ const candidate = head => ({ repository: 'team/target', pr: 17, head });
 const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, waitMaxMs: 2, timeoutMs: 3, wait: false, rework: null, retryable: false, runId: 42 };
 const startupRecovery = failure.startsWith('infra-');
 const initialRecovery = ['initial-no-run', 'initial-stale'].includes(failure);
-const baseRecovery = failure === 'base-retry' || failure === 'base-fix';
+const wrongBaseWorker = failure.startsWith('base-wrong-worker-');
+const baseRecovery = wrongBaseWorker || failure === 'base-retry' || failure === 'base-fix';
 const newBase = 'e'.repeat(40);
 const verdictUrl = 'https://example.invalid/pr/17#decision';
 const events = [];
@@ -52,7 +53,7 @@ globalThis.T3.agent.try = (name, options) => effect(() => {
   events.push({ name });
   if (name.endsWith('choose-base-recovery')) {
     assert(options.brief.includes(newBase));
-    return { outcome: 'done', thread: worker, value: { action: failure === 'base-fix' ? 'fix' : 'retry' } };
+    return { outcome: 'done', thread: wrongBaseWorker ? { ...worker, threadId: 'different-worker' } : worker, value: { action: failure.endsWith('-fix') ? 'fix' : 'retry' } };
   }
   assert(options.brief.includes(checked.run));
   if (name.endsWith('choose-startup-recovery')) {
@@ -185,7 +186,11 @@ try {
     if (blocker) await assert.rejects(run, blocker);
     else assert.equal((await run).status, 'accepted');
   };
-  if (initialRecovery || baseRecovery) {
+  if (wrongBaseWorker) {
+    await expectOutcome(/base_recovery_decision_unavailable/);
+    assert.equal(events.filter(event => event.name === 'observe').length, 2);
+    assert.equal(events.some(event => event.name === 'rework-implementation-1' || event.name === 'dispatched'), false);
+  } else if (initialRecovery || baseRecovery) {
     assert.equal((await execute(task.run(input))).status, 'accepted');
     assert.equal(events.filter(event => event.name === 'observe').length, 3);
     assert.equal(events.filter(event => event.name === 'dispatched').length, initialRecovery ? 1 : 0);

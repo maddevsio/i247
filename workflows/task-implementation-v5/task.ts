@@ -89,10 +89,13 @@ function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Threa
   let state = yield* candidateCi(input, candidate, key);
   if (state.reason === 'retained_ci_base_changed') {
     const decision = yield* chooseRecovery(worker, `${key}-choose-base-recovery`, `The base of ${candidateLink(candidate)} moved to ${state.base} while checking head ${candidate.head}. Inspect the current base and candidate.`);
-    if (decision.outcome === 'done' && decision.value.action === 'fix') {
+    if (decision.outcome !== 'done' || decision.thread?.threadId !== worker.threadId || decision.thread.environment !== worker.environment) {
+      return { ...state, reason: 'base_recovery_decision_unavailable' };
+    }
+    if (decision.value.action === 'fix') {
       return { ...state, rework: `Update the branch for the new main base ${state.base}.` };
     }
-    if (decision.outcome === 'done' && decision.value.action === 'retry') {
+    if (decision.value.action === 'retry') {
       state = yield* candidateCi(input, candidate, `${key}-new-base`);
     }
   }
