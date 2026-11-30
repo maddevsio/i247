@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import * as github from '../../src/github/github-graphql.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
 import { newTaskState } from '../../src/task/task-metadata.js';
+import type { FactoryConfig } from '../../src/config/config.js';
 import { observeReadyWork } from '../../src/sensors/flow-ready.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -10,6 +11,15 @@ afterEach(() => vi.restoreAllMocks());
 const page = <T>(nodes: T[], hasNextPage = false) => ({ nodes, pageInfo: { hasNextPage } });
 const result = <T>(issues: ReturnType<typeof page<T>>, active = page<{ number: number }>([])) => ({ repository: { issues, active, activeLabel: { id: 'active' } } });
 const progressLabel = { 'in-progress': { name: 'in-progress', color: 'ededed' } };
+function configureManagement(config: FactoryConfig, exclusiveAssignmentAuthority?: boolean) {
+  config.githubReadiness!.repository = 'team/target';
+  config.githubReadiness!.issueStateLabels = progressLabel;
+  config.t3 = {
+    environmentId: 'sandbox',
+    management: { ref: 'i247-management', params: { project: 'sandbox' }, exclusiveAssignmentAuthority },
+  };
+}
+
 const issue = (number: number) => ({
   number, url: `https://github.com/team/target/issues/${number}`, body: '',
   issueType: { id: 'task' }, labels: page([{ name: 'ready' }]), blockedBy: page<{id: string; number: number; url: string; state: string}>([]),
@@ -17,9 +27,7 @@ const issue = (number: number) => ({
 
 it('reads a single ready-labelled page without fetching PRs or CI', async () => {
   await withStartupFixture(async ({ config }) => {
-    config.githubReadiness!.repository = 'team/target';
-    config.githubReadiness!.issueStateLabels = progressLabel;
-    config.t3 = { environmentId: "sandbox", management: { ref: "i247-management", params: { project: "sandbox" }, exclusiveAssignmentAuthority: true } };
+    configureManagement(config, true);
     config.tasks.maxActive = 2;
     const blocked = { ...issue(3), blockedBy: page([{ id: 'dep', number: 1, url: issue(1).url, state: 'OPEN' }]) };
     const backlog = { ...issue(4), labels: page([{ name: 'ready' }, { name: 'backlog' }]) };
@@ -39,9 +47,7 @@ it('reads a single ready-labelled page without fetching PRs or CI', async () => 
 
 it('handles labels tasks and declines to infer capacity without a configured ceiling', async () => {
   await withStartupFixture(async ({ config }) => {
-    config.githubReadiness!.repository = 'team/target';
-    config.githubReadiness!.issueStateLabels = progressLabel;
-    config.t3 = { environmentId: "sandbox", management: { ref: "i247-management", params: { project: "sandbox" }, exclusiveAssignmentAuthority: true } };
+    configureManagement(config, true);
     delete config.tasks.maxActive;
     expect(observeReadyWork(config, new Set())).toBeNull();
     config.tasks.maxActive = 1;
@@ -58,7 +64,7 @@ it('handles labels tasks and declines to infer capacity without a configured cei
 
 it('withholds wakes when the separate occupancy index is full or incomplete', async () => {
   await withStartupFixture(async ({ config }) => {
-    config.t3 = { environmentId: "sandbox", management: { ref: "i247-management", params: { project: "sandbox" }, exclusiveAssignmentAuthority: true } };
+    configureManagement(config, true);
     config.tasks.maxActive = 1;
     delete config.githubReadiness!.issueStateLabels;
     expect(observeReadyWork(config, new Set())).toBeNull();
@@ -75,8 +81,8 @@ it('withholds wakes when the separate occupancy index is full or incomplete', as
 
 it('withholds wakes when a legacy assignment can be missing from a valid empty label page', async () => {
   await withStartupFixture(async ({ config }) => {
+    configureManagement(config);
     config.tasks.maxActive = 1;
-    config.githubReadiness!.issueStateLabels = progressLabel;
     const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(page([issue(2)])));
     expect(observeReadyWork(config, new Set())).toBeNull();
     expect(read).not.toHaveBeenCalled();
