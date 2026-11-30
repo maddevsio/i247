@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
+import { execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
@@ -87,7 +88,17 @@ it('verifies a bound worker submission against the live exact PR and requires a 
   });
 });
 
-it.each(['ci', 'review', 'acceptance', 'infra', 'acceptance-limit', 'infinite'])('continues the same workflow for actionable %s results only', cause => {
+it.each(['ci', 'review', 'acceptance', 'infra', 'acceptance-limit', 'infinite', 'read-recovery', 'read-exhausted', 'infra-retry', 'infra-fix', 'infra-invalid', 'infra-no-decision', 'infra-wrong-worker', 'initial-no-run', 'initial-stale', 'base-retry', 'base-fix', 'base-wrong-worker-fix', 'base-wrong-worker-retry'])('continues the same workflow for actionable %s results only', cause => {
   const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));
   expect(() => execFileSync(process.execPath, ['--experimental-strip-types', probe, cause], { stdio: 'pipe' })).not.toThrow();
+});
+
+it('continues four concurrent workflows while one retries a CI observation', async () => {
+  const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));
+  const run = promisify(execFile);
+  const results = await Promise.all(['read-recovery', 'green', 'green', 'green'].map(cause =>
+    run(process.execPath, ['--experimental-strip-types', probe, cause])));
+  expect(results.map(result => (JSON.parse(result.stdout) as { workSteps: string[] }).workSteps)).toEqual(
+    Array.from({ length: 4 }, () => ['implement-approved-issue']),
+  );
 });

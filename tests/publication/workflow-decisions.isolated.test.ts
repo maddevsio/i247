@@ -90,7 +90,7 @@ it('publishes current-head decisions from independent T3 threads and requires a 
 
 function mockDecisions() {
   const currentScope = vi.spyOn(admission, 'assignWorkflowTask');
-  const verifiedCi = { status: 'success' as const, reason: 'verified', ...revision, run: 'run', wait: false, waitMs: 1000, attempts: 1, rework: null };
+  const verifiedCi = { status: 'success' as const, reason: 'verified', ...revision, run: 'run', wait: false, waitMs: 1000, waitMaxMs: 1000, timeoutMs: 1000, attempts: 1, rework: null, retryable: false, runId: 42 };
   const checkCi = vi.spyOn(ci, 'checkWorkflowCi').mockResolvedValue(verifiedCi);
   vi.spyOn(github, 'verifyBodyWriter').mockImplementation(() => {});
   const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });
