@@ -133,11 +133,11 @@ export async function verifyManagementAgentReceipt(runId: string, name: string, 
   return verifyAgentAfterBriefing(steps, name, expected, briefing);
 }
 
-export function verifyManagementQueueCoordinator(runId: string, expected: WorkflowThread) {
+export function verifyManagementQueueCoordinator(runId: string, expected: WorkflowThread, selection: string) {
   const name = 'coordinator-briefing';
-  const { run, steps } = observation.parse(readT3WorkflowSteps(runId, [name]));
+  const { run, steps } = observation.parse(readT3WorkflowSteps(runId, [name, selection]));
   if (run.runId !== runId || run.workflow !== 'i247-management') throw new VerbRefusal('T3 did not confirm the management workflow.');
-  return verifyAgent(steps, name, expected);
+  return verifyAgentAfterBriefing(steps, selection, expected, name);
 }
 
 async function namedWorkflow(runId: string, workflow: string, refusal: string) {
