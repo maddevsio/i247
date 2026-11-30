@@ -45,13 +45,23 @@ function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type
     const blocked = yield* deliverAcceptedCandidate(lane, round, assignment, finished.value);
     if (blocked) return blocked;
   } else {
-    const reason = finished.reason;
-    yield* T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
-      (await observationOperations(runtimeRoot)).recordManagementTaskOutcome(configPath, assignment, { reason })));
+    yield* reportBlocker(lane, round, assignment, finished.reason);
   }
   yield* T3.step(`${round}-release`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
     (await taskOperations(lane.runtimeRoot)).releaseManagementQueueSlot(lane.configPath, assignment)));
   return null;
+}
+
+function reportBlocker(lane: Lane, round: string, assignment: typeof scope.Type, reason: string) {
+  return T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
+    (await observationOperations(lane.runtimeRoot)).recordManagementTaskOutcome(lane.configPath, assignment, { reason })));
+}
+
+function managementStopped(lane: Lane, step: string) {
+  return T3.step(step, { returns: Schema.Boolean }, Effect.tryPromise(async () => {
+    const operations = await observationOperations(lane.runtimeRoot);
+    return (await operations.readManagementRolePass(lane.configPath, lane.run, lane.role)).stopped;
+  }));
 }
 
 type Accepted = typeof candidateReceipt.Type & { ci: { base: string | null; tested: string | null } };
@@ -64,11 +74,7 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
   let accepted = initial;
   for (let attempt = 1; ; attempt++) {
     const step = `${round}-deliver-${attempt}`;
-    const stopped = yield* T3.step(`${step}-stop`, { returns: Schema.Boolean }, Effect.tryPromise(async () => {
-      const operations = await observationOperations(lane.runtimeRoot);
-      return (await operations.readManagementRolePass(lane.configPath, lane.run, lane.role)).stopped;
-    }));
-    if (stopped) return 'STOP is active';
+    if (yield* managementStopped(lane, `${step}-stop`)) return 'STOP is active';
     const { base, tested } = accepted.ci;
     if (!base || !tested) return 'Accepted candidate has no exact CI revision';
     const outcome = yield* deliver(step, lane, assignment, accepted, { base, tested });
@@ -76,7 +82,11 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
     if (outcome.status === 'stale') {
       const refreshed: { outcome: 'completed'; value: Accepted } | { outcome: 'stopped' | 'skipped' | 'cancelled'; reason: string }
         = yield* invokeRecheck(lane, assignment, accepted, attempt);
-      if (refreshed.outcome !== 'completed') return refreshed.reason;
+      if (refreshed.outcome !== 'completed') {
+        if (yield* managementStopped(lane, `${step}-recheck-stop`)) return 'STOP is active';
+        yield* reportBlocker(lane, round, assignment, refreshed.reason);
+        return null;
+      }
       accepted = refreshed.value;
       continue;
     }

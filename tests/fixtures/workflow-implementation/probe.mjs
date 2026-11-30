@@ -50,6 +50,7 @@ globalThis.T3 = {
     events.push({ name });
     if (input.recheck) {
       assert.equal(options.key, `${input.assignment.run}/recheck-${input.recheck.ordinal}`);
+      if (failure === 'delivery-recheck-stopped') return { outcome: 'stopped', reason: 'CI failed' };
       return { outcome: 'completed', value: await execute(definition.run(input)) };
     }
     assert.equal(options.key, input.assignment.run);
@@ -197,6 +198,7 @@ async function checkQueueDelivery(input) {
       const issue = assignment.issue + slot - 1;
       return { stopped: false, assignment: { ...assignment, issue, run: `${assignment.run}/issue-${issue}` }, cursor: null };
     },
+    reportOutcome: async (_path, scope, { reason }) => { events.push({ name: 'reported', issue: scope.issue, reason }); return true; },
     releaseSlot: async (_path, scope) => { released.push(scope.issue); return true; },
     readPass: async () => ({ stopped: failure === 'delivery-stop' && attempts === 1 }),
     deliver: async (_path, actor, selected, revision, signal) => {
@@ -204,6 +206,7 @@ async function checkQueueDelivery(input) {
       assert.deepEqual(actor, { role: 'dispatch', sessionId: worker.threadId });
       assert.deepEqual({ repository: selected.candidate.repository, head: selected.candidate.head, pr: selected.candidate.pr }, queuedCandidate(selected.assignment));
       attempts++;
+      if (failure === 'delivery-recheck-stopped') return { status: 'stale', reason: 'base moved' };
       if (!parallel && attempts === 1) throw new Error('GitHub temporarily unavailable before merge');
       if (parallel && ++started <= count) {
         if (started === count) both();
@@ -236,7 +239,7 @@ async function checkQueueDelivery(input) {
       return { approved: true, publication: verdictUrl };
     },
   });
-  adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass' });
+  adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass', recordManagementTaskOutcome: 'reportOutcome' });
   adapter('task/workflow-task-admission.js', { claimManagementQueuePage: 'claimQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
@@ -251,6 +254,9 @@ async function checkQueueDelivery(input) {
     assert.deepEqual(events.filter(event => event.name === 'recheck-decision').map(event => event.purpose), ['review', 'acceptance']);
     assert.deepEqual(ciRequests, failure === 'parallel-delivery-base-moved' ? [true, false, true] : [true]);
     assert.equal(events.filter(event => event.name === 'merged').length, 2);
+  } else if (failure === 'delivery-recheck-stopped') {
+    assert.deepEqual(events.filter(event => event.name === 'reported'), [{ name: 'reported', issue: assignment.issue, reason: 'CI failed' }]);
+    assert(events.some(event => event.name === 'queue-1-2'));
   } else {
     assert(events.some(event => event.name === 'queue-1-1-deliver-1-retry'));
   }
@@ -276,7 +282,7 @@ try {
     if (blocker) await assert.rejects(run, blocker);
     else assert.equal((await run).status, 'accepted');
   };
-  if (['delivery', 'delivery-stop', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
+  if (['delivery', 'delivery-stop', 'delivery-recheck-stopped', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
     await checkQueueDelivery(input);
   } else if (wrongBaseWorker) {
     await expectOutcome(/base_recovery_decision_unavailable/);
