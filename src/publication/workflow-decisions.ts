@@ -1,3 +1,4 @@
+import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { z } from 'zod';
 import { checkWorkflowCi } from '../ci/workflow-ci.js';
@@ -153,7 +154,10 @@ async function verifyPublishedApproval(configPath: string, assignment: WorkflowA
   return verifyWorkflowDecisionComment(assignment, candidate, purpose, { ...approved, verdict, revision, marker: policy.marker, writer: contract.bodyWriter }).html_url;
 }
 
-export async function checkWorkflowDeliveryAdmission(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
+export async function checkWorkflowDeliveryAdmission(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, signal?: AbortSignal): Promise<{
+  review: string; acceptance: string; ci: Awaited<ReturnType<typeof checkWorkflowCi>>;
+}> {
+  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'checkWorkflowDeliveryAdmission', [configPath, assignment, candidate], signal);
   await requireCurrentScope(configPath, assignment);
   const revision = decisionRevision(await requireCurrentCi(configPath, assignment, candidate));
   const review = await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);

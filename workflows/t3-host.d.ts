@@ -31,7 +31,7 @@ declare const Effect: {
   fn<Input, Value>(body: (input: Input, context: T3RunContext) => Generator<T3Effect<unknown>, Value, unknown>): (input: Input, context: T3RunContext) => T3Effect<Value>;
   gen<Value>(body: () => Generator<T3Effect<unknown>, Value, unknown>): T3Effect<Value>;
   all(effects: readonly T3Effect<unknown>[], options: { concurrency: 'unbounded' }): T3Effect<unknown[]>;
-  tryPromise<Value>(run: () => Promise<Value>): T3Effect<Value>;
+  tryPromise<Value>(run: (signal: AbortSignal) => Promise<Value>): T3Effect<Value>;
 };
 interface T3Thread {
   threadId: string;

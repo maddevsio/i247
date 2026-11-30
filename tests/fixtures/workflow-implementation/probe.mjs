@@ -19,7 +19,8 @@ const verdictUrl = 'https://example.invalid/pr/17#decision';
 const events = [];
 const effect = run => ({ *[Symbol.iterator]() { return yield run; } });
 
-globalThis.Effect = { fn: run => run, tryPromise: effect };
+const signal = new AbortController().signal;
+globalThis.Effect = { fn: run => run, tryPromise: run => effect(() => run(signal)) };
 globalThis.Schema = {
   Struct: fields => ({ fields }), NullOr: schema => schema,
   Union: schemas => schemas, Literal: value => value,
@@ -65,8 +66,12 @@ const fixture = {
     recorded = candidate(value.head);
     return recorded;
   },
-  ci: async (_path, _assignment, selected) => (selected.head === before && ['ci', 'infra'].includes(failure)
-    ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null } : checked),
+  ci: async (_path, _assignment, selected, dispatch, checkpointSignal) => {
+    assert.equal(checkpointSignal, signal);
+    assert.equal(dispatch, true);
+    return selected.head === before && ['ci', 'infra'].includes(failure)
+      ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null } : checked;
+  },
   decisionRoute: (_path, purpose) => ({ ...fixture.route(), role: purpose, positive: 'approve', negative: 'reject' }),
   publish: async (_path, _assignment, selected, purpose, thread, attempt) => {
     assert.equal(thread.threadId, `briefing-${attempt ? purpose + '-' + attempt : purpose}`);
@@ -74,7 +79,8 @@ const fixture = {
     const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== (failure === 'infinite' ? 'acceptance' : failure);
     return { approved, publication: verdictUrl };
   },
-  admit: async (_path, _assignment, selected) => {
+  admit: async (_path, _assignment, selected, checkpointSignal) => {
+    assert.equal(checkpointSignal, signal);
     assert.deepEqual(selected, candidate(after));
     const fresh = events.filter(event => event.name === 'decision-receipt' && event.head === selected.head);
     assert.deepEqual(fresh.map(event => event.purpose), ['review', 'acceptance']);
@@ -95,7 +101,7 @@ try {
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
 
-  const { task } = await import('../../../workflows/task-implementation-v2/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v3/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
   if (failure === 'infra') {
     await assert.rejects(execute(task.run(input)), /Candidate CI failure/);
