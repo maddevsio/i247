@@ -3,7 +3,7 @@ import { model, openRole, runtime, scope, taskOperations } from '../v9/shared.ts
 const submission = Schema.Struct({ pr: Schema.Number, head: Schema.String });
 const candidateType = Schema.Struct({ ...submission.fields, repository: Schema.String });
 const workerType = Schema.Struct({ threadId: Schema.String, environment: Schema.String });
-const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, reworkLimit: Schema.Number, model });
+const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, reworkLimit: Schema.Union([Schema.Number, Schema.Literal("infinite")]), model });
 const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.String, negative: Schema.String, model });
 const publication = Schema.Struct({ publication: Schema.String, approved: Schema.Boolean });
 const ci = Schema.Struct({
@@ -45,7 +45,7 @@ export const task = T3.workflow('i247-task-implementation', {
   let previous: Candidate | undefined;
   let rework = '';
   const { reworkLimit } = route;
-  for (let attempt = 0; attempt <= reworkLimit; attempt++) {
+  for (let attempt = 0; reworkLimit === "infinite" || attempt <= reworkLimit; attempt++) {
     const prior = previous;
     if (prior) yield* checkpoint(`authorize-rework-${attempt}`, Schema.Boolean,
       async () => (await workerOps(input)).prepareImplementationRework(configPath, assignment, bound, prior));

@@ -5,11 +5,11 @@ import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const failure = process.argv[2];
-const reworkLimit = failure === 'acceptance-limit' ? 5 : 1;
+const reworkLimit = failure === 'infinite' ? 'infinite' : failure === 'acceptance-limit' ? 5 : 1;
 const sandbox = mkdtempSync(join(tmpdir(), 'i247-task-loop-'));
 const before = 'a'.repeat(40);
-const after = 'b'.repeat(40);
-const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2'][attempt].repeat(40);
+const after = (failure === 'infinite' ? '3' : 'b').repeat(40);
+const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2', '3'][attempt].repeat(40);
 let recorded;
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const assignment = { run: 'management-run', issue: 878, requirements: 'approved-scope' };
@@ -22,6 +22,7 @@ const effect = run => ({ *[Symbol.iterator]() { return yield run; } });
 globalThis.Effect = { fn: run => run, tryPromise: effect };
 globalThis.Schema = {
   Struct: fields => ({ fields }), NullOr: schema => schema,
+  Union: schemas => schemas, Literal: value => value,
   String: {}, Number: {}, Boolean: {},
 };
 globalThis.T3 = {
@@ -70,7 +71,7 @@ const fixture = {
   publish: async (_path, _assignment, selected, purpose, thread, attempt) => {
     assert.equal(thread.threadId, `briefing-${attempt ? purpose + '-' + attempt : purpose}`);
     events.push({ name: 'decision-receipt', head: selected.head, purpose, attempt });
-    const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== failure;
+    const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== (failure === 'infinite' ? 'acceptance' : failure);
     return { approved, publication: verdictUrl };
   },
   admit: async (_path, _assignment, selected) => {
@@ -109,6 +110,7 @@ try {
     assert.equal(result.status, 'accepted');
     assert.deepEqual(candidate(result.head), candidate(after));
     assert.equal(result.pr, 17);
+    if (failure === 'infinite') assert(events.some(event => event.name === 'delivery-admission-6'));
     assert.equal(retry.thread, worker.threadId);
     assert(retry.brief.includes(failure === 'ci' ? checked.run : verdictUrl));
     assert.equal(events.filter(event => event.name === 'open-implementer').length, 1);

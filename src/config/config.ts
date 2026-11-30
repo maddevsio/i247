@@ -124,7 +124,7 @@ export const configSchema = z.strictObject({
     management: z.strictObject({
       ref: z.string().regex(/^[a-z][a-z0-9-]*$/).describe("Installed management workflow name."),
       exclusiveAssignmentAuthority: z.boolean().optional().describe("Assert that only this management workflow assigns work in the repository. Leave unset when other writers may have active assignments."),
-      reworkLimit: z.int().nonnegative().optional().describe("Maximum task rework attempts after the initial candidate. Defaults to 5."),
+      reworkLimit: z.union([z.int().nonnegative(), z.literal("infinite")]).optional().describe("Maximum task rework attempts after the initial candidate, or infinite. Defaults to 5."),
       intervals: z.strictObject({
         supervisorWaitMs: z.int().positive().describe("Maximum T3 wait before the next supervisor pass in milliseconds."),
         coordinatorWaitMs: z.int().positive().describe("Maximum T3 wait before the next coordinator pass in milliseconds."),

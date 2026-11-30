@@ -45,7 +45,8 @@ Diagnostics can report `workflow-ready` even when the workflow has no issue
 selected. Confirm the issue setting before starting.
 
 Set `t3.management.reworkLimit` to control returns to the implementer after
-the initial attempt. The default is five. Zero disables automatic rework.
+the initial attempt. The default is five. Zero disables automatic rework. Use `infinite` to keep
+returning actionable failures to the implementer without an attempt limit.
 The task workflow records the limit when it resolves the implementer route.
 Periodic management skips the built-in full-inventory `board`, `flow`,
 `delivery-waste` and `thread-observation` sensors. The bounded readiness
