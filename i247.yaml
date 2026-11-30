@@ -111,11 +111,15 @@ topology:
 id: i247
 ci:
   runners: 2
-  precedence: cancel-when-saturated
+  precedence: never
   localCheck: quick
   waitInitialMs: 30000
   waitMaxMs: 30000
 delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 } }
+policy:
+  taskReadyLabel: 'i247:ready'
+  taskWaitingLabel: 'i247:waiting'
+  taskBacklogLabel: 'i247:backlog'
 tasks:
   {
     driver: native,
