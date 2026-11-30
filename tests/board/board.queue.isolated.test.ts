@@ -35,7 +35,9 @@ it('projects three continuous assignments and releases exactly one slot when a t
     const assignments = [];
     for (const number of [1, 2, 3]) {
       const requirements = createHash('sha256').update(requirementsText(issue(number).body!)).digest('hex');
-      const assignment = (await recordQueueAssignment(config, key, { parent, checkpoint: String(number), coordinator: { threadId: 'coordinator', environment: 'fixture' }, issue: number, requirements, external: [] }))!;
+      const assignment = (await recordQueueAssignment(config, key, {
+        parent, checkpoint: String(number), coordinator: { threadId: 'coordinator', environment: 'fixture' }, issue: number,
+      }, () => ({ requirements, external: [] })))!;
       const threadId = `worker-${number}`;
       await bindWorkflowImplementer(config, key, assignment, { threadId, environment: 'fixture' });
       assignments.push(assignment);
