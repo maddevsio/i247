@@ -1,7 +1,8 @@
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -25,14 +26,17 @@ const host = { load5: 2, cpus: 8, cpuPercent: null, cpuIntervalMs: null };
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 function t3Process(path: string, observation: Record<string, string> = run, fail = false) {
+  const home = dirname(path);
+  vi.stubEnv('T3CODE_HOME', home);
+  writeT3WorkflowJournal(home, [{ run: {
+    runId: observation.runId, workflow: observation.workflow, status: observation.status ?? 'unavailable', parentRunId: null,
+  }, steps: [] }], run.runId);
   const program = [
-    'const [path, receipt, fail, ...args] = process.argv.slice(1);',
-    'if (args[1] === "show") console.log(receipt);',
-    'else if (fail === "yes") process.exitCode = 2;',
+    'const [path, fail, ...args] = process.argv.slice(1);',
+    'if (args[1] === "show" || fail === "yes") process.exitCode = 2;',
     'else require("node:fs").writeFileSync(path, JSON.stringify(args));',
   ].join('\n');
-  return vi.spyOn(commands, 'cliCommand').mockReturnValue([process.execPath, '-e', program,
-    path, JSON.stringify({ run: { ...observation, parentRunId: null }, steps: [] }), fail ? 'yes' : 'no']);
+  return vi.spyOn(commands, 'cliCommand').mockReturnValue([process.execPath, '-e', program, path, fail ? 'yes' : 'no']);
 }
 
 function configureCycle(config: FactoryConfig, path: string) {

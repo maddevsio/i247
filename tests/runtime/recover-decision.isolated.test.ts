@@ -103,7 +103,7 @@ async function mockNativeRecovery(path: string, launcher: string, release: strin
 it('recovers and deduplicates the original decision after two rotations without changing activation', async () => {
   await recoveryFixture(async ({ recover, refuse, runtime, root, previous, output, config, path, publish }) => {
     const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
-    try { database.exec('DROP TABLE workflow_runtime_pin; UPDATE workflow_schema SET revision = 7'); }
+    try { database.exec('DROP TABLE workflow_runtime_pin; UPDATE workflow_schema SET revision = 8'); }
     finally { database.close(); }
     const saved = readlinkSync(previous), current = readlinkSync(join(root, 'current'));
     const write = publish.getMockImplementation()!;

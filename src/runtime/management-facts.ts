@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { factWasRetired, retireExpiredHostFacts } from './management-fact-retention.js';
 import { readWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { z } from 'zod';
+import { commitShaSchema } from '../model/commit-sha.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { assignmentRun, managementKey, managementStopped, readManagement, recordedManagementRun, updateManagement } from './management-state.js';
@@ -23,7 +24,13 @@ const policyObservation = z.object({
   observedAt: z.iso.datetime(),
   revision: z.int().positive(),
 });
-const roleObservation = z.discriminatedUnion('source', [hostObservation, policyObservation]);
+const reportObservation = policyObservation.omit({ revision: true }).extend({
+  source: z.literal('management-report'), issue: z.int().positive(), report: z.string().trim().min(1),
+});
+const deliveryObservation = reportObservation.omit({ report: true }).extend({
+  source: z.literal('delivery-ready'), requirements: z.string(), repository: z.string(), pr: z.int().positive(), head: commitShaSchema,
+});
+const roleObservation = z.discriminatedUnion('source', [hostObservation, policyObservation, reportObservation, deliveryObservation]);
 
 export type ManagementAudience = z.infer<typeof managementFactInput>['audience'];
 type FactInput = z.infer<typeof managementFactInput>;
@@ -78,9 +85,10 @@ export function nextRoleFact(config: FactoryConfig, key: string, run: string, au
   });
 }
 
-export function confirmRoleFact(config: FactoryConfig, key: string, run: string, fact: FactInput, acknowledge = false) {
+export function confirmRoleFact(config: FactoryConfig, key: string, run: string, fact: FactInput, mode: 'signal' | 'acknowledge' | 'acknowledge-running' = 'signal') {
   return updateManagement(config, key, database => {
-    const recorded = acknowledge ? recordedManagementRun(database, key) : assignmentRun(database, key);
+    const acknowledge = mode !== 'signal';
+    const recorded = mode === 'acknowledge' ? recordedManagementRun(database, key) : assignmentRun(database, key);
     requireRun(recorded, run);
     const identity = [run, fact.audience, fact.id] as const;
     if (!database.prepare('SELECT 1 FROM management_fact WHERE run = ? AND audience = ? AND id = ?').get(...identity)) {

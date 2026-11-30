@@ -1,4 +1,5 @@
 import { reserveRuntimePin, type WorkflowRuntimePin } from './workflow-runtime-pin.js';
+import { bindWorkflowCoordinator } from './workflow-coordinator-binding.js';
 import { managementIntervals } from './management-intervals.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -7,26 +8,12 @@ import { z } from 'zod';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import type { FactoryConfig } from '../config/config.js';
-import { exactDecisionRevision, migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
+import { exactDecisionRevision, queueStorageRevision, migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
 import { writeWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-export interface WorkflowAssignment {
-  run: string;
-  issue: number;
-  requirements: string;
-}
-
-export interface WorkflowCandidate {
-  repository: string;
-  pr: number;
-  head: string;
-}
-
-export interface WorkflowThread {
-  threadId: string;
-  environment: string;
-}
+import type { WorkflowAssignment, WorkflowCandidate, WorkflowThread } from './management-state-types.js';
+export type { WorkflowAssignment, WorkflowCandidate, WorkflowThread } from './management-state-types.js';
 
 interface ManagementRun {
   runId: string;
@@ -70,9 +57,12 @@ const taskDecisionRow = z.object({
 export function readWorkflowTaskState(config: FactoryConfig, configPath: string, issue: number) {
   const key = managementKey(configPath);
   return readManagement(config, configPath, (database, revision) => {
+    const join = revision >= queueStorageRevision
+      ? 'JOIN workflow_assignment a ON a.run = m.run OR a.run IN (SELECT run FROM workflow_queue_task WHERE parent = m.run)'
+      : 'JOIN workflow_assignment a ON a.run = m.run';
     const row = database.prepare(`
       SELECT a.run, a.issue, a.requirements, w.thread AS threadId, w.environment, c.repository, c.pr, c.head
-      FROM management_run m JOIN workflow_assignment a ON a.run = m.run
+      FROM management_run m ${join}
       LEFT JOIN workflow_implementer w ON w.run = a.run
       LEFT JOIN workflow_candidate c ON c.run = a.run
       WHERE m.key = ? AND a.issue = ?
@@ -137,8 +127,14 @@ export function currentManagementRun(config: FactoryConfig, key: string, operati
 export function requireWorkflowSelection(config: FactoryConfig, key: string, issue: number) {
   return updateManagement(config, key, database => {
     const run = assignmentRun(database, key);
-    const row = database.prepare('SELECT a.requirements FROM workflow_assignment a JOIN workflow_coordinator c ON c.run = a.run WHERE a.run = ? AND a.issue = ?').get(run, issue);
+    const row = database.prepare(`
+      SELECT a.run, a.requirements FROM workflow_assignment a
+      LEFT JOIN workflow_queue_task q ON q.run = a.run
+      JOIN workflow_coordinator c ON c.run = COALESCE(q.parent, a.run)
+      WHERE c.run = ? AND a.issue = ?
+    `).get(run, issue);
     if (typeof row?.requirements !== 'string') throw new VerbRefusal('No coordinator assignment is recorded for this workflow issue.');
+    return { run: String(row.run), issue, requirements: row.requirements };
   });
 }
 
@@ -147,14 +143,7 @@ export async function recordWorkflowAssignment(config: FactoryConfig, key: strin
   const requirements = observe();
   return updateManagement(config, key, database => {
     if (assignmentRun(database, key) !== run) throw new VerbRefusal('The management run changed during admission.');
-    if (owner) {
-      if (owner.run !== run) throw new VerbRefusal('Coordinator receipt no longer belongs to the current run.');
-      database.prepare('INSERT OR IGNORE INTO workflow_coordinator (run, thread, environment) VALUES (?, ?, ?)').run(run, owner.threadId, owner.environment);
-      const bound = database.prepare('SELECT thread, environment FROM workflow_coordinator WHERE run = ?').get(run);
-      if (bound?.thread !== owner.threadId || bound.environment !== owner.environment) {
-        throw new VerbRefusal('This workflow assignment belongs to another coordinator.');
-      }
-    }
+    if (owner) bindWorkflowCoordinator(database, run, owner);
     const previous = database.prepare('SELECT issue, requirements FROM workflow_assignment WHERE run = ?').get(run);
     if (previous && (previous.issue !== issue || previous.requirements !== requirements)) {
       throw new VerbRefusal('The assigned issue or its approved requirements changed.');
@@ -274,7 +263,7 @@ export function requireWorkflowAcceptanceRefusal(config: FactoryConfig, key: str
   });
 }
 
-function withWorkflowAssignment<T>(config: FactoryConfig, key: string, assignment: WorkflowAssignment, operation: (database: DatabaseSync) => T) {
+export function withWorkflowAssignment<T>(config: FactoryConfig, key: string, assignment: WorkflowAssignment, operation: (database: DatabaseSync) => T) {
   return updateManagement(config, key, database => {
     assertWorkflowAssignment(database, key, assignment);
     return operation(database);
@@ -283,8 +272,11 @@ function withWorkflowAssignment<T>(config: FactoryConfig, key: string, assignmen
 
 function assertWorkflowAssignment(database: DatabaseSync, key: string, assignment: WorkflowAssignment) {
   const current = assignmentRun(database, key);
-  const row = database.prepare('SELECT issue, requirements FROM workflow_assignment WHERE run = ?').get(current);
-  if (current !== assignment.run || row?.issue !== assignment.issue || row.requirements !== assignment.requirements) {
+  const row = database.prepare(`
+    SELECT a.issue, a.requirements, q.parent FROM workflow_assignment a
+    LEFT JOIN workflow_queue_task q ON a.run = q.run WHERE a.run = ?
+  `).get(assignment.run);
+  if ((row?.parent ?? assignment.run) !== current || row?.issue !== assignment.issue || row.requirements !== assignment.requirements) {
     throw new VerbRefusal('Workflow assignment no longer matches the confirmed management run and requirements.');
   }
 }

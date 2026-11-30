@@ -38,12 +38,14 @@ export function decisionRoute(configPath: string, purpose: Purpose) {
   return { role, model: { instanceId: profile.provider, model: profile.model }, ...policy.verdicts };
 }
 
-export async function publishWorkflowDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, receipt: AgentThread, attempt = 0) {
+export async function publishWorkflowDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, receipt: AgentThread, attempt = 0, recheck?: number, signal?: AbortSignal): Promise<{ approved: boolean; publication: string }> {
+  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'publishWorkflowDecision', [configPath, assignment, candidate, purpose, receipt, attempt, recheck ?? 0], signal);
   const selected = plannedDecision(configPath, purpose);
   const thread = decisionThread(selected, purpose, receipt);
-  const step = attempt ? `${purpose}-${attempt}` : purpose;
-  const response = await verifyTaskAgentReceipt(assignment.run, `decision-${step}`, thread, `briefing-${step}`);
-  return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response });
+  const original = attempt ? `${purpose}-${attempt}` : purpose;
+  const step = recheck ? `${purpose}-recheck-${recheck}` : original;
+  const response = await verifyTaskAgentReceipt(assignment.run, `decision-${step}`, thread, `briefing-${step}`, ...(recheck ? [recheck] : []));
+  return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response, recheck });
 }
 
 export async function publishRecoveredDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
@@ -108,8 +110,8 @@ function decisionThread({ config, contract, role }: ReturnType<typeof plannedDec
 }
 
 async function publishVerifiedDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, {
-  selected, purpose, thread, response, retryRun, recovery,
-}: { selected: ReturnType<typeof plannedDecision>; purpose: Purpose; thread: WorkflowDecision['thread']; response: unknown; retryRun?: string; recovery?: Awaited<ReturnType<typeof decisionRecoveryGrant>> }) {
+  selected, purpose, thread, response, retryRun, recovery, recheck,
+}: { selected: ReturnType<typeof plannedDecision>; purpose: Purpose; thread: WorkflowDecision['thread']; response: unknown; retryRun?: string; recheck?: number; recovery?: Awaited<ReturnType<typeof decisionRecoveryGrant>> }) {
   const { config, contract, policy } = selected;
   const observed = submission.parse(response);
   if (observed.head !== candidate.head) throw new VerbRefusal('Decision does not identify the candidate head.');
@@ -122,7 +124,7 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
   const slot = retry ? 'acceptance-retry' : purpose;
   const request = decisionRequest(assignment, candidate, purpose, retry, revision);
   const admitWriter = () => recovery ? recovery.verify()
-    : requireWorkflowWriter(config, configPath, retryRun ?? assignment.run, retryRun ? 'i247-retry-acceptance' : 'task');
+    : requireWorkflowWriter(config, configPath, retryRun ?? assignment.run, retryRun ? 'i247-retry-acceptance' : 'task', recheck);
   const publication = await withIssueWriter(candidate.repository, candidate.pr, async () => {
     await requireCurrentScope(configPath, assignment);
     decisionRevision(await requireCurrentCi(configPath, assignment, candidate), revision);

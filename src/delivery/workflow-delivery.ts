@@ -1,5 +1,8 @@
+import { deliveryPullResponse } from './delivery-pull-schema.js';
+import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
+import { queueCapacity } from '../runtime/management-queue-scope.js';
 import { z } from 'zod';
-import { observeMergeResult } from '../ci/ci-merge-result.js';
+import { observeBaseBranch, observeMergeResult } from '../ci/ci-merge-result.js';
 import { requestSchema } from '../ci/ci-evidence.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import { authorize, type Actor } from '../config/authorization.js';
@@ -34,7 +37,7 @@ type Selected = { assignment: WorkflowAssignment; candidate: WorkflowCandidate }
 
 export async function deliverWorkflow(config: FactoryConfig, actor: Actor, raw: unknown, path: string, expected?: Selected) {
   const input = verbInput.parse(raw);
-  if (input.command !== 'deliver' || input.projectId !== config.id || config.t3?.management?.params.issue !== input.issue) {
+  if (input.command !== 'deliver' || input.projectId !== config.id || (config.t3?.management?.params.issue !== input.issue && !queueCapacity(config))) {
     throw new VerbRefusal('Delivery requires the selected T3 installation and assigned issue.');
   }
   authorize(config, actor, 'github.update');
@@ -133,4 +136,36 @@ function admitWorkflowMerge(path: string, actor: Actor, { assignment, candidate 
     || selected.candidate?.head !== candidate.head || selected.candidate.pr !== candidate.pr
     || selected.candidate.repository !== candidate.repository) throw new VerbRefusal('The T3 delivery assignment or candidate changed.');
   assertManagementRunning(current, path);
+}
+
+export async function attemptAcceptedWorkflowDelivery(path: string, actor: Actor, selected: Selected,
+  accepted: { base: string; tested: string }, signal?: AbortSignal): Promise<{ status: 'delivered' | 'stale' | 'blocked'; reason: string | null }> {
+  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'attemptAcceptedWorkflowDelivery', [path, actor, selected, accepted], signal);
+  const { assignment, candidate } = selected;
+  try {
+    await deliverAssignedWorkflowTask(path, actor, assignment, candidate);
+    return { status: 'delivered', reason: null };
+  } catch (error) {
+    const config = loadConfig(path);
+    assertManagementRunning(config, path);
+    authorize(config, actor, 'github.update');
+    authorize(config, actor, 'delivery.execute');
+    const reason = error instanceof Error ? error.message : String(error);
+    // An already merged PR uses the existing receipt recovery, even if the base has advanced.
+    return { status: acceptedRevisionMoved(path, assignment, candidate, accepted) ? 'stale' : 'blocked', reason };
+  }
+}
+
+function acceptedRevisionMoved(path: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, accepted: { base: string; tested: string }) {
+  try {
+    const root = `repos/${candidate.repository}`;
+    const pull = github(`${root}/pulls/${candidate.pr}`);
+    if (deliveryPullResponse.parse(pull).merged) return false;
+    const ref = verifyWorkflowPull(implementationRoute(path, assignment.issue), assignment.issue, candidate, pull);
+    if (observeBaseBranch(root, ref) !== accepted.base) return true;
+    const observed = observeMergeResult(root, requestSchema.parse({ pr: String(candidate.pr), sha: candidate.head, mode: 'merge-result' }));
+    return Boolean(observed?.merge && observed.merge !== accepted.tested);
+  } catch {
+    return false;
+  }
 }

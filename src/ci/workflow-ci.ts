@@ -163,7 +163,7 @@ function requireExactSuccess(result: Snapshot, candidate: WorkflowCandidate, wor
 }
 
 async function dispatchWorkflowCi({ configPath, config, assignment, candidate }: CiContext, route: ReturnType<typeof implementationRoute>, state: Snapshot) {
-  await requireWorkflowWriter(config, configPath, assignment.run, 'task');
+  await requireWorkflowWriter(config, configPath, assignment.run, 'task', 'active-recheck');
   return dispatchCi(config, config.id, candidate.pr, candidate.head, route.branch, state, 'ordinary', undefined, snapshot => {
     assertManagementRunning(config, configPath);
     const baseRef = verifyWorkflowPull(route, assignment.issue, candidate);

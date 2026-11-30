@@ -1,8 +1,9 @@
+import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
@@ -253,7 +254,7 @@ it('creates workflow SQLite on update and on the already-active artifact path', 
   expect(existsSync(sqlite)).toBe(false);
   await update(artifact);
   const current = readlinkSync(join(root, 'current'));
-  const mounted = join(temp.path, 't3-home/workflows/i247-management.29.ts');
+  const mounted = join(temp.path, 't3-home/workflows/i247-management.30.ts');
   const workflow = readFileSync('workflows/management.ts', 'utf8');
   expect(readFileSync(mounted, 'utf8')).toBe(workflow);
   writeFileSync(mounted, 'different deployed workflow');
@@ -279,12 +280,10 @@ it('retains workflow rows and retries activation after a failed current switch',
   await stopManagement(selected, key);
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(sqlite);
   try {
-    const t3 = join(temp.path, 't3');
-    const observeRun = (status: string) => {
-      const observed = { run: { runId: 'retained', workflow: 'i247-management', parentRunId: null, status }, steps: [] };
-      writeFileSync(t3, `#!/usr/bin/env node\nconsole.log(${JSON.stringify(JSON.stringify(observed))});\n`, { mode: 0o755 });
-    };
-    vi.stubEnv('PATH', temp.path + delimiter + process.env.PATH);
+    const t3 = join(temp.path, 't3-home');
+    const observeRun = (status: string) => writeT3WorkflowJournal(t3, [{
+      run: { runId: 'retained', workflow: 'i247-management', parentRunId: null, status }, steps: [],
+    }], 'retained');
     observeRun('waiting');
     selectPriorWorkflowSchema(database, 0);
     const artifact = fixturePackage(nextSha);
@@ -302,7 +301,7 @@ it('retains workflow rows and retries activation after a failed current switch',
     mkdirSync(blocked);
     expect(reapply).toThrow('current.pending');
     expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
-    expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 8 });
+    expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 9 });
     expect(readlinkSync(join(root, 'current'))).toBe(current);
     rmSync(blocked, { recursive: true });
     await reapply();

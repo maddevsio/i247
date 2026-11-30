@@ -22,12 +22,13 @@ const baseRecovery = wrongBaseWorker || failure === 'base-retry' || failure === 
 const newBase = 'e'.repeat(40);
 const verdictUrl = 'https://example.invalid/pr/17#decision';
 const events = [];
-const effect = run => ({ *[Symbol.iterator]() { return yield run; } });
+const ciRequests = [];
+const effect = run => ({ *[Symbol.iterator]() { return yield () => run(AbortSignal.timeout(5000)); } });
 
 const signal = new AbortController().signal;
-globalThis.Effect = { fn: run => run, tryPromise: run => effect(() => run(signal)) };
+globalThis.Effect = { fn: run => run, gen: run => ({ [Symbol.iterator]: run }), tryPromise: run => effect(() => run(signal)) };
 globalThis.Schema = {
-  Struct: fields => ({ fields }), NullOr: schema => schema,
+  Struct: fields => ({ fields }), NullOr: schema => schema, optional: schema => schema,
   Union: schemas => schemas, Literal: value => value,
   String: {}, Number: {}, Boolean: {},
 };
@@ -45,7 +46,17 @@ globalThis.T3 = {
     const attempt = name === 'implement-approved-issue' ? 0 : Number(name.split('-').at(-1));
     return { thread: options.thread, value: candidate(headFor(attempt)) };
   }),
-  wait: (name, options) => effect(() => { events.push({ name, timeout: options.timeout }); }),
+  invoke: (name, definition, input, options) => effect(async () => {
+    events.push({ name });
+    if (input.recheck) {
+      assert.equal(options.key, `${input.assignment.run}/recheck-${input.recheck.ordinal}`);
+      if (failure === 'delivery-recheck-stopped') return { outcome: 'stopped', reason: 'CI failed' };
+      return { outcome: 'completed', value: await execute(definition.run(input)) };
+    }
+    assert.equal(options.key, input.assignment.run);
+    return { outcome: 'completed', value: { ...queuedCandidate(input.assignment), ci: checked } };
+  }),
+  wait: (name, options) => effect(() => { events.push({ name, timeout: options.timeout }); return { _tag: 'None' }; }),
   stop: reason => effect(() => { throw new Error(reason); }),
 };
 globalThis.T3.agent.try = (name, options) => effect(() => {
@@ -148,7 +159,8 @@ const fixture = {
       return checked;
     }
     return selected.head === before && ['ci', 'infra'].includes(failure)
-      ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null } : checked;
+      ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null }
+      : checked;
   },
   decisionRoute: (_path, purpose) => ({ ...fixture.route(), role: purpose, positive: 'approve', negative: 'reject' }),
   publish: async (_path, _assignment, selected, purpose, thread, attempt) => {
@@ -166,27 +178,113 @@ const fixture = {
   },
 };
 
+const queuedCandidate = selected => ({ ...candidate(before), pr: selected.issue });
+
+async function checkQueueDelivery(input) {
+  const parallel = failure.startsWith('parallel-delivery');
+  const count = parallel ? 2 : 1;
+  let refreshed = { ...checked, base: 'e'.repeat(40), tested: 'f'.repeat(40), runId: 43 };
+  let headBase = checked.base;
+  let attempts = 0;
+  const released = [];
+  let started = 0;
+  let both;
+  const accepted = new Promise(resolve => { both = resolve; });
+  Object.assign(fixture, {
+    claimQueue: async (_path, { checkpoint }, signal) => {
+      assert(signal instanceof AbortSignal);
+      const slot = Number(checkpoint.split('-')[1]);
+      if (!checkpoint.endsWith('-1')) return { stopped: true, assignment: null, cursor: null };
+      const issue = assignment.issue + slot - 1;
+      return { stopped: false, assignment: { ...assignment, issue, run: `${assignment.run}/issue-${issue}` }, cursor: null };
+    },
+    reportOutcome: async (_path, scope, { reason }) => { events.push({ name: 'reported', issue: scope.issue, reason }); return true; },
+    releaseSlot: async (_path, scope) => { released.push(scope.issue); return true; },
+    readPass: async () => ({ stopped: failure === 'delivery-stop' && attempts === 1 }),
+    deliver: async (_path, actor, selected, revision, signal) => {
+      assert(signal instanceof AbortSignal);
+      assert.deepEqual(actor, { role: 'dispatch', sessionId: worker.threadId });
+      assert.deepEqual({ repository: selected.candidate.repository, head: selected.candidate.head, pr: selected.candidate.pr }, queuedCandidate(selected.assignment));
+      attempts++;
+      if (failure === 'delivery-recheck-stopped') return { status: 'stale', reason: 'base moved' };
+      if (!parallel && attempts === 1) throw new Error('GitHub temporarily unavailable before merge');
+      if (parallel && ++started <= count) {
+        if (started === count) both();
+        await accepted;
+      }
+      if (revision.base !== headBase) return { status: 'stale', reason: 'base moved' };
+      headBase = refreshed.base;
+      events.push({ name: 'merged', issue: selected.assignment.issue });
+      return { status: 'delivered', reason: null };
+    },
+    ci: async (_path, _scope, _candidate, dispatch, options, checkpointSignal) => {
+      assert.equal(checkpointSignal, signal);
+      ciRequests.push(dispatch);
+      if (failure === 'parallel-delivery-base-moved') {
+        if (ciRequests.length === 1) return { ...refreshed, status: 'pending', wait: true };
+        if (ciRequests.length === 2) {
+          assert.equal(options.retained.runId, refreshed.runId);
+          refreshed = { ...refreshed, base: '1'.repeat(40), tested: '2'.repeat(40), runId: 44 };
+          headBase = refreshed.base;
+          return { ...refreshed, status: 'stale', reason: 'retained_ci_base_changed' };
+        }
+      }
+      return refreshed;
+    },
+    publish: async (_path, _scope, selected, purpose, thread, attempt, ordinal) => {
+      assert.equal(attempt, 0);
+      assert.equal(thread.threadId, `briefing-${purpose}-recheck-${ordinal}`);
+      assert.equal(selected.head, before);
+      events.push({ name: 'recheck-decision', purpose });
+      return { approved: true, publication: verdictUrl };
+    },
+  });
+  adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass', recordManagementTaskOutcome: 'reportOutcome' });
+  adapter('task/workflow-task-admission.js', { claimManagementQueuePage: 'claimQueue', releaseManagementQueueSlot: 'releaseSlot' });
+  adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
+  adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
+  adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish' });
+  const { queueLanes } = await import('../../../workflows/management-queue-v30.ts');
+  const lanes = queueLanes({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 }, count);
+  assert.deepEqual(await Promise.all(lanes.map(lane => execute(lane[Symbol.iterator]()))), Array(count).fill('STOP is active'));
+  assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, count);
+  assert(!events.some(event => event.name === 'open-implementer'));
+  assert.equal(released.length, failure === 'delivery-stop' ? 0 : count);
+  if (parallel) {
+    assert.deepEqual(events.filter(event => event.name === 'recheck-decision').map(event => event.purpose), ['review', 'acceptance']);
+    assert.deepEqual(ciRequests, failure === 'parallel-delivery-base-moved' ? [true, false, true] : [true]);
+    assert.equal(events.filter(event => event.name === 'merged').length, 2);
+  } else if (failure === 'delivery-recheck-stopped') {
+    assert.deepEqual(events.filter(event => event.name === 'reported'), [{ name: 'reported', issue: assignment.issue, reason: 'CI failed' }]);
+    assert(events.some(event => event.name === 'queue-1-2'));
+  } else {
+    assert(events.some(event => event.name === 'queue-1-1-deliver-1-retry'));
+  }
+}
+
 function adapter(path, names) {
   writeFileSync(join(sandbox, path), Object.entries(names).map(([name, key]) => `export const ${name} = globalThis.i247Fixture.${key};`).join('\n'));
 }
 
 try {
   globalThis.i247Fixture = fixture;
-  for (const module of ['runtime', 'task', 'ci', 'publication']) mkdirSync(join(sandbox, module));
+  for (const module of ['runtime', 'task', 'ci', 'publication', 'delivery']) mkdirSync(join(sandbox, module));
   writeFileSync(join(sandbox, 'package.json'), '{"type":"module"}');
   adapter('task/workflow-task-admission.js', { assignWorkflowTask: 'assign' });
   adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', submitImplementation: 'submit' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
 
-  const { task } = await import('../../../workflows/task-implementation-v5/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v6/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
   const expectOutcome = async (blocker) => {
     const run = execute(task.run(input));
     if (blocker) await assert.rejects(run, blocker);
     else assert.equal((await run).status, 'accepted');
   };
-  if (wrongBaseWorker) {
+  if (['delivery', 'delivery-stop', 'delivery-recheck-stopped', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
+    await checkQueueDelivery(input);
+  } else if (wrongBaseWorker) {
     await expectOutcome(/base_recovery_decision_unavailable/);
     assert.equal(events.filter(event => event.name === 'observe').length, 2);
     assert.equal(events.some(event => event.name === 'rework-implementation-1' || event.name === 'dispatched'), false);

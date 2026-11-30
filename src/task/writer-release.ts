@@ -1,3 +1,4 @@
+import { workflowTaskParent } from '../runtime/management-queue-scope.js';
 import { configCommandFlag } from '../config/config-source.js';
 import { repositoryDefaultBranch } from '../github/repository-default.js';
 import { spawnSync } from 'node:child_process';
@@ -78,13 +79,14 @@ export function requireCurrentWorkflowWriter(testFixture: boolean, root: string)
 }
 
 /** Check the exact T3 run before allowing an activated or pinned release to write. */
-export async function requireWorkflowWriter(config: FactoryConfig, path: string, run: string, workflow: 'task' | 'i247-management' | 'i247-retry-acceptance') {
+export async function requireWorkflowWriter(config: FactoryConfig, path: string, run: string, workflow: 'task' | 'i247-management' | 'i247-retry-acceptance', recheck?: number | 'active-recheck') {
   if (config.githubReadiness!.testFixture) return;
-  if (workflow === 'task') await verifyActiveTaskRun(run);
-  else await verifyActiveManagementRun(run, workflow);
+  const { parent } = workflowTaskParent(run);
+  if (workflow === 'task') await verifyActiveTaskRun(run, recheck);
+  else await verifyActiveManagementRun(parent, workflow);
   const recorded = readManagement(config, path, database => {
     if (managementStopped(database)) throw new VerbRefusal('STOP is active for this installation.');
-    return readRuntimePin(database, run, workflow === 'task' ? 'i247-management' : workflow);
+    return readRuntimePin(database, parent, workflow === 'task' ? 'i247-management' : workflow);
   });
   const admitted = recorded && (recorded.source === null && recorded.sha === null
     ? releasedWriter(sourceRoot, true)
