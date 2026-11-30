@@ -78,14 +78,17 @@ export async function claimWorkflowTask(configPath: string, issue: number, recei
 }
 
 
+const launchReceiptTimeoutMs = 30_000;
+const launchReceiptPollMs = 250;
+
 async function waitForManagementLaunch(config: FactoryConfig, key: string) {
-  const deadline = performance.now() + 30_000;
+  const deadline = performance.now() + launchReceiptTimeoutMs;
   for (;;) {
     try {
       return await currentManagementRun(config, key);
     } catch (error) {
       if (!(error instanceof ManagementLaunchReceiptPending) || performance.now() >= deadline) throw error;
-      await delay(250);
+      await delay(launchReceiptPollMs);
     }
   }
 }

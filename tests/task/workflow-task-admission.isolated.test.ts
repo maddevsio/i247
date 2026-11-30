@@ -36,6 +36,12 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     writeFileSync(path, stringify(config));
     await expect(assignWorkflowTask(path, 879)).rejects.toThrow('not selected');
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('no confirmed launch');
+    const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(30_001);
+    try {
+      await expect(managementRoute(path)).rejects.toThrow('no confirmed launch');
+    } finally {
+      clock.mockRestore();
+    }
     // Resolve starts before the CLI persists the receipt for this same run.
     const route = expect(managementRoute(path)).rejects.toThrow('must have supervision.read');
     await new Promise(resolve => setImmediate(resolve));
