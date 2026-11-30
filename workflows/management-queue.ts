@@ -3,7 +3,7 @@ import { observationOperations } from './management-observation.ts';
 import { task } from './task-implementation-v3/task.ts';
 import { runtime, scope, taskOperations } from './v9/shared.ts';
 
-const page = Schema.Struct({ stopped: Schema.Boolean, assignment: Schema.NullOr(scope), cursor: Schema.NullOr(Schema.String), failure: Schema.optional(Schema.String) });
+const page = Schema.Struct({ stopped: Schema.Boolean, assignment: Schema.NullOr(scope), cursor: Schema.NullOr(Schema.String), failure: Schema.NullOr(Schema.String) });
 type Lane = typeof runtime.Type & { run: string; waitMs: number; coordinator: T3Thread; role: string };
 
 export function queueLanes(lane: Lane, capacity: number) {
@@ -18,7 +18,8 @@ function consumeQueue(lane: Lane, slot: number) {
       const selected: typeof page.Type = yield* T3.step(round, { returns: page }, Effect.tryPromise(async () => {
         try {
           const operations = await taskOperations(lane.runtimeRoot);
-          return await operations.claimManagementQueuePage(lane.configPath, { parent: lane.run, checkpoint: round, cursor, coordinator: lane.coordinator });
+          const result = await operations.claimManagementQueuePage(lane.configPath, { parent: lane.run, checkpoint: round, cursor, coordinator: lane.coordinator });
+          return { ...result, failure: null };
         } catch (error) {
           return { stopped: false, assignment: null, cursor: null, failure: error instanceof Error ? error.message : 'Queue observation failed' };
         }
