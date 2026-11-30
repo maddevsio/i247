@@ -1,10 +1,10 @@
-import { queueLanes } from './management-queue-v29.ts';
+import { queueLanes } from './management-queue-v30.ts';
 import { candidateReceipt, guardedDelivery } from './management-delivery-v29.ts';
 import { continuousRolePasses } from './management-role-pass-v29.ts';
 import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
-import { task } from './task-implementation-v5/task.ts';
+import { task } from './task-implementation-v6/task.ts';
 import { intervals, observationOperations, readHost, roleBudget, roleRoute, sensorOperations } from './management-observation.ts';
 
 const route = Schema.Struct({
@@ -17,7 +17,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 29, payload: Schema.Struct({
+  { version: 30, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),

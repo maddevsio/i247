@@ -8,13 +8,18 @@ const failure = process.argv[2];
 const reworkLimit = failure === 'infinite' ? 'infinite' : failure === 'acceptance-limit' ? 5 : 1;
 const sandbox = mkdtempSync(join(tmpdir(), 'i247-task-loop-'));
 const before = 'a'.repeat(40);
-const after = (failure === 'infinite' ? '3' : failure === 'stale' ? 'a' : 'b').repeat(40);
+const after = (failure === 'infinite' ? '3' : 'b').repeat(40);
 const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2', '3'][attempt].repeat(40);
 let recorded;
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const assignment = { run: 'management-run', issue: 878, requirements: 'approved-scope' };
 const candidate = head => ({ repository: 'team/target', pr: 17, head });
-const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, wait: false, rework: null };
+const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, waitMaxMs: 2, timeoutMs: 3, wait: false, rework: null, retryable: false, runId: 42 };
+const startupRecovery = failure.startsWith('infra-');
+const initialRecovery = ['initial-no-run', 'initial-stale'].includes(failure);
+const wrongBaseWorker = failure.startsWith('base-wrong-worker-');
+const baseRecovery = wrongBaseWorker || failure === 'base-retry' || failure === 'base-fix';
+const newBase = 'e'.repeat(40);
 const verdictUrl = 'https://example.invalid/pr/17#decision';
 const events = [];
 const ciRequests = [];
@@ -34,7 +39,10 @@ globalThis.T3 = {
     events.push({ name, thread: options.thread?.threadId, brief: options.brief });
     if (name === 'open-implementer') return { thread: worker, value: { briefingRead: true } };
     if (name.startsWith('briefing-')) return { thread: { threadId: name, environment: 'sandbox' }, value: { briefingRead: true } };
-    if (name.startsWith('decision-')) return { thread: options.thread, value: {} };
+    if (name.startsWith('decision-')) {
+      if (baseRecovery) assert(options.brief.includes(`against base ${newBase}`));
+      return { thread: options.thread, value: {} };
+    }
     const attempt = name === 'implement-approved-issue' ? 0 : Number(name.split('-').at(-1));
     return { thread: options.thread, value: candidate(headFor(attempt)) };
   }),
@@ -47,9 +55,25 @@ globalThis.T3 = {
     assert.equal(options.key, input.assignment.run);
     return { outcome: 'completed', value: { ...queuedCandidate(input.assignment), ci: checked } };
   }),
-  wait: name => effect(() => { events.push({ name }); return { _tag: 'None' }; }),
+  wait: (name, options) => effect(() => { events.push({ name, timeout: options.timeout }); return { _tag: 'None' }; }),
   stop: reason => effect(() => { throw new Error(reason); }),
 };
+globalThis.T3.agent.try = (name, options) => effect(() => {
+  assert.deepEqual(options.thread, worker);
+  events.push({ name });
+  if (name.endsWith('choose-base-recovery')) {
+    assert(options.brief.includes(newBase));
+    return { outcome: 'done', thread: wrongBaseWorker ? { ...worker, threadId: 'different-worker' } : worker, value: { action: failure.endsWith('-fix') ? 'fix' : 'retry' } };
+  }
+  assert(options.brief.includes(checked.run));
+  if (name.endsWith('choose-startup-recovery')) {
+    if (failure === 'infra-no-decision') return { outcome: 'failed', reason: 'worker returned no decision' };
+    const action = failure === 'infra-invalid' ? 'acknowledge' : failure === 'infra-fix' ? 'fix' : 'retry';
+    return { outcome: 'done', thread: failure === 'infra-wrong-worker' ? { ...worker, threadId: 'different-worker' } : worker, value: { action } };
+  }
+  return { outcome: 'done', thread: worker, value: { received: true } };
+});
+
 async function execute(iterator) {
   let step = iterator.next();
   while (!step.done) step = iterator.next(await step.value());
@@ -77,10 +101,62 @@ const fixture = {
     recorded = candidate(value.head);
     return recorded;
   },
-  ci: async (_path, _assignment, selected, dispatch, checkpointSignal) => {
+  ci: async (_path, _assignment, selected, dispatch, options, checkpointSignal) => {
     assert.equal(checkpointSignal, signal);
-    ciRequests.push(dispatch);
-    if (failure === 'stale' && ciRequests.length === 1) return { ...checked, status: 'failure', reason: 'merge_result_base_stale' };
+    if (initialRecovery || baseRecovery) {
+      events.push({ name: 'observe', selected, dispatch, options });
+      const reads = events.filter(event => event.name === 'observe').length;
+      if (initialRecovery) {
+        if (reads === 1) return { ...checked, status: 'unavailable', runId: null, wait: true };
+        if (reads === 2) {
+          assert(dispatch);
+          assert(!options.retained);
+          events.push({ name: 'dispatched', previous: failure === 'initial-stale' ? 'merge_result_base_stale' : 'no-run' });
+          return { ...checked, status: 'no-run', runId: null, wait: true };
+        }
+        assert(!dispatch);
+      } else {
+        if (reads === 1) return failure === 'base-retry'
+          ? { ...checked, status: 'no-run', run: null, runId: null, wait: true }
+          : { ...checked, status: 'pending', wait: true };
+        if (reads === 2) {
+          assert.equal(options.retained.base, checked.base);
+          return { ...checked, status: 'stale', base: newBase, reason: 'retained_ci_base_changed' };
+        }
+        assert(dispatch);
+        assert.equal(selected.head, failure === 'base-retry' ? before : after);
+        return { ...checked, runId: 43, base: newBase };
+      }
+      return checked;
+    }
+    if (startupRecovery || ['read-recovery', 'read-exhausted'].includes(failure)) {
+      events.push({ name: 'observe', selected, dispatch, options });
+      const reads = events.filter(event => event.name === 'observe').length;
+      if (startupRecovery) {
+        if (reads === 1) return { ...checked, status: 'failure', reason: 'startup_failure', retryable: true };
+        if (failure === 'infra-fix') {
+          assert.equal(selected.head, after);
+          assert.equal(options?.retryRun, undefined);
+          return { ...checked, runId: 43 };
+        }
+        assert.equal(failure, 'infra-retry');
+        assert.equal(selected.head, before);
+        if (reads === 2) {
+          assert.equal(options.retryRun, checked.runId);
+          return { ...checked, status: 'no-run', reason: 'retry_requested', runId: null, wait: true };
+        }
+        assert.equal(options.afterRun, checked.runId);
+        return { ...checked, runId: 43 };
+      }
+      assert.deepEqual(selected, candidate(before));
+      if (reads === 1) return { ...checked, status: 'pending', wait: true };
+      assert.equal(options.retained.runId, checked.runId);
+      assert.equal(options.retained.tested, checked.tested);
+      if (reads === 2 || failure === 'read-exhausted') {
+        return { ...checked, status: 'unavailable', reason: 'github_read_failed', run: null, runId: null, wait: true };
+      }
+      return checked;
+    }
     return selected.head === before && ['ci', 'infra'].includes(failure)
       ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null }
       : checked;
@@ -92,8 +168,9 @@ const fixture = {
     const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== (failure === 'infinite' ? 'acceptance' : failure);
     return { approved, publication: verdictUrl };
   },
-  admit: async (_path, _assignment, selected) => {
-    assert.deepEqual(selected, candidate(after));
+  admit: async (_path, _assignment, selected, checkpointSignal) => {
+    assert.equal(checkpointSignal, signal);
+    assert.deepEqual(selected, candidate(initialRecovery || ['green', 'read-recovery', 'infra-retry', 'base-retry'].includes(failure) ? before : after));
     const fresh = events.filter(event => event.name === 'decision-receipt' && event.head === selected.head);
     assert.deepEqual(fresh.map(event => event.purpose), ['review', 'acceptance']);
     return { review: verdictUrl, acceptance: verdictUrl, ci: checked };
@@ -103,9 +180,9 @@ const fixture = {
 const queuedCandidate = selected => ({ ...candidate(before), pr: selected.issue });
 
 async function checkQueueDelivery(input) {
-  const parallel = failure === 'parallel-delivery';
+  const parallel = failure.startsWith('parallel-delivery');
   const count = parallel ? 2 : 1;
-  const refreshed = { ...checked, base: 'e'.repeat(40), tested: 'f'.repeat(40) };
+  let refreshed = { ...checked, base: 'e'.repeat(40), tested: 'f'.repeat(40), runId: 43 };
   let headBase = checked.base;
   let attempts = 0;
   const released = [];
@@ -137,8 +214,18 @@ async function checkQueueDelivery(input) {
       events.push({ name: 'merged', issue: selected.assignment.issue });
       return { status: 'delivered', reason: null };
     },
-    ci: async (_path, _scope, _candidate, dispatch) => {
+    ci: async (_path, _scope, _candidate, dispatch, options, checkpointSignal) => {
+      assert.equal(checkpointSignal, signal);
       ciRequests.push(dispatch);
+      if (failure === 'parallel-delivery-base-moved') {
+        if (ciRequests.length === 1) return { ...refreshed, status: 'pending', wait: true };
+        if (ciRequests.length === 2) {
+          assert.equal(options.retained.runId, refreshed.runId);
+          refreshed = { ...refreshed, base: '1'.repeat(40), tested: '2'.repeat(40), runId: 44 };
+          headBase = refreshed.base;
+          return { ...refreshed, status: 'stale', reason: 'retained_ci_base_changed' };
+        }
+      }
       return refreshed;
     },
     publish: async (_path, _scope, selected, purpose, thread, attempt, ordinal) => {
@@ -154,7 +241,7 @@ async function checkQueueDelivery(input) {
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish' });
-  const { queueLanes } = await import('../../../workflows/management-queue-v29.ts');
+  const { queueLanes } = await import('../../../workflows/management-queue-v30.ts');
   const lanes = queueLanes({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 }, count);
   assert.deepEqual(await Promise.all(lanes.map(lane => execute(lane[Symbol.iterator]()))), Array(count).fill('STOP is active'));
   assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, count);
@@ -162,7 +249,7 @@ async function checkQueueDelivery(input) {
   assert.equal(released.length, failure === 'delivery-stop' ? 0 : count);
   if (parallel) {
     assert.deepEqual(events.filter(event => event.name === 'recheck-decision').map(event => event.purpose), ['review', 'acceptance']);
-    assert.deepEqual(ciRequests, [true]);
+    assert.deepEqual(ciRequests, failure === 'parallel-delivery-base-moved' ? [true, false, true] : [true]);
     assert.equal(events.filter(event => event.name === 'merged').length, 2);
   } else {
     assert(events.some(event => event.name === 'queue-1-1-deliver-1-retry'));
@@ -182,22 +269,48 @@ try {
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
 
-  const { task } = await import('../../../workflows/task-implementation-v5/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v6/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
-  if (['delivery', 'delivery-stop', 'parallel-delivery'].includes(failure)) {
+  const expectOutcome = async (blocker) => {
+    const run = execute(task.run(input));
+    if (blocker) await assert.rejects(run, blocker);
+    else assert.equal((await run).status, 'accepted');
+  };
+  if (['delivery', 'delivery-stop', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
     await checkQueueDelivery(input);
+  } else if (wrongBaseWorker) {
+    await expectOutcome(/base_recovery_decision_unavailable/);
+    assert.equal(events.filter(event => event.name === 'observe').length, 2);
+    assert.equal(events.some(event => event.name === 'rework-implementation-1' || event.name === 'dispatched'), false);
+  } else if (initialRecovery || baseRecovery) {
+    assert.equal((await execute(task.run(input))).status, 'accepted');
+    assert.equal(events.filter(event => event.name === 'observe').length, 3);
+    assert.equal(events.filter(event => event.name === 'dispatched').length, initialRecovery ? 1 : 0);
+    assert.equal(events.filter(event => event.name === 'ci-0-choose-base-recovery').length, baseRecovery ? 1 : 0);
+    assert.equal(events.some(event => event.name === 'rework-implementation-1'), failure === 'base-fix');
+  } else if (failure === 'green') {
+    assert.equal((await execute(task.run(input))).status, 'accepted');
+  } else if (startupRecovery) {
+    const blocked = ['infra-invalid', 'infra-no-decision', 'infra-wrong-worker'].includes(failure);
+    await expectOutcome(blocked ? /startup_failure_recovery_decision_(invalid|unavailable)/ : undefined);
+    const reads = events.filter(event => event.name === 'observe');
+    assert.equal(reads.length, failure === 'infra-retry' ? 3 : failure === 'infra-fix' ? 2 : 1);
+    assert.equal(reads.filter(event => event.options?.retryRun === checked.runId).length, failure === 'infra-retry' ? 1 : 0);
+    assert.equal(events.filter(event => event.name.endsWith('choose-startup-recovery')).length, 1);
+    assert.equal(events.some(event => event.name === 'rework-implementation-1'), failure === 'infra-fix');
+  } else if (['read-recovery', 'read-exhausted'].includes(failure)) {
+    await expectOutcome(failure === 'read-exhausted' ? /budget exhausted .*--run 42/ : undefined);
+    const reads = events.filter(event => event.name === 'observe');
+    assert.equal(reads.length, 3);
+    assert.equal(reads.filter(event => event.dispatch).length, 1);
+    assert.equal(events.filter(event => event.name.endsWith('notify-implementer')).length, failure === 'read-exhausted' ? 1 : 0);
+    assert(!events.some(event => event.name.startsWith('rework-implementation')));
   } else if (failure === 'infra') {
     await assert.rejects(execute(task.run(input)), /Candidate CI failure/);
     assert(!events.some(event => event.name.startsWith('rework-')));
   } else if (failure === 'acceptance-limit') {
     await assert.rejects(execute(task.run(input)), { message: `Acceptance refused: ${verdictUrl}` });
     assert.equal(events.filter(event => event.name.startsWith('rework-implementation-')).length, reworkLimit);
-  } else if (failure === 'stale') {
-    const result = await execute(task.run(input));
-    assert.equal(result.head, before);
-    assert.deepEqual(ciRequests, [true, true]);
-    assert(events.some(event => event.name === 'ci-0-refresh-1'));
-    assert(!events.some(event => event.name.startsWith('rework-')));
   } else {
     const result = await execute(task.run(input));
     const retry = events.find(event => event.name === 'rework-implementation-1');
