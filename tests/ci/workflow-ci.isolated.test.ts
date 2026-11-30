@@ -229,3 +229,12 @@ async function verifyStopped(config: FactoryConfig, path: string, key: string, a
   await stopManagement(config, key);
   await expect(checkWorkflowCi(path, assignment, candidate, true)).rejects.toThrow('STOP is active');
 }
+
+it('honors cancellation for both installed and recovery-aware workflow callers', async () => {
+  await withCandidate(async ({ path, assignment, candidate }) => {
+    const reason = new Error('workflow cancelled');
+    const signal = AbortSignal.abort(reason);
+    await expect(checkWorkflowCi(path, assignment, candidate, true, signal)).rejects.toBe(reason);
+    await expect(checkWorkflowCi(path, assignment, candidate, true, { afterRun: 42 }, signal)).rejects.toBe(reason);
+  });
+});

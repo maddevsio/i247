@@ -1,3 +1,4 @@
+import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { observeBaseBranch } from './ci-merge-result.js';
 import { ciObservationFailure, ciSnapshot } from './ci.js';
 import { ciEvidence, ciResult, requestSchema, type CiRequest } from './ci-evidence.js';
@@ -12,15 +13,29 @@ type Snapshot = ReturnType<typeof ciSnapshot>;
 type CiContext = { configPath: string; config: ReturnType<typeof loadConfig>; assignment: WorkflowAssignment; candidate: WorkflowCandidate; workflow: string };
 type RetainedRun = { runId: number | null; tested: string | null; base: string | null };
 
-export async function checkWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean,
-  observation: { retained?: RetainedRun; retryRun?: number; afterRun?: number } = {}) {
+type ObservationOptions = { retained?: RetainedRun; retryRun?: number; afterRun?: number };
+
+export function checkWorkflowCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean,
+  options: ObservationOptions | AbortSignal = {}, cancellation?: AbortSignal) {
+  const legacySignal = options instanceof AbortSignal;
+  const signal = legacySignal ? options : cancellation;
+  const observation = legacySignal ? {} : options;
+  return signal
+    ? runWorkflowCheck<Awaited<ReturnType<typeof observeCandidateCi>>>(new URL(import.meta.url), 'checkWorkflowCi', [configPath, assignment, candidate, requestDispatch, observation], signal)
+    : observeCandidateCi(configPath, assignment, candidate, requestDispatch, observation);
+}
+
+async function observeCandidateCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean,
+  observation: ObservationOptions) {
   const config = loadConfig(configPath);
   const source = config.githubReadiness?.ciSource;
   if (!source || source.repository.toLowerCase() !== candidate.repository.toLowerCase()) {
     throw new VerbRefusal('No trusted CI workflow is configured for this candidate repository.');
   }
   await requireWorkflowCandidate(config, managementKey(configPath), assignment, candidate);
-  return observeCandidate({ configPath, config, assignment, candidate, workflow: source.workflow }, requestDispatch, observation);
+  const result = observeCandidate({ configPath, config, assignment, candidate, workflow: source.workflow }, requestDispatch, observation);
+  assertManagementRunning(config, configPath);
+  return result;
 }
 
 function observeCandidate(context: CiContext, requestDispatch: boolean, { retained, retryRun, afterRun }: { retained?: RetainedRun; retryRun?: number; afterRun?: number }) {

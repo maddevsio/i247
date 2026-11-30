@@ -15,7 +15,7 @@ const decisionValue = Schema.Struct({ notes: Schema.String, verdict: Schema.Stri
 type Input = typeof runtime.Type & { assignment: typeof scope.Type };
 type Candidate = typeof candidateType.Type;
 
-function checkpoint<T>(name: string, returns: T3Codec<T>, run: () => Promise<T>) {
+function checkpoint<T>(name: string, returns: T3Codec<T>, run: (signal: AbortSignal) => Promise<T>) {
   return T3.step(name, { returns }, Effect.tryPromise(run));
 }
 
@@ -28,7 +28,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 3, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
+  version: 5, payload: Schema.Struct({ ...runtime.fields, assignment: scope }),
 }, Effect.fn(function* (input: Input) {
   const { configPath, assignment, launcherPath } = input;
   const confirmed = yield* checkpoint('confirm-approved-assignment', scope,
@@ -72,7 +72,7 @@ export const task = T3.workflow('i247-task-implementation', {
         const acceptance = yield* decide(input, route.project, candidate, checked, 'acceptance', attempt);
         if (acceptance.approved) {
           const admission = yield* checkpoint(`delivery-admission-${attempt}`, Schema.Struct({ review: Schema.String, acceptance: Schema.String, ci }),
-            async () => (await decisions(input)).checkWorkflowDeliveryAdmission(configPath, assignment, candidate));
+            async signal => (await decisions(input)).checkWorkflowDeliveryAdmission(configPath, assignment, candidate, signal));
           return { status: 'accepted', ...candidate, ...admission };
         }
         rework = `Acceptance refused: ${acceptance.publication}`;
@@ -125,14 +125,14 @@ function notifyWorker(worker: T3Thread, candidate: Candidate, key: string, state
 }
 
 function* candidateCi(input: Input, candidate: Candidate, key: string, retry?: typeof ci.Type) {
-  const read = async (dispatch: boolean, options?: Parameters<typeof import('../../src/ci/workflow-ci.js').checkWorkflowCi>[4]) => {
+  const read = async (signal: AbortSignal, dispatch: boolean, options?: Parameters<typeof import('../../src/ci/workflow-ci.js').checkWorkflowCi>[4]) => {
     const module = await import(new URL('../ci/workflow-ci.js', input.runtimeRoot).href) as typeof import('../../src/ci/workflow-ci.js');
-    return module.checkWorkflowCi(input.configPath, input.assignment, candidate, dispatch, options);
+    return module.checkWorkflowCi(input.configPath, input.assignment, candidate, dispatch, options, signal);
   };
   const afterRun = retry?.runId ?? undefined;
-  let state = yield* checkpoint(`${key}-initial`, ci, () => retry
-    ? read(false, { retryRun: afterRun, retained: retry })
-    : read(true));
+  let state = yield* checkpoint(`${key}-initial`, ci, signal => retry
+    ? read(signal, false, { retryRun: afterRun, retained: retry })
+    : read(signal, true));
   let dispatchPending = !retry && state.status === 'unavailable';
   let remaining = state.timeoutMs;
   let interval = state.waitMs;
@@ -143,9 +143,9 @@ function* candidateCi(input: Input, candidate: Candidate, key: string, retry?: t
     yield* T3.wait(`${key}-wait-${poll}`, { returns: Schema.String, timeout: `${delay} millis` });
     remaining -= delay;
     interval = Math.min(interval * 2, state.waitMaxMs);
-    state = yield* checkpoint(`${key}-poll-${poll}`, ci, () => retryPending
-      ? read(false, { retryRun: afterRun, retained: retryPending })
-      : read(dispatchPending, { retained, afterRun }));
+    state = yield* checkpoint(`${key}-poll-${poll}`, ci, signal => retryPending
+      ? read(signal, false, { retryRun: afterRun, retained: retryPending })
+      : read(signal, dispatchPending, { retained, afterRun }));
     if (state.status !== 'unavailable') {
       retryPending = undefined;
       dispatchPending = false;

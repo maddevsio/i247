@@ -22,7 +22,8 @@ const verdictUrl = 'https://example.invalid/pr/17#decision';
 const events = [];
 const effect = run => ({ *[Symbol.iterator]() { return yield run; } });
 
-globalThis.Effect = { fn: run => run, tryPromise: effect };
+const signal = new AbortController().signal;
+globalThis.Effect = { fn: run => run, tryPromise: run => effect(() => run(signal)) };
 globalThis.Schema = {
   Struct: fields => ({ fields }), NullOr: schema => schema,
   Union: schemas => schemas, Literal: value => value,
@@ -83,7 +84,8 @@ const fixture = {
     recorded = candidate(value.head);
     return recorded;
   },
-  ci: async (_path, _assignment, selected, dispatch, options) => {
+  ci: async (_path, _assignment, selected, dispatch, options, checkpointSignal) => {
+    assert.equal(checkpointSignal, signal);
     if (initialRecovery || baseRecovery) {
       events.push({ name: 'observe', selected, dispatch, options });
       const reads = events.filter(event => event.name === 'observe').length;
@@ -141,7 +143,8 @@ const fixture = {
     const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== (failure === 'infinite' ? 'acceptance' : failure);
     return { approved, publication: verdictUrl };
   },
-  admit: async (_path, _assignment, selected) => {
+  admit: async (_path, _assignment, selected, checkpointSignal) => {
+    assert.equal(checkpointSignal, signal);
     assert.deepEqual(selected, candidate(initialRecovery || ['green', 'read-recovery', 'infra-retry', 'base-retry'].includes(failure) ? before : after));
     const fresh = events.filter(event => event.name === 'decision-receipt' && event.head === selected.head);
     assert.deepEqual(fresh.map(event => event.purpose), ['review', 'acceptance']);
@@ -162,7 +165,7 @@ try {
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
 
-  const { task } = await import('../../../workflows/task-implementation-v3/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v5/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
   if (initialRecovery || baseRecovery) {
     assert.equal((await execute(task.run(input))).status, 'accepted');
