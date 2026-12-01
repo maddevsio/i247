@@ -33,6 +33,12 @@ export function decisionStage(model: Workflow | undefined, purpose: string) {
   return model ? workflowStages(model).find(stage => 'decision' in stage.owner && stage.owner.decision === purpose) : undefined;
 }
 
+/** A recorded native submission satisfies the result prerequisites for its head. */
+export function reviewBeforeCi(config: FactoryConfig) {
+  const stage = decisionStage(readWorkflow(config, config), 'review');
+  return stage !== undefined && stage.requires.every(row => row.source === 'result');
+}
+
 /** A base refresh cannot bypass evidence required to enter review. */
 export function reviewEvidenceRequired(model: Workflow | undefined, passed: (row: Workflow['stages'][string]['requires'][number]) => boolean) {
   return decisionStage(model, 'review')?.requires.find(row => row.source !== 'ci' && !passed(row));

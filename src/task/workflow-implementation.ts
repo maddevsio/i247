@@ -1,3 +1,4 @@
+import { reviewBeforeCi } from '../config/workflow.js';
 import { queueCapacity } from '../runtime/management-queue-scope.js';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
@@ -40,7 +41,7 @@ export function implementationRoute(configPath: string, issue: number) {
   const role = workflowRole(config, 'work.submit');
   const profile = config.profiles[config.roles[role].profile];
   const base = installation.params.taskBase ?? defaultBranch.parse(github(`repos/${repository}`)).default_branch;
-  return { project: t3Project(config)!, role, repository, base, reworkLimit: installation.reworkLimit ?? defaultReworkLimit, branch: `i247/issue-${issue}`,
+  return { project: t3Project(config)!, role, repository, base, reviewBeforeCi: reviewBeforeCi(config), reworkLimit: installation.reworkLimit ?? defaultReworkLimit, branch: `i247/issue-${issue}`,
     model: { instanceId: profile.provider, model: profile.model } };
 }
 

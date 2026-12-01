@@ -3,7 +3,7 @@ import { model, openRole, runtime, scope, taskOperations } from '../v9/shared.ts
 const submission = Schema.Struct({ pr: Schema.Number, head: Schema.String });
 const candidateType = Schema.Struct({ ...submission.fields, repository: Schema.String });
 const workerType = Schema.Struct({ threadId: Schema.String, environment: Schema.String });
-const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, reworkLimit: Schema.Union([Schema.Number, Schema.Literal("infinite")]), model });
+const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, reviewBeforeCi: Schema.Boolean, reworkLimit: Schema.Union([Schema.Number, Schema.Literal("infinite")]), model });
 const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.String, negative: Schema.String, model });
 const publication = Schema.Struct({ publication: Schema.String, approved: Schema.Boolean });
 const ci = Schema.Struct({
@@ -29,7 +29,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 6, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType) }),
+  version: 7, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType) }),
 }, Effect.fn(function* (input: Input) {
   if (input.recheck) return yield* recheckCandidate(input, input.recheck);
   return yield* implement(input);
@@ -67,25 +67,38 @@ function* implement(input: Input) {
     const candidate = yield* checkpoint(`record-candidate-${attempt}`, candidateType, async () =>
       (await workerOps(input)).submitImplementation(configPath, assignment, work.thread, work.value, prior && { attempt, previous: prior }));
     seenHeads.add(candidate.head);
-    const checked = yield* recoverCandidateCi(input, candidate, worker, attempt);
-    if (checked.status !== 'success') {
-      if (!checked.rework) return yield* T3.stop(`Candidate CI ${checked.status}: ${checked.reason}${checked.run ? ` (${checked.run})` : ''}`);
-      rework = `CI rework: ${checked.rework}`;
-    } else {
-      const review = yield* decide(input, route.project, candidate, checked, 'review', attempt);
-      rework = `Review requested changes: ${review.publication}`;
-      if (review.approved) {
-        const acceptance = yield* decide(input, route.project, candidate, checked, 'acceptance', attempt);
-        if (acceptance.approved) {
-          return yield* acceptedResult(input, candidate, checked, review.publication, acceptance.publication, attempt);
-        }
-        rework = `Acceptance refused: ${acceptance.publication}`;
-        if (attempt === reworkLimit) return yield* T3.stop(rework);
-      }
-    }
+    const outcome = yield* evaluateCandidate(input, route, candidate, worker, attempt);
+    if ('status' in outcome) return outcome;
+    rework = outcome.rework;
+    if ('acceptanceRefused' in outcome && attempt === reworkLimit) return yield* T3.stop(rework);
     previous = candidate;
   }
   return yield* T3.stop(`Rework limit reached. ${rework}`);
+}
+
+function* evaluateCandidate(input: Input, route: typeof setup.Type, candidate: Candidate, worker: T3Thread, attempt: number) {
+  const { project } = route;
+  const early = route.reviewBeforeCi ? yield* startCandidateReview(input, project, candidate, attempt) : undefined;
+  if (early?.review && !early.review.approved) return reviewRework(early.review);
+  const checked = yield* recoverCandidateCi(input, candidate, worker, attempt, early?.initial);
+  if (checked.status !== 'success') return yield* ciRework(checked);
+  if (early?.review && (early.initial.base !== checked.base || early.initial.tested !== checked.tested)) {
+    return yield* T3.stop('The exact CI revision changed during review. Recheck the current candidate.');
+  }
+  const review = early?.review ?? (yield* decide(input, project, candidate, checked, 'review', attempt));
+  if (!review.approved) return reviewRework(review);
+  const acceptance = yield* decide(input, project, candidate, checked, 'acceptance', attempt);
+  if (!acceptance.approved) return { rework: `Acceptance refused: ${acceptance.publication}`, acceptanceRefused: true };
+  return yield* acceptedResult(input, candidate, checked, review.publication, acceptance.publication, attempt);
+}
+
+function* ciRework(checked: typeof ci.Type) {
+  if (!checked.rework) return yield* T3.stop(`Candidate CI ${checked.status}: ${checked.reason}${checked.run ? ` (${checked.run})` : ''}`);
+  return { rework: `CI rework: ${checked.rework}` };
+}
+
+function reviewRework(review: typeof publication.Type) {
+  return { rework: `Review requested changes: ${review.publication}` };
 }
 
 function* recheckCandidate(input: Input, recheck: typeof recheckType.Type) {
@@ -111,9 +124,16 @@ function* acceptedResult(input: Input, candidate: Candidate, checked: typeof ci.
   return { status: 'accepted', ...candidate, ...admission };
 }
 
-function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Thread, attempt: number) {
+function* startCandidateReview(input: Input, project: string, candidate: Candidate, attempt: number) {
+  const initial = yield* checkpoint(`ci-${attempt}-initial`, ci, signal => readCandidateCi(input, candidate, signal, true));
+  if (!initial.base || !initial.tested || !['pending', 'no-run'].includes(initial.status)) return { initial };
+  const review = yield* decide(input, project, candidate, initial, 'review', attempt);
+  return { initial, review };
+}
+
+function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Thread, attempt: number, initial?: typeof ci.Type) {
   const key = `ci-${attempt}`;
-  let state = yield* candidateCi(input, candidate, key);
+  let state = yield* candidateCi(input, candidate, key, undefined, initial);
   if (state.reason === 'retained_ci_base_changed') {
     const decision = yield* chooseRecovery(worker, `${key}-choose-base-recovery`, `The base of ${candidateLink(candidate)} moved to ${state.base} while checking head ${candidate.head}. Inspect the current base and candidate.`);
     if (decision.outcome !== 'done' || decision.thread?.threadId !== worker.threadId || decision.thread.environment !== worker.environment) {
@@ -170,15 +190,16 @@ function notifyWorker(worker: T3Thread, candidate: Candidate, key: string, state
   });
 }
 
-function* candidateCi(input: Input, candidate: Candidate, key: string, retry?: typeof ci.Type) {
-  const read = async (signal: AbortSignal, dispatch: boolean, options?: Parameters<typeof import('../../src/ci/workflow-ci.js').checkWorkflowCi>[4]) => {
-    const module = await import(new URL('../ci/workflow-ci.js', input.runtimeRoot).href) as typeof import('../../src/ci/workflow-ci.js');
-    return module.checkWorkflowCi(input.configPath, input.assignment, candidate, dispatch, options, signal);
-  };
+async function readCandidateCi(input: Input, candidate: Candidate, signal: AbortSignal, dispatch: boolean, options?: Parameters<typeof import('../../src/ci/workflow-ci.js').checkWorkflowCi>[4]) {
+  const module = await import(new URL('../ci/workflow-ci.js', input.runtimeRoot).href) as typeof import('../../src/ci/workflow-ci.js');
+  return module.checkWorkflowCi(input.configPath, input.assignment, candidate, dispatch, options, signal);
+}
+
+function* candidateCi(input: Input, candidate: Candidate, key: string, retry?: typeof ci.Type, initial?: typeof ci.Type) {
   const afterRun = retry?.runId ?? undefined;
-  let state = yield* checkpoint(`${key}-initial`, ci, signal => retry
-    ? read(signal, false, { retryRun: afterRun, retained: retry })
-    : read(signal, true));
+  let state = initial ?? (yield* checkpoint(`${key}-initial`, ci, signal => retry
+    ? readCandidateCi(input, candidate, signal, false, { retryRun: afterRun, retained: retry })
+    : readCandidateCi(input, candidate, signal, true)));
   let dispatchPending = !retry && state.status === 'unavailable';
   let remaining = state.timeoutMs;
   let interval = state.waitMs;
@@ -190,8 +211,8 @@ function* candidateCi(input: Input, candidate: Candidate, key: string, retry?: t
     remaining -= delay;
     interval = Math.min(interval * 2, state.waitMaxMs);
     state = yield* checkpoint(`${key}-poll-${poll}`, ci, signal => retryPending
-      ? read(signal, false, { retryRun: afterRun, retained: retryPending })
-      : read(signal, dispatchPending, { retained, afterRun }));
+      ? readCandidateCi(input, candidate, signal, false, { retryRun: afterRun, retained: retryPending })
+      : readCandidateCi(input, candidate, signal, dispatchPending, { retained, afterRun }));
     if (state.status !== 'unavailable') {
       retryPending = undefined;
       dispatchPending = false;
@@ -219,7 +240,7 @@ function* decide(input: Input, project: string, candidate: Candidate, checked: t
   const result = yield* T3.agent(`decision-${key}`, {
     thread,
     brief: [
-      `Check https://github.com/${candidate.repository}/pull/${candidate.pr} against approved issue #${assignment.issue}. Inspect head ${candidate.head} against base ${checked.base}. Exact CI tested ${checked.tested} at ${checked.run}.`,
+      `Check https://github.com/${candidate.repository}/pull/${candidate.pr} against approved issue #${assignment.issue}. Inspect head ${candidate.head} against base ${checked.base}. ${checked.status === "success" ? `Exact CI tested ${checked.tested} at ${checked.run}.` : `Exact CI is pending for ${checked.tested}.`}`,
       purpose === 'review' ? 'Independently verify technical correctness.' : 'Independently verify product acceptance criteria. Include a nonempty ## Checked section in the notes.',
       `Return head, base, tested, notes and verdict ${role.positive} or ${role.negative}. Leave publication and edits to the workflow.`,
     ].join('\n'),
