@@ -20,16 +20,7 @@ export function runOrganisationCheck(root = process.cwd(), placementOnly = false
   const source = files(root, 'src');
   const tests = files(root, 'tests');
   const errors: string[] = [];
-  for (const [directory, rule] of Object.entries(directories)) {
-    const pattern = new RegExp(rule.pathPattern);
-    for (const path of directory === 'src' ? source : files(root, directory)) {
-      if (!rule.allowedRootFiles.includes(path) && !pattern.test(path)) {
-        const version = path.match(/(?:^v|-v)([1-9][0-9]*)(?:[/.]|$)/)?.[1];
-        const example = version ? rule.example.replace(/v[1-9][0-9]*/, `v${version}`) : rule.example;
-        errors.push(`Invalid placement: ${directory}/${path} (allowed: ${rule.allowedRootFiles.join(', ')} or ${rule.pathPattern}; e.g. ${example})`);
-      }
-    }
-  }
+  errors.push(...placementErrors(root, directories, source));
   if (!placementOnly) errors.push(...roleLiteralErrors(root, source));
   const sourcePaths = new Set(source);
   const counts = new Map<string, number>();
@@ -45,4 +36,19 @@ export function runOrganisationCheck(root = process.cwd(), placementOnly = false
     if (count > maxFilesPerDirectory) errors.push(`Directory file limit: ${directory} (${count} > ${maxFilesPerDirectory})`);
   }
   if (errors.length) throw new Error(errors.join('\n'));
+}
+
+function placementErrors(root: string, directories: Rules['directories'], source: string[]) {
+  const errors: string[] = [];
+  for (const [directory, rule] of Object.entries(directories)) {
+    const pattern = new RegExp(rule.pathPattern);
+    for (const path of directory === 'src' ? source : files(root, directory)) {
+      if (!rule.allowedRootFiles.includes(path) && !pattern.test(path)) {
+        const version = path.match(/(?:^v|-v)([1-9][0-9]*)(?:[/.]|$)/)?.[1];
+        const example = version ? rule.example.replace(/v[1-9][0-9]*/, `v${version}`) : rule.example;
+        errors.push(`Invalid placement: ${directory}/${path} (allowed: ${rule.allowedRootFiles.join(', ')} or ${rule.pathPattern}; e.g. ${example})`);
+      }
+    }
+  }
+  return errors;
 }

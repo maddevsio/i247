@@ -7,11 +7,12 @@ import { safePath, stateLocation } from './state-path.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 
 type Migration = string | ((database: DatabaseSync) => void);
+const migrationNumberWidth = 4;
 const migrationDirectory = new URL('./migrations/', import.meta.url);
 const extension = extname(import.meta.filename);
 const entries = readdirSync(migrationDirectory).filter(name => name.endsWith(extension) && !name.endsWith('.d.ts')).sort();
 const migrations = await Promise.all(entries.map(async (name, index) => {
-  const prefix = String(index + 1).padStart(4, '0');
+  const prefix = String(index + 1).padStart(migrationNumberWidth, '0');
   if (!/^\d{4}-[a-z][a-z0-9-]*\.[jt]s$/.test(name) || !name.startsWith(`${prefix}-`)) {
     throw new Error(`Invalid workflow migration ${name}; expected revision ${prefix}`);
   }

@@ -52,7 +52,8 @@ export function intakeStatus(policy: IntakePolicy, issue: IntakeIssue, readyLabe
   }
   const event = hasReady && policy.trustedApprovers ? latestReady(policy, issue, readyLabel) : null;
   const trusted = Boolean(event && policy.trustedApprovers?.some(login => login.toLowerCase() === event.login.toLowerCase()));
-  const provenance = event ? trusted ? 'trusted' : 'external' : 'unknown';
+  const knownProvenance = trusted ? 'trusted' : 'external';
+  const provenance = event ? knownProvenance : 'unknown';
   return { authorId: event?.login ?? null, requirements: scope, provenance,
     approved: Boolean(hasReady && scope && (!policy.trustedApprovers || trusted && event?.current)) };
 }

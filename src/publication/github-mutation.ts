@@ -73,10 +73,12 @@ function observeMutation(config: FactoryConfig, actor: Actor, input: Update | De
   return { settings, endpoint, before, current, config };
 }
 
+const assignmentIssueResponse = issueResponse.extend({ labels: z.array(z.object({ name: z.string() })) });
+
 function mutationIssue(project: FactoryConfig, input: Update | Decision, endpoint: string, observations?: PublicationObservations) {
   if (input.action !== 'assign') return observations?.issue ?? issueResponse.parse(github(endpoint));
   const contract = project.githubReadiness!;
-  const issue = issueResponse.extend({ labels: z.array(z.object({ name: z.string() })) }).parse(github(endpoint));
+  const issue = assignmentIssueResponse.parse(github(endpoint));
   assertNativeIdentity(contract.repository, input.issue, { number: issue.number, url: issue.html_url });
   requireReadyTask(issue.labels.map(label => label.name), project.policy);
   requireIntakeApproval(contract, issue, project.policy.taskReadyLabel);

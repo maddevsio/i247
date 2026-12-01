@@ -54,8 +54,7 @@ function* implement(input: Input) {
     const prior = previous;
     if (prior) yield* candidateCheckpoint(input, `authorize-rework-${attempt}`, Schema.Boolean,
       async () => (await workerOps(input)).prepareImplementationRework(configPath, assignment, bound, prior));
-    const result = input.resume && attempt === 0 ? { candidate: input.resume.candidate }
-      : yield* requestImplementation(input, worker, { prior, rework, attempt, seenHeads, route });
+    const result = yield* implementationAttempt(input, worker, { prior, rework, attempt, seenHeads, route });
     if ('refusal' in result) {
       rework = result.refusal;
       continue;
@@ -92,6 +91,11 @@ function pauseCandidate(input: Input, attempt: number) {
     const operations = await taskOperations(input.runtimeRoot);
     return operations.saveQueueCandidateOnStop(input.configPath, input.assignment, attempt === 0 ? input.resume?.progress ?? undefined : undefined);
   });
+}
+
+function* implementationAttempt(input: Input, worker: T3Thread, request: Parameters<typeof requestImplementation>[2]) {
+  if (input.resume && request.attempt === 0) return { candidate: input.resume.candidate };
+  return yield* requestImplementation(input, worker, request);
 }
 
 function* requestImplementation(input: Input, worker: T3Thread, { prior, rework, attempt, seenHeads, route }: {
