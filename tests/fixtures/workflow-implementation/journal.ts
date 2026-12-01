@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 interface RunFixture {
-  run: { runId: string; workflow: string; parentRunId: string | null; status?: string; retired?: boolean };
+  run: { runId: string; workflow: string; parentRunId: string | null; status?: string; detail?: string; retired?: boolean };
   steps: { name: string; kind: string; status: string; threadId: string | null; environmentId: string | null; result: unknown }[];
 }
 
@@ -17,10 +17,10 @@ export function writeT3WorkflowJournal(home: string, fixtures: RunFixture[], lon
       CREATE TABLE IF NOT EXISTS workflow_steps (run_id TEXT, name TEXT, kind TEXT, status TEXT, thread_id TEXT, environment_id TEXT,
         result_json TEXT, PRIMARY KEY (run_id, name));
     `);
-    const addRun = db.prepare("INSERT OR REPLACE INTO workflow_runs VALUES (?, ?, ?, ?, NULL, ?)");
+    const addRun = db.prepare("INSERT OR REPLACE INTO workflow_runs VALUES (?, ?, ?, ?, ?, ?)");
     const addStep = db.prepare('INSERT OR REPLACE INTO workflow_steps VALUES (?, ?, ?, ?, ?, ?, ?)');
     for (const { run, steps } of fixtures) {
-      addRun.run(run.runId, run.workflow, run.parentRunId, run.status ?? 'running', run.retired ? 'retired' : null);
+      addRun.run(run.runId, run.workflow, run.parentRunId, run.status ?? 'running', run.detail ?? null, run.retired ? 'retired' : null);
       for (const step of steps) {
         addStep.run(run.runId, step.name, step.kind, step.status, step.threadId, step.environmentId, JSON.stringify(step.result));
       }

@@ -33,7 +33,7 @@ export async function prepareWorkflowState(configPath: string, release?: string)
   if (!management) return;
   const path = workflowDatabasePath(config, true);
   const key = managementKey(configPath);
-  const prior = inspectWorkflowUpgrade(path, key);
+  const prior = inspectWorkflowUpgrade(path, key, true);
   if (prior.length) {
     const { verifyTerminalManagementRun } = await import('./workflow-receipts.js');
     for (const { run, workflow } of prior) await verifyTerminalManagementRun(run, workflow);
@@ -42,6 +42,6 @@ export async function prepareWorkflowState(configPath: string, release?: string)
     try { installWorkflows(release); }
     catch (error) { throw new VerbRefusal(`Could not install T3 workflows: ${String(error)}`); }
   }
-  migrateWorkflowDatabase(path, key, prior);
+  migrateWorkflowDatabase(path, key, prior, true);
   if (release) writeFileSync(join(release, workflowDecisionPolicyMarker), 'exact-ci\n');
 }

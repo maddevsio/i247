@@ -40,9 +40,9 @@ export function queuedCheckpoint(database: DatabaseSync, parent: string, checkpo
   return row ? { run: String(row.run), issue: Number(row.issue), requirements: String(row.requirements) } : null;
 }
 
-export function finishQueueAssignment(config: FactoryConfig, key: string, assignment: WorkflowAssignment) {
+export function finishQueueAssignment(config: FactoryConfig, key: string, assignment: WorkflowAssignment, delivered = false) {
   return withWorkflowAssignment(config, key, assignment, database => {
     database.prepare('UPDATE workflow_queue_task SET finished = 1 WHERE run = ?').run(assignment.run);
     return true;
-  });
+  }, delivered);
 }

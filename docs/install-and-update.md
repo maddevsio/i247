@@ -1,5 +1,9 @@
 # Install and update i247
 
+The [STOP-before-update decision](adr/active/stop-before-runtime-update.md)
+defines the management lifecycle around runtime activation, including what
+must be saved before update and how a replacement management run resumes.
+
 ## Update from a client package
 
 Use a retained package and its trusted source SHA and SHA-256 digest. An optional

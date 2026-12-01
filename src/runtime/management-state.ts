@@ -126,9 +126,9 @@ export function currentManagementRun(config: FactoryConfig, key: string, operati
   return updateManagement(config, key, database => assignmentRun(database, operation));
 }
 
-export function requireWorkflowSelection(config: FactoryConfig, key: string, issue: number) {
+export function requireWorkflowSelection(config: FactoryConfig, key: string, issue: number, finalizing = false) {
   return updateManagement(config, key, database => {
-    const run = assignmentRun(database, key);
+    const run = finalizing ? recordedManagementRun(database, key) : assignmentRun(database, key);
     const row = database.prepare(`
       SELECT a.run, a.requirements FROM workflow_assignment a
       LEFT JOIN workflow_queue_task q ON q.run = a.run
@@ -164,7 +164,8 @@ export function bindWorkflowImplementer(config: FactoryConfig, key: string, assi
 }
 
 export function recordWorkflowCandidate(config: FactoryConfig, key: string, assignment: WorkflowAssignment, thread: WorkflowThread, candidate: WorkflowCandidate, previous?: WorkflowCandidate) {
-  return withWorkflowAssignment(config, key, assignment, database => {
+  return updateManagement(config, key, database => {
+    assertWorkflowAssignment(database, key, assignment, true);
     assertImplementer(database, assignment.run, thread);
     if (previous) {
       if (previous.pr !== candidate.pr || previous.repository !== candidate.repository || previous.head === candidate.head) {
@@ -220,7 +221,7 @@ export interface WorkflowDecision {
 
 export type WorkflowDecisionSlot = WorkflowDecision['purpose'] | 'acceptance-retry';
 
-export function saveWorkflowDecision(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, decision: WorkflowDecision, publication?: string, slot: WorkflowDecisionSlot = decision.purpose) {
+export function saveWorkflowDecision(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, decision: WorkflowDecision, publication?: string, slot: WorkflowDecisionSlot = decision.purpose, finalizing = false) {
   return withWorkflowAssignment(config, key, assignment, database => {
     assertCandidate(database, assignment.run, candidate);
     const { thread, verdict, notes, revision } = decision;
@@ -239,17 +240,17 @@ export function saveWorkflowDecision(config: FactoryConfig, key: string, assignm
     if (publication) database.prepare('UPDATE workflow_revision_decision SET publication = ? WHERE run = ? AND purpose = ? AND head = ? AND base = ? AND tested = ?')
       .run(publication, ...identity);
     return typeof stored.publication === 'string' ? stored.publication : null;
-  });
+  }, finalizing);
 }
 
 export function requireWorkflowApproval(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: WorkflowDecision['purpose'], verdict: string, revision: WorkflowDecisionRevision) {
   return withWorkflowAssignment(config, key, assignment, database => {
     assertCandidate(database, assignment.run, candidate);
     const alternative = purpose === 'acceptance' ? 'acceptance-retry' : purpose;
-    const row = database.prepare('SELECT publication, notes, purpose FROM workflow_revision_decision WHERE run = ? AND purpose IN (?, ?) AND head = ? AND base = ? AND tested = ? AND verdict = ?')
+    const row = database.prepare('SELECT publication, notes, purpose, COALESCE(origin_run, run) AS originRun FROM workflow_revision_decision WHERE run = ? AND purpose IN (?, ?) AND head = ? AND base = ? AND tested = ? AND verdict = ?')
       .get(assignment.run, purpose, alternative, candidate.head, revision.base, revision.tested, verdict);
     if (typeof row?.publication !== 'string' || typeof row.notes !== 'string') throw new VerbRefusal(`Current candidate requires a published positive ${purpose} decision for the exact CI revision.`);
-    return { publication: row.publication, notes: row.notes, retry: row.purpose === 'acceptance-retry' };
+    return { publication: row.publication, notes: row.notes, retry: row.purpose === 'acceptance-retry', originRun: String(row.originRun) };
   });
 }
 
@@ -257,23 +258,23 @@ export function requireWorkflowApproval(config: FactoryConfig, key: string, assi
 export function requireWorkflowAcceptanceRefusal(config: FactoryConfig, key: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, verdict: string) {
   return withWorkflowAssignment(config, key, assignment, database => {
     assertCandidate(database, assignment.run, candidate);
-    const row = database.prepare(`SELECT publication, notes, base, tested FROM workflow_revision_decision
+    const row = database.prepare(`SELECT publication, notes, base, tested, COALESCE(origin_run, run) AS originRun FROM workflow_revision_decision
       WHERE run = ? AND purpose = 'acceptance' AND head = ? AND verdict = ? AND publication IS NOT NULL ORDER BY rowid DESC LIMIT 1`)
       .get(assignment.run, candidate.head, verdict);
     if (typeof row?.publication !== 'string' || typeof row.notes !== 'string') throw new VerbRefusal('Current candidate requires a published original acceptance refusal.');
-    return { publication: row.publication, notes: row.notes, revision: { base: String(row.base), tested: String(row.tested) } };
+    return { publication: row.publication, notes: row.notes, originRun: String(row.originRun), revision: { base: String(row.base), tested: String(row.tested) } };
   });
 }
 
-export function withWorkflowAssignment<T>(config: FactoryConfig, key: string, assignment: WorkflowAssignment, operation: (database: DatabaseSync) => T) {
+export function withWorkflowAssignment<T>(config: FactoryConfig, key: string, assignment: WorkflowAssignment, operation: (database: DatabaseSync) => T, finalizing = false) {
   return updateManagement(config, key, database => {
-    assertWorkflowAssignment(database, key, assignment);
+    assertWorkflowAssignment(database, key, assignment, finalizing);
     return operation(database);
   });
 }
 
-function assertWorkflowAssignment(database: DatabaseSync, key: string, assignment: WorkflowAssignment) {
-  const current = assignmentRun(database, key);
+function assertWorkflowAssignment(database: DatabaseSync, key: string, assignment: WorkflowAssignment, finalizing = false) {
+  const current = finalizing ? recordedManagementRun(database, key) : assignmentRun(database, key);
   const row = database.prepare(`
     SELECT a.issue, a.requirements, q.parent FROM workflow_assignment a
     LEFT JOIN workflow_queue_task q ON a.run = q.run WHERE a.run = ?

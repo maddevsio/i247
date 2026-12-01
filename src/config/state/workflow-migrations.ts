@@ -130,7 +130,19 @@ const schemaV9 = `
     );
   `;
 
-const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8, schemaV9];
+const schemaV10 = `
+    ALTER TABLE management_run ADD COLUMN launch_key TEXT;
+    ALTER TABLE management_stop ADD COLUMN restart_key TEXT;
+  `;
+
+const schemaV11 = `
+    ALTER TABLE workflow_revision_decision ADD COLUMN origin_run TEXT;
+    CREATE TABLE workflow_queue_checkpoint (
+      run TEXT PRIMARY KEY REFERENCES workflow_assignment(run), progress TEXT NOT NULL
+    );
+  `;
+
+const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8, schemaV9, schemaV10, schemaV11];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const workflowRuntimePinRevision = 9;
@@ -173,35 +185,35 @@ export function requireWorkflowInstallation(database: DatabaseSync, key: string)
 
 type PriorWorkflowRun = { key: string; run: string; workflow: string };
 
-function incompatibleRuns(database: DatabaseSync, key: string, version: number): PriorWorkflowRun[] {
+function installedRuns(database: DatabaseSync, key: string, version: number, includeCurrent = false): PriorWorkflowRun[] {
   if (!tableExists(database, 'management_run')) return [];
   requireWorkflowInstallation(database, key);
-  const legacy = version >= exactDecisionRevision ? ' WHERE exact_ci = 0' : '';
+  const legacy = !includeCurrent && version >= exactDecisionRevision ? ' WHERE exact_ci = 0' : '';
   return database.prepare(`SELECT key, run, workflow FROM management_run${legacy} ORDER BY key`).all()
     .map(row => ({ key: String(row.key), run: String(row.run), workflow: String(row.workflow) }));
 }
 
 /** Recheck prior workflow policy even when a failed activation left the additive DDL in place. */
-export function inspectWorkflowUpgrade(path: string, key: string): PriorWorkflowRun[] {
+export function inspectWorkflowUpgrade(path: string, key: string, includeCurrent = false): PriorWorkflowRun[] {
   if (!existsSync(path)) return [];
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(safePath(path), { readOnly: true });
   try {
     const version = schemaVersion(database);
     if (version > migrations.length || compatibilityVersion(database) > supportedLegacyLayout) refuseVersion(version);
-    return incompatibleRuns(database, key, version);
+    return installedRuns(database, key, version, includeCurrent);
   }
   finally { database.close(); }
 }
 
 /** Create or advance the installation using the migrations of the prepared release. */
-export function migrateWorkflowDatabase(path: string, key: string, checkedTerminalRuns: readonly PriorWorkflowRun[] = []): void {
+export function migrateWorkflowDatabase(path: string, key: string, checkedTerminalRuns: readonly PriorWorkflowRun[] = [], includeCurrent = false): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(safePath(path));
   try {
     database.exec('PRAGMA busy_timeout = 35000; BEGIN IMMEDIATE;');
     const version = schemaVersion(database);
     if (version < 0 || version > migrations.length || compatibilityVersion(database) > supportedLegacyLayout) refuseVersion(version);
-    if (!isDeepStrictEqual(incompatibleRuns(database, key, version), checkedTerminalRuns)) {
+    if (!isDeepStrictEqual(installedRuns(database, key, version, includeCurrent), checkedTerminalRuns)) {
       throw new VerbRefusal('The recorded management run changed or was not checked before the SQLite upgrade.');
     }
     migrations.slice(version).forEach(migrate => {

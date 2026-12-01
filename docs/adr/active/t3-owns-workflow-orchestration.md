@@ -17,7 +17,8 @@ superseded_by: null
 
 ## Decision
 
-- Startup — The owner runs `i247 start` after setup and diagnostics. A stable operation key identifies the logical run.
+- Startup — The owner runs `i247 start` after setup and diagnostics. A stable key identifies each management generation.
+- Restart policy — See [STOP before runtime update](stop-before-runtime-update.md) for how generation keys are selected.
 - Execution — T3 runs the shipped TypeScript workflows and launches roles with `T3.agent()`. Config selects the workflows and their parameters.
 - Admission — i247 verifies scope, assignment, STOP, independent decisions and exact-candidate CI at the operation boundary.
 - Data — GitHub supplies issue, PR, CI and merge facts. SQLite stores ownership, outstanding obligations and links to runs.

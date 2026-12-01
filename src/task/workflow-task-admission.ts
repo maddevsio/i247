@@ -23,6 +23,7 @@ import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, ma
 import { verifyManagementAgentReceipt, verifyManagementQueueCoordinator } from '../runtime/workflow-receipts.js';
 
 import { workflowRole } from '../runtime/workflow-role.js';
+export { resumeQueueCandidates, saveQueueCandidateOnStop } from '../runtime/saved-queue-candidate.js';
 
 const issueSchema = z.object({
   number: z.int().positive(), state: z.enum(['open', 'closed']), body: z.string(),
@@ -64,15 +65,16 @@ export async function observeWorkflowClaim(configPath: string, issue: number, re
   }
 }
 
-export async function assignWorkflowTask(configPath: string, issue: number) {
+export async function assignWorkflowTask(configPath: string, issue: number, finalizing = false) {
   const config = loadConfig(configPath);
-  if (!queueCapacity(config)) {
+  const queued = Boolean(queueCapacity(config));
+  if (!queued && !finalizing) {
     const { contract, key } = selected(configPath, issue);
     await requireWorkflowSelection(config, key, issue);
     return recordWorkflowAssignment(config, key, issue, () => observeScope(config, contract, issue));
   }
-  const assignment = await requireWorkflowSelection(config, managementKey(configPath), issue);
-  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, true) !== assignment.requirements) {
+  const assignment = await requireWorkflowSelection(config, managementKey(configPath), issue, finalizing);
+  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, queued) !== assignment.requirements) {
     throw new VerbRefusal('The assigned issue or its approved requirements changed.');
   }
   return assignment;
@@ -99,7 +101,12 @@ async function waitForManagementLaunch(config: FactoryConfig, configPath: string
   const deadline = performance.now() + launchReceiptTimeoutMs;
   for (;;) {
     try {
-      const run = readManagement(config, configPath, database => assignmentRun(database, key));
+      const run = readManagement(config, configPath, database => {
+        if (database.prepare('SELECT restart_key FROM management_stop WHERE id = 1').get()?.restart_key) {
+          throw new ManagementLaunchReceiptPending();
+        }
+        return assignmentRun(database, key);
+      });
       if (run === null) throw new ManagementLaunchReceiptPending();
       return run;
     } catch (error) {
@@ -205,8 +212,8 @@ function queueCoordinator(config: FactoryConfig, receipt: { threadId: string; en
   return coordinator;
 }
 
-export function releaseManagementQueueSlot(path: string, assignment: WorkflowAssignment) {
-  return finishQueueAssignment(loadConfig(path), managementKey(path), assignment);
+export function releaseManagementQueueSlot(path: string, assignment: WorkflowAssignment, delivered = false) {
+  return finishQueueAssignment(loadConfig(path), managementKey(path), assignment, delivered);
 }
 
 type QueueObservation = {
