@@ -11,6 +11,7 @@ const before = 'a'.repeat(40);
 const after = (failure === 'infinite' ? '3' : 'b').repeat(40);
 const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2', '3'][attempt].repeat(40);
 let recorded;
+const invalidQueue = failure === 'queue-invalid-exhausted';
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const supervisor = { ...worker, threadId: 'supervisor' };
 const assignment = { run: ['resume-candidate', 'stop-pending-ci', 'stop-after-resumed-rework'].includes(failure) ? 'management-run/issue-878' : 'management-run', issue: 878, requirements: 'approved-scope' };
@@ -71,7 +72,7 @@ globalThis.T3 = {
       return { thread: options.thread, value: {} };
     }
     const attempt = name === 'implement-approved-issue' ? 0 : Number(name.split('-').at(-1));
-    const invalid = failure === 'invalid-exhausted' || failure === 'invalid-submission' && attempt === 0;
+    const invalid = invalidQueue || failure === 'invalid-exhausted' || failure === 'invalid-submission' && attempt === 0;
     return { thread: options.thread, value: { ...candidate(headFor(attempt)), ...(invalid && { pr: 0 }) } };
   }),
   invoke: (name, definition, input, options) => effect(async () => {
@@ -82,6 +83,15 @@ globalThis.T3 = {
       return { outcome: 'completed', value: await execute(definition.run(input)) };
     }
     assert.equal(options.key, input.assignment.run);
+    if (invalidQueue && input.assignment.issue === assignment.issue) {
+      try {
+        await execute(definition.run(input));
+        assert.fail('Expected the invalid submission budget to be exhausted');
+      } catch (error) {
+        assert.match(error.message, /Rework limit reached.*positive PR number/);
+        return { outcome: 'stopped', reason: error.message };
+      }
+    }
     return { outcome: 'completed', value: { ...queuedCandidate(input.assignment), ci: checked } };
   }),
   wait: (name, options) => effect(() => { events.push({ name, timeout: options.timeout }); return { _tag: 'None' }; }),
@@ -399,6 +409,54 @@ function queueLane(input) {
   return { ...input, run: assignment.run, project: 'fixture', repository: 'team/target', supervisor, coordinator: worker, role: 'dispatch', waitMs: 1 };
 }
 
+async function checkInvalidQueue(input) {
+  const first = assignment.issue;
+  const second = first + 1;
+  const selected = issue => ({ ...assignment, issue, run: `${assignment.run}/issue-${issue}` });
+  const released = [];
+  let firstAdmitted = false;
+  let secondAdmitted = false;
+  Object.assign(fixture, {
+    assign: async () => selected(first),
+    bind: async () => worker,
+    observeQueue: async () => {
+      await new Promise(resolve => setImmediate(resolve));
+      if (!firstAdmitted) return { stopped: false, candidates: [first], slots: 1, cursor: null };
+      if (!released.includes(first)) return { stopped: false, candidates: [], slots: 0, cursor: null };
+      if (!secondAdmitted) return { stopped: false, candidates: [second], slots: 1, cursor: null };
+      return { stopped: released.includes(second), candidates: [], slots: 0, cursor: null };
+    },
+    admitQueue: async (_path, { issue }) => {
+      if (issue === first) firstAdmitted = true;
+      if (issue === second) secondAdmitted = true;
+      return selected(issue);
+    },
+    recordOutcome: async (_path, { issue }, { reason }) => {
+      events.push({ name: 'reported', issue, reason });
+      return true;
+    },
+    releaseSlot: async (_path, { issue }, delivered) => {
+      assert.equal(delivered, issue === second);
+      released.push(issue);
+      return true;
+    },
+    deliver: async (_path, _actor, { assignment }) => {
+      assert.equal(assignment.issue, second);
+      events.push({ name: 'merged', issue: second });
+      return { status: 'delivered', reason: null };
+    },
+  });
+  adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueueIssue: 'admitQueue', releaseManagementQueueSlot: 'releaseSlot', assignWorkflowTask: 'assign' });
+  adapter('runtime/management-observation.js', { recordManagementTaskOutcome: 'recordOutcome' });
+  adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
+  const { queuePasses } = await import('../../../workflows/v39/management/queue.ts');
+  assert.equal(await runEffect(queuePasses(queueLane(input))), 'STOP is active');
+  assert.equal(events.find(event => event.name === 'rework-implementation-1').thread, worker.threadId);
+  assert.match(events.find(event => event.name === 'reported').reason, /positive PR number/);
+  assert.deepEqual(released, [first, second]);
+  assert.deepEqual(events.find(event => event.name === 'merged'), { name: 'merged', issue: second });
+}
+
 async function checkQueueIntake(input) {
   let reads = 0;
   fixture.observeQueue = async () => ({ stopped: ++reads > 1, candidates: [], triage: [901, 902], slots: 1, cursor: null });
@@ -559,6 +617,8 @@ try {
     await checkQueueDelivery(input);
   } else if (['queue-admission-failure', 'queue-refill'].includes(failure)) {
     await checkQueueContinuity(input);
+  } else if (invalidQueue) {
+    await checkInvalidQueue(input);
   } else if (failure === 'queue-intake') {
     await checkQueueIntake(input);
   } else if (wrongBaseWorker) {

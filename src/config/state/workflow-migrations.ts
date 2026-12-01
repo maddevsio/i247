@@ -1,25 +1,25 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { dirname, extname, join } from 'node:path';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { FactoryConfig } from '../config.js';
 import { safePath, stateLocation } from './state-path.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 
-type Migration = string | ((database: DatabaseSync) => void);
-const migrationNumberWidth = 4;
-const migrationDirectory = new URL('./migrations/', import.meta.url);
-const extension = extname(import.meta.filename);
-const entries = readdirSync(migrationDirectory).filter(name => name.endsWith(extension) && !name.endsWith('.d.ts')).sort();
-const migrations = await Promise.all(entries.map(async (name, index) => {
-  const prefix = String(index + 1).padStart(migrationNumberWidth, '0');
-  if (!/^\d{4}-[a-z][a-z0-9-]*\.[jt]s$/.test(name) || !name.startsWith(`${prefix}-`)) {
-    throw new Error(`Invalid workflow migration ${name}; expected revision ${prefix}`);
-  }
-  const { default: migrate } = await import(new URL(name, migrationDirectory).href) as { default: Migration };
-  return migrate;
-}));
+import revision1 from './migrations/0001-initial-schema.js';
+import revision2 from './migrations/0002-management-facts.js';
+import revision3 from './migrations/0003-exact-decisions.js';
+import revision4 from './migrations/0004-management-policy.js';
+import revision5 from './migrations/0005-workflow-delivery.js';
+import revision6 from './migrations/0006-notifications.js';
+import revision7 from './migrations/0007-fact-retention.js';
+import revision8 from './migrations/0008-task-queue.js';
+import revision9 from './migrations/0009-runtime-pin.js';
+import revision10 from './migrations/0010-launch-keys.js';
+import revision11 from './migrations/0011-queue-checkpoint.js';
+import revision12 from './migrations/0012-batch-delivery.js';
 
+const migrations = [revision1, revision2, revision3, revision4, revision5, revision6, revision7, revision8, revision9, revision10, revision11, revision12];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const workflowRuntimePinRevision = 9;

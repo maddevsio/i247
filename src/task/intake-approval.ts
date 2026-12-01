@@ -54,13 +54,23 @@ export function intakeStatus(policy: IntakePolicy, issue: IntakeIssue, readyLabe
   const trusted = Boolean(event && policy.trustedApprovers?.some(login => login.toLowerCase() === event.login.toLowerCase()));
   const knownProvenance = trusted ? 'trusted' : 'external';
   const provenance = event ? knownProvenance : 'unknown';
-  return { authorId: event?.login ?? null, requirements: scope, provenance,
-    approved: Boolean(hasReady && scope && (!policy.trustedApprovers || trusted && event?.current)) };
+  const reason = readinessRefusal(hasReady, scope, policy.trustedApprovers, event, trusted, readyLabel);
+  return { authorId: event?.login ?? null, requirements: scope, provenance, approved: reason === null, reason };
+}
+
+function readinessRefusal(hasReady: boolean, scope: string | null, approvers: string[] | undefined,
+  event: ReturnType<typeof latestReady>, trusted: boolean, label: string) {
+  if (!hasReady) return `Missing READY label ${label}.`;
+  if (!scope) return 'The issue has no valid requirements snapshot.';
+  if (!approvers) return null;
+  if (!event) return `GitHub could not confirm the last application of ${label}.`;
+  if (!trusted) return `The last application of ${label} was by untrusted GitHub user ${event.login}.`;
+  if (!event.current) return `Ask a trusted maintainer to reapply ${label} after the latest issue edit.`;
+  return null;
 }
 
 export function requireIntakeApproval(policy: IntakePolicy, issue: IntakeIssue, label: string): string {
   const status = intakeStatus(policy, issue, label, true);
-  const scope = status.approved && status.requirements;
-  if (!scope) throw new TaskAdmissionBlocked(`READY approval could not be confirmed. Ask a trusted maintainer to reapply ${label} after the latest issue edit.`);
-  return scope;
+  if (status.reason !== null) throw new TaskAdmissionBlocked(status.reason);
+  return status.requirements!;
 }
