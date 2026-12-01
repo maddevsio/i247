@@ -9,3 +9,13 @@ Follow the [workflow execution and recovery ADR](adr/active/t3-workflow-executio
 - Prefer portable Node.js APIs. Expose installation-specific timeouts, filters, and query limits through project configuration.
 
 Verify the query limit, timeout, and calling workflow's error transition with controlled external responses. Measure a typical run and confirm that T3 stays responsive during external waits.
+
+The management queue keeps confirmed READY results when a label-history read
+fails. Its supervisor receives a message like this once per observed condition:
+
+```text
+#43: READY label history unavailable. Workflow will retry. Inspect with i247 task-status --issue 43 --format json.
+```
+
+If the queue page itself is unavailable, the workflow reports the failure and
+retries the page. A successful observation needs no supervisor action.

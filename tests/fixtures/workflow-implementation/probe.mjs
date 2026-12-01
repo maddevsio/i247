@@ -11,6 +11,8 @@ const before = 'a'.repeat(40);
 const after = (failure === 'infinite' ? '3' : 'b').repeat(40);
 const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2', '3'][attempt].repeat(40);
 let recorded;
+const scopeChanged = ['approved-scope-change', 'approved-scope-stop'].includes(failure);
+const revisedScope = 'new-approved-scope';
 const invalidQueue = failure === 'queue-invalid-exhausted';
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const supervisor = { ...worker, threadId: 'supervisor' };
@@ -96,8 +98,14 @@ globalThis.T3 = {
   }),
   wait: (name, options) => effect(() => { events.push({ name, timeout: options.timeout }); return { _tag: 'None' }; }),
   stop: reason => effect(() => { throw new Error(reason); }),
+  title: value => effect(() => { events.push({ name: 'title', value }); }),
 };
 globalThis.T3.agent.try = (name, options) => effect(() => {
+  if (name.endsWith('-ready-observation')) {
+    assert.deepEqual(options.thread, supervisor);
+    events.push({ name, brief: options.brief });
+    return { outcome: 'done', thread: supervisor, value: { report: 'Observed.' } };
+  }
   if (name.endsWith('-intake-triage')) {
     assert.deepEqual(options.thread, supervisor);
     assert.equal(options.brief, 'READY issues in team/target awaiting intake approval: [901,902]. They have not been assigned. Flag any approval that needs a maintainer decision and continue your current supervisor work.');
@@ -146,14 +154,21 @@ const fixture = {
   },
   submit: async (_path, observed, thread, value, rerun, step, checkpointSignal) => {
     assert.equal(checkpointSignal, signal);
-    assert.deepEqual(observed, assignment);
     assert.deepEqual(thread, worker);
     assert.equal(value.pr, 17);
+    if (scopeChanged && observed.requirements === assignment.requirements) {
+      if (!events.some(event => event.name === 'record-candidate-0-wait')) return { blocked: 'Maintainer must reapply READY.' };
+      return { reconcile: revisedScope, retiredHead: value.head };
+    }
+    assert.deepEqual(observed, scopeChanged ? { ...assignment, requirements: revisedScope } : assignment);
     if (rerun) {
       assert.deepEqual(rerun.previous, recorded);
       assert.equal(value.head, headFor(rerun.attempt));
     }
     assert(step === 'implement-approved-issue' || step.startsWith('rework-implementation-'));
+    if (failure === 'registration-retry' && !events.some(event => event.name === 'record-candidate-0-retry-2')) {
+      return { retryAfterMs: 25 };
+    }
     recorded = candidate(value.head);
     return { candidate: recorded };
   },
@@ -236,7 +251,7 @@ const fixture = {
   },
   admit: async (_path, _assignment, selected, checkpointSignal) => {
     assert.equal(checkpointSignal, signal);
-    assert.deepEqual(selected, candidate(initialRecovery || ['green', 'read-recovery', 'infra-retry', 'base-retry', 'sequential-review', 'overlap-green'].includes(failure) ? before : after));
+    assert.deepEqual(selected, candidate(initialRecovery || ['green', 'registration-retry', 'read-recovery', 'infra-retry', 'base-retry', 'sequential-review', 'overlap-green'].includes(failure) ? before : after));
     const fresh = events.filter(event => event.name === 'decision-receipt' && event.head === selected.head);
     assert.deepEqual(fresh.map(event => event.purpose), ['review', 'acceptance']);
     return { review: verdictUrl, acceptance: verdictUrl, ci: checked };
@@ -462,10 +477,13 @@ async function checkInvalidQueue(input) {
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   const { queuePasses } = await import('../../../workflows/v39/management/queue.ts');
   assert.equal(await runEffect(queuePasses(queueLane(input))), 'STOP is active');
-  assert.equal(events.find(event => event.name === 'rework-implementation-1').thread, worker.threadId);
-  assert.match(events.find(event => event.name === 'reported').reason, /positive PR number/);
+  const request = events.find(event => event.name === 'rework-implementation-1');
+  const blocker = events.find(event => event.name === 'reported');
+  assert.equal(request.thread, worker.threadId);
+  assert.match(blocker.reason, /positive PR number/);
   assert.deepEqual(released, [first, second]);
   assert.deepEqual(events.find(event => event.name === 'merged'), { name: 'merged', issue: second });
+  console.log(JSON.stringify({ reworkRequest: request.brief, blocker: blocker.reason, released, merged: second }));
 }
 
 async function checkQueueIntake(input) {
@@ -475,6 +493,24 @@ async function checkQueueIntake(input) {
   const { queuePasses } = await import('../../../workflows/v39/management/queue.ts');
   assert.equal(await runEffect(queuePasses(queueLane(input))), 'STOP is active');
   assert.deepEqual(events.map(event => event.name), ['restore-queue-candidates', 'queue-1', 'queue-1-intake-triage', 'queue-1-wait', 'queue-2']);
+}
+
+async function checkReadyObservation(input) {
+  let reads = 0;
+  fixture.observeQueue = () => {
+    reads++;
+    if (reads === 3) throw new Error('GitHub observation failed');
+    return { stopped: reads > 3, candidates: [], slots: 1, cursor: null, unverified: [43] };
+  };
+  adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue' });
+  const { queuePasses } = await import('../../../workflows/v39/management/queue.ts');
+  assert.equal(await runEffect(queuePasses(queueLane(input))), 'STOP is active');
+  const output = events.filter(event => event.name.endsWith('-ready-observation')).map(event => event.brief);
+  assert.deepEqual(output, [
+    '#43: READY label history unavailable. Workflow will retry. Inspect with i247 task-status --issue 43 --format json.',
+    'Could not read the GitHub READY queue. The workflow will retry.',
+  ]);
+  console.log(JSON.stringify({ readyObservation: output }));
 }
 
 async function checkSupervisorHandoff(input) {
@@ -563,6 +599,7 @@ try {
   for (const module of ['runtime', 'task', 'ci', 'publication', 'delivery']) mkdirSync(join(sandbox, module));
   writeFileSync(join(sandbox, 'package.json'), '{"type":"module"}');
   adapter('task/workflow-task-admission.js', { assignWorkflowTask: 'assign' });
+  writeFileSync(join(sandbox, 'task/workflow-requirements.js'), `export const workflowReconciliationStopped = () => ${failure === 'approved-scope-stop'};`);
   adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', registerImplementation: 'submit' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', restoreWorkflowDecision: 'restoreDecision', checkWorkflowDeliveryAdmission: 'admit' });
@@ -575,7 +612,30 @@ try {
     if (blocker) await assert.rejects(run, blocker);
     else assert.equal((await run).status, 'accepted');
   };
-  if (['invalid-submission', 'invalid-exhausted'].includes(failure)) {
+  if (failure === 'management-title') {
+    const { default: management } = await import('../../../workflows/v39/management.ts');
+    for (const id of ['7c19e4a2aaaaaaaa', '7c19e4a2aaaaaaaa', '1b27a963aaaaaaaa']) {
+      const run = management.run({ ...input, project: 'fixture' }, { id });
+      await run.next().value();
+    }
+    assert.deepEqual(events.map(event => event.value), ['7c19e4a2', '7c19e4a2', '1b27a963']);
+  } else if (scopeChanged) {
+    const stopped = failure === 'approved-scope-stop';
+    await expectOutcome(stopped ? /candidate saved for restart/ : undefined);
+    const reopen = events.filter(event => event.name === 'rework-implementation-1');
+    assert.equal(reopen.length, stopped ? 0 : 1);
+    if (!stopped) {
+      assert.equal(reopen[0].thread, worker.threadId);
+      assert.match(reopen[0].brief, /new-approved-scope.*task-reconcile.*same-worker/);
+      assert.equal(recorded.head, after);
+    }
+    assert.equal(events.filter(event => event.name === 'reconcile-stop-1').length, 1);
+    assert.equal(events.find(event => event.name === 'record-candidate-0-wait').timeout, '60000 millis');
+  } else if (failure === 'registration-retry') {
+    await expectOutcome();
+    assert.equal(events.filter(event => event.name === 'implement-approved-issue').length, 1);
+    assert.deepEqual(events.filter(event => event.name.startsWith('record-candidate-') && event.timeout).map(event => event.timeout), ['25 millis', '50 millis']);
+  } else if (['invalid-submission', 'invalid-exhausted'].includes(failure)) {
     await expectOutcome(failure === 'invalid-exhausted' ? /Rework limit reached.*positive PR number/ : undefined);
     const retry = events.find(event => event.name === 'rework-implementation-1');
     assert.equal(retry.thread, worker.threadId);
@@ -630,6 +690,8 @@ try {
     await checkQueueContinuity(input);
   } else if (invalidQueue) {
     await checkInvalidQueue(input);
+  } else if (failure === 'queue-ready-observation') {
+    await checkReadyObservation(input);
   } else if (failure === 'queue-intake') {
     await checkQueueIntake(input);
   } else if (wrongBaseWorker) {

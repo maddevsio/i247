@@ -7,6 +7,8 @@ import { runtime, scope, taskOperations } from '../shared.ts';
 const page = Schema.Struct({
   stopped: Schema.Boolean, candidates: Schema.Array(Schema.Number),
   triage: Schema.optional(Schema.Array(Schema.Number)),
+  unverified: Schema.optional(Schema.Array(Schema.Number)),
+  unavailable: Schema.optional(Schema.Boolean),
   slots: Schema.NullOr(Schema.Number), cursor: Schema.NullOr(Schema.String),
 });
 type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; supervisor: T3Thread; repository: string; role: string };
@@ -17,6 +19,7 @@ export function queuePasses(lane: Lane) {
   // One producer serializes selections. Admitted children own their slot until release.
   return Effect.awaitAllChildren(Effect.gen(function* () {
     let cursor: string | null = null;
+    let lastDiagnostic = '';
     let outcome: T3Exit<string | null> | undefined;
     const startTask = (round: string, assignment: typeof scope.Type, resume?: Resume) => Effect.forkChild(Effect.gen(function* () {
       const work = Effect.gen(() => runQueuedTask(lane, round, assignment, resume));
@@ -35,6 +38,9 @@ export function queuePasses(lane: Lane) {
       const observed: typeof page.Type = yield* observeQueue(lane, round, cursor);
       if (outcome) return yield* outcome;
       if (observed.stopped) return 'STOP is active';
+      const diagnostic = readyDiagnostic(observed);
+      if (diagnostic && lastDiagnostic !== diagnostic) yield* notifyReadyDiagnostic(lane, round, diagnostic);
+      lastDiagnostic = diagnostic;
       if (observed.triage?.length) yield* routeIntake(lane, round, observed.triage);
       if (observed.slots && observed.candidates.length) {
         const selection = yield* selectQueue(lane, round, observed.candidates, observed.slots);
@@ -58,14 +64,29 @@ function routeIntake(lane: Lane, round: string, issues: readonly number[]) {
   });
 }
 
+function readyDiagnostic(observed: typeof page.Type) {
+  if (observed.unavailable) return 'Could not read the GitHub READY queue. The workflow will retry.';
+  if (!observed.unverified?.length) return '';
+  return observed.unverified.map(issue => `#${issue}: READY label history unavailable. Workflow will retry. Inspect with i247 task-status --issue ${issue} --format json.`).join('\n');
+}
+
+function notifyReadyDiagnostic(lane: Lane, round: string, diagnostic: string) {
+  return T3.agent.try(`${round}-ready-observation`, {
+    thread: lane.supervisor,
+    brief: diagnostic,
+    returns: Schema.Struct({ report: Schema.String }),
+  });
+}
+
 function observeQueue(lane: Lane, round: string, cursor: string | null) {
   return T3.step(round, { returns: page }, Effect.tryPromise(async signal => {
     try {
       const operations = await taskOperations(lane.runtimeRoot);
-      return await operations.observeManagementQueue(lane.configPath, lane.run, cursor, signal);
+      const observed = await operations.observeManagementQueue(lane.configPath, lane.run, cursor, signal);
+      return { ...observed, unverified: observed.unverified, unavailable: undefined };
     } catch {
       signal.throwIfAborted();
-      return { stopped: false, candidates: [], slots: null, cursor: null, triage: undefined };
+      return { stopped: false, candidates: [], slots: null, cursor: null, triage: undefined, unverified: undefined, unavailable: true };
     }
   }));
 }
@@ -103,7 +124,7 @@ function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type
   }
   const { configPath, runtimeRoot, launcherPath } = lane;
   const finished = yield* T3.invoke(`run-queued-task-${assignment.issue}`, task, { configPath, runtimeRoot, launcherPath, assignment, recheck: undefined, resume }, { key: assignment.run });
-  if (finished.outcome === 'completed') return yield* finishDelivery(lane, round, assignment, finished.value);
+  if (finished.outcome === 'completed') return yield* finishDelivery(lane, round, { ...assignment, requirements: finished.value.requirements ?? assignment.requirements }, finished.value);
   if (finished.reason === savedForRestart) return 'STOP is active';
   yield* reportBlocker(lane, round, assignment, finished.reason);
   return yield* releaseSlot(lane, round, assignment, false);

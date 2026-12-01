@@ -1,3 +1,4 @@
+import { runWorkflowCheck } from './workflow-check-process.js';
 import { selectedConfigSource } from '../config/config-source.js';
 import { optionalConfiguredValue } from '../config/environment-reference.js';
 import { readRoleContextBudget } from '../sensors/thread-observation/role-budget.js';
@@ -125,7 +126,14 @@ export function managementRoleContext(path: string, audience: ManagementAudience
 }
 
 /** Unknown observations preserve the last known readiness period. */
-export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[]) {
+export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[]): ReturnType<typeof checkCoordinatorFlow>;
+export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[], signal: AbortSignal): Promise<ReturnType<typeof checkCoordinatorFlow>>;
+export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[], signal?: AbortSignal) {
+  if (signal) return runWorkflowCheck<ReturnType<typeof checkCoordinatorFlow>>(new URL(import.meta.url), 'observeCoordinatorFlow', [path, run, recorded], signal);
+  return checkCoordinatorFlow(path, run, recorded);
+}
+
+function checkCoordinatorFlow(path: string, run: string, recorded: readonly number[]) {
   try {
     const config = loadConfig(path);
     const key = managementKey(path);

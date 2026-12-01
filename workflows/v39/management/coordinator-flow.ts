@@ -10,8 +10,8 @@ type FlowScope = typeof runtime.Type & { run: string };
 export function* observeCoordinatorReadiness(scope: FlowScope, round: string, recorded: readonly number[]) {
   const { configPath, runtimeRoot, run } = scope;
   // The diagnostic is part of the observation checkpoint, including its final STOP check.
-  const result = yield* T3.step(`${round}-flow`, { returns: observation }, Effect.tryPromise(async () => {
-    return (await observationOperations(runtimeRoot)).observeCoordinatorFlow(configPath, run, recorded);
+  const result = yield* T3.step(`${round}-flow`, { returns: observation }, Effect.tryPromise(async signal => {
+    return (await observationOperations(runtimeRoot)).observeCoordinatorFlow(configPath, run, recorded, signal);
   }));
   return result ?? { stopped: false, recorded };
 }

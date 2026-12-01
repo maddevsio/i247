@@ -48,17 +48,30 @@ export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<numb
   if (!observed.activeLabel || observed.active.pageInfo.hasNextPage) return null;
   const occupied = new Set([...active, ...observed.active.nodes.map(issue => issue.number)]);
   if (occupied.size >= ceiling && !page?.queue) return null;
+  return projectReadyPage(config, contract, observed, occupied, Boolean(page?.waiting));
+}
+
+function projectReadyPage(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>,
+  observed: z.infer<typeof response>['repository'], occupied: ReadonlySet<number>, waiting: boolean) {
   const issues = observed.issues;
   const triage: number[] = [];
+  const unverified: number[] = [];
   const states = issues.nodes.map(issue => {
-    assertNativeIdentity(repository, issue.number, issue);
+    assertNativeIdentity(contract.repository, issue.number, issue);
     const label = config.policy.taskReadyLabel;
-    const hasReady = (!contract.trustedApprovers && page?.waiting) || issue.labels.nodes.some(current => taskLabelEqual(current.name, label));
-    const { approved } = intakeStatus(contract, issue, label, Boolean(hasReady));
-    if (!approved && !occupied.has(issue.number)) triage.push(issue.number);
-    return [issue.number, approved && readyState(config, issue, occupied, page?.waiting ?? false)] as const;
+    const hasReady = (!contract.trustedApprovers && waiting) || issue.labels.nodes.some(current => taskLabelEqual(current.name, label));
+    if (occupied.has(issue.number)) return [issue.number, false] as const;
+    let approved: boolean;
+    try {
+      ({ approved } = intakeStatus(contract, issue, label, Boolean(hasReady)));
+    } catch {
+      unverified.push(issue.number);
+      return [issue.number, null] as const;
+    }
+    if (!approved) triage.push(issue.number);
+    return [issue.number, approved && readyState(config, issue, occupied, waiting)] as const;
   });
-  return { states, ...(triage.length ? { triage } : {}), complete: !issues.pageInfo.hasNextPage, cursor: issues.pageInfo.endCursor, external: observed.active.nodes.map(issue => issue.number) };
+  return { states, ...(triage.length ? { triage } : {}), ...(unverified.length ? { unverified } : {}), complete: !issues.pageInfo.hasNextPage, cursor: issues.pageInfo.endCursor, external: observed.active.nodes.map(issue => issue.number) };
 }
 
 function queueQueryOptions(config: FactoryConfig, page?: { cursor: string | null; waiting: boolean }): Record<string, string> {

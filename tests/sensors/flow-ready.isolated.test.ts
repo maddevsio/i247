@@ -110,3 +110,25 @@ it('reads one bounded page for the approved waiting label and exposes the next c
     expect(read.mock.lastCall?.[1]).toMatchObject({ ready: 'waiting', cursor: 'current' });
   });
 });
+
+it('keeps confirmed results on a bounded page when one trusted history times out', async () => {
+  await withStartupFixture(async ({ config }) => {
+    configureManagement(config, true);
+    config.githubReadiness!.trustedApprovers = ['approver'];
+    config.tasks.maxActive = 3;
+    const checked = issue(42);
+    const read = vi.spyOn(github, 'githubGraphqlRequest')
+      .mockReturnValueOnce(result(page([checked, issue(43)])))
+      .mockReturnValueOnce({ repository: { issue: {
+        body: checked.body, lastEditedAt: null, timelineItems: {
+          pageInfo: { hasPreviousPage: false, startCursor: null },
+          nodes: [{ createdAt: '2026-12-01T12:00:00Z', label: { name: 'ready' }, actor: { login: 'approver' } }],
+        },
+      } } })
+      .mockImplementationOnce(() => { throw new Error('GitHub read timed out'); });
+    expect(observeReadyWork(config, new Set())).toMatchObject({
+      states: [[42, true], [43, null]], unverified: [43], complete: true,
+    });
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+});

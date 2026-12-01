@@ -4,6 +4,7 @@ export function selectWorkflowSchemaBeforeRuntimePins(path: string) {
   const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(path);
   try {
     database.exec(`
+      DROP TABLE workflow_scope_reconciliation;
       DROP TABLE workflow_batch_plan;
       DROP TABLE workflow_batch_ready;
       ALTER TABLE workflow_delivery DROP COLUMN batch_candidate;
@@ -21,6 +22,7 @@ export function selectWorkflowSchemaBeforeRuntimePins(path: string) {
 /** Re-create the prior installation format, including its head-only decision identity. */
 export function selectPriorWorkflowSchema(database: DatabaseSync, version: 0 | 1) {
   database.exec(`
+    DROP TABLE IF EXISTS workflow_scope_reconciliation;
     DROP TABLE IF EXISTS workflow_runtime_pin;
     DROP TABLE IF EXISTS workflow_batch_plan;
     DROP TABLE IF EXISTS workflow_batch_ready;

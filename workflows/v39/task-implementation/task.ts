@@ -1,12 +1,8 @@
 import { model, openRole, runtime, scope, taskOperations } from '../shared.ts';
+import { confirmReconciliationMayStart, reconciliationBrief } from './reconcile.ts';
+import { candidateType, implementationAttempt, workerOps } from './registration.ts';
 import { candidateCheckpoint, candidateProgress, checkpoint, savedForRestart } from './checkpoint.ts';
 
-const submission = Schema.Struct({ pr: Schema.Number, head: Schema.String });
-const candidateType = Schema.Struct({ ...submission.fields, repository: Schema.String });
-const registration = Schema.Union([
-  Schema.Struct({ candidate: candidateType }),
-  Schema.Struct({ refusal: Schema.String }),
-]);
 const workerType = Schema.Struct({ threadId: Schema.String, environment: Schema.String });
 const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, reviewBeforeCi: Schema.Boolean, reworkLimit: Schema.Union([Schema.Number, Schema.Literal("infinite")]), model });
 const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.String, negative: Schema.String, model });
@@ -22,10 +18,6 @@ export const resumedCandidate = Schema.Struct({ candidate: candidateType, worker
 type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: typeof recheckType.Type; resume?: typeof resumedCandidate.Type };
 type Candidate = typeof candidateType.Type;
 
-function workerOps(input: Input) {
-  return import(new URL('../task/workflow-implementation.js', input.runtimeRoot).href) as Promise<typeof import('../../../src/task/workflow-implementation.js')>;
-}
-
 function decisions(input: Input) {
   return import(new URL('../publication/workflow-decisions.js', input.runtimeRoot).href) as Promise<typeof import('../../../src/publication/workflow-decisions.js')>;
 }
@@ -38,30 +30,46 @@ export const task = T3.workflow('i247-task-implementation', {
 }));
 
 function* implement(input: Input) {
-  const { configPath, assignment, launcherPath } = input;
+  const { configPath, assignment } = input;
   const confirmed = yield* checkpoint('confirm-approved-assignment', scope,
     async () => (await taskOperations(input.runtimeRoot)).assignWorkflowTask(configPath, assignment.issue));
   if (confirmed.run !== assignment.run || confirmed.requirements !== assignment.requirements) return yield* T3.stop('Assignment or approved requirements changed');
   const route = yield* checkpoint('implementer-route', setup,
     async () => (await workerOps(input)).implementationRoute(configPath, assignment.issue));
   const { worker, bound } = yield* implementationWorker(input, route);
+  return yield* implementationPasses(input, route, worker, bound);
+}
 
+function* implementationPasses(initial: Input, route: typeof setup.Type, worker: T3Thread, bound: T3Thread) {
+  let input = initial;
+  const { configPath, assignment, launcherPath } = initial;
   const seenHeads = new Set<string>();
   let previous: Candidate | undefined;
   let rework = '';
+  let reconciling = false;
   const { reworkLimit } = route;
   for (let attempt = 0; reworkLimit === "infinite" || attempt <= reworkLimit; attempt++) {
     const prior = previous;
-    if (prior) yield* candidateCheckpoint(input, `authorize-rework-${attempt}`, Schema.Boolean,
-      async () => (await workerOps(input)).prepareImplementationRework(configPath, assignment, bound, prior));
+    if (prior && !reconciling) yield* candidateCheckpoint(input, `authorize-rework-${attempt}`, Schema.Boolean,
+      async () => (await workerOps(input)).prepareImplementationRework(configPath, input.assignment, bound, prior));
+    yield* confirmReconciliationMayStart(input, attempt, reconciling, Boolean(prior));
     const result = yield* implementationAttempt(input, worker, { prior, rework, attempt, seenHeads, route });
+    if ('stopped' in result) return yield* stopReconciliation(input, attempt, prior);
+    if ('reconcile' in result) {
+      reconciling = true;
+      seenHeads.add(result.retiredHead);
+      input = { ...input, assignment: { ...input.assignment, requirements: result.reconcile } };
+      rework = reconciliationBrief(input, bound, route.role);
+      continue;
+    }
     if ('refusal' in result) {
       rework = result.refusal;
       continue;
     }
+    reconciling = false;
     const { candidate } = result;
     seenHeads.add(candidate.head);
-    if (assignment.run.endsWith(`/issue-${assignment.issue}`) && (yield* pauseCandidate(input, attempt))) {
+    if (yield* pauseQueueCandidate(input, attempt)) {
       return yield* T3.stop(savedForRestart);
     }
     const outcome = yield* evaluateCandidate(input, route, candidate, worker, attempt);
@@ -86,37 +94,21 @@ function* implementationWorker(input: Input, route: typeof setup.Type) {
   return { worker, bound };
 }
 
+function* stopReconciliation(input: Input, attempt: number, prior?: Candidate) {
+  if (prior) yield* pauseQueueCandidate(input, attempt);
+  return yield* T3.stop(savedForRestart);
+}
+
+function* pauseQueueCandidate(input: Input, attempt: number) {
+  if (!input.assignment.run.endsWith(`/issue-${input.assignment.issue}`)) return false;
+  return yield* pauseCandidate(input, attempt);
+}
+
 function pauseCandidate(input: Input, attempt: number) {
   return checkpoint(`candidate-stop-${attempt}`, Schema.Boolean, async () => {
     const operations = await taskOperations(input.runtimeRoot);
     return operations.saveQueueCandidateOnStop(input.configPath, input.assignment, attempt === 0 ? input.resume?.progress ?? undefined : undefined);
   });
-}
-
-function* implementationAttempt(input: Input, worker: T3Thread, request: Parameters<typeof requestImplementation>[2]) {
-  if (input.resume && request.attempt === 0) return { candidate: input.resume.candidate };
-  return yield* requestImplementation(input, worker, request);
-}
-
-function* requestImplementation(input: Input, worker: T3Thread, { prior, rework, attempt, seenHeads, route }: {
-  prior: Candidate | undefined; rework: string; attempt: number; seenHeads: ReadonlySet<string>; route: typeof setup.Type;
-}) {
-    const { configPath, assignment } = input;
-    const step = attempt ? `rework-implementation-${attempt}` : 'implement-approved-issue';
-    const work = yield* T3.agent(step, {
-      thread: worker,
-      brief: prior
-        ? `Revise PR https://github.com/${prior.repository}/pull/${prior.pr} at ${prior.head}. ${rework} Stay within approved issue #${assignment.issue}. Run make quick and push a new commit to the same branch and PR. Return its number and full head SHA as pr and head. Leave CI, decisions and delivery to the workflow.`
-        : `Implement only the approved scope at https://github.com/${route.repository}/issues/${assignment.issue}. ${rework ? `Previous submission refused: ${rework} ` : ''}Run make quick, push ${route.branch} and open one ready PR into ${route.base} with a separate Closes #${assignment.issue} line. Return pr and full head SHA. Leave CI, decisions and delivery to the workflow.`,
-      returns: submission,
-    });
-    return yield* checkpoint(`record-candidate-${attempt}`, registration, async signal => {
-      const { pr, head } = work.value;
-      if (!Number.isSafeInteger(pr) || pr <= 0) return { refusal: `Expected a positive PR number, received ${pr}.` };
-      if (!/^[a-f0-9]{40}$/.test(head)) return { refusal: 'Expected a full 40-character GitHub head SHA.' };
-      if (seenHeads.has(head)) return { refusal: 'The implementer returned an already evaluated head.' };
-      return (await workerOps(input)).registerImplementation(configPath, assignment, work.thread, work.value, prior ? { attempt, previous: prior } : null, step, signal);
-    });
 }
 
 function* evaluateCandidate(input: Input, route: typeof setup.Type, candidate: Candidate, worker: T3Thread, attempt: number) {
@@ -159,16 +151,16 @@ function* recheckCandidate(input: Input, recheck: typeof recheckType.Type) {
   if (!review.approved) return yield* T3.stop(`Candidate recheck review refused: ${review.publication}`);
   const acceptance = yield* decide(input, project, candidate, checked, 'acceptance', 0, ordinal);
   if (!acceptance.approved) return yield* T3.stop(`Candidate recheck acceptance refused: ${acceptance.publication}`);
-  return { status: 'accepted', ...candidate, ci: checked, review: review.publication, acceptance: acceptance.publication };
+  return { status: 'accepted', requirements: input.assignment.requirements, ...candidate, ci: checked, review: review.publication, acceptance: acceptance.publication };
 }
 
 function* acceptedResult(input: Input, candidate: Candidate, checked: typeof ci.Type, review: string, acceptance: string, attempt: number) {
   const { configPath, assignment } = input;
   // Queue delivery checks the live revision and both publications before any merge.
-  if (assignment.run.endsWith(`/issue-${assignment.issue}`)) return { status: 'accepted', ...candidate, ci: checked, review, acceptance };
+  if (assignment.run.endsWith(`/issue-${assignment.issue}`)) return { status: 'accepted', requirements: assignment.requirements, ...candidate, ci: checked, review, acceptance };
   const admission = yield* checkpoint(`delivery-admission-${attempt}`, Schema.Struct({ review: Schema.String, acceptance: Schema.String, ci }),
     async signal => (await decisions(input)).checkWorkflowDeliveryAdmission(configPath, assignment, candidate, signal));
-  return { status: 'accepted', ...candidate, ...admission };
+  return { status: 'accepted', requirements: assignment.requirements, ...candidate, ...admission };
 }
 
 function* startCandidateReview(input: Input, project: string, candidate: Candidate, attempt: number) {

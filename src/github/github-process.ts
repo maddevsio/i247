@@ -84,7 +84,7 @@ function retryRead(error: unknown, read: boolean, attempt: number, github: boole
   if (!github || !observation.transient) throw error;
   const backoff = readRetryStepMs * (attempt + 1);
   const delay = refusalDelay(observation.header, read ? backoff : uncertainWriteDelayMs, Date.now());
-  if (!read || attempt === lastReadRetryAttempt || delay > backoff) throw new GithubTransient(`GitHub temporarily unavailable; retry the same command after ${Math.ceil(delay / millisecondsPerSecond)}s (observe the outcome before repeating a write)`);
+  if (!read || attempt === lastReadRetryAttempt || delay > backoff) throw new GithubTransient(`GitHub temporarily unavailable; retry the same command after ${Math.ceil(delay / millisecondsPerSecond)}s (observe the outcome before repeating a write)`, delay);
   progressWait(delay, `GitHub retry/backoff retry-after ${delay / millisecondsPerSecond}s`);
 }
 

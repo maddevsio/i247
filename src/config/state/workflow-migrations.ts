@@ -18,13 +18,15 @@ import revision9 from './migrations/0009-runtime-pin.js';
 import revision10 from './migrations/0010-launch-keys.js';
 import revision11 from './migrations/0011-queue-checkpoint.js';
 import revision12 from './migrations/0012-batch-delivery.js';
+import revision13 from './migrations/0013-reconcile-ready.js';
 
-const migrations = [revision1, revision2, revision3, revision4, revision5, revision6, revision7, revision8, revision9, revision10, revision11, revision12];
+const migrations = [revision1, revision2, revision3, revision4, revision5, revision6, revision7, revision8, revision9, revision10, revision11, revision12, revision13];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const workflowRuntimePinRevision = 9;
 export const policyStorageRevision = 4;
 export const queueStorageRevision = 8;
+export const scopeReconciliationRevision = 13;
 
 function tableExists(database: DatabaseSync, name: string) {
   return database.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?").get(name) !== undefined;

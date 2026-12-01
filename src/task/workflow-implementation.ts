@@ -1,3 +1,4 @@
+import { GithubTransient } from '../github/github-limit-error.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { reviewBeforeCi } from '../config/workflow.js';
 import { queueCapacity } from '../runtime/management-queue-scope.js';
@@ -13,8 +14,9 @@ import { closesIssue } from '../github/repository-alias.js';
 import { github } from '../pr/pr-observation.js';
 import { assertManagementRunning, bindWorkflowImplementer, managementKey, readWorkflowTaskState, recordWorkflowCandidate, requireWorkflowRework, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
 import { readTaskAgentReceipt, verifyTaskAgentReceipt } from '../runtime/workflow-receipts.js';
-import { assignWorkflowTask, assertCurrentWorkflowScope } from './workflow-task-admission.js';
+import { assignWorkflowTask, assertCurrentWorkflowScope, WorkflowRequirementsChanged } from './workflow-task-admission.js';
 
+import { observeRequirementsChange } from './workflow-requirements.js';
 import { workflowRole } from '../runtime/workflow-role.js';
 
 const defaultBranch = z.object({ default_branch: z.string().min(1) });
@@ -93,7 +95,9 @@ export async function submitImplementation(configPath: string, assignment: Workf
     { repository: route.repository, pr: submission.pr, head: submission.head }, rework?.previous);
 }
 
-type Registration = { candidate: WorkflowCandidate } | { refusal: string };
+type Registration = { candidate: WorkflowCandidate } | { refusal: string } | { retryAfterMs: number }
+  | { reconcile: string; retiredHead: string } | { blocked: string } | { stopped: true };
+const registrationRetryMs = 2_000;
 
 export async function registerImplementation(configPath: string, assignment: WorkflowAssignment, thread: Thread, submission: Submission,
   rework: Rework | null, step: string, signal?: AbortSignal): Promise<Registration> {
@@ -101,9 +105,19 @@ export async function registerImplementation(configPath: string, assignment: Wor
   try {
     return { candidate: await submitImplementation(configPath, assignment, thread, submission, rework ?? undefined, step) };
   } catch (error) {
+    if (error instanceof WorkflowRequirementsChanged) return observeReconciliation(configPath, assignment, submission.head);
+    if (error instanceof GithubTransient) return { retryAfterMs: error.retryAfterMs ?? registrationRetryMs };
     if (!(error instanceof RejectedCandidate)) throw error;
     return { refusal: error.message };
   }
+}
+
+function observeReconciliation(path: string, assignment: WorkflowAssignment, head: string): Registration {
+  const observed = observeRequirementsChange(path, assignment);
+  if ('stopped' in observed && observed.stopped) return { stopped: true };
+  if ('blocked' in observed && observed.blocked) return { blocked: observed.blocked };
+  if (observed.requirements && observed.requirements !== assignment.requirements) return { reconcile: observed.requirements, retiredHead: head };
+  return { retryAfterMs: registrationRetryMs };
 }
 
 /** Validate the assigned GitHub route against the current pull request snapshot. */

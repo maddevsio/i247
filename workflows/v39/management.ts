@@ -12,6 +12,8 @@ const route = Schema.Struct({
   supervisor: roleRoute, coordinator: roleRoute, intervals: Schema.NullOr(intervals), contextBudget: roleBudget, capacity: Schema.NullOr(Schema.Number),
   sensors: Schema.Struct({ supervisor: Schema.Array(Schema.String), coordinator: Schema.Array(Schema.String) }),
 });
+const titleSuffixLength = 8;
+
 type Runtime = typeof runtime.Type;
 type ManagementRoute = typeof route.Type;
 
@@ -23,6 +25,7 @@ export default T3.workflow(
     issue: Schema.optional(Schema.Number),
   }) },
   Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, issue }: Runtime & { issue?: number }, context: T3RunContext) {
+    yield* T3.title(context.id.slice(0, titleSuffixLength));
     const paths = { configPath, runtimeRoot, launcherPath };
     const selected = yield* T3.step("resolve-management-roles", { returns: route }, Effect.tryPromise(async () => {
       const operations = await taskOperations(runtimeRoot);
@@ -48,7 +51,7 @@ export default T3.workflow(
       if (!assignment) return yield* T3.stop(claimed?.blocked ?? "Coordinator did not select the owner-approved issue");
       const finished = yield* work[0];
       if (finished.outcome !== 'completed') return yield* T3.stop(finished.reason);
-      return yield* guardedDelivery("deliver-admitted-task", paths, assignment, finished.value, selected.coordinator.role, coordinator);
+      return yield* guardedDelivery("deliver-admitted-task", paths, { ...assignment, requirements: finished.value.requirements }, finished.value, selected.coordinator.role, coordinator);
     }
 
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget, issue };

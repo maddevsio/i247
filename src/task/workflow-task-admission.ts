@@ -65,6 +65,8 @@ export async function observeWorkflowClaim(configPath: string, issue: number, re
   }
 }
 
+export class WorkflowRequirementsChanged extends VerbRefusal {}
+
 export async function assignWorkflowTask(configPath: string, issue: number, finalizing = false) {
   const config = loadConfig(configPath);
   const queued = Boolean(queueCapacity(config));
@@ -75,7 +77,7 @@ export async function assignWorkflowTask(configPath: string, issue: number, fina
   }
   const assignment = await requireWorkflowSelection(config, managementKey(configPath), issue, finalizing);
   if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, queued, true) !== assignment.requirements) {
-    throw new VerbRefusal('The assigned issue or its approved requirements changed.');
+    throw new WorkflowRequirementsChanged('The assigned issue or its approved requirements changed.');
   }
   return assignment;
 }
@@ -141,6 +143,12 @@ export async function managementRoute(configPath: string) {
   return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator) };
 }
 
+export function approvedWorkflowRequirements(config: FactoryConfig, issue: number) {
+  const contract = config.githubReadiness;
+  if (!contract) throw new VerbRefusal('Workflow issue requires a configured GitHub repository.');
+  return observeScope(config, contract, issue);
+}
+
 function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false, assigned = false) {
   const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${issue}`));
   const driver = taskFieldsDriver(config);
@@ -160,7 +168,7 @@ type ApprovedAssignment = Awaited<ReturnType<typeof assignWorkflowTask>>;
 
 export function assertCurrentWorkflowScope(current: ApprovedAssignment, assignment: ApprovedAssignment, operation: string) {
   if (current.run !== assignment.run || current.requirements !== assignment.requirements) {
-    throw new VerbRefusal(`Approved requirements changed before ${operation}.`);
+    throw new WorkflowRequirementsChanged(`Approved requirements changed before ${operation}.`);
   }
 }
 
@@ -218,6 +226,7 @@ export function releaseManagementQueueSlot(path: string, assignment: WorkflowAss
 
 type QueueObservation = {
   triage: readonly number[] | undefined;
+  unverified?: readonly number[];
   stopped: boolean; candidates: readonly number[]; slots: number | null; cursor: string | null;
 };
 
@@ -235,7 +244,7 @@ export async function observeManagementQueue(path: string, parent: string, pageC
   if (!page) return empty;
   const slots = Math.max(0, ceiling - new Set([...scope.active, ...page.external]).size);
   const candidates = page.states.filter(([issue, ready]) => ready === true && !scope.assigned.has(issue)).map(([issue]) => issue);
-  return { stopped: false, candidates: slots ? candidates : [], slots, cursor: slots ? nextQueuePage(page, cursor, waiting) : null, triage: page.triage };
+  return { stopped: false, candidates: slots ? candidates : [], slots, cursor: slots ? nextQueuePage(page, cursor, waiting) : null, triage: page.triage, ...(page.unverified && { unverified: page.unverified }) };
 }
 
 type QueueSelection = {

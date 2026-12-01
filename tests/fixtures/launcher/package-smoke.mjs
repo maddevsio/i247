@@ -47,9 +47,13 @@ esac
   if (!execute(binary, ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Installed target config discovery failed');
   const runtime = join(temp, 'runtime');
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
-  const bootstrap = join(temp, 'bootstrap.yaml');
+  const bootstrapRoot = join(temp, 'bootstrap');
+  mkdirSync(bootstrapRoot);
+  execute('git', ['init', '--quiet'], bootstrapRoot);
+  writeFileSync(join(bootstrapRoot, '.gitignore'), '/.i247/\n');
+  const bootstrap = join(bootstrapRoot, 'i247.yaml');
   copyFileSync(resolve('i247.bootstrap.yaml'), bootstrap);
-  copyFileSync(resolve('README.md'), join(temp, 'README.md'));
+  copyFileSync(resolve('README.md'), join(bootstrapRoot, 'README.md'));
   execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', bootstrap], temp);
   if (execute(join(runtime, 'bin/i247'), ['--version'], temp).trim() !== source) throw new Error('Activated launcher did not report the package SHA');
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime target config discovery failed');

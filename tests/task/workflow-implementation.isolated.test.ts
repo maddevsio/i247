@@ -1,3 +1,4 @@
+import { GithubTransient } from '../../src/github/github-limit-error.js';
 import { promisify } from 'node:util';
 import { execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -95,6 +96,10 @@ async function checkRegistration(path: string, assignment: Parameters<typeof reg
   await expect(register()).resolves.toEqual({ candidate: { repository, pr: 17, head } });
   observe.mockImplementationOnce(() => { throw new Error('GitHub unavailable'); });
   await expect(register()).rejects.toThrow('GitHub unavailable');
+  observe.mockImplementationOnce(() => { throw new GithubTransient('GitHub temporarily unavailable'); });
+  await expect(register()).resolves.toEqual({ retryAfterMs: 2_000 });
+  observe.mockImplementationOnce(() => { throw new GithubTransient('GitHub asked to wait', 4_000); });
+  await expect(register()).resolves.toEqual({ retryAfterMs: 4_000 });
   await expect(register(AbortSignal.abort(new Error('STOP')))).rejects.toThrow('STOP');
 
 }
@@ -110,7 +115,7 @@ async function checkStoppedSubmission(config: Parameters<typeof stopManagement>[
   await expect(submitImplementation(path, assignment, owner, next, { attempt: 2, previous })).resolves.toEqual(next);
 }
 
-it.each(['overlap-green', 'overlap-review', 'overlap-stale', 'sequential-review', 'supervisor-handoff', 'ci', 'review', 'acceptance', 'infra', 'delivery', 'delivery-stage-exhausted', 'delivery-stop', 'delivery-recheck-stopped', 'resume-delivery', 'parallel-delivery', 'parallel-delivery-base-moved', 'queue-admission-failure', 'queue-refill', 'invalid-submission', 'invalid-exhausted', 'queue-invalid-exhausted', 'queue-intake', 'resume-candidate', 'stop-pending-ci', 'stop-after-resumed-rework', 'acceptance-limit', 'infinite', 'read-recovery', 'read-exhausted', 'infra-retry', 'infra-fix', 'infra-invalid', 'infra-no-decision', 'infra-wrong-worker', 'initial-no-run', 'initial-stale', 'pr-conflict', 'base-retry', 'base-fix', 'base-wrong-worker-fix', 'base-wrong-worker-retry'])('continues the same workflow for actionable %s results only', cause => {
+it.each(['overlap-green', 'overlap-review', 'overlap-stale', 'sequential-review', 'supervisor-handoff', 'ci', 'review', 'acceptance', 'infra', 'delivery', 'delivery-stage-exhausted', 'delivery-stop', 'delivery-recheck-stopped', 'resume-delivery', 'parallel-delivery', 'parallel-delivery-base-moved', 'queue-admission-failure', 'queue-refill', 'invalid-submission', 'invalid-exhausted', 'registration-retry', 'approved-scope-change', 'approved-scope-stop', 'management-title', 'queue-invalid-exhausted', 'queue-ready-observation', 'queue-intake', 'resume-candidate', 'stop-pending-ci', 'stop-after-resumed-rework', 'acceptance-limit', 'infinite', 'read-recovery', 'read-exhausted', 'infra-retry', 'infra-fix', 'infra-invalid', 'infra-no-decision', 'infra-wrong-worker', 'initial-no-run', 'initial-stale', 'pr-conflict', 'base-retry', 'base-fix', 'base-wrong-worker-fix', 'base-wrong-worker-retry'])('continues the same workflow for actionable %s results only', cause => {
   const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));
   expect(() => execFileSync(process.execPath, ['--experimental-strip-types', probe, cause], { stdio: 'pipe' })).not.toThrow();
 });

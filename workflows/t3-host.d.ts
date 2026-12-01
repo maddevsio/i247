@@ -63,5 +63,6 @@ declare const T3: {
     try<Value>(name: string, options: T3AgentOptions<Value>): T3Effect<T3AgentAttempt<Value>>;
   };
   wait<Value>(name: string, options: { returns: T3Codec<Value>; timeout: string; channel?: string }): T3Effect<T3Option<Value>>;
+  title(value: string): T3Effect<void>;
   stop(reason: string): T3Effect<never>;
 };
