@@ -11,7 +11,7 @@ const before = 'a'.repeat(40);
 const after = (failure === 'infinite' ? '3' : 'b').repeat(40);
 const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2', '3'][attempt].repeat(40);
 let recorded;
-const scopeChanged = ['approved-scope-change', 'approved-scope-stop'].includes(failure);
+const scopeChanged = ['approved-scope-change', 'approved-scope-stop', 'approved-scope-resume'].includes(failure);
 const revisedScope = 'new-approved-scope';
 const invalidQueue = failure === 'queue-invalid-exhausted';
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
@@ -73,7 +73,7 @@ globalThis.T3 = {
       if (baseRecovery) assert(options.brief.includes(`against base ${newBase}`));
       return { thread: options.thread, value: {} };
     }
-    const attempt = name === 'implement-approved-issue' ? 0 : Number(name.split('-').at(-1));
+    const attempt = name === 'implement-approved-issue' ? Number(failure === 'approved-scope-resume') : Number(name.split('-').at(-1));
     const invalid = invalidQueue || failure === 'invalid-exhausted' || failure === 'invalid-submission' && attempt === 0;
     return { thread: options.thread, value: { ...candidate(headFor(attempt)), ...(invalid && { pr: 0 }) } };
   }),
@@ -599,7 +599,7 @@ try {
   for (const module of ['runtime', 'task', 'ci', 'publication', 'delivery']) mkdirSync(join(sandbox, module));
   writeFileSync(join(sandbox, 'package.json'), '{"type":"module"}');
   adapter('task/workflow-task-admission.js', { assignWorkflowTask: 'assign' });
-  writeFileSync(join(sandbox, 'task/workflow-requirements.js'), `export const workflowReconciliationStopped = () => ${failure === 'approved-scope-stop'};`);
+  writeFileSync(join(sandbox, 'task/workflow-requirements.js'), `export const workflowReconciliationStopped = () => ${failure === 'approved-scope-stop'}; export const observeRequirementsChange = () => ({ requirements: 'new-approved-scope' });`);
   adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', registerImplementation: 'submit' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', restoreWorkflowDecision: 'restoreDecision', checkWorkflowDeliveryAdmission: 'admit' });
@@ -619,6 +619,13 @@ try {
       await run.next().value();
     }
     assert.deepEqual(events.map(event => event.value), ['7c19e4a2', '7c19e4a2', '1b27a963']);
+  } else if (failure === 'approved-scope-resume') {
+    await execute(task.run({ ...input, resume: { worker, candidate: null, progress: null, reconciliation: { retiredHead: before } } }));
+    const steps = events.filter(event => event.name === 'implement-approved-issue');
+    assert.equal(steps.length, 1);
+    assert.equal(steps[0].thread, worker.threadId);
+    assert.match(steps[0].brief, /new-approved-scope.*task-reconcile.*same-worker/);
+    assert.equal(recorded.head, after);
   } else if (scopeChanged) {
     const stopped = failure === 'approved-scope-stop';
     await expectOutcome(stopped ? /candidate saved for restart/ : undefined);

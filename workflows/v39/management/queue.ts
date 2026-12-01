@@ -28,7 +28,8 @@ export function queuePasses(lane: Lane) {
     }), { startImmediately: true });
     const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
       const operations = await taskOperations(lane.runtimeRoot);
-      return operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
+      const candidates = await operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
+      return candidates.map(item => ({ reconciliation: undefined, ...item }));
     }));
     for (const { assignment, ...resume } of saved) {
       yield* startTask(`resume-${assignment.issue}`, assignment, resume);
@@ -119,7 +120,7 @@ function admitIssue(lane: Lane, round: string, issue: number, observed: typeof p
 }
 
 function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type, resume?: Resume) {
-  if (resume?.progress?.delivery) {
+  if (resume?.progress?.delivery && resume.candidate) {
     return yield* finishDelivery(lane, round, assignment, { ...resume.candidate, ci: resume.progress });
   }
   const { configPath, runtimeRoot, launcherPath } = lane;

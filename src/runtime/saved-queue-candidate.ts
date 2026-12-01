@@ -16,25 +16,29 @@ const progressSchema = z.object({
   base: commitShaSchema.nullable(), tested: commitShaSchema.nullable(), runId: githubNumberSchema.nullable(), delivery: z.boolean(),
 });
 
-export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssignment, progress?: z.infer<typeof progressSchema>) {
+const reconciliationSchema = z.object({ retiredHead: commitShaSchema });
+const savedProgressSchema = z.union([progressSchema, reconciliationSchema]);
+
+export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssignment, progress?: z.infer<typeof savedProgressSchema>) {
   const config = loadConfig(path);
   const key = managementKey(path);
   return updateManagement(config, key, database => {
     const parent = recordedManagementRun(database, key);
     const stopped = managementStopped(database);
     const suspended = checkpoint + assignment.issue;
+    const reconciliation = progress !== undefined && 'retiredHead' in progress;
     const marked = database.prepare(`
       UPDATE workflow_queue_task SET checkpoint = ?
       WHERE run = ? AND parent = ? AND finished = 0
-        AND EXISTS (SELECT 1 FROM workflow_candidate WHERE run = ?)
+        AND (? OR EXISTS (SELECT 1 FROM workflow_candidate WHERE run = ?))
         AND (? OR checkpoint = ?)
-    `).run(stopped ? suspended : `resumed-candidate-${assignment.issue}`, assignment.run, parent, assignment.run, Number(stopped), suspended);
+    `).run(stopped ? suspended : `resumed-candidate-${assignment.issue}`, assignment.run, parent, Number(reconciliation), assignment.run, Number(stopped), suspended);
     if (!stopped) return false;
     if (marked.changes !== 1) throw new VerbRefusal('STOP could not save the current queue candidate.');
     if (progress) database.prepare(`
       INSERT INTO workflow_queue_checkpoint (run, progress) VALUES (?, ?)
       ON CONFLICT(run) DO UPDATE SET progress = excluded.progress
-    `).run(assignment.run, JSON.stringify(progressSchema.parse(progress)));
+    `).run(assignment.run, JSON.stringify(savedProgressSchema.parse(progress)));
     else database.prepare('DELETE FROM workflow_queue_checkpoint WHERE run = ?').run(assignment.run);
     return stopped;
   });
@@ -42,8 +46,8 @@ export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssig
 
 const savedCandidate = z.object({
   run: z.string(), issue: githubNumberSchema, requirements: z.string(),
-  repository: z.string(), pr: githubNumberSchema, head: commitShaSchema, threadId: z.string(), environment: z.string(),
-  progress: z.string().transform(value => progressSchema.parse(JSON.parse(value))).nullable(),
+  repository: z.string().nullable(), pr: githubNumberSchema.nullable(), head: commitShaSchema.nullable(), threadId: z.string(), environment: z.string(),
+  progress: z.string().transform(value => savedProgressSchema.parse(JSON.parse(value))).nullable(),
 });
 
 function suspendedCandidates(database: DatabaseSync, parent: string) {
@@ -51,7 +55,7 @@ function suspendedCandidates(database: DatabaseSync, parent: string) {
     SELECT q.run, a.issue, a.requirements, c.repository, c.pr, c.head, w.thread AS threadId, w.environment, p.progress
     FROM workflow_queue_task q
     JOIN workflow_assignment a ON a.run = q.run
-    JOIN workflow_candidate c ON c.run = q.run
+    LEFT JOIN workflow_candidate c ON c.run = q.run
     JOIN workflow_implementer w ON w.run = q.run
     LEFT JOIN workflow_queue_checkpoint p ON p.run = q.run
     WHERE q.parent = ? AND q.finished = 0 AND q.checkpoint = ? || a.issue
@@ -70,9 +74,14 @@ export function resumeQueueCandidates(path: string, parent: string, coordinator:
       if (!environment || coordinator.environment && coordinator.environment !== environment) throw new VerbRefusal('Coordinator receipt belongs to another environment.');
       bindWorkflowCoordinator(database, parent, { ...coordinator, environment, run: parent });
     }
-    return saved.map(({ run, issue, requirements, repository, pr, head, threadId, environment, progress }) => ({
-      assignment: { run, issue, requirements }, candidate: { repository, pr, head }, worker: { threadId, environment }, progress,
-    }));
+    return saved.map(({ run, issue, requirements, repository, pr, head, threadId, environment, progress }) => {
+      const assignment = { run, issue, requirements };
+      const worker = { threadId, environment };
+      const candidate = repository && pr && head ? { repository, pr, head } : null;
+      if (progress && 'retiredHead' in progress) return { assignment, candidate, worker, progress: null, reconciliation: progress };
+      if (!candidate) throw new VerbRefusal(`Issue #${issue} has no candidate in its saved checkpoint.`);
+      return { assignment, candidate, worker, progress };
+    });
   });
 }
 

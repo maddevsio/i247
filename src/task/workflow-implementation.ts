@@ -96,7 +96,7 @@ export async function submitImplementation(configPath: string, assignment: Workf
 }
 
 type Registration = { candidate: WorkflowCandidate } | { refusal: string } | { retryAfterMs: number }
-  | { reconcile: string; retiredHead: string } | { blocked: string } | { stopped: true };
+  | { reconcile: string; retiredHead: string } | { blocked: string } | { stopped: true; retiredHead: string };
 const registrationRetryMs = 2_000;
 
 export async function registerImplementation(configPath: string, assignment: WorkflowAssignment, thread: Thread, submission: Submission,
@@ -114,7 +114,7 @@ export async function registerImplementation(configPath: string, assignment: Wor
 
 function observeReconciliation(path: string, assignment: WorkflowAssignment, head: string): Registration {
   const observed = observeRequirementsChange(path, assignment);
-  if ('stopped' in observed && observed.stopped) return { stopped: true };
+  if ('stopped' in observed && observed.stopped) return { stopped: true, retiredHead: head };
   if ('blocked' in observed && observed.blocked) return { blocked: observed.blocked };
   if (observed.requirements && observed.requirements !== assignment.requirements) return { reconcile: observed.requirements, retiredHead: head };
   return { retryAfterMs: registrationRetryMs };

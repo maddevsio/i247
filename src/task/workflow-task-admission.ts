@@ -220,8 +220,13 @@ function queueCoordinator(config: FactoryConfig, receipt: { threadId: string; en
   return coordinator;
 }
 
-export function releaseManagementQueueSlot(path: string, assignment: WorkflowAssignment, delivered = false) {
-  return finishQueueAssignment(loadConfig(path), managementKey(path), assignment, delivered);
+export async function releaseManagementQueueSlot(path: string, assignment: WorkflowAssignment, delivered = false) {
+  const config = loadConfig(path);
+  const key = managementKey(path);
+  if (delivered) return finishQueueAssignment(config, key, assignment, true);
+  const current = await requireWorkflowSelection(config, key, assignment.issue);
+  if (current.run !== assignment.run) throw new VerbRefusal('Queue release requires the current task run.');
+  return finishQueueAssignment(config, key, current);
 }
 
 type QueueObservation = {

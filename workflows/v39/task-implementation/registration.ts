@@ -9,7 +9,7 @@ const registration = Schema.Union([
   Schema.Struct({ retryAfterMs: Schema.Number }),
   Schema.Struct({ reconcile: Schema.String, retiredHead: Schema.String }),
   Schema.Struct({ blocked: Schema.String }),
-  Schema.Struct({ stopped: Schema.Literal(true) }),
+  Schema.Struct({ stopped: Schema.Literal(true), retiredHead: Schema.String }),
 ]);
 const registrationAttempts = 3;
 const requirementsRetryMs = 60_000;
@@ -37,14 +37,14 @@ export function* recordImplementation({ pr, head }: typeof submission.Type, atte
 }
 
 type Candidate = typeof candidateType.Type;
-type Input = typeof runtime.Type & { assignment: typeof scope.Type; resume?: { candidate: Candidate } };
+type Input = typeof runtime.Type & { assignment: typeof scope.Type; resume?: { candidate: Candidate | null; reconciliation?: { retiredHead: string } } };
 
 export function workerOps(input: typeof runtime.Type) {
   return import(new URL('../task/workflow-implementation.js', input.runtimeRoot).href) as Promise<typeof import('../../../src/task/workflow-implementation.js')>;
 }
 
 export function* implementationAttempt(input: Input, worker: T3Thread, request: Parameters<typeof requestImplementation>[2]) {
-  if (input.resume && request.attempt === 0) return { candidate: input.resume.candidate };
+  if (input.resume?.candidate && !input.resume.reconciliation && request.attempt === 0) return { candidate: input.resume.candidate };
   return yield* requestImplementation(input, worker, request);
 }
 

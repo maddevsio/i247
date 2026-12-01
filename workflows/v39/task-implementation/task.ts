@@ -1,5 +1,5 @@
 import { model, openRole, runtime, scope, taskOperations } from '../shared.ts';
-import { confirmReconciliationMayStart, reconciliationBrief } from './reconcile.ts';
+import { confirmReconciliationMayStart, reconciliationBrief, restoreReconciliation, stopReconciliation } from './reconcile.ts';
 import { candidateType, implementationAttempt, workerOps } from './registration.ts';
 import { candidateCheckpoint, candidateProgress, checkpoint, savedForRestart } from './checkpoint.ts';
 
@@ -14,7 +14,7 @@ const ci = Schema.Struct({
 });
 const decisionValue = Schema.Struct({ notes: Schema.String, verdict: Schema.String, head: Schema.String, base: Schema.String, tested: Schema.String });
 const recheckType = Schema.Struct({ candidate: candidateType, ordinal: Schema.Number, project: Schema.String });
-export const resumedCandidate = Schema.Struct({ candidate: candidateType, worker: workerType, progress: Schema.NullOr(candidateProgress) });
+export const resumedCandidate = Schema.Struct({ candidate: Schema.NullOr(candidateType), worker: workerType, progress: Schema.NullOr(candidateProgress), reconciliation: Schema.optional(Schema.Struct({ retiredHead: Schema.String })) });
 type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: typeof recheckType.Type; resume?: typeof resumedCandidate.Type };
 type Candidate = typeof candidateType.Type;
 
@@ -31,32 +31,45 @@ export const task = T3.workflow('i247-task-implementation', {
 
 function* implement(input: Input) {
   const { configPath, assignment } = input;
-  const confirmed = yield* checkpoint('confirm-approved-assignment', scope,
-    async () => (await taskOperations(input.runtimeRoot)).assignWorkflowTask(configPath, assignment.issue));
-  if (confirmed.run !== assignment.run || confirmed.requirements !== assignment.requirements) return yield* T3.stop('Assignment or approved requirements changed');
+  if (input.resume?.reconciliation) {
+    input = { ...input, assignment: yield* restoreReconciliation(input) };
+  } else {
+    const confirmed = yield* checkpoint('confirm-approved-assignment', scope,
+      async () => (await taskOperations(input.runtimeRoot)).assignWorkflowTask(configPath, assignment.issue));
+    if (confirmed.run !== assignment.run || confirmed.requirements !== assignment.requirements) return yield* T3.stop('Assignment or approved requirements changed');
+  }
   const route = yield* checkpoint('implementer-route', setup,
     async () => (await workerOps(input)).implementationRoute(configPath, assignment.issue));
   const { worker, bound } = yield* implementationWorker(input, route);
   return yield* implementationPasses(input, route, worker, bound);
 }
 
+function implementationState(input: Input, bound: T3Thread, role: string) {
+  const reconciling = input.resume?.reconciliation;
+  const previous = reconciling ? input.resume?.candidate ?? undefined : undefined;
+  return {
+    reconciling, previous,
+    rework: reconciling ? reconciliationBrief(input, bound, role) : '',
+    seenHeads: new Set(reconciling ? [reconciling.retiredHead] : []),
+  };
+}
+
 function* implementationPasses(initial: Input, route: typeof setup.Type, worker: T3Thread, bound: T3Thread) {
   let input = initial;
   const { configPath, assignment, launcherPath } = initial;
-  const seenHeads = new Set<string>();
-  let previous: Candidate | undefined;
-  let rework = '';
-  let reconciling = false;
+  const state = implementationState(input, bound, route.role);
+  const { seenHeads } = state;
+  let { reconciling, previous, rework } = state;
   const { reworkLimit } = route;
   for (let attempt = 0; reworkLimit === "infinite" || attempt <= reworkLimit; attempt++) {
     const prior = previous;
     if (prior && !reconciling) yield* candidateCheckpoint(input, `authorize-rework-${attempt}`, Schema.Boolean,
       async () => (await workerOps(input)).prepareImplementationRework(configPath, input.assignment, bound, prior));
-    yield* confirmReconciliationMayStart(input, attempt, reconciling, Boolean(prior));
+    yield* confirmReconciliationMayStart(input, attempt, reconciling);
     const result = yield* implementationAttempt(input, worker, { prior, rework, attempt, seenHeads, route });
-    if ('stopped' in result) return yield* stopReconciliation(input, attempt, prior);
+    if ('stopped' in result) return yield* stopReconciliation(input, result.retiredHead);
     if ('reconcile' in result) {
-      reconciling = true;
+      reconciling = { retiredHead: result.retiredHead };
       seenHeads.add(result.retiredHead);
       input = { ...input, assignment: { ...input.assignment, requirements: result.reconcile } };
       rework = reconciliationBrief(input, bound, route.role);
@@ -66,7 +79,7 @@ function* implementationPasses(initial: Input, route: typeof setup.Type, worker:
       rework = result.refusal;
       continue;
     }
-    reconciling = false;
+    reconciling = undefined;
     const { candidate } = result;
     seenHeads.add(candidate.head);
     if (yield* pauseQueueCandidate(input, attempt)) {
@@ -92,11 +105,6 @@ function* implementationWorker(input: Input, route: typeof setup.Type) {
   const bound = yield* checkpoint('bind-implementer', workerType,
     async () => (await workerOps(input)).bindImplementation(configPath, assignment, worker));
   return { worker, bound };
-}
-
-function* stopReconciliation(input: Input, attempt: number, prior?: Candidate) {
-  if (prior) yield* pauseQueueCandidate(input, attempt);
-  return yield* T3.stop(savedForRestart);
 }
 
 function* pauseQueueCandidate(input: Input, attempt: number) {

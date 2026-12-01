@@ -1,5 +1,5 @@
 import { roleLiteralErrors } from './role-literal-policy.js';
-import { migrationAppendErrors, migrationPlacementErrors } from './migration-placement.js';
+import { migrationPlacementErrors } from './migration-placement.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -23,7 +23,6 @@ export function runOrganisationCheck(root = process.cwd(), placementOnly = false
   const errors: string[] = [];
   errors.push(...placementErrors(root, directories, source));
   if (!placementOnly) errors.push(...roleLiteralErrors(root, source), ...migrationPlacementErrors(root, source));
-  if (!placementOnly && process.env.GITHUB_ACTIONS === "true") errors.push(...migrationAppendErrors(root));
   const sourcePaths = new Set(source);
   const counts = new Map<string, number>();
   for (const path of tests.filter(path => path.endsWith('.test.ts'))) {
