@@ -1,8 +1,13 @@
 # Contributing to i247
 
-Use the [GitHub issue tracker](https://github.com/maddevsio/i247/issues) for
-support questions, bug reports and proposals. Anyone with access to the tracker
-can submit feedback without holding a factory role.
+**Publication blocker.** The repository and its GitHub issue tracker are private,
+and i247 has no verified public channel for contributions or feedback. Maintainers
+must confirm a public route before publishing this guide for outside contributors.
+
+Once the repository and tracker are open to outside contributors, use the
+[GitHub issue tracker](https://github.com/maddevsio/i247/issues) for support questions,
+bug reports and proposals. Contributors can submit feedback without holding a
+factory role.
 
 ## Submit feedback
 
