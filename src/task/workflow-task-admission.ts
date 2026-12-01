@@ -100,7 +100,12 @@ async function waitForManagementLaunch(config: FactoryConfig, configPath: string
   const deadline = performance.now() + launchReceiptTimeoutMs;
   for (;;) {
     try {
-      const run = readManagement(config, configPath, database => assignmentRun(database, key));
+      const run = readManagement(config, configPath, database => {
+        if (database.prepare('SELECT restart_key FROM management_stop WHERE id = 1').get()?.restart_key) {
+          throw new ManagementLaunchReceiptPending();
+        }
+        return assignmentRun(database, key);
+      });
       if (run === null) throw new ManagementLaunchReceiptPending();
       return run;
     } catch (error) {

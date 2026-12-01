@@ -130,7 +130,12 @@ const schemaV9 = `
     );
   `;
 
-const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8, schemaV9];
+const schemaV10 = `
+    ALTER TABLE management_run ADD COLUMN launch_key TEXT;
+    ALTER TABLE management_stop ADD COLUMN restart_key TEXT;
+  `;
+
+const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8, schemaV9, schemaV10];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const workflowRuntimePinRevision = 9;

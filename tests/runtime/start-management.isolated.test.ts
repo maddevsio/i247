@@ -1,4 +1,4 @@
-import { assertManagementRunning } from '../../src/runtime/management-state.js';
+import { assertManagementRunning, managementKey, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { admitCliWriter } from '../../src/cli/cli-admission.js';
 import '../fixtures/onboarding/startup-mocks.js';
@@ -15,6 +15,7 @@ import { startManagement, stopInstallation } from '../../src/runtime/start-manag
 import { startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import * as discovery from '../../src/config/config-discovery.js';
+import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 
 vi.mock('node:child_process', async original => ({
   ...await original<typeof import('node:child_process')>(), execFileSync: vi.fn(),
@@ -159,7 +160,7 @@ it('rejects unconfigured starts and mismatched T3 receipts', async () => {
   });
 });
 
-it('persists STOP and refuses a later start before calling T3', async () => {
+it('keeps STOP until a normal start confirms an active launch', async () => {
   await withStartupFixture(async fixture => {
     writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
     const output: string[] = [];
@@ -170,8 +171,14 @@ it('persists STOP and refuses a later start before calling T3', async () => {
       writer.values.project = fixture.config.id;
       expect(() => admitCliWriter(writer)).toThrow('STOP is active');
     }
-    await expect(startManagement(cliInput(['start', '--config', fixture.path], () => {}))).rejects.toThrow('STOP is active');
-    expect(execFileSync).not.toHaveBeenCalled();
+    const start = cliInput(['start', '--config', fixture.path], value => output.push(value));
+    vi.mocked(execFileSync).mockReturnValueOnce(JSON.stringify({ run: { ...receipt, status: 'paused' } }));
+    await expect(startManagement(start)).rejects.toThrow('STOP remains active');
+    expect(() => assertManagementRunning(loadConfig(fixture.path), fixture.path)).toThrow('STOP is active');
+    vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ run: receipt }));
+    await expect(startManagement(start)).resolves.toBeUndefined();
+    expect(() => assertManagementRunning(loadConfig(fixture.path), fixture.path)).not.toThrow();
+    expect(output.at(-1)).toContain(receipt.runId);
   });
 });
 
@@ -186,6 +193,46 @@ it('isolates STOP and run receipts to the selected installation', async () => {
     const context = cliInput(['start', '--config', other], output);
     await expect(startManagement(context)).rejects.toThrow('another workflow installation');
     expect(execFileSync).not.toHaveBeenCalled();
+  });
+});
+
+it('requires quiescence and reuses the replacement launch key on retry', async () => {
+  await withStartupFixture(async fixture => {
+    const output = vi.fn<(value: string) => void>();
+    const ctx = cliInput(['start', '--config', fixture.path, '--format', 'json'], output);
+    const home = join(fixture.root, 't3');
+    vi.stubEnv('T3CODE_HOME', home);
+    writeFileSync(fixture.path, stringify({ ...fixture.config, t3 }));
+    const journal = (status: string, runId = receipt.runId) => writeT3WorkflowJournal(home, [{
+      run: { ...receipt, runId, parentRunId: null, status }, steps: [],
+    }], runId);
+    vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ run: receipt }));
+    try {
+      await startManagement(ctx);
+      await stopInstallation(ctx);
+      journal('waiting');
+      await expect(startManagement(ctx)).rejects.toThrow('must reach a terminal state');
+      expect(execFileSync).toHaveBeenCalledOnce();
+      journal('completed');
+      const replacement = { ...receipt, runId: 'run-2' };
+      vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ run: replacement }));
+      await startManagement(ctx);
+      await startManagement(ctx);
+      const [, generation, retry] = vi.mocked(execFileSync).mock.calls.map(([, args]) => {
+        const flags = args as string[];
+        return flags[flags.indexOf('--key') + 1];
+      });
+      expect(generation).toMatch(/-after-run-1$/);
+      expect(retry).toBe(generation);
+      expect(JSON.parse(output.mock.lastCall![0])).toEqual(replacement);
+      const config = loadConfig(fixture.path);
+      await recordWorkflowAssignment(config, managementKey(fixture.path), 878, () => 'approved');
+      await stopInstallation(ctx);
+      journal('stopped', replacement.runId);
+      await expect(startManagement(ctx)).rejects.toThrow('Issue #878 has an unfinished checkpoint in management workflow run-2.');
+      expect(() => assertManagementRunning(config, fixture.path)).toThrow('STOP is active');
+      expect(execFileSync).toHaveBeenCalledTimes(3);
+    } finally { vi.unstubAllEnvs(); }
   });
 });
 

@@ -15,6 +15,8 @@ export function selectPriorWorkflowSchema(database: DatabaseSync, version: 0 | 1
     DROP TRIGGER refuse_legacy_workflow_decision;
     DROP TRIGGER refuse_legacy_workflow_assignment;
     ALTER TABLE management_run DROP COLUMN exact_ci;
+    ALTER TABLE management_run DROP COLUMN launch_key;
+    ALTER TABLE management_stop DROP COLUMN restart_key;
     INSERT INTO workflow_decision (run, purpose, head, thread, environment, verdict, notes, publication)
       SELECT run, purpose, head, thread, environment, verdict, notes, publication FROM workflow_revision_decision;
     DROP TABLE workflow_revision_decision;
