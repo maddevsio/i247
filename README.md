@@ -96,7 +96,7 @@ Repositories that accept public intake can restrict who applies READY:
 
 ```yaml
 githubReadiness:
-  repository: example/project
+  repository: example-org/example-repo
   trustedApprovers: [maintainer-login]
 ```
 
