@@ -1,23 +1,40 @@
 import { roleLiteralErrors } from './role-literal-policy.js';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const entryPoint = 'main.ts';
-const maxFilesPerDirectory = 64;
+type Rules = {
+  maxFilesPerDirectory: number;
+  directories: Record<string, { allowedRootFiles: string[]; pathPattern: string; example: string }>;
+};
+const readRules = (root: string) => JSON.parse(readFileSync(join(root, '.organisation.json'), 'utf8')) as Rules;
 
-export function runOrganisationCheck(root = process.cwd()): void {
-  const files = (directory: string) => readdirSync(join(root, directory), { recursive: true, withFileTypes: true })
-    .filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name).slice(join(root, directory).length + 1));
-  const source = files('src');
-  const tests = files('tests');
-  const errors = roleLiteralErrors(root, source);
-  const counts = new Map<string, number>();
-  for (const path of source) {
-    if (dirname(path) === '.' && path !== entryPoint) errors.push(`Top-level domain file: src/${path}`);
+function files(root: string, directory: string) {
+  const base = join(root, directory);
+  if (!existsSync(base)) return [];
+  return readdirSync(base, { recursive: true, withFileTypes: true })
+    .filter(entry => !entry.isDirectory()).map(entry => join(entry.parentPath, entry.name).slice(base.length + 1));
+}
+
+export function runOrganisationCheck(root = process.cwd(), placementOnly = false): void {
+  const { directories, maxFilesPerDirectory } = readRules(root);
+  const source = files(root, 'src');
+  const tests = files(root, 'tests');
+  const errors: string[] = [];
+  for (const [directory, rule] of Object.entries(directories)) {
+    const pattern = new RegExp(rule.pathPattern);
+    for (const path of directory === 'src' ? source : files(root, directory)) {
+      if (!rule.allowedRootFiles.includes(path) && !pattern.test(path)) {
+        const version = path.match(/(?:^v|-v)([1-9][0-9]*)(?:[/.]|$)/)?.[1];
+        const example = version ? rule.example.replace(/v[1-9][0-9]*/, `v${version}`) : rule.example;
+        errors.push(`Invalid placement: ${directory}/${path} (allowed: ${rule.allowedRootFiles.join(', ')} or ${rule.pathPattern}; e.g. ${example})`);
+      }
+    }
   }
+  if (!placementOnly) errors.push(...roleLiteralErrors(root, source));
+  const sourcePaths = new Set(source);
   for (const path of tests.filter(path => path.endsWith('.test.ts'))) {
     const owner = path.slice(0, -'.test.ts'.length).split('.')[0] + '.ts';
-    if (!source.includes(owner)) errors.push(`Orphan test: tests/${path} (expected src/${owner})`);
+    if (!sourcePaths.has(owner)) errors.push(`Orphan test: tests/${path} (expected src/${owner})`);
   }
   for (const path of [...source.map(path => `src/${path}`), ...tests.map(path => `tests/${path}`)]) {
     const directory = dirname(path);

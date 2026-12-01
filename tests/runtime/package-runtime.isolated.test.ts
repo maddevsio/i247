@@ -250,8 +250,8 @@ it('creates workflow SQLite on update and on the already-active artifact path', 
   expect(existsSync(sqlite)).toBe(false);
   await update(artifact);
   const current = readlinkSync(join(root, 'current'));
-  const mounted = join(temp.path, 't3-home/workflows/i247-management.38.ts');
-  const workflow = readFileSync('workflows/management.ts', 'utf8');
+  const mounted = join(temp.path, 't3-home/workflows/v39/management.ts');
+  const workflow = readFileSync('workflows/v39/management.ts', 'utf8');
   expect(readFileSync(mounted, 'utf8')).toBe(workflow);
   writeFileSync(mounted, 'different deployed workflow');
   expect(() => update(fixturePackage(nextSha), nextSha)).toThrow('Installed workflow differs');

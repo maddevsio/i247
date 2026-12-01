@@ -1,4 +1,4 @@
-import { model } from './v9/shared.ts';
+import { model } from '../shared.ts';
 
 export const hostReading = Schema.Struct({
   source: Schema.Literal('host-load'),
@@ -13,11 +13,11 @@ export const roleBudget = Schema.Struct({
   workTokens: Schema.Number, reserveTokens: Schema.Number, freshMs: Schema.Number, sourcePath: Schema.String,
 });
 export function sensorOperations(runtimeRoot: string) {
-  return import(new URL('./management-sensors.js', runtimeRoot).href) as Promise<typeof import('../src/runtime/management-sensors.js')>;
+  return import(new URL('./management-sensors.js', runtimeRoot).href) as Promise<typeof import('../../../src/runtime/management-sensors.js')>;
 }
 
 export function observationOperations(runtimeRoot: string) {
-  return import(new URL('./management-observation.js', runtimeRoot).href) as Promise<typeof import('../src/runtime/management-observation.js')>;
+  return import(new URL('./management-observation.js', runtimeRoot).href) as Promise<typeof import('../../../src/runtime/management-observation.js')>;
 }
 
 export function readHost(name: string, runtimeRoot: string) {

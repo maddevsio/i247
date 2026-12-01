@@ -77,9 +77,9 @@ export async function prepareImplementationRework(configPath: string, assignment
   return true;
 }
 
-export async function submitImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread, submission: Submission, rework?: { attempt: number; previous: WorkflowCandidate }) {
+export async function submitImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread, submission: Submission, rework?: { attempt: number; previous: WorkflowCandidate }, step = rework ? `rework-implementation-${rework.attempt}` : 'implement-approved-issue') {
   const { config, thread } = worker(configPath, receipt);
-  const receiptValue = submissionSchema.parse(await verifyTaskAgentReceipt(assignment.run, rework ? `rework-implementation-${rework.attempt}` : 'implement-approved-issue', thread, 'open-implementer'));
+  const receiptValue = submissionSchema.parse(await verifyTaskAgentReceipt(assignment.run, step, thread, 'open-implementer'));
   if (receiptValue.pr !== submission.pr || receiptValue.head !== submission.head) {
     throw new VerbRefusal('Implementation submission differs from the verified T3 step result.');
   }

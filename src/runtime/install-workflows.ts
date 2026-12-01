@@ -1,14 +1,19 @@
-import { constants, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 
 /** Retain prior versions while T3 runs may still reference them. */
 export function installWorkflows(root: string, t3Home = process.env.T3CODE_HOME || join(homedir(), '.t3')) {
-  const directory = join(t3Home, 'workflows');
-  for (const path of ['v9/shared.ts', 'v12/task.ts', 'task-implementation-v9/task.ts', 'task-implementation-v9/checkpoint.ts', 'management-observation.ts', 'coordinator-flow.ts', 'management-role-pass-v30.ts', 'management-delivery-v29.ts', 'management-queue-v38.ts', 'v17/notification.ts']) installFile(join(root, 'workflows', path), join(directory, path));
-  installFile(join(root, 'workflows', 'observe-host.ts'), join(directory, 'i247-observe-host.7.ts'));
-  installFile(join(root, 'workflows', 'retry-acceptance.ts'), join(directory, 'i247-retry-acceptance.5.ts'));
-  return installFile(join(root, 'workflows', 'management.ts'), join(directory, 'i247-management.38.ts'));
+  const version = 'v39';
+  const release = join(root, 'workflows', version);
+  const target = join(t3Home, 'workflows', version);
+  const entry = 'management.ts';
+  for (const file of readdirSync(release, { recursive: true, withFileTypes: true })) {
+    if (!file.isFile()) continue;
+    const path = join(file.parentPath, file.name);
+    if (path !== join(release, entry)) installFile(path, join(target, relative(release, path)));
+  }
+  return installFile(join(release, entry), join(target, entry));
 }
 
 function installFile(source: string, target: string) {

@@ -1,4 +1,4 @@
-import { runtime, scope, taskOperations } from '../v9/shared.ts';
+import { runtime, scope, taskOperations } from '../shared.ts';
 
 export const candidateProgress = Schema.Struct({
   base: Schema.NullOr(Schema.String), tested: Schema.NullOr(Schema.String),

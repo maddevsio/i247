@@ -1,7 +1,7 @@
-import { notificationReceipt } from './v17/notification.ts';
-import { hostReading, observationOperations, roleBudget, sensorOperations } from './management-observation.ts';
-import { candidateReceipt, guardedDelivery } from './management-delivery-v29.ts';
-import { runtime } from './v9/shared.ts';
+import { notificationReceipt } from '../notification.ts';
+import { hostReading, observationOperations, roleBudget, sensorOperations } from './observation.ts';
+import { candidateReceipt, guardedDelivery } from './delivery.ts';
+import { runtime } from '../shared.ts';
 
 type Cycle = typeof runtime.Type & {
   run: string; audience: string; direction: 'scope' | 'execution'; thread: T3Thread; waitMs: number;
@@ -156,7 +156,7 @@ function* passScope(cycle: Cycle, round: string, actionable: boolean) {
 function* act(cycle: Cycle, round: string, fact: typeof factType.Type | null, observations: readonly typeof readingType.Type[], revision: number, previous: number) {
   const context = yield* T3.step(`${round}-context`, { returns: Schema.Struct({ pause: Schema.Boolean }) }, Effect.tryPromise(async () => {
     const source = new URL('../sensors/thread-observation/role-budget.js', cycle.runtimeRoot);
-    const { readRoleContextBudget } = await import(source.href) as typeof import('../src/sensors/thread-observation/role-budget.js');
+    const { readRoleContextBudget } = await import(source.href) as typeof import('../../../src/sensors/thread-observation/role-budget.js');
     return { pause: (await readRoleContextBudget(cycle.audience, cycle.thread.threadId, cycle.contextBudget)).pause };
   }));
   if (context.pause) return yield* T3.stop('Role paused for context reserve. Any pending fact is retained.');

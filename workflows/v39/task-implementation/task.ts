@@ -1,8 +1,12 @@
-import { model, openRole, runtime, scope, taskOperations } from '../v9/shared.ts';
+import { model, openRole, runtime, scope, taskOperations } from '../shared.ts';
 import { candidateCheckpoint, candidateProgress, checkpoint, savedForRestart } from './checkpoint.ts';
 
 const submission = Schema.Struct({ pr: Schema.Number, head: Schema.String });
 const candidateType = Schema.Struct({ ...submission.fields, repository: Schema.String });
+const registration = Schema.Union([
+  Schema.Struct({ candidate: candidateType }),
+  Schema.Struct({ refusal: Schema.String }),
+]);
 const workerType = Schema.Struct({ threadId: Schema.String, environment: Schema.String });
 const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, reviewBeforeCi: Schema.Boolean, reworkLimit: Schema.Union([Schema.Number, Schema.Literal("infinite")]), model });
 const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.String, negative: Schema.String, model });
@@ -19,15 +23,15 @@ type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: ty
 type Candidate = typeof candidateType.Type;
 
 function workerOps(input: Input) {
-  return import(new URL('../task/workflow-implementation.js', input.runtimeRoot).href) as Promise<typeof import('../../src/task/workflow-implementation.js')>;
+  return import(new URL('../task/workflow-implementation.js', input.runtimeRoot).href) as Promise<typeof import('../../../src/task/workflow-implementation.js')>;
 }
 
 function decisions(input: Input) {
-  return import(new URL('../publication/workflow-decisions.js', input.runtimeRoot).href) as Promise<typeof import('../../src/publication/workflow-decisions.js')>;
+  return import(new URL('../publication/workflow-decisions.js', input.runtimeRoot).href) as Promise<typeof import('../../../src/publication/workflow-decisions.js')>;
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 9, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
+  version: 39, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
 }, Effect.fn(function* (input: Input) {
   if (input.recheck) return yield* recheckCandidate(input, input.recheck);
   return yield* implement(input);
@@ -50,7 +54,13 @@ function* implement(input: Input) {
     const prior = previous;
     if (prior) yield* candidateCheckpoint(input, `authorize-rework-${attempt}`, Schema.Boolean,
       async () => (await workerOps(input)).prepareImplementationRework(configPath, assignment, bound, prior));
-    const candidate = input.resume && attempt === 0 ? input.resume.candidate : yield* requestImplementation(input, worker, { prior, rework, attempt, seenHeads, route });
+    const result = input.resume && attempt === 0 ? { candidate: input.resume.candidate }
+      : yield* requestImplementation(input, worker, { prior, rework, attempt, seenHeads, route });
+    if ('refusal' in result) {
+      rework = result.refusal;
+      continue;
+    }
+    const { candidate } = result;
     seenHeads.add(candidate.head);
     if (assignment.run.endsWith(`/issue-${assignment.issue}`) && (yield* pauseCandidate(input, attempt))) {
       return yield* T3.stop(savedForRestart);
@@ -88,16 +98,22 @@ function* requestImplementation(input: Input, worker: T3Thread, { prior, rework,
   prior: Candidate | undefined; rework: string; attempt: number; seenHeads: ReadonlySet<string>; route: typeof setup.Type;
 }) {
     const { configPath, assignment } = input;
-    const work = yield* T3.agent(prior ? `rework-implementation-${attempt}` : 'implement-approved-issue', {
+    const step = attempt ? `rework-implementation-${attempt}` : 'implement-approved-issue';
+    const work = yield* T3.agent(step, {
       thread: worker,
       brief: prior
         ? `Revise PR https://github.com/${prior.repository}/pull/${prior.pr} at ${prior.head}. ${rework} Stay within approved issue #${assignment.issue}. Run make quick and push a new commit to the same branch and PR. Return its number and full head SHA as pr and head. Leave CI, decisions and delivery to the workflow.`
-        : `Implement only the approved scope at https://github.com/${route.repository}/issues/${assignment.issue}. Run make quick, push ${route.branch} and open one ready PR into ${route.base} with a separate Closes #${assignment.issue} line. Return pr and full head SHA. Leave CI, decisions and delivery to the workflow.`,
+        : `Implement only the approved scope at https://github.com/${route.repository}/issues/${assignment.issue}. ${rework ? `Previous submission refused: ${rework} ` : ''}Run make quick, push ${route.branch} and open one ready PR into ${route.base} with a separate Closes #${assignment.issue} line. Return pr and full head SHA. Leave CI, decisions and delivery to the workflow.`,
       returns: submission,
     });
-    if (seenHeads.has(work.value.head)) return yield* T3.stop('The implementer returned an already evaluated head');
-    return yield* checkpoint(`record-candidate-${attempt}`, candidateType, async () =>
-      (await workerOps(input)).submitImplementation(configPath, assignment, work.thread, work.value, prior && { attempt, previous: prior }));
+    return yield* checkpoint(`record-candidate-${attempt}`, registration, async () => {
+      const { pr, head } = work.value;
+      if (!Number.isSafeInteger(pr) || pr <= 0) return { refusal: `Expected a positive PR number, received ${pr}.` };
+      if (!/^[a-f0-9]{40}$/.test(head)) return { refusal: 'Expected a full 40-character GitHub head SHA.' };
+      if (seenHeads.has(head)) return { refusal: 'The implementer returned an already evaluated head.' };
+      const candidate = await (await workerOps(input)).submitImplementation(configPath, assignment, work.thread, work.value, prior && { attempt, previous: prior }, step);
+      return { candidate };
+    });
 }
 
 function* evaluateCandidate(input: Input, route: typeof setup.Type, candidate: Candidate, worker: T3Thread, attempt: number) {
@@ -218,8 +234,8 @@ function notifyWorker(worker: T3Thread, candidate: Candidate, key: string, state
   });
 }
 
-async function readCandidateCi(input: Input, candidate: Candidate, signal: AbortSignal, dispatch: boolean, options?: Parameters<typeof import('../../src/ci/workflow-ci.js').checkWorkflowCi>[4]) {
-  const module = await import(new URL('../ci/workflow-ci.js', input.runtimeRoot).href) as typeof import('../../src/ci/workflow-ci.js');
+async function readCandidateCi(input: Input, candidate: Candidate, signal: AbortSignal, dispatch: boolean, options?: Parameters<typeof import('../../../src/ci/workflow-ci.js').checkWorkflowCi>[4]) {
+  const module = await import(new URL('../ci/workflow-ci.js', input.runtimeRoot).href) as typeof import('../../../src/ci/workflow-ci.js');
   return module.checkWorkflowCi(input.configPath, input.assignment, candidate, dispatch, options, signal);
 }
 

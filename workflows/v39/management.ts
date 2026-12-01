@@ -1,11 +1,11 @@
-import { queuePasses } from './management-queue-v38.ts';
-import { candidateReceipt, guardedDelivery } from './management-delivery-v29.ts';
-import { continuousRolePasses } from './management-role-pass-v30.ts';
-import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
-import { notificationReceipt } from './v17/notification.ts';
-import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
-import { task } from './task-implementation-v9/task.ts';
-import { intervals, observationOperations, readHost, roleBudget, roleRoute, sensorOperations } from './management-observation.ts';
+import { queuePasses } from './management/queue.ts';
+import { candidateReceipt, guardedDelivery } from './management/delivery.ts';
+import { continuousRolePasses } from './management/role-pass.ts';
+import { coordinatorFlowPasses, observeCoordinatorReadiness } from './management/coordinator-flow.ts';
+import { notificationReceipt } from './notification.ts';
+import { openRole, runtime, scope, taskOperations } from './shared.ts';
+import { task } from './task-implementation/task.ts';
+import { intervals, observationOperations, readHost, roleBudget, roleRoute, sensorOperations } from './management/observation.ts';
 
 const route = Schema.Struct({
   project: Schema.String, repository: Schema.String, run: Schema.String,
@@ -17,7 +17,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 38, payload: Schema.Struct({
+  { version: 39, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),

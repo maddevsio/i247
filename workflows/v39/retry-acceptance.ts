@@ -1,4 +1,4 @@
-import { model, runtime, scope } from './v9/shared.ts';
+import { model, runtime, scope } from './shared.ts';
 
 const candidateSchema = Schema.Struct({ repository: Schema.String, pr: Schema.Number, head: Schema.String });
 const route = Schema.Struct({ project: Schema.String, role: Schema.String, model, positive: Schema.String, negative: Schema.String, rejection: Schema.String, base: Schema.String, tested: Schema.String });
@@ -11,12 +11,12 @@ const ci = Schema.Struct({
 });
 
 function operations(path: string) {
-  return import(new URL('../publication/workflow-decisions.js', path).href) as Promise<typeof import('../src/publication/workflow-decisions.js')>;
+  return import(new URL('../publication/workflow-decisions.js', path).href) as Promise<typeof import('../../src/publication/workflow-decisions.js')>;
 }
 
 export default T3.workflow(
   'i247-retry-acceptance',
-  { version: 5, payload },
+  { version: 39, payload },
   Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, assignment, candidate, revision }: typeof payload.Type, context: T3RunContext) {
     const role = yield* T3.step('verify-original-refusal-and-candidate', { returns: Schema.NullOr(route) }, Effect.tryPromise(async () => {
       return (await operations(runtimeRoot)).acceptanceRetryRoute(configPath, assignment, candidate, revision, context.id);

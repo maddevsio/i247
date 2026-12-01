@@ -1,5 +1,5 @@
-import { runtime } from './v9/shared.ts';
-import { observationOperations } from './management-observation.ts';
+import { runtime } from '../shared.ts';
+import { observationOperations } from './observation.ts';
 
 const observation = Schema.NullOr(Schema.Struct({
   stopped: Schema.Boolean, wouldWake: Schema.Array(Schema.Number), recorded: Schema.Array(Schema.Number),
