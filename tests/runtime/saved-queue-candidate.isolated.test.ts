@@ -42,6 +42,17 @@ async function retainBatch(config: Parameters<typeof registerBatchReady>[0], pat
   });
 }
 
+async function verifyReconciliationResume(config: Parameters<typeof launchManagement>[0], path: string, home: string,
+  key: string, assignment: Parameters<typeof saveQueueCandidateOnStop>[1], reconciliation: { retiredHead: string }) {
+  await stopManagement(config, key);
+  await expect(saveQueueCandidateOnStop(path, assignment, reconciliation)).resolves.toBe(true);
+  writeT3WorkflowJournal(home, [{ run: { ...prior, status: 'completed', parentRunId: null }, steps: [] }], prior.runId);
+  await expect(launchManagement(config, path, key, () => replacement)).resolves.toEqual(replacement);
+  await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([{
+    assignment: { ...assignment, run: 'replacement/issue-878' }, candidate: null, worker, progress: null, reconciliation,
+  }]);
+}
+
 const reconciliation = { retiredHead: candidate.head };
 const checkpoints = [reconciliation, null, { ...revision, runId: 42, delivery: false }, { ...revision, runId: null, delivery: true }];
 
@@ -60,13 +71,7 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
       const assignment = (await recordQueueAssignment(config, key, work, approve))!;
       await bindWorkflowImplementer(config, key, assignment, worker);
       if (progress && 'retiredHead' in progress) {
-        await stopManagement(config, key);
-        await expect(saveQueueCandidateOnStop(path, assignment, progress)).resolves.toBe(true);
-        writeT3WorkflowJournal(home, [{ run: { ...prior, status: 'completed', parentRunId: null }, steps: [] }], prior.runId);
-        await expect(launchManagement(config, path, key, () => replacement)).resolves.toEqual(replacement);
-        await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([{
-          assignment: { ...assignment, run: 'replacement/issue-878' }, candidate: null, worker, progress: null, reconciliation,
-        }]);
+        await verifyReconciliationResume(config, path, home, key, assignment, progress);
         return;
       }
       let delivery;
