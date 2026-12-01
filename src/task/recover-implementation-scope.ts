@@ -5,23 +5,31 @@ import { managementKey, requireWorkflowSelection, withWorkflowAssignment, type W
 import { readImplementationRecovery } from '../runtime/workflow-receipts.js';
 import { observeScope } from './workflow-task-admission.js';
 
+export function assertApprovedImplementationRecoveryScope(configPath: string, issue: number, approvedRequirements: string) {
+  const config = loadConfig(configPath);
+  const contract = config.githubReadiness;
+  if (!contract || !queueCapacity(config)) {
+    throw new VerbRefusal('Implementation recovery requires a configured queue scope.');
+  }
+  if (observeScope(config, contract, issue, true, true) !== approvedRequirements) {
+    throw new VerbRefusal('Approved requirements changed before implementation recovery.');
+  }
+}
+
 export async function recoverImplementationScope(
   configPath: string, assignment: WorkflowAssignment, thread: WorkflowThread, approvedRequirements: string,
 ) {
-  const config = loadConfig(configPath);
-  const contract = config.githubReadiness;
-  if (!contract || !queueCapacity(config) || approvedRequirements === assignment.requirements) {
+  if (approvedRequirements === assignment.requirements) {
     throw new VerbRefusal('Implementation recovery requires a fresh approved queue scope.');
   }
+  const config = loadConfig(configPath);
   const key = managementKey(configPath);
   const selected = await requireWorkflowSelection(config, key, assignment.issue);
   if (selected.run !== assignment.run || ![assignment.requirements, approvedRequirements].includes(selected.requirements)) {
     throw new VerbRefusal('Implementation recovery no longer matches the current coordinator assignment.');
   }
   await readImplementationRecovery(assignment.run, thread);
-  if (observeScope(config, contract, assignment.issue, true, true) !== approvedRequirements) {
-    throw new VerbRefusal('Approved requirements changed before implementation recovery.');
-  }
+  assertApprovedImplementationRecoveryScope(configPath, assignment.issue, approvedRequirements);
   return withWorkflowAssignment(config, key, selected, database => {
     const owner = database.prepare('SELECT thread, environment FROM workflow_implementer WHERE run = ?').get(selected.run);
     if (owner?.thread !== thread.threadId || owner.environment !== thread.environment) {

@@ -9,7 +9,7 @@ import { commitShaSchema } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { implementationRoute, verifyWorkflowPull } from '../task/workflow-implementation.js';
 import { assignWorkflowTask, assertCurrentWorkflowScope, waitForManagementLaunch } from '../task/workflow-task-admission.js';
-import { recoverImplementationScope } from '../task/recover-implementation-scope.js';
+import { assertApprovedImplementationRecoveryScope, recoverImplementationScope } from '../task/recover-implementation-scope.js';
 import { requireReleasedWriter, requireWorkflowWriter } from '../task/writer-release.js';
 import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, readManagement, managementKey, readWorkflowTaskState, recordWorkflowCandidate, type WorkflowAssignment, type WorkflowThread } from './management-state.js';
 import { launchRecordedWorkflowOperation } from './start-management.js';
@@ -53,6 +53,10 @@ export async function recoverImplementation({ values, output }: CliContext) {
     output({ runId: previous }, () => `Recovery already requested: ${previous}\n`);
     return;
   }
+  if (input.assignment.requirements === requirements) {
+    throw new VerbRefusal('Implementation recovery requires a fresh approved queue scope.');
+  }
+  assertApprovedImplementationRecoveryScope(configPath, issue, requirements);
   await readImplementationRecovery(input.assignment.run, input.worker);
   const { assignment, worker } = input;
   const run = await launchRecordedWorkflowOperation(config, {

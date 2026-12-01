@@ -93,11 +93,12 @@ it('refreshes the active queue scope only for the original bound worker and hono
     });
     const output = vi.fn();
     const args = ['start', '--mode', 'recover-implementation', '--config', path, '--session', owner.threadId, '--issue', '878', '--sha', hash];
+    await expect(runCli([...args.slice(0, -1), '0'.repeat(64)], output)).rejects.toThrow('Approved requirements changed');
+    expect(execute).not.toHaveBeenCalled();
     await expect(runCli(args, output)).rejects.toThrow('Lost launch response');
     await runCli(args, output);
     await runCli(args, output);
-    expect(launches.size).toBe(1);
-    expect(execute).toHaveBeenCalledTimes(2);
+    expect({ runs: launches.size, requests: execute.mock.calls.length }).toEqual({ runs: 1, requests: 2 });
     expect(output.mock.lastCall?.[0]).toContain(run.runId);
     const input = { configPath: path, assignment, worker, requirements: hash };
     await expect(beginImplementationRecovery(input, run.runId)).resolves.toMatchObject({ assignment: refreshed });
