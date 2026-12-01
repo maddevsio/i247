@@ -199,6 +199,10 @@ it('routes base movement to the worker even if the retained run just turned gree
     await expect(read()).resolves.toMatchObject({ status: 'stale', reason: 'retained_ci_base_changed', base: newBase });
     observe.mockReturnValue({ ...green, base_sha: newBase, status: 'stale', reason: 'run_identity_mismatch' });
     await expect(read()).resolves.toMatchObject({ status: 'stale', reason: 'retained_ci_base_changed', base: newBase, wait: false });
+    observe.mockReturnValue({ ...green, status: 'stale', reason: 'pr_conflicts', base_sha: null, tested_sha: null, run: null });
+    await expect(read()).resolves.toMatchObject({
+      status: 'stale', reason: 'pr_conflicts', rework: 'Resolve the confirmed PR conflict against the current origin/main.', wait: false,
+    });
   });
 });
 
