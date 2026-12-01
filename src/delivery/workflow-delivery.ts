@@ -109,8 +109,9 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
   } });
   await finishWorkflowDelivery(config, path, selected, intent);
   await admitWriter();
-  cleanupGithubMerges(settings.repository, undefined, candidate.pr);
-  const branchCleanup = deleteDeliveredBranch(settings.repository, finished.head);
+  const stop = () => assertManagementRunning(config, path);
+  cleanupGithubMerges(settings.repository, undefined, candidate.pr, stop);
+  const branchCleanup = deleteDeliveredBranch(settings.repository, finished.head, stop);
   return { command: 'deliver', alias: roleAlias(config, actor.role), requestId: `deliver-${assignment.issue}-${candidate.pr}-${candidate.head}`,
     head: candidate.head, merged: true, closed: true,
     verification, branchCleanup, next: 'Report the verified merge and issue closure to the coordinator.' };

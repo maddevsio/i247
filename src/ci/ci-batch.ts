@@ -1,7 +1,8 @@
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { retryDisplacedRuns } from './ci-priority-retry.js';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import * as ci from './ci.js';
+import { ciResult } from './ci-evidence.js';
 import { batchPrs, candidateTitle } from './ci-identity.js';
 import { admitThrottleCi } from '../throttle/throttle-ci.js';
 import * as writers from '../publication/issue-writer.js';
@@ -16,28 +17,45 @@ import type { BatchCandidate, BatchContext } from '../delivery/delivery-batch-ca
 export async function batchCi(context: BatchContext, batch: BatchCandidate, whileQueued?: (snapshot: ReturnType<typeof ci.ciSnapshot>) => Promise<void>, onRun?: (run: NonNullable<ReturnType<typeof ci.ciSnapshot>['run']>) => void, beforeDispatch?: () => void) {
   const { config, projectId, project } = context;
   const request = { project: projectId, sha: batch.merge, mode: 'head' };
-  const initial = ci.ciSnapshot(config, request);
-  if (initial.status === 'no-run') {
-    if (!initial.workflow || !initial.repository) throw new VerbRefusal('Batch CI workflow is unavailable');
-    const fields = { expected_sha: batch.merge, ...candidateTitle(batch.merge, batch.ref), ...batchPrs([...new Set(batch.members.map(member => member.pr))]),
-      base_short_sha: abbreviateCommitSha(batch.base), runner_lane: 'candidate' };
-    for (const member of batch.members) {
-      admitCiDispatch(config, projectId, member.pr, 'candidate');
-      admitThrottleCi(config, projectId, member.pr, member.head, initial);
-    }
-    writers.withIssueWriter(initial.repository, batch.members[0].pr, () => {
-      const directory = resolve(project.root, project.delivery.queue.stateDirectory);
-      mkdirSync(directory, { recursive: true });
-      beforeDispatch?.();
-      try { writeFileSync(join(directory, `${batch.merge}.batch-dispatch`), JSON.stringify(batch), { flag: 'wx', mode: 0o600, flush: true }); }
-      catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return; throw error; }
-      if (admitCiDispatch(config, projectId, batch.members[0].pr, 'candidate') && !beforeDispatch) cancelPriorityRuns(config, batch.members[0].pr, batch.merge, 'candidate');
+  const observed = ci.ciSnapshot(config, request);
+  const initial = observed.status === 'no-run' ? dispatchBatchCi(context, batch, request, observed, beforeDispatch) : observed;
+  return waitForCi(config, request, message => process.stderr.write(message), { initial, discover: true, whileQueued, onStarted: beforeDispatch ? undefined : () => retryDisplacedRuns(config, batch.merge),
+    onRun: observed.status === 'no-run' ? onRun : undefined,
+    intervalMs: project.delivery.queue.ciPollIntervalMs, timeoutMs: project.delivery.queue.ciWaitTimeoutMs });
+}
+
+function dispatchBatchCi(context: BatchContext, batch: BatchCandidate, request: Parameters<typeof ci.ciSnapshot>[1],
+  initial: ReturnType<typeof ci.ciSnapshot>, beforeDispatch?: () => void) {
+  const { config, projectId, project } = context;
+  if (!initial.workflow || !initial.repository) throw new VerbRefusal('Batch CI workflow is unavailable');
+  const fields = { expected_sha: batch.merge, ...candidateTitle(batch.merge, batch.ref), ...batchPrs([...new Set(batch.members.map(member => member.pr))]),
+    base_short_sha: abbreviateCommitSha(batch.base), runner_lane: 'candidate' };
+  for (const member of batch.members) {
+    admitCiDispatch(config, projectId, member.pr, 'candidate');
+    admitThrottleCi(config, projectId, member.pr, member.head, initial);
+  }
+  const pr = batch.members[0].pr;
+  return writers.withIssueWriter(initial.repository, pr, () => {
+    const directory = resolve(project.root, project.delivery.queue.stateDirectory);
+    mkdirSync(directory, { recursive: true });
+    const marker = join(directory, `${batch.merge}.batch-dispatch`);
+    beforeDispatch?.();
+    try { writeFileSync(marker, JSON.stringify(batch), { flag: 'wx', mode: 0o600, flush: true }); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return initial; throw error; }
+    if (admitCiDispatch(config, projectId, pr, 'candidate') && !beforeDispatch) cancelPriorityRuns(config, pr, batch.merge, 'candidate');
+    try {
       native.githubExec('gh', ['workflow', 'run', initial.workflow!, '--repo', initial.repository!, '--ref', batch.ref,
         ...Object.entries(fields).flatMap(([key, value]) => ['--field', `${key}=${value}`])],
       { encoding: 'utf8', timeout: project.delivery.queue.gitTimeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
-    });
-  }
-  return waitForCi(config, request, message => process.stderr.write(message), { initial, discover: true, whileQueued, onStarted: beforeDispatch ? undefined : () => retryDisplacedRuns(config, batch.merge),
-    onRun: initial.status === 'no-run' ? onRun : undefined,
-    intervalMs: project.delivery.queue.ciPollIntervalMs, timeoutMs: project.delivery.queue.ciWaitTimeoutMs });
+    } catch (error) {
+      // An explicit rejection can release the intent. Transport failures could have created a run.
+      const rejected = error instanceof native.GithubRateLimit || (error instanceof Error && 'stderr' in error
+        && /\bHTTP (?:400|401|403|404|422|429)\b/.test(String(error.stderr)));
+      if (!rejected) throw error;
+      unlinkSync(marker);
+      const observed = ci.ciSnapshot(config, request);
+      return observed.status === 'no-run' ? ciResult(observed, 'failure', 'batch_dispatch_rejected') : observed;
+    }
+    return initial;
+  });
 }

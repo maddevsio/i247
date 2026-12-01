@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import * as revisions from '../../src/ci/ci-merge-result.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
@@ -65,5 +67,32 @@ it('recovers completed delivery when STOP interrupts cleanup and the batch ref i
       expect(write).not.toHaveBeenCalled();
       expect(database.prepare('SELECT plan FROM workflow_batch_plan').get()).toBeUndefined();
     } finally { database.close(); }
+  });
+});
+
+it.each(['rejected', 'rate limited', 'response lost'] as const)('recovers a batch dispatch that was %s', async outcome => {
+  await withBatchDelivery(async ({ config, state, write, merges, closes, stage, deliver }) => {
+    const dispatch = write.getMockImplementation()!;
+    write.mockImplementation((...call) => {
+      if (call[1][0] !== 'workflow') return dispatch(...call);
+      if (outcome === 'rejected') throw Object.assign(new Error('Dispatch rejected'), { stderr: 'workflow is unavailable (HTTP 422)' });
+      if (outcome === 'rate limited') throw new GithubRateLimit('GitHub rate limited');
+      dispatch(...call);
+      throw new Error('GitHub accepted the request before the connection closed');
+    });
+    await stage();
+    if (outcome === 'response lost') {
+      await expect(deliver()).rejects.toThrow('connection closed');
+      expect(merges).toEqual([]);
+      expect(state.ref).toContain(work[2].prefix);
+    }
+    await expect(deliver()).resolves.toMatchObject({ status: 'delivered' });
+    const count = outcome === 'response lost' ? work.length : 1;
+    expect(merges).toEqual(work.slice(0, count).map(item => item.pr));
+    expect(closes).toEqual(work.slice(0, count).map(item => item.issue));
+    expect(write.mock.calls.filter(([, args]) => args[0] === 'workflow')).toHaveLength(1);
+    expect(state.ref).toBe('');
+    const marker = join(config.root, config.delivery.queue.stateDirectory, `${work[2].prefix}.batch-dispatch`);
+    expect(existsSync(marker)).toBe(outcome === 'response lost');
   });
 });

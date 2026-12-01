@@ -238,3 +238,23 @@ it('recovers a retained merge through closure and cleanup failures even after ma
     expect(native.write).toHaveBeenCalledTimes(3);
   });
 });
+
+it.each(['merge ref', 'head branch'] as const)('checks STOP after observing the %s and before deleting it', async target => {
+  await withDeliveryDatabase(async ({ native, invoke }, database) => {
+    const observe = native.read.getMockImplementation()!;
+    native.read.mockImplementation(endpoint => {
+      if (target === 'merge ref' && endpoint.includes('/git/matching-refs/')) {
+        database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)');
+        return [{ ref: mergeResultRef({ pr: 17, base, head }), object: { sha: tested } }];
+      }
+      if (target === 'head branch' && endpoint.endsWith('/branches/i247%2Fissue-878')) {
+        database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)');
+        return { protected: false, commit: { sha: head } };
+      }
+      return observe(endpoint);
+    });
+    await expect(invoke()).rejects.toThrow('STOP is active');
+    expect(mutations(native)).toEqual([['pr', 'merge'], ['issue', 'close']]);
+    expect(database.prepare('SELECT completed FROM workflow_delivery').get()).toEqual({ completed: 1 });
+  });
+});

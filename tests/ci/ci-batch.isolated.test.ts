@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { add, queueState, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
+import * as native from '../../src/github/github-process.js';
 import * as ci from '../../src/ci/ci.js';
 import * as batchOwner from '../../src/ci/ci-batch.js';
 import { queueContext as observeQueue } from '../../src/delivery/delivery-queue-context.js';
@@ -90,5 +91,19 @@ it.each(['shared-pr', 'invalid-title'] as const)('validates dispatch identity be
       expect(transport.runs).toHaveLength(1);
       expect(JSON.parse(fs.readFileSync(marker, 'utf8'))).toHaveProperty('members.length', 2);
     }
+  });
+});
+
+it('uses a matching run discovered while reconciling a rejected dispatch', async () => {
+  await preparedBatch(async (context, batch, transport) => {
+    const execute = native.githubExec;
+    vi.spyOn(native, 'githubExec').mockImplementation((command, args, options) => {
+      if (args[0] === 'workflow') throw Object.assign(new Error('Dispatch rejected'), { stderr: 'HTTP 422: invalid ref' });
+      return execute(command, args, options);
+    });
+    const discover = vi.fn();
+    await expect(batchOwner.batchCi(context, batch, undefined, discover)).resolves.toMatchObject({ status: 'success', tested_sha: batch.merge });
+    expect(discover).toHaveBeenCalledOnce();
+    expect(transport.runs).toHaveLength(0);
   });
 });
