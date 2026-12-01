@@ -18,6 +18,10 @@ const worker = { ...coordinator, threadId: 'implementer' };
 const candidate = { repository: 'team/target', pr: 17, head: 'a'.repeat(40) };
 const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40) };
 const review = { revision, purpose: 'review' as const, thread: { ...coordinator, threadId: 'reviewer' }, verdict: 'approve', notes: 'Checked.' };
+const completedMember = {
+  assignment: { run: 'prior/issue-877', issue: 877, requirements: 'approved' },
+  candidate: { ...candidate, pr: 16 }, approval: revision,
+};
 const publication = 'https://github.com/team/target/pull/17#issuecomment-1';
 
 async function retainBatch(config: Parameters<typeof registerBatchReady>[0], path: string, assignment: Parameters<typeof registerBatchReady>[2]['assignment']) {
@@ -27,11 +31,14 @@ async function retainBatch(config: Parameters<typeof registerBatchReady>[0], pat
     batch: {
       base: revision.base, ref: 'refs/heads/i247/batch/test', merge: revision.tested,
       members: [{
+        issue: completedMember.assignment.issue, pr: completedMember.candidate.pr, priority: 0, at: '',
+        sha: candidate.head, head: candidate.head, merge: revision.base, baseRef: 'main',
+      }, {
         issue: assignment.issue, pr: candidate.pr, priority: 0, at: '', sha: candidate.head,
         head: candidate.head, merge: revision.tested, baseRef: 'main',
       }],
     },
-    selected: [selected],
+    selected: [completedMember, selected],
   });
 }
 
@@ -81,7 +88,7 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
         const selected = { assignment: moved, candidate, approval: revision };
         expect(batchReady(config, path, replacement.runId)).toEqual([selected]);
         expect(readBatchPlan(config, path, prior.runId)).toBeNull();
-        expect(readBatchPlan(config, path, replacement.runId)).toMatchObject({ selected: [selected] });
+        expect(readBatchPlan(config, path, replacement.runId)).toMatchObject({ selected: [completedMember, selected] });
       }
       await expect(saveQueueCandidateOnStop(path, moved)).resolves.toBe(false);
       await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([]);
