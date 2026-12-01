@@ -4,6 +4,7 @@ import { writeWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { managementIntervals } from './management-intervals.js';
 import { readManagement, recordManagementRun, updateManagement } from './management-state.js';
+import { moveSuspendedCandidates, requireSavedQueueCandidates } from './saved-queue-candidate.js';
 import { verifyTerminalManagementRun } from './workflow-receipts.js';
 import { reserveRuntimePin, type WorkflowRuntimePin } from './workflow-runtime-pin.js';
 
@@ -16,17 +17,6 @@ function recordedLaunch(database: DatabaseSync, key: string) {
 
 function stopRow(database: DatabaseSync) {
   return database.prepare('SELECT restart_key FROM management_stop WHERE id = 1').get();
-}
-
-function requireNoUnfinishedWork(database: DatabaseSync, run: string) {
-  const pending = database.prepare(`
-    SELECT a.issue FROM workflow_assignment a
-    LEFT JOIN workflow_queue_task q ON q.run = a.run
-    WHERE (q.parent = ? AND q.finished = 0)
-      OR (a.run = ? AND NOT EXISTS (SELECT 1 FROM workflow_delivery d WHERE d.run = a.run AND d.completed = 1))
-    ORDER BY a.issue LIMIT 1
-  `).get(run, run);
-  if (pending) throw new VerbRefusal(`Issue #${pending.issue} has an unfinished checkpoint in management workflow ${run}.`);
 }
 
 export async function launchManagement(config: FactoryConfig, path: string, key: string, start: (launchKey: string) => Receipt, pin?: WorkflowRuntimePin): Promise<Receipt> {
@@ -47,7 +37,7 @@ function reserveRestart(config: FactoryConfig, key: string, prior: string | unde
   return updateManagement(config, key, database => {
     const stop = stopRow(database);
     if (!stop || recordedLaunch(database, key)?.run !== prior) throw new VerbRefusal('The management run changed during restart. Retry start.');
-    if (prior) requireNoUnfinishedWork(database, prior);
+    if (prior) requireSavedQueueCandidates(database, prior);
     const launchKey = prior ? `${key}-after-${prior}` : key;
     reserveRuntimePin(database, launchKey, pin);
     if (managementIntervals(config)) writeWorkflowPolicy(database, config, true);
@@ -70,6 +60,7 @@ function confirmRestart(config: FactoryConfig, key: string, launchKey: string, p
       INSERT INTO management_run (key, run, workflow, exact_ci, launch_key) VALUES (?, ?, ?, 1, ?)
       ON CONFLICT(key) DO UPDATE SET run = excluded.run, workflow = excluded.workflow, exact_ci = 1, launch_key = excluded.launch_key
     `).run(key, receipt.runId, receipt.workflow, launchKey);
+    if (prior) moveSuspendedCandidates(database, prior, receipt.runId);
     database.prepare('DELETE FROM workflow_runtime_pin WHERE operation = ? AND operation <> ?').run(key, launchKey);
     database.prepare('UPDATE workflow_runtime_pin SET operation = ? WHERE operation = ?').run(key, launchKey);
     database.prepare('DELETE FROM management_stop WHERE id = 1').run();

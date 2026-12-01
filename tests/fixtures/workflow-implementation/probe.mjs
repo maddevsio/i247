@@ -13,7 +13,7 @@ const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2', '3'][attempt].repeat(4
 let recorded;
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const supervisor = { ...worker, threadId: 'supervisor' };
-const assignment = { run: 'management-run', issue: 878, requirements: 'approved-scope' };
+const assignment = { run: failure === 'resume-candidate' ? 'management-run/issue-878' : 'management-run', issue: 878, requirements: 'approved-scope' };
 const candidate = head => ({ repository: 'team/target', pr: 17, head });
 const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, waitMaxMs: 2, timeoutMs: 3, wait: false, rework: null, retryable: false, runId: 42 };
 const overlap = failure.startsWith('overlap-');
@@ -122,6 +122,8 @@ async function execute(iterator) {
 }
 
 const fixture = {
+  savedQueue: () => [],
+  saveCandidate: () => false,
   assign: async () => assignment,
   route: () => ({ repository: 'team/target', base: 'main', branch: 'i247/issue-878', role: 'implementer', reviewBeforeCi: overlap, reworkLimit, project: 'sandbox', model: { instanceId: 'sandbox', model: 'fixture' } }),
   bind: async (_path, observed, thread) => { assert.deepEqual(observed, assignment); assert.deepEqual(thread, worker); return worker; },
@@ -300,7 +302,7 @@ async function checkQueueDelivery(input) {
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v35.ts');
+  const { queuePasses } = await import('../../../workflows/management-queue-v36.ts');
   const passes = queuePasses(queueLane(input));
   assert.equal(await execute(passes[Symbol.iterator]()), 'STOP is active');
   assert(!events.some(event => event.name === 'queue-1-select'));
@@ -372,7 +374,7 @@ async function checkQueueContinuity(input) {
   adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass' });
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueueIssue: 'admitQueue', recoverManagementQueueIssue: 'recoverQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v35.ts');
+  const { queuePasses } = await import('../../../workflows/management-queue-v36.ts');
   const passes = queuePasses(queueLane(input));
   assert.equal(await runEffect(passes), 'STOP is active');
   assert.deepEqual([...released].sort(), [firstIssue, firstIssue + 1, firstIssue + 2]);
@@ -389,9 +391,9 @@ async function checkQueueIntake(input) {
   let reads = 0;
   fixture.observeQueue = async () => ({ stopped: ++reads > 1, candidates: [], triage: [901, 902], slots: 1, cursor: null });
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v35.ts');
+  const { queuePasses } = await import('../../../workflows/management-queue-v36.ts');
   assert.equal(await runEffect(queuePasses(queueLane(input))), 'STOP is active');
-  assert.deepEqual(events.map(event => event.name), ['queue-1', 'queue-1-intake-triage', 'queue-1-wait', 'queue-2']);
+  assert.deepEqual(events.map(event => event.name), ['restore-queue-candidates', 'queue-1', 'queue-1-intake-triage', 'queue-1-wait', 'queue-2']);
 }
 
 async function checkSupervisorHandoff(input) {
@@ -449,18 +451,30 @@ try {
   for (const module of ['runtime', 'task', 'ci', 'publication', 'delivery']) mkdirSync(join(sandbox, module));
   writeFileSync(join(sandbox, 'package.json'), '{"type":"module"}');
   adapter('task/workflow-task-admission.js', { assignWorkflowTask: 'assign' });
+  adapter('runtime/saved-queue-candidate.js', { resumeQueueCandidates: 'savedQueue', saveQueueCandidateOnStop: 'saveCandidate' });
   adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', submitImplementation: 'submit' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
 
-  const { task } = await import('../../../workflows/task-implementation-v7/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v8/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
   const expectOutcome = async (blocker) => {
     const run = execute(task.run(input));
     if (blocker) await assert.rejects(run, blocker);
     else assert.equal((await run).status, 'accepted');
   };
-  if (ordering) {
+  if (failure === 'resume-candidate') {
+    // Each adapter captures its fixture method on first import.
+    let suspended = true;
+    fixture.saveCandidate = () => suspended;
+    await expectOutcome(/candidate saved for restart/);
+    assert.equal(recorded.head, before);
+    assert.equal(ciRequests.length, 0);
+    suspended = false;
+    assert.equal((await execute(task.run({ ...input, resume: { candidate: recorded, worker } }))).head, before);
+    assert.equal(events.filter(event => event.name === 'implement-approved-issue').length, 1);
+    assert.equal(events.filter(event => event.name === 'record-candidate-0').length, 1);
+  } else if (ordering) {
     await expectOutcome(failure === 'overlap-stale' ? /exact CI revision changed/ : undefined);
     const relevant = events.filter(event => ['start-ci', 'green-ci', 'decision-review', 'decision-review-1', 'decision-acceptance', 'decision-acceptance-1', 'rework-implementation-1'].includes(event.name));
     const expected = {

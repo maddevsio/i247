@@ -13,7 +13,8 @@ const ci = Schema.Struct({
 });
 const decisionValue = Schema.Struct({ notes: Schema.String, verdict: Schema.String, head: Schema.String, base: Schema.String, tested: Schema.String });
 const recheckType = Schema.Struct({ candidate: candidateType, ordinal: Schema.Number, project: Schema.String });
-type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: typeof recheckType.Type };
+export const resumedCandidate = Schema.Struct({ candidate: candidateType, worker: workerType });
+type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: typeof recheckType.Type; resume?: typeof resumedCandidate.Type };
 type Candidate = typeof candidateType.Type;
 
 function checkpoint<T>(name: string, returns: T3Codec<T>, run: (signal: AbortSignal) => Promise<T>) {
@@ -29,7 +30,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 7, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType) }),
+  version: 8, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
 }, Effect.fn(function* (input: Input) {
   if (input.recheck) return yield* recheckCandidate(input, input.recheck);
   return yield* implement(input);
@@ -42,11 +43,11 @@ function* implement(input: Input) {
   if (confirmed.run !== assignment.run || confirmed.requirements !== assignment.requirements) return yield* T3.stop('Assignment or approved requirements changed');
   const route = yield* checkpoint('implementer-route', setup,
     async () => (await workerOps(input)).implementationRoute(configPath, assignment.issue));
-  const worker = yield* openRole('open-implementer', configPath, launcherPath, route.role, assignment.issue, {
+  const worker = input.resume?.worker ?? (yield* openRole('open-implementer', configPath, launcherPath, route.role, assignment.issue, {
     ...worktreeTarget(route.project, route.model, `i247 implementer #${assignment.issue}`, `origin/${route.base}`, route.branch, true),
-  });
-  const bound = yield* checkpoint('bind-implementer', workerType,
-    async () => (await workerOps(input)).bindImplementation(configPath, assignment, worker));
+  }));
+  const bound = input.resume?.worker ?? (yield* checkpoint('bind-implementer', workerType,
+    async () => (await workerOps(input)).bindImplementation(configPath, assignment, worker)));
 
   const seenHeads = new Set<string>();
   let previous: Candidate | undefined;
@@ -56,6 +57,35 @@ function* implement(input: Input) {
     const prior = previous;
     if (prior) yield* checkpoint(`authorize-rework-${attempt}`, Schema.Boolean,
       async () => (await workerOps(input)).prepareImplementationRework(configPath, assignment, bound, prior));
+    const candidate = input.resume && attempt === 0 ? input.resume.candidate : yield* requestImplementation(input, worker, { prior, rework, attempt, seenHeads, route });
+    seenHeads.add(candidate.head);
+    if (assignment.run.endsWith(`/issue-${assignment.issue}`) && (yield* pauseCandidate(input, attempt))) {
+      return yield* T3.stop('Implementation candidate saved for restart');
+    }
+    const outcome = yield* evaluateCandidate(input, route, candidate, worker, attempt);
+    if ('status' in outcome) return outcome;
+    rework = outcome.rework;
+    if ('acceptanceRefused' in outcome && attempt === reworkLimit) return yield* T3.stop(rework);
+    if (input.resume && attempt === 0) {
+      yield* openRole('open-implementer', configPath, launcherPath, route.role, assignment.issue, { thread: worker });
+    }
+    previous = candidate;
+  }
+  return yield* T3.stop(`Rework limit reached. ${rework}`);
+}
+
+function pauseCandidate(input: Input, attempt: number) {
+  return checkpoint(`candidate-stop-${attempt}`, Schema.Boolean, async () => {
+    const source = new URL('./saved-queue-candidate.js', input.runtimeRoot);
+    const operations = await import(source.href) as typeof import('../../src/runtime/saved-queue-candidate.js');
+    return operations.saveQueueCandidateOnStop(input.configPath, input.assignment);
+  });
+}
+
+function* requestImplementation(input: Input, worker: T3Thread, { prior, rework, attempt, seenHeads, route }: {
+  prior: Candidate | undefined; rework: string; attempt: number; seenHeads: ReadonlySet<string>; route: typeof setup.Type;
+}) {
+    const { configPath, assignment } = input;
     const work = yield* T3.agent(prior ? `rework-implementation-${attempt}` : 'implement-approved-issue', {
       thread: worker,
       brief: prior
@@ -64,16 +94,8 @@ function* implement(input: Input) {
       returns: submission,
     });
     if (seenHeads.has(work.value.head)) return yield* T3.stop('The implementer returned an already evaluated head');
-    const candidate = yield* checkpoint(`record-candidate-${attempt}`, candidateType, async () =>
+    return yield* checkpoint(`record-candidate-${attempt}`, candidateType, async () =>
       (await workerOps(input)).submitImplementation(configPath, assignment, work.thread, work.value, prior && { attempt, previous: prior }));
-    seenHeads.add(candidate.head);
-    const outcome = yield* evaluateCandidate(input, route, candidate, worker, attempt);
-    if ('status' in outcome) return outcome;
-    rework = outcome.rework;
-    if ('acceptanceRefused' in outcome && attempt === reworkLimit) return yield* T3.stop(rework);
-    previous = candidate;
-  }
-  return yield* T3.stop(`Rework limit reached. ${rework}`);
 }
 
 function* evaluateCandidate(input: Input, route: typeof setup.Type, candidate: Candidate, worker: T3Thread, attempt: number) {

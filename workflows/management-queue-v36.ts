@@ -1,6 +1,6 @@
 import { candidateReceipt } from './management-delivery-v29.ts';
 import { observationOperations } from './management-observation.ts';
-import { task } from './task-implementation-v7/task.ts';
+import { resumedCandidate, task } from './task-implementation-v8/task.ts';
 import { runtime, scope, taskOperations } from './v9/shared.ts';
 
 const page = Schema.Struct({
@@ -9,12 +9,27 @@ const page = Schema.Struct({
   slots: Schema.NullOr(Schema.Number), cursor: Schema.NullOr(Schema.String),
 });
 type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; supervisor: T3Thread; repository: string; role: string };
+const savedTask = Schema.Struct({ assignment: scope, ...resumedCandidate.fields });
+type Resume = typeof resumedCandidate.Type;
 
 export function queuePasses(lane: Lane) {
   // One producer serializes selections. Admitted children own their slot until release.
   return Effect.awaitAllChildren(Effect.gen(function* () {
     let cursor: string | null = null;
     let outcome: T3Exit<string | null> | undefined;
+    const startTask = (round: string, assignment: typeof scope.Type, resume?: Resume) => Effect.forkChild(Effect.gen(function* () {
+      const work = Effect.gen(() => runQueuedTask(lane, round, assignment, resume));
+      const exit = yield* Effect.exit(work);
+      if (exit._tag === 'Failure' || exit.value) outcome = exit;
+    }), { startImmediately: true });
+    const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
+      const source = new URL('./saved-queue-candidate.js', lane.runtimeRoot);
+      const operations = await import(source.href) as typeof import('../src/runtime/saved-queue-candidate.js');
+      return operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
+    }));
+    for (const { assignment, candidate, worker } of saved) {
+      yield* startTask(`resume-${assignment.issue}`, assignment, { candidate, worker });
+    }
     for (let pass = 1; ; pass++) {
       const round = `queue-${pass}`;
       const observed: typeof page.Type = yield* observeQueue(lane, round, cursor);
@@ -26,11 +41,7 @@ export function queuePasses(lane: Lane) {
         for (const issue of observed.candidates.filter(candidate => selection?.value.issues.includes(candidate))) {
           const { assignment } = yield* admitIssue(lane, round, issue, observed, selection!.thread);
           if (!assignment) continue;
-          yield* Effect.forkChild(Effect.gen(function* () {
-            const work = Effect.gen(() => runQueuedTask(lane, `${round}-${issue}`, assignment));
-            const exit = yield* Effect.exit(work);
-            if (exit._tag === 'Failure' || exit.value) outcome = exit;
-          }), { startImmediately: true });
+          yield* startTask(`${round}-${issue}`, assignment);
         }
       }
       cursor = observed.cursor;
@@ -86,12 +97,14 @@ function admitIssue(lane: Lane, round: string, issue: number, observed: typeof p
   }));
 }
 
-function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type) {
+function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type, resume?: Resume) {
   const { configPath, runtimeRoot, launcherPath } = lane;
-  const finished = yield* T3.invoke(`run-queued-task-${assignment.issue}`, task, { configPath, runtimeRoot, launcherPath, assignment, recheck: undefined }, { key: assignment.run });
+  const finished = yield* T3.invoke(`run-queued-task-${assignment.issue}`, task, { configPath, runtimeRoot, launcherPath, assignment, recheck: undefined, resume }, { key: assignment.run });
   if (finished.outcome === 'completed') {
     const blocked = yield* deliverAcceptedCandidate(lane, round, assignment, finished.value);
     if (blocked) return blocked;
+  } else if (finished.reason === 'Implementation candidate saved for restart') {
+    return 'STOP is active';
   } else {
     yield* reportBlocker(lane, round, assignment, finished.reason);
   }
