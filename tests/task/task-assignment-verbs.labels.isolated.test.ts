@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
 import { readBodyState, replaceBodyState } from '../../src/publication/github-body.js';
 import * as githubProcess from '../../src/github/github-process.js';
+import { requirements } from '../../src/publication/github-requirements.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
@@ -12,6 +13,10 @@ it('refuses actual assignment for open body dependencies and admits after verifi
   const f = labelsFixture();
   const issue = f.add(1);
   f.add(2);
+  const contract = f.config.githubReadiness!;
+  contract.intakeApprovals = { 1: { authorId: 'fixture-author', requirements: requirements(issue.body, contract.taskSections).hash } };
+  f.controls.before = (endpoint, method) => method === 'GET' && endpoint.endsWith('/issues/1')
+    ? JSON.stringify({ ...issue, user: { type: 'User', node_id: 'fixture-author' } }) : undefined;
 
   const peer = taskFieldsDriver(f.project).readIssue(f.repository, 2);
   const state = readBodyState(issue.body, issue.html_url)!;

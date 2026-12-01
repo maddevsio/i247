@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-type ImageSource = { body_html?: string | null; created_at?: string; user?: { login: string } };
+type ImageSource = { body_html?: string | null; created_at?: string; user?: { login: string } | null };
 type Attachment = { url: string; source: string };
 const maxImages = 100;
 const maxAttachmentMebibytes = 10;

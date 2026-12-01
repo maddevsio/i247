@@ -1,7 +1,9 @@
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, requireWorkflowApproval, requireWorkflowCandidate, saveWorkflowDecision } from '../../src/runtime/management-state.js';
+import { stringify } from 'yaml';
+import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, requireWorkflowApproval, requireWorkflowCandidate, saveWorkflowDecision, stopManagement } from '../../src/runtime/management-state.js';
+import { managementRoute } from '../../src/task/workflow-task-admission.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
@@ -23,11 +25,14 @@ it('refuses an in-flight admission when restored state contains a different run'
   });
 });
 
-it('ties decisions to the exact assignment and rejects a different publication for the same decision', async () => {
+it('preserves the exact assignment and rejects conflicting decision publications', async () => {
   await withStartupFixture(async ({ config, path }) => {
     const key = managementKey(path);
     await recordManagementRun(config, key, () => receipt('current'));
     const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
+    await expect(recordWorkflowAssignment(config, key, 879, () => assignment.requirements)).rejects.toThrow('assigned issue or its approved requirements changed');
+    await expect(recordWorkflowAssignment(config, key, 878, () => 'different scope')).rejects.toThrow('assigned issue or its approved requirements changed');
+    await expect(recordWorkflowAssignment(config, key, 878, () => assignment.requirements)).resolves.toEqual(assignment);
     const worker = { threadId: 'worker', environment: 'fixture' };
     await bindWorkflowImplementer(config, key, assignment, worker);
     const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: 'team/target', pr: 17, head: 'a'.repeat(40) });
@@ -49,6 +54,17 @@ function deferred<Value>() {
   const promise = new Promise<Value>(complete => { resolve = complete; });
   return { promise, resolve };
 }
+
+it('refuses STOP set while the launch receipt is pending', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture', issue: 878 } } };
+    config.roles.dispatcher.permissions.push('supervision.read', 'task.assign');
+    writeFileSync(path, stringify(config));
+    const result = expect(managementRoute(path)).rejects.toThrow('STOP is active');
+    await stopManagement(config, managementKey(path));
+    await result;
+  });
+});
 
 it('reconciles concurrent stable-key launches and records a late receipt without overriding STOP', async () => {
   await withStartupFixture(async ({ config, path }) => {

@@ -8,10 +8,10 @@ import { execFileSync } from 'node:child_process';
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { runCli } from '../../src/cli/cli.js';
-import { githubFixture } from '../fixtures/github-fixture.js';
-import { actors, candidateSha, fixtureConfigFile } from '../fixtures/fixture.js';
+import { githubFixture, githubTaskStartConfig } from '../fixtures/github-fixture.js';
+import { actors, candidateSha } from '../fixtures/fixture.js';
 
-const fixtureFile = fixtureConfigFile({ taskStartReceipt: true });
+const fixtureFile = githubTaskStartConfig();
 afterAll(fixtureFile.remove);
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));

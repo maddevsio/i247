@@ -7,12 +7,14 @@ import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { registerBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
 import { resumeOwnerStop } from '../../src/state/state-resume.js';
+import type { FactoryConfig } from '../../src/config/config.js';
 
 /** Isolated trusted configuration for mocked GitHub command boundaries. */
-export function fixtureConfigFile(options: { taskStartReceipt?: boolean } = {}) {
+export function fixtureConfigFile(options: { taskStartReceipt?: boolean; configure?: (config: FactoryConfig) => void } = {}) {
   const directory = temporaryDirectory('factory-config-');
   const path = join(directory.path, 'config.json');
   const config = configuration();
+  options.configure?.(config);
   if (options.taskStartReceipt) config.state.directory = join(directory.path, 'state');
   writeFileSync(path, JSON.stringify(config));
   if (options.taskStartReceipt) beforeEach(() => {

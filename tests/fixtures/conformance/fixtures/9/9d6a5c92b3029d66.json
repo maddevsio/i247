@@ -11,5 +11,10 @@
     {
       "name": "ready"
     }
-  ]
+  ],
+  "user": {
+    "login": "fixture-author",
+    "type": "User",
+    "node_id": "fixture-author"
+  }
 }

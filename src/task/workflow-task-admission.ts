@@ -6,9 +6,8 @@ import { observeReadyWork } from '../sensors/flow-ready.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { managementIntervals } from '../runtime/management-intervals.js';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { requirementsText } from '../cli/markdown-source.js';
+import { intakeRestAuthor, requireIntakeApproval } from './intake-approval.js';
 import type { FactoryConfig } from '../config/config.js';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
@@ -28,6 +27,7 @@ import { workflowRole } from '../runtime/workflow-role.js';
 const issueSchema = z.object({
   number: z.int().positive(), state: z.enum(['open', 'closed']), body: z.string(),
   html_url: z.url(), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional(),
+  user: intakeRestAuthor,
 });
 
 const decision = z.object({ issue: z.int().positive() });
@@ -144,8 +144,9 @@ function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig
   if (readStoredBodyState(task.body, task.html_url)?.assignment?.active) {
     throw new TaskAdmissionBlocked('The GitHub issue already has an active assignment.');
   }
+  const scope = requireIntakeApproval(contract, task, task.user);
   driver.requireDependencies(driver.readIssue(contract.repository, issue));
-  return createHash('sha256').update(requirementsText(task.body, contract.taskSections)).digest('hex');
+  return scope;
 }
 
 type ApprovedAssignment = Awaited<ReturnType<typeof assignWorkflowTask>>;
@@ -209,6 +210,7 @@ export function releaseManagementQueueSlot(path: string, assignment: WorkflowAss
 }
 
 type QueueObservation = {
+  triage: readonly number[] | undefined;
   stopped: boolean; candidates: readonly number[]; slots: number | null; cursor: string | null;
 };
 
@@ -218,7 +220,7 @@ export async function observeManagementQueue(path: string, parent: string, pageC
   const ceiling = queueCapacity(config);
   if (!ceiling) throw new VerbRefusal('Configure tasks.maxActive for the approved queue.');
   const scope = readQueueScope(config, path, parent);
-  const empty = { stopped: !scope, candidates: [], slots: null, cursor: null };
+  const empty = { stopped: !scope, candidates: [], slots: null, cursor: null, triage: undefined };
   if (!scope) return empty;
   if (scope.active.size >= ceiling) return { ...empty, slots: 0 };
   const { cursor, waiting } = queueCursor(pageCursor);
@@ -226,7 +228,7 @@ export async function observeManagementQueue(path: string, parent: string, pageC
   if (!page) return empty;
   const slots = Math.max(0, ceiling - new Set([...scope.active, ...page.external]).size);
   const candidates = page.states.filter(([issue, ready]) => ready === true && !scope.assigned.has(issue)).map(([issue]) => issue);
-  return { stopped: false, candidates: slots ? candidates : [], slots, cursor: slots ? nextQueuePage(page, cursor, waiting) : null };
+  return { stopped: false, candidates: slots ? candidates : [], slots, cursor: slots ? nextQueuePage(page, cursor, waiting) : null, triage: page.triage };
 }
 
 type QueueSelection = {

@@ -10,6 +10,7 @@ import * as githubObservation from '../pr/pr-observation.js';
 import * as publicationState from '../publication/publication-state.js';
 import { requireReadyTask } from './task-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { intakeRestAuthor, requireIntakeApproval } from './intake-approval.js';
 
 import { positive, type ActiveVerbInput } from './task-verb-input.js';
 
@@ -46,17 +47,18 @@ export function observeVerb(config: FactoryConfig, actor: Actor, input: ActiveVe
   const { decision, coordinator } = authorizeVerb(config, actor, input);
   const { settings, policies, purpose, policy } = verbProject(config, actor, input);
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const { labels, state: nativeState, ...issue } = taskIssueSchema.parse(githubObservation.github(endpoint));
+  const { labels, state: nativeState, user, ...issue } = taskIssueSchema.parse(githubObservation.github(endpoint));
   if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
   if (input.command === 'task-assign' && !Object.values(policies).some(p => p.roles.includes(input.targetRole))) {
     requireReadyTask(labels.map(label => label.name), settings.policy);
+    requireIntakeApproval(config.githubReadiness!, issue, user);
   }
   const state = bodyState.readBodyState(issue.body, issue.html_url, settings.taskSections);
   const candidateFacts = decision && 'pr' in input ? githubObservation.observePr(settings, input.pr, issue) : undefined;
   publicationState.supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : githubObservation.observePull(settings, number) : undefined, issue.body);
-  return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, state, candidateFacts };
+  return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, authorId: user, state, candidateFacts };
 }
 
 export type VerbContext = ReturnType<typeof observeVerb>;
 
-const taskIssueSchema = z.object({ number: positive, state: z.string().optional(), body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })) });
+const taskIssueSchema = z.object({ number: positive, state: z.string().optional(), body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })), user: intakeRestAuthor });

@@ -4,12 +4,12 @@ import * as githubProcess from '../../src/github/github-process.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { dependencyHeader } from './dependency-fixture.js';
 import * as fixtureData from './fixture.js';
-import { canonicalState, githubFixture } from './github-fixture.js';
+import { approveFixtureIssue, canonicalState, githubFixture, githubTaskStartConfig } from './github-fixture.js';
 import { githubBodySchema, readGithubInput } from './input/github-request.js';
-const { actors, candidateSha, fixtureConfigFile, previousSha } = fixtureData;
+const { actors, candidateSha, previousSha } = fixtureData;
 export const verbState = {} as { f: ReturnType<typeof githubFixture>; comments: { html_url: string; body: string; user: { login: string } }[]; uncertain: string; readback: boolean; branchExists: boolean };
 
-export const fixtureFile = fixtureConfigFile({ taskStartReceipt: true });
+export const fixtureFile = githubTaskStartConfig();
 
 afterAll(fixtureFile.remove);
 
@@ -20,6 +20,13 @@ export function run(command: string, fields = {}, actor = actors.implementer) {
 }
 
 export const assign = (role = 'reviewer', session = role) => run('task-assign', { targetRole: role, targetSession: session }, actors.coordinator);
+
+export function setApprovedTaskBody(body: string) {
+  const { config, issues } = verbState.f;
+  const issue = issues.get(8)!;
+  issue.body = body;
+  approveFixtureIssue(config, issue);
+}
 
 export const review = (verdict = 'approve') => run('review', { pr: 17, verdict, notes: 'Independent evidence' }, actors.reviewer);
 

@@ -7,7 +7,7 @@ import { readBodyState } from '../../src/publication/github-body.js';
 import * as mutations from '../../src/task/github-update.js';
 import * as markdown from '../../src/cli/markdown-source.js';
 import { actors } from '../fixtures/fixture.js';
-import { bodyTime, githubFixture } from '../fixtures/github-fixture.js';
+import { approveFixtureIssue, bodyTime, githubFixture } from '../fixtures/github-fixture.js';
 import { githubBodySchema, githubIssueWriteSchema, githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 
@@ -150,6 +150,7 @@ it.each(['en', 'ru'])('assigns a generated %s task through the owning harness an
   const body: string = s.output[0].split('\n\n').slice(1).join('\n\n');
   const fixture = githubFixture();
   fixture.issues.get(18)!.body = body;
+  approveFixtureIssue(fixture.config, fixture.issues.get(18)!);
   const operation = { action: 'assign', projectId: 'example', issue: 18, expectedVersion: 0, requestId: 'new-task-assignment',
     targetId: 'new-owner', targetOwner: 'new-worker', targetRole: 'implementer', targetSession: 'new-task-thread',
     targetReference: 't3-thread://v2/test/new-task-thread', scope: ['SCOPE'] };
