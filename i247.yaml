@@ -111,7 +111,7 @@ topology:
 id: i247
 ci:
   runners: 2
-  precedence: never
+  precedence: cancel-when-saturated
   localCheck: quick
   waitInitialMs: 30000
   waitMaxMs: 30000
@@ -123,7 +123,7 @@ policy:
 tasks:
   {
     driver: native,
-    maxActive: 8,
+    maxActive: 4,
     stall: { afterHours: 1, ownReturns: 2, externalReturns: 2 }
   }
 root: .
@@ -267,7 +267,7 @@ t3:
   environmentId: { env: I247_T3_ENVIRONMENT_ID }
   management:
     ref: i247-management
-    reworkLimit: 5
+    reworkLimit: infinite
     params:
       project: { env: I247_T3_PROJECT }
 supervision: { featureFreeze: false }
