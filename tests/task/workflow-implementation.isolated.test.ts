@@ -96,10 +96,10 @@ async function checkRegistration(path: string, assignment: Parameters<typeof reg
   await expect(register()).resolves.toEqual({ candidate: { repository, pr: 17, head } });
   observe.mockImplementationOnce(() => { throw new Error('GitHub unavailable'); });
   await expect(register()).rejects.toThrow('GitHub unavailable');
-  observe.mockImplementationOnce(() => { throw new GithubTransient('GitHub temporarily unavailable'); });
-  await expect(register()).resolves.toEqual({ retryAfterMs: 2_000 });
-  observe.mockImplementationOnce(() => { throw new GithubTransient('GitHub asked to wait', 4_000); });
-  await expect(register()).resolves.toEqual({ retryAfterMs: 4_000 });
+  for (const delay of [undefined, 4_000]) {
+    observe.mockImplementationOnce(() => { throw new GithubTransient('GitHub temporarily unavailable', delay); });
+    await expect(register()).resolves.toEqual({ retryAfterMs: delay ?? 2_000 });
+  }
   await expect(register(AbortSignal.abort(new Error('STOP')))).rejects.toThrow('STOP');
 
 }
