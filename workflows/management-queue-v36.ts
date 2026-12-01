@@ -23,8 +23,7 @@ export function queuePasses(lane: Lane) {
       if (exit._tag === 'Failure' || exit.value) outcome = exit;
     }), { startImmediately: true });
     const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
-      const source = new URL('./saved-queue-candidate.js', lane.runtimeRoot);
-      const operations = await import(source.href) as typeof import('../src/runtime/saved-queue-candidate.js');
+      const operations = await taskOperations(lane.runtimeRoot);
       return operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
     }));
     for (const { assignment, candidate, worker } of saved) {

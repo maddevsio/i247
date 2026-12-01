@@ -82,8 +82,7 @@ function* implementationWorker(input: Input, route: typeof setup.Type) {
 
 function pauseCandidate(input: Input, attempt: number) {
   return checkpoint(`candidate-stop-${attempt}`, Schema.Boolean, async () => {
-    const source = new URL('./saved-queue-candidate.js', input.runtimeRoot);
-    const operations = await import(source.href) as typeof import('../../src/runtime/saved-queue-candidate.js');
+    const operations = await taskOperations(input.runtimeRoot);
     return operations.saveQueueCandidateOnStop(input.configPath, input.assignment);
   });
 }

@@ -443,6 +443,9 @@ async function checkSupervisorHandoff(input) {
 }
 
 function adapter(path, names) {
+  if (path === 'task/workflow-task-admission.js') {
+    names = { ...names, resumeQueueCandidates: 'savedQueue', saveQueueCandidateOnStop: 'saveCandidate' };
+  }
   writeFileSync(join(sandbox, path), Object.entries(names).map(([name, key]) => `export const ${name} = globalThis.i247Fixture.${key};`).join('\n'));
 }
 
@@ -451,7 +454,6 @@ try {
   for (const module of ['runtime', 'task', 'ci', 'publication', 'delivery']) mkdirSync(join(sandbox, module));
   writeFileSync(join(sandbox, 'package.json'), '{"type":"module"}');
   adapter('task/workflow-task-admission.js', { assignWorkflowTask: 'assign' });
-  adapter('runtime/saved-queue-candidate.js', { resumeQueueCandidates: 'savedQueue', saveQueueCandidateOnStop: 'saveCandidate' });
   adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', submitImplementation: 'submit' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
