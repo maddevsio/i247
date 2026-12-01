@@ -20,6 +20,7 @@ superseded_by: null
 - Startup — The owner runs `i247 start` after setup and diagnostics. A stable key identifies each management generation.
 - Restart policy — See [STOP before runtime update](stop-before-runtime-update.md) for how generation keys are selected.
 - Execution — T3 runs the shipped TypeScript workflows and launches roles with `T3.agent()`. Config selects the workflows and their parameters.
+- Step behavior — follow [T3 workflow execution and recovery](t3-workflow-execution-and-recovery.md).
 - Admission — i247 verifies scope, assignment, STOP, independent decisions and exact-candidate CI at the operation boundary.
 - Data — GitHub supplies issue, PR, CI and merge facts. SQLite stores ownership, outstanding obligations and links to runs.
 - Guidance — Status and next actions use GitHub and SQLite facts with progress and wait reasons from T3.

@@ -23,7 +23,8 @@ superseded_by: null
 - Independent decisions — Save review and acceptance results and publication receipts.
 - Delivery — Save merge progress and report any specific blocker.
 - Quiescence — Management and its children stop at their next recoverable checkpoints. Update first verifies that all work has stopped.
-- Failures — Keep admission suspended and report the blocker if work cannot stop safely or update fails.
+- Stop or update failures — Keep admission suspended and report the blocker if work cannot stop safely or update fails.
+- Task recovery — Follow [T3 workflow execution and recovery](t3-workflow-execution-and-recovery.md).
 - Activation — Run `i247 update` with the verification and rollback guarantees in [Verified live runtime](verified-live-runtime.md).
 - Startup and restart — Use one stable launch key per management generation. Retrying `i247 start` for that generation refers to the same run.
 - Resume — Restore saved tasks and the READY queue for the same installation. Clear STOP after recording the replacement launch.
