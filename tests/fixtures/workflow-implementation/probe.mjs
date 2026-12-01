@@ -616,29 +616,37 @@ try {
     const { periodicRolePasses } = await import('../../../workflows/v40/management/periodic-role.ts');
     const scenario = { running: true, attempts: [], receipts: new Map() };
     globalThis.periodicFixture = scenario;
-    writeFileSync(join(sandbox, 'runtime/management-periodic-roles.js'), 'export const periodicManagementRunning = () => globalThis.periodicFixture.running;');
+    writeFileSync(join(sandbox, 'runtime/management-periodic-roles.js'), `
+      export const periodicManagementRunning = () => globalThis.periodicFixture.running;
+      export const claimPeriodicRole = (_path, _run, _role, key) => {
+        const pass = Number(key.split('-').at(-1));
+        if (pass === 1) return { kind: 'wait', waitMs: 100 };
+        if (pass < 4) return { kind: 'start' };
+        if (pass === 4) return { kind: 'report', report: 'Test report', reportId: 'stable' };
+        return { kind: 'stopped' };
+      };
+      export const savePeriodicReport = () => true;
+      export const finishPeriodicReport = (_path, _role, _claim, delivered) => { globalThis.periodicFixture.delivered = delivered; };
+    `);
     T3.agent.try = (name, options) => effect(() => {
       if (scenario.receipts.has(name)) return scenario.receipts.get(name);
       scenario.attempts.push({ name, options });
-      const result = name === 'periodic-signal-reader-1'
+      const result = name === 'periodic-signal-reader-2'
         ? { outcome: 'failed', reason: 'Provider unavailable' }
         : { outcome: 'done', value: { report: 'Test report', received: true }, thread: worker };
       scenario.receipts.set(name, result);
       return result;
     });
-    T3.wait = name => effect(() => {
-      if (name.endsWith('-2-wait')) scenario.running = false;
-      return { _tag: 'None' };
-    });
     const role = { role: 'signal-reader', prompt: 'Read signals', permissions: ['supervision.read'],
       model: { instanceId: 'fixture-provider', model: 'fixture-model' }, reportTo: 'supervisor', waitMs: 100 };
     await execute(periodicRolePasses(input, 'fixture', 'management-run', role, supervisor)[Symbol.iterator]());
     assert.deepEqual(scenario.attempts.map(({ name }) => name),
-      ['periodic-signal-reader-1', 'periodic-signal-reader-2', 'periodic-signal-reader-2-report']);
+      ['periodic-signal-reader-2', 'periodic-signal-reader-3', 'periodic-signal-reader-4-report']);
     assert.deepEqual(scenario.attempts[1].options.model, role.model);
     assert.match(scenario.attempts[1].options.brief, /supervision.read.*\nRead signals/);
     assert.equal(scenario.attempts[2].options.thread, supervisor);
-    scenario.running = true;
+    assert.equal(scenario.delivered, true);
+    assert(events.some(event => event.name === 'periodic-signal-reader-1-wait'));
     await execute(periodicRolePasses(input, 'fixture', 'management-run', role, supervisor)[Symbol.iterator]());
     assert.equal(scenario.attempts.length, 3);
   } else if (failure === 'management-title') {

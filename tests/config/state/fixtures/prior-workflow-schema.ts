@@ -5,6 +5,7 @@ export function selectWorkflowSchemaBeforeRuntimePins(path: string) {
   try {
     database.exec(`
       DROP TABLE workflow_scope_reconciliation;
+      DROP TABLE workflow_periodic_role;
       DROP TABLE workflow_batch_plan;
       DROP TABLE workflow_batch_ready;
       ALTER TABLE workflow_delivery DROP COLUMN batch_candidate;
@@ -23,6 +24,7 @@ export function selectWorkflowSchemaBeforeRuntimePins(path: string) {
 export function selectPriorWorkflowSchema(database: DatabaseSync, version: 0 | 1) {
   database.exec(`
     DROP TABLE IF EXISTS workflow_scope_reconciliation;
+    DROP TABLE IF EXISTS workflow_periodic_role;
     DROP TABLE IF EXISTS workflow_runtime_pin;
     DROP TABLE IF EXISTS workflow_batch_plan;
     DROP TABLE IF EXISTS workflow_batch_ready;

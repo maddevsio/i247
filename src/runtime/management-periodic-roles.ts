@@ -1,6 +1,6 @@
 import { loadConfig } from '../config/file.js';
 import { millisecondsPerSecond, millisecondsPerMinute, millisecondsPerHour, millisecondsPerDay } from '../model/time-units.js';
-import { managementKey, managementStopped, readManagement, recordedManagementRun } from './management-state.js';
+import { managementKey, managementStopped, readManagement, recordedManagementRun, updateManagement } from './management-state.js';
 
 const durationUnits = { s: millisecondsPerSecond, m: millisecondsPerMinute, h: millisecondsPerHour, d: millisecondsPerDay };
 
@@ -24,4 +24,55 @@ export function periodicManagementRunning(path: string, run: string) {
   const config = loadConfig(path);
   return readManagement(config, path, database =>
     !managementStopped(database) && recordedManagementRun(database, managementKey(path)) === run) === true;
+}
+
+type PeriodicClaim = {
+  kind: 'stopped' | 'wait' | 'start' | 'report'; waitMs: number; report: string; reportId: string;
+};
+
+const instruction = (kind: PeriodicClaim['kind'], waitMs = 0, report = '', reportId = ''): PeriodicClaim =>
+  ({ kind, waitMs, report, reportId });
+
+export function claimPeriodicRole(path: string, run: string, role: string, step: string) {
+  const config = loadConfig(path);
+  const key = managementKey(path);
+  const settings = config.t3?.management?.periodicRoles?.[role];
+  if (!settings) return instruction('stopped');
+  const interval = periodicIntervalMs(settings.interval);
+  const claim = `${run}/${step}`;
+  return updateManagement(config, key, database => {
+    if (managementStopped(database) || recordedManagementRun(database, key) !== run) return instruction('stopped');
+    const now = Date.now();
+    database.prepare('INSERT OR IGNORE INTO workflow_periodic_role (role, due) VALUES (?, ?)').run(role, now + interval);
+    const row = database.prepare('SELECT * FROM workflow_periodic_role WHERE role = ?').get(role)!;
+    if (row.report_to === settings.reportTo && row.report && ['pending', 'retry', 'sending'].includes(String(row.delivery))) {
+      if (row.delivery === 'sending' && row.delivery_claim !== claim) return instruction('wait', interval);
+      if (row.delivery === 'retry' && Number(row.due) > now) return instruction('wait', Number(row.due) - now);
+      if (row.delivery !== 'sending') {
+        database.prepare("UPDATE workflow_periodic_role SET delivery = 'sending', delivery_claim = ?, due = ? WHERE role = ?").run(claim, now + interval, role);
+      }
+      return instruction('report', 0, String(row.report), String(row.claim));
+    }
+    if (row.claim === claim) return instruction('start');
+    if (Number(row.due) > now) return instruction('wait', Number(row.due) - now);
+    database.prepare('UPDATE workflow_periodic_role SET due = ?, claim = ?, report = NULL, report_to = NULL, delivery = NULL, delivery_claim = NULL WHERE role = ?')
+      .run(now + interval, claim, role);
+    return instruction('start');
+  });
+}
+
+export function savePeriodicReport(path: string, role: string, claim: string, report: string, reportTo: string | null) {
+  const config = loadConfig(path);
+  return updateManagement(config, managementKey(path), database => {
+    database.prepare("UPDATE workflow_periodic_role SET report = ?, report_to = ?, delivery = ? WHERE role = ? AND claim = ? AND report IS NULL")
+      .run(report, reportTo, reportTo ? 'pending' : null, role, claim);
+  });
+}
+
+export function finishPeriodicReport(path: string, role: string, claim: string, delivered: boolean) {
+  const config = loadConfig(path);
+  return updateManagement(config, managementKey(path), database => {
+    database.prepare("UPDATE workflow_periodic_role SET delivery = ? WHERE role = ? AND delivery_claim = ? AND delivery = 'sending'")
+      .run(delivered ? 'delivered' : 'retry', role, claim);
+  });
 }

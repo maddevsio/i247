@@ -444,3 +444,10 @@ of `task.assign`, whose thread the workflow already manages. With no recipient,
 the report remains in the pass record. A pass finishes before that role starts
 another one. STOP prevents the workflow from starting another pass. Omitting
 `periodicRoles` retains the existing supervisor and coordinator passes.
+
+The first pass waits for its interval. The next due time is stored per role in
+`workflow.sqlite`, so replacing management does not start an extra pass.
+Reports carry the original pass ID. A failed or unacknowledged delivery retains
+the report for retry at the next due time with the same ID. An interrupted
+in-flight delivery remains recorded as `sending`. A replacement run leaves
+that report for reconciliation because receipt may already have occurred.

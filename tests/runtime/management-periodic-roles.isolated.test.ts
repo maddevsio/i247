@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
-import { managementPeriodicRoles, periodicManagementRunning } from '../../src/runtime/management-periodic-roles.js';
-import { managementKey, recordManagementRun, stopManagement } from '../../src/runtime/management-state.js';
+import { claimPeriodicRole, finishPeriodicReport, managementPeriodicRoles, periodicManagementRunning, savePeriodicReport } from '../../src/runtime/management-periodic-roles.js';
+import { managementKey, readManagement, recordManagementRun, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('resolves configured passes and checks the current run and STOP', async () => {
@@ -26,7 +26,41 @@ it('resolves configured passes and checks the current run and STOP', async () =>
     await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
     expect(periodicManagementRunning(path, 'run')).toBe(true);
     expect(periodicManagementRunning(path, 'other')).toBe(false);
+    await verifyDurablePasses(config, path, key, role);
     await stopManagement(config, key);
-    expect(periodicManagementRunning(path, 'run')).toBe(false);
+    expect(periodicManagementRunning(path, 'replacement')).toBe(false);
+    await expect(claimPeriodicRole(path, 'replacement', 'signal-reader', 'step-after-stop')).resolves.toMatchObject({ kind: 'stopped' });
   });
 });
+
+async function verifyDurablePasses(config: Parameters<typeof recordManagementRun>[0], path: string, key: string, recipient: string) {
+  const role = 'signal-reader';
+  const interval = 86_400_000;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+  const claim = (run: string, step: string) => claimPeriodicRole(path, run, role, step);
+  const reportState = () => readManagement(config, path, database =>
+    database.prepare('SELECT delivery, report FROM workflow_periodic_role WHERE role = ?').get(role));
+  try {
+    expect(await claimPeriodicRole(path, 'run', 'unknown', 'ignored')).toMatchObject({ kind: 'stopped' });
+    await expect(claim('run', 'initial')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });
+    clock.mockReturnValue(10_000 + interval);
+    await expect(claim('run', 'first')).resolves.toMatchObject({ kind: 'start' });
+    await expect(claim('run', 'first')).resolves.toMatchObject({ kind: 'start' });
+    await savePeriodicReport(path, role, 'run/first', 'Saved report', recipient);
+    await expect(claim('run', 'send')).resolves.toMatchObject({ kind: 'report', reportId: 'run/first' });
+    await expect(claim('run', 'send')).resolves.toMatchObject({ kind: 'report', reportId: 'run/first' });
+    await expect(claim('run', 'competing-send')).resolves.toMatchObject({ kind: 'wait' });
+    await finishPeriodicReport(path, role, 'run/send', false);
+    expect(reportState()).toEqual({ delivery: 'retry', report: 'Saved report' });
+    await updateManagement(config, key, database => {
+      database.prepare('UPDATE management_run SET run = ? WHERE key = ?').run('replacement', key);
+    });
+    await expect(claim('run', 'stale')).resolves.toMatchObject({ kind: 'stopped' });
+    await expect(claim('replacement', 'initial')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });
+    clock.mockReturnValue(10_000 + 2 * interval);
+    await expect(claim('replacement', 'retry')).resolves.toMatchObject({ kind: 'report', reportId: 'run/first', report: 'Saved report' });
+    await finishPeriodicReport(path, role, 'replacement/retry', true);
+    expect(reportState()).toEqual({ delivery: 'delivered', report: 'Saved report' });
+    await expect(claim('replacement', 'next')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });
+  } finally { clock.mockRestore(); }
+}
