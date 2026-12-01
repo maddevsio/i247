@@ -42,7 +42,8 @@ async function retainBatch(config: Parameters<typeof registerBatchReady>[0], pat
   });
 }
 
-const checkpoints = [null, { ...revision, runId: 42, delivery: false }, { ...revision, runId: null, delivery: true }];
+const reconciliation = { retiredHead: candidate.head };
+const checkpoints = [reconciliation, null, { ...revision, runId: 42, delivery: false }, { ...revision, runId: null, delivery: true }];
 
 it.each(checkpoints)('restores candidate, worker and checkpoint %j under one replacement management run', async progress => {
   await withStartupFixture(async ({ config, path, root }) => {
@@ -58,6 +59,16 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
       const approve = () => ({ requirements: 'approved', external: [] });
       const assignment = (await recordQueueAssignment(config, key, work, approve))!;
       await bindWorkflowImplementer(config, key, assignment, worker);
+      if (progress && 'retiredHead' in progress) {
+        await stopManagement(config, key);
+        await expect(saveQueueCandidateOnStop(path, assignment, progress)).resolves.toBe(true);
+        writeT3WorkflowJournal(home, [{ run: { ...prior, status: 'completed', parentRunId: null }, steps: [] }], prior.runId);
+        await expect(launchManagement(config, path, key, () => replacement)).resolves.toEqual(replacement);
+        await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([{
+          assignment: { ...assignment, run: 'replacement/issue-878' }, candidate: null, worker, progress: null, reconciliation,
+        }]);
+        return;
+      }
       let delivery;
       if (progress?.delivery) {
         await recordWorkflowCandidate(config, key, assignment, worker, candidate);
@@ -93,32 +104,6 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
       await expect(saveQueueCandidateOnStop(path, moved)).resolves.toBe(false);
       await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([]);
       expect(start).toHaveBeenCalledOnce();
-    } finally { vi.unstubAllEnvs(); }
-  });
-});
-
-it('retains an interrupted requirements handoff before the first PR', async () => {
-  await withStartupFixture(async ({ config, path, root }) => {
-    config.tasks.maxActive = 1;
-    config.t3 = { environmentId: coordinator.environment, management: { ref: prior.workflow, params: { project: 'fixture' } } };
-    writeFileSync(path, stringify(config));
-    const key = managementKey(path);
-    const home = join(root, 't3');
-    vi.stubEnv('T3CODE_HOME', home);
-    try {
-      await recordManagementRun(config, key, () => prior);
-      const assignment = (await recordQueueAssignment(config, key, {
-        parent: prior.runId, checkpoint: 'queue-1-select-878', coordinator, issue: 878,
-      }, () => ({ requirements: 'approved', external: [] })))!;
-      await bindWorkflowImplementer(config, key, assignment, worker);
-      await stopManagement(config, key);
-      const reconciliation = { retiredHead: candidate.head };
-      await expect(saveQueueCandidateOnStop(path, assignment, reconciliation)).resolves.toBe(true);
-      writeT3WorkflowJournal(home, [{ run: { ...prior, status: 'completed', parentRunId: null }, steps: [] }], prior.runId);
-      await expect(launchManagement(config, path, key, () => replacement)).resolves.toEqual(replacement);
-      await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([{
-        assignment: { ...assignment, run: 'replacement/issue-878' }, candidate: null, worker, progress: null, reconciliation,
-      }]);
     } finally { vi.unstubAllEnvs(); }
   });
 });
