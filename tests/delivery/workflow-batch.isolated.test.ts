@@ -24,7 +24,7 @@ it('tests one exact batch, honors STOP after the first closure, and resumes with
     const { path, config } = fixture;
     const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
     try {
-      const { state, read, write, merges, closes } = transport(repository, writer, () => database.exec('INSERT INTO management_stop VALUES (1, 1)'));
+      const { state, read, write, merges, closes } = transport(repository, writer, () => database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)'));
       mockEvidence(state);
       for (const item of items) expect(await stageAcceptedWorkflowDelivery(path, actor, item)).toBe(true);
       state.pausesAfterClose = true;

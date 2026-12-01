@@ -12,12 +12,12 @@ it.each`
   stateChange
   ${'draft'}
   ${'closed'}
-`('rejects a PR that becomes $stateChange after fetching the batch prefix', async ({ stateChange }) => {
+`('rejects a PR that becomes $stateChange while batch CI is running', async ({ stateChange }) => {
   await withBatchDelivery(async ({ write, read, merges, closes, stage, deliver }) => {
     const observe = read.getMockImplementation()!;
     read.mockImplementation(endpoint => {
       const response = observe(endpoint);
-      if (endpoint.endsWith('/pulls/1') && write.mock.calls.some(([, args]) => args[0] === 'fetch')) {
+      if (endpoint.endsWith('/pulls/1') && write.mock.calls.some(([, args]) => args[0] === 'workflow')) {
         return { ...response as object, ...(stateChange === 'draft' ? { draft: true } : { state: 'closed' }) };
       }
       return response;
@@ -29,7 +29,7 @@ it.each`
   });
 });
 
-it('rejects a head that moved after the final PR observation when Git negotiates the push', async () => {
+it('rejects a head that moved after the final PR observation at the GitHub merge boundary', async () => {
   await withBatchDelivery(async ({ state, merges, closes, stage, deliver }) => {
     state.headRace = sha('d');
     await stage();
@@ -49,7 +49,7 @@ it.each`
   await withBatchDelivery(async ({ config, path, state, write, merges, closes, stage, deliver }) => {
     state.lostMerge = 1;
     await stage();
-    await expect(deliver()).rejects.toThrow('Batch prefix push refused or uncertain');
+    await expect(deliver()).rejects.toThrow('Merge refused');
     if (change === 'cap') config.delivery.batch = { max: 1 };
     else if (change === 'serial strategy') config.delivery.strategy = 'serial';
     else config.delivery.freshness = 'head-contains-base';
@@ -59,24 +59,24 @@ it.each`
     expect(merges).toEqual([1]);
     expect(closes).toEqual([871]);
     expect(vi.mocked(ci.ciSnapshot)).not.toHaveBeenCalled();
-    expect(write.mock.calls.filter(([, args]) => String(args.at(-1)).endsWith(':refs/heads/main'))).toHaveLength(1);
+    expect(write.mock.calls.filter(([, args]) => args[0] === 'pr')).toHaveLength(1);
     expect(state.ref).toBe('');
   });
 });
 
-it('rechecks the cap after fetching and uses serial delivery when it was reduced', async () => {
+it('rechecks the cap after CI dispatch and uses serial delivery when it was reduced', async () => {
   await withBatchDelivery(async ({ config, path, write, merges, stage, deliver }) => {
     await stage();
     const execute = write.getMockImplementation()!;
     write.mockImplementation((...call) => {
-      if (call[1][0] === 'fetch') {
+      if (call[1][0] === 'workflow') {
         config.delivery.batch = { max: 2 };
         writeFileSync(path, stringify(config));
       }
       return execute(...call);
     });
     await expect(deliver()).resolves.toEqual({ status: 'delivered', reason: null });
-    expect(write.mock.calls.map(([, args]) => args[0])).toEqual(['push', 'workflow', 'fetch', 'push', 'pr', 'issue']);
+    expect(write.mock.calls.map(([, args]) => args[0])).toEqual(['push', 'workflow', 'push', 'pr', 'issue']);
     expect(merges).toEqual([1]);
   });
 });

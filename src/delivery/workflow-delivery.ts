@@ -25,7 +25,6 @@ import { deleteDeliveredBranch } from './delivery-branch.js';
 import type { DeliveryPull } from './delivery-forge.js';
 import { githubDelivery } from './github-delivery.js';
 import { workflowBatchLimit } from './workflow-batch-state.js';
-import { pushTestedBatchPrefix } from './workflow-batch-merge.js';
 import { requireWorkflowScope } from './github-delivery-refusal.js';
 import { requireDeliveryWriter } from './github-delivery-schema.js';
 import { observeDeliveryVerification } from './github-delivery-verification.js';
@@ -99,8 +98,7 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
   intent = before.merged ? pendingWorkflowDelivery(config, path, selected) : await planWorkflowDelivery(config, path, route, selected, settings, batch);
   if (!intent) throw new VerbRefusal('GitHub reports a merge without a retained T3 delivery receipt.');
   await admitWriter();
-  const merge = batch ? () => pushTestedBatchPrefix(config, candidate, intent!, before.head.ref, guard) : forge.merge;
-  const finished = mergeAndReadback({ ...forge, merge }, before);
+  const finished = mergeAndReadback(forge, before);
   requireSelectedPull(finished, route, candidate);
   const verification = observeDeliveryVerification(settings, candidate.pr, finished, { expectedBase: intent.base, testedMerge: intent.tested });
   if (verification.status !== 'matched') throw new VerbRefusal(verification.warning!);
@@ -163,8 +161,8 @@ function admitWorkflowMerge(path: string, actor: Actor, { assignment, candidate 
 }
 
 function matchesDeliveryRevision(candidate: WorkflowCandidate, intent: WorkflowDeliveryIntent, freshness: FactoryConfig['delivery']['freshness'], batch: boolean) {
-  if (batch) return true; // The push lease compares the base at the write boundary.
   const root = `repos/${candidate.repository}`;
+  if (batch) return observeBaseBranch(root, intent.base_ref) === intent.base;
   if (freshness === 'head-contains-base') {
     return intent.tested === candidate.head && observeBaseBranch(root, intent.base_ref) === intent.base
       && baseBehind(candidate, { head: { sha: candidate.head }, base: { sha: intent.base } }, true) === 0;

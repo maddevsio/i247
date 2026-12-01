@@ -14,7 +14,6 @@ import { requireWorkflowWriter } from '../task/writer-release.js';
 import { composeBatch, publishBatch, removeBatch, type BatchContext } from './delivery-batch-candidate.js';
 import { deliveryPullResponse } from './delivery-pull-schema.js';
 import { batchReady, readBatchPlan, registerBatchReady, saveBatchPlan, workflowBatchLimit, type BatchPlan, type BatchReady } from './workflow-batch-state.js';
-import { BatchPushUncertain } from './workflow-batch-merge.js';
 import { pendingWorkflowDelivery } from './workflow-delivery-state.js';
 import { attemptAcceptedWorkflowDelivery, deliverWorkflow } from './workflow-delivery.js';
 
@@ -120,7 +119,7 @@ async function deliverPlan(context: BatchContext, path: string, actor: Actor, pl
       base = pull.merge_commit_sha;
       continue;
     }
-    if (!pull.merged && !batchBaseUnchanged(context, member, base, receipt?.tested === member.merge, run !== null)) return;
+    if (!pull.merged && !canMergeBatchMember(context, pull, member.baseRef, base, Boolean(receipt), run !== null)) return;
     const batchRun = run ?? receipt?.batch_run;
     if (!batchRun) return;
     try {
@@ -129,25 +128,22 @@ async function deliverPlan(context: BatchContext, path: string, actor: Actor, pl
         { size: plan.batch.members.length, revision: { base, tested: member.merge }, approval: selected.approval, evidence: { candidate: plan.batch.merge, run: batchRun } });
       base = result.verification.mergeCommit!;
     } catch (error) {
-      reconcileFailedBatchWrite(error, context, path, member, base, pull.merged);
+      if (pull.merged || error instanceof GithubRateLimit) throw error;
+      assertManagementRunning(context.config, path);
+      const after = deliveryPullResponse.parse(pullWithBody(context, member.pr));
+      if (after.merged) throw error;
+      canMergeBatchMember(context, after, member.baseRef, base, true, false);
       return;
     }
   }
 }
 
-function reconcileFailedBatchWrite(error: unknown, context: BatchContext, path: string, member: BatchPlan['batch']['members'][number], base: string, wasMerged: boolean) {
-  if (wasMerged || error instanceof GithubRateLimit || error instanceof BatchPushUncertain) throw error;
-  assertManagementRunning(context.config, path);
-  // A merge with incomplete readback must finish against its retained prefix.
-  if (deliveryPullResponse.parse(pullWithBody(context, member.pr)).merged) throw error;
-  batchBaseUnchanged(context, member, base, true);
-}
-
-function batchBaseUnchanged(context: BatchContext, member: BatchPlan['batch']['members'][number], base: string, attempted: boolean, allowNew = true) {
-  const current = observeBaseBranch(context.root, member.baseRef);
+function canMergeBatchMember(context: BatchContext, pull: { state: string; merge_commit_sha: string | null }, baseRef: string, base: string, attempted: boolean, allowNew: boolean) {
+  const current = observeBaseBranch(context.root, baseRef);
   if (current === base) return allowNew;
-  if (attempted && (current === member.merge || baseBehind(context.settings, { head: { sha: current }, base: { sha: member.merge } }, true) === 0)) {
-    throw new VerbRefusal('Tested batch prefix landed; waiting for GitHub PR merge readback.');
+  if (attempted && pull.state === 'closed' && pull.merge_commit_sha
+    && (current === pull.merge_commit_sha || baseBehind(context.settings, { head: { sha: current }, base: { sha: pull.merge_commit_sha } }, true) === 0)) {
+    throw new VerbRefusal('Waiting for GitHub PR merge readback.');
   }
   return false;
 }

@@ -70,17 +70,9 @@ export function transport(repository: string, writer: string, stop: () => void) 
     switch (args[0]) {
       case 'push': {
         const [commit, ref] = String(args.at(-1)).split(':');
-        if (ref === 'refs/heads/main') {
-          if (state.pushRace) state.base = state.pushRace;
-          const item = leasedBatchMember(args, ref, commit, state);
-          state.base = commit;
-          merges.push(item.pr);
-          landed.set(item.pr, commit);
-          if (state.lostMerge === item.pr) throw new Error('merge response lost');
-        } else {
-          state.batch = commit;
-          state.ref = commit ? ref : '';
-        }
+        expect(ref).not.toBe('refs/heads/main');
+        state.batch = commit;
+        state.ref = commit ? ref : '';
         break;
       }
       case 'fetch': break;
@@ -89,7 +81,8 @@ export function transport(repository: string, writer: string, stop: () => void) 
         break;
       case 'pr': {
         const item = work.find(row => row.pr === Number(args[2]))!;
-        expect(args).toContain(item.head);
+        expect(args.slice(-2)).toEqual(['--match-head-commit', item.head]);
+        if (state.pushRace) state.base = state.pushRace;
         if (state.headRace) throw new Error('Expected head changed');
         merges.push(item.pr);
         parents.set(item.merged, [state.base]);
@@ -108,18 +101,6 @@ export function transport(repository: string, writer: string, stop: () => void) 
     return '';
   });
   return { state, read, write, merges, closes };
-}
-
-function leasedBatchMember(args: readonly string[], ref: string, commit: string, state: { base: string; headRace: string }) {
-  if (!args.includes(`--force-with-lease=${ref}:${state.base}`)) throw new Error('stale info');
-  const item = work.find(row => row.prefix === commit)!;
-  const headRef = `refs/heads/i247/issue-${item.issue}`;
-  expect(args).toContain('--atomic');
-  if (!args.includes(`--force-with-lease=${headRef}:${state.headRace || item.head}`)) {
-    throw Object.assign(new Error('Head lease rejected'), { stdout: `!\t${item.head}:${headRef}\t[rejected] (stale info)\n` });
-  }
-  expect(args).toContain(`${item.head}:${headRef}`);
-  return item;
 }
 
 function batchPull(item: typeof work[number], repository: string, state: { merged?: string; draft: boolean; lag: boolean }) {
