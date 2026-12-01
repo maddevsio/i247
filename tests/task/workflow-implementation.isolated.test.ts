@@ -1,3 +1,4 @@
+import { TaskAdmissionBlocked } from '../../src/model/verb-refusal.js';
 import { GithubTransient } from '../../src/github/github-limit-error.js';
 import { promisify } from 'node:util';
 import { execFile, execFileSync } from 'node:child_process';
@@ -60,6 +61,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head })).resolves.toEqual({ repository, pr: 17, head });
     expect(observe).toHaveBeenLastCalledWith('repos/team/target/pulls/17');
     await checkRegistration(path, assignment, observe);
+    await checkRegistrationReconciliation(path, assignment, selection);
     const prior = { repository, pr: 17, head };
     const next = { ...prior, head: 'b'.repeat(40) };
     await expect(prepareImplementationRework(path, assignment, owner, prior)).resolves.toBe(true);
@@ -104,6 +106,26 @@ async function checkRegistration(path: string, assignment: Parameters<typeof reg
 
 }
 
+async function checkRegistrationReconciliation(path: string, assignment: Parameters<typeof registerImplementation>[1],
+  selection: ReturnType<typeof vi.mocked<typeof admission.assignWorkflowTask>>) {
+  const approval = vi.spyOn(admission, 'approvedWorkflowRequirements');
+  const next = 'b'.repeat(64);
+  try {
+    for (const [requirements, expected] of [
+      [next, { reconcile: next, retiredHead: head }],
+      [assignment.requirements, { retryAfterMs: 2_000 }],
+    ] as const) {
+      selection.mockRejectedValueOnce(new admission.WorkflowRequirementsChanged('Snapshot changed'));
+      approval.mockReturnValueOnce(requirements);
+      await expect(registerImplementation(path, assignment, owner, { pr: 17, head }, null, 'implement-approved-issue')).resolves.toEqual(expected);
+    }
+    selection.mockRejectedValueOnce(new admission.WorkflowRequirementsChanged('Ready confirmation pending'));
+    approval.mockImplementationOnce(() => { throw new TaskAdmissionBlocked('READY must be reapplied'); });
+    await expect(registerImplementation(path, assignment, owner, { pr: 17, head }, null, 'implement-approved-issue'))
+      .resolves.toEqual({ blocked: 'READY must be reapplied' });
+  } finally { approval.mockRestore(); }
+}
+
 async function checkStoppedSubmission(config: Parameters<typeof stopManagement>[0], path: string, assignment: Parameters<typeof submitImplementation>[1], previous: Parameters<typeof prepareImplementationRework>[3], next: typeof previous) {
   config.t3!.management!.params.taskBase = base;
   writeFileSync(path, stringify(config));
@@ -113,6 +135,9 @@ async function checkStoppedSubmission(config: Parameters<typeof stopManagement>[
   vi.mocked(receipts.verifyTaskAgentReceipt).mockResolvedValue(next);
   vi.mocked(observation.github).mockReturnValue(observedPull(next.head));
   await expect(submitImplementation(path, assignment, owner, next, { attempt: 2, previous })).resolves.toEqual(next);
+  vi.mocked(admission.assignWorkflowTask).mockRejectedValueOnce(new admission.WorkflowRequirementsChanged('STOP with stale snapshot'));
+  await expect(registerImplementation(path, assignment, owner, next, null, 'implement-approved-issue'))
+    .resolves.toEqual({ stopped: true, retiredHead: next.head });
 }
 
 it.each(['overlap-green', 'overlap-review', 'overlap-stale', 'sequential-review', 'supervisor-handoff', 'ci', 'review', 'acceptance', 'infra', 'delivery', 'delivery-stage-exhausted', 'delivery-stop', 'delivery-recheck-stopped', 'resume-delivery', 'parallel-delivery', 'parallel-delivery-base-moved', 'queue-admission-failure', 'queue-refill', 'invalid-submission', 'invalid-exhausted', 'registration-retry', 'approved-scope-change', 'approved-scope-stop', 'approved-scope-resume', 'management-title', 'queue-invalid-exhausted', 'queue-ready-observation', 'queue-intake', 'resume-candidate', 'stop-pending-ci', 'stop-after-resumed-rework', 'acceptance-limit', 'infinite', 'read-recovery', 'read-exhausted', 'infra-retry', 'infra-fix', 'infra-invalid', 'infra-no-decision', 'infra-wrong-worker', 'initial-no-run', 'initial-stale', 'pr-conflict', 'base-retry', 'base-fix', 'base-wrong-worker-fix', 'base-wrong-worker-retry'])('continues the same workflow for actionable %s results only', cause => {

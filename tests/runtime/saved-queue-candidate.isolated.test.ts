@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
-import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate, requireWorkflowApproval, requireWorkflowSelection, saveWorkflowDecision, stopManagement } from '../../src/runtime/management-state.js';
+import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate, requireWorkflowApproval, requireWorkflowSelection, saveWorkflowDecision, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
 import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { launchManagement } from '../../src/runtime/restart-management.js';
 import { resumeQueueCandidates, saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';
@@ -51,6 +51,8 @@ async function verifyReconciliationResume(config: Parameters<typeof launchManage
   await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([{
     assignment: { ...assignment, run: 'replacement/issue-878' }, candidate: null, worker, progress: null, reconciliation,
   }]);
+  await updateManagement(config, key, database => database.prepare('DELETE FROM workflow_queue_checkpoint').run());
+  await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).rejects.toThrow('has no candidate in its saved checkpoint');
 }
 
 const reconciliation = { retiredHead: candidate.head };

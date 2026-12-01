@@ -1,11 +1,12 @@
+import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import { runVerbCommand } from '../../src/cli/verb-cli.js';
 import * as admission from '../../src/task/workflow-task-admission.js';
-import { observeRequirementsChange, reconcileWorkflowRequirements } from '../../src/task/workflow-requirements.js';
+import { observeRequirementsChange, reconcileWorkflowRequirements, workflowReconciliationStopped } from '../../src/task/workflow-requirements.js';
 import { bindWorkflowImplementer, managementKey, readWorkflowTaskState, recordManagementRun, recordWorkflowAssignment,
-  recordWorkflowCandidate, requireWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
+  recordWorkflowCandidate, requireWorkflowCandidate } from '../../src/runtime/management-state.js';
 import { TaskAdmissionBlocked } from '../../src/model/verb-refusal.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -45,7 +46,17 @@ it('updates the bound T3 snapshot through task-reconcile and guards its prior ca
       const fresh = { ...candidate, head: 'c'.repeat(40) };
       await expect(recordWorkflowCandidate(config, key, reconciled, worker, fresh, candidate)).resolves.toEqual(fresh);
       await expect(reconcileWorkflowRequirements(config, path, actor, issue)).resolves.toMatchObject({ changed: false });
-      await stopManagement(config, key);
+      expect(workflowReconciliationStopped(path)).toBe(false);
+      approve.mockImplementationOnce(() => { throw new Error('GitHub unavailable'); });
+      expect(() => observeRequirementsChange(path, reconciled)).toThrow('GitHub unavailable');
+      approve.mockImplementationOnce(() => {
+        const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+        try { db.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)'); }
+        finally { db.close(); }
+        return revised;
+      });
+      expect(observeRequirementsChange(path, reconciled)).toEqual({ stopped: true });
+      expect(workflowReconciliationStopped(path)).toBe(true);
       expect(observeRequirementsChange(path, reconciled)).toEqual({ stopped: true });
       await expect(reconcileWorkflowRequirements(config, path, actor, issue)).rejects.toThrow('STOP is active');
     } finally { approve.mockRestore(); }
