@@ -17,6 +17,7 @@ const candidate = head => ({ repository: 'team/target', pr: 17, head });
 const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, waitMaxMs: 2, timeoutMs: 3, wait: false, rework: null, retryable: false, runId: 42 };
 const overlap = failure.startsWith('overlap-');
 const ordering = overlap || failure === 'sequential-review';
+const conflictRework = 'Resolve the confirmed PR conflict against the current origin/main.';
 const startupRecovery = failure.startsWith('infra-');
 const initialRecovery = ['initial-no-run', 'initial-stale'].includes(failure);
 const wrongBaseWorker = failure.startsWith('base-wrong-worker-');
@@ -192,6 +193,9 @@ const fixture = {
         return { ...checked, status: 'unavailable', reason: 'github_read_failed', run: null, runId: null, wait: true };
       }
       return checked;
+    }
+    if (failure === 'pr-conflict' && selected.head === before) {
+      return { ...checked, status: 'stale', reason: 'pr_conflicts', rework: conflictRework };
     }
     return selected.head === before && ['ci', 'infra'].includes(failure)
       ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null }
@@ -488,7 +492,11 @@ try {
     assert.equal(result.pr, 17);
     if (failure === 'infinite') assert(events.some(event => event.name === 'delivery-admission-6'));
     assert.equal(retry.thread, worker.threadId);
-    assert(retry.brief.includes(failure === 'ci' ? checked.run : verdictUrl));
+    const expectedBrief = { ci: checked.run, 'pr-conflict': conflictRework };
+    assert(retry.brief.includes(expectedBrief[failure] ?? verdictUrl));
+    if (failure === 'pr-conflict') {
+      assert(events.filter(event => event.name === 'decision-receipt').every(event => event.head === after));
+    }
     assert.equal(events.filter(event => event.name === 'open-implementer').length, 1);
     assert(events.some(event => event.name === 'authorize-rework-1'));
   }

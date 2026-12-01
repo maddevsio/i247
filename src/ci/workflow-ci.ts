@@ -47,6 +47,7 @@ function observeCandidate(context: CiContext, requestDispatch: boolean, { retain
   const verify = checkedPull(context, state, retained);
   if (verify.movedBase) return changedRevision(config, { ...state, base_sha: verify.movedBase }, retained!);
   if (verify.failure) return receipt(config, { ...state, status: 'unavailable', reason: verify.failure });
+  if (verify.conflict) return receipt(config, state, verify.rework);
   if (retained && !sameRevision(state, retained)) return changedRevision(config, state, retained);
   if (retryRun !== undefined) return retryStartupFailure(context, state, verify.route!, request, retryRun);
   const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
@@ -99,6 +100,9 @@ function checkedPull({ configPath, assignment: { issue }, candidate, workflow }:
   try {
     const route = implementationRoute(configPath, issue);
     const base = verifyWorkflowPull(route, issue, candidate);
+    if (state.status === 'stale' && state.reason === 'pr_conflicts') {
+      return { route, conflict: true, rework: `Resolve the confirmed PR conflict against the current origin/${base}.`, failure: null };
+    }
     const movedBase = movedBaseAfterObservation(state, candidate.repository, base, retained);
     if (movedBase) return { movedBase, failure: null };
     requireExactSuccess(state, candidate, workflow, base);
