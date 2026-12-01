@@ -144,7 +144,8 @@ const fixture = {
     assert.deepEqual(previous, recorded);
     return true;
   },
-  submit: async (_path, observed, thread, value, rerun) => {
+  submit: async (_path, observed, thread, value, rerun, step, checkpointSignal) => {
+    assert.equal(checkpointSignal, signal);
     assert.deepEqual(observed, assignment);
     assert.deepEqual(thread, worker);
     assert.equal(value.pr, 17);
@@ -152,8 +153,9 @@ const fixture = {
       assert.deepEqual(rerun.previous, recorded);
       assert.equal(value.head, headFor(rerun.attempt));
     }
+    assert(step === 'implement-approved-issue' || step.startsWith('rework-implementation-'));
     recorded = candidate(value.head);
-    return recorded;
+    return { candidate: recorded };
   },
   ci: async (_path, _assignment, selected, dispatch, options, checkpointSignal) => {
     assert.equal(checkpointSignal, signal);
@@ -561,7 +563,7 @@ try {
   for (const module of ['runtime', 'task', 'ci', 'publication', 'delivery']) mkdirSync(join(sandbox, module));
   writeFileSync(join(sandbox, 'package.json'), '{"type":"module"}');
   adapter('task/workflow-task-admission.js', { assignWorkflowTask: 'assign' });
-  adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', submitImplementation: 'submit' });
+  adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', registerImplementation: 'submit' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', restoreWorkflowDecision: 'restoreDecision', checkWorkflowDeliveryAdmission: 'admit' });
 

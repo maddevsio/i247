@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -47,7 +47,9 @@ esac
   if (!execute(binary, ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Installed target config discovery failed');
   const runtime = join(temp, 'runtime');
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
-  execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', resolve('i247.bootstrap.yaml')], temp);
+  const bootstrap = join(temp, 'bootstrap.yaml');
+  copyFileSync(resolve('i247.bootstrap.yaml'), bootstrap);
+  execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', bootstrap], temp);
   if (execute(join(runtime, 'bin/i247'), ['--version'], temp).trim() !== source) throw new Error('Activated launcher did not report the package SHA');
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime target config discovery failed');
   execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', join(target, 'i247.yaml')], target);

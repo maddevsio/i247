@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import * as admission from '../../src/task/workflow-task-admission.js';
-import { bindImplementation, implementationRoute, prepareImplementationRework, submitImplementation } from '../../src/task/workflow-implementation.js';
+import { bindImplementation, implementationRoute, prepareImplementationRework, registerImplementation, submitImplementation } from '../../src/task/workflow-implementation.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment, requireWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -58,6 +58,14 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head })).rejects.toThrow('Approved requirements changed');
     await expect(submitImplementation(path, assignment, owner, { pr: 17, head })).resolves.toEqual({ repository, pr: 17, head });
     expect(observe).toHaveBeenLastCalledWith('repos/team/target/pulls/17');
+    const register = (signal?: AbortSignal) => registerImplementation(path, assignment, owner, { pr: 17, head }, null, 'implement-approved-issue', signal);
+    observe.mockReturnValueOnce({ ...observedPull(head), draft: true });
+    await expect(register()).resolves.toEqual({ refusal: 'GitHub PR #17 must be open and ready for review with a valid head and base.' });
+    await expect(register()).resolves.toEqual({ candidate: { repository, pr: 17, head } });
+    observe.mockImplementationOnce(() => { throw new Error('GitHub unavailable'); });
+    await expect(register()).rejects.toThrow('GitHub unavailable');
+    await expect(register(AbortSignal.abort(new Error('STOP')))).rejects.toThrow('STOP');
+
     const prior = { repository, pr: 17, head };
     const next = { ...prior, head: 'b'.repeat(40) };
     await expect(prepareImplementationRework(path, assignment, owner, prior)).resolves.toBe(true);

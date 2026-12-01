@@ -110,13 +110,12 @@ function* requestImplementation(input: Input, worker: T3Thread, { prior, rework,
         : `Implement only the approved scope at https://github.com/${route.repository}/issues/${assignment.issue}. ${rework ? `Previous submission refused: ${rework} ` : ''}Run make quick, push ${route.branch} and open one ready PR into ${route.base} with a separate Closes #${assignment.issue} line. Return pr and full head SHA. Leave CI, decisions and delivery to the workflow.`,
       returns: submission,
     });
-    return yield* checkpoint(`record-candidate-${attempt}`, registration, async () => {
+    return yield* checkpoint(`record-candidate-${attempt}`, registration, async signal => {
       const { pr, head } = work.value;
       if (!Number.isSafeInteger(pr) || pr <= 0) return { refusal: `Expected a positive PR number, received ${pr}.` };
       if (!/^[a-f0-9]{40}$/.test(head)) return { refusal: 'Expected a full 40-character GitHub head SHA.' };
       if (seenHeads.has(head)) return { refusal: 'The implementer returned an already evaluated head.' };
-      const candidate = await (await workerOps(input)).submitImplementation(configPath, assignment, work.thread, work.value, prior && { attempt, previous: prior }, step);
-      return { candidate };
+      return (await workerOps(input)).registerImplementation(configPath, assignment, work.thread, work.value, prior ? { attempt, previous: prior } : null, step, signal);
     });
 }
 

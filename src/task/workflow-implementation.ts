@@ -1,3 +1,4 @@
+import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { reviewBeforeCi } from '../config/workflow.js';
 import { queueCapacity } from '../runtime/management-queue-scope.js';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
@@ -29,6 +30,8 @@ const threadSchema = z.object({ threadId: z.string().min(1), environment: z.stri
 type Thread = z.input<typeof threadSchema>;
 const defaultReworkLimit = 5;
 type Submission = { pr: number; head: string };
+type Rework = { attempt: number; previous: WorkflowCandidate };
+class RejectedCandidate extends VerbRefusal {}
 
 export function implementationRoute(configPath: string, issue: number) {
   const config = loadConfig(configPath);
@@ -77,7 +80,7 @@ export async function prepareImplementationRework(configPath: string, assignment
   return true;
 }
 
-export async function submitImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread, submission: Submission, rework?: { attempt: number; previous: WorkflowCandidate }, step = rework ? `rework-implementation-${rework.attempt}` : 'implement-approved-issue') {
+export async function submitImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread, submission: Submission, rework?: Rework, step = rework ? `rework-implementation-${rework.attempt}` : 'implement-approved-issue') {
   const { config, thread } = worker(configPath, receipt);
   const receiptValue = submissionSchema.parse(await verifyTaskAgentReceipt(assignment.run, step, thread, 'open-implementer'));
   if (receiptValue.pr !== submission.pr || receiptValue.head !== submission.head) {
@@ -90,13 +93,28 @@ export async function submitImplementation(configPath: string, assignment: Workf
     { repository: route.repository, pr: submission.pr, head: submission.head }, rework?.previous);
 }
 
+type Registration = { candidate: WorkflowCandidate } | { refusal: string };
+
+export async function registerImplementation(configPath: string, assignment: WorkflowAssignment, thread: Thread, submission: Submission,
+  rework: Rework | null, step: string, signal?: AbortSignal): Promise<Registration> {
+  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'registerImplementation', [configPath, assignment, thread, submission, rework, step], signal);
+  try {
+    return { candidate: await submitImplementation(configPath, assignment, thread, submission, rework ?? undefined, step) };
+  } catch (error) {
+    if (!(error instanceof RejectedCandidate)) throw error;
+    return { refusal: error.message };
+  }
+}
+
 /** Validate the assigned GitHub route against the current pull request snapshot. */
 export function verifyWorkflowPull(route: ReturnType<typeof implementationRoute>, issue: number, { pr, head }: Submission, observed?: unknown) {
-  const pull = pullSchema.parse(observed ?? github(`repos/${route.repository}/pulls/${pr}`));
+  const selected = pullSchema.safeParse(observed ?? github(`repos/${route.repository}/pulls/${pr}`));
+  if (!selected.success) throw new RejectedCandidate(`GitHub PR #${pr} must be open and ready for review with a valid head and base.`);
+  const pull = selected.data;
   if (pull.number !== pr || pull.head.sha !== head || pull.head.ref !== route.branch || pull.base.ref !== route.base
     || [pull.head.repo, pull.base.repo].some(repo => repo.full_name.toLowerCase() !== route.repository.toLowerCase())
     || !closesIssue(pull.body, route.repository, issue)) {
-    throw new VerbRefusal('Implementation submission does not match the current GitHub candidate and assigned issue.');
+    throw new RejectedCandidate(`Implementation submission does not match the current GitHub candidate and assigned issue. Check PR #${pr}, its head SHA, assigned branch, base and closing reference.`);
   }
   return pull.base.ref;
 }
