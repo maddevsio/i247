@@ -23,7 +23,7 @@ export function decisionNotes(notes: string, revision: WorkflowDecisionRevision)
 }
 
 export function verifyWorkflowDecisionComment(assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, receipt: {
-  publication: string; notes: string; verdict: string; retry: boolean; revision?: WorkflowDecisionRevision; marker: string; writer: string;
+  publication: string; notes: string; verdict: string; retry: boolean; revision?: WorkflowDecisionRevision; marker: string; writer: string; originRun?: string;
 }) {
   const url = new URL(receipt.publication);
   const id = /^#issuecomment-([1-9]\d*)$/.exec(url.hash)?.[1];
@@ -39,7 +39,8 @@ export function verifyWorkflowDecisionComment(assignment: WorkflowAssignment, ca
   }
   const observed = commentSchema.parse(response);
   const notes = receipt.revision ? decisionNotes(receipt.notes, receipt.revision) : receipt.notes;
-  const expected = decisionCommentBody(candidate.head, receipt.verdict, notes, decisionRequest(assignment, candidate, purpose, receipt.retry, receipt.revision), receipt.marker);
+  const recordedAssignment = { ...assignment, run: receipt.originRun ?? assignment.run };
+  const expected = decisionCommentBody(candidate.head, receipt.verdict, notes, decisionRequest(recordedAssignment, candidate, purpose, receipt.retry, receipt.revision), receipt.marker);
   if (observed.html_url !== receipt.publication || observed.user.login !== receipt.writer || observed.body !== expected) {
     throw new WorkflowDecisionEvidenceError(`Published ${purpose} no longer matches the recorded decision.`);
   }

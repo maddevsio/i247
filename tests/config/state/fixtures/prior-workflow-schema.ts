@@ -6,6 +6,8 @@ export function selectWorkflowSchemaBeforeRuntimePins(path: string) {
     database.exec(`
       ALTER TABLE management_run DROP COLUMN launch_key;
       ALTER TABLE management_stop DROP COLUMN restart_key;
+      DROP TABLE workflow_queue_checkpoint;
+      ALTER TABLE workflow_revision_decision DROP COLUMN origin_run;
       DROP TABLE workflow_runtime_pin;
       UPDATE workflow_schema SET revision = 8;
     `);
@@ -16,6 +18,7 @@ export function selectWorkflowSchemaBeforeRuntimePins(path: string) {
 export function selectPriorWorkflowSchema(database: DatabaseSync, version: 0 | 1) {
   database.exec(`
     DROP TABLE IF EXISTS workflow_runtime_pin;
+    DROP TABLE IF EXISTS workflow_queue_checkpoint;
     DROP TABLE IF EXISTS workflow_queue_task;
     DROP TABLE IF EXISTS workflow_notification_route;
     DROP TABLE IF EXISTS workflow_notification;

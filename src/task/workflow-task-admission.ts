@@ -212,8 +212,8 @@ function queueCoordinator(config: FactoryConfig, receipt: { threadId: string; en
   return coordinator;
 }
 
-export function releaseManagementQueueSlot(path: string, assignment: WorkflowAssignment) {
-  return finishQueueAssignment(loadConfig(path), managementKey(path), assignment);
+export function releaseManagementQueueSlot(path: string, assignment: WorkflowAssignment, delivered = false) {
+  return finishQueueAssignment(loadConfig(path), managementKey(path), assignment, delivered);
 }
 
 type QueueObservation = {

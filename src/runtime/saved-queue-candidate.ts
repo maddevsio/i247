@@ -11,20 +11,30 @@ import { assignmentRun, managementKey, managementStopped, recordedManagementRun,
 import type { WorkflowAssignment, WorkflowThread } from './management-state-types.js';
 
 const checkpoint = 'suspended-candidate-';
+const progressSchema = z.object({
+  base: commitShaSchema.nullable(), tested: commitShaSchema.nullable(), runId: githubNumberSchema.nullable(), delivery: z.boolean(),
+});
 
-export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssignment) {
+export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssignment, progress?: z.infer<typeof progressSchema>) {
   const config = loadConfig(path);
   const key = managementKey(path);
   return updateManagement(config, key, database => {
     const parent = recordedManagementRun(database, key);
     const stopped = managementStopped(database);
     const suspended = checkpoint + assignment.issue;
-    database.prepare(`
+    const marked = database.prepare(`
       UPDATE workflow_queue_task SET checkpoint = ?
       WHERE run = ? AND parent = ? AND finished = 0
         AND EXISTS (SELECT 1 FROM workflow_candidate WHERE run = ?)
         AND (? OR checkpoint = ?)
     `).run(stopped ? suspended : `resumed-candidate-${assignment.issue}`, assignment.run, parent, assignment.run, Number(stopped), suspended);
+    if (!stopped) return false;
+    if (marked.changes !== 1) throw new VerbRefusal('STOP could not save the current queue candidate.');
+    if (progress) database.prepare(`
+      INSERT INTO workflow_queue_checkpoint (run, progress) VALUES (?, ?)
+      ON CONFLICT(run) DO UPDATE SET progress = excluded.progress
+    `).run(assignment.run, JSON.stringify(progressSchema.parse(progress)));
+    else database.prepare('DELETE FROM workflow_queue_checkpoint WHERE run = ?').run(assignment.run);
     return stopped;
   });
 }
@@ -32,15 +42,17 @@ export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssig
 const savedCandidate = z.object({
   run: z.string(), issue: githubNumberSchema, requirements: z.string(),
   repository: z.string(), pr: githubNumberSchema, head: commitShaSchema, threadId: z.string(), environment: z.string(),
+  progress: z.string().transform(value => progressSchema.parse(JSON.parse(value))).nullable(),
 });
 
 function suspendedCandidates(database: DatabaseSync, parent: string) {
   return savedCandidate.array().parse(database.prepare(`
-    SELECT q.run, a.issue, a.requirements, c.repository, c.pr, c.head, w.thread AS threadId, w.environment
+    SELECT q.run, a.issue, a.requirements, c.repository, c.pr, c.head, w.thread AS threadId, w.environment, p.progress
     FROM workflow_queue_task q
     JOIN workflow_assignment a ON a.run = q.run
     JOIN workflow_candidate c ON c.run = q.run
     JOIN workflow_implementer w ON w.run = q.run
+    LEFT JOIN workflow_queue_checkpoint p ON p.run = q.run
     WHERE q.parent = ? AND q.finished = 0 AND q.checkpoint = ? || a.issue
     ORDER BY a.issue
   `).all(parent, checkpoint));
@@ -57,8 +69,8 @@ export function resumeQueueCandidates(path: string, parent: string, coordinator:
       if (!environment || coordinator.environment && coordinator.environment !== environment) throw new VerbRefusal('Coordinator receipt belongs to another environment.');
       bindWorkflowCoordinator(database, parent, { ...coordinator, environment, run: parent });
     }
-    return saved.map(({ run, issue, requirements, repository, pr, head, threadId, environment }) => ({
-      assignment: { run, issue, requirements }, candidate: { repository, pr, head }, worker: { threadId, environment },
+    return saved.map(({ run, issue, requirements, repository, pr, head, threadId, environment, progress }) => ({
+      assignment: { run, issue, requirements }, candidate: { repository, pr, head }, worker: { threadId, environment }, progress,
     }));
   });
 }
@@ -72,6 +84,9 @@ export function moveSuspendedCandidates(database: DatabaseSync, parent: string, 
     database.prepare('UPDATE workflow_queue_task SET run = ?, parent = ? WHERE run = ?').run(replacementTask, replacement, run);
     database.prepare('UPDATE workflow_implementer SET run = ? WHERE run = ?').run(replacementTask, run);
     database.prepare('UPDATE workflow_candidate SET run = ? WHERE run = ?').run(replacementTask, run);
+    database.prepare('UPDATE workflow_queue_checkpoint SET run = ? WHERE run = ?').run(replacementTask, run);
+    database.prepare('UPDATE workflow_revision_decision SET origin_run = COALESCE(origin_run, run), run = ? WHERE run = ?').run(replacementTask, run);
+    database.prepare('UPDATE workflow_delivery SET run = ? WHERE run = ?').run(replacementTask, run);
   }
 }
 

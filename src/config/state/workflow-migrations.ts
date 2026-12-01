@@ -135,7 +135,14 @@ const schemaV10 = `
     ALTER TABLE management_stop ADD COLUMN restart_key TEXT;
   `;
 
-const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8, schemaV9, schemaV10];
+const schemaV11 = `
+    ALTER TABLE workflow_revision_decision ADD COLUMN origin_run TEXT;
+    CREATE TABLE workflow_queue_checkpoint (
+      run TEXT PRIMARY KEY REFERENCES workflow_assignment(run), progress TEXT NOT NULL
+    );
+  `;
+
+const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8, schemaV9, schemaV10, schemaV11];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const workflowRuntimePinRevision = 9;
