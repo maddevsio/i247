@@ -86,6 +86,9 @@ globalThis.T3.agent.try = (name, options) => effect(() => {
   assert.deepEqual(options.thread, worker);
   events.push({ name });
   if (name.endsWith('-select')) {
+    if (failure === 'queue-refill' && name === 'queue-1-select') {
+      return { outcome: 'failed', reason: 'No coordinator decision recorded' };
+    }
     const issues = JSON.parse(options.brief.match(/candidates: (\[[^\]]*\])/)[1]);
     return { outcome: 'done', thread: worker, value: { issues } };
   }
@@ -306,8 +309,15 @@ async function checkQueueContinuity(input) {
   let observations = 0;
   Object.assign(fixture, {
     observeQueue: async () => {
+      if (failure === 'queue-refill' && !events.some(event => event.name === 'queue-1-wait')) {
+        return { stopped: false, candidates: [firstIssue], slots: 2, cursor: null };
+      }
       observations++;
       if (observations === 1) {
+        if (!interruptedAdmission) {
+          assert(events.some(event => event.name === 'queue-1-select'));
+          assert(!events.some(event => event.name.includes('-admit-') || event.name.startsWith('run-queued-task-')));
+        }
         return { stopped: false, candidates: interruptedAdmission ? [firstIssue, firstIssue + 1] : [firstIssue], slots: 2, cursor: null };
       }
       assert(!released.includes(firstIssue));

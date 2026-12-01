@@ -2,14 +2,14 @@ import { assertManagementRunning } from '../../src/runtime/management-state.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { admitCliWriter } from '../../src/cli/cli-admission.js';
 import '../fixtures/onboarding/startup-mocks.js';
-import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cliInput } from '../../src/cli/cli-input.js';
-import { inspectStartup } from '../../src/onboarding/start.js';
+import { inspectStartup, runStart } from '../../src/onboarding/start.js';
 import { probe } from '../../src/onboarding/process.js';
 import { startManagement, stopInstallation } from '../../src/runtime/start-management.js';
 import { startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
@@ -79,6 +79,51 @@ it('leaves diagnostics read-only and uses the same installation key on repeated 
     await expect(startManagement(context)).rejects.toThrow('different run for the confirmed management key');
     await expect(startManagement(context)).resolves.toBeUndefined();
     expect(output.at(-1)).toContain('run-1');
+  });
+});
+
+it('discovers the tracked root config and starts one continuous queue without issue selection', async () => {
+  vi.mocked(probe).mockImplementation(startupProbe('main'));
+  await withStartupFixture(async fixture => {
+    mkdirSync(join(fixture.root, 'docs'));
+    expect(spawnSync('git', ['init', '--quiet', fixture.root]).status).toBe(0);
+    for (const file of ['i247.yaml', '.gitignore', 'README.md', 'docs/architecture.md', 'docs/interfaces.md',
+      'docs/worker-protocol.md', 'docs/task-verbs.md']) {
+      copyFileSync(new URL(`../../${file}`, import.meta.url), join(fixture.root, file));
+    }
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(fixture.root);
+    vi.stubEnv('I247_T3_ENVIRONMENT_ID', 't3-environment');
+    vi.stubEnv('I247_T3_PROJECT', 't3-project');
+    try {
+      const output: string[] = [];
+      const capture = (value: string) => output.push(value);
+      await runStart(cliInput(['diagnostics', '--format', 'json'], capture));
+      expect(JSON.parse(output[0]), output[0]).toMatchObject({ step: 'workflow-ready' });
+      expect(execFileSync).not.toHaveBeenCalled();
+
+      const launches = new Map<string, string[]>();
+      vi.mocked(execFileSync).mockImplementation((_command, rawArgs) => {
+        const args = [...rawArgs!];
+        launches.set(args[args.indexOf('--key') + 1], args);
+        return JSON.stringify({ run: receipt });
+      });
+      await startManagement(cliInput(['start', '--format', 'json'], capture));
+      await startManagement(cliInput(['start', '--format', 'json'], capture));
+      expect(launches.size).toBe(1);
+      const [args] = launches.values();
+      const payload: unknown = JSON.parse(args[args.indexOf('--input') + 1]);
+      expect(payload).toMatchObject({ project: params.project, configPath: fixture.path });
+      expect(payload).not.toHaveProperty('issue');
+      expect(output.slice(1).map(value => JSON.parse(value) as unknown)).toEqual([receipt, receipt]);
+      const { managementQueueCapacity, managementRoute } = await import('../../src/task/workflow-task-admission.js');
+      await expect(managementRoute(fixture.path)).resolves.toMatchObject({
+        run: receipt.runId, intervals: { supervisorWaitMs: 600000, coordinatorWaitMs: 300000 },
+      });
+      expect(managementQueueCapacity(fixture.path)).toBeGreaterThan(0);
+    } finally {
+      cwd.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 });
 
