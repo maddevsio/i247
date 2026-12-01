@@ -80,7 +80,7 @@ function* implementationWorker(input: Input, route: typeof setup.Type) {
 function pauseCandidate(input: Input, attempt: number) {
   return checkpoint(`candidate-stop-${attempt}`, Schema.Boolean, async () => {
     const operations = await taskOperations(input.runtimeRoot);
-    return operations.saveQueueCandidateOnStop(input.configPath, input.assignment, input.resume?.progress ?? undefined);
+    return operations.saveQueueCandidateOnStop(input.configPath, input.assignment, attempt === 0 ? input.resume?.progress ?? undefined : undefined);
   });
 }
 

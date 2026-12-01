@@ -13,7 +13,7 @@ const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2', '3'][attempt].repeat(4
 let recorded;
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const supervisor = { ...worker, threadId: 'supervisor' };
-const assignment = { run: ['resume-candidate', 'stop-pending-ci'].includes(failure) ? 'management-run/issue-878' : 'management-run', issue: 878, requirements: 'approved-scope' };
+const assignment = { run: ['resume-candidate', 'stop-pending-ci', 'stop-after-resumed-rework'].includes(failure) ? 'management-run/issue-878' : 'management-run', issue: 878, requirements: 'approved-scope' };
 const candidate = head => ({ repository: 'team/target', pr: 17, head });
 const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, waitMaxMs: 2, timeoutMs: 3, wait: false, rework: null, retryable: false, runId: 42 };
 const overlap = failure.startsWith('overlap-');
@@ -517,6 +517,20 @@ try {
     assert.equal(events.filter(event => event.name === 'record-candidate-0').length, 1);
   } else if (failure === 'stop-pending-ci') {
     await checkPendingCiStop(task, input, expectOutcome);
+  } else if (failure === 'stop-after-resumed-rework') {
+    recorded = candidate(before);
+    fixture.ci = async () => checked;
+    fixture.publish = async () => ({ approved: false, publication: verdictUrl });
+    fixture.saveCandidate = (_path, _assignment, progress) => {
+      if (recorded.head !== after) return false;
+      assert.equal(progress, undefined);
+      return true;
+    };
+    await assert.rejects(
+      execute(task.run({ ...input, resume: { candidate: recorded, worker, progress: { ...checked, delivery: false } } })),
+      /candidate saved for restart/,
+    );
+    assert.equal(recorded.head, after);
   } else if (ordering) {
     await expectOutcome(failure === 'overlap-stale' ? /exact CI revision changed/ : undefined);
     const relevant = events.filter(event => ['start-ci', 'green-ci', 'decision-review', 'decision-review-1', 'decision-acceptance', 'decision-acceptance-1', 'rework-implementation-1'].includes(event.name));
