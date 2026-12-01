@@ -1,7 +1,7 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { nativeCiResponse } from '../fixtures/ci-evidence.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
-import { assign, configured, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { assign, configured, data, mergeCalls, review, run, setApprovedTaskBody, verbState } from '../fixtures/task-verb-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { bulkLabels, labelSettings } from '../fixtures/pr-label-fixture.js';
@@ -131,7 +131,7 @@ it('refuses assignment during another actor command, shows stale recovery and pe
 
 
 it('allows a first receipt above the soft target with a notice', () => {
-  verbState.f.issues.get(8)!.body = '## New task\n';
+  setApprovedTaskBody('## New task\n');
   verbState.f.config.githubReadiness!.metadataBudgetBytes = 1;
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   expect(() => assign('implementer', 'new-owner')).not.toThrow();
@@ -227,7 +227,7 @@ function observeLabelRefresh(count: number) {
 
 it('rejects assigning a non-worker to a new issue without manufacturing completion metadata', () => {
   const body = '## New task\n';
-  verbState.f.issues.get(8)!.body = body;
+  setApprovedTaskBody(body);
   expect(() => assign('coordinator', 'other-coordinator')).toThrow('Forbidden: work.submit');
   expect(verbState.f.issues.get(8)!.body).toBe(body);
   expect(verbState.f.calls.some(call => call.patch)).toBe(false);

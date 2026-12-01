@@ -12,7 +12,9 @@ import * as ci from '../../src/ci/ci.js';
 import * as boardCi from '../../src/board/board-ci.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import { readBodyState, replaceBodyState, type BodyState } from '../../src/publication/github-body.js';
+import { requirements } from '../../src/publication/github-requirements.js';
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
+import { fixtureConfigFile } from './config-file.js';
 import { applyWorkerUpdate } from '../../src/task/github-update-progress.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
@@ -20,6 +22,19 @@ import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, git
 
 export const bodyTime = '2026-11-10T20:00:00Z';
 export const canonicalText = '## Outcome and problem\n\nA bounded, verifiable result.\n';
+const fixtureAuthor = 'fixture-author';
+
+export function approveFixtureIssue(config: ReturnType<typeof configuration>, issue: { number: number; body: string }) {
+  const contract = config.githubReadiness!;
+  contract.intakeApprovals ??= {};
+  contract.intakeApprovals[issue.number] = { authorId: fixtureAuthor, requirements: requirements(issue.body, contract.taskSections).hash };
+}
+
+export function githubTaskStartConfig() {
+  return fixtureConfigFile({
+    taskStartReceipt: true, configure: config => approveFixtureIssue(config, { number: 8, body: canonicalText }),
+  });
+}
 export const taskUrl = (number = 8) => `https://github.com/maddevsio/i247/issues/${number}`;
 export function canonicalState(number = 8): BodyState {
   return { schemaVersion: 1, version: 1, issue: taskUrl(number), updatedAt: bodyTime,
@@ -43,6 +58,7 @@ export function githubFixture(transport: 'module-mock' | 'test-spy' = 'module-mo
   const issue = (number: number, body: string) => ({ number, body, html_url: taskUrl(number), title: `Task ${number}`, updated_at: bodyTime, state: 'open', labels: [{ name: 'ready' }] });
   issues.set(8, issue(8, replaceBodyState(canonicalText, canonicalState())));
   for (const number of [11, 12, 13, 14, 15, 18]) issues.set(number, issue(number, canonicalText));
+  for (const entry of issues.values()) approveFixtureIssue(config, entry);
   const pull = { labels: [] as { name: string }[], number: 17, body: 'Human context before readiness.\n', html_url: 'https://github.com/maddevsio/i247/pull/17',
     base: { sha: candidateSha, ref: 'main' }, draft: true, state: 'open', merged: false, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null as string | null, head: { sha: candidateSha, ref: 'feature/task', repo: { full_name: 'maddevsio/i247' } }, user: { login: 'author' } };
   const checks = [{ id: 1, name: 'check', head_sha: candidateSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/maddevsio/i247/actions/runs/1', app: { slug: 'github-actions' } }];
@@ -163,7 +179,7 @@ function issueResponse(context: FixtureTransport, number: number, endpoint: stri
   if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
   if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
   if (patch) { const payload = readGithubInput(options, githubIssuePatchSchema); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map(name => ({ name })); controls.afterWrite?.(endpoint); }
-  return JSON.stringify(entry);
+  return JSON.stringify({ ...entry, user: { login: fixtureAuthor, type: 'User', node_id: fixtureAuthor } });
 
 }
 

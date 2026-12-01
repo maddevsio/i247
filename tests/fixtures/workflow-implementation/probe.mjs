@@ -12,6 +12,7 @@ const after = (failure === 'infinite' ? '3' : 'b').repeat(40);
 const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2', '3'][attempt].repeat(40);
 let recorded;
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
+const supervisor = { ...worker, threadId: 'supervisor' };
 const assignment = { run: 'management-run', issue: 878, requirements: 'approved-scope' };
 const candidate = head => ({ repository: 'team/target', pr: 17, head });
 const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, waitMaxMs: 2, timeoutMs: 3, wait: false, rework: null, retryable: false, runId: 42 };
@@ -86,6 +87,12 @@ globalThis.T3 = {
   stop: reason => effect(() => { throw new Error(reason); }),
 };
 globalThis.T3.agent.try = (name, options) => effect(() => {
+  if (name.endsWith('-intake-triage')) {
+    assert.deepEqual(options.thread, supervisor);
+    assert.match(options.brief, /team\/target.*\[901,902\]/);
+    events.push({ name });
+    return { outcome: 'done', thread: supervisor, value: { report: 'Issues 901 and 902 need maintainer triage.' } };
+  }
   assert.deepEqual(options.thread, worker);
   events.push({ name });
   if (name.endsWith('-select')) {
@@ -293,8 +300,8 @@ async function checkQueueDelivery(input) {
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v34.ts');
-  const passes = queuePasses({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 });
+  const { queuePasses } = await import('../../../workflows/management-queue-v35.ts');
+  const passes = queuePasses(queueLane(input));
   assert.equal(await execute(passes[Symbol.iterator]()), 'STOP is active');
   assert(!events.some(event => event.name === 'queue-1-select'));
   assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, count);
@@ -365,13 +372,26 @@ async function checkQueueContinuity(input) {
   adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass' });
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueueIssue: 'admitQueue', recoverManagementQueueIssue: 'recoverQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v34.ts');
-  const passes = queuePasses({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 });
+  const { queuePasses } = await import('../../../workflows/management-queue-v35.ts');
+  const passes = queuePasses(queueLane(input));
   assert.equal(await runEffect(passes), 'STOP is active');
   assert.deepEqual([...released].sort(), [firstIssue, firstIssue + 1, firstIssue + 2]);
   for (const issue of released) {
     assert.equal(events.filter(event => event.name === `run-queued-task-${issue}`).length, 1);
   }
+}
+
+function queueLane(input) {
+  return { ...input, run: assignment.run, project: 'fixture', repository: 'team/target', supervisor, coordinator: worker, role: 'dispatch', waitMs: 1 };
+}
+
+async function checkQueueIntake(input) {
+  let reads = 0;
+  fixture.observeQueue = async () => ({ stopped: ++reads > 1, candidates: [], triage: [901, 902], slots: 1, cursor: null });
+  adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue' });
+  const { queuePasses } = await import('../../../workflows/management-queue-v35.ts');
+  assert.equal(await runEffect(queuePasses(queueLane(input))), 'STOP is active');
+  assert.deepEqual(events.map(event => event.name), ['queue-1', 'queue-1-intake-triage', 'queue-1-wait', 'queue-2']);
 }
 
 async function checkSupervisorHandoff(input) {
@@ -460,6 +480,8 @@ try {
     await checkQueueDelivery(input);
   } else if (['queue-admission-failure', 'queue-refill'].includes(failure)) {
     await checkQueueContinuity(input);
+  } else if (failure === 'queue-intake') {
+    await checkQueueIntake(input);
   } else if (wrongBaseWorker) {
     await expectOutcome(/base_recovery_decision_unavailable/);
     assert.equal(events.filter(event => event.name === 'observe').length, 2);

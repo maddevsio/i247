@@ -4,6 +4,7 @@ import { replaceBodyState } from '../../src/publication/github-body.js';
 import { newTaskState } from '../../src/task/task-metadata.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { observeReadyWork } from '../../src/sensors/flow-ready.js';
+import { requirements } from '../../src/publication/github-requirements.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -21,13 +22,20 @@ function configureManagement(config: FactoryConfig, exclusiveAssignmentAuthority
 }
 
 const issue = (number: number) => ({
-  number, url: `https://github.com/team/target/issues/${number}`, body: '',
+  number, url: `https://github.com/team/target/issues/${number}`, body: 'Approved work', author: { id: 'trusted-author' },
   issueType: { id: 'task' }, labels: page([{ name: 'ready' }]), blockedBy: page<{id: string; number: number; url: string; state: string}>([]),
 });
+
+function approve(config: FactoryConfig, numbers: number[]) {
+  config.githubReadiness!.intakeApprovals = Object.fromEntries(numbers.map(number => [number, {
+    authorId: issue(number).author.id, requirements: requirements(issue(number).body).hash,
+  }]));
+}
 
 it('reads a single ready-labelled page without fetching PRs or CI', async () => {
   await withStartupFixture(async ({ config }) => {
     configureManagement(config, true);
+    approve(config, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]);
     config.tasks.maxActive = 2;
     config.policy.taskReadyLabel = 'i247:ready';
     config.policy.taskWaitingLabel = 'i247:waiting';
@@ -37,13 +45,20 @@ it('reads a single ready-labelled page without fetching PRs or CI', async () => 
     const backlog = { ...ready(4), labels: page([{ name: 'i247:ready' }, { name: 'i247:backlog' }]) };
     const unknown = { ...ready(5), blockedBy: page([], true) };
     const noType = { ...ready(6), issueType: null };
+    const external = { ...ready(8), author: { id: 'external-author' } };
+    const deletedAuthor = { ...ready(9), author: null };
+    const edited = { ...ready(10), body: 'Changed scope' };
+    const forged = { ...ready(11), body: JSON.stringify({ intakeApprovals: config.githubReadiness!.intakeApprovals }) };
+    const empty = { ...ready(12), body: '' };
     const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(page([
-      ready(1), ready(2), blocked, backlog, unknown, noType, issue(7),
+      ready(1), ready(2), blocked, backlog, unknown, noType, issue(7), external, deletedAuthor, edited, forged, empty, ready(13),
     ], true)));
     expect(observeReadyWork(config, new Set([1, 2]))).toBeNull();
     expect(read).not.toHaveBeenCalled();
     expect(observeReadyWork(config, new Set([1]))).toEqual({
-      states: [[1, false], [2, true], [3, false], [4, false], [5, null], [6, false], [7, false]], complete: false, cursor: null, external: [],
+      states: [[1, false], [2, true], [3, false], [4, false], [5, null], [6, false], [7, false],
+        [8, false], [9, false], [10, false], [11, false], [12, false], [13, false]],
+      triage: [8, 9, 10, 11, 12, 13], complete: false, cursor: null, external: [],
     });
     expect(read).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('issues(first:20,after:$cursor,states:OPEN,labels:[$ready]'),
       { owner: 'team', name: 'target', ready: 'i247:ready', active: 'in-progress' });
@@ -54,15 +69,16 @@ it('reads a single ready-labelled page without fetching PRs or CI', async () => 
 it('handles labels tasks and declines to infer capacity without a configured ceiling', async () => {
   await withStartupFixture(async ({ config }) => {
     configureManagement(config, true);
+    approve(config, [1, 2, 3]);
     delete config.tasks.maxActive;
     expect(observeReadyWork(config, new Set())).toBeNull();
     config.tasks.maxActive = 1;
     config.tasks.driver = 'labels';
     const ready = { ...issue(2), labels: page([{ name: 'ready' }, { name: 'type:Task' }]) };
     const dependent = { ...issue(3), labels: ready.labels };
-    const state = newTaskState(dependent.url, '', '2026-11-30T00:00:00Z');
+    const state = newTaskState(dependent.url, dependent.body, '2026-11-30T00:00:00Z');
     state.taskFields = { blockedBy: [{ id: 'dep', number: 1, url: issue(1).url, state: 'CLOSED' }] };
-    dependent.body = replaceBodyState('', state);
+    dependent.body = replaceBodyState(dependent.body, state);
     vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(page([issue(1), ready, dependent])));
     expect(observeReadyWork(config, new Set())).toEqual({ states: [[1, false], [2, true], [3, null]], complete: true, cursor: null, external: [] });
   });
@@ -99,6 +115,7 @@ it('reads one bounded page for the approved waiting label and exposes the next c
   await withStartupFixture(async ({ config }) => {
     configureManagement(config, true);
     config.tasks.maxActive = 3;
+    approve(config, [8]);
     const waiting = { ...issue(8), labels: page([{ name: 'waiting' }]) };
     const issues = { nodes: [waiting], pageInfo: { hasNextPage: true, endCursor: 'next' } };
     const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(issues, page([{ number: 2 }])));

@@ -7,11 +7,12 @@ import { nativeReference } from '../native/native-schema.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { labelsRelations } from '../task-fields/labels-read.js';
 import { admissionRefusal, queueAdmissionLabels } from '../task/task-state.js';
+import { intakeStatus } from '../task/intake-approval.js';
 
 // One server-filtered page, with no PR inventory, CI reads or per-issue requests.
 const readyQuery = `query($owner:String!,$name:String!,$ready:String!,$active:String!,$cursor:String){
  repository(owner:$owner,name:$name){issues(first:20,after:$cursor,states:OPEN,labels:[$ready],orderBy:{field:UPDATED_AT,direction:DESC}){
- pageInfo{hasNextPage endCursor} nodes{number url body issueType{id}
+ pageInfo{hasNextPage endCursor} nodes{number url body issueType{id} author{... on User{id}}
  labels(first:20){pageInfo{hasNextPage} nodes{name}}
  blockedBy(first:10){pageInfo{hasNextPage} nodes{id number url state}}
  }}
@@ -21,6 +22,7 @@ const readyQuery = `query($owner:String!,$name:String!,$ready:String!,$active:St
 
 const node = z.object({
   number: z.int().positive(), url: z.url(), body: z.string(), issueType: z.object({ id: z.string() }).nullable(),
+  author: z.object({ id: z.string().optional() }).nullish(),
   labels: githubCompleteConnection(z.object({ name: z.string() })), blockedBy: githubConnection(nativeReference),
 });
 const response = z.object({ repository: z.object({
@@ -47,11 +49,14 @@ export function observeReadyWork(config: FactoryConfig, active: ReadonlySet<numb
   const occupied = new Set([...active, ...observed.active.nodes.map(issue => issue.number)]);
   if (occupied.size >= ceiling && !page?.queue) return null;
   const issues = observed.issues;
+  const triage: number[] = [];
   const states = issues.nodes.map(issue => {
     assertNativeIdentity(repository, issue.number, issue);
-    return [issue.number, readyState(config, issue, occupied, page?.waiting ?? false)] as const;
+    const { approved } = intakeStatus(contract, issue, issue.author?.id);
+    if (!approved && !occupied.has(issue.number)) triage.push(issue.number);
+    return [issue.number, approved && readyState(config, issue, occupied, page?.waiting ?? false)] as const;
   });
-  return { states, complete: !issues.pageInfo.hasNextPage, cursor: issues.pageInfo.endCursor, external: observed.active.nodes.map(issue => issue.number) };
+  return { states, ...(triage.length ? { triage } : {}), complete: !issues.pageInfo.hasNextPage, cursor: issues.pageInfo.endCursor, external: observed.active.nodes.map(issue => issue.number) };
 }
 
 function queueQueryOptions(config: FactoryConfig, page?: { cursor: string | null; waiting: boolean }): Record<string, string> {

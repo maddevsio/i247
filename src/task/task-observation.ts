@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
 import { readBodyState, requirementsSchema, type BodyState } from '../publication/github-body.js';
 import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
+import { githubAuthorId, intakeStatus } from './intake-approval.js';
 
 const progressSliceLimit = 5;
 
@@ -24,7 +25,8 @@ const recordSchema = z.discriminatedUnion('kind', [
 const imageFields = { body_html: z.string().nullable().optional(), created_at: z.string().optional(), user: z.object({ login: z.string() }).optional() };
 const commentSchema = z.object({ ...imageFields, id: z.number(), body: z.string(), html_url: reference,
   created_at: z.iso.datetime(), user: z.object({ login: z.string() }) });
-export const issueSchema = z.object({ ...imageFields, number: githubNumberSchema, title: z.string(), body: z.string().nullable(),
+export const issueSchema = z.object({ ...imageFields, user: z.object({ login: z.string(), node_id: z.string().optional(), type: z.string().optional() }).nullish(),
+  number: githubNumberSchema, title: z.string(), body: z.string().nullable(),
   html_url: reference, updated_at: z.iso.datetime(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
 
 export { requirementsText as issueRequirements };
@@ -84,3 +86,7 @@ function authoredCommentRecords(comments: z.infer<typeof commentSchema>[], write
   return records.sort((a, b) => a.id - b.id);
 }
 export type TaskObservation = Omit<ReturnType<typeof observeTask>, 'images'> & { taskSections?: string[]; images?: ReturnType<typeof imageAttachments> };
+
+export function observeTaskIntake(config: ReadinessConfig, issue: TaskObservation['issue']) {
+  return intakeStatus(config, { number: issue.number, body: issue.body ?? '' }, githubAuthorId(issue.user));
+}

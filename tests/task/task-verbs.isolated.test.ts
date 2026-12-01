@@ -1,5 +1,5 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { assign, data, mergeCalls, recoverDelivery, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { assign, data, mergeCalls, recoverDelivery, review, run, setApprovedTaskBody, verbState } from '../fixtures/task-verb-fixture.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -27,6 +27,19 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
   verbState.f.afterWrite();
   review();
   expect(verbState.comments).toHaveLength(1);
+});
+
+it('refuses to bind or start an assigned task after its approved requirements change', () => {
+  run('task-release', { targetRole: 'implementer' }, data.actors.coordinator);
+  assign('implementer', data.actors.implementer.sessionId);
+  const issue = verbState.f.issues.get(8)!;
+  issue.body += '\nNew requirements after assignment.\n';
+  const writes = verbState.f.calls.filter(call => call.patch).length;
+  vi.mocked(ownerTaskCheckout.bindTaskCheckout).mockClear();
+  expect(() => run('task-start')).toThrow('approved requirements changed');
+  expect(ownerTaskCheckout.bindTaskCheckout).not.toHaveBeenCalled();
+  expect(verbState.f.calls.filter(call => call.patch)).toHaveLength(writes);
+  expect(verbState.f.state().execution?.startedAt).toBeUndefined();
 });
 
 
@@ -153,7 +166,7 @@ it('enforces roles, ownership, configured contracts, response identity and unamb
 
 
 it('handles absent metadata, result without green CI and coordinator decision role assignment', () => {
-  verbState.f.issues.get(8)!.body = '## New task\n';
+  setApprovedTaskBody('## New task\n');
   assign('implementer', data.actors.implementer.sessionId);
   expect(() => assign('acceptor')).toThrow('Current task-impl');
   run('task-impl', { pr: 17, summary: 'Initial result' }); assign(); review(); assign('acceptor');
