@@ -1,4 +1,4 @@
-import { queuePasses } from './management-queue-v34.ts';
+import { queuePasses } from './management-queue-v35.ts';
 import { candidateReceipt, guardedDelivery } from './management-delivery-v29.ts';
 import { continuousRolePasses } from './management-role-pass-v30.ts';
 import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
@@ -17,7 +17,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 34, payload: Schema.Struct({
+  { version: 35, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
