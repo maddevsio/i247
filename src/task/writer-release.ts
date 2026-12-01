@@ -79,7 +79,7 @@ export function requireCurrentWorkflowWriter(testFixture: boolean, root: string)
 }
 
 /** Check the exact T3 run before allowing an activated or pinned release to write. */
-export async function requireWorkflowWriter(config: FactoryConfig, path: string, run: string, workflow: 'task' | 'i247-management' | 'i247-retry-acceptance', recheck?: number) {
+export async function requireWorkflowWriter(config: FactoryConfig, path: string, run: string, workflow: 'task' | 'i247-management' | 'i247-retry-acceptance' | 'i247-recover-implementation', recheck?: number) {
   if (config.githubReadiness!.testFixture) return;
   const { parent } = workflowTaskParent(run);
   if (workflow === 'task') await verifyActiveTaskRun(run, recheck);

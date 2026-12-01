@@ -10,7 +10,7 @@ import type { CliContext } from '../cli/cli-input.js';
 import { discoverConfig } from '../config/config-discovery.js';
 import { loadConfig } from '../config/config-file.js';
 import { cliCommand } from './cli-command.js';
-import { managementKey, recordManagementRun, stopManagement } from './management-state.js';
+import { managementKey, recordManagementRun, recordWorkflowOperation, stopManagement } from './management-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const receiptSchema = z.object({ run: z.object({
@@ -64,6 +64,12 @@ type WorkflowExecutor = (command: string, args: string[], options: ExecFileSyncO
 export async function workflowExecutor(): Promise<WorkflowExecutor> {
   const { execFileSync: execute } = await import('node:child_process');
   return execute;
+}
+
+export async function launchRecordedWorkflowOperation(config: ReturnType<typeof loadConfig>, input: Parameters<typeof launchWorkflow>[1]): Promise<z.infer<typeof receiptSchema>['run']> {
+  const execute = await workflowExecutor();
+  return recordWorkflowOperation(config, managementKey(input.configPath), input.key,
+    () => launchWorkflow(execute, input), workflowLaunchPin());
 }
 
 export function launchWorkflow(execute: WorkflowExecutor, { ref, configPath, key, params }: {

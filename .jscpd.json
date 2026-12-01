@@ -43,6 +43,7 @@
       "workflows/observe-host.ts",
       "src/runtime/management-observation.ts",
       "workflows/retry-acceptance.ts",
+      "workflows/recover-implementation.ts",
       "**/runtime/install-workflows.ts",
       "**/runtime/workflow-task-admission.ts",
       "**/runtime/workflow-implementation.ts",

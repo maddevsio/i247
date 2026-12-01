@@ -8,6 +8,7 @@ export function installWorkflows(root: string, t3Home = process.env.T3CODE_HOME 
   for (const path of ['v9/shared.ts', 'v12/task.ts', 'task-implementation-v7/task.ts', 'management-observation.ts', 'coordinator-flow.ts', 'management-role-pass-v30.ts', 'management-delivery-v29.ts', 'management-queue-v34.ts', 'v17/notification.ts']) installFile(join(root, 'workflows', path), join(directory, path));
   installFile(join(root, 'workflows', 'observe-host.ts'), join(directory, 'i247-observe-host.7.ts'));
   installFile(join(root, 'workflows', 'retry-acceptance.ts'), join(directory, 'i247-retry-acceptance.5.ts'));
+  installFile(join(root, 'workflows', 'recover-implementation.ts'), join(directory, 'i247-recover-implementation.1.ts'));
   return installFile(join(root, 'workflows', 'management.ts'), join(directory, 'i247-management.34.ts'));
 }
 

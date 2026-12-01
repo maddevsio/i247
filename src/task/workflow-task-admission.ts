@@ -19,7 +19,7 @@ import { github } from '../pr/pr-observation.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { queueAdmissionLabels, requireReadyTask } from '../task/task-state.js';
-import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, managementKey, managementStopped, readManagement, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
+import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, managementKey, managementStopped, readManagement, recordedManagementRun, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
 
 import { verifyManagementAgentReceipt, verifyManagementQueueCoordinator } from '../runtime/workflow-receipts.js';
 
@@ -94,12 +94,15 @@ export async function claimWorkflowTask(configPath: string, issue: number, recei
 const launchReceiptTimeoutMs = 30_000;
 const launchReceiptPollMs = 250;
 
-async function waitForManagementLaunch(config: FactoryConfig, configPath: string) {
+export async function waitForManagementLaunch(config: FactoryConfig, configPath: string, operation?: string) {
   const key = managementKey(configPath);
   const deadline = performance.now() + launchReceiptTimeoutMs;
   for (;;) {
     try {
-      const run = readManagement(config, configPath, database => assignmentRun(database, key));
+      const run = readManagement(config, configPath, database => {
+        const parent = assignmentRun(database, key);
+        return operation ? recordedManagementRun(database, operation) : parent;
+      });
       if (run === null) throw new ManagementLaunchReceiptPending();
       return run;
     } catch (error) {
@@ -134,7 +137,7 @@ export async function managementRoute(configPath: string) {
   return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator) };
 }
 
-function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false) {
+export function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false) {
   const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${issue}`));
   const driver = taskFieldsDriver(config);
   driver.assertIdentity(contract.repository, issue, { number: task.number, url: task.html_url });

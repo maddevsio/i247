@@ -25,6 +25,7 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
     }
     expect(readFileSync(join(directory.path, 'workflows', 'i247-observe-host.7.ts'))).toEqual(readFileSync('workflows/observe-host.ts'));
     expect(readFileSync(join(directory.path, 'workflows', 'i247-retry-acceptance.5.ts'))).toEqual(readFileSync('workflows/retry-acceptance.ts'));
+    expect(readFileSync(join(directory.path, 'workflows', 'i247-recover-implementation.1.ts'))).toEqual(readFileSync('workflows/recover-implementation.ts'));
     writeFileSync(path, 'existing version');
     expect(() => installWorkflows(process.cwd(), directory.path)).toThrow('Publish changes as a new workflow version');
     expect(readFileSync(path, 'utf8')).toBe('existing version');

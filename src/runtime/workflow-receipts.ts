@@ -104,11 +104,11 @@ function confirmChildIdentity(child: WorkflowObservation, childId: string, paren
   }
 }
 
-async function taskRun(taskId: string, names: readonly string[] | null, recheck?: number, requireLiveParent = false) {
+async function taskRun(taskId: string, names: readonly string[] | null, recheck?: number, requireLiveParent: boolean | 'allow-paused' = false) {
   const { parent: parentId, start, targeted } = taskInvocation(taskId, recheck);
   const parent = targeted ? observation.parse(readT3WorkflowSteps(parentId, [start])) : await show(parentId);
   const childId = confirmedChild(parent, parentId, start);
-  if (requireLiveParent) assertLive(parent.run);
+  if (requireLiveParent && !(requireLiveParent === 'allow-paused' && parent.run.status === 'paused' && !parent.run.retired)) assertLive(parent.run);
   const child = targeted && names !== null ? observation.parse(readT3WorkflowSteps(childId, names)) : await show(childId);
   confirmChildIdentity(child, childId, parentId);
   return child;
@@ -159,6 +159,30 @@ function verifyAgent(steps: z.infer<typeof observation>['steps'], name: string, 
     throw new VerbRefusal('T3 did not confirm the assigned agent receipt for this task step.');
   }
   return step.result;
+}
+
+const noPrSubmission = z.object({ pr: z.literal(0) });
+
+/** Identify the original no-PR submission without changing the paused run. */
+export async function readImplementationRecovery(taskId: string, expected: WorkflowThread) {
+  const checkpoint = 'record-candidate-0';
+  const implementation = 'implement-approved-issue';
+  const briefing = 'open-implementer';
+  const child = await taskRun(taskId, [checkpoint, implementation, briefing], undefined, 'allow-paused');
+  const failed = child.steps.some(step => step.name === checkpoint && step.kind === 'step' && step.status === 'failed');
+  if (child.run.retired || child.run.status !== 'paused' || !failed || !child.run.detail?.startsWith(`${checkpoint}:`)) {
+    throw new VerbRefusal('T3 has no paused initial candidate checkpoint for this assignment.');
+  }
+  const submission = verifyAgentAfterBriefing(child.steps, implementation, expected, briefing);
+  if (!noPrSubmission.safeParse(submission).success) {
+    throw new VerbRefusal('The paused candidate checkpoint did not receive a no-PR receipt from the bound implementer.');
+  }
+  return { run: child.run.runId, checkpoint };
+}
+
+export async function verifyImplementationRecoveryAgent(run: string, expected: WorkflowThread) {
+  const { steps } = await namedWorkflow(run, 'i247-recover-implementation', 'T3 did not confirm the implementation recovery run.');
+  return verifyAgent(steps, 'implement-refreshed-issue', expected);
 }
 
 const recoveryPurpose = z.enum(['review', 'acceptance']);

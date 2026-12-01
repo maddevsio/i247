@@ -3,7 +3,7 @@ import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/jour
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cliCommand } from '../../src/runtime/cli-command.js';
-import { activeDispatchTask, readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyActiveTaskRun, verifyManagementAgentReceipt, verifyManagementQueueCoordinator, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
+import { activeDispatchTask, readImplementationRecovery, verifyImplementationRecoveryAgent, readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyActiveTaskRun, verifyManagementAgentReceipt, verifyManagementQueueCoordinator, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
 
 vi.mock('node:os', { spy: true });
 vi.mock('../../src/runtime/cli-command.js', () => ({ cliCommand: vi.fn() }));
@@ -64,6 +64,31 @@ it('verifies the original stopped refusal and a separately recorded retry thread
   await expect(verifyRejectedAcceptance('parent', 'other')).rejects.toThrow('not stopped at this published acceptance refusal');
   await expect(verifyAcceptanceRetryAgent('retry', owner)).resolves.toEqual({ verdict: 'accept' });
   await expect(verifyAcceptanceRetryAgent('parent', owner)).rejects.toThrow('did not confirm the recorded acceptance retry');
+});
+
+it('recovers only the paused no-PR checkpoint and verifies the new bound worker receipt', async () => {
+  const checkpoint = 'record-candidate-0';
+  const liveParent = structuredClone(parent);
+  Object.assign(liveParent.run, { status: 'paused' });
+  const paused = { run: { ...child.run, status: 'paused', detail: `${checkpoint}: invalid PR` }, steps: [
+    child.steps[0],
+    { ...briefing, name: 'implement-approved-issue', result: { pr: 0 } },
+    { ...briefing, name: checkpoint, kind: 'step', status: 'failed', result: null },
+  ] };
+  const newSubmission = { pr: 17, head: 'abc' };
+  const submitted = { ...briefing, name: 'implement-refreshed-issue', result: newSubmission };
+  const retry = { steps: [submitted], run: { ...child.run, runId: 'retry', workflow: 'i247-recover-implementation' } };
+  const observations = { parent: liveParent, child: paused, retry };
+  installT3Observations(observations);
+  await expect(readImplementationRecovery('parent', owner)).resolves.toEqual({ run: 'child', checkpoint });
+  await expect(readImplementationRecovery('parent', { ...owner, threadId: 'other' })).rejects.toThrow('agent receipt');
+  await expect(verifyImplementationRecoveryAgent('retry', owner)).resolves.toEqual(newSubmission);
+  await expect(verifyImplementationRecoveryAgent('child', owner)).rejects.toThrow('did not confirm');
+  installT3Observations({ parent: liveParent, child: { ...paused, run: { ...paused.run, status: 'running' } } });
+  await expect(readImplementationRecovery('parent', owner)).rejects.toThrow('no paused initial candidate');
+  paused.steps[1].result = { pr: 17 };
+  installT3Observations({ parent: liveParent, child: paused });
+  await expect(readImplementationRecovery('parent', owner)).rejects.toThrow('no-PR receipt');
 });
 
 it('requires terminal metadata for the exact retained workflow with a long journal', async () => {
