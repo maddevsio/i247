@@ -56,7 +56,7 @@ export function observeVerb(config: FactoryConfig, actor: Actor, input: ActiveVe
   const state = bodyState.readBodyState(issue.body, issue.html_url, settings.taskSections);
   const candidateFacts = decision && 'pr' in input ? githubObservation.observePr(settings, input.pr, issue) : undefined;
   publicationState.supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : githubObservation.observePull(settings, number) : undefined, issue.body);
-  return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, state, candidateFacts };
+  return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, authorId: user, state, candidateFacts };
 }
 
 export type VerbContext = ReturnType<typeof observeVerb>;

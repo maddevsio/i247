@@ -8,7 +8,7 @@ const page = Schema.Struct({
   triage: Schema.optional(Schema.Array(Schema.Number)),
   slots: Schema.NullOr(Schema.Number), cursor: Schema.NullOr(Schema.String),
 });
-type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; role: string };
+type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; supervisor: T3Thread; repository: string; role: string };
 
 export function queuePasses(lane: Lane) {
   // One producer serializes selections. Admitted children own their slot until release.
@@ -20,6 +20,7 @@ export function queuePasses(lane: Lane) {
       const observed: typeof page.Type = yield* observeQueue(lane, round, cursor);
       if (outcome) return yield* outcome;
       if (observed.stopped) return 'STOP is active';
+      if (observed.triage?.length) yield* routeIntake(lane, round, observed.triage);
       if (observed.slots && observed.candidates.length) {
         const selection = yield* selectQueue(lane, round, observed.candidates, observed.slots);
         for (const issue of observed.candidates.filter(candidate => selection?.value.issues.includes(candidate))) {
@@ -36,6 +37,14 @@ export function queuePasses(lane: Lane) {
       if (cursor === null) yield* T3.wait(`${round}-wait`, { returns: Schema.String, timeout: `${lane.waitMs} millis` });
     }
   }));
+}
+
+function routeIntake(lane: Lane, round: string, issues: readonly number[]) {
+  return T3.agent.try(`${round}-intake-triage`, {
+    thread: lane.supervisor,
+    brief: `These unapproved issues in ${lane.repository} need maintainer triage: ${JSON.stringify(issues)}. Surface only these issues in a brief report for the maintainer. Keep the pass read-only.`,
+    returns: Schema.Struct({ report: Schema.String }),
+  });
 }
 
 function observeQueue(lane: Lane, round: string, cursor: string | null) {

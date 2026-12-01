@@ -1,8 +1,5 @@
 import { z } from 'zod';
 import { afterAll } from 'vitest';
-import { fixtureConfigFile } from '../fixtures/fixture.js';
-const fixtureFile = fixtureConfigFile({ taskStartReceipt: true });
-afterAll(fixtureFile.remove);
 import { expect, it, vi, beforeEach } from 'vitest';
 import * as rendering from '../../src/output/text.js';
 import * as capacityOutput from '../../src/capacity/render-capacity.js';
@@ -12,7 +9,9 @@ import * as childProcess from 'node:child_process';
 import * as cli from '../../src/cli/cli.js';
 
 import { nativeCiEvidence, configuration } from '../fixtures/fixture.js';
-import { githubFixture } from '../fixtures/github-fixture.js';
+import { githubFixture, githubTaskStartConfig } from '../fixtures/github-fixture.js';
+const fixtureFile = githubTaskStartConfig();
+afterAll(fixtureFile.remove);
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 beforeEach(() => { vi.mocked(childProcess.execFileSync).mockReset(); githubFixture(); });
 

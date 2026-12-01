@@ -54,7 +54,7 @@ export default T3.workflow(
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget, issue };
     return yield* Effect.all([
       ...(assignment ? [recordContinuousTask(paths, assignment, work[0])] : []),
-      ...(selected.capacity ? [queuePasses({ ...flowScope, project: selected.project, waitMs: selected.intervals.coordinatorWaitMs, role: selected.coordinator.role, coordinator })]
+      ...(selected.capacity ? [queuePasses({ ...flowScope, project: selected.project, repository: selected.repository, waitMs: selected.intervals.coordinatorWaitMs, role: selected.coordinator.role, coordinator, supervisor })]
         : [coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded)]),
       continuousRolePasses({ ...cycle, direction: "scope", audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
       continuousRolePasses({ ...cycle, direction: "execution", audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),

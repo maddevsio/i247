@@ -73,7 +73,7 @@ function observeMutation(config: FactoryConfig, actor: Actor, input: Update | De
 }
 
 function mutationIssue(contract: NonNullable<FactoryConfig['githubReadiness']>, input: Update | Decision, endpoint: string, observations?: PublicationObservations) {
-  if (input.action !== 'assign' && input.action !== 'rework') return observations?.issue ?? issueResponse.parse(github(endpoint));
+  if (input.action !== 'assign' && input.action !== 'rework' && input.action !== 'start') return observations?.issue ?? issueResponse.parse(github(endpoint));
   const { user, ...issue } = issueResponse.extend({ user: intakeRestAuthor }).parse(github(endpoint));
   assertNativeIdentity(contract.repository, input.issue, { number: issue.number, url: issue.html_url });
   requireIntakeApproval(contract, issue, user);

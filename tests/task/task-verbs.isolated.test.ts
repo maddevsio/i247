@@ -29,6 +29,19 @@ it.each(['pending', 'published'])('refuses the second writer during the result %
   expect(verbState.comments).toHaveLength(1);
 });
 
+it('refuses to bind or start an assigned task after its approved requirements change', () => {
+  run('task-release', { targetRole: 'implementer' }, data.actors.coordinator);
+  assign('implementer', data.actors.implementer.sessionId);
+  const issue = verbState.f.issues.get(8)!;
+  issue.body += '\nNew requirements after assignment.\n';
+  const writes = verbState.f.calls.filter(call => call.patch).length;
+  vi.mocked(ownerTaskCheckout.bindTaskCheckout).mockClear();
+  expect(() => run('task-start')).toThrow('approved requirements changed');
+  expect(ownerTaskCheckout.bindTaskCheckout).not.toHaveBeenCalled();
+  expect(verbState.f.calls.filter(call => call.patch)).toHaveLength(writes);
+  expect(verbState.f.state().execution?.startedAt).toBeUndefined();
+});
+
 
 it('runs the synthetic issue → assign → start → result → review → deliver route with durable retries', () => {
   verbState.f.config.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'in-progress', color: 'ededed' } };

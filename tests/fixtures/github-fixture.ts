@@ -14,6 +14,7 @@ import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import { readBodyState, replaceBodyState, type BodyState } from '../../src/publication/github-body.js';
 import { requirements } from '../../src/publication/github-requirements.js';
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
+import { fixtureConfigFile } from './config-file.js';
 import { applyWorkerUpdate } from '../../src/task/github-update-progress.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
@@ -27,6 +28,12 @@ export function approveFixtureIssue(config: ReturnType<typeof configuration>, is
   const contract = config.githubReadiness!;
   contract.intakeApprovals ??= {};
   contract.intakeApprovals[issue.number] = { authorId: fixtureAuthor, requirements: requirements(issue.body, contract.taskSections).hash };
+}
+
+export function githubTaskStartConfig() {
+  return fixtureConfigFile({
+    taskStartReceipt: true, configure: config => approveFixtureIssue(config, { number: 8, body: canonicalText }),
+  });
 }
 export const taskUrl = (number = 8) => `https://github.com/maddevsio/i247/issues/${number}`;
 export function canonicalState(number = 8): BodyState {
