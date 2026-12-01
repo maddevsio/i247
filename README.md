@@ -78,6 +78,11 @@ The [bootstrap template](i247.bootstrap.yaml) explains optional fields.
 Browse [this factory's issues](https://github.com/maddevsio/i247/issues), or run
 `i247 board` for a read-only overview.
 
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for support questions, bug reports,
+proposals, security reporting and pull requests.
+
 ## Admit an issue to this factory
 
 The owner approves the issue's scope and asks the supervisor to admit it.
