@@ -1,5 +1,17 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+export function selectWorkflowSchemaBeforeRuntimePins(path: string) {
+  const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(path);
+  try {
+    database.exec(`
+      ALTER TABLE management_run DROP COLUMN launch_key;
+      ALTER TABLE management_stop DROP COLUMN restart_key;
+      DROP TABLE workflow_runtime_pin;
+      UPDATE workflow_schema SET revision = 8;
+    `);
+  } finally { database.close(); }
+}
+
 /** Re-create the prior installation format, including its head-only decision identity. */
 export function selectPriorWorkflowSchema(database: DatabaseSync, version: 0 | 1) {
   database.exec(`

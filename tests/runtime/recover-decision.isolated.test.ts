@@ -19,6 +19,7 @@ import { activateRuntime } from '../../src/runtime/harness-runtime.js';
 import { readWorkflowTaskState, stopManagement } from '../../src/runtime/management-state.js';
 import { recordFixtureQueuedRecovery, recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { selectWorkflowSchemaBeforeRuntimePins } from '../config/state/fixtures/prior-workflow-schema.js';
 
 vi.mock('node:child_process', { spy: true });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
@@ -105,16 +106,7 @@ async function mockNativeRecovery(path: string, launcher: string, release: strin
 
 it('recovers and deduplicates the original decision after two rotations without changing activation', async () => {
   await recoveryFixture(async ({ recover, refuse, runtime, root, previous, output, config, path, publish }) => {
-    const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
-    try {
-      database.exec(`
-        ALTER TABLE management_run DROP COLUMN launch_key;
-        ALTER TABLE management_stop DROP COLUMN restart_key;
-        DROP TABLE workflow_runtime_pin;
-        UPDATE workflow_schema SET revision = 8;
-      `);
-    }
-    finally { database.close(); }
+    selectWorkflowSchemaBeforeRuntimePins(workflowDatabasePath(config));
     const saved = readlinkSync(previous), current = readlinkSync(join(root, 'current'));
     const write = publish.getMockImplementation()!;
     publish.mockImplementationOnce((...args) => {
