@@ -90,11 +90,11 @@ async function seedCacheProject(scratch: string) {
   await files.mkdir(paths.join(project, 'src'));
   for (const directory of ['cli', 'runtime', 'github', 'ci', 'quality', 'platform', 'model', 'output']) await files.mkdir(paths.join(project, 'src', directory));
 
-  for (const name of ['ci/ci-runner-main', 'ci/ci-runner', 'ci/ci-identity', 'ci/ci-merge-identity', 'ci/ci-plan', 'ci/ci-plan-paths', 'ci/ci-plan-evidence', 'quality/check-result', 'quality/check-result-parse', 'quality/check-markdown', 'quality/check-execution', 'quality/ansi-color', 'model/git-identity', 'output/json']) {
+  for (const name of ['ci/ci-runner-main', 'ci/runner', 'ci/ci-identity', 'ci/merge-identity', 'ci/plan', 'ci/plan-paths', 'ci/plan-evidence', 'quality/check-result', 'quality/check-result-parse', 'quality/check-markdown', 'quality/check-execution', 'quality/ansi-color', 'model/git-identity', 'output/json']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
 
-  for (const name of ['platform/command-progress-context', 'platform/command-progress-wait', 'platform/command-progress', 'platform/progress-wait', 'github/github-auth-main', 'github/github-native', 'github/github-accounting', 'github/github-request', 'github/github-limits', 'github/github-limits-state', 'platform/storage-path', 'github/github-limits-policy', 'github/github-limit-response', 'github/github-limit-error', 'model/verb-refusal', 'model/time-units', 'model/byte-units', 'github/transport-limits', 'platform/node-lock']) {
+  for (const name of ['platform/command-progress-context', 'platform/command-progress-wait', 'platform/command-progress', 'platform/progress-wait', 'github/auth-main', 'github/native', 'github/accounting', 'github/request', 'github/limits', 'github/limits-state', 'platform/storage-path', 'github/limits-policy', 'github/limit-response', 'github/limit-error', 'model/verb-refusal', 'model/time-units', 'model/byte-units', 'github/transport-limits', 'platform/node-lock']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
   await files.copyFile('Makefile', paths.join(project, 'Makefile'));

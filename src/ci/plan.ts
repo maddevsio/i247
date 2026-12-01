@@ -41,7 +41,7 @@ function greenBase(env: NodeJS.ProcessEnv, base: string, run: Run) {
 /** Shared by hosted planning and quick, including local tracked/untracked changes. */
 export function computeCiPlan(env: NodeJS.ProcessEnv, local = false,
   execute: Execute = (command, args) => spawnSync(command, args, { encoding: 'utf8', timeout: 30000 }),
-  rules = () => JSON.parse(readFileSync('.plan.json', 'utf8')) as Rules): CiPlan {
+  rules = () => JSON.parse(readFileSync('.ci-plan.json', 'utf8')) as Rules): CiPlan {
   let changed: string[] = [];
   const run = (command: string, args: string[]) => {
     const result = execute(command, args);

@@ -43,7 +43,7 @@
   },
   {
     "verb": "task-status",
-    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
+    "fixture": "tests/github/process.github-inventory-operations.isolated.test.ts",
     "scenario": "assigned task status",
     "REST": 2,
     "GraphQL": 1,
@@ -57,7 +57,7 @@
   },
   {
     "verb": "pr-status",
-    "fixture": "tests/config/config-file.github-inventory-pr.isolated.test.ts",
+    "fixture": "tests/config/file.github-inventory-pr.isolated.test.ts",
     "scenario": "exact-head PR status",
     "REST": 10,
     "GraphQL": 0,
@@ -99,7 +99,7 @@
   },
   {
     "verb": "ci-check",
-    "fixture": "tests/ci/ci-runner.isolated.test.ts",
+    "fixture": "tests/ci/runner.isolated.test.ts",
     "scenario": "preinstall dispatch identity",
     "REST": 1,
     "GraphQL": 0,
@@ -113,7 +113,7 @@
   },
   {
     "verb": "pr-check",
-    "fixture": "tests/config/config-file.github-inventory-pr.isolated.test.ts",
+    "fixture": "tests/config/file.github-inventory-pr.isolated.test.ts",
     "scenario": "pr-check ready candidate",
     "REST": 18,
     "GraphQL": 0,
@@ -169,7 +169,7 @@
   },
   {
     "verb": "capacity",
-    "fixture": "tests/github/github-process.capacity-cli.isolated.test.ts",
+    "fixture": "tests/github/process.capacity-cli.isolated.test.ts",
     "scenario": "capacity both quota buckets",
     "REST": 3,
     "GraphQL": 0,
@@ -183,7 +183,7 @@
   },
   {
     "verb": "pr-status-update",
-    "fixture": "tests/config/config-file.github-inventory-pr.isolated.test.ts",
+    "fixture": "tests/config/file.github-inventory-pr.isolated.test.ts",
     "scenario": "publish PR readiness",
     "REST": 16,
     "GraphQL": 0,
@@ -197,7 +197,7 @@
   },
   {
     "verb": "task-deliver",
-    "fixture": "tests/config/config-file.github-inventory-pr.isolated.test.ts",
+    "fixture": "tests/config/file.github-inventory-pr.isolated.test.ts",
     "scenario": "task-deliver ready candidate",
     "REST": 18,
     "GraphQL": 0,
@@ -211,7 +211,7 @@
   },
   {
     "verb": "task-assign",
-    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
+    "fixture": "tests/github/process.github-inventory-operations.isolated.test.ts",
     "scenario": "assign reviewer",
     "REST": 13,
     "GraphQL": 2,
@@ -225,7 +225,7 @@
   },
   {
     "verb": "task-reconcile",
-    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
+    "fixture": "tests/github/process.github-inventory-operations.isolated.test.ts",
     "scenario": "reconcile changed requirements",
     "REST": 10,
     "GraphQL": 0,
@@ -239,7 +239,7 @@
   },
   {
     "verb": "task-triage",
-    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
+    "fixture": "tests/github/process.github-inventory-operations.isolated.test.ts",
     "scenario": "triage stalled task",
     "REST": 8,
     "GraphQL": 0,
@@ -253,7 +253,7 @@
   },
   {
     "verb": "task-start",
-    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
+    "fixture": "tests/github/process.github-inventory-operations.isolated.test.ts",
     "scenario": "start assigned task",
     "REST": 9,
     "GraphQL": 0,
@@ -267,7 +267,7 @@
   },
   {
     "verb": "task-impl",
-    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
+    "fixture": "tests/github/graphql.task-verb-observations.isolated.test.ts",
     "scenario": "publish result",
     "REST": 31,
     "GraphQL": 0,
@@ -281,7 +281,7 @@
   },
   {
     "verb": "review",
-    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
+    "fixture": "tests/github/graphql.task-verb-observations.isolated.test.ts",
     "scenario": "publish review",
     "REST": 37,
     "GraphQL": 0,
@@ -295,7 +295,7 @@
   },
   {
     "verb": "decide",
-    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
+    "fixture": "tests/github/graphql.task-verb-observations.isolated.test.ts",
     "scenario": "publish acceptance",
     "REST": 37,
     "GraphQL": 0,
@@ -309,7 +309,7 @@
   },
   {
     "verb": "task-release",
-    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
+    "fixture": "tests/github/process.github-inventory-operations.isolated.test.ts",
     "scenario": "release implementer",
     "REST": 9,
     "GraphQL": 0,
@@ -323,7 +323,7 @@
   },
   {
     "verb": "deliver",
-    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
+    "fixture": "tests/github/graphql.task-verb-observations.isolated.test.ts",
     "scenario": "deliver with 0 peer PRs",
     "REST": 16,
     "GraphQL": 6,
@@ -337,7 +337,7 @@
   },
   {
     "verb": "deliver",
-    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
+    "fixture": "tests/github/graphql.task-verb-observations.isolated.test.ts",
     "scenario": "deliver with 1 peer PRs",
     "REST": 16,
     "GraphQL": 7,
@@ -351,7 +351,7 @@
   },
   {
     "verb": "deliver",
-    "fixture": "tests/github/github-graphql.task-verb-observations.isolated.test.ts",
+    "fixture": "tests/github/graphql.task-verb-observations.isolated.test.ts",
     "scenario": "deliver with 3 peer PRs",
     "REST": 16,
     "GraphQL": 7,
@@ -379,7 +379,7 @@
   },
   {
     "verb": "task-ready",
-    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
+    "fixture": "tests/github/process.github-inventory-operations.isolated.test.ts",
     "scenario": "ready unassigned task",
     "REST": 7,
     "GraphQL": 1,
@@ -393,7 +393,7 @@
   },
   {
     "verb": "task-cleanup",
-    "fixture": "tests/task/task-cleanup.isolated.test.ts",
+    "fixture": "tests/task/cleanup.isolated.test.ts",
     "scenario": "cleanup delivered checkout",
     "REST": 2,
     "GraphQL": 0,
@@ -407,7 +407,7 @@
   },
   {
     "verb": "task-edit",
-    "fixture": "tests/task/task-edit.isolated.test.ts",
+    "fixture": "tests/task/edit.isolated.test.ts",
     "scenario": "edit assigned requirements",
     "REST": 12,
     "GraphQL": 6,
@@ -421,7 +421,7 @@
   },
   {
     "verb": "handover",
-    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
+    "fixture": "tests/github/process.github-inventory-operations.isolated.test.ts",
     "scenario": "one assigned task handover",
     "REST": 0,
     "GraphQL": 0,
@@ -435,7 +435,7 @@
   },
   {
     "verb": "handover",
-    "fixture": "tests/github/github-process.github-inventory-operations.isolated.test.ts",
+    "fixture": "tests/github/process.github-inventory-operations.isolated.test.ts",
     "scenario": "explicit task inventory handover",
     "REST": 2,
     "GraphQL": 1,
@@ -660,7 +660,7 @@
   },
   {
     "verb": "capacity-reset",
-    "fixture": "tests/capacity/capacity-reset.isolated.test.ts",
+    "fixture": "tests/capacity/reset.isolated.test.ts",
     "scenario": "explicit quota reset without GitHub calls",
     "REST": 0,
     "GraphQL": 0,

@@ -180,7 +180,7 @@ selecting a subset of checks.
   offline validation through the production configuration loader. Both files
   must remain regular, non-executable files.
 - Documentation-only changes run organisation, decision validation and local
-  Markdown link checks. `.plan.json` defines the eligible Markdown paths.
+  Markdown link checks. `.ci-plan.json` defines the eligible Markdown paths.
 - Mixed configuration and documentation, code, CI, tooling, schema, config
   additions or removals, and paths outside the allowlists run the full suite.
   Unavailable, incomplete or ambiguous observations also select the full suite.
