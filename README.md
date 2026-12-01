@@ -102,7 +102,7 @@ competing runs queued. Delivery still requires the configured exact-SHA CI gate.
 - [CLI reference](docs/interfaces.md) · [write commands](docs/task-verbs.md)
 - [Coordinator guide](docs/coordinator-entry.md) · [worker protocol](docs/worker-protocol.md)
 - [Quality gates](docs/code-quality.md) · [verification](docs/verification.md) · [CI results](docs/ci-brief.md)
-- [Runtime updates](docs/harness-runtime.md) · [capacity](docs/capacity.md) · [external schedules](docs/external-schedules.md)
+- [Install and update i247](docs/install-and-update.md) · [capacity](docs/capacity.md) · [external schedules](docs/external-schedules.md)
 - [CLI output compatibility](docs/output-formats.md) · [npm cache](docs/npm-cache.md)
 - [Architecture decisions](docs/adr/README.md)
 

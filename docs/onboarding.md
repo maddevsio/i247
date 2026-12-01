@@ -158,7 +158,7 @@ i247 briefing --role coordinator
 Keep the factory checkout: the installed launcher points to it. Commit the target
 configuration as `i247.yaml` at its repository root; discovery walks upwards from
 cwd. Use `--config` for an explicit override. Maintenance of an older verified
-runtime remains documented in [runtime details](harness-runtime.md).
+runtime remains documented in [installation and update guide](install-and-update.md).
 
 Before dispatching tasks, the coordinator bootstraps every configured task, issue
 and PR state label (including `needs-update`, `changes-requested` and

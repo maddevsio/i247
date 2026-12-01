@@ -105,7 +105,7 @@ it('refuses smoke state owned by another config before running any release comma
     coreStore(loadConfig(configPath)).initialize();
     const run = vi.fn();
 
-    expect(() => runtimeInstaller.updateRuntime('harness-update', runtime, configPath, 'HEAD', run))
+    expect(() => runtimeInstaller.updateRuntime('update', runtime, configPath, 'HEAD', run))
       .toThrow(`Smoke briefing preflight failed for --config "${smokePath}": Selected configuration belongs to another installation store`);
     expect(run).not.toHaveBeenCalled();
     expect(files.readlinkSync(current)).toBe(active);
@@ -129,7 +129,7 @@ it.each([
       if (args[0] === 'clone') files.cpSync(paths.join(active, 'dist'), paths.join(args.at(-1)!, 'dist'), { recursive: true });
       return '';
     };
-    expect(() => runtimeInstaller.updateRuntime('harness-update', runtime, configPath, 'HEAD', run))
+    expect(() => runtimeInstaller.updateRuntime('update', runtime, configPath, 'HEAD', run))
       .toThrow(new Error(`Smoke briefing failed for --config "${smokePath}": ${reason}`));
     expect(files.readlinkSync(current)).toBe(active);
   } finally { temp.remove(); }
