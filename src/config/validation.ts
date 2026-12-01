@@ -131,6 +131,16 @@ function validateSensorAdviceReferences(config: FactoryConfig) {
 }
 
 function validateRoles(config: FactoryConfig) {
+  for (const [name, settings] of Object.entries(config.t3?.management?.periodicRoles ?? {})) {
+    const path = `t3.management.periodicRoles.${name}`;
+    reference(config.roles, name, 'periodic management role', path);
+    if (settings.reportTo) {
+      reference(config.roles, settings.reportTo, 'periodic report role', `${path}.reportTo`);
+      if (settings.reportTo !== config.topology.entrypoint && !config.roles[settings.reportTo].permissions.includes('task.assign')) {
+        configProblem(`${path}.reportTo`, 'Periodic reports require a managed supervisor or coordinator thread', 'Use the entrypoint or the role with task.assign', config.topology.entrypoint);
+      }
+    }
+  }
   for (const [name, role] of Object.entries(config.roles)) {
     reference(config.profiles, role.profile, 'profile', `roles.${name}.profile`);
     role.candidates?.forEach((id, index) => reference(config.profiles, id, 'profile', `roles.${name}.candidates[${index}]`));

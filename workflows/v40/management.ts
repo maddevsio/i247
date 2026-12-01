@@ -1,3 +1,4 @@
+import { periodicOperations, periodicRolePasses, periodicRoute } from './management/periodic-role.ts';
 import { queuePasses } from './management/queue.ts';
 import { candidateReceipt, guardedDelivery } from './management/delivery.ts';
 import { continuousRolePasses } from './management/role-pass.ts';
@@ -10,6 +11,7 @@ import { intervals, observationOperations, readHost, roleBudget, roleRoute, sens
 const route = Schema.Struct({
   project: Schema.String, repository: Schema.String, run: Schema.String,
   supervisor: roleRoute, coordinator: roleRoute, intervals: Schema.NullOr(intervals), contextBudget: roleBudget, capacity: Schema.NullOr(Schema.Number),
+  periodic: Schema.Array(periodicRoute),
   sensors: Schema.Struct({ supervisor: Schema.Array(Schema.String), coordinator: Schema.Array(Schema.String) }),
 });
 const titleSuffixLength = 8;
@@ -19,7 +21,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 39, payload: Schema.Struct({
+  { version: 40, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -32,10 +34,11 @@ export default T3.workflow(
       const route = await operations.managementRoute(configPath);
       const contextBudget = (await observationOperations(runtimeRoot)).managementContextSettings(configPath);
       const [supervisor, coordinator] = (await sensorOperations(runtimeRoot)).boundedManagementSensorLists(configPath, [route.supervisor.role, route.coordinator.role], ['host-load']);
-      return { ...route, contextBudget, capacity: operations.managementQueueCapacity(configPath), sensors: { supervisor, coordinator } };
+      const periodic = (await periodicOperations(paths)).managementPeriodicRoles(configPath);
+      return { ...route, periodic, contextBudget, capacity: operations.managementQueueCapacity(configPath), sensors: { supervisor, coordinator } };
     }));
     if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");
-    if (issue === undefined && !selected.intervals) return yield* T3.stop("No owner-selected issue is configured");
+    if (issue === undefined && !selected.intervals && !selected.periodic.length) return yield* T3.stop("No owner-selected issue is configured");
 
     const flowScope = { ...paths, run: selected.run };
     const initialFlow = selected.capacity ? { recorded: [] } : yield* observeCoordinatorReadiness(flowScope, "initial", []);
@@ -43,27 +46,50 @@ export default T3.workflow(
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
     const claimed = issue === undefined ? null : yield* claimAssignment(paths, selected.run, selected.repository, issue, supervisor, coordinator);
-    const assignment = claimed?.assignment;
-    const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment, recheck: undefined, resume: undefined }, {
-      key: `assignment-${assignment.run}-${assignment.issue}`,
-    })] : [];
-    if (!selected.intervals) {
-      if (!assignment) return yield* T3.stop(claimed?.blocked ?? "Coordinator did not select the owner-approved issue");
-      const finished = yield* work[0];
-      if (finished.outcome !== 'completed') return yield* T3.stop(finished.reason);
-      return yield* guardedDelivery("deliver-admitted-task", paths, { ...assignment, requirements: finished.value.requirements }, finished.value, selected.coordinator.role, coordinator);
-    }
+    const { assignment, work } = selectedTask(paths, claimed?.assignment ?? undefined);
+    const periodic = periodicPasses(paths, selected, supervisor, coordinator);
+    if (!selected.intervals) return yield* manageSelectedTask(paths, selected, coordinator, periodic, assignment, work, claimed?.blocked ?? undefined);
 
+    const legacyPass = (role: string, start: () => ReturnType<typeof continuousRolePasses>) =>
+      selected.periodic.some(entry => entry.role === role) ? [] : [start()];
     const cycle = { ...paths, run: selected.run, contextBudget: selected.contextBudget, issue };
     return yield* Effect.all([
+      ...periodic,
       ...(assignment ? [recordContinuousTask(paths, assignment, work[0])] : []),
       ...(selected.capacity ? [queuePasses({ ...flowScope, project: selected.project, repository: selected.repository, waitMs: selected.intervals.coordinatorWaitMs, role: selected.coordinator.role, coordinator, supervisor })]
         : [coordinatorFlowPasses(flowScope, selected.intervals.coordinatorWaitMs, initialFlow.recorded)]),
-      continuousRolePasses({ ...cycle, direction: "scope", audience: selected.supervisor.role, waitMs: selected.intervals.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor }),
-      continuousRolePasses({ ...cycle, direction: "execution", audience: selected.coordinator.role, waitMs: selected.intervals.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator }),
+      ...legacyPass(selected.supervisor.role, () => continuousRolePasses({ ...cycle, direction: "scope", audience: selected.supervisor.role, waitMs: selected.intervals!.supervisorWaitMs, thread: supervisor, sensors: selected.sensors.supervisor })),
+      ...legacyPass(selected.coordinator.role, () => continuousRolePasses({ ...cycle, direction: "execution", audience: selected.coordinator.role, waitMs: selected.intervals!.coordinatorWaitMs, thread: coordinator, sensors: selected.sensors.coordinator })),
     ], { concurrency: 'unbounded' });
   }),
 );
+
+function selectedTask(paths: Runtime, assignment?: typeof scope.Type) {
+  const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment, recheck: undefined, resume: undefined }, {
+    key: `assignment-${assignment.run}-${assignment.issue}`,
+  })] : [];
+  return { assignment, work };
+}
+
+function periodicPasses(paths: Runtime, selected: ManagementRoute, supervisor: T3Thread, coordinator: T3Thread) {
+  const recipients = new Map([[selected.supervisor.role, supervisor], [selected.coordinator.role, coordinator]]);
+  return selected.periodic.map(role => periodicRolePasses(paths, selected.project, selected.run, role,
+    role.reportTo ? recipients.get(role.reportTo) : undefined));
+}
+
+function* manageSelectedTask(paths: Runtime, selected: ManagementRoute, coordinator: T3Thread,
+  periodic: ReturnType<typeof periodicPasses>, assignment: typeof scope.Type | undefined,
+  work: ReturnType<typeof selectedTask>['work'], blocked?: string) {
+  if (!periodic.length) return yield* deliverSelectedTask();
+  return yield* Effect.all([...periodic, ...(assignment ? [Effect.gen(deliverSelectedTask)] : [])], { concurrency: 'unbounded' });
+
+  function* deliverSelectedTask() {
+    if (!assignment) return yield* T3.stop(blocked ?? 'Coordinator did not select the owner-approved issue');
+    const finished = yield* work[0];
+    if (finished.outcome !== 'completed') return yield* T3.stop(finished.reason);
+    return yield* guardedDelivery('deliver-admitted-task', paths, { ...assignment, requirements: finished.value.requirements }, finished.value, selected.coordinator.role, coordinator);
+  }
+}
 
 function* openManagementRole(step: string, paths: Runtime, selected: ManagementRoute, role: typeof roleRoute.Type, issue: number | undefined) {
   const target = { project: selected.project, model: role.model, title: `i247 ${role.role}` };

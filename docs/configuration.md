@@ -418,3 +418,29 @@ zero-size or invalid filesystem counters remain null. For example, a generic
 available; `above` keeps its existing direction (it is not a low-space rule).
 No disk threshold, restriction, deletion or cleanup is enabled by this change.
 Standalone local load admission still selects only `load5`, without a disk stat.
+
+### Periodic T3 management roles
+
+Add `t3.management.periodicRoles` to schedule passes for roles declared in
+`roles`. Each entry takes an interval such as `15m` or `24h` and an optional
+prompt. The workflow starts each pass with the selected role's configured
+profile and uses that role's briefing and permissions.
+
+```yaml
+t3:
+  management:
+    ref: i247-management
+    params:
+      project: example
+    periodicRoles:
+      signal-reader:
+        interval: 24h
+        prompt: Read the latest existing report and summarize it.
+        reportTo: supervisor
+```
+
+`reportTo` is optional. Use the configured management entrypoint or the holder
+of `task.assign`, whose thread the workflow already manages. With no recipient,
+the report remains in the pass record. A pass finishes before that role starts
+another one. STOP prevents the workflow from starting another pass. Omitting
+`periodicRoles` retains the existing supervisor and coordinator passes.

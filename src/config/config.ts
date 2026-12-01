@@ -129,6 +129,11 @@ export const configSchema = z.strictObject({
         supervisorWaitMs: z.int().positive().describe("Maximum T3 wait before the next supervisor pass in milliseconds."),
         coordinatorWaitMs: z.int().positive().describe("Maximum T3 wait before the next coordinator pass in milliseconds."),
       }).optional().describe("Enable continuous role passes with independent waits."),
+      periodicRoles: z.record(identifier, z.strictObject({
+        interval: z.string().regex(/^[1-9][0-9]{0,7}[smhd]$/).describe("Positive interval with unit s, m, h or d, such as 15m."),
+        prompt: text.optional().describe("Instructions for this role’s periodic pass."),
+        reportTo: identifier.optional().describe("Management role that receives the pass report."),
+      })).optional().describe("Periodic management passes keyed by configured role ID."),
       contextBudget: z.strictObject({
         workTokens: z.int().positive().describe("Estimated token budget for a continuous role pass."),
         reserveTokens: z.int().positive().describe("Tokens to leave for a final turn and handover."),
