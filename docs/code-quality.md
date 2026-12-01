@@ -181,3 +181,5 @@ scenarios. Avoid real Make/build/network except minimal Make wiring smoke.
 Mocks exercise real decisions; never add a parallel test-only implementation.
 Do not add coverage ignores, unused exports, test-only production facades,
 scanner suppressions or evade scan scope to satisfy the gates.
+
+Sensor contributors should follow the [sensor development guide](sensor-development.md).
