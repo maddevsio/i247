@@ -158,7 +158,7 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
 function invokeRecheck(lane: Lane, assignment: typeof scope.Type, candidate: typeof candidateReceipt.Type, ordinal: number) {
   const { configPath, runtimeRoot, launcherPath, project } = lane;
   return T3.invoke(`run-queued-recheck-${assignment.issue}-${ordinal}`, task, {
-    configPath, runtimeRoot, launcherPath, assignment, recheck: { candidate, project, ordinal },
+    configPath, runtimeRoot, launcherPath, assignment, recheck: { candidate, project, ordinal }, resume: undefined,
   }, { key: `${assignment.run}/recheck-${ordinal}` });
 }
 

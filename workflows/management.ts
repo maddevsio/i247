@@ -41,7 +41,7 @@ export default T3.workflow(
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
     const claimed = issue === undefined ? null : yield* claimAssignment(paths, selected.run, selected.repository, issue, supervisor, coordinator);
     const assignment = claimed?.assignment;
-    const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment, recheck: undefined }, {
+    const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment, recheck: undefined, resume: undefined }, {
       key: `assignment-${assignment.run}-${assignment.issue}`,
     })] : [];
     if (!selected.intervals) {

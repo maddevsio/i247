@@ -43,11 +43,7 @@ function* implement(input: Input) {
   if (confirmed.run !== assignment.run || confirmed.requirements !== assignment.requirements) return yield* T3.stop('Assignment or approved requirements changed');
   const route = yield* checkpoint('implementer-route', setup,
     async () => (await workerOps(input)).implementationRoute(configPath, assignment.issue));
-  const worker = input.resume?.worker ?? (yield* openRole('open-implementer', configPath, launcherPath, route.role, assignment.issue, {
-    ...worktreeTarget(route.project, route.model, `i247 implementer #${assignment.issue}`, `origin/${route.base}`, route.branch, true),
-  }));
-  const bound = input.resume?.worker ?? (yield* checkpoint('bind-implementer', workerType,
-    async () => (await workerOps(input)).bindImplementation(configPath, assignment, worker)));
+  const { worker, bound } = yield* implementationWorker(input, route);
 
   const seenHeads = new Set<string>();
   let previous: Candidate | undefined;
@@ -72,6 +68,16 @@ function* implement(input: Input) {
     previous = candidate;
   }
   return yield* T3.stop(`Rework limit reached. ${rework}`);
+}
+
+function* implementationWorker(input: Input, route: typeof setup.Type) {
+  if (input.resume) return { worker: input.resume.worker, bound: input.resume.worker };
+  const { assignment, configPath, launcherPath } = input;
+  const worker = yield* openRole('open-implementer', configPath, launcherPath, route.role, assignment.issue,
+    worktreeTarget(route.project, route.model, `i247 implementer #${assignment.issue}`, `origin/${route.base}`, route.branch, true));
+  const bound = yield* checkpoint('bind-implementer', workerType,
+    async () => (await workerOps(input)).bindImplementation(configPath, assignment, worker));
+  return { worker, bound };
 }
 
 function pauseCandidate(input: Input, attempt: number) {
