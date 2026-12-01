@@ -1,6 +1,6 @@
-# Verified harness runtime
+# Install and update i247
 
-## Client package update
+## Update from a client package
 
 Use a retained package and its trusted source SHA and SHA-256 digest. An optional
 package version pin must also match.
@@ -37,7 +37,7 @@ i247 update --runtime /path/to/runtime --config /absolute/i247.yaml \
   --repo https://github.com/maddevsio/i247.git --ref main
 ```
 
-## Project source update
+## Install and update a verified project runtime
 
 Use the project checkout to verify and activate a source release with live
 writer authority.
@@ -217,7 +217,6 @@ subsequent updates use the project Make target above. The runtime defaults to
 `~/.local/share/i247/runtime`. Use `HARNESS_RUNTIME` or the explicit runtime path
 for another location. Invoke live commands with
 `<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
-See [runtime updates](harness-runtime.md).
 
 ## Continuous role observations
 

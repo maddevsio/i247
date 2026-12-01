@@ -30,7 +30,7 @@ examples were consolidated in the new README.
 | 225–239 | [Role candidates](../configuration.md#role-candidates) | Working detail moved to its owner. |
 | 240–243 | [Observed CI and approved scope](../worker-protocol.md#observed-ci-and-approved-scope) | Working detail moved to its owner. |
 | 245–265 | [Local and hosted checks](../code-quality.md#local-and-hosted-checks) | Working detail moved to its owner. |
-| 272–278 | [Live coordinator entry point](../harness-runtime.md#live-coordinator-entry-point) | Working detail moved to its owner. |
+| 272–278 | [Live coordinator entry point](../install-and-update.md#live-coordinator-entry-point) | Working detail moved to its owner. |
 | 280–294 | [GitHub request accounting](../capacity.md#github-request-accounting) | Working detail moved to its owner. |
 | 295–300 | [Inspecting the effective configuration](../configuration.md#inspecting-the-effective-configuration) | Working detail moved to its owner. |
 | 302–362 | [CLI migration and request encodings](../interfaces.md#cli-migration-and-request-encodings) | Working detail moved to its owner. |
