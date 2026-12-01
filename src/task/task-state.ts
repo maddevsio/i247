@@ -22,7 +22,7 @@ export function requireReadyTask(labels: string[], policy?: typeof defaultPolicy
   if (refusal) throw new TaskAdmissionBlocked(refusal);
 }
 
-/** The factory waiting label retains approval; native dependency readback decides eligibility. */
+/** The waiting lane uses native dependency readback to decide readiness. */
 export function queueAdmissionLabels(labels: string[], policy: typeof defaultPolicy) {
   return labels.map(label => taskLabelEqual(label, policy.taskWaitingLabel) ? policy.taskReadyLabel : label);
 }

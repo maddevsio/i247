@@ -5,6 +5,7 @@ import { runtime, scope, taskOperations } from './v9/shared.ts';
 
 const page = Schema.Struct({
   stopped: Schema.Boolean, candidates: Schema.Array(Schema.Number),
+  triage: Schema.optional(Schema.Array(Schema.Number)),
   slots: Schema.NullOr(Schema.Number), cursor: Schema.NullOr(Schema.String),
 });
 type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; role: string };
@@ -44,7 +45,7 @@ function observeQueue(lane: Lane, round: string, cursor: string | null) {
       return await operations.observeManagementQueue(lane.configPath, lane.run, cursor, signal);
     } catch {
       signal.throwIfAborted();
-      return { stopped: false, candidates: [], slots: null, cursor: null };
+      return { stopped: false, candidates: [], slots: null, cursor: null, triage: undefined };
     }
   }));
 }

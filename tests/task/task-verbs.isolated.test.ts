@@ -1,5 +1,5 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { assign, data, mergeCalls, recoverDelivery, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { assign, data, mergeCalls, recoverDelivery, review, run, setApprovedTaskBody, verbState } from '../fixtures/task-verb-fixture.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -153,7 +153,7 @@ it('enforces roles, ownership, configured contracts, response identity and unamb
 
 
 it('handles absent metadata, result without green CI and coordinator decision role assignment', () => {
-  verbState.f.issues.get(8)!.body = '## New task\n';
+  setApprovedTaskBody('## New task\n');
   assign('implementer', data.actors.implementer.sessionId);
   expect(() => assign('acceptor')).toThrow('Current task-impl');
   run('task-impl', { pr: 17, summary: 'Initial result' }); assign(); review(); assign('acceptor');

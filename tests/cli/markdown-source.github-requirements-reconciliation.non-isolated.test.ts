@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { requirementsText } from '../../src/cli/markdown-source.js';
 import * as ownerGithubBody from '../../src/publication/github-body.js';
+import { approveFixtureIssue } from '../fixtures/github-fixture.js';
 
 
 
@@ -17,6 +18,7 @@ it.each(['## Outcome and problem\n\nCurrent child requirements after manual refi
   const parent = ownerGithubUpdateFixture.updateState.f.state(); parent.assignment!.active = false; ownerGithubUpdateFixture.updateState.f.setState(parent);
   const issue = ownerGithubUpdateFixture.updateState.f.issues.get(12)!;
   issue.body = ownerGithubBody.replaceBodyState(text, state);
+  approveFixtureIssue(ownerGithubUpdateFixture.updateState.f.config, issue);
   const untouched = issue.body;
   const input = { projectId: 'example', issue: 12, expectedVersion: state.version, requestId: 'fresh-child-owner', action: 'assign',
     targetId: 'child-implementation', targetOwner: 'fresh-worker', targetRole: 'implementer', targetSession: ownerGithubUpdateFixture.actors.implementer.sessionId,
@@ -52,6 +54,7 @@ it('does not assign a child when requirements change between observation and wri
   const state = ownerGithubUpdateFixture.unassignedIssue12();
   const issue = ownerGithubUpdateFixture.updateState.f.issues.get(12)!;
   issue.body += '\nCurrent human requirements before assignment.\n';
+  approveFixtureIssue(ownerGithubUpdateFixture.updateState.f.config, issue);
   let reads = 0;
   ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => {
     if (!patch && endpoint.endsWith('/issues/12') && ++reads === 2) issue.body += '\nConcurrent human requirement.\n';

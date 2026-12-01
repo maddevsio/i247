@@ -20,6 +20,8 @@ import { invocationConfigFlag } from '../config/config-source.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { retirePublications, supersedePublications } from './publication-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { intakeRestAuthor, requireIntakeApproval } from '../task/intake-approval.js';
+import { assertNativeIdentity } from '../native/native-read.js';
 
 export function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: Actor, raw: unknown,
   tool: 'github.update' | 'github.decision', schema: z.ZodType<T | z.infer<typeof retryInput>>,
@@ -62,12 +64,20 @@ function observeMutation(config: FactoryConfig, actor: Actor, input: Update | De
   if (!observations?.writerVerified) verifyBodyWriter(settings);
   if (observations) observations.writerVerified = true;
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const before = observations?.issue ?? issueResponse.parse(github(endpoint));
+  const before = mutationIssue(project.githubReadiness, input, endpoint, observations);
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
   const current = readBodyState(before.body, before.html_url, settings.taskSections);
   supersedePublications(settings, current, observations?.candidate ? number => number === observations.candidate!.pull.number ? observations.candidate!.pull : observePull(settings, number) : undefined, before.body);
   refusePendingPublication(current, input.requestId, actor);
   return { settings, endpoint, before, current, config };
+}
+
+function mutationIssue(contract: NonNullable<FactoryConfig['githubReadiness']>, input: Update | Decision, endpoint: string, observations?: PublicationObservations) {
+  if (input.action !== 'assign' && input.action !== 'rework') return observations?.issue ?? issueResponse.parse(github(endpoint));
+  const { user, ...issue } = issueResponse.extend({ user: intakeRestAuthor }).parse(github(endpoint));
+  assertNativeIdentity(contract.repository, input.issue, { number: issue.number, url: issue.html_url });
+  requireIntakeApproval(contract, issue, user);
+  return issue;
 }
 
 type MutationContext = ReturnType<typeof observeMutation>;

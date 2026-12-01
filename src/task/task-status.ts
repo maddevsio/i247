@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import { github, readinessForIssue, type PrObservation } from '../pr/pr-observation.js';
 import { z } from 'zod';
 import { publicationOwner, pendingPublications } from '../publication/github-body.js';
-import { observeTask, type TaskObservation } from './task-observation.js';
+import { observeTask, observeTaskIntake, type TaskObservation } from './task-observation.js';
 import { admissionRefusal } from './task-state.js';
 import * as taskTemplate from './task-template.js';
 import { evaluateAdvisory } from '../bootstrap/advisory.js';
@@ -71,7 +71,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   const observation = observeTask(config, number, attachments, workflow !== undefined);
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
   const native = taskFieldsDriver(config).readIssue(config.repository, number);
-  return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
+  return { intake: observeTaskIntake(config, observation.issue), native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
     number => statusPullSchema.parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType, workflow),
     ...(workflow ? { workflowCandidate: { pull: workflow.pull, ci: workflow.ci } } : {}) };
 }
