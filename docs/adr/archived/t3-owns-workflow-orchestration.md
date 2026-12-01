@@ -1,18 +1,18 @@
 ---
 id: t3-owns-workflow-orchestration
 title: T3 owns workflow orchestration
-status: accepted
+status: superseded
 date: "2026-11-25"
 tags: [implementation-bound, t3]
 decided_by: Product owner direction in the architecture specification
 issues: ["https://github.com/maddevsio/i247/issues/439"]
 supersedes: []
-superseded_by: null
+superseded_by: stop-before-runtime-update
 ---
 
 ## Context
 
-- The [declarative model](declarative-workflow-model.md) describes task stages in project YAML.
+- The [declarative model](../active/declarative-workflow-model.md) describes task stages in project YAML.
 - T3 provides durable TypeScript workflows with checkpointed steps, agent calls and waits.
 
 ## Decision
@@ -30,8 +30,8 @@ superseded_by: null
 
 ## Consequences
 
-- Launch — Workflow role calls replace the launch restriction in [T3 CLI message delivery](allow-t3-cli-message-delivery.md) for the new installation.
-- Messaging — Existing-thread delivery and the [T3 responsibility split](complement-t3-code.md) continue.
+- Launch — Workflow role calls replace the launch restriction in [T3 CLI message delivery](../active/allow-t3-cli-message-delivery.md) for the new installation.
+- Messaging — Existing-thread delivery and the [T3 responsibility split](../active/complement-t3-code.md) continue.
 - Cutover — Record reciprocal supersession once TypeScript workflows replace the YAML graph consumers.
 - Evidence — Verify clean startup and one approved issue through exact-SHA CI and independent acceptance.
 - Implementation — i247 and its workflow scenarios use TypeScript. T3 runs the scenarios.
