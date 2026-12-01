@@ -88,29 +88,26 @@ proposals, security reporting and pull requests.
 
 ## Admit an issue to this factory
 
-An authorized maintainer reviews public intake in GitHub and records approved
-scope in trusted installation configuration under `githubReadiness.intakeApprovals`.
-Each entry is keyed by issue number and contains the GitHub author's `authorId`
-(the issue REST response's `user.node_id`) and `requirements` (the canonical
-SHA-256). Find both values under `intake` in `task-status --format json`.
-Review the current scope again before replacing the hash after a requirements edit.
-The workflow's bounded queue observation lists unapproved issues from its
-current page under `triage` for maintainer review in GitHub.
+Apply the configured READY label after reviewing the issue and confirming that
+its dependencies are closed. The issue should describe the expected PR artifact
+and how to verify it.
 
-The owner asks the supervisor to admit the approved issue.
-For an existing task, the supervisor uses `i247 task-edit --state auto` with
-the issue and their bound session. The factory applies `i247:ready` when
-dependencies are closed and `i247:waiting` while they are open. Use
-`i247:backlog` through the backlog transition for parked work.
+Repositories that accept public intake can restrict who applies READY:
 
-At cutover, the coordinator runs `i247 config labels` with their bound session
-against the updated installation to create its configured labels. Keep existing
-`ready`, `waiting` and `backlog` labels for the human queue. Admit existing
-issues individually as the owner approves them. The bounded readiness query
-filters on `i247:ready` and checks each result against the configured approval.
+```yaml
+githubReadiness:
+  repository: example/project
+  trustedApprovers: [maintainer-login]
+```
 
-This installation sets `ci.precedence: never` so priority dispatch leaves
-competing runs queued. Delivery still requires the configured exact-SHA CI gate.
+With this setting, GitHub must confirm that the last READY event came from a
+listed login after the last issue edit. A listed maintainer removes and reapplies
+READY after reviewing an edit. Omit the list to accept READY from any actor.
+Check `i247 task-status --issue N --format json` for the intake decision.
+
+Use `i247 config labels` with the assigned coordinator session to provision the
+configured labels. See the [coordinator route](docs/coordinator-entry.md) for
+assignment and dependency checks.
 
 ## Read more
 

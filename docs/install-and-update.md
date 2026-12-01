@@ -4,6 +4,14 @@ The [STOP-before-update decision](adr/active/stop-before-runtime-update.md)
 defines the management lifecycle around runtime activation, including what
 must be saved before update and how a replacement management run resumes.
 
+## Operator sequence
+
+| Current state | Action | Expected result |
+| --- | --- | --- |
+| Management is running | Run `i247 stop` for this installation. | STOP prevents new admissions. In-flight delivery or CI saves its checkpoint at the next guard. |
+| STOP is active | Verify that the management run has stopped and required checkpoints are saved. Run the update command for the intended source or package. | The updater validates and prepares the release before activation. |
+| The new runtime is active | Run `i247 start` for the same configuration. | The replacement management run restores saved candidates and checks their exact revisions before delivery. |
+
 ## Update from a client package
 
 Use a retained package and its trusted source SHA and SHA-256 digest. An optional
@@ -76,9 +84,7 @@ and PR numbers for each project being served. Missing fields or a missing
 manifest refuse the update with exit 2; supply all four fields before retrying.
 The candidate must understand the selected configuration schema. Smoke reads the
 candidate's own command catalog and runs briefing, task-status, pr-status,
-capacity and board. A revision without board prints `board: not provided by this
-revision`; other missing commands fail closed. No board implementation is added
-by the installer. External capacitySource commands are refused because they can
+capacity and board. Missing commands fail closed unless the candidate catalog marks the smoke route as unavailable. External capacitySource commands are refused because they can
 write outside the smoke boundary.
 
 When using a separate YAML for smoke, give it a dedicated state directory. For

@@ -275,3 +275,18 @@ that a base change proves why an operator dispatched a run. Incomplete bounded
 issue/run collections keep metrics unknown. Existing sensor audiences,
 thresholds (for example `runsPerDelivery` above 2), board hooks and schedules
 apply without new delivery behavior or channels.
+
+
+## Source placement
+
+| New module | Owning code |
+| --- | --- |
+| Select, publish, launch or restart an installed workflow | `src/runtime/` owns the installation and run lifecycle. |
+| Query issue readiness or admit an assignment | `src/sensors/` owns observations and `src/task/` applies assignment policy. |
+| Call T3 orchestration or decode its receipts | Follow the T3 adapters in `src/runtime/` and keep transport separate from lifecycle decisions. |
+| Validate a workflow configuration field | `src/config/` owns the schema and configuration validation. |
+| Add a workflow runtime dependency | Put it in the release's `workflows/v<N>/` directory alongside its callers. |
+
+Mirror source paths when placing their tests. Run
+`node --import tsx src/quality/organisation-main.ts --placement-only` to check
+paths and file limits using `.organisation.json`.
