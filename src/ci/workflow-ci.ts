@@ -4,6 +4,7 @@ import { ciObservationFailure, ciSnapshot } from './ci.js';
 import { ciEvidence, ciResult, requestSchema, type CiRequest } from './ci-evidence.js';
 import { dispatchCi } from '../ci/queue-ci.js';
 import { loadConfig } from '../config/config-file.js';
+import { baseBehind } from '../pr/pr-observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { bindWorkflowDispatchWriter } from '../task/writer-release.js';
 import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';
@@ -42,7 +43,7 @@ function observeCandidate(context: CiContext, requestDispatch: boolean, { retain
   const { config, candidate } = context;
   const run = retained?.runId ?? retryRun;
   const request = { project: config.id, sha: candidate.head, pr: String(candidate.pr), afterRun, run: run ? String(run) : '' };
-  const state = observeWorkflowCi(config, request);
+  const state = bindHeadBase(context, observeWorkflowCi(config, request));
   if (state.status === 'unavailable') return receipt(config, state);
   const verify = checkedPull(context, state, retained);
   if (verify.movedBase) return changedRevision(config, { ...state, base_sha: verify.movedBase }, retained!);
@@ -53,6 +54,16 @@ function observeCandidate(context: CiContext, requestDispatch: boolean, { retain
   const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
   const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(context, verify.route!, state) : state;
   return result === state ? receipt(config, state, verify.rework, isStartupFailure(state)) : checkedReceipt(context, result);
+}
+
+function bindHeadBase({ configPath, config, assignment, candidate }: CiContext, state: Snapshot): Snapshot {
+  if (config.delivery.freshness !== 'head-contains-base' || !state.tested_sha || state.status === 'unavailable' || state.status === 'stale') return state;
+  const { base: ref } = implementationRoute(configPath, assignment.issue);
+  const sha = observeBaseBranch(`repos/${candidate.repository}`, ref);
+  if (baseBehind(candidate, { head: { sha: candidate.head }, base: { sha } }, true) !== 0) {
+    return { ...state, status: 'stale', reason: 'head_behind_main' };
+  }
+  return { ...state, base_ref: ref, base_sha: sha };
 }
 
 function changedRevision(config: ReturnType<typeof loadConfig>, state: Snapshot, retained: RetainedRun) {
@@ -81,8 +92,9 @@ function retryStartupFailure(context: CiContext, state: Snapshot, route: ReturnT
 
 function checkedReceipt(context: CiContext, state: Snapshot) {
   if (state.status === 'unavailable') return receipt(context.config, state);
-  const live = checkedPull(context, state);
-  return receipt(context.config, live.failure ? { ...state, status: 'unavailable', reason: live.failure } : state, live.rework);
+  const checked = bindHeadBase(context, state);
+  const live = checkedPull(context, checked);
+  return receipt(context.config, live.failure ? { ...checked, status: 'unavailable', reason: live.failure } : checked, live.rework);
 }
 
 function observeWorkflowCi(config: ReturnType<typeof loadConfig>, request: CiRequest) {

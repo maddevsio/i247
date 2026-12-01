@@ -144,7 +144,12 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
     const step = `${round}-deliver-${attempt}`;
     const { base, tested } = accepted.ci;
     if (!base || !tested) return 'Accepted candidate has no exact CI revision';
-    const outcome = yield* deliver(step, lane, assignment, accepted, { base, tested });
+    const approval = { base, tested };
+    const selected = { assignment, candidate: accepted, approval };
+    const staged = yield* stageDelivery(step, lane, selected);
+    if (staged === null) return 'STOP is active';
+    if (staged) yield* T3.wait(`${step}-collect`, { returns: Schema.String, timeout: '5 seconds' });
+    const outcome = yield* deliver(step, lane, selected, staged);
     if (outcome.status === 'stopped') return 'STOP is active';
     if (outcome.status === 'delivered') return null;
     if (outcome.status === 'stale') {
@@ -170,17 +175,45 @@ function invokeRecheck(lane: Lane, assignment: typeof scope.Type, candidate: Acc
   }, { key: `${assignment.run}/recheck-${ordinal}` });
 }
 
-function deliver(step: string, lane: Lane, assignment: typeof scope.Type, candidate: Accepted, accepted: { base: string; tested: string }) {
-  return T3.step(step, { returns: deliveryResult }, Effect.tryPromise(async signal => {
-    const stopped = { status: 'stopped', reason: null } as const;
-    if (await saveDeliveryOnStop(lane, assignment, accepted)) return stopped;
+type Selected = { assignment: typeof scope.Type; candidate: typeof candidateReceipt.Type; approval: { base: string; tested: string } };
+
+type BatchOperations = typeof import('../src/delivery/workflow-batch.js');
+
+async function executeBatchStep<Method extends keyof BatchOperations>(method: Method, lane: Lane, selected: Selected, signal: AbortSignal) {
+  const source = new URL('../runtime/workflow-check-process.js', lane.runtimeRoot);
+  const { runWorkflowCheck } = await import(source.href) as typeof import('../src/runtime/workflow-check-process.js');
+  const batch = new URL('../delivery/workflow-batch.js', lane.runtimeRoot);
+  return runWorkflowCheck<Awaited<ReturnType<BatchOperations[Method]>>>(batch, method,
+    [lane.configPath, { role: lane.role, sessionId: lane.coordinator.threadId }, selected], signal);
+}
+
+function stageDelivery(step: string, lane: Lane, selected: Selected) {
+  return T3.step(`${step}-stage`, { returns: Schema.NullOr(Schema.Boolean) }, Effect.tryPromise(async signal => {
+    if (await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return null;
     try {
-      const source = new URL('../delivery/workflow-delivery.js', lane.runtimeRoot);
-      const { attemptAcceptedWorkflowDelivery } = await import(source.href) as typeof import('../src/delivery/workflow-delivery.js');
-      return await attemptAcceptedWorkflowDelivery(lane.configPath, { role: lane.role, sessionId: lane.coordinator.threadId }, { assignment, candidate }, accepted, signal);
+      return await executeBatchStep('stageAcceptedWorkflowDelivery', lane, selected, signal);
     } catch (error) {
       signal.throwIfAborted();
-      if (error instanceof Error && error.message === 'STOP is active for this installation.' && await saveDeliveryOnStop(lane, assignment, accepted)) return stopped;
+      if (error instanceof Error && error.message === 'STOP is active for this installation.'
+        && await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return null;
+      throw error;
+    }
+  }));
+}
+
+function deliver(step: string, lane: Lane, selected: Selected, staged: boolean) {
+  return T3.step(step, { returns: deliveryResult }, Effect.tryPromise(async signal => {
+    const stopped = { status: 'stopped', reason: null } as const;
+    if (await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return stopped;
+    try {
+      const actor = { role: lane.role, sessionId: lane.coordinator.threadId };
+      if (staged) return await executeBatchStep('deliverAcceptedWorkflowBatch', lane, selected, signal);
+      const source = new URL('../delivery/workflow-delivery.js', lane.runtimeRoot);
+      const { attemptAcceptedWorkflowDelivery } = await import(source.href) as typeof import('../src/delivery/workflow-delivery.js');
+      return await attemptAcceptedWorkflowDelivery(lane.configPath, actor, selected, selected.approval, signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof Error && error.message === 'STOP is active for this installation.' && await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return stopped;
       return { status: 'blocked' as const, reason: error instanceof Error ? error.message : 'Guarded delivery failed' };
     }
   }));

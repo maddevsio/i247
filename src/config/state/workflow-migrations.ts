@@ -142,7 +142,19 @@ const schemaV11 = `
     );
   `;
 
-const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8, schemaV9, schemaV10, schemaV11];
+const schemaV12 = `
+  ALTER TABLE workflow_delivery ADD COLUMN batch_candidate TEXT;
+  ALTER TABLE workflow_delivery ADD COLUMN batch_run TEXT;
+  CREATE TABLE workflow_batch_ready (
+    run TEXT PRIMARY KEY REFERENCES workflow_queue_task(run), pr INTEGER NOT NULL, head TEXT NOT NULL,
+    base TEXT NOT NULL, tested TEXT NOT NULL
+  );
+  CREATE TABLE workflow_batch_plan (
+    parent TEXT PRIMARY KEY, plan TEXT NOT NULL
+  );
+`;
+
+const migrations = [adoptInitialSchema, schemaV2, schemaV3, schemaV4, schemaV5, schemaV6, schemaV7, schemaV8, schemaV9, schemaV10, schemaV11, schemaV12];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const workflowRuntimePinRevision = 9;
