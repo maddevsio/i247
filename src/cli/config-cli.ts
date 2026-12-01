@@ -1,6 +1,6 @@
 import { assertProject } from '../config/project-identity.js';
 import { acceptConfiguration, adoptionReport } from '../config/state/config-adoption.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { bootstrapLabels } from '../bootstrap/config-labels.js';
 import type { FactoryConfig } from '../config/config.js';
 import { renderConfigReference } from '../output/config-reference-output.js';

@@ -1,5 +1,5 @@
 import { invocationConfigFlag } from '../config/config-source.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { liveBaseComparison, observePr, type ReadinessConfig } from '../pr/pr-observation.js';
 import { prStatus } from '../pr/pr-status.js';
 import { prepareQueueMerge } from '../ci/queue-merge.js';

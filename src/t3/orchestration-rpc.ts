@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { t3Json, t3Protocol, t3ReadRequest, t3ReadTimeoutMs, t3Refusal } from './t3-read-transport.js';
+import { t3Json, t3Protocol, t3ReadRequest, t3ReadTimeoutMs, t3Refusal } from './read-transport.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const requestId = '1';

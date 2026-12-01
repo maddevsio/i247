@@ -1,7 +1,7 @@
 import { invocationConfigFlag } from '../config/config-source.js';
 import { stalledSignal } from './task-stalled.js';
 import { createHash } from 'node:crypto';
-import { retirePublications } from '../publication/publication-state.js';
+import { retirePublications } from '../publication/state.js';
 import { issueRequirements } from './task-observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

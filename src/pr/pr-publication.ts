@@ -13,7 +13,7 @@ import { bodyProse } from './pr-body-facts.js';
 import { readbackFacts, type PublicationObservations } from './pr-publication-types.js';
 import { prStatus } from './pr-readiness.js';
 import { writePrStateLabel } from './pr-state-label.js';
-import { supersedePublications } from '../publication/publication-state.js';
+import { supersedePublications } from '../publication/state.js';
 
 const guardedProseByteLimit = 32_768;
 

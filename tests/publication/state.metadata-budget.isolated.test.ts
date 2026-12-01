@@ -1,5 +1,5 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import * as publication from '../../src/publication/publication-state.js';
+import * as publication from '../../src/publication/state.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';

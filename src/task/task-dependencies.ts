@@ -1,9 +1,9 @@
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { ensureLabel } from '../task-fields/labels-write.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
-import { retirePublications, supersedePublications } from '../publication/publication-state.js';
+import { retirePublications, supersedePublications } from '../publication/state.js';
 import { readBodyState, refusePendingPublication } from '../publication/github-body.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { githubExec as execFileSync } from '../github/github-process.js';

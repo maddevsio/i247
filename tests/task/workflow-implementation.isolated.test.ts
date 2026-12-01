@@ -93,6 +93,8 @@ it('verifies a bound worker submission against the live exact PR and requires a 
 async function checkRegistration(path: string, assignment: Parameters<typeof registerImplementation>[1],
   observe: ReturnType<typeof vi.mocked<typeof observation.github>>) {
   const register = (signal?: AbortSignal) => registerImplementation(path, assignment, owner, { pr: 17, head }, null, 'implement-approved-issue', signal);
+  observe.mockImplementationOnce(() => { throw Object.assign(new Error('GitHub request failed'), { stderr: 'gh: Not Found (HTTP 404)' }); });
+  await expect(register()).resolves.toEqual({ refusal: `GitHub PR #17 was not found in ${repository}. Submit the number and head SHA of the open PR for this assignment.` });
   observe.mockReturnValueOnce({ ...observedPull(head), draft: true });
   await expect(register()).resolves.toEqual({ refusal: 'GitHub PR #17 must be open and ready for review with a valid head and base.' });
   await expect(register()).resolves.toEqual({ candidate: { repository, pr: 17, head } });

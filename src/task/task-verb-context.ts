@@ -7,7 +7,7 @@ import { validateNotesLength } from '../config/decision-notes.js';
 import * as decisionPolicy from '../publication/decisions.js';
 import * as bodyState from '../publication/github-body.js';
 import * as githubObservation from '../pr/pr-observation.js';
-import * as publicationState from '../publication/publication-state.js';
+import * as publicationState from '../publication/state.js';
 import { requireReadyTask } from './task-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { requireIntakeApproval } from './intake-approval.js';

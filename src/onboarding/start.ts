@@ -6,7 +6,7 @@ import { discoverConfig } from '../config/config-discovery.js';
 import { inspectConfig } from './config-inspection.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { cliCommand } from '../runtime/cli-command.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { probe } from './process.js';
 import { startupFactory } from './startup-factory.js';
 import { startupScheduleReport, targetedScheduleReport } from './startup-schedules.js';

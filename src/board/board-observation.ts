@@ -5,7 +5,7 @@ import { githubGraphqlRequest as observeGraphql } from '../github/github-graphql
 import { githubConnection } from '../github/github-graphql-pagination.js';
 import * as query from './board-query.js';
 import * as schema from './board-graphql-schema.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import * as pagination from './board-pagination.js';
 import { boardMergeObservations } from './board-merge-observation.js';
 import { rethrowGithubRateLimit } from '../github/github-process.js';

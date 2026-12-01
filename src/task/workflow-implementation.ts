@@ -1,3 +1,4 @@
+import { githubNotFound } from '../github/github-native.js';
 import { GithubTransient } from '../github/github-limit-error.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { reviewBeforeCi } from '../config/workflow.js';
@@ -121,8 +122,17 @@ function observeReconciliation(path: string, assignment: WorkflowAssignment, hea
 }
 
 /** Validate the assigned GitHub route against the current pull request snapshot. */
+function readCandidatePull(repository: string, pr: number) {
+  try {
+    return github(`repos/${repository}/pulls/${pr}`);
+  } catch (error) {
+    if (!githubNotFound(error)) throw error;
+    throw new RejectedCandidate(`GitHub PR #${pr} was not found in ${repository}. Submit the number and head SHA of the open PR for this assignment.`);
+  }
+}
+
 export function verifyWorkflowPull(route: ReturnType<typeof implementationRoute>, issue: number, { pr, head }: Submission, observed?: unknown) {
-  const selected = pullSchema.safeParse(observed ?? github(`repos/${route.repository}/pulls/${pr}`));
+  const selected = pullSchema.safeParse(observed ?? readCandidatePull(route.repository, pr));
   if (!selected.success) throw new RejectedCandidate(`GitHub PR #${pr} must be open and ready for review with a valid head and base.`);
   const pull = selected.data;
   if (pull.number !== pr || pull.head.sha !== head || pull.head.ref !== route.branch || pull.base.ref !== route.base

@@ -1,6 +1,6 @@
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { recordDisplacedRun } from './ci-priority-retry.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { z } from 'zod';
 import { ciOccupancy } from './ci-occupancy.js';
 import * as aliases from '../github/repository-alias.js';

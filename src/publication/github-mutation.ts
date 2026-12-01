@@ -18,7 +18,7 @@ import { issueResponse, retryInput } from '../task/github-update-input.js';
 import { github, observePull, readinessForIssue, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
 import { invocationConfigFlag } from '../config/config-source.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
-import { retirePublications, supersedePublications } from './publication-state.js';
+import { retirePublications, supersedePublications } from './state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { requireReadyTask } from '../task/task-state.js';
 import { requireIntakeApproval } from '../task/intake-approval.js';

@@ -17,7 +17,7 @@ import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { github } from '../pr/pr-observation.js';
 import { requirements } from '../publication/github-requirements.js';
 import { readStoredBodyState } from '../publication/github-body.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { queueAdmissionLabels, requireReadyTask } from '../task/task-state.js';
 import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, managementKey, managementStopped, readManagement, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
 

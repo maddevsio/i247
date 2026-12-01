@@ -4,7 +4,7 @@ import { readWorkflow } from '../config/workflow.js';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
 import { readinessForIssue } from '../pr/pr-observation.js';
-import { admitPublicationWriter } from '../publication/publication-state.js';
+import { admitPublicationWriter } from '../publication/state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 export function githubCommandContext(values: Record<string, string | undefined>, publishing: boolean) {

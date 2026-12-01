@@ -7,7 +7,7 @@ import { updateGithubTask } from '../../src/task/github-update.js';
 import { resolvedDecision, decisionsFor } from '../../src/publication/decisions.js';
 import { historyProtection } from '../../src/runtime/history-protection.js';
 import { boundHistory } from '../../src/publication/github-history.js';
-import * as publication from '../../src/publication/publication-state.js';
+import * as publication from '../../src/publication/state.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as github from '../fixtures/github-fixture.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';

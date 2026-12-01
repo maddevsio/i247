@@ -1,6 +1,6 @@
 import { vi, it, expect } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../../src/task-fields/driver.js';
 import { parseConfig } from '../../src/config/config.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import * as fixtures from '../fixtures/native-fixture.js';

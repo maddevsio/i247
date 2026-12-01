@@ -1,6 +1,6 @@
 import { observeQueueAssignments } from '../runtime/management-queue-observation.js';
 import { selectedConfigSource } from '../config/config-source.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { readWorkflow, workflowStages } from '../config/workflow.js';
 import { observeBoard } from './board-observation.js';
 import { boardRow } from './board-row.js';

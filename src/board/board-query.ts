@@ -1,4 +1,4 @@
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 
 export const boardIssueFields = `${taskFieldsDriver().issueSelection} title body updatedAt labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}}`;
 export const boardPullFields = `id number body url state isDraft merged mergeCommit{oid}

@@ -1,4 +1,4 @@
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { z } from 'zod';
 import { issueSchema } from '../task/task-observation.js';
 import { pullSchema } from '../pr/pr-observation.js';

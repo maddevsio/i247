@@ -1,7 +1,7 @@
 import type { Actor } from '../config/authorization.js';
 import { observePr, verifyBodyWriter, type PrObservation, type ReadinessConfig } from './pr-observation.js';
 import type { PublicationObservations } from './pr-publication-types.js';
-import { admitPublicationWriter, retirePublications } from '../publication/publication-state.js';
+import { admitPublicationWriter, retirePublications } from '../publication/state.js';
 
 export function observePublication(config: ReadinessConfig, number: number, actor?: Actor, observed?: PrObservation) {
   if (actor) admitPublicationWriter(config, actor);

@@ -189,33 +189,12 @@ and GitHub process boundaries.
 Existing legacy storage is reused in place; new installations use i247. See
 [rename compatibility](adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.
 
-## Migrating across the domain-directory cutover (#302)
-
-The new updater discovers each revision's catalog independently, accepting either
-`src/commands/commands.json` or the previous `src/commands.json`. Both layouts can
-participate in the same smoke comparison; existing releases are never rewritten.
-The pre-cutover updater only understands the flat catalog and cannot install the
-new layout. For this one-time migration, first update the clean primary checkout
-to the merged `origin/main`, then run its Make target with your checkout, configuration and runtime paths.
-
-```sh
-cd /path/to/i247-checkout
-make update-from-source \
-  CONFIG=/path/to/i247-checkout/i247.yaml \
-  RUNTIME="$HOME/.local/share/i247/runtime" \
-  REF=origin/main
-```
-
-This is an operator migration step after merge, not a development verification
-command. Regression tests exercise flat-current/grouped-release and the reverse
-with isolated filesystem fixtures and controlled process boundaries.
-
 ## Upgrading across removal of `--project` (#819)
 
 The old verified updater puts `--project` in the candidate's smoke commands.
 The new candidate refuses that option. For this one-time upgrade after merge,
 update the clean primary checkout to the merged `origin/main` and run
-`make update-from-source` using the variables in the command above. The updater derives the candidate's
+`make update-from-source` using the verified source update command in this guide. The updater derives the candidate's
 identity from the explicit config and supplies the retired selector only to the retained release when its
 catalog advertises it. Resume verified-runtime updates after activation.
 

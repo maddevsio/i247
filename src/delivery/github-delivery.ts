@@ -9,7 +9,7 @@ import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js'
 import { deleteDeliveredBranch } from './delivery-branch.js';
 import * as deliveryRecord from './github-delivery-record.js';
 import * as mergeVerification from './github-delivery-verification.js';
-import { retirePublications } from '../publication/publication-state.js';
+import { retirePublications } from '../publication/state.js';
 import { readyDependents } from '../task/task-dependencies.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import * as githubProcess from '../github/github-process.js';

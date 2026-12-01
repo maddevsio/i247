@@ -13,7 +13,7 @@ import * as commandStorage from '../cli/command-storage.js';
 import { unmanagedIssueText, requirementsText as issueRequirements } from '../cli/markdown-source.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { taskHeadings } from '../config/task-headings.js';
-import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIssue } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIssue } from '../task-fields/driver.js';
 import { resolvedDecision, decisionsFor } from '../publication/decisions.js';
 import { createHash } from 'node:crypto';
 import { github, readinessForIssue, type PrObservation } from '../pr/pr-observation.js';
@@ -23,7 +23,7 @@ import { observeTask, observeTaskIntake, type TaskObservation } from './task-obs
 import { admissionRefusal } from './task-state.js';
 import * as taskTemplate from './task-template.js';
 import { evaluateAdvisory } from '../bootstrap/advisory.js';
-import { supersedePublications } from '../publication/publication-state.js';
+import { supersedePublications } from '../publication/state.js';
 import { currentTaskExecution } from './delegate-start.js';
 
 /** Project canonical ownership and worker declarations; never infer acceptance or running from labels. */

@@ -44,3 +44,9 @@ it('checks workflow paths without parsing source contents', () => {
   expect(() => runOrganisationCheck(root, true)).toThrow(/workflows\/management-queue-v38\.ts .*workflows\/v38\/management\/queue\.ts/);
   expect(() => runOrganisationCheck(root, true)).toThrow(/workflows\/v39\/management\/queue-v39\.ts .*workflows\/v39\/management\/queue\.ts/);
 });
+
+
+it('rejects redundant prefixes in the configured internal domains', () => {
+  const root = fixture(['src/t3/read-session.ts', 'src/t3/t3-read-session.ts', 'src/t3/nested/t3-example.ts']);
+  expect(() => runOrganisationCheck(root, true)).toThrow(/Invalid placement: src\/t3\/t3-read-session\.ts.*src\/t3\/read-session\.ts/);
+});

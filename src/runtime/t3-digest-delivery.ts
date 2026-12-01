@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { t3OrchestrationRequest } from '../t3/t3-orchestration-rpc.js';
-import { withT3Session } from '../t3/t3-read-session.js';
-import { discoverT3Reader, t3Refusal } from '../t3/t3-read-transport.js';
-import { boundedThread, t3RunStatus, threadLifecycle } from '../t3/t3-thread-projection.js';
+import { t3OrchestrationRequest } from '../t3/orchestration-rpc.js';
+import { withT3Session } from '../t3/read-session.js';
+import { discoverT3Reader, t3Refusal } from '../t3/read-transport.js';
+import { boundedThread, t3RunStatus, threadLifecycle } from '../t3/thread-projection.js';
 
 const id = z.string().min(1);
 const projection = z.object({ projection: z.object({

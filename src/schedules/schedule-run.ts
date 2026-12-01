@@ -23,7 +23,7 @@ import { scheduledTeamAdvice } from '../sensors/team-advice.js';
 import { teamAdviceSettings } from '../config/sensor-config.js';
 import { schedulerOwnership } from './schedule-ownership.js';
 import { observeSchedule, type ScheduleAcquisitions } from './schedule-acquisition.js';
-import { T3DispatchRefused } from '../t3/t3-orchestration-rpc.js';
+import { T3DispatchRefused } from '../t3/orchestration-rpc.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver; sendOwnerNow?: boolean }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };

@@ -8,7 +8,7 @@ import { historyProtection } from '../runtime/history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
 import { github, observePull, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
-import { supersedePublications } from './publication-state.js';
+import { supersedePublications } from './state.js';
 
 export function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig, observations?: PublicationObservations, readiness?: ReturnType<typeof prStatus>) {
   const pull = observations?.candidate?.pull;

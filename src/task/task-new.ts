@@ -15,7 +15,7 @@ import { renderTaskNew } from '../output/task-new.js';
 import { type TaskCommand, taskText } from './task-template.js';
 import { taskHeadings } from '../config/task-headings.js';
 import { taskLabelEqual } from '../config/policy.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { adoptLabelsPublication, ensureLabel } from '../task-fields/labels-write.js';
 import { requirementsText } from '../cli/markdown-source.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
