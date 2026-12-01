@@ -1,6 +1,7 @@
 import { candidateReceipt } from './management-delivery-v29.ts';
 import { observationOperations } from './management-observation.ts';
-import { task } from './task-implementation-v7/task.ts';
+import { resumedCandidate, task } from './task-implementation-v9/task.ts';
+import { savedForRestart } from './task-implementation-v9/checkpoint.ts';
 import { runtime, scope, taskOperations } from './v9/shared.ts';
 
 const page = Schema.Struct({
@@ -9,12 +10,26 @@ const page = Schema.Struct({
   slots: Schema.NullOr(Schema.Number), cursor: Schema.NullOr(Schema.String),
 });
 type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; supervisor: T3Thread; repository: string; role: string };
+const savedTask = Schema.Struct({ assignment: scope, ...resumedCandidate.fields });
+type Resume = typeof resumedCandidate.Type;
 
 export function queuePasses(lane: Lane) {
   // One producer serializes selections. Admitted children own their slot until release.
   return Effect.awaitAllChildren(Effect.gen(function* () {
     let cursor: string | null = null;
     let outcome: T3Exit<string | null> | undefined;
+    const startTask = (round: string, assignment: typeof scope.Type, resume?: Resume) => Effect.forkChild(Effect.gen(function* () {
+      const work = Effect.gen(() => runQueuedTask(lane, round, assignment, resume));
+      const exit = yield* Effect.exit(work);
+      if (exit._tag === 'Failure' || exit.value) outcome = exit;
+    }), { startImmediately: true });
+    const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
+      const operations = await taskOperations(lane.runtimeRoot);
+      return operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
+    }));
+    for (const { assignment, ...resume } of saved) {
+      yield* startTask(`resume-${assignment.issue}`, assignment, resume);
+    }
     for (let pass = 1; ; pass++) {
       const round = `queue-${pass}`;
       const observed: typeof page.Type = yield* observeQueue(lane, round, cursor);
@@ -26,11 +41,7 @@ export function queuePasses(lane: Lane) {
         for (const issue of observed.candidates.filter(candidate => selection?.value.issues.includes(candidate))) {
           const { assignment } = yield* admitIssue(lane, round, issue, observed, selection!.thread);
           if (!assignment) continue;
-          yield* Effect.forkChild(Effect.gen(function* () {
-            const work = Effect.gen(() => runQueuedTask(lane, `${round}-${issue}`, assignment));
-            const exit = yield* Effect.exit(work);
-            if (exit._tag === 'Failure' || exit.value) outcome = exit;
-          }), { startImmediately: true });
+          yield* startTask(`${round}-${issue}`, assignment);
         }
       }
       cursor = observed.cursor;
@@ -86,17 +97,28 @@ function admitIssue(lane: Lane, round: string, issue: number, observed: typeof p
   }));
 }
 
-function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type) {
+function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type, resume?: Resume) {
+  if (resume?.progress?.delivery) {
+    const blocked = yield* deliverAcceptedCandidate(lane, round, assignment, { ...resume.candidate, ci: resume.progress });
+    if (blocked) return blocked;
+    return yield* releaseSlot(lane, round, assignment, true);
+  }
   const { configPath, runtimeRoot, launcherPath } = lane;
-  const finished = yield* T3.invoke(`run-queued-task-${assignment.issue}`, task, { configPath, runtimeRoot, launcherPath, assignment, recheck: undefined }, { key: assignment.run });
+  const finished = yield* T3.invoke(`run-queued-task-${assignment.issue}`, task, { configPath, runtimeRoot, launcherPath, assignment, recheck: undefined, resume }, { key: assignment.run });
   if (finished.outcome === 'completed') {
     const blocked = yield* deliverAcceptedCandidate(lane, round, assignment, finished.value);
     if (blocked) return blocked;
+  } else if (finished.reason === savedForRestart) {
+    return 'STOP is active';
   } else {
     yield* reportBlocker(lane, round, assignment, finished.reason);
   }
+  return yield* releaseSlot(lane, round, assignment, finished.outcome === 'completed');
+}
+
+function* releaseSlot(lane: Lane, round: string, assignment: typeof scope.Type, delivered: boolean) {
   yield* T3.step(`${round}-release`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
-    (await taskOperations(lane.runtimeRoot)).releaseManagementQueueSlot(lane.configPath, assignment)));
+    (await taskOperations(lane.runtimeRoot)).releaseManagementQueueSlot(lane.configPath, assignment, delivered)));
   return null;
 }
 
@@ -105,16 +127,14 @@ function reportBlocker(lane: Lane, round: string, assignment: typeof scope.Type,
     (await observationOperations(lane.runtimeRoot)).recordManagementTaskOutcome(lane.configPath, assignment, { reason })));
 }
 
-function managementStopped(lane: Lane, step: string) {
-  return T3.step(step, { returns: Schema.Boolean }, Effect.tryPromise(async () => {
-    const operations = await observationOperations(lane.runtimeRoot);
-    return (await operations.readManagementRolePass(lane.configPath, lane.run, lane.role)).stopped;
-  }));
+async function saveDeliveryOnStop(lane: Lane, assignment: typeof scope.Type, accepted: { base: string; tested: string }) {
+  const operations = await taskOperations(lane.runtimeRoot);
+  return operations.saveQueueCandidateOnStop(lane.configPath, assignment, { ...accepted, runId: null, delivery: true });
 }
 
-type Accepted = typeof candidateReceipt.Type & { ci: { base: string | null; tested: string | null } };
+type Accepted = Pick<typeof candidateReceipt.Type, 'repository' | 'pr' | 'head'> & { ci: { base: string | null; tested: string | null } };
 const deliveryResult = Schema.Struct({
-  status: Schema.Union([Schema.Literal('delivered'), Schema.Literal('stale'), Schema.Literal('blocked')]),
+  status: Schema.Union([Schema.Literal('delivered'), Schema.Literal('stale'), Schema.Literal('blocked'), Schema.Literal('stopped')]),
   reason: Schema.NullOr(Schema.String),
 });
 
@@ -122,16 +142,17 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
   let accepted = initial;
   for (let attempt = 1; ; attempt++) {
     const step = `${round}-deliver-${attempt}`;
-    if (yield* managementStopped(lane, `${step}-stop`)) return 'STOP is active';
     const { base, tested } = accepted.ci;
     if (!base || !tested) return 'Accepted candidate has no exact CI revision';
     const outcome = yield* deliver(step, lane, assignment, accepted, { base, tested });
+    if (outcome.status === 'stopped') return 'STOP is active';
     if (outcome.status === 'delivered') return null;
     if (outcome.status === 'stale') {
       const refreshed: { outcome: 'completed'; value: Accepted } | { outcome: 'stopped' | 'skipped' | 'cancelled'; reason: string }
         = yield* invokeRecheck(lane, assignment, accepted, attempt);
       if (refreshed.outcome !== 'completed') {
-        if (yield* managementStopped(lane, `${step}-recheck-stop`)) return 'STOP is active';
+        if (refreshed.reason === savedForRestart || (yield* T3.step(`${step}-recheck-stop`, { returns: Schema.Boolean },
+          Effect.tryPromise(() => saveDeliveryOnStop(lane, assignment, { base, tested }))))) return 'STOP is active';
         yield* reportBlocker(lane, round, assignment, refreshed.reason);
         return null;
       }
@@ -142,20 +163,24 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
   }
 }
 
-function invokeRecheck(lane: Lane, assignment: typeof scope.Type, candidate: typeof candidateReceipt.Type, ordinal: number) {
+function invokeRecheck(lane: Lane, assignment: typeof scope.Type, candidate: Accepted, ordinal: number) {
   const { configPath, runtimeRoot, launcherPath, project } = lane;
   return T3.invoke(`run-queued-recheck-${assignment.issue}-${ordinal}`, task, {
-    configPath, runtimeRoot, launcherPath, assignment, recheck: { candidate, project, ordinal },
+    configPath, runtimeRoot, launcherPath, assignment, recheck: { candidate, project, ordinal }, resume: undefined,
   }, { key: `${assignment.run}/recheck-${ordinal}` });
 }
 
-function deliver(step: string, lane: Lane, assignment: typeof scope.Type, candidate: typeof candidateReceipt.Type, accepted: { base: string; tested: string }) {
+function deliver(step: string, lane: Lane, assignment: typeof scope.Type, candidate: Accepted, accepted: { base: string; tested: string }) {
   return T3.step(step, { returns: deliveryResult }, Effect.tryPromise(async signal => {
+    const stopped = { status: 'stopped', reason: null } as const;
+    if (await saveDeliveryOnStop(lane, assignment, accepted)) return stopped;
     try {
       const source = new URL('../delivery/workflow-delivery.js', lane.runtimeRoot);
       const { attemptAcceptedWorkflowDelivery } = await import(source.href) as typeof import('../src/delivery/workflow-delivery.js');
       return await attemptAcceptedWorkflowDelivery(lane.configPath, { role: lane.role, sessionId: lane.coordinator.threadId }, { assignment, candidate }, accepted, signal);
     } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof Error && error.message === 'STOP is active for this installation.' && await saveDeliveryOnStop(lane, assignment, accepted)) return stopped;
       return { status: 'blocked' as const, reason: error instanceof Error ? error.message : 'Guarded delivery failed' };
     }
   }));

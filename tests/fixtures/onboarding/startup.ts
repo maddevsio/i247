@@ -29,6 +29,19 @@ export async function withStartupFixture(action: (fixture: ReturnType<typeof sta
   finally { fixture.remove(); }
 }
 
+export function configureManagementCycle(config: ReturnType<typeof startupFixture>['config'], path: string) {
+  config.githubReadiness!.testFixture = true;
+  config.t3 = { environmentId: 'fixture', management: {
+    ref: 'i247-management', params: { project: 'fixture' }, intervals: { supervisorWaitMs: 1000, coordinatorWaitMs: 2000 },
+  } };
+  config.roles.dispatcher.permissions.push('task.assign');
+  config.roles.observer = { ...config.roles.dispatcher, permissions: ['supervision.read'] };
+  config.topology = { ...config.topology,
+    actors: { ...config.topology.actors, observer: config.topology.actors.dispatcher }, entrypoint: 'observer',
+  };
+  writeFileSync(path, stringify(config));
+}
+
 export function startupProbe(defaultBranch: string) {
   return (command: string, args: string[]): string => {
     if (command === 'node') return 'v22.13.0';

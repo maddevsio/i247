@@ -16,7 +16,7 @@ import * as workflowReceipts from '../../src/runtime/workflow-receipts.js';
 import { hostLoadSensor } from '../../src/sensors/host-load.js';
 import { managementKey, recordManagementRun, stopManagement } from '../../src/runtime/management-state.js';
 import { acknowledgeManagementRolePass, observeManagementRole, readManagementHostObservation, readManagementRolePass, wakeManagementRole } from '../../src/runtime/management-observation.js';
-import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { configureManagementCycle, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 const run = { runId: 'active-run', workflow: 'i247-management', status: 'running' };
 const fact = { audience: 'observer', id: 'fact-1' } as const;
@@ -39,22 +39,9 @@ function t3Process(path: string, observation: Record<string, string> = run, fail
   return vi.spyOn(commands, 'cliCommand').mockReturnValue([process.execPath, '-e', program, path, fail ? 'yes' : 'no']);
 }
 
-function configureCycle(config: FactoryConfig, path: string) {
-  config.githubReadiness!.testFixture = true;
-  config.t3 = { environmentId: 'fixture', management: {
-    ref: run.workflow, params: { project: 'fixture' }, intervals: { supervisorWaitMs: 1000, coordinatorWaitMs: 2000 },
-  } };
-  config.roles.dispatcher.permissions.push('task.assign');
-  config.roles.observer = { ...config.roles.dispatcher, permissions: ['supervision.read'] };
-  config.topology = { ...config.topology,
-    actors: { ...config.topology.actors, observer: config.topology.actors.dispatcher }, entrypoint: 'observer',
-  };
-  writeFileSync(path, stringify(config));
-}
-
 it('commits an immutable role fact before the native signal and preserves it after failure', async () => {
   await withStartupFixture(async ({ config, path, root }) => {
-    configureCycle(config, path);
+    configureManagementCycle(config, path);
     vi.stubEnv('I247_WORKFLOW_CONFIG', path);
     const commandLog = join(root, 'sent.json');
     const t3 = t3Process(commandLog);
@@ -97,7 +84,7 @@ it('refuses an unconfigured observer, invalid audience and inactive management r
     vi.stubEnv('I247_WORKFLOW_CONFIG', path);
     await expect(observeManagementRole({ ...fact, audience: '../override' })).rejects.toThrow();
     await expect(observeManagementRole(fact)).rejects.toThrow('configured continuous role cycle');
-    configureCycle(config, path);
+    configureManagementCycle(config, path);
     await recordManagementRun(config, managementKey(path), () => run);
     await expect(observeManagementRole({ ...fact, audience: 'implementer' })).rejects.toThrow('not a configured continuous role');
     const unused = join(root, 'unused.json');
@@ -120,7 +107,7 @@ it('reports unavailable and failed host reads without inventing a measurement', 
 
 
 async function recordHostPolicy(config: FactoryConfig, path: string) {
-  configureCycle(config, path);
+  configureManagementCycle(config, path);
   config.sensors = { 'host-load': sensorConfigSchema.parse({ thresholds: [{ path: 'load5', above: 15 }] }) };
   writeFileSync(path, stringify(config));
   await recordManagementRun(loadConfig(path), managementKey(path), () => run);
@@ -180,7 +167,7 @@ it('commits a compatible policy and both role facts before waking, keeping froze
 
 it('briefs against the retained schema before preparing the active policy', async () => {
   await withStartupFixture(async ({ config, path }) => {
-    configureCycle(config, path);
+    configureManagementCycle(config, path);
     await recordManagementRun(loadConfig(path), managementKey(path), () => run);
     const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
     try {
@@ -227,7 +214,7 @@ it('keeps the executable host-load inputs after refusing an incompatible reload'
 it.each([false, true])('retains the initial policy without a load threshold (host sensor configured: %s)', async configured => {
   await withStartupFixture(async ({ config, path, root }) => {
     if (configured) config.sensors = { 'host-load': sensorConfigSchema.parse({}) };
-    configureCycle(config, path);
+    configureManagementCycle(config, path);
     const key = managementKey(path);
     t3Process(join(root, 'unexpected-signal.json'));
     await recordManagementRun(loadConfig(path), key, () => run);
@@ -252,7 +239,7 @@ it('checks the admitted run and requires an established policy before reloading'
     const args = ['reload', '--config', path];
     await expect(runCli(['reload'], output)).rejects.toThrow('Select the running workflow installation');
     await expect(runCli(args, output)).rejects.toThrow('configured continuous T3 management workflow');
-    configureCycle(config, path);
+    configureManagementCycle(config, path);
     const key = managementKey(path);
     const old = loadConfig(path);
     delete old.t3!.management!.intervals;
@@ -277,7 +264,7 @@ it('selects the continuous role context budget and read-only source at the manag
     const check = () => managementObservations.managementContextSettings(path);
     const defaults = check();
     expect(defaults).toEqual({ workTokens: 16_000, reserveTokens: 8_000, freshMs: 60_000, sourcePath: join(root, 'userdata', 'statev2.sqlite') });
-    configureCycle(config, path);
+    configureManagementCycle(config, path);
     config.t3!.management!.contextBudget = { workTokens: 12, reserveTokens: 21, freshMs: 100 };
     config.sensors = { 'thread-observation': sensorConfigSchema.parse({ threadObservation: { contextSourcePath: 'context.sqlite' } }) };
     writeFileSync(path, stringify(config));

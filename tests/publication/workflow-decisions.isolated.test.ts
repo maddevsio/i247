@@ -81,7 +81,7 @@ it('publishes current-head decisions from independent T3 threads and requires a 
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('pr_identity_changed');
     read.mockReturnValueOnce({ html_url: comment + 1, created_at, body: 'Edited', user: { login: contract.bodyWriter } });
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('no longer matches');
-    const approval = vi.spyOn(management, 'requireWorkflowApproval').mockResolvedValueOnce({ publication: 'https://github.com/team/target/pull/18#issuecomment-1', notes: 'Review passed.', retry: false });
+    const approval = vi.spyOn(management, 'requireWorkflowApproval').mockResolvedValueOnce({ publication: 'https://github.com/team/target/pull/18#issuecomment-1', notes: 'Review passed.', retry: false, originRun: assignment.run });
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('does not belong to the candidate PR');
     approval.mockRestore();
   });

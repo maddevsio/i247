@@ -40,6 +40,20 @@ export function readT3WorkflowSteps(runId: string, names: readonly string[]) {
   });
 }
 
+/** Check descendants in the same journal snapshot as their management run. */
+export function readT3WorkflowTree(runId: string) {
+  return withJournal(db => db.prepare(`
+    WITH RECURSIVE tree(run_id) AS (
+      SELECT run_id FROM workflow_runs WHERE run_id = ?
+      UNION
+      SELECT child.run_id FROM workflow_runs child JOIN tree ON child.parent_run_id = tree.run_id
+    )
+    SELECT run.run_id AS runId, run.workflow, run.parent_run_id AS parentRunId, run.status, run.detail
+    FROM tree JOIN workflow_runs run ON run.run_id = tree.run_id
+    ORDER BY run.run_id
+  `).all(runId));
+}
+
 export function activeQueuedRecheck(parent: string, issue: number) {
   const prefix = `run-queued-recheck-${issue}-`;
   const starts = withJournal(db => db.prepare(`
