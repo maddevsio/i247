@@ -17,7 +17,7 @@ import { workflowDatabasePath } from '../../src/config/state/workflow-migrations
 import { runCli } from '../../src/cli/cli.js';
 import { activateRuntime } from '../../src/runtime/harness-runtime.js';
 import { readWorkflowTaskState, stopManagement } from '../../src/runtime/management-state.js';
-import { recordFixtureQueuedRecovery, recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
+import { recordFixtureQueuedRecovery, recordFixtureWorkflowCandidate, selectFixtureDecisionRoles, selectPrePinWorkflowSchema } from '../fixtures/onboarding/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 vi.mock('node:child_process', { spy: true });
@@ -106,16 +106,7 @@ async function mockNativeRecovery(path: string, launcher: string, release: strin
 it('recovers and deduplicates the original decision after two rotations without changing activation', async () => {
   await recoveryFixture(async ({ recover, refuse, runtime, root, previous, output, config, path, publish }) => {
     const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
-    try {
-      database.exec(`
-        DROP TABLE workflow_batch_plan;
-        DROP TABLE workflow_batch_ready;
-        ALTER TABLE workflow_delivery DROP COLUMN batch_candidate;
-        ALTER TABLE workflow_delivery DROP COLUMN batch_run;
-        DROP TABLE workflow_runtime_pin;
-        UPDATE workflow_schema SET revision = 8;
-      `);
-    }
+    try { selectPrePinWorkflowSchema(database); }
     finally { database.close(); }
     const saved = readlinkSync(previous), current = readlinkSync(join(root, 'current'));
     const write = publish.getMockImplementation()!;
