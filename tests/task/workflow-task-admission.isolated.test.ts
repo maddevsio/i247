@@ -269,6 +269,8 @@ async function verifyQueuedAssignment(config: Parameters<typeof recordManagement
   expect(implementationRoute(path, 878).branch).toBe('i247/issue-878');
   expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer');
   await expect(assignWorkflowTask(path, 878)).resolves.toEqual(assignment);
+  vi.mocked(observations.github).mockReturnValueOnce({ ...issue, labels: [] });
+  await expect(assignWorkflowTask(path, 878)).resolves.toEqual(assignment);
   const revised = { ...issue, body: 'Scope changed' };
   writeFileSync(path, stringify(config));
   vi.mocked(observations.github).mockReturnValueOnce(revised);

@@ -49,6 +49,7 @@ esac
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
   const bootstrap = join(temp, 'bootstrap.yaml');
   copyFileSync(resolve('i247.bootstrap.yaml'), bootstrap);
+  copyFileSync(resolve('README.md'), join(temp, 'README.md'));
   execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', bootstrap], temp);
   if (execute(join(runtime, 'bin/i247'), ['--version'], temp).trim() !== source) throw new Error('Activated launcher did not report the package SHA');
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime target config discovery failed');

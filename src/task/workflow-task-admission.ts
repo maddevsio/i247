@@ -15,6 +15,7 @@ import { TaskAdmissionBlocked, VerbRefusal } from '../model/verb-refusal.js';
 import { supervisorOutcome } from '../notifications/workflow-event.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { github } from '../pr/pr-observation.js';
+import { requirements } from '../publication/github-requirements.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { queueAdmissionLabels, requireReadyTask } from '../task/task-state.js';
@@ -73,7 +74,7 @@ export async function assignWorkflowTask(configPath: string, issue: number, fina
     return recordWorkflowAssignment(config, key, issue, () => observeScope(config, contract, issue));
   }
   const assignment = await requireWorkflowSelection(config, managementKey(configPath), issue, finalizing);
-  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, queued) !== assignment.requirements) {
+  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, queued, true) !== assignment.requirements) {
     throw new VerbRefusal('The assigned issue or its approved requirements changed.');
   }
   return assignment;
@@ -140,17 +141,17 @@ export async function managementRoute(configPath: string) {
   return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator) };
 }
 
-function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false) {
+function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false, assigned = false) {
   const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${issue}`));
   const driver = taskFieldsDriver(config);
   driver.assertIdentity(contract.repository, issue, { number: task.number, url: task.html_url });
   if (task.state !== 'open' || task.pull_request !== undefined) throw new TaskAdmissionBlocked('Only an open GitHub issue may be assigned.');
   const labels = task.labels.map(label => label.name);
-  requireReadyTask(queued ? queueAdmissionLabels(labels, config.policy) : labels, config.policy);
+  if (!assigned) requireReadyTask(queued ? queueAdmissionLabels(labels, config.policy) : labels, config.policy);
   if (readStoredBodyState(task.body, task.html_url)?.assignment?.active) {
     throw new TaskAdmissionBlocked('The GitHub issue already has an active assignment.');
   }
-  const scope = requireIntakeApproval(contract, task, config.policy.taskReadyLabel);
+  const scope = assigned ? requirements(task.body, contract.taskSections).hash : requireIntakeApproval(contract, task, config.policy.taskReadyLabel);
   driver.requireDependencies(driver.readIssue(contract.repository, issue));
   return scope;
 }
