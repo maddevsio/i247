@@ -57,6 +57,13 @@ Set `t3.management.reworkLimit` to control returns to the implementer after
 the initial attempt. The default is five. Zero disables automatic rework. Use `infinite` to keep
 returning actionable failures to the implementer without an attempt limit.
 The task workflow records the limit when it resolves the implementer route.
+
+Native T3 waits for green exact-candidate CI before starting technical review by
+default. To overlap them, configure a review stage in `workflow.stages` that
+requires only the implementation outcome. The recorded implementation starts
+both CI and review. Acceptance and delivery still require green CI and the
+independent decisions for the exact revision.
+
 Periodic management skips the built-in full-inventory `board`, `flow`,
 `delivery-waste` and `thread-observation` sensors. The bounded readiness
 checkpoint can emit wake diagnostics when

@@ -88,7 +88,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
   });
 });
 
-it.each(['supervisor-handoff', 'ci', 'review', 'acceptance', 'infra', 'delivery', 'delivery-stop', 'delivery-recheck-stopped', 'parallel-delivery', 'parallel-delivery-base-moved', 'queue-admission-failure', 'queue-refill', 'acceptance-limit', 'infinite', 'read-recovery', 'read-exhausted', 'infra-retry', 'infra-fix', 'infra-invalid', 'infra-no-decision', 'infra-wrong-worker', 'initial-no-run', 'initial-stale', 'pr-conflict', 'base-retry', 'base-fix', 'base-wrong-worker-fix', 'base-wrong-worker-retry'])('continues the same workflow for actionable %s results only', cause => {
+it.each(['overlap-green', 'overlap-review', 'overlap-stale', 'sequential-review', 'supervisor-handoff', 'ci', 'review', 'acceptance', 'infra', 'delivery', 'delivery-stop', 'delivery-recheck-stopped', 'parallel-delivery', 'parallel-delivery-base-moved', 'queue-admission-failure', 'queue-refill', 'acceptance-limit', 'infinite', 'read-recovery', 'read-exhausted', 'infra-retry', 'infra-fix', 'infra-invalid', 'infra-no-decision', 'infra-wrong-worker', 'initial-no-run', 'initial-stale', 'pr-conflict', 'base-retry', 'base-fix', 'base-wrong-worker-fix', 'base-wrong-worker-retry'])('continues the same workflow for actionable %s results only', cause => {
   const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));
   expect(() => execFileSync(process.execPath, ['--experimental-strip-types', probe, cause], { stdio: 'pipe' })).not.toThrow();
 });

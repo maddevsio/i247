@@ -1,6 +1,6 @@
 import { candidateReceipt } from './management-delivery-v29.ts';
 import { observationOperations } from './management-observation.ts';
-import { task } from './task-implementation-v6/task.ts';
+import { task } from './task-implementation-v7/task.ts';
 import { runtime, scope, taskOperations } from './v9/shared.ts';
 
 const page = Schema.Struct({
