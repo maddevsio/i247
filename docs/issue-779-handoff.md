@@ -1,6 +1,7 @@
 # Issue 779: one-shot known predecessor handoff
 
-SUP only, after guarded delivery and root's completed-writer SAFE boundary.
+Run this historical migration only as the authorized supervisor, after guarded
+delivery and confirmation from the operator that no competing writers remain.
 This task artifact has no automatic caller or registered command. Keep scheduler
 launchers quiescent from capture through the single replacement start. Do not
 reuse this procedure for an unknown process, another installation or an empty
@@ -31,7 +32,7 @@ From a reviewed source checkout, the equivalent manual entry is
    It does not signal processes, infer death or write receipts/STOP/dedupe/history.
 5. Start exactly one scheduler through the installed normal entry. STOP remains
    intact; any OWNER resume is separate. Verify singleton, actual current receipts,
-   natural planned delivery and LASTKNOWN-to-OBSERVED team evidence per AC-03.
+   scheduled delivery and fresh observed team evidence.
 
 Set absolute paths from SUP's verified activation/identity receipts:
 
@@ -43,7 +44,7 @@ capture=/private/779-before-stop.json
 exit_receipt=/private/779-confirmed-exit.json
 stopped=/private/779-final-readback.json
 predecessor_pid=12345  # replace with the actual controlling launcher's known PID
-provenance='Actual OWNER/SUP approval and controlling-launcher reference'
+provenance='Replace with the recorded owner approval and controlling-launcher reference'
 ```
 
 `operator.json` contains the actual `{ "role": "…", "sessionId": "…" }` binding.
@@ -95,13 +96,7 @@ before a save. Foreign guards, STOP, obligations, bindings, adoption and all
 receipt/history/dedupe data are preserved. The core writer lock serializes core
 updates; SUP must maintain the quiescent scheduler boundary across apply→start.
 
-Controlled proof used actual legacy commit
-`a822629ee1a71aef06577631b9e06df87d1fc815` (loop blob
-`bb66be309aa81a88c9230a861a5a4411406012ac`) and helper SHA-256
-`a7c6277e303a880fc758db0d7719e21955f6f052dda4801366d0d22906b9a4f4`.
-The real manual package entry executed all three stages. Four legacy receipts
-changed after pre-STOP capture, then were snapshotted after
-EXIT 0 and retired through native binds. Guard mismatch left core bytes identical;
-the valid handoff preserved STOP/pending/history/dedupe and a foreign live writer,
-then admitted one candidate with verified reuse on a second entry. No live
-installation or manual lock cleanup was involved.
+Regression coverage exercises capture, snapshot and retirement with controlled
+scheduler and filesystem boundaries. The procedure requires the actual
+controller exit receipt and disabled schedule readbacks for the installation
+being migrated.

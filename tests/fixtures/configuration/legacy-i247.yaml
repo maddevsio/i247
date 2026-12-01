@@ -210,7 +210,7 @@ sensors:
       workerRoles: [ implementer ]
       queueWarningAt: 5
       freshnessMs: 900000
-      contextSourcePath: /home/example/.t3/userdata/statev2.sqlite
+      contextSourcePath: /example/t3/state.sqlite
   schedule-health:
     timeoutMs: 30000
     enabled: true

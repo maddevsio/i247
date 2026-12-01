@@ -15,7 +15,7 @@ superseded_by: null
 - Finding [#145](https://github.com/maddevsio/i247/issues/145) records a consumer project.
 - Its configured role, repository, context documents and findings inventory differ from this installation.
 - Its briefing rendered `--role supervisor`, finding #147, this repository's issue #148 and relative product-document paths.
-- Internal delivery continues; only the external release is blocked.
+- The portability failure blocked external release when this decision was made.
 - The evidence is targeted, not a certification of every consumer path.
 - The [principles](../../principles.md) require fixing the owning source rather than adding a second interface.
 - Amendment — extends [operating policy versus protocol constants](operating-policy-and-protocol.md) with selected-project facts.

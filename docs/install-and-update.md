@@ -186,13 +186,13 @@ The new updater discovers each revision's catalog independently, accepting eithe
 participate in the same smoke comparison; existing releases are never rewritten.
 The pre-cutover updater only understands the flat catalog and cannot install the
 new layout. For this one-time migration, first update the clean primary checkout
-to the merged `origin/main`, then run its Make target. For this installation:
+to the merged `origin/main`, then run its Make target with your checkout, configuration and runtime paths.
 
 ```sh
-cd /path/to/project-24-7
+cd /path/to/i247-checkout
 make update-from-source \
-  CONFIG=/path/to/project-24-7/i247.yaml \
-  RUNTIME=/home/example/.local/share/project-24-7/runtime \
+  CONFIG=/path/to/i247-checkout/i247.yaml \
+  RUNTIME="$HOME/.local/share/i247/runtime" \
   REF=origin/main
 ```
 

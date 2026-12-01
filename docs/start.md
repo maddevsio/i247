@@ -93,7 +93,8 @@ i247 start
 ```
 
 Only `start` launches a T3 management workflow run. If diagnostics selected a
-specific configuration, use the same `--config PATH` with `start`.
+specific configuration, use the same `--config PATH` with `start`. The owner can
+activate STOP with `i247 stop` using the same configuration.
 
 If the start response is lost, repeat `i247 start` with the same configuration.
 The same launch key lets i247 recover the existing run ID. If T3 shows that
