@@ -6,7 +6,7 @@ date: "2026-12-01"
 tags: [implementation-bound, t3, configuration]
 decided_by: Product owner direction in issue 954
 issues: ["https://github.com/maddevsio/i247/issues/954"]
-supersedes: [t3-owns-workflow-orchestration]
+supersedes: []
 superseded_by: null
 ---
 
@@ -25,9 +25,9 @@ superseded_by: null
 - Quiescence — Management and its children stop at their next recoverable checkpoints. Update first verifies that all work has stopped.
 - Failures — Keep admission suspended and report the blocker if work cannot stop safely or update fails.
 - Activation — Run `i247 update` with the verification and rollback guarantees in [Verified live runtime](verified-live-runtime.md).
-- Restart — Run `i247 start`. A stable launch key per generation makes retries refer to one management run.
+- Startup and restart — Use one stable launch key per management generation. Retrying `i247 start` for that generation refers to the same run.
 - Resume — Restore saved tasks and the READY queue for the same installation. Clear STOP after recording the replacement launch.
-- Execution — T3 owns workflow execution and role calls. i247 verifies permissions, scope and evidence.
+- Execution — [T3 owns workflow orchestration](t3-owns-workflow-orchestration.md), including role calls. i247 verifies permissions, scope and evidence.
 - Evidence — GitHub supplies issue, PR, CI and merge facts. SQLite stores ownership and outstanding obligations. T3 retains workflow receipts.
 
 ## Why
