@@ -9,6 +9,10 @@ Closes #N
 | Criterion | Status | Evidence | Remaining work / owner |
 | --- | --- | --- | --- |
 
+## Expected contracts
+
+Link the approved task scenarios and show the observed output for each changed contract. Include the verification command or run and identify any scenario that still needs independent verification.
+
 ## Notes
 
 Name material limits in a few lines. Publish per-AC evidence with i247 task-impl;

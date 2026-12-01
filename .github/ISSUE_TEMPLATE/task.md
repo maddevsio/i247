@@ -16,7 +16,17 @@ Describe the problem and the expected result.
 
 ## In scope
 
-- Describe the work included in this task.
+- Name the artifact expected in the PR and how to verify it.
+
+### After implementation
+
+- List one observable change per line for each affected person, agent, or component. Link applicable ADRs and identify the decision that applies.
+
+### Expected contracts
+
+- When a contract changes, identify the recipient or interface, the input or condition, and the observable result.
+- Name scenarios and include representative success, partial-result, and failure output where applicable. Reference those scenario names in the acceptance criteria.
+- For a bug, record reproduction steps, actual output, impact, expected output, and available version, environment, and log evidence.
 
 ## Out of scope
 

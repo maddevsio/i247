@@ -106,7 +106,6 @@ async function seedCacheProject(scratch: string) {
   const bin = paths.join(project, 'bin');
 
   await files.mkdir(bin);
-  await files.copyFile('bin/launcher-state.mjs', paths.join(bin, 'launcher-state.mjs'));
 
   await files.writeFile(paths.join(bin, 'gh'), '#!/bin/sh\nif [ "$1" = --version ]; then echo gh version 2.45.0; fi\n', { mode: 0o755 });
 
