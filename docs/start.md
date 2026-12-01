@@ -31,8 +31,19 @@ The owner authorizes scope and handles the one-time bootstrap merge.
 
 ## 2. Check readiness with diagnostics
 
-For the `i247-management` workflow, set `t3.management.params.issue` in
-`i247.yaml` to the number of the GitHub issue the owner approved before starting.
+The tracked i247 configuration starts continuous management. Supply the
+following variables to the launcher and the T3 workflow host:
+
+- `I247_T3_ENVIRONMENT_ID` identifies the T3 environment that hosts the workflow.
+- `I247_T3_PROJECT` selects the T3 project where the workflow opens role threads.
+
+See [the environment example](../.env.example) for optional telemetry and
+Telegram settings. Keep installation-specific values private.
+
+The supervisor and coordinator observation intervals and queue capacity are
+already configured. Management waits when there is no admitted work. Eligible
+issues require a recorded coordinator selection before assignment and child
+startup.
 
 ```sh
 i247 diagnostics
@@ -41,8 +52,6 @@ i247 diagnostics
 `diagnostics` is read-only. Resolve the first reported blocker and rerun it
 until it reports `step: workflow-ready`. Use `--config PATH` to select a
 specific installation if needed.
-Diagnostics can report `workflow-ready` even when the workflow has no issue
-selected. Confirm the issue setting before starting.
 
 Set `t3.management.reworkLimit` to control returns to the implementer after
 the initial attempt. The default is five. Zero disables automatic rework. Use `infinite` to keep
@@ -57,7 +66,8 @@ until other assignment writers are disabled and their active assignments
 are resolved. Occupancy is unknown by default. For full inventories, use
 `i247 sense` explicitly.
 
-For a one-shot run, select one issue and omit management observation intervals.
+For a one-shot run, set `t3.management.params.issue` to one owner-approved
+issue and omit the supervisor and coordinator observation intervals.
 After CI, review and acceptance, the workflow uses the coordinator's delivery
 permissions to run guarded delivery for the admitted PR. The run finishes
 after it verifies the merge and issue closure. If delivery is refused, the
