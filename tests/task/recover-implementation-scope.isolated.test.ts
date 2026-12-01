@@ -2,6 +2,7 @@ import { requirements } from '../../src/publication/github-requirements.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
 import * as processes from 'node:child_process';
+import { loadConfig } from '../../src/config/config-file.js';
 import { runCli } from '../../src/cli/cli.js';
 import { beginImplementationRecovery, finishImplementationRecovery } from '../../src/runtime/recover-implementation.js';
 import { writeFileSync } from 'node:fs';
@@ -27,6 +28,28 @@ const task = nativeIssueSchema.parse({
 });
 const issue = { number: task.number, html_url: url, state: 'open', labels: [{ name: 'ready' }] };
 
+async function verifyRecoveryPublication(
+  input: Parameters<typeof finishImplementationRecovery>[0], run: string,
+  assignment: Parameters<typeof finishImplementationRecovery>[2], observation: ReturnType<typeof mockIssue>, body: string,
+) {
+  const candidate = { pr: 17, head: 'a'.repeat(40) };
+  const recoveryReceipt = vi.spyOn(receipts, 'verifyImplementationRecoveryAgent');
+  recoveryReceipt.mockRejectedValueOnce(new Error('Foreign worker receipt')).mockResolvedValue(candidate);
+  await expect(finishImplementationRecovery(input, run, assignment, candidate)).rejects.toThrow('Foreign worker receipt');
+  await expect(finishImplementationRecovery(input, run, assignment, { ...candidate, pr: 18 })).rejects.toThrow('differs from');
+  expect(readWorkflowTaskState(loadConfig(input.configPath), input.configPath, assignment.issue)?.candidate).toBeNull();
+  observation.mockImplementation(route => route.endsWith('/pulls/17') ? {
+    number: 17, state: 'open', draft: false, body: 'Closes #878',
+    head: { ref: 'i247/issue-878', sha: candidate.head, repo: { full_name: 'team/target' } },
+    base: { ref: 'main', repo: { full_name: 'team/target' } },
+  } : { ...issue, body });
+  await expect(finishImplementationRecovery(input, run, assignment, candidate)).resolves.toEqual({ ...candidate, repository: 'team/target' });
+}
+
+function mockIssue(body: string) {
+  return vi.spyOn(observations, 'github').mockReturnValue({ ...issue, body });
+}
+
 it('refreshes the active queue scope only for the original bound worker and honors STOP', async () => {
   await withStartupFixture(async ({ config, path }) => {
     config.t3 = { environmentId: 'fixture', management: {
@@ -50,7 +73,7 @@ it('refreshes the active queue scope only for the original bound worker and hono
     const approved = requirements(body);
     const { hash } = approved;
     const original = { ...canonicalState(878), issue: url, assignment: null, binding: null, requirements: requirements('Unchanged approved text') };
-    const observation = vi.spyOn(observations, 'github').mockReturnValue({ ...issue, body: replaceBodyState(body, original) });
+    const observation = mockIssue(replaceBodyState(body, original));
     await expect(recoverImplementationScope(path, assignment, worker, hash)).rejects.toThrow('approved managed snapshot');
     observation.mockReturnValue({ ...issue, body: replaceBodyState(body, { ...original, requirements: approved }) });
     await expect(recoverImplementationScope(path, assignment, worker, 'different')).rejects.toThrow('Approved requirements changed');
@@ -80,18 +103,7 @@ it('refreshes the active queue scope only for the original bound worker and hono
     await expect(beginImplementationRecovery(input, run.runId)).resolves.toMatchObject({ assignment: refreshed });
     await expect(beginImplementationRecovery(input, run.runId)).resolves.toMatchObject({ assignment: refreshed });
     expect(readWorkflowTaskState(config, path, 878)).toMatchObject({ assignment: refreshed, ...worker });
-    const candidate = { pr: 17, head: 'a'.repeat(40) };
-    const recoveryReceipt = vi.spyOn(receipts, 'verifyImplementationRecoveryAgent');
-    recoveryReceipt.mockRejectedValueOnce(new Error('Foreign worker receipt')).mockResolvedValue(candidate);
-    await expect(finishImplementationRecovery(input, run.runId, refreshed, candidate)).rejects.toThrow('Foreign worker receipt');
-    await expect(finishImplementationRecovery(input, run.runId, refreshed, { ...candidate, pr: 18 })).rejects.toThrow('differs from');
-    expect(readWorkflowTaskState(config, path, 878)?.candidate).toBeNull();
-    observation.mockImplementation(route => route.endsWith('/pulls/17') ? {
-      number: 17, state: 'open', draft: false, body: 'Closes #878',
-      head: { ref: 'i247/issue-878', sha: candidate.head, repo: { full_name: 'team/target' } },
-      base: { ref: 'main', repo: { full_name: 'team/target' } },
-    } : { ...issue, body: replaceBodyState(body, { ...original, requirements: approved }) });
-    await expect(finishImplementationRecovery(input, run.runId, refreshed, candidate)).resolves.toEqual({ ...candidate, repository: 'team/target' });
+    await verifyRecoveryPublication(input, run.runId, refreshed, observation, replaceBodyState(body, { ...original, requirements: approved }));
     await stopManagement(config, key);
     await expect(runCli(args, output)).rejects.toThrow('STOP is active');
     await expect(recoverImplementationScope(path, assignment, worker, hash)).rejects.toThrow('STOP is active');
