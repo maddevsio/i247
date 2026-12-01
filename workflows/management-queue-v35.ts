@@ -42,7 +42,7 @@ export function queuePasses(lane: Lane) {
 function routeIntake(lane: Lane, round: string, issues: readonly number[]) {
   return T3.agent.try(`${round}-intake-triage`, {
     thread: lane.supervisor,
-    brief: `These unapproved issues in ${lane.repository} need maintainer triage: ${JSON.stringify(issues)}. Surface only these issues in a brief report for the maintainer. Keep the pass read-only.`,
+    brief: `READY issues in ${lane.repository} awaiting intake approval: ${JSON.stringify(issues)}. They have not been assigned. Flag any approval that needs a maintainer decision and continue your current supervisor work.`,
     returns: Schema.Struct({ report: Schema.String }),
   });
 }
