@@ -46,9 +46,14 @@ async function verifyDurablePasses(config: Parameters<typeof recordManagementRun
     clock.mockReturnValue(10_000 + interval);
     await expect(claim('run', 'first')).resolves.toMatchObject({ kind: 'start' });
     await expect(claim('run', 'first')).resolves.toMatchObject({ kind: 'start' });
-    await savePeriodicReport(path, role, 'run/first', 'Saved report', recipient);
-    await expect(claim('run', 'send')).resolves.toMatchObject({ kind: 'report', reportId: 'run/first' });
-    await expect(claim('run', 'send')).resolves.toMatchObject({ kind: 'report', reportId: 'run/first' });
+    await savePeriodicReport(path, role, 'run/first', 'Local report', null);
+    expect(reportState()).toEqual({ delivery: null, report: 'Local report' });
+    await expect(claim('run', 'after-local-report')).resolves.toMatchObject({ kind: 'wait' });
+    clock.mockReturnValue(10_000 + 2 * interval);
+    await expect(claim('run', 'second')).resolves.toMatchObject({ kind: 'start' });
+    await savePeriodicReport(path, role, 'run/second', 'Saved report', recipient);
+    await expect(claim('run', 'send')).resolves.toMatchObject({ kind: 'report', reportId: 'run/second' });
+    await expect(claim('run', 'send')).resolves.toMatchObject({ kind: 'report', reportId: 'run/second' });
     await expect(claim('run', 'competing-send')).resolves.toMatchObject({ kind: 'wait' });
     await finishPeriodicReport(path, role, 'run/send', false);
     expect(reportState()).toEqual({ delivery: 'retry', report: 'Saved report' });
@@ -57,8 +62,8 @@ async function verifyDurablePasses(config: Parameters<typeof recordManagementRun
     });
     await expect(claim('run', 'stale')).resolves.toMatchObject({ kind: 'stopped' });
     await expect(claim('replacement', 'initial')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });
-    clock.mockReturnValue(10_000 + 2 * interval);
-    await expect(claim('replacement', 'retry')).resolves.toMatchObject({ kind: 'report', reportId: 'run/first', report: 'Saved report' });
+    clock.mockReturnValue(10_000 + 3 * interval);
+    await expect(claim('replacement', 'retry')).resolves.toMatchObject({ kind: 'report', reportId: 'run/second', report: 'Saved report' });
     await finishPeriodicReport(path, role, 'replacement/retry', true);
     expect(reportState()).toEqual({ delivery: 'delivered', report: 'Saved report' });
     await expect(claim('replacement', 'next')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });

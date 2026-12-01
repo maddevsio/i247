@@ -56,7 +56,10 @@ it('replaces previous scheduler guards under the OS lock and preserves unrelated
   const s = scheduleInstallation();
   const previous = { pid: 999999999, source: 'Actual foreground schedule writer', observedAt: new Date().toISOString() };
   const foreign = { ...previous, pid: process.pid, source: 'Unrelated writer' };
+  const unrelated = { ...foreign, pid: previous.pid - 1 };
+  const unrelatedKey = `process:${unrelated.pid}`;
   s.store.update((state, save) => {
+    state!.guards[unrelatedKey] = unrelated;
     state!.guards['schedule-loop'] = previous;
     state!.guards[`process:${previous.pid}`] = previous;
     save(state!);
@@ -66,6 +69,6 @@ it('replaces previous scheduler guards under the OS lock and preserves unrelated
     expect(s.store.read()!.guards[`process:${previous.pid}`]).toBeUndefined();
     s.store.update((state, save) => { state!.guards[`process:${process.pid}`] = foreign; save(state!); });
   } finally { release(); }
-  expect(s.store.read()!.guards).toEqual({ [`process:${process.pid}`]: foreign });
+  expect(s.store.read()!.guards).toEqual({ [`process:${process.pid}`]: foreign, [unrelatedKey]: unrelated });
   retireDisabledSchedules(s.config);
 });
