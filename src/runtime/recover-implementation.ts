@@ -86,7 +86,7 @@ export async function finishImplementationRecovery(input: Recovery, run: string,
     || assignment.run !== input.assignment.run || assignment.issue !== input.assignment.issue || assignment.requirements !== input.requirements) {
     throw new VerbRefusal('Recovered candidate differs from the authorized assignment or T3 receipt.');
   }
-  assertCurrentWorkflowScope(await assignWorkflowTask(input.configPath, assignment.issue), assignment, 'recovered implementation submission');
+  assertCurrentWorkflowScope(await assignWorkflowTask(input.configPath, assignment.issue, true), assignment, 'recovered implementation submission');
   const route = implementationRoute(input.configPath, assignment.issue);
   verifyWorkflowPull(route, assignment.issue, candidate);
   return recordWorkflowCandidate(config, key, assignment, input.worker, { repository: route.repository, ...candidate });

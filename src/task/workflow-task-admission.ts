@@ -6,7 +6,7 @@ import { observeReadyWork } from '../sensors/flow-ready.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { managementIntervals } from '../runtime/management-intervals.js';
-import { createHash } from 'node:crypto';
+import { snapshotHash } from '../publication/github-requirements.js';
 import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -64,7 +64,7 @@ export async function observeWorkflowClaim(configPath: string, issue: number, re
   }
 }
 
-export async function assignWorkflowTask(configPath: string, issue: number) {
+export async function assignWorkflowTask(configPath: string, issue: number, verifyApproval = false) {
   const config = loadConfig(configPath);
   if (!queueCapacity(config)) {
     const { contract, key } = selected(configPath, issue);
@@ -72,7 +72,7 @@ export async function assignWorkflowTask(configPath: string, issue: number) {
     return recordWorkflowAssignment(config, key, issue, () => observeScope(config, contract, issue));
   }
   const assignment = await requireWorkflowSelection(config, managementKey(configPath), issue);
-  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, true) !== assignment.requirements) {
+  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, true, verifyApproval) !== assignment.requirements) {
     throw new VerbRefusal('The assigned issue or its approved requirements changed.');
   }
   return assignment;
@@ -137,18 +137,23 @@ export async function managementRoute(configPath: string) {
   return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator) };
 }
 
-export function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false) {
+export function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false, verifyApproval = false) {
   const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${issue}`));
   const driver = taskFieldsDriver(config);
   driver.assertIdentity(contract.repository, issue, { number: task.number, url: task.html_url });
   if (task.state !== 'open' || task.pull_request !== undefined) throw new TaskAdmissionBlocked('Only an open GitHub issue may be assigned.');
   const labels = task.labels.map(label => label.name);
   requireReadyTask(queued ? queueAdmissionLabels(labels, config.policy) : labels, config.policy);
-  if (readStoredBodyState(task.body, task.html_url)?.assignment?.active) {
+  const stored = readStoredBodyState(task.body, task.html_url);
+  if (stored?.assignment?.active) {
     throw new TaskAdmissionBlocked('The GitHub issue already has an active assignment.');
   }
   driver.requireDependencies(driver.readIssue(contract.repository, issue));
-  return createHash('sha256').update(requirementsText(task.body, contract.taskSections)).digest('hex');
+  const hash = snapshotHash(requirementsText(task.body, contract.taskSections));
+  if (verifyApproval && (stored?.requirements.hash !== hash || snapshotHash(stored.requirements.snapshot) !== hash)) {
+    throw new TaskAdmissionBlocked('Live requirements do not match the approved managed snapshot.');
+  }
+  return hash;
 }
 
 type ApprovedAssignment = Awaited<ReturnType<typeof assignWorkflowTask>>;

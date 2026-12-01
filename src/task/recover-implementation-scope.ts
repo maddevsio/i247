@@ -19,7 +19,7 @@ export async function recoverImplementationScope(
     throw new VerbRefusal('Implementation recovery no longer matches the current coordinator assignment.');
   }
   await readImplementationRecovery(assignment.run, thread);
-  if (observeScope(config, contract, assignment.issue, true) !== approvedRequirements) {
+  if (observeScope(config, contract, assignment.issue, true, true) !== approvedRequirements) {
     throw new VerbRefusal('Approved requirements changed before implementation recovery.');
   }
   return withWorkflowAssignment(config, key, selected, database => {

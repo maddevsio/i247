@@ -1,4 +1,9 @@
-import { createHash } from 'node:crypto';
+import { requirements } from '../../src/publication/github-requirements.js';
+import { replaceBodyState } from '../../src/publication/github-body.js';
+import { canonicalState } from '../fixtures/github-fixture.js';
+import * as processes from 'node:child_process';
+import { runCli } from '../../src/cli/cli.js';
+import { beginImplementationRecovery, finishImplementationRecovery } from '../../src/runtime/recover-implementation.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
@@ -10,6 +15,8 @@ import * as receipts from '../../src/runtime/workflow-receipts.js';
 import { recoverImplementationScope } from '../../src/task/recover-implementation-scope.js';
 import { bindWorkflowImplementer, managementKey, readWorkflowTaskState, recordManagementRun, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+
+vi.mock('node:child_process', { spy: true });
 
 const owner = { threadId: 'coordinator', environment: 'fixture' };
 const url = 'https://github.com/team/target/issues/878';
@@ -26,6 +33,8 @@ it('refreshes the active queue scope only for the original bound worker and hono
       ref: 'i247-management', exclusiveAssignmentAuthority: true, params: { project: 'fixture', taskBase: 'main' },
     } };
     config.tasks.maxActive = 1;
+    config.githubReadiness!.testFixture = true;
+    config.roles.dispatcher.permissions.push('task.assign', 'work.submit');
     writeFileSync(path, stringify(config));
     const key = managementKey(path);
     const runId = 'queue-run';
@@ -38,15 +47,53 @@ it('refreshes the active queue scope only for the original bound worker and hono
     vi.spyOn(receipts, 'readImplementationRecovery').mockResolvedValue({ run: 'child', checkpoint: 'record-candidate-0' });
     vi.spyOn(taskFieldsDriver(), 'readIssue').mockReturnValue(task);
     const body = 'Corrected requirements';
-    vi.spyOn(observations, 'github').mockReturnValue({ ...issue, body });
-    const requirements = createHash('sha256').update(body).digest('hex');
+    const approved = requirements(body);
+    const { hash } = approved;
+    const original = { ...canonicalState(878), issue: url, assignment: null, binding: null, requirements: requirements('Unchanged approved text') };
+    const observation = vi.spyOn(observations, 'github').mockReturnValue({ ...issue, body: replaceBodyState(body, original) });
+    await expect(recoverImplementationScope(path, assignment, worker, hash)).rejects.toThrow('approved managed snapshot');
+    observation.mockReturnValue({ ...issue, body: replaceBodyState(body, { ...original, requirements: approved }) });
     await expect(recoverImplementationScope(path, assignment, worker, 'different')).rejects.toThrow('Approved requirements changed');
-    await expect(recoverImplementationScope(path, assignment, { ...worker, threadId: 'foreign' }, requirements)).rejects.toThrow('assigned worker');
-    const refreshed = { ...assignment, requirements };
-    await expect(recoverImplementationScope(path, assignment, worker, requirements)).resolves.toEqual(refreshed);
-    await expect(recoverImplementationScope(path, assignment, worker, requirements)).resolves.toEqual(refreshed);
+    await expect(recoverImplementationScope(path, assignment, { ...worker, threadId: 'foreign' }, hash)).rejects.toThrow('assigned worker');
+    const refreshed = { ...assignment, requirements: hash };
+    const run = { runId: 'one-recovery-run', workflow: 'i247-recover-implementation', status: 'running' };
+    const execute = vi.mocked(processes.execFileSync);
+    const launches = new Map<string, string>();
+    execute.mockImplementation((...[, args]) => {
+      const flags = args as string[];
+      const idempotencyKey = flags[flags.indexOf('--key') + 1];
+      const previous = launches.get(idempotencyKey);
+      if (previous) return previous;
+      const result = JSON.stringify({ run });
+      launches.set(idempotencyKey, result);
+      throw new Error('Lost launch response');
+    });
+    const output = vi.fn();
+    const args = ['start', '--mode', 'recover-implementation', '--config', path, '--session', owner.threadId, '--issue', '878', '--sha', hash];
+    await expect(runCli(args, output)).rejects.toThrow('Lost launch response');
+    await runCli(args, output);
+    await runCli(args, output);
+    expect(launches.size).toBe(1);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(output.mock.lastCall?.[0]).toContain(run.runId);
+    const input = { configPath: path, assignment, worker, requirements: hash };
+    await expect(beginImplementationRecovery(input, run.runId)).resolves.toMatchObject({ assignment: refreshed });
+    await expect(beginImplementationRecovery(input, run.runId)).resolves.toMatchObject({ assignment: refreshed });
     expect(readWorkflowTaskState(config, path, 878)).toMatchObject({ assignment: refreshed, ...worker });
+    const candidate = { pr: 17, head: 'a'.repeat(40) };
+    const recoveryReceipt = vi.spyOn(receipts, 'verifyImplementationRecoveryAgent');
+    recoveryReceipt.mockRejectedValueOnce(new Error('Foreign worker receipt')).mockResolvedValue(candidate);
+    await expect(finishImplementationRecovery(input, run.runId, refreshed, candidate)).rejects.toThrow('Foreign worker receipt');
+    await expect(finishImplementationRecovery(input, run.runId, refreshed, { ...candidate, pr: 18 })).rejects.toThrow('differs from');
+    expect(readWorkflowTaskState(config, path, 878)?.candidate).toBeNull();
+    observation.mockImplementation(route => route.endsWith('/pulls/17') ? {
+      number: 17, state: 'open', draft: false, body: 'Closes #878',
+      head: { ref: 'i247/issue-878', sha: candidate.head, repo: { full_name: 'team/target' } },
+      base: { ref: 'main', repo: { full_name: 'team/target' } },
+    } : { ...issue, body: replaceBodyState(body, { ...original, requirements: approved }) });
+    await expect(finishImplementationRecovery(input, run.runId, refreshed, candidate)).resolves.toEqual({ ...candidate, repository: 'team/target' });
     await stopManagement(config, key);
-    await expect(recoverImplementationScope(path, assignment, worker, requirements)).rejects.toThrow('STOP is active');
+    await expect(runCli(args, output)).rejects.toThrow('STOP is active');
+    await expect(recoverImplementationScope(path, assignment, worker, hash)).rejects.toThrow('STOP is active');
   });
 });
