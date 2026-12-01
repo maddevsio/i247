@@ -54,7 +54,7 @@ function managementConfiguration(path: string | undefined) {
   const config = loadConfig(configPath);
   const management = config.t3?.management;
   if (!management) throw new VerbRefusal('Configure t3.management before starting i247.');
-  if (config.scheduling || config.workflow) throw new VerbRefusal('Remove scheduler and YAML workflow configuration before starting T3.');
+  if (config.scheduling) throw new VerbRefusal('Remove scheduler configuration before starting T3.');
   const key = managementKey(configPath);
   return { configPath, config, management, key };
 }

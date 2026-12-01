@@ -38,8 +38,8 @@ export async function inspectStartup(path?: string): Promise<StartupStep> {
   if (config.t3?.management) {
     try { t3Environment(config); t3Project(config); managementIntervals(config); }
     catch (error) { return step('workflow-config', String(error), `i247 diagnostics ${selector}`); }
-    return config.scheduling || config.workflow
-      ? step('workflow-config', 'T3 workflow startup requires a clean installation configuration.', `i247 config reference`)
+    return config.scheduling
+      ? step('workflow-config', 'Remove scheduler configuration before starting T3.', `i247 config reference`)
       : workflowStartup(selector);
   }
   return startupFactory(config, selector);

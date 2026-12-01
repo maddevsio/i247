@@ -1,3 +1,4 @@
+import { reviewBeforeCi } from '../config/workflow.js';
 import { decisionRecoveryGrant } from '../runtime/decision-recovery-grant.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
@@ -125,9 +126,11 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
   const request = decisionRequest(assignment, candidate, purpose, retry, revision);
   const admitWriter = () => recovery ? recovery.verify()
     : requireWorkflowWriter(config, configPath, retryRun ?? assignment.run, retryRun ? 'i247-retry-acceptance' : 'task', recheck);
+  const allowIncompleteCi = purpose === 'review' && !recheck && reviewBeforeCi(config);
+  const requireRevision = async () => decisionRevision(await requireCurrentCi(configPath, assignment, candidate, allowIncompleteCi), revision);
   const publication = await withIssueWriter(candidate.repository, candidate.pr, async () => {
     await requireCurrentScope(configPath, assignment);
-    decisionRevision(await requireCurrentCi(configPath, assignment, candidate), revision);
+    await requireRevision();
     if (purpose === 'acceptance') {
       await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
     }
@@ -136,7 +139,7 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
     if (saved) return verifyWorkflowDecisionComment(assignment, candidate, purpose, {
       ...decision, publication: saved, retry, marker: policy.marker, writer: contract.bodyWriter,
     }).html_url;
-    decisionRevision(await requireCurrentCi(configPath, assignment, candidate), revision);
+    await requireRevision();
     verifyBodyWriter(settings);
     await admitWriter();
     assertManagementRunning(config, configPath);
@@ -161,9 +164,9 @@ async function requireCurrentScope(configPath: string, assignment: WorkflowAssig
   assertCurrentWorkflowScope(await assignWorkflowTask(configPath, assignment.issue), assignment, 'decision or delivery admission');
 }
 
-async function requireCurrentCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate) {
+async function requireCurrentCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, allowIncomplete = false) {
   const ci = await checkWorkflowCi(configPath, assignment, candidate, false);
-  if (ci.status !== 'success') throw new VerbRefusal(`Decision and delivery admission require current exact-candidate CI: ${ci.reason}`);
+  if (ci.status !== 'success' && !(allowIncomplete && ['pending', 'no-run', 'failure', 'cancelled'].includes(ci.status))) throw new VerbRefusal(`Decision and delivery admission require current exact-candidate CI: ${ci.reason}`);
   return ci;
 }
 

@@ -15,6 +15,8 @@ const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const assignment = { run: 'management-run', issue: 878, requirements: 'approved-scope' };
 const candidate = head => ({ repository: 'team/target', pr: 17, head });
 const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, waitMaxMs: 2, timeoutMs: 3, wait: false, rework: null, retryable: false, runId: 42 };
+const overlap = failure.startsWith('overlap-');
+const ordering = overlap || failure === 'sequential-review';
 const conflictRework = 'Resolve the confirmed PR conflict against the current origin/main.';
 const startupRecovery = failure.startsWith('infra-');
 const initialRecovery = ['initial-no-run', 'initial-stale'].includes(failure);
@@ -114,7 +116,7 @@ async function execute(iterator) {
 
 const fixture = {
   assign: async () => assignment,
-  route: () => ({ repository: 'team/target', base: 'main', branch: 'i247/issue-878', role: 'implementer', reworkLimit, project: 'sandbox', model: { instanceId: 'sandbox', model: 'fixture' } }),
+  route: () => ({ repository: 'team/target', base: 'main', branch: 'i247/issue-878', role: 'implementer', reviewBeforeCi: overlap, reworkLimit, project: 'sandbox', model: { instanceId: 'sandbox', model: 'fixture' } }),
   bind: async (_path, observed, thread) => { assert.deepEqual(observed, assignment); assert.deepEqual(thread, worker); return worker; },
   prepare: async (_path, observed, thread, previous) => {
     assert.deepEqual(observed, assignment);
@@ -135,6 +137,12 @@ const fixture = {
   },
   ci: async (_path, _assignment, selected, dispatch, options, checkpointSignal) => {
     assert.equal(checkpointSignal, signal);
+    if (ordering) {
+      events.push({ name: dispatch ? 'start-ci' : 'green-ci', head: selected.head });
+      if (dispatch) return { ...checked, status: 'pending', wait: true };
+      assert.equal(options.retained.runId, checked.runId);
+      return failure === 'overlap-stale' ? { ...checked, tested: newBase } : checked;
+    }
     if (initialRecovery || baseRecovery) {
       events.push({ name: 'observe', selected, dispatch, options });
       const reads = events.filter(event => event.name === 'observe').length;
@@ -200,12 +208,12 @@ const fixture = {
   publish: async (_path, _assignment, selected, purpose, thread, attempt) => {
     assert.equal(thread.threadId, `briefing-${attempt ? purpose + '-' + attempt : purpose}`);
     events.push({ name: 'decision-receipt', head: selected.head, purpose, attempt });
-    const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== (failure === 'infinite' ? 'acceptance' : failure);
+    const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== (failure === 'infinite' ? 'acceptance' : failure.replace('overlap-', ''));
     return { approved, publication: verdictUrl };
   },
   admit: async (_path, _assignment, selected, checkpointSignal) => {
     assert.equal(checkpointSignal, signal);
-    assert.deepEqual(selected, candidate(initialRecovery || ['green', 'read-recovery', 'infra-retry', 'base-retry'].includes(failure) ? before : after));
+    assert.deepEqual(selected, candidate(initialRecovery || ['green', 'read-recovery', 'infra-retry', 'base-retry', 'sequential-review', 'overlap-green'].includes(failure) ? before : after));
     const fresh = events.filter(event => event.name === 'decision-receipt' && event.head === selected.head);
     assert.deepEqual(fresh.map(event => event.purpose), ['review', 'acceptance']);
     return { review: verdictUrl, acceptance: verdictUrl, ci: checked };
@@ -285,7 +293,7 @@ async function checkQueueDelivery(input) {
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v32.ts');
+  const { queuePasses } = await import('../../../workflows/management-queue-v34.ts');
   const passes = queuePasses({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 });
   assert.equal(await execute(passes[Symbol.iterator]()), 'STOP is active');
   assert(!events.some(event => event.name === 'queue-1-select'));
@@ -357,7 +365,7 @@ async function checkQueueContinuity(input) {
   adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass' });
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueueIssue: 'admitQueue', recoverManagementQueueIssue: 'recoverQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v32.ts');
+  const { queuePasses } = await import('../../../workflows/management-queue-v34.ts');
   const passes = queuePasses({ ...input, run: assignment.run, project: 'fixture', coordinator: worker, role: 'dispatch', waitMs: 1 });
   assert.equal(await runEffect(passes), 'STOP is active');
   assert.deepEqual([...released].sort(), [firstIssue, firstIssue + 1, firstIssue + 2]);
@@ -425,14 +433,28 @@ try {
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
 
-  const { task } = await import('../../../workflows/task-implementation-v6/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v7/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
   const expectOutcome = async (blocker) => {
     const run = execute(task.run(input));
     if (blocker) await assert.rejects(run, blocker);
     else assert.equal((await run).status, 'accepted');
   };
-  if (failure === 'supervisor-handoff') {
+  if (ordering) {
+    await expectOutcome(failure === 'overlap-stale' ? /exact CI revision changed/ : undefined);
+    const relevant = events.filter(event => ['start-ci', 'green-ci', 'decision-review', 'decision-review-1', 'decision-acceptance', 'decision-acceptance-1', 'rework-implementation-1'].includes(event.name));
+    const expected = {
+      'overlap-green': ['start-ci', 'decision-review', 'green-ci', 'decision-acceptance'],
+      'overlap-stale': ['start-ci', 'decision-review', 'green-ci'],
+      'overlap-review': ['start-ci', 'decision-review', 'rework-implementation-1', 'start-ci', 'decision-review-1', 'green-ci', 'decision-acceptance-1'],
+      'sequential-review': ['start-ci', 'green-ci', 'decision-review', 'decision-acceptance'],
+    };
+    assert.deepEqual(relevant.map(event => event.name), expected[failure]);
+    if (failure === 'overlap-review') {
+      assert.equal(relevant[2].thread, worker.threadId);
+      assert.deepEqual(relevant.filter(event => event.name === 'green-ci').map(event => event.head), [after]);
+    }
+  } else if (failure === 'supervisor-handoff') {
     await checkSupervisorHandoff(input);
   } else if (['delivery', 'delivery-stop', 'delivery-recheck-stopped', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
     await checkQueueDelivery(input);

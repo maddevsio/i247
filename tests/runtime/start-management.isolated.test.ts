@@ -44,7 +44,13 @@ it('leaves diagnostics read-only and uses the same installation key on repeated 
   vi.mocked(probe).mockImplementation(startupProbe('main'));
   await withStartupFixture(async fixture => {
     const topology = { entrypoint: fixture.config.topology.entrypoint };
-    writeFileSync(fixture.path, stringify({ ...fixture.config, topology, t3 }));
+    fixture.config.roles.dispatcher.permissions.push('delivery.execute');
+    const stage = { owner: { roles: ['dispatcher'] }, entry: ['Ready'], output: 'Verified', criteria: [] };
+    const workflow = { initial: 'deliver', stages: {
+      deliver: { ...stage, transitions: [{ to: 'done', when: 'Delivered' }] },
+      done: { ...stage, terminal: true },
+    } };
+    writeFileSync(fixture.path, stringify({ ...fixture.config, topology, t3, workflow }));
     const output: string[] = [];
     const context = cliInput(['start', '--config', fixture.path, '--format', 'json'], value => output.push(value));
     expect((await inspectStartup(fixture.path)).next).toContain('i247 start');
