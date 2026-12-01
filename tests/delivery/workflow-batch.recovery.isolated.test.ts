@@ -1,3 +1,5 @@
+import * as ci from '../../src/ci/ci.js';
+import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { existsSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
@@ -7,6 +9,7 @@ import { workflowDatabasePath } from '../../src/config/state/workflow-migrations
 import { deliverAcceptedWorkflowBatch, stageAcceptedWorkflowDelivery } from '../../src/delivery/workflow-batch.js';
 import { GithubRateLimit } from '../../src/github/github-process.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
+import * as forge from '../../src/pr/pr-observation.js';
 import * as approvals from '../../src/publication/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { actor, mockEvidence, setup, sha, transport, withBatchDelivery, work } from '../fixtures/workflow-implementation/batch-delivery.js';
@@ -126,5 +129,83 @@ it.each(['fresh', 'expired'] as const)('releases a stalled batch with a %s dispa
       expect(write.mock.calls.filter(([, args]) => args[0] === 'workflow')).toHaveLength(1);
       expect(existsSync(marker)).toBe(true);
     } finally { vi.useRealTimers(); }
+  });
+});
+
+
+it('clears a cancelled batch and delivers the requested candidate through its serial check', async () => {
+  await withBatchDelivery(async ({ state, write, merges, closes, stage, deliver }) => {
+    vi.mocked(ci.ciSnapshot).mockReturnValue({ ...nativeCiEvidence(), status: 'cancelled', reason: 'cancellation_cause_unknown' });
+    await stage();
+    await expect(deliver(1)).resolves.toMatchObject({ status: 'delivered' });
+    expect({ merges, closes, ref: state.ref }).toEqual({ merges: [2], closes: [872], ref: '' });
+    expect(write.mock.calls.filter(([, args]) => args[0] === 'workflow')).toHaveLength(0);
+  });
+});
+
+it('rejects a base advance at the batch push boundary and never merges that prefix', async () => {
+  await withBatchDelivery(async ({ items, state, write, merges, closes, stage, deliver }) => {
+    state.pushRace = sha('d');
+    await stage();
+    await expect(deliver()).rejects.toThrow('Batch prefix push refused or uncertain');
+    const [, args] = write.mock.calls.find(([, call]) => String(call.at(-1)).endsWith(':refs/heads/main'))!;
+    expect(args).toContain(`--force-with-lease=refs/heads/main:${items[0].approval.base}`);
+    expect(args.at(-1)).toBe(`${work[0].prefix}:refs/heads/main`);
+    expect({ merges, closes, base: state.base }).toEqual({ merges: [], closes: [], base: sha('d') });
+  });
+});
+
+it.each([
+  { boundary: 'lost push response', pr: 2, expectedError: 'Batch prefix push refused or uncertain' },
+  { boundary: 'lagging PR readback', pr: 1, expectedError: 'waiting for GitHub PR merge readback' },
+  { boundary: 'base advanced during PR readback', pr: 1, expectedError: 'waiting for GitHub PR merge readback' },
+  { boundary: 'incomplete commit verification', pr: 1, expectedError: 'merge-parent verification unknown' },
+])('recovers a landed prefix after $boundary without duplicate pushes or checks', async ({ boundary, pr, expectedError }) => {
+  await withBatchDelivery(async ({ state, write, merges, closes, stage, deliver, read }) => {
+    const advanced = boundary === 'base advanced during PR readback';
+    const lagging = boundary === 'lagging PR readback' || advanced;
+    const observe = read.getMockImplementation()!;
+    if (lagging) state.lagMerge = pr;
+    if (boundary === 'lost push response') state.lostMerge = pr;
+    if (boundary === 'incomplete commit verification') {
+      read.mockImplementation(endpoint => {
+        if (merges.length && endpoint.endsWith(`/commits/${work[0].prefix}`)) throw new Error('Commit readback unavailable');
+        return observe(endpoint);
+      });
+    }
+    await stage();
+    await expect(deliver()).rejects.toThrow(expectedError);
+    if (advanced) {
+      state.base = sha('d');
+      const ancestry = vi.spyOn(forge, 'baseBehind').mockReturnValue(0);
+      await expect(deliver(1)).rejects.toThrow(expectedError);
+      expect(ancestry).toHaveBeenCalledWith(expect.any(Object), { head: { sha: state.base }, base: { sha: work[0].prefix } }, true);
+    } else if (lagging) await expect(deliver(1)).rejects.toThrow(expectedError);
+    expect(merges).toEqual(work.slice(0, pr).map(item => item.pr));
+    expect(closes).toEqual(work.slice(0, pr - 1).map(item => item.issue));
+
+    state.lagMerge = 0;
+    read.mockImplementation(observe);
+    await expect(deliver(advanced ? 0 : 2)).resolves.toMatchObject({ status: 'delivered' });
+    const expected = advanced ? work.slice(0, 1) : work;
+    expect(merges).toEqual(expected.map(item => item.pr));
+    expect(closes).toEqual(expected.map(item => item.issue));
+    expect(state.base).toBe(advanced ? sha('d') : work[2].prefix);
+    const commands = write.mock.calls.map(([, args]) => args);
+    expect(commands.filter(args => String(args.at(-1)).endsWith(':refs/heads/main'))).toHaveLength(expected.length);
+    expect(commands.filter(([verb]) => verb === 'workflow')).toHaveLength(1);
+  });
+});
+
+it.each(['protected base', 'wrong prefix parents'])('uses serial admission when batch delivery encounters %s', async boundary => {
+  await withBatchDelivery(async ({ state, merges, stage, deliver, read, write }) => {
+    state.protectedBase = boundary === 'protected base';
+    const observe = read.getMockImplementation()!;
+    read.mockImplementation(endpoint => boundary === 'wrong prefix parents' && endpoint.endsWith(`/commits/${work[0].prefix}`)
+      ? { ...observe(endpoint) as object, parents: [{ sha: sha('d') }, { sha: work[0].head }] } : observe(endpoint));
+    await stage();
+    await expect(deliver()).resolves.toMatchObject({ status: 'delivered' });
+    expect(merges).toEqual([1]);
+    expect(write.mock.calls.some(([, args]) => String(args.at(-1)).endsWith(':refs/heads/main'))).toBe(false);
   });
 });

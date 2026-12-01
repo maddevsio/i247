@@ -7,6 +7,7 @@ import { workflowDatabasePath } from '../../src/config/state/workflow-migrations
 import { deliverAcceptedWorkflowBatch, stageAcceptedWorkflowDelivery } from '../../src/delivery/workflow-batch.js';
 import { batchReady } from '../../src/delivery/workflow-batch-state.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
+import * as forge from '../../src/pr/pr-observation.js';
 import * as approvals from '../../src/publication/workflow-decisions.js';
 import { finishQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { managementKey, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
@@ -72,24 +73,6 @@ it.each([
   });
 });
 
-it('recovers a lost second merge response against the original tested prefix', async () => {
-  await withStartupFixture(async fixture => {
-    const { items, repository, writer } = await setup(fixture);
-    const run = (index: number) => deliverAcceptedWorkflowBatch(fixture.path, actor, items[index]);
-    const { state, write, merges, closes } = transport(repository, writer, vi.fn());
-    mockEvidence(state);
-    for (const item of items) await stageAcceptedWorkflowDelivery(fixture.path, actor, item);
-    state.lostMerge = 2;
-    await expect(run(1)).rejects.toThrow('inspect task-status and PR merge state');
-    expect(merges).toEqual([1, 2]);
-    expect(closes).toEqual([871]);
-    await expect(run(2)).resolves.toMatchObject({ status: 'delivered' });
-    expect(merges).toEqual([1, 2, 3]);
-    expect(closes).toEqual([871, 872, 873]);
-    expect(write.mock.calls.filter(([, args]) => args[0] === 'workflow')).toHaveLength(1);
-  });
-});
-
 it('retains one-candidate delivery when the configured batch limit is one', async () => {
   await withStartupFixture(async fixture => {
     const { items } = await setup(fixture);
@@ -136,13 +119,26 @@ it('refuses staging after the assigned queue slot has been released', async () =
   });
 });
 
-it('refuses batch delivery without merge-result CI', async () => {
-  await withStartupFixture(async fixture => {
-    const { config, path } = fixture;
-    const { items } = await setup(fixture);
+it('keeps head-based CI on the guarded serial route even with batching configured', async () => {
+  await withBatchDelivery(async ({ config, path, items, write, merges, closes, deliver }) => {
     config.delivery.freshness = 'head-contains-base';
     writeFileSync(path, stringify(config));
-    await expect(deliverAcceptedWorkflowBatch(path, actor, items[0])).rejects.toThrow('requires merge-result CI');
+    const item = items[0];
+    const admission = vi.mocked(approvals.checkWorkflowDeliveryAdmission);
+    const accepted = await admission(path, item.assignment, item.candidate);
+    admission.mockResolvedValue({ ...accepted, ci: { ...accepted.ci, tested: item.candidate.head } });
+    const behind = vi.spyOn(forge, 'baseBehind').mockReturnValue(1);
+    expect(await stageAcceptedWorkflowDelivery(path, actor, item)).toBe(false);
+    await expect(deliver()).resolves.toMatchObject({ status: 'blocked' });
+    expect(write).not.toHaveBeenCalled();
+    behind.mockReturnValue(0);
+    await expect(deliver()).resolves.toMatchObject({ status: 'delivered' });
+    expect({ merges, closes }).toEqual({ merges: [1], closes: [871] });
+    expect(write.mock.calls.map(([, args]) => args[0])).toEqual(['pr', 'issue']);
+    config.delivery.freshness = 'merge-result';
+    delete config.githubReadiness;
+    writeFileSync(path, stringify(config));
+    await expect(deliver()).rejects.toThrow('configured GitHub repository');
   });
 });
 

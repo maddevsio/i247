@@ -99,12 +99,12 @@ it('refuses a merge without an intent, a changed PR and an unpinned CI revision'
   });
 });
 
-it('requires merge-result freshness for an explicit T3 delivery', async () => {
+it('requires a configured repository for an explicit T3 delivery', async () => {
   await withStartupFixture(async fixture => {
     const { invoke, native } = await prepareWorkflowDelivery(fixture);
-    fixture.config.delivery.freshness = 'head-contains-base';
+    delete fixture.config.githubReadiness;
     writeFileSync(fixture.path, stringify(fixture.config));
-    await expect(invoke()).rejects.toThrow('merge-result');
+    await expect(invoke()).rejects.toThrow('configured GitHub repository');
     expect(native.write).not.toHaveBeenCalled();
   });
 });

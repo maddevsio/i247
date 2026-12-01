@@ -50,29 +50,41 @@ export async function setup({ config, path }: Parameters<Parameters<typeof withS
 }
 
 export function transport(repository: string, writer: string, stop: () => void) {
-  const state = { base, ref: '', batch: '', dispatched: false, pausesAfterClose: false, ciFailed: false, draft: 0, lostMerge: 0 };
-  const parents = new Map<string, string>();
+  const state = { base, ref: '', batch: '', dispatched: false, pausesAfterClose: false, ciFailed: false, draft: 0, lostMerge: 0, pushRace: '', protectedBase: false, lagMerge: 0, prefixes: new Map<string, string[]>() };
+  const parents = new Map<string, string[]>();
+  const landed = new Map<number, string>();
   const merges: number[] = [], closes: number[] = [];
   const read = vi.spyOn(forge, 'github').mockImplementation(endpoint => {
     if (endpoint === 'user') return { login: writer };
     const item = work.find(({ pr, issue }) => endpoint.endsWith(`/pulls/${pr}`) || endpoint.endsWith(`/issues/${issue}`));
     if (item) return endpoint.includes('/issues/') ? { state: closes.includes(item.issue) ? 'closed' : 'open', body: 'Approved' }
-      : { number: item.pr, merged: merges.includes(item.pr), draft: state.draft === item.pr, state: merges.includes(item.pr) ? 'closed' : 'open',
-        merge_commit_sha: merges.includes(item.pr) ? item.merged : null, body: `Closes #${item.issue}`,
-        base: { ref: 'main', repo: { full_name: repository } }, head: { sha: item.head, ref: `i247/issue-${item.issue}`, repo: { full_name: repository } } };
+      : batchPull(item, repository, { merged: landed.get(item.pr), draft: state.draft === item.pr, lag: state.lagMerge === item.pr });
     if (endpoint.includes('/git/matching-refs/')) return state.ref && endpoint.includes('/i247/batch/') ? [{ ref: state.ref, object: { sha: state.batch } }] : [];
     if (endpoint.includes('/git/ref/heads/')) return { object: { sha: state.batch } };
-    if (endpoint.endsWith('/branches/main')) return { protected: true, commit: { sha: state.base } };
+    if (endpoint.endsWith('/branches/main')) return { protected: state.protectedBase, commit: { sha: state.base } };
     if (endpoint.includes('/branches/')) return { protected: true, commit: { sha: base } };
     const commit = endpoint.split('/').at(-1)!;
-    return { sha: commit, commit: { tree: { sha: tree } }, parents: [{ sha: parents.get(commit) ?? base }] };
+    return { sha: commit, commit: { tree: { sha: tree } }, parents: (state.prefixes.get(commit) ?? parents.get(commit) ?? [base]).map(sha => ({ sha })) };
   });
   const write = vi.mocked(native.githubExec).mockImplementation((_command, args) => {
     switch (args[0]) {
-      case 'push':
-        [state.batch, state.ref] = String(args.at(-1)).split(':');
-        if (!state.batch) state.ref = '';
+      case 'push': {
+        const [commit, ref] = String(args.at(-1)).split(':');
+        if (ref === 'refs/heads/main') {
+          if (state.pushRace) state.base = state.pushRace;
+          if (!args.includes(`--force-with-lease=${ref}:${state.base}`)) throw new Error('stale info');
+          const item = work.find(row => row.prefix === commit)!;
+          state.base = commit;
+          merges.push(item.pr);
+          landed.set(item.pr, commit);
+          if (state.lostMerge === item.pr) throw new Error('merge response lost');
+        } else {
+          state.batch = commit;
+          state.ref = commit ? ref : '';
+        }
         break;
+      }
+      case 'fetch': break;
       case 'workflow':
         state.dispatched = true;
         break;
@@ -80,7 +92,8 @@ export function transport(repository: string, writer: string, stop: () => void) 
         const item = work.find(row => row.pr === Number(args[2]))!;
         expect(args).toContain(item.head);
         merges.push(item.pr);
-        parents.set(item.merged, state.base);
+        parents.set(item.merged, [state.base]);
+        landed.set(item.pr, item.merged);
         state.base = item.merged;
         if (state.lostMerge === item.pr) throw new Error('merge response lost');
         break;
@@ -95,6 +108,14 @@ export function transport(repository: string, writer: string, stop: () => void) 
     return '';
   });
   return { state, read, write, merges, closes };
+}
+
+function batchPull(item: typeof work[number], repository: string, state: { merged?: string; draft: boolean; lag: boolean }) {
+  return {
+    number: item.pr, merged: Boolean(state.merged) && !state.lag, draft: state.draft, state: state.merged ? 'closed' : 'open',
+    merge_commit_sha: state.merged ?? null, body: `Closes #${item.issue}`,
+    base: { ref: 'main', repo: { full_name: repository } }, head: { sha: item.head, ref: `i247/issue-${item.issue}`, repo: { full_name: repository } },
+  };
 }
 
 export function mockEvidence(state: ReturnType<typeof transport>['state']) {
@@ -115,7 +136,11 @@ export function mockEvidence(state: ReturnType<typeof transport>['state']) {
   vi.spyOn(forge, 'githubPages').mockReturnValue([]);
   vi.mocked(execFileSync).mockImplementation((_command, args) => {
     if (args?.[0] === 'merge-tree') return tree;
-    if (args?.[0] === 'commit-tree') return work.find(item => item.head === args[5])!.prefix;
+    if (args?.[0] === 'commit-tree') {
+      const { prefix } = work.find(item => item.head === args[5])!;
+      state.prefixes.set(prefix, [String(args[3]), String(args[5])]);
+      return prefix;
+    }
     return '';
   });
 }

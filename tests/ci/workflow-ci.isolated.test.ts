@@ -7,6 +7,7 @@ import * as observation from '../../src/pr/pr-observation.js';
 import * as queue from '../../src/ci/queue-ci.js';
 import { GithubRateLimit, GithubTransient } from '../../src/github/github-process.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
+import { loadConfig } from '../../src/config/config-file.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
@@ -209,6 +210,24 @@ it('routes base movement to the worker even if the retained run just turned gree
 function mergeEvidence(evidence: ReturnType<typeof nativeCiEvidence>, base = candidateSha) {
   return { ...evidence, identity: 'merge-result' as const, base_sha: base, base_ref: 'main' };
 }
+
+it('binds head-based workflow CI to an observed base the tested head contains', async () => {
+  await withCandidate(async ({ path, assignment, candidate, evidence }) => {
+    const config = loadConfig(path);
+    config.delivery.freshness = 'head-contains-base';
+    writeFileSync(path, stringify(config));
+    const base = 'b'.repeat(40);
+    const observeBase = vi.spyOn(merge, 'observeBaseBranch').mockReturnValue(base);
+    const behind = vi.spyOn(observation, 'baseBehind').mockReturnValue(0);
+    vi.spyOn(ci, 'ciSnapshot').mockReturnValue({ ...evidence, identity: 'head', base_sha: null, tested_sha: candidate.head });
+    const result = () => checkWorkflowCi(path, assignment, candidate, false);
+    await expect(result()).resolves.toMatchObject({ status: 'success', tested: candidate.head, base });
+    expect(observeBase).toHaveBeenCalledWith(`repos/${candidate.repository}`, 'main');
+    expect(behind).toHaveBeenCalledWith(candidate, { base: { sha: base }, head: { sha: candidate.head } }, true);
+    behind.mockReturnValue(1);
+    await expect(result()).resolves.toMatchObject({ status: 'stale', reason: 'head_behind_main' });
+  });
+});
 
 type CandidateFixture = Awaited<ReturnType<typeof configureCandidate>> & {
   config: FactoryConfig; path: string; pull: ReturnType<typeof workflowPull>;
