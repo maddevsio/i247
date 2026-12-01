@@ -89,7 +89,7 @@ globalThis.T3 = {
 globalThis.T3.agent.try = (name, options) => effect(() => {
   if (name.endsWith('-intake-triage')) {
     assert.deepEqual(options.thread, supervisor);
-    assert.match(options.brief, /team\/target.*\[901,902\]/);
+    assert.equal(options.brief, 'READY issues in team/target awaiting intake approval: [901,902]. They have not been assigned. Flag any approval that needs a maintainer decision and continue your current supervisor work.');
     events.push({ name });
     return { outcome: 'done', thread: supervisor, value: { report: 'Issues 901 and 902 need maintainer triage.' } };
   }
