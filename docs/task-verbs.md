@@ -248,7 +248,13 @@ Coordinator launch settings come from the coordinator briefing’s launch table 
 The factory configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
 After requirements change, the current owner acknowledges them with
 `i247 task-reconcile --role implementer --session actual-thread-id --issue N`.
-Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
+For a T3 workflow assignment, GitHub must confirm that READY was applied after
+the latest issue edit, even under the ordinary READY policy. When
+`trustedApprovers` is configured, the actor must also be on that list.
+Only the bound implementer can reconcile. Repeating a successful reconciliation
+returns `changed: false`, and STOP prevents reconciliation.
+For assignments managed in the GitHub body, unchanged requirements are refused
+and raw task-update reconcile remains supported.
 
 Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
 `ready` before any write. Decision assignments retain their existing rules.

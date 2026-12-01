@@ -74,3 +74,12 @@ export function requireIntakeApproval(policy: IntakePolicy, issue: IntakeIssue, 
   if (status.reason !== null) throw new TaskAdmissionBlocked(status.reason);
   return status.requirements!;
 }
+
+export function requireScopeChangeApproval(policy: IntakePolicy, issue: IntakeIssue, label: string, current: string): string {
+  const scope = requireIntakeApproval(policy, issue, label);
+  if (scope === current || policy.trustedApprovers) return scope;
+  const event = latestReady(policy, issue, label);
+  if (!event) throw new TaskAdmissionBlocked(`GitHub could not confirm the last application of ${label}.`);
+  if (!event.current) throw new TaskAdmissionBlocked(`Reapply ${label} after the latest issue edit to approve the changed requirements.`);
+  return scope;
+}

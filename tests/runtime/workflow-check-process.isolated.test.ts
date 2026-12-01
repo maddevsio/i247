@@ -1,3 +1,4 @@
+import { observeCoordinatorFlow } from '../../src/runtime/management-observation.js';
 import { stringify } from 'yaml';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
@@ -95,6 +96,7 @@ it('rejects an already cancelled CI or admission checkpoint before loading proje
       .rejects.toThrow('Checkpoint cancelled');
   }
   const actor = { role: 'dispatch', sessionId: 'coordinator' };
+  await expect(observeCoordinatorFlow('unused.yaml', assignment.run, [], signal)).rejects.toThrow('Checkpoint cancelled');
   await expect(observeManagementQueue('unused.yaml', assignment.run, null, signal)).rejects.toThrow('Checkpoint cancelled');
   await expect(admitManagementQueueIssue('unused.yaml', {
     parent: assignment.run, step: 'queue-1-select', coordinator: { threadId: actor.sessionId }, candidates: [878], slots: 1, issue: 878,

@@ -11,7 +11,9 @@ Closes #N
 
 ## Expected contracts
 
-Link the approved task scenarios and show the observed output for each changed contract. Include the verification command or run and identify any scenario that still needs independent verification.
+Link the approved task scenarios. For each verified scenario, include the condition, channel or recipient, verification command or run, and observed output in a fenced code block with its original line breaks. For templated output, include the fenced template with named variables, their meanings, and the conditions for optional lines, plus a concrete observed example. Identify scenarios that still need independent verification.
+
+For each new or changed data format, link the approved schema or list its fields, types, required or optional status, allowed values, and defaults where defined. Show a fenced example of the resulting data.
 
 ## Notes
 

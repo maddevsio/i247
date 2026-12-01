@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import * as github from '../../src/github/github-graphql.js';
-import { intakeStatus, requireIntakeApproval } from '../../src/task/intake-approval.js';
+import { intakeStatus, requireIntakeApproval, requireScopeChangeApproval } from '../../src/task/intake-approval.js';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -41,4 +41,13 @@ it('uses the latest READY across history pages and requires a new event after an
   read.mockReturnValue(history([], null, 'stalled'));
   expect(intakeStatus(policy, issue, label, true).approved).toBe(false);
   expect(intakeStatus({ repository: policy.repository }, { ...issue, body: '' }, label, true).approved).toBe(false);
+});
+
+it('requires confirmed history for an ordinary scope change and still enforces configured trust', () => {
+  const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(history([]));
+  expect(() => requireScopeChangeApproval({ repository: policy.repository }, issue, label, 'old')).toThrow('could not confirm');
+  read.mockReturnValue(history([{ ...ready, actor: { login: 'other' } }]));
+  expect(() => requireScopeChangeApproval(policy, issue, label, 'old')).toThrow('untrusted GitHub user other');
+  read.mockReturnValue(history([ready], '2026-12-01T11:59:59Z'));
+  expect(requireScopeChangeApproval(policy, issue, label, 'old')).toMatch(/^[a-f0-9]{64}$/);
 });

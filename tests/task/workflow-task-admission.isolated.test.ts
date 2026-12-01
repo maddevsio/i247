@@ -192,8 +192,8 @@ it('bounds queue observation and skips unknown or full occupancy', async () => {
     }
     observe.mockReturnValueOnce({ states: [[878, true]], external: [901], complete: true, cursor: null });
     await expect(read()).resolves.toMatchObject({ candidates: [], slots: 0 });
-    observe.mockReturnValueOnce({ states: [], external: [], complete: true, cursor: null });
-    await expect(read('waiting:')).resolves.toMatchObject({ candidates: [], slots: 1, cursor: null });
+    observe.mockReturnValueOnce({ states: [], external: [], complete: true, cursor: null, unverified: [878] });
+    await expect(read('waiting:')).resolves.toMatchObject({ candidates: [], slots: 1, cursor: null, unverified: [878] });
   });
 });
 
@@ -277,7 +277,9 @@ async function verifyQueuedAssignment(config: Parameters<typeof recordManagement
   await expect(assignWorkflowTask(path, 878)).rejects.toThrow('The assigned issue or its approved requirements changed.');
   await expect(recordManagementTaskOutcome(path, { ...assignment, issue: 879 }, { reason: 'Unknown task' })).rejects.toThrow('owner-selected issue');
   await expect(recordManagementTaskOutcome(path, assignment, { reason: 'Blocked task' })).resolves.toBe(true);
+  await expect(releaseManagementQueueSlot(path, { ...assignment, run: 'old-run' })).rejects.toThrow('current task run');
   await releaseManagementQueueSlot(path, assignment);
+  await expect(releaseManagementQueueSlot(path, assignment, true)).resolves.toBe(true);
   expect(readManagementQueueIssue(path, parent)).toBeNull();
 }
 

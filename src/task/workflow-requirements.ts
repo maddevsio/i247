@@ -20,7 +20,7 @@ export function observeRequirementsChange(path: string, assignment: WorkflowAssi
   const config = loadConfig(path);
   if (stopped(config, path)) return { stopped: true } as const;
   try {
-    const requirements = approvedWorkflowRequirements(config, assignment.issue);
+    const requirements = approvedWorkflowRequirements(config, assignment.issue, assignment.requirements);
     if (stopped(config, path)) return { stopped: true } as const;
     return { requirements };
   } catch (error) {
@@ -39,7 +39,7 @@ export async function reconcileWorkflowRequirements(config: ReturnType<typeof lo
   }
   if (stopped(config, path)) throw new VerbRefusal('STOP is active for this installation.');
   const { assignment } = current;
-  const reviewed = approvedWorkflowRequirements(config, issue);
+  const reviewed = approvedWorkflowRequirements(config, issue, assignment.requirements);
   const changed = await withWorkflowAssignment(config, managementKey(path), assignment, database => {
     if (assignment.requirements === reviewed) return false;
     recordReconciledRequirements(database, assignment.run, reviewed);

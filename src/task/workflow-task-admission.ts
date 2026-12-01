@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { managementIntervals } from '../runtime/management-intervals.js';
 import { z } from 'zod';
-import { requireIntakeApproval } from './intake-approval.js';
+import { requireIntakeApproval, requireScopeChangeApproval } from './intake-approval.js';
 import type { FactoryConfig } from '../config/config.js';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
@@ -143,23 +143,26 @@ export async function managementRoute(configPath: string) {
   return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator) };
 }
 
-export function approvedWorkflowRequirements(config: FactoryConfig, issue: number) {
+export function approvedWorkflowRequirements(config: FactoryConfig, issue: number, current: string) {
   const contract = config.githubReadiness;
   if (!contract) throw new VerbRefusal('Workflow issue requires a configured GitHub repository.');
-  return observeScope(config, contract, issue);
+  return observeScope(config, contract, issue, false, current);
 }
 
-function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false, assigned = false) {
+function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false, assigned: boolean | string = false) {
   const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${issue}`));
   const driver = taskFieldsDriver(config);
   driver.assertIdentity(contract.repository, issue, { number: task.number, url: task.html_url });
   if (task.state !== 'open' || task.pull_request !== undefined) throw new TaskAdmissionBlocked('Only an open GitHub issue may be assigned.');
   const labels = task.labels.map(label => label.name);
-  if (!assigned) requireReadyTask(queued ? queueAdmissionLabels(labels, config.policy) : labels, config.policy);
+  if (assigned !== true) requireReadyTask(queued ? queueAdmissionLabels(labels, config.policy) : labels, config.policy);
   if (readStoredBodyState(task.body, task.html_url)?.assignment?.active) {
     throw new TaskAdmissionBlocked('The GitHub issue already has an active assignment.');
   }
-  const scope = assigned ? requirements(task.body, contract.taskSections).hash : requireIntakeApproval(contract, task, config.policy.taskReadyLabel);
+  const label = config.policy.taskReadyLabel;
+  let scope: string;
+  if (typeof assigned === 'string') scope = requireScopeChangeApproval(contract, task, label, assigned);
+  else scope = assigned ? requirements(task.body, contract.taskSections).hash : requireIntakeApproval(contract, task, label);
   driver.requireDependencies(driver.readIssue(contract.repository, issue));
   return scope;
 }
