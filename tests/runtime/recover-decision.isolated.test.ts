@@ -106,7 +106,14 @@ async function mockNativeRecovery(path: string, launcher: string, release: strin
 it('recovers and deduplicates the original decision after two rotations without changing activation', async () => {
   await recoveryFixture(async ({ recover, refuse, runtime, root, previous, output, config, path, publish }) => {
     const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
-    try { database.exec('DROP TABLE workflow_runtime_pin; UPDATE workflow_schema SET revision = 8'); }
+    try {
+      database.exec(`
+        ALTER TABLE management_run DROP COLUMN launch_key;
+        ALTER TABLE management_stop DROP COLUMN restart_key;
+        DROP TABLE workflow_runtime_pin;
+        UPDATE workflow_schema SET revision = 8;
+      `);
+    }
     finally { database.close(); }
     const saved = readlinkSync(previous), current = readlinkSync(join(root, 'current'));
     const write = publish.getMockImplementation()!;
@@ -148,9 +155,10 @@ it('recovers the numbered checkpoint of the recorded queue child and rejects a f
       const verifyAssignment = () => expect(publishRecoveredDecision(path, assignment, candidate)).rejects.toThrow('recorded legacy assignment');
       db.exec("UPDATE workflow_queue_task SET parent = 'foreign'");
       await verifyAssignment();
+      const { revision } = db.prepare('SELECT revision FROM workflow_schema').get()!;
       db.exec("UPDATE workflow_queue_task SET parent = 'parent'; UPDATE workflow_schema SET revision = 7");
       await verifyAssignment();
-      db.exec('UPDATE workflow_schema SET revision = 9');
+      db.prepare('UPDATE workflow_schema SET revision = ?').run(revision);
       db.prepare('UPDATE workflow_runtime_pin SET source = ?, sha = ? WHERE operation = ?').run('/other/release', sha, key);
     } finally { db.close(); }
     await refuse('without a runtime pin');
