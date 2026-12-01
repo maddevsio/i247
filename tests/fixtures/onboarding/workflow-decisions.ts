@@ -1,4 +1,3 @@
-import type { DatabaseSync } from 'node:sqlite';
 import { recordQueueAssignment } from '../../../src/runtime/management-queue-state.js';
 import { writeT3WorkflowJournal } from '../workflow-implementation/journal.js';
 import * as fs from 'node:fs';
@@ -71,15 +70,4 @@ export async function recordFixtureQueuedRecovery(config: FactoryConfig, path: s
     steps: [{ name: 'run-queued-task-878/start', kind: 'step', status: 'completed', result: 'child', threadId: null, environmentId: null }],
   }], 'parent');
   return { key, assignment, candidate };
-}
-
-export function selectPrePinWorkflowSchema(database: DatabaseSync) {
-  database.exec(`
-    DROP TABLE workflow_batch_plan;
-    DROP TABLE workflow_batch_ready;
-    ALTER TABLE workflow_delivery DROP COLUMN batch_candidate;
-    ALTER TABLE workflow_delivery DROP COLUMN batch_run;
-    DROP TABLE workflow_runtime_pin;
-    UPDATE workflow_schema SET revision = 8;
-  `);
 }

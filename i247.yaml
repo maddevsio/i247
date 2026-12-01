@@ -282,6 +282,7 @@ verification:
     timeoutMs: 1200000
 githubReadiness:
   intakeApprovals:
+    '957': { authorId: 'MDQ6VXNlcjMxNDk5MTk3', requirements: 'aaaa9ab1b6395401af056f0e549678d92f0273e31e829fec0feee9c05912fe7c' }
     '954': { authorId: 'MDQ6VXNlcjMxNDk5MTk3', requirements: '31f99e3d12d97d90d7d8e4898b6b7f68746b7f6774ceb4d8c61ba0958a3c6239' }
     '925': { authorId: 'MDQ6VXNlcjMxNDk5MTk3', requirements: 'c7857738a18c278197e7bcf3ee58e4b37b7b1f9c2afea6d9f92430c41e2dabf4' }
     '926': { authorId: 'MDQ6VXNlcjMxNDk5MTk3', requirements: '3e7970c999dbe23410b9a41bc2e20e7eb5176a050c853952c0b4ba316d543cd4' }

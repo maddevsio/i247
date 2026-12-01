@@ -10,7 +10,8 @@ import type { CliContext } from '../cli/cli-input.js';
 import { discoverConfig } from '../config/config-discovery.js';
 import { loadConfig } from '../config/config-file.js';
 import { cliCommand } from './cli-command.js';
-import { managementKey, recordManagementRun, stopManagement } from './management-state.js';
+import { managementKey, stopManagement } from './management-state.js';
+import { launchManagement } from './restart-management.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const receiptSchema = z.object({ run: z.object({
@@ -30,8 +31,8 @@ export async function startManagement({ values, output }: CliContext) {
   const project = t3Project(config);
   managementIntervals(config);
   const execute = await workflowExecutor();
-  const run = await recordManagementRun(config, key, () => launchWorkflow(execute, {
-    ref: management.ref, configPath, key, params: { ...management.params, project },
+  const run = await launchManagement(config, configPath, key, launchKey => launchWorkflow(execute, {
+    ref: management.ref, configPath, key: launchKey, params: { ...management.params, project },
   }), workflowLaunchPin());
   output(run, () => {
     const next = run.status === 'paused'

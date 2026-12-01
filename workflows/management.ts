@@ -1,10 +1,10 @@
-import { queuePasses } from './management-queue-v36.ts';
+import { queuePasses } from './management-queue-v38.ts';
 import { candidateReceipt, guardedDelivery } from './management-delivery-v29.ts';
 import { continuousRolePasses } from './management-role-pass-v30.ts';
 import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
-import { task } from './task-implementation-v7/task.ts';
+import { task } from './task-implementation-v9/task.ts';
 import { intervals, observationOperations, readHost, roleBudget, roleRoute, sensorOperations } from './management-observation.ts';
 
 const route = Schema.Struct({
@@ -17,7 +17,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 36, payload: Schema.Struct({
+  { version: 38, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -41,7 +41,7 @@ export default T3.workflow(
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
     const claimed = issue === undefined ? null : yield* claimAssignment(paths, selected.run, selected.repository, issue, supervisor, coordinator);
     const assignment = claimed?.assignment;
-    const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment, recheck: undefined }, {
+    const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment, recheck: undefined, resume: undefined }, {
       key: `assignment-${assignment.run}-${assignment.issue}`,
     })] : [];
     if (!selected.intervals) {

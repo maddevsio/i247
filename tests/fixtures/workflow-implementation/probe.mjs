@@ -13,7 +13,7 @@ const headFor = attempt => ['a', 'b', 'e', 'f', '1', '2', '3'][attempt].repeat(4
 let recorded;
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const supervisor = { ...worker, threadId: 'supervisor' };
-const assignment = { run: 'management-run', issue: 878, requirements: 'approved-scope' };
+const assignment = { run: ['resume-candidate', 'stop-pending-ci', 'stop-after-resumed-rework'].includes(failure) ? 'management-run/issue-878' : 'management-run', issue: 878, requirements: 'approved-scope' };
 const candidate = head => ({ repository: 'team/target', pr: 17, head });
 const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, waitMaxMs: 2, timeoutMs: 3, wait: false, rework: null, retryable: false, runId: 42 };
 const overlap = failure.startsWith('overlap-');
@@ -89,7 +89,7 @@ globalThis.T3 = {
 globalThis.T3.agent.try = (name, options) => effect(() => {
   if (name.endsWith('-intake-triage')) {
     assert.deepEqual(options.thread, supervisor);
-    assert.match(options.brief, /team\/target.*\[901,902\]/);
+    assert.equal(options.brief, 'READY issues in team/target awaiting intake approval: [901,902]. They have not been assigned. Flag any approval that needs a maintainer decision and continue your current supervisor work.');
     events.push({ name });
     return { outcome: 'done', thread: supervisor, value: { report: 'Issues 901 and 902 need maintainer triage.' } };
   }
@@ -122,6 +122,8 @@ async function execute(iterator) {
 }
 
 const fixture = {
+  savedQueue: () => [],
+  saveCandidate: () => false,
   assign: async () => assignment,
   route: () => ({ repository: 'team/target', base: 'main', branch: 'i247/issue-878', role: 'implementer', reviewBeforeCi: overlap, reworkLimit, project: 'sandbox', model: { instanceId: 'sandbox', model: 'fixture' } }),
   bind: async (_path, observed, thread) => { assert.deepEqual(observed, assignment); assert.deepEqual(thread, worker); return worker; },
@@ -211,6 +213,7 @@ const fixture = {
       ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null }
       : checked;
   },
+  restoreDecision: async () => null,
   decisionRoute: (_path, purpose) => ({ ...fixture.route(), role: purpose, positive: 'approve', negative: 'reject' }),
   publish: async (_path, _assignment, selected, purpose, thread, attempt) => {
     assert.equal(thread.threadId, `briefing-${attempt ? purpose + '-' + attempt : purpose}`);
@@ -231,6 +234,7 @@ const queuedCandidate = selected => ({ ...candidate(before), pr: selected.issue 
 
 async function checkQueueDelivery(input) {
   const parallel = failure.startsWith('parallel-delivery');
+  const restoring = failure === 'resume-delivery';
   const count = parallel ? 2 : 1;
   let refreshed = { ...checked, base: 'e'.repeat(40), tested: 'f'.repeat(40), runId: 43 };
   let headBase = checked.base;
@@ -239,9 +243,15 @@ async function checkQueueDelivery(input) {
   let started = 0;
   let both;
   const accepted = new Promise(resolve => { both = resolve; });
+  const savedAssignment = { ...assignment, run: `${assignment.run}/issue-${assignment.issue}` };
   Object.assign(fixture, {
+    savedQueue: () => restoring ? [{
+      assignment: savedAssignment, candidate: queuedCandidate(savedAssignment), worker,
+      progress: { ...checked, delivery: true },
+    }] : [],
     observeQueue: async (_path, _parent, cursor, signal) => {
       assert(signal instanceof AbortSignal);
+      if (restoring) return { stopped: true, candidates: [], slots: null, cursor: null };
       if (cursor === null && !events.some(event => event.name === 'queue-1-wait')) {
         return { stopped: false, candidates: [], slots: count, cursor: null };
       }
@@ -256,14 +266,14 @@ async function checkQueueDelivery(input) {
     },
     reportOutcome: async (_path, scope, { reason }) => { events.push({ name: 'reported', issue: scope.issue, reason }); return true; },
     releaseSlot: async (_path, scope) => { released.push(scope.issue); return true; },
-    readPass: async () => ({ stopped: failure === 'delivery-stop' && attempts === 1 }),
+    saveCandidate: () => failure === 'delivery-stop' && attempts === 1,
     deliver: async (_path, actor, selected, revision, signal) => {
       assert(signal instanceof AbortSignal);
       assert.deepEqual(actor, { role: 'dispatch', sessionId: worker.threadId });
       assert.deepEqual({ repository: selected.candidate.repository, head: selected.candidate.head, pr: selected.candidate.pr }, queuedCandidate(selected.assignment));
       attempts++;
       if (failure === 'delivery-recheck-stopped') return { status: 'stale', reason: 'base moved' };
-      if (!parallel && attempts === 1) throw new Error('GitHub temporarily unavailable before merge');
+      if (!parallel && !restoring && attempts === 1) throw new Error('GitHub temporarily unavailable before merge');
       if (parallel && ++started <= count) {
         if (started === count) both();
         await accepted;
@@ -299,15 +309,18 @@ async function checkQueueDelivery(input) {
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueueIssue: 'admitQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
-  adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v36.ts');
+  adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', restoreWorkflowDecision: 'restoreDecision' });
+  const { queuePasses } = await import('../../../workflows/management-queue-v38.ts');
   const passes = queuePasses(queueLane(input));
   assert.equal(await execute(passes[Symbol.iterator]()), 'STOP is active');
   assert(!events.some(event => event.name === 'queue-1-select'));
-  assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, count);
+  assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, restoring ? 0 : count);
   assert(!events.some(event => event.name === 'open-implementer'));
   assert.equal(released.length, failure === 'delivery-stop' ? 0 : count);
-  if (parallel) {
+  if (restoring) {
+    assert.equal(attempts, 1);
+    assert.equal(ciRequests.length, 0);
+  } else if (parallel) {
     assert.deepEqual(events.filter(event => event.name === 'recheck-decision').map(event => event.purpose), ['review', 'acceptance']);
     assert.deepEqual(ciRequests, failure === 'parallel-delivery-base-moved' ? [true, false, true] : [true]);
     assert.equal(events.filter(event => event.name === 'merged').length, 2);
@@ -372,7 +385,7 @@ async function checkQueueContinuity(input) {
   adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass' });
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueueIssue: 'admitQueue', recoverManagementQueueIssue: 'recoverQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v36.ts');
+  const { queuePasses } = await import('../../../workflows/management-queue-v38.ts');
   const passes = queuePasses(queueLane(input));
   assert.equal(await runEffect(passes), 'STOP is active');
   assert.deepEqual([...released].sort(), [firstIssue, firstIssue + 1, firstIssue + 2]);
@@ -389,9 +402,9 @@ async function checkQueueIntake(input) {
   let reads = 0;
   fixture.observeQueue = async () => ({ stopped: ++reads > 1, candidates: [], triage: [901, 902], slots: 1, cursor: null });
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue' });
-  const { queuePasses } = await import('../../../workflows/management-queue-v36.ts');
+  const { queuePasses } = await import('../../../workflows/management-queue-v38.ts');
   assert.equal(await runEffect(queuePasses(queueLane(input))), 'STOP is active');
-  assert.deepEqual(events.map(event => event.name), ['queue-1', 'queue-1-intake-triage', 'queue-1-wait', 'queue-2']);
+  assert.deepEqual(events.map(event => event.name), ['restore-queue-candidates', 'queue-1', 'queue-1-intake-triage', 'queue-1-wait', 'queue-2']);
 }
 
 async function checkSupervisorHandoff(input) {
@@ -440,7 +453,38 @@ async function checkSupervisorHandoff(input) {
   ]);
 }
 
+async function checkPendingCiStop(task, input, expectOutcome) {
+  let stopped = false;
+  let progress;
+  fixture.saveCandidate = (_path, _assignment, value) => {
+    if (stopped) progress = value;
+    return stopped;
+  };
+  fixture.ci = async (_path, _assignment, selected, dispatch, options) => {
+    assert.deepEqual(selected, candidate(before));
+    ciRequests.push(dispatch);
+    if (dispatch) return { ...checked, status: 'pending', wait: true };
+    assert.equal(options.retained.runId, checked.runId);
+    return checked;
+  };
+  const wait = T3.wait;
+  T3.wait = (name, options) => effect(async () => {
+    if (name === 'ci-0-wait-1') stopped = true;
+    return execute(wait(name, options)[Symbol.iterator]());
+  });
+  await expectOutcome(/candidate saved for restart/);
+  assert.deepEqual(ciRequests, [true]);
+  assert.equal(progress.runId, checked.runId);
+  stopped = false;
+  assert.equal((await execute(task.run({ ...input, resume: { candidate: recorded, worker, progress } }))).head, before);
+  assert.deepEqual(ciRequests, [true, false]);
+  assert.equal(events.filter(event => event.name === 'implement-approved-issue').length, 1);
+}
+
 function adapter(path, names) {
+  if (path === 'task/workflow-task-admission.js') {
+    names = { ...names, resumeQueueCandidates: 'savedQueue', saveQueueCandidateOnStop: 'saveCandidate' };
+  }
   writeFileSync(join(sandbox, path), Object.entries(names).map(([name, key]) => `export const ${name} = globalThis.i247Fixture.${key};`).join('\n'));
 }
 
@@ -451,17 +495,44 @@ try {
   adapter('task/workflow-task-admission.js', { assignWorkflowTask: 'assign' });
   adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', submitImplementation: 'submit' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
-  adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', checkWorkflowDeliveryAdmission: 'admit' });
+  adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', restoreWorkflowDecision: 'restoreDecision', checkWorkflowDeliveryAdmission: 'admit' });
 
   writeFileSync(join(sandbox, 'runtime/workflow-check-process.js'), 'export const runWorkflowCheck = async () => false;');
-  const { task } = await import('../../../workflows/task-implementation-v7/task.ts');
+  const { task } = await import('../../../workflows/task-implementation-v9/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
   const expectOutcome = async (blocker) => {
     const run = execute(task.run(input));
     if (blocker) await assert.rejects(run, blocker);
     else assert.equal((await run).status, 'accepted');
   };
-  if (ordering) {
+  if (failure === 'resume-candidate') {
+    // Each adapter captures its fixture method on first import.
+    let suspended = true;
+    fixture.saveCandidate = () => suspended;
+    await expectOutcome(/candidate saved for restart/);
+    assert.equal(recorded.head, before);
+    assert.equal(ciRequests.length, 0);
+    suspended = false;
+    assert.equal((await execute(task.run({ ...input, resume: { candidate: recorded, worker, progress: null } }))).head, before);
+    assert.equal(events.filter(event => event.name === 'implement-approved-issue').length, 1);
+    assert.equal(events.filter(event => event.name === 'record-candidate-0').length, 1);
+  } else if (failure === 'stop-pending-ci') {
+    await checkPendingCiStop(task, input, expectOutcome);
+  } else if (failure === 'stop-after-resumed-rework') {
+    recorded = candidate(before);
+    fixture.ci = async () => checked;
+    fixture.publish = async () => ({ approved: false, publication: verdictUrl });
+    fixture.saveCandidate = (_path, _assignment, progress) => {
+      if (recorded.head !== after) return false;
+      assert.equal(progress, undefined);
+      return true;
+    };
+    await assert.rejects(
+      execute(task.run({ ...input, resume: { candidate: recorded, worker, progress: { ...checked, delivery: false } } })),
+      /candidate saved for restart/,
+    );
+    assert.equal(recorded.head, after);
+  } else if (ordering) {
     await expectOutcome(failure === 'overlap-stale' ? /exact CI revision changed/ : undefined);
     const relevant = events.filter(event => ['start-ci', 'green-ci', 'decision-review', 'decision-review-1', 'decision-acceptance', 'decision-acceptance-1', 'rework-implementation-1'].includes(event.name));
     const expected = {
@@ -477,7 +548,7 @@ try {
     }
   } else if (failure === 'supervisor-handoff') {
     await checkSupervisorHandoff(input);
-  } else if (['delivery', 'delivery-stop', 'delivery-recheck-stopped', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
+  } else if (['delivery', 'delivery-stop', 'delivery-recheck-stopped', 'resume-delivery', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
     await checkQueueDelivery(input);
   } else if (['queue-admission-failure', 'queue-refill'].includes(failure)) {
     await checkQueueContinuity(input);

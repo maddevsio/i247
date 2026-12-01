@@ -1,4 +1,4 @@
-import { activeQueuedRecheck, readT3WorkflowSteps } from './t3-workflow-steps.js';
+import { activeQueuedRecheck, readT3WorkflowSteps, readT3WorkflowTree } from './t3-workflow-steps.js';
 import { workflowTaskParent } from './management-queue-scope.js';
 import { promisify } from 'node:util';
 import { z } from 'zod';
@@ -43,9 +43,15 @@ export async function verifyActiveManagementRun(runId: string, workflow: string)
 }
 
 export async function verifyTerminalManagementRun(runId: string, workflow: string) {
-  const { run } = readT3WorkflowSteps(runId, []);
-  requireManagementRunStatus(run, workflow, ['completed', 'stopped', 'cancelled', 'skipped'],
-    `Management workflow ${runId} must reach a terminal state before this SQLite upgrade.`);
+  const tree = readT3WorkflowTree(runId);
+  const run = tree.find(entry => entry.runId === runId);
+  const terminal = ['completed', 'stopped', 'cancelled', 'skipped'];
+  requireManagementRunStatus(run, workflow, terminal,
+    `Management workflow ${runId} must reach a terminal state before this SQLite upgrade (${run?.status ?? 'unconfirmed'}${run?.detail ? `: ${run.detail}` : ''}).`);
+  const active = tree.find(entry => !terminal.includes(String(entry.status)));
+  if (active) {
+    throw new VerbRefusal(`Task workflow ${active.runId} must reach a terminal state before update (${active.status}${active.detail ? `: ${active.detail}` : ''}).`);
+  }
 }
 
 export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string, recheck?: number) {

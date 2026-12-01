@@ -17,8 +17,9 @@ import { workflowDatabasePath } from '../../src/config/state/workflow-migrations
 import { runCli } from '../../src/cli/cli.js';
 import { activateRuntime } from '../../src/runtime/harness-runtime.js';
 import { readWorkflowTaskState, stopManagement } from '../../src/runtime/management-state.js';
-import { recordFixtureQueuedRecovery, recordFixtureWorkflowCandidate, selectFixtureDecisionRoles, selectPrePinWorkflowSchema } from '../fixtures/onboarding/workflow-decisions.js';
+import { recordFixtureQueuedRecovery, recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { selectWorkflowSchemaBeforeRuntimePins } from '../config/state/fixtures/prior-workflow-schema.js';
 
 vi.mock('node:child_process', { spy: true });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
@@ -105,9 +106,7 @@ async function mockNativeRecovery(path: string, launcher: string, release: strin
 
 it('recovers and deduplicates the original decision after two rotations without changing activation', async () => {
   await recoveryFixture(async ({ recover, refuse, runtime, root, previous, output, config, path, publish }) => {
-    const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
-    try { selectPrePinWorkflowSchema(database); }
-    finally { database.close(); }
+    selectWorkflowSchemaBeforeRuntimePins(workflowDatabasePath(config));
     const saved = readlinkSync(previous), current = readlinkSync(join(root, 'current'));
     const write = publish.getMockImplementation()!;
     publish.mockImplementationOnce((...args) => {
@@ -148,9 +147,10 @@ it('recovers the numbered checkpoint of the recorded queue child and rejects a f
       const verifyAssignment = () => expect(publishRecoveredDecision(path, assignment, candidate)).rejects.toThrow('recorded legacy assignment');
       db.exec("UPDATE workflow_queue_task SET parent = 'foreign'");
       await verifyAssignment();
+      const { revision } = db.prepare('SELECT revision FROM workflow_schema').get()!;
       db.exec("UPDATE workflow_queue_task SET parent = 'parent'; UPDATE workflow_schema SET revision = 7");
       await verifyAssignment();
-      db.exec('UPDATE workflow_schema SET revision = 10');
+      db.prepare('UPDATE workflow_schema SET revision = ?').run(revision);
       db.prepare('UPDATE workflow_runtime_pin SET source = ?, sha = ? WHERE operation = ?').run('/other/release', sha, key);
     } finally { db.close(); }
     await refuse('without a runtime pin');

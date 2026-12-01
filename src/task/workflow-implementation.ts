@@ -33,6 +33,10 @@ type Submission = { pr: number; head: string };
 export function implementationRoute(configPath: string, issue: number) {
   const config = loadConfig(configPath);
   assertManagementRunning(config, configPath);
+  return resolveImplementationRoute(configPath, issue, config);
+}
+
+function resolveImplementationRoute(configPath: string, issue: number, config: ReturnType<typeof loadConfig>) {
   const installation = config.t3?.management;
   const repository = config.githubReadiness?.repository;
   if (!installation || (installation.params.issue !== issue && !(queueCapacity(config) && readWorkflowTaskState(config, configPath, issue))) || !repository) {
@@ -79,8 +83,8 @@ export async function submitImplementation(configPath: string, assignment: Workf
   if (receiptValue.pr !== submission.pr || receiptValue.head !== submission.head) {
     throw new VerbRefusal('Implementation submission differs from the verified T3 step result.');
   }
-  const route = implementationRoute(configPath, assignment.issue);
-  assertCurrentWorkflowScope(await assignWorkflowTask(configPath, assignment.issue), assignment, 'implementation submission');
+  const route = resolveImplementationRoute(configPath, assignment.issue, config);
+  assertCurrentWorkflowScope(await assignWorkflowTask(configPath, assignment.issue, true), assignment, 'implementation submission');
   verifyWorkflowPull(route, assignment.issue, submission);
   return recordWorkflowCandidate(config, managementKey(configPath), assignment, thread,
     { repository: route.repository, pr: submission.pr, head: submission.head }, rework?.previous);
