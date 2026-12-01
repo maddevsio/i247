@@ -11,14 +11,20 @@ export function migrationPlacementErrors(root: string, source: string[]) {
   if (!source.includes('config/state/workflow-migrations.ts')) return [];
   const filenames = source.filter(path => path.startsWith('config/state/migrations/')).sort();
   const index = readFileSync(join(root, indexPath), 'utf8');
-  const imports = [...index.matchAll(/from '\.\/migrations\/([^']+)\.js'/g)].map(match => match[1] + '.ts');
+  const imports = new Map([...index.matchAll(/^import (\w+) from '\.\/migrations\/([^']+)\.js';$/gm)]
+    .map(([, binding, filename]) => [binding, filename + '.ts']));
+  const registry = /^const migrations = \[([\s\S]*?)\];$/m.exec(index)?.[1];
+  const applied = registry?.split(',').map(binding => binding.trim()).map(binding => imports.get(binding));
+  if (!applied || applied.length > filenames.length) {
+    return [`Invalid migration execution registry in ${indexPath}. List each migration once in revision order.`];
+  }
   return filenames.flatMap((path, ordinal) => {
     const filename = path.slice('config/state/migrations/'.length);
     const number = String(ordinal + 1).padStart(revisionWidth, '0');
     if (!/^[0-9]{4}-[a-z][a-z0-9-]*\.ts$/.test(filename) || !filename.startsWith(`${number}-`)) {
       return [`Invalid migration: ${directory}/${filename} (expected ${number}-<purpose>.ts)`];
     }
-    if (filename !== imports[ordinal]) return [`Missing ordered migration import: ${directory}/${filename} in ${indexPath}`];
+    if (filename !== applied[ordinal]) return [`Missing or out-of-order migration in execution registry: ${directory}/${filename} in ${indexPath}`];
     return [];
   });
 }
