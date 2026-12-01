@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
-import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
+import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate, requireWorkflowSelection, stopManagement } from '../../src/runtime/management-state.js';
 import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { launchManagement } from '../../src/runtime/restart-management.js';
 import { resumeQueueCandidates, saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';
@@ -30,6 +30,7 @@ it('restores the saved candidate and worker under one replacement management run
       const assignment = (await recordQueueAssignment(config, key, work, approve))!;
       await bindWorkflowImplementer(config, key, assignment, worker);
       await stopManagement(config, key);
+      await expect(requireWorkflowSelection(config, key, assignment.issue, true)).resolves.toEqual(assignment);
       await expect(recordQueueAssignment(config, key, { ...work, issue: 879 }, approve)).rejects.toThrow('STOP is active');
       await recordWorkflowCandidate(config, key, assignment, worker, candidate);
       await expect(saveQueueCandidateOnStop(path, assignment)).resolves.toBe(true);
@@ -39,7 +40,9 @@ it('restores the saved candidate and worker under one replacement management run
       const start = vi.fn(() => replacement);
       await expect(launchManagement(config, path, key, start)).resolves.toEqual(replacement);
       const moved = { ...assignment, run: 'replacement/issue-878' };
-      await expect(resumeQueueCandidates(path, replacement.runId, coordinator))
+      await expect(resumeQueueCandidates(path, prior.runId, coordinator)).rejects.toThrow('requires the current management run');
+      await expect(resumeQueueCandidates(path, replacement.runId, { ...coordinator, environment: 'foreign' })).rejects.toThrow('another environment');
+      await expect(resumeQueueCandidates(path, replacement.runId, { threadId: coordinator.threadId }))
         .resolves.toEqual([{ assignment: moved, candidate, worker }]);
       await expect(saveQueueCandidateOnStop(path, moved)).resolves.toBe(false);
       await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([]);
