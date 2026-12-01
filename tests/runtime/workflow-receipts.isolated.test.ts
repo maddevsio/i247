@@ -73,11 +73,11 @@ it('requires terminal metadata for the exact retained workflow with a long journ
   vi.mocked(cliCommand).mockClear();
   try {
     const fixtures = ['stopped', 'waiting'].map(status => ({
-      run: { ...parent.run, runId: status, status }, steps: [],
+      run: { ...parent.run, runId: status, status, detail: 'queue checkpoint' }, steps: [],
     }));
     writeT3WorkflowJournal(host.path, fixtures, 'stopped');
     await expect(verifyTerminalManagementRun('stopped', workflow)).resolves.toBeUndefined();
-    await expect(verifyTerminalManagementRun('waiting', workflow)).rejects.toThrow('must reach a terminal state');
+    await expect(verifyTerminalManagementRun('waiting', workflow)).rejects.toThrow('waiting: queue checkpoint');
     await expect(verifyTerminalManagementRun('missing', workflow)).rejects.toThrow('must reach a terminal state');
     await expect(verifyTerminalManagementRun('stopped', 'different-workflow')).rejects.toThrow('must reach a terminal state');
     writeT3WorkflowJournal(host.path, [
@@ -86,6 +86,9 @@ it('requires terminal metadata for the exact retained workflow with a long journ
     ], 'stopped');
     await expect(verifyTerminalManagementRun('stopped', workflow))
       .rejects.toThrow('Task workflow child must reach a terminal state before update (paused: record-candidate: write refused)');
+    writeT3WorkflowJournal(host.path, [{ run: { ...child.run, parentRunId: 'stopped', status: 'running' }, steps: [] }], 'stopped');
+    await expect(verifyTerminalManagementRun('stopped', workflow))
+      .rejects.toThrow('Task workflow child must reach a terminal state before update (running).');
     expect(cliCommand).not.toHaveBeenCalled();
   } finally {
     host.remove();
