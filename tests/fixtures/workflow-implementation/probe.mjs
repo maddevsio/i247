@@ -246,6 +246,7 @@ const queuedCandidate = selected => ({ ...candidate(before), pr: selected.issue 
 async function checkQueueDelivery(input) {
   const parallel = failure.startsWith('parallel-delivery');
   const restoring = failure === 'resume-delivery';
+  const stageFailure = failure === 'delivery-stage-exhausted';
   const count = parallel ? 2 : 1;
   let refreshed = { ...checked, base: 'e'.repeat(40), tested: 'f'.repeat(40), runId: 43 };
   let headBase = checked.base;
@@ -276,7 +277,11 @@ async function checkQueueDelivery(input) {
       return { ...assignment, issue, run: `${assignment.run}/issue-${issue}` };
     },
     reportOutcome: async (_path, scope, { reason }) => { events.push({ name: 'reported', issue: scope.issue, reason }); return true; },
-    releaseSlot: async (_path, scope) => { released.push(scope.issue); return true; },
+    releaseSlot: async (_path, scope, delivered) => {
+      if (stageFailure) assert.equal(delivered, false);
+      released.push(scope.issue); return true;
+    },
+    stage: () => { if (stageFailure) throw new Error('GitHub temporarily unavailable during batch staging'); return false; },
     saveCandidate: () => failure === 'delivery-stop' && attempts === 1,
     deliver: async (_path, actor, selected, revision, signal) => {
       assert(signal instanceof AbortSignal);
@@ -328,7 +333,11 @@ async function checkQueueDelivery(input) {
   assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, restoring ? 0 : count);
   assert(!events.some(event => event.name === 'open-implementer'));
   assert.equal(released.length, failure === 'delivery-stop' ? 0 : count);
-  if (restoring) {
+  if (stageFailure) {
+    assert.equal(attempts, 0);
+    assert.deepEqual(events.filter(event => event.name.endsWith('-retry')).map(event => event.timeout), ['1 millis', '2 millis', '4 millis', '8 millis']);
+    assert.match(events.find(event => event.name === 'reported').reason, /Delivery retry budget exhausted.*batch staging/);
+  } else if (restoring) {
     assert.equal(attempts, 1);
     assert.equal(ciRequests.length, 0);
   } else if (parallel) {
@@ -556,7 +565,7 @@ try {
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', restoreWorkflowDecision: 'restoreDecision', checkWorkflowDeliveryAdmission: 'admit' });
 
-  writeFileSync(join(sandbox, 'runtime/workflow-check-process.js'), 'export const runWorkflowCheck = async () => false;');
+  writeFileSync(join(sandbox, 'runtime/workflow-check-process.js'), 'export const runWorkflowCheck = async () => globalThis.i247Fixture.stage?.() ?? false;');
   const { task } = await import('../../../workflows/v39/task-implementation/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
   const expectOutcome = async (blocker) => {
@@ -613,7 +622,7 @@ try {
     }
   } else if (failure === 'supervisor-handoff') {
     await checkSupervisorHandoff(input);
-  } else if (['delivery', 'delivery-stop', 'delivery-recheck-stopped', 'resume-delivery', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
+  } else if (['delivery', 'delivery-stage-exhausted', 'delivery-stop', 'delivery-recheck-stopped', 'resume-delivery', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
     await checkQueueDelivery(input);
   } else if (['queue-admission-failure', 'queue-refill'].includes(failure)) {
     await checkQueueContinuity(input);

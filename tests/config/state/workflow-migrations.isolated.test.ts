@@ -143,3 +143,18 @@ it('reports a migration refusal from the prepared command and propagates an unex
     }
   });
 });
+
+it('rolls back an earlier revision when a later schema migration fails', () => {
+  const { config, path, remove } = startupFixture();
+  const sqlite = workflowDatabasePath(config);
+  const key = managementKey(path);
+  migrateWorkflowDatabase(sqlite, key);
+  const database = new Open(sqlite);
+  onTestFinished(() => { database.close(); remove(); });
+  selectPriorWorkflowSchema(database, 1);
+  database.exec('CREATE TABLE workflow_revision_decision (conflict TEXT)');
+  expect(() => migrateWorkflowDatabase(sqlite, key)).toThrow('workflow_revision_decision already exists');
+  expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 });
+  expect(database.prepare("SELECT name FROM sqlite_schema WHERE name IN ('management_fact', 'workflow_schema')").all()).toEqual([]);
+  expect(database.prepare('PRAGMA table_info(management_run)').all().map(column => column.name)).not.toContain('exact_ci');
+});

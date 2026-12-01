@@ -273,10 +273,8 @@ verification:
 githubReadiness:
   # Optional ordered heading names; English defaults, independent of language.
   # taskSections: ["Problem / goal", "In scope", "Out of scope", "Acceptance criteria"]
-  # intakeApprovals:
-  #   "123":
-  #     authorId: "GitHub user node ID"
-  #     requirements: "Canonical requirements SHA-256"
+  # Optional GitHub logins trusted to apply READY after a requirements edit.
+  # trustedApprovers: [maintainer-login]
   repository: example-org/example-repo
   bodyWriter: example-bot
   # Optional managed issue ownership label.

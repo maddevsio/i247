@@ -4,6 +4,7 @@ import { bindTaskCheckout } from './task-checkout.js';
 import { z } from 'zod';
 import { validateDecisionNotes } from '../publication/decisions.js';
 import { github } from '../pr/pr-observation.js';
+import { requirements } from '../publication/github-requirements.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { VerbContext } from './task-verb-context.js';
@@ -12,6 +13,9 @@ import { hash, positive, type OwnedVerbInput } from './task-verb-input.js';
 export function prepareVerbCandidate(context: VerbContext, input: OwnedVerbInput, checkout?: string, progress?: (message: string) => void) {
   const { decision, actor, settings, candidateFacts } = context;
   const assignment = ownedAssignment(context, input);
+  if (input.command === 'task-start' && requirements(context.issue.body, settings.taskSections).hash !== context.state?.requirements.hash) {
+    throw new VerbRefusal('The approved requirements changed. Run task-reconcile before starting the assignment.');
+  }
   const pull = candidatePull(context, input);
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   const candidate = { ...context, input, assignment, pull, checkout };

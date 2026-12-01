@@ -283,7 +283,7 @@ apply without new delivery behavior or channels.
 | --- | --- |
 | Select, publish, launch or restart an installed workflow | `src/runtime/` owns the installation and run lifecycle. |
 | Query issue readiness or admit an assignment | `src/sensors/` owns observations and `src/task/` applies assignment policy. |
-| Call T3 orchestration or decode its receipts | Follow the T3 adapters in `src/runtime/` and keep transport separate from lifecycle decisions. |
+| Call T3 orchestration or decode its receipts | Use `src/t3/` for transport and thread projections. |
 | Validate a workflow configuration field | `src/config/` owns the schema and configuration validation. |
 | Add a workflow runtime dependency | Put it in the release's `workflows/v<N>/` directory alongside its callers. |
 

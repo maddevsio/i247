@@ -99,21 +99,21 @@ function admitIssue(lane: Lane, round: string, issue: number, observed: typeof p
 
 function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type, resume?: Resume) {
   if (resume?.progress?.delivery) {
-    const blocked = yield* deliverAcceptedCandidate(lane, round, assignment, { ...resume.candidate, ci: resume.progress });
-    if (blocked) return blocked;
-    return yield* releaseSlot(lane, round, assignment, true);
+    return yield* finishDelivery(lane, round, assignment, { ...resume.candidate, ci: resume.progress });
   }
   const { configPath, runtimeRoot, launcherPath } = lane;
   const finished = yield* T3.invoke(`run-queued-task-${assignment.issue}`, task, { configPath, runtimeRoot, launcherPath, assignment, recheck: undefined, resume }, { key: assignment.run });
-  if (finished.outcome === 'completed') {
-    const blocked = yield* deliverAcceptedCandidate(lane, round, assignment, finished.value);
-    if (blocked) return blocked;
-  } else if (finished.reason === savedForRestart) {
-    return 'STOP is active';
-  } else {
-    yield* reportBlocker(lane, round, assignment, finished.reason);
-  }
-  return yield* releaseSlot(lane, round, assignment, finished.outcome === 'completed');
+  if (finished.outcome === 'completed') return yield* finishDelivery(lane, round, assignment, finished.value);
+  if (finished.reason === savedForRestart) return 'STOP is active';
+  yield* reportBlocker(lane, round, assignment, finished.reason);
+  return yield* releaseSlot(lane, round, assignment, false);
+}
+
+function* finishDelivery(lane: Lane, round: string, assignment: typeof scope.Type, candidate: Accepted) {
+  const outcome = yield* deliverAcceptedCandidate(lane, round, assignment, candidate);
+  if (outcome.status === 'stopped') return 'STOP is active';
+  if (outcome.reason) yield* reportBlocker(lane, round, assignment, outcome.reason);
+  return yield* releaseSlot(lane, round, assignment, outcome.status === 'delivered');
 }
 
 function* releaseSlot(lane: Lane, round: string, assignment: typeof scope.Type, delivered: boolean) {
@@ -138,34 +138,43 @@ const deliveryResult = Schema.Struct({
   reason: Schema.NullOr(Schema.String),
 });
 
+const deliveryAttempts = 5;
+const deliveryRetryCeilingMs = 60_000;
+
 function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof scope.Type, initial: Accepted) {
   let accepted = initial;
-  for (let attempt = 1; ; attempt++) {
+  let reason = 'The live CI revision kept changing.';
+  for (let attempt = 1; attempt <= deliveryAttempts; attempt++) {
     const step = `${round}-deliver-${attempt}`;
     const { base, tested } = accepted.ci;
-    if (!base || !tested) return 'Accepted candidate has no exact CI revision';
+    if (!base || !tested) return { status: 'blocked', reason: 'Accepted candidate has no exact CI revision' };
     const approval = { base, tested };
-    const selected = { assignment, candidate: accepted, approval };
-    const staged = yield* stageDelivery(step, lane, selected);
-    if (staged === null) return 'STOP is active';
-    if (staged) yield* T3.wait(`${step}-collect`, { returns: Schema.String, timeout: '5 seconds' });
-    const outcome = yield* deliver(step, lane, selected, staged);
-    if (outcome.status === 'stopped') return 'STOP is active';
-    if (outcome.status === 'delivered') return null;
-    if (outcome.status === 'stale') {
+    const outcome = yield* attemptDelivery(step, lane, { assignment, candidate: accepted, approval });
+    if (outcome.status === 'stopped' || outcome.status === 'delivered') return outcome;
+    if (outcome.reason) reason = outcome.reason;
+    if (outcome.status === 'stale' && attempt < deliveryAttempts) {
       const refreshed: { outcome: 'completed'; value: Accepted } | { outcome: 'stopped' | 'skipped' | 'cancelled'; reason: string }
         = yield* invokeRecheck(lane, assignment, accepted, attempt);
       if (refreshed.outcome !== 'completed') {
         if (refreshed.reason === savedForRestart || (yield* T3.step(`${step}-recheck-stop`, { returns: Schema.Boolean },
-          Effect.tryPromise(() => saveDeliveryOnStop(lane, assignment, { base, tested }))))) return 'STOP is active';
-        yield* reportBlocker(lane, round, assignment, refreshed.reason);
-        return null;
+          Effect.tryPromise(() => saveDeliveryOnStop(lane, assignment, approval))))) return { status: 'stopped', reason: null };
+        return { status: 'blocked', reason: refreshed.reason };
       }
       accepted = refreshed.value;
-      continue;
+    } else if (attempt < deliveryAttempts) {
+      const waitMs = Math.min(deliveryRetryCeilingMs, lane.waitMs * 2 ** (attempt - 1));
+      yield* T3.wait(`${step}-retry`, { returns: Schema.String, timeout: `${waitMs} millis` });
     }
-    yield* T3.wait(`${step}-retry`, { returns: Schema.String, timeout: `${lane.waitMs} millis` });
   }
+  return { status: 'blocked', reason: `Delivery retry budget exhausted. ${reason}` };
+}
+
+function* attemptDelivery(step: string, lane: Lane, selected: Selected) {
+  const staged = yield* stageDelivery(step, lane, selected);
+  if (staged.stopped) return { status: 'stopped', reason: null };
+  if (staged.reason) return { status: 'blocked', reason: staged.reason };
+  if (staged.batch) yield* T3.wait(`${step}-collect`, { returns: Schema.String, timeout: '5 seconds' });
+  return yield* deliver(step, lane, selected, staged.batch);
 }
 
 function invokeRecheck(lane: Lane, assignment: typeof scope.Type, candidate: Accepted, ordinal: number) {
@@ -187,16 +196,20 @@ async function executeBatchStep<Method extends keyof BatchOperations>(method: Me
     [lane.configPath, { role: lane.role, sessionId: lane.coordinator.threadId }, selected], signal);
 }
 
+const stagingResult = Schema.Struct({ stopped: Schema.Boolean, batch: Schema.Boolean, reason: Schema.NullOr(Schema.String) });
+
 function stageDelivery(step: string, lane: Lane, selected: Selected) {
-  return T3.step(`${step}-stage`, { returns: Schema.NullOr(Schema.Boolean) }, Effect.tryPromise(async signal => {
-    if (await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return null;
+  return T3.step(`${step}-stage`, { returns: stagingResult }, Effect.tryPromise(async signal => {
+    const stopped = { stopped: true, batch: false, reason: null };
+    if (await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return stopped;
     try {
-      return await executeBatchStep('stageAcceptedWorkflowDelivery', lane, selected, signal);
+      const batch = await executeBatchStep('stageAcceptedWorkflowDelivery', lane, selected, signal);
+      return { stopped: false, batch, reason: null };
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof Error && error.message === 'STOP is active for this installation.'
-        && await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return null;
-      throw error;
+        && await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return stopped;
+      return { stopped: false, batch: false, reason: error instanceof Error ? error.message : 'Delivery staging failed' };
     }
   }));
 }

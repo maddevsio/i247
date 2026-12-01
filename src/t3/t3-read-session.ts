@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { z } from 'zod';
-import { cliCommand, nodeEnvironment } from './cli-command.js';
+import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 import { t3Refusal } from './t3-read-transport.js';
 
 const sessionSchema = z.object({ sessionId: z.string().min(1), token: z.string().regex(/^[!-~]+$/) });

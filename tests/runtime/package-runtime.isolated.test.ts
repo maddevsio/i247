@@ -68,6 +68,7 @@ function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i
   mkdirSync(join(content, 'dist'), { recursive: true });
   cpSync('workflows', join(content, 'workflows'), { recursive: true });
   cpSync('bin', join(content, 'bin'), { recursive: true, filter: path => !path.endsWith('/i247') });
+  cpSync('scripts/build', join(content, 'scripts/build'), { recursive: true });
   chmodSync(join(content, 'bin/i247.mjs'), mode);
   writeFileSync(join(content, 'dist/release.json'), JSON.stringify({ sha }));
   writeFileSync(join(content, 'dist/main.js'), entry);
@@ -250,8 +251,8 @@ it('creates workflow SQLite on update and on the already-active artifact path', 
   expect(existsSync(sqlite)).toBe(false);
   await update(artifact);
   const current = readlinkSync(join(root, 'current'));
-  const mounted = join(temp.path, 't3-home/workflows/v39/management.ts');
-  const workflow = readFileSync('workflows/v39/management.ts', 'utf8');
+  const mounted = join(temp.path, 't3-home/workflows/i247-management.39.ts');
+  const workflow = readFileSync('workflows/i247-management.39.ts', 'utf8');
   expect(readFileSync(mounted, 'utf8')).toBe(workflow);
   writeFileSync(mounted, 'different deployed workflow');
   expect(() => update(fixturePackage(nextSha), nextSha)).toThrow('Installed workflow differs');

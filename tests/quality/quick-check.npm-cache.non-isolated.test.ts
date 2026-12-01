@@ -99,7 +99,8 @@ async function seedCacheProject(scratch: string) {
   }
   await files.copyFile('Makefile', paths.join(project, 'Makefile'));
 
-  await files.mkdir(paths.join(project, 'scripts'));
+  await files.mkdir(paths.join(project, 'scripts/build'), { recursive: true });
+  await files.copyFile('scripts/build/launcher-state.mjs', paths.join(project, 'scripts/build/launcher-state.mjs'));
 
   await files.copyFile('scripts/check-prerequisites.sh', paths.join(project, 'scripts/check-prerequisites.sh'));
 
