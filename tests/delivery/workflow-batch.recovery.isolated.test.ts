@@ -209,3 +209,35 @@ it.each(['protected base', 'wrong prefix parents'])('uses serial admission when 
     expect(write.mock.calls.some(([, args]) => String(args.at(-1)).endsWith(':refs/heads/main'))).toBe(false);
   });
 });
+
+
+it.each`
+  report
+  ${'remote rejected'}
+  ${'rejected'}
+  ${'remote failure'}
+`('handles a Git push status of $report for the unchanged base', async ({ report }) => {
+  await withBatchDelivery(async ({ state, write, merges, closes, stage, deliver, items }) => {
+    const push = write.getMockImplementation()!;
+    write.mockImplementation((...call) => {
+      const args = call[1];
+      if (!String(args.at(-1)).endsWith(':refs/heads/main')) return push(...call);
+      expect(args).toContain('--porcelain');
+      throw Object.assign(new Error('git push failed'), {
+        stdout: `To https://github.com/team/target.git\n!\t${work[0].prefix}:refs/heads/main\t[${report}] (pre-receive hook declined)\nDone\n`,
+      });
+    });
+    await stage();
+    if (report === 'remote failure') {
+      await expect(deliver()).rejects.toThrow('Batch prefix push refused or uncertain');
+      expect({ merges, closes, base: state.base }).toEqual({ merges: [], closes: [], base: items[0].approval.base });
+      expect(state.ref).toContain(work[2].prefix);
+    } else {
+      await expect(deliver()).resolves.toMatchObject({ status: 'delivered' });
+      expect(state.ref).toBe('');
+      expect(merges).toEqual([items[0].candidate.pr]);
+      expect(closes).toEqual([items[0].assignment.issue]);
+      expect(write.mock.calls.filter(([, args]) => args[0] === 'pr')).toHaveLength(1);
+    }
+  });
+});

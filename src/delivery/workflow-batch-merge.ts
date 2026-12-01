@@ -32,9 +32,19 @@ export function pushTestedBatchPrefix(config: FactoryConfig, candidate: Workflow
   guard();
   const ref = `refs/heads/${intent.base_ref}`;
   try {
-    githubExec('git', ['push', `--force-with-lease=${ref}:${intent.base}`, remote, `${intent.tested}:${ref}`], options);
+    githubExec('git', ['push', '--porcelain', `--force-with-lease=${ref}:${intent.base}`, remote, `${intent.tested}:${ref}`], { ...options, env: { ...process.env, LC_ALL: 'C' } });
   } catch (error) {
+    if (pushRejected(error, ref)) throw new VerbRefusal('Git rejected the tested batch prefix.', { cause: error });
     throw new BatchPushUncertain('Batch prefix push refused or uncertain; inspect the base and PR before retrying.', { cause: error });
   }
   fastForwardPrimary(config.githubReadiness!.testFixture);
+}
+
+/** Use Git's per-ref status; a remote failure can still have updated the ref. */
+function pushRejected(error: unknown, ref: string) {
+  const stdout = String((error as { stdout?: unknown } | null)?.stdout ?? '');
+  return stdout.split(/\r?\n/).some(line => {
+    const [flag, update, summary] = line.split('\t');
+    return flag === '!' && update?.endsWith(`:${ref}`) && /^\[(?:remote )?rejected\](?: |$)/.test(summary);
+  });
 }
