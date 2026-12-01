@@ -1,6 +1,6 @@
 import { queuePasses } from './management-queue-v32.ts';
 import { candidateReceipt, guardedDelivery } from './management-delivery-v29.ts';
-import { continuousRolePasses } from './management-role-pass-v29.ts';
+import { continuousRolePasses } from './management-role-pass-v30.ts';
 import { coordinatorFlowPasses, observeCoordinatorReadiness } from './coordinator-flow.ts';
 import { notificationReceipt } from './v17/notification.ts';
 import { openRole, runtime, scope, taskOperations } from './v9/shared.ts';
