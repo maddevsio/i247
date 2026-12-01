@@ -123,7 +123,7 @@ policy:
 tasks:
   {
     driver: native,
-    maxActive: 8,
+    maxActive: 4,
     stall: { afterHours: 1, ownReturns: 2, externalReturns: 2 }
   }
 root: .
