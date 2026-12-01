@@ -216,6 +216,7 @@ it.each`
   ${'remote rejected'}
   ${'rejected'}
   ${'remote failure'}
+  ${'unsupported atomic push'}
 `('handles a Git push status of $report for the unchanged base', async ({ report }) => {
   await withBatchDelivery(async ({ state, write, merges, closes, stage, deliver, items }) => {
     const push = write.getMockImplementation()!;
@@ -223,6 +224,9 @@ it.each`
       const args = call[1];
       if (!String(args.at(-1)).endsWith(':refs/heads/main')) return push(...call);
       expect(args).toContain('--porcelain');
+      if (report === 'unsupported atomic push') {
+        throw Object.assign(new Error('git push failed'), { stderr: 'fatal: the receiving end does not support --atomic push\n' });
+      }
       throw Object.assign(new Error('git push failed'), {
         stdout: `To https://github.com/team/target.git\n!\t${work[0].prefix}:refs/heads/main\t[${report}] (pre-receive hook declined)\nDone\n`,
       });

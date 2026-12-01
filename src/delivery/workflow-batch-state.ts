@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { commitShaSchema as sha } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { deliveryExecution } from '../config/delivery-config.js';
+import { throttleQueueLimit } from '../throttle/throttle-runtime.js';
 import type { FactoryConfig } from '../config/config.js';
 import { managementKey, readManagement, updateManagement, withWorkflowCandidate } from '../runtime/management-state.js';
 import { batchCandidate } from './delivery-batch-candidate.js';
@@ -13,6 +15,11 @@ const ready = z.object({
 export type BatchReady = z.infer<typeof ready>;
 const retained = z.object({ batch: batchCandidate, selected: ready.array() });
 export type BatchPlan = z.infer<typeof retained>;
+
+export function workflowBatchLimit(config: FactoryConfig) {
+  if (config.delivery.freshness !== 'merge-result') return 1;
+  return throttleQueueLimit(config, config.id, deliveryExecution(config.delivery).batchMax);
+}
 
 export function registerBatchReady(config: FactoryConfig, path: string, { assignment, candidate, approval }: BatchReady) {
   return withWorkflowCandidate(config, managementKey(path), assignment, candidate, database => {

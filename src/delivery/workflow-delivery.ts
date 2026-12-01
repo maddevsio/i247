@@ -24,6 +24,7 @@ import { closeAndReadback, mergeAndReadback } from './delivery.js';
 import { deleteDeliveredBranch } from './delivery-branch.js';
 import type { DeliveryPull } from './delivery-forge.js';
 import { githubDelivery } from './github-delivery.js';
+import { workflowBatchLimit } from './workflow-batch-state.js';
 import { pushTestedBatchPrefix } from './workflow-batch-merge.js';
 import { requireWorkflowScope } from './github-delivery-refusal.js';
 import { requireDeliveryWriter } from './github-delivery-schema.js';
@@ -34,7 +35,7 @@ const viewer = z.object({ login: z.string().min(1) });
 
 type Route = ReturnType<typeof implementationRoute>;
 type Settings = ReturnType<typeof readinessForIssue>;
-type BatchRevision = { revision: WorkflowDecisionRevision; approval: WorkflowDecisionRevision; evidence: { candidate: string; run: string } };
+type BatchRevision = { size: number; revision: WorkflowDecisionRevision; approval: WorkflowDecisionRevision; evidence: { candidate: string; run: string } };
 type Selected = { assignment: WorkflowAssignment; candidate: WorkflowCandidate };
 
 export async function deliverWorkflow(config: FactoryConfig, actor: Actor, raw: unknown, path: string, expected?: Selected, batch?: BatchRevision) {
@@ -89,16 +90,16 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
   const settings = readinessForIssue({ ...config.githubReadiness!, delivery: config.delivery, invocationConfigPath: path,
     tasks: config.tasks, priorities: config.priorities, root: config.root, policy: config.policy }, assignment.issue);
   let intent: WorkflowDeliveryIntent | null = null;
-  const guard = () => admitWorkflowMerge(path, actor, selected, intent!, Boolean(batch));
+  const guard = () => admitWorkflowMerge(path, actor, selected, intent!, batch);
   const forge = githubDelivery({ ...settings, beforeMerge: guard }, candidate.pr);
   requireDeliveryWriter(settings, viewer.parse(github('user')).login);
   const before = forge.pull();
   requireSelectedPull(before, route, candidate);
-  if (!before.merged && (before.draft || before.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR.');
+  if (!before.merged) requireReadyPull(before);
   intent = before.merged ? pendingWorkflowDelivery(config, path, selected) : await planWorkflowDelivery(config, path, route, selected, settings, batch);
   if (!intent) throw new VerbRefusal('GitHub reports a merge without a retained T3 delivery receipt.');
   await admitWriter();
-  const merge = batch ? () => pushTestedBatchPrefix(config, candidate, intent!, guard) : forge.merge;
+  const merge = batch ? () => pushTestedBatchPrefix(config, candidate, intent!, before.head.ref, guard) : forge.merge;
   const finished = mergeAndReadback({ ...forge, merge }, before);
   requireSelectedPull(finished, route, candidate);
   const verification = observeDeliveryVerification(settings, candidate.pr, finished, { expectedBase: intent.base, testedMerge: intent.tested });
@@ -116,6 +117,10 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
   return { command: 'deliver', alias: roleAlias(config, actor.role), requestId: `deliver-${assignment.issue}-${candidate.pr}-${candidate.head}`,
     head: candidate.head, merged: true, closed: true,
     verification, branchCleanup, next: 'Report the verified merge and issue closure to the coordinator.' };
+}
+
+function requireReadyPull(pull: { merged: boolean; draft: boolean; state: string }) {
+  if (pull.merged || pull.draft || pull.state !== 'open') throw new VerbRefusal('Delivery requires an open, ready PR.');
 }
 
 function requireSelectedPull(pull: DeliveryPull, route: Route, candidate: WorkflowCandidate) {
@@ -138,12 +143,16 @@ async function planWorkflowDelivery(config: FactoryConfig, path: string, route: 
   return rememberWorkflowDelivery(config, path, selected, route.base, { base: ci.base, tested: ci.tested });
 }
 
-function admitWorkflowMerge(path: string, actor: Actor, { assignment, candidate }: Selected, intent: WorkflowDeliveryIntent, batch: boolean) {
+function admitWorkflowMerge(path: string, actor: Actor, { assignment, candidate }: Selected, intent: WorkflowDeliveryIntent, batch?: BatchRevision) {
   const current = loadConfig(path);
   authorize(current, actor, 'github.update');
   authorize(current, actor, 'delivery.execute');
-  const ref = verifyWorkflowPull(implementationRoute(path, assignment.issue), assignment.issue, candidate);
-  if (ref !== intent.base_ref || !matchesDeliveryRevision(candidate, intent, current.delivery.freshness, batch)) {
+  if (batch && batch.size > workflowBatchLimit(current)) throw new VerbRefusal('The retained batch exceeds the current delivery limit.');
+  const route = implementationRoute(path, assignment.issue);
+  const raw = github(`repos/${route.repository}/pulls/${candidate.pr}`);
+  requireReadyPull(deliveryPullResponse.parse(raw));
+  const ref = verifyWorkflowPull(route, assignment.issue, candidate, raw);
+  if (ref !== intent.base_ref || !matchesDeliveryRevision(candidate, intent, current.delivery.freshness, Boolean(batch))) {
     throw new VerbRefusal('The exact GitHub delivery tuple changed before merge.');
   }
   const selected = readWorkflowTaskState(current, path, assignment.issue);
