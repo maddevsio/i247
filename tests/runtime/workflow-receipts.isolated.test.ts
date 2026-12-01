@@ -80,6 +80,12 @@ it('requires terminal metadata for the exact retained workflow with a long journ
     await expect(verifyTerminalManagementRun('waiting', workflow)).rejects.toThrow('must reach a terminal state');
     await expect(verifyTerminalManagementRun('missing', workflow)).rejects.toThrow('must reach a terminal state');
     await expect(verifyTerminalManagementRun('stopped', 'different-workflow')).rejects.toThrow('must reach a terminal state');
+    writeT3WorkflowJournal(host.path, [
+      ...fixtures,
+      { run: { ...child.run, parentRunId: 'stopped', status: 'paused', detail: 'record-candidate: write refused' }, steps: [] },
+    ], 'stopped');
+    await expect(verifyTerminalManagementRun('stopped', workflow))
+      .rejects.toThrow('Task workflow child must reach a terminal state before update (paused: record-candidate: write refused)');
     expect(cliCommand).not.toHaveBeenCalled();
   } finally {
     host.remove();

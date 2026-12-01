@@ -64,15 +64,16 @@ export async function observeWorkflowClaim(configPath: string, issue: number, re
   }
 }
 
-export async function assignWorkflowTask(configPath: string, issue: number) {
+export async function assignWorkflowTask(configPath: string, issue: number, finalizing = false) {
   const config = loadConfig(configPath);
-  if (!queueCapacity(config)) {
+  const queued = Boolean(queueCapacity(config));
+  if (!queued && !finalizing) {
     const { contract, key } = selected(configPath, issue);
     await requireWorkflowSelection(config, key, issue);
     return recordWorkflowAssignment(config, key, issue, () => observeScope(config, contract, issue));
   }
-  const assignment = await requireWorkflowSelection(config, managementKey(configPath), issue);
-  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, true) !== assignment.requirements) {
+  const assignment = await requireWorkflowSelection(config, managementKey(configPath), issue, finalizing);
+  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, queued) !== assignment.requirements) {
     throw new VerbRefusal('The assigned issue or its approved requirements changed.');
   }
   return assignment;

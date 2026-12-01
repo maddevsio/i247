@@ -126,9 +126,9 @@ export function currentManagementRun(config: FactoryConfig, key: string, operati
   return updateManagement(config, key, database => assignmentRun(database, operation));
 }
 
-export function requireWorkflowSelection(config: FactoryConfig, key: string, issue: number) {
+export function requireWorkflowSelection(config: FactoryConfig, key: string, issue: number, finalizing = false) {
   return updateManagement(config, key, database => {
-    const run = assignmentRun(database, key);
+    const run = finalizing ? recordedManagementRun(database, key) : assignmentRun(database, key);
     const row = database.prepare(`
       SELECT a.run, a.requirements FROM workflow_assignment a
       LEFT JOIN workflow_queue_task q ON q.run = a.run
@@ -164,7 +164,8 @@ export function bindWorkflowImplementer(config: FactoryConfig, key: string, assi
 }
 
 export function recordWorkflowCandidate(config: FactoryConfig, key: string, assignment: WorkflowAssignment, thread: WorkflowThread, candidate: WorkflowCandidate, previous?: WorkflowCandidate) {
-  return withWorkflowAssignment(config, key, assignment, database => {
+  return updateManagement(config, key, database => {
+    assertWorkflowAssignment(database, key, assignment, true);
     assertImplementer(database, assignment.run, thread);
     if (previous) {
       if (previous.pr !== candidate.pr || previous.repository !== candidate.repository || previous.head === candidate.head) {
@@ -272,8 +273,8 @@ export function withWorkflowAssignment<T>(config: FactoryConfig, key: string, as
   });
 }
 
-function assertWorkflowAssignment(database: DatabaseSync, key: string, assignment: WorkflowAssignment) {
-  const current = assignmentRun(database, key);
+function assertWorkflowAssignment(database: DatabaseSync, key: string, assignment: WorkflowAssignment, finalizing = false) {
+  const current = finalizing ? recordedManagementRun(database, key) : assignmentRun(database, key);
   const row = database.prepare(`
     SELECT a.issue, a.requirements, q.parent FROM workflow_assignment a
     LEFT JOIN workflow_queue_task q ON a.run = q.run WHERE a.run = ?

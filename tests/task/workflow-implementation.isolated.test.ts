@@ -32,7 +32,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     } };
     config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
     const configured = {
-      ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' } } },
+      ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' as const } } },
     };
     writeFileSync(path, stringify(configured));
     const key = managementKey(path);
@@ -82,11 +82,20 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     observe.mockReturnValueOnce({ default_branch: 'trunk' });
     expect(implementationRoute(path, 878)).toMatchObject({ base: 'trunk', branch, reworkLimit: 0 });
     expect(observe).toHaveBeenLastCalledWith('repos/team/target');
-    await stopManagement(config, key);
-    await expect(prepareImplementationRework(path, assignment, owner, next)).rejects.toThrow('STOP is active');
-    await expect(submitImplementation(path, assignment, owner, next, { attempt: 1, previous: prior })).rejects.toThrow('STOP is active');
+    await checkStoppedSubmission(configured, path, assignment, next, competing);
   });
 });
+
+async function checkStoppedSubmission(config: Parameters<typeof stopManagement>[0], path: string, assignment: Parameters<typeof submitImplementation>[1], previous: Parameters<typeof prepareImplementationRework>[3], next: typeof previous) {
+  config.t3!.management!.params.taskBase = base;
+  writeFileSync(path, stringify(config));
+  await stopManagement(config, managementKey(path));
+  await expect(prepareImplementationRework(path, assignment, owner, previous)).rejects.toThrow('STOP is active');
+  expect(() => implementationRoute(path, 878)).toThrow('STOP is active');
+  vi.mocked(receipts.verifyTaskAgentReceipt).mockResolvedValue(next);
+  vi.mocked(observation.github).mockReturnValue(observedPull(next.head));
+  await expect(submitImplementation(path, assignment, owner, next, { attempt: 2, previous })).resolves.toEqual(next);
+}
 
 it.each(['overlap-green', 'overlap-review', 'overlap-stale', 'sequential-review', 'supervisor-handoff', 'ci', 'review', 'acceptance', 'infra', 'delivery', 'delivery-stop', 'delivery-recheck-stopped', 'parallel-delivery', 'parallel-delivery-base-moved', 'queue-admission-failure', 'queue-refill', 'queue-intake', 'acceptance-limit', 'infinite', 'read-recovery', 'read-exhausted', 'infra-retry', 'infra-fix', 'infra-invalid', 'infra-no-decision', 'infra-wrong-worker', 'initial-no-run', 'initial-stale', 'pr-conflict', 'base-retry', 'base-fix', 'base-wrong-worker-fix', 'base-wrong-worker-retry'])('continues the same workflow for actionable %s results only', cause => {
   const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));

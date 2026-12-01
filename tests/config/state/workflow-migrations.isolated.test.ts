@@ -43,10 +43,13 @@ it('creates schema once and preserves the exact run, assignment and STOP on upgr
     const database = new Open(sqlite);
     try {
       expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
+      const terminal = vi.spyOn(receipts, 'verifyTerminalManagementRun').mockRejectedValueOnce(new Error('Task is paused at record-candidate'));
+      await expect(prepareWorkflowState(path)).rejects.toThrow('Task is paused at record-candidate');
+      expect(terminal).toHaveBeenCalledWith('retained', 'i247-management');
+      terminal.mockRejectedValueOnce(new Error('Still waiting'));
       selectPriorWorkflowSchema(database, 1);
       database.prepare('INSERT INTO workflow_decision (run, purpose, head, thread, environment, verdict, notes) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run('retained', 'review', 'old-head', 'reviewer', 'fixture', 'approve', 'Prior approval');
-      const terminal = vi.spyOn(receipts, 'verifyTerminalManagementRun').mockRejectedValueOnce(new Error('Still waiting'));
       await expect(prepareWorkflowState(path)).rejects.toThrow('Still waiting');
       expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
       expect(database.prepare("SELECT name FROM sqlite_schema WHERE name = 'management_fact'").get()).toBeUndefined();
