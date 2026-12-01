@@ -1,10 +1,10 @@
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
-import { loadConfig } from '../../src/config/config-file.js';
+import { loadConfig } from '../../src/config/file.js';
 import { boundedManagementSensorLists, roleSensorLists, managementSensorListsFromPath, readManagementSensors, validateRoleSensorLists } from '../../src/runtime/management-sensors.js';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { startManagement } from '../../src/runtime/start-management.js';
 import * as worker from '../../src/sensors/sensor-process.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';

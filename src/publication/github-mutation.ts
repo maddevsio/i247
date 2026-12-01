@@ -1,4 +1,4 @@
-import { selectedConfigSource } from '../config/config-source.js';
+import { selectedConfigSource } from '../config/source.js';
 import { readWorkflow } from '../config/workflow.js';
 import { retainedOperation, retainedDigest } from './mutation-retry.js';
 import { mutationPublication, mutationReceipt } from './mutation-receipt.js';
@@ -10,19 +10,19 @@ import { initialState } from './github-body-legacy.js';
 import { writeIssue } from './github-body-write.js';
 import { readBodyState, refusePendingPublication, type BodyState } from './github-body.js';
 import { requireDecisionAssignment } from '../task/github-decision-assignment.js';
-import { rethrowGithubRateLimit } from '../github/github-process.js';
+import { rethrowGithubRateLimit } from '../github/process.js';
 import { finishMutation, publicationError } from './github-publication.js';
 import { digest, refreshRequirements, requirements } from './github-requirements.js';
 import type { Decision, IssueResponse, Update } from '../task/github-update-input.js';
 import { issueResponse, retryInput } from '../task/github-update-input.js';
-import { github, observePull, readinessForIssue, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
-import { invocationConfigFlag } from '../config/config-source.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
+import { github, observePull, readinessForIssue, verifyBodyWriter, type ReadinessConfig } from '../pr/observation.js';
+import { invocationConfigFlag } from '../config/source.js';
+import type { PublicationObservations } from '../pr/status.js';
 import { retirePublications, supersedePublications } from './state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { requireReadyTask } from '../task/task-state.js';
+import { requireReadyTask } from '../task/state.js';
 import { requireIntakeApproval } from '../task/intake-approval.js';
-import { assertNativeIdentity } from '../native/native-read.js';
+import { assertNativeIdentity } from '../native/read.js';
 
 export function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: Actor, raw: unknown,
   tool: 'github.update' | 'github.decision', schema: z.ZodType<T | z.infer<typeof retryInput>>,

@@ -5,7 +5,7 @@ import * as ci from '../../src/ci/workflow-ci.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import * as admission from '../../src/task/workflow-task-admission.js';
 import * as publication from '../../src/cli/verb-publication.js';
-import * as github from '../../src/pr/pr-observation.js';
+import * as github from '../../src/pr/observation.js';
 import { decisionsFor } from '../../src/config/decision-policy.js';
 import { checkWorkflowDeliveryAdmission, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { FactoryConfig } from '../config.js';
-import { safePath, stateLocation } from './state-path.js';
+import { safePath, stateLocation } from './path.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 
 import revision1 from './migrations/0001-initial-schema.js';

@@ -3,11 +3,11 @@ import { expect, it, vi } from 'vitest';
 
 it('measures every member green-to-merged gap from the production batch JSONL', async () => {
   const { batchTransport } = await import('../fixtures/delivery-batch-fixture.js');
-  const { deliverySteps } = await import('../../src/delivery/delivery-step-log.js');
+  const { deliverySteps } = await import('../../src/delivery/step-log.js');
   const { deliveryWaste } = await import('../../src/sensors/delivery-waste.js');
-  const observation = await import('../../src/pr/pr-observation.js');
+  const observation = await import('../../src/pr/observation.js');
   const leadTime = await import('../../src/sensors/lead-time-facts.js');
-  const api = await import('../../src/ci/ci-api.js');
+  const api = await import('../../src/ci/api.js');
   const fs = await import('node:fs');
   batchTransport(); add(1); add(2); add(3);
   await withQueueRoot(async () => {

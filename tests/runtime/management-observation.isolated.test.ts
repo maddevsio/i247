@@ -8,7 +8,7 @@ import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as commands from '../../src/runtime/cli-command.js';
 import { runCli } from '../../src/cli/cli.js';
-import { loadConfig } from '../../src/config/config-file.js';
+import { loadConfig } from '../../src/config/file.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { activeManagementConfig } from '../../src/runtime/active-management-policy.js';
 import * as managementObservations from '../../src/runtime/management-observation.js';

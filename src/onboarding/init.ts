@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseConfig } from '../config/config.js';
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import { parse, parseDocument } from 'yaml';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

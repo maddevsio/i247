@@ -6,13 +6,13 @@ import { expect, it, vi } from 'vitest';
 import * as ownerBoard from '../../src/board/board.js';
 import * as ownerCli from '../../src/cli/cli.js';
 
-import { boardCi } from '../../src/board/board-ci.js';
+import { boardCi } from '../../src/board/ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { flowFacts } from '../../src/sensors/flow.js';
 import { completePage, graphqlHead } from '../fixtures/board-graphql-fixture.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
 
 const fixtureFile = scopedConfigFile();
 

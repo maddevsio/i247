@@ -1,9 +1,9 @@
-import { githubBodySchema, githubGraphqlInputSchema, githubIssueWriteSchema, readGithubInput } from './input/github-request.js';
+import { githubBodySchema, githubGraphqlInputSchema, githubIssueWriteSchema, readGithubInput } from './input/request.js';
 import { execFileSync } from 'node:child_process';
 import * as files from 'node:fs';
 import { afterEach, vi } from 'vitest';
 import * as cli from '../../src/cli/cli.js';
-import * as creation from '../../src/task/task-new.js';
+import * as creation from '../../src/task/new.js';
 import { configuration } from './fixture.js';
 import { bodyTime } from './github-fixture.js';
 import { nativeGithubFixture } from './native-github-fixture.js';

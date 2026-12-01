@@ -5,17 +5,17 @@ import { bootstrapLabels } from '../bootstrap/config-labels.js';
 import type { FactoryConfig } from '../config/config.js';
 import { renderConfigReference } from '../output/config-reference-output.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { writeDesired } from '../config/desired-config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import type { CliContext } from './cli-input.js';
+import type { CliContext } from './input.js';
 import { applyConfig } from './config-application/apply.js';
 import {
   operationalValues,
   parseOperationalValue,
 } from '../config/operational-values.js';
 import { deliveryExecution } from '../config/delivery-config.js';
-import { ConfigValidationError, configProblem } from '../config/config-diagnostics.js';
+import { ConfigValidationError, configProblem } from '../config/diagnostics.js';
 import { authorize } from '../config/authorization.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { scheduleStatus } from '../schedules/schedule-observations.js';

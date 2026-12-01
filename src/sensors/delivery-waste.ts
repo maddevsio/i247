@@ -3,12 +3,12 @@ import { millisecondsPerDay } from '../model/time-units.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { readBodyState, type BodyState } from '../publication/github-body.js';
-import { githubPages } from '../pr/pr-observation.js';
-import { ciCollection } from '../ci/ci-collection.js';
-import { ciRunsSchema, type CiRun } from '../ci/ci-evidence.js';
+import { githubPages } from '../pr/observation.js';
+import { ciCollection } from '../ci/collection.js';
+import { ciRunsSchema, type CiRun } from '../ci/evidence.js';
 import { leadTimeFacts } from './lead-time-facts.js';
 import { median } from './timing-summary.js';
-import { deliverySteps, type DeliveryStep } from '../delivery/delivery-step-log.js';
+import { deliverySteps, type DeliveryStep } from '../delivery/step-log.js';
 
 const issueSchema = z.object({ id: z.number(), html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() });
 const batchSchema = z.object({ candidate: z.string(), run: z.string(), position: z.number() });

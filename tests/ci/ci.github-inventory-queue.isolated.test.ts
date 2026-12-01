@@ -1,4 +1,4 @@
-import { nativeCiResponse } from '../fixtures/ci-evidence.js';
+import { nativeCiResponse } from '../fixtures/evidence.js';
 import { add, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { labelSettings } from '../fixtures/pr-label-fixture.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
 
 it('binds a full queue delivery including actual native CI and bulk GraphQL label refresh', async () => {
   await withQueueRoot(async () => {

@@ -2,12 +2,12 @@ import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/jour
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
-import * as observations from '../../src/pr/pr-observation.js';
+import * as observations from '../../src/pr/observation.js';
 import * as readiness from '../../src/sensors/flow-ready.js';
-import * as native from '../../src/native/native-read.js';
+import * as native from '../../src/native/read.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
-import { nativeIssueSchema } from '../../src/native/native-schema.js';
+import { nativeIssueSchema } from '../../src/native/schema.js';
 import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { readManagementQueueIssue, recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
 import { implementationRoute } from '../../src/task/workflow-implementation.js';
@@ -16,8 +16,8 @@ import { admitManagementQueueIssue, recoverManagementQueueIssue, observeManageme
 import { managementKey, readWorkflowTaskState, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
-vi.mock('../../src/native/native-read.js', async original => ({
-  ...await original<typeof import('../../src/native/native-read.js')>(), readNativeIssue: vi.fn(),
+vi.mock('../../src/native/read.js', async original => ({
+  ...await original<typeof import('../../src/native/read.js')>(), readNativeIssue: vi.fn(),
 }));
 
 const owner = { threadId: 'coordinator', environment: 'fixture' };

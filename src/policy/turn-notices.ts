@@ -1,9 +1,9 @@
 import { localBriefing } from '../bootstrap/briefing-mode.js';
 import { configurationContext } from './config-application-context.js';
 import { progressQuiet } from '../platform/command-progress.js';
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import type { FactoryConfig } from '../config/config.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { policyRegistry } from '../config/policy-registry.js';
 import { resolvePolicies } from '../config/policy-resolve.js';
 import { deliveryStageRoles, readWorkflow } from '../config/workflow.js';

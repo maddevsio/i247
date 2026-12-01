@@ -1,5 +1,5 @@
 import type { FactoryConfig } from '../config/config.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { builtinSensors } from '../sensors/builtin-sensors.js';
 import { sense } from '../sensors/sense.js';

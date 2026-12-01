@@ -1,14 +1,14 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as publication from '../../src/publication/state.js';
-import * as observation from '../../src/pr/pr-observation.js';
+import * as observation from '../../src/pr/observation.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as body from '../../src/publication/github-body.js';
 import type { BodyState } from '../../src/publication/github-body.js';
 import { updateGithubTask } from '../../src/task/github-update.js';
-import { issueRequirements } from '../../src/task/task-observation.js';
-import { projectTaskStatus } from '../../src/task/task-status.js';
+import { issueRequirements } from '../../src/task/observation.js';
+import { projectTaskStatus } from '../../src/task/status.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import * as fixtures from '../fixtures/github-fixture.js';
 import { actors, candidateSha, previousSha } from '../fixtures/fixture.js';

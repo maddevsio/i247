@@ -50,7 +50,7 @@ contention is retried automatically; uncertain external effects retain explicit 
 `githubAccountingSnapshot()` returns a detached, deeply frozen observation of
 command calls and writes by REST/core and GraphQL bucket. It reports GraphQL
 points as unknown while charged cost is pending or unavailable, and all counters
-as unknown outside a command. `github-progress.ts` adapts these observations for
+as unknown outside a command. `progress.ts` adapts these observations for
 the reporter; opaque merge/close CLI operations keep their points unknown.
 
 Operational configuration uses schema metadata (`operational: true`) to select

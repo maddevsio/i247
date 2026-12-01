@@ -1,7 +1,7 @@
 import { githubNumberSchema } from '../model/github-number.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import * as observation from '../pr/pr-observation.js';
+import * as observation from '../pr/observation.js';
 import * as bodyState from '../publication/github-body.js';
 import { alias } from './message-alias.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

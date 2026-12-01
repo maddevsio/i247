@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { Actor } from '../config/authorization.js';
 import type { BodyState } from './github-body.js';
 import type { Update, Decision } from '../task/github-update-input.js';
-import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, type ReadinessConfig } from '../pr/observation.js';
 
 const decisionHeadSchema = z.object({ head: z.object({ sha }) });
 

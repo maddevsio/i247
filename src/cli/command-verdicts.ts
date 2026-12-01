@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { decisionsFor } from '../publication/decisions.js';
 import type { FactoryConfig } from '../config/config.js';
 

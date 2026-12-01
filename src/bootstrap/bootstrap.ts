@@ -1,13 +1,13 @@
 import { prettyJson } from '../output/json.js';
 import { resolvePolicies } from '../config/policy-resolve.js';
-import { decisionGuidance, policyGuidance, startupValidation, taskHandoffs, workflowGuidance } from './bootstrap-guidance.js';
-import { startupInputs, startupProject, type StartupInputs } from './bootstrap-project.js';
+import { decisionGuidance, policyGuidance, startupValidation, taskHandoffs, workflowGuidance } from './guidance.js';
+import { startupInputs, startupProject, type StartupInputs } from './project.js';
 import { communicationRules } from './communication.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { renderBoard } from '../board/render-board.js';
 import type { renderSensorAlerts } from '../sensors/sensor-alerts.js';
 import type { configurationContext } from '../policy/config-application-context.js';
-import type { matchedAdrs } from '../adr/adr-project.js';
+import type { matchedAdrs } from '../adr/project.js';
 
 type StartupBriefing = ReturnType<typeof startupFields> & {
   profile: { id: string } & FactoryConfig['profiles'][string];

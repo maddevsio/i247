@@ -1,4 +1,4 @@
-import * as boardCi from '../../src/board/board-ci.js';
+import * as boardCi from '../../src/board/ci.js';
 import * as ci from '../../src/ci/ci.js';
 import * as ownerGithubBody from '../../src/publication/github-body.js';
 import * as ownerDependencyFixture from './dependency-fixture.js';
@@ -10,8 +10,8 @@ import { boardGraphql } from './board-graphql-fixture.js';
 import { execFileSync, type SpawnSyncOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
-import * as mergeObservations from '../../src/board/board-merge-observation.js';
-import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
+import * as mergeObservations from '../../src/board/merge-observation.js';
+import { githubGraphqlInputSchema, readGithubInput } from './input/request.js';
 export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; issues: object[]; pulls: object[]; calls: string[]; includeCatalog?: boolean };
 
 

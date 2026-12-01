@@ -6,7 +6,7 @@ import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { sha, withBatchDelivery, work } from '../fixtures/workflow-implementation/batch-delivery.js';
 
 vi.mock('node:child_process', { spy: true });
-vi.mock('../../src/github/github-process.js', { spy: true });
+vi.mock('../../src/github/process.js', { spy: true });
 
 it.each`
   stateChange

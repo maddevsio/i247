@@ -3,7 +3,7 @@ import { editing, template } from '../fixtures/task-edit-fixture.js';
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
-import { githubBodySchema } from '../fixtures/input/github-request.js';
+import { githubBodySchema } from '../fixtures/input/request.js';
 
 
 it('keeps state transitions distinct and retries an interrupted backlog request with its original state', async () => {

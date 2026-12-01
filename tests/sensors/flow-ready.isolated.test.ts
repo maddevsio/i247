@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as github from '../../src/github/github-graphql.js';
+import * as github from '../../src/github/graphql.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
-import { newTaskState } from '../../src/task/task-metadata.js';
+import { newTaskState } from '../../src/task/metadata.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { observeReadyWork } from '../../src/sensors/flow-ready.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';

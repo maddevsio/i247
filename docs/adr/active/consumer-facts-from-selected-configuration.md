@@ -25,7 +25,7 @@ superseded_by: null
 - Audit — `src/config/supervisor-guidance.ts` start, cold-start and finding commands name `supervisor`; they must use the configured role id.
 - Audit — `src/config/supervisor-guidance.ts` appends to finding #147; discovery must use the board and finding inventory.
 - Audit — `src/config/supervisor-guidance.ts` names relative `docs/preflight.md` and `docs/task-verbs.md`; product docs need canonical links.
-- Audit — `src/bootstrap/bootstrap-guidance.ts` and `src/bootstrap/communication.ts` name relative product documents; they need canonical links.
+- Audit — `src/bootstrap/guidance.ts` and `src/bootstrap/communication.ts` name relative product documents; they need canonical links.
 - Retained — [repository alias](../../../src/github/repository-alias.ts) for `maddevsio/project-24-7` and `project-24-7:` markers.
 - Retained — the `i247` CLI and default role names in universal CLI syntax.
 - Retained — the official example URL in `src/output/config-reference-output.ts`.

@@ -1,7 +1,7 @@
 import { millisecondsPerMinute } from '../model/time-units.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import * as deliveryMarker from '../delivery/delivery-marker.js';
+import * as deliveryMarker from '../delivery/marker.js';
 import { readWorkflow, workflowStages } from '../config/workflow.js';
 import { projectBoard } from '../board/board.js';
 import { sensorConfigSchema } from '../config/sensor-config.js';

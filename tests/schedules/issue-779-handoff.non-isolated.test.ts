@@ -16,7 +16,7 @@ import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js'
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import * as instances from '../../src/platform/process-instance.js';
-import type { CoreState } from '../../src/config/state/state-schema.js';
+import type { CoreState } from '../../src/config/state/schema.js';
 
 afterEach(() => vi.restoreAllMocks());
 const actor = { role: 'coordinator', sessionId: 'controlled-owner' };
@@ -31,7 +31,7 @@ async function legacyBoundary() {
   registerBinding(s.config, actor.role, actor.sessionId, 'Controlled actual operator');
   registerBinding(s.config, 'supervisor', 'controlled-supervisor', 'Controlled actual SUP');
   const source = pathToFileURL(resolve('src')).href;
-  const code = `import { observeInvocation, registerGuard } from '${source}/state/state-guards.ts';
+  const code = `import { observeInvocation, registerGuard } from '${source}/state/guards.ts';
     import { scheduleStore } from '${source}/schedules/schedule-store.ts';
     const config = JSON.parse(process.argv[1]), lock = scheduleStore(config.root);
     lock.lock(); observeInvocation(config, 'Actual foreground schedule writer');

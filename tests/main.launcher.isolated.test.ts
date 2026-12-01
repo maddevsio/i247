@@ -273,10 +273,10 @@ it('keeps a complete briefing on stdout after one rebuild-wait line on stderr', 
 it('refuses dirty tracked primary build inputs before compiling and names every file', () => {
   const original = vi.mocked(child.spawnSync).getMockImplementation()!;
   vi.mocked(child.spawnSync).mockImplementation((...args) => {
-    if (args[1]?.[0] === 'status') return { status: 0, stdout: ' M src/task/task-candidate.ts\nM  tsconfig.build.json\n' } as ReturnType<typeof child.spawnSync>;
+    if (args[1]?.[0] === 'status') return { status: 0, stdout: ' M src/task/candidate.ts\nM  tsconfig.build.json\n' } as ReturnType<typeof child.spawnSync>;
     return original(...args);
   });
-  expect(() => prepare(temp.path)).toThrow('primary checkout has uncommitted changes in src/task/task-candidate.ts, tsconfig.build.json; a worker may be writing outside its worktree');
+  expect(() => prepare(temp.path)).toThrow('primary checkout has uncommitted changes in src/task/candidate.ts, tsconfig.build.json; a worker may be writing outside its worktree');
   expect(() => prepare(temp.path)).toThrow('Inspect the edits; preserve legitimate work by committing, stashing, or moving it to your linked worktree, then retry when the primary checkout is clean.');
   expect(() => prepare(temp.path)).toThrow('If git pull is updating the checkout, wait for it to finish and retry.');
   expect(commands.some(args => args.includes('--outDir'))).toBe(false);

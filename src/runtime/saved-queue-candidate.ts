@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { moveBatchPlan } from '../delivery/workflow-batch-state.js';
 import { t3Environment } from '../config/t3-selectors.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

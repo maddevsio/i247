@@ -1,8 +1,8 @@
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import * as githubContext from './github-cli-context.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import * as taskStatus from '../task/task-status.js';
-import * as candidate from '../task/task-candidate.js';
+import * as taskStatus from '../task/status.js';
+import * as candidate from '../task/candidate.js';
 import type { FactoryConfig } from '../config/config.js';
 import { deliveryStages, type Workflow } from '../config/workflow.js';
 import { roleCommands } from './command-catalog.js';

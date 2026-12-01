@@ -61,7 +61,7 @@ it.each(['read', 'write', 'history'] as const)('reports the metadata %s cap with
 async function entryFailure(expected: string) {
   const { GithubReserve, VerbRefusal } = await import('../../src/model/verb-refusal.js');
   const { runCli } = await import('../../src/cli/cli.js');
-  const { GithubRateLimit } = await import('../../src/github/github-process.js');
+  const { GithubRateLimit } = await import('../../src/github/process.js');
   const { z } = await import('zod');
   const schema = z.object({ profiles: z.object({ default: z.object({ effort: z.string() }) }) }).safeParse({ profiles: { default: { effort: 7 } } });
   const chooseError = () => {
@@ -91,7 +91,7 @@ function entryStderr(expected: string) {
 it('renders transient refusal with a shell-quoted retry command and exit 2', async () => {
   vi.resetModules();
   const { runCli } = await import('../../src/cli/cli.js');
-  const { GithubTransient } = await import('../../src/github/github-limit-error.js');
+  const { GithubTransient } = await import('../../src/github/limit-error.js');
   vi.mocked(runCli).mockImplementation(() => { throw new GithubTransient('GitHub temporarily unavailable'); });
   const argv = process.argv;
   process.argv = ['node', 'main', 'deliver', '--session', "owner's"];

@@ -1,5 +1,5 @@
 import { runWorkflowCheck } from './workflow-check-process.js';
-import { selectedConfigSource } from '../config/config-source.js';
+import { selectedConfigSource } from '../config/source.js';
 import { optionalConfiguredValue } from '../config/environment-reference.js';
 import { readRoleContextBudget } from '../sensors/thread-observation/role-budget.js';
 import { homedir } from 'node:os';
@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { authorize } from '../config/authorization.js';
 import { queueCapacity, workflowTaskParent } from './management-queue-scope.js';
 import { workflowRole } from './workflow-role.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { hostLoadSensor } from '../sensors/host-load.js';

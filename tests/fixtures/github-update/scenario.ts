@@ -1,4 +1,4 @@
-import * as ownerPrObservation from '../../../src/pr/pr-observation.js';
+import * as ownerPrObservation from '../../../src/pr/observation.js';
 import * as ownerTools from '../../../src/tools/tools.js';
 import * as ownerFixture from '../fixture.js';
 import * as ownerGithubFixture from '../github-fixture.js';

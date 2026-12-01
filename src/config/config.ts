@@ -8,7 +8,7 @@ import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from './sensor-config.js';
 import { labelSchema } from './label.js';
 import { ciWaitFields, defaultPolicy, policySchema, validatePolicy } from './policy.js';
-import { configProblem, schemaConfigError } from './config-diagnostics.js';
+import { configProblem, schemaConfigError } from './diagnostics.js';
 import {
   deliveryBatchSchema,
   deliveryFreshnessSchema,
@@ -17,7 +17,7 @@ import {
   operationalDeliveryStrategySchema,
 } from './delivery-config.js';
 import { policiesSchema } from './policy-config.js';
-import { resolveConfiguredTopology, validateConfigReferences } from './config-validation.js';
+import { resolveConfiguredTopology, validateConfigReferences } from './validation.js';
 import { executionTopologySchema } from './execution-topology/schema.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
 import { z } from 'zod';

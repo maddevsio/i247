@@ -4,7 +4,7 @@ import { scenario, source } from '../fixtures/task-new-fixture.js';
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
 import { readBodyState } from '../../src/publication/github-body.js';
-import { githubBodySchema, readGithubInput } from '../fixtures/input/github-request.js';
+import { githubBodySchema, readGithubInput } from '../fixtures/input/request.js';
 
 
 it('recovers an issue created before an uncertain POST response by the existing digest', async () => {

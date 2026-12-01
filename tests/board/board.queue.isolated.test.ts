@@ -7,10 +7,10 @@ import { renderBoard } from '../../src/board/render-board.js';
 import { projectBoard } from '../../src/board/board.js';
 import { showGithubTask } from '../../src/cli/github-cli-read.js';
 import { requirementsText } from '../../src/cli/markdown-source.js';
-import { setConfigSource } from '../../src/config/config-source.js';
+import { setConfigSource } from '../../src/config/source.js';
 import { migrateWorkflowDatabase, workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { flowFacts } from '../../src/sensors/flow.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { finishQueueAssignment, recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 

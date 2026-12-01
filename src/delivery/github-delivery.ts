@@ -1,24 +1,24 @@
-import { deliveryPullResponse } from './delivery-pull-schema.js';
+import { deliveryPullResponse } from './pull-schema.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { requireWorkflowScope, mergeGithubDelivery } from './github-delivery-refusal.js';
 import { cleanupGithubMerges } from '../publication/github-merge-result.js';
 import { githubDeliverySnapshot } from './github-delivery-snapshot.js';
 import * as progress from '../platform/command-progress.js';
-import { refreshOtherPrStateLabels } from '../pr/pr-base-labels.js';
-import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js';
-import { deleteDeliveredBranch } from './delivery-branch.js';
+import { refreshOtherPrStateLabels } from '../pr/base-labels.js';
+import { syncIssueStateLabel, writePrStateLabel } from '../pr/state-label.js';
+import { deleteDeliveredBranch } from './branch.js';
 import * as deliveryRecord from './github-delivery-record.js';
 import * as mergeVerification from './github-delivery-verification.js';
 import { retirePublications } from '../publication/state.js';
-import { readyDependents } from '../task/task-dependencies.js';
+import { readyDependents } from '../task/dependencies.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import * as githubProcess from '../github/github-process.js';
+import * as githubProcess from '../github/process.js';
 import { z } from 'zod';
-import { github, type ReadinessConfig } from '../pr/pr-observation.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
-import { confirmPrCheck, prCheck, prStatus } from '../pr/pr-status.js';
+import { github, type ReadinessConfig } from '../pr/observation.js';
+import type { PublicationObservations } from '../pr/status.js';
+import { confirmPrCheck, prCheck, prStatus } from '../pr/status.js';
 
-import type { DeliveryForge } from './delivery-forge.js';
+import type { DeliveryForge } from './forge.js';
 
 /** GitHub operations retain their independent observation/write/readback boundaries. */
 const deliveryIssueSchema = z.object({ state: z.string(), body: z.string() });

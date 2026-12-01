@@ -7,7 +7,7 @@ import { expect, it, onTestFinished } from 'vitest';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
-import { persistedLimits } from '../../src/config/state/state-schema.js';
+import { persistedLimits } from '../../src/config/state/schema.js';
 import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
 

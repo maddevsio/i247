@@ -1,7 +1,7 @@
-import * as graph from '../../src/github/github-graphql.js';
-import * as observations from '../../src/pr/pr-observation.js';
-import * as native from '../../src/native/native-read.js';
-import { nativeIssueSchema } from '../../src/native/native-schema.js';
+import * as graph from '../../src/github/graphql.js';
+import * as observations from '../../src/pr/observation.js';
+import * as native from '../../src/native/read.js';
+import { nativeIssueSchema } from '../../src/native/schema.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -21,8 +21,8 @@ const revised = 'b'.repeat(64);
 
 afterEach(() => vi.restoreAllMocks());
 
-vi.mock('../../src/native/native-read.js', async original => ({
-  ...await original<typeof import('../../src/native/native-read.js')>(), readNativeIssue: vi.fn(),
+vi.mock('../../src/native/read.js', async original => ({
+  ...await original<typeof import('../../src/native/read.js')>(), readNativeIssue: vi.fn(),
 }));
 
 async function bindAssignment(config: Parameters<typeof recordManagementRun>[0], path: string) {

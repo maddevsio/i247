@@ -17,7 +17,7 @@ import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { readTelegramBody } from '../fixtures/notifications/telegram-request.js';
 
 it('ports the existing observation owners and exposes schemas', async () => {
-  const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/throttle-runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
+  const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
   const config = configuration();
   const state = temporaryDirectory('sense-local-state-');
   config.state.directory = state.path;

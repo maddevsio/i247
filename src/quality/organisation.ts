@@ -1,10 +1,11 @@
 import { roleLiteralErrors } from './role-literal-policy.js';
 import { migrationPlacementErrors } from './migration-placement.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 type Rules = {
   maxFilesPerDirectory: number;
+  retainedSourcePaths: string[];
   directories: Record<string, { allowedRootFiles: string[]; pathPattern: string; example: string }>;
 };
 const readRules = (root: string) => JSON.parse(readFileSync(join(root, '.organisation.json'), 'utf8')) as Rules;
@@ -17,11 +18,11 @@ function files(root: string, directory: string) {
 }
 
 export function runOrganisationCheck(root = process.cwd(), placementOnly = false): void {
-  const { directories, maxFilesPerDirectory } = readRules(root);
+  const { directories, maxFilesPerDirectory, retainedSourcePaths } = readRules(root);
   const source = files(root, 'src');
   const tests = files(root, 'tests');
   const errors: string[] = [];
-  errors.push(...placementErrors(root, directories, source));
+  errors.push(...placementErrors(root, directories, source), ...redundantPrefixes(source, retainedSourcePaths));
   if (!placementOnly) errors.push(...roleLiteralErrors(root, source), ...migrationPlacementErrors(root, source));
   const sourcePaths = new Set(source);
   const counts = new Map<string, number>();
@@ -37,6 +38,16 @@ export function runOrganisationCheck(root = process.cwd(), placementOnly = false
     if (count > maxFilesPerDirectory) errors.push(`Directory file limit: ${directory} (${count} > ${maxFilesPerDirectory})`);
   }
   if (errors.length) throw new Error(errors.join('\n'));
+}
+
+function redundantPrefixes(source: string[], retained: string[]) {
+  return source.flatMap(path => {
+    const directory = dirname(path);
+    const prefix = basename(directory) + '-';
+    const file = basename(path);
+    if (!file.startsWith(prefix) || retained.includes(path)) return [];
+    return [`Invalid placement: src/${path} repeats its directory name. Use src/${directory}/${file.slice(prefix.length)}.`];
+  });
 }
 
 function placementErrors(root: string, directories: Rules['directories'], source: string[]) {

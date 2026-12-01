@@ -1,12 +1,12 @@
 import { TaskAdmissionBlocked } from '../../src/model/verb-refusal.js';
-import { GithubTransient } from '../../src/github/github-limit-error.js';
+import { GithubTransient } from '../../src/github/limit-error.js';
 import { promisify } from 'node:util';
 import { execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
-import * as observation from '../../src/pr/pr-observation.js';
+import * as observation from '../../src/pr/observation.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import * as admission from '../../src/task/workflow-task-admission.js';
 import { bindImplementation, implementationRoute, prepareImplementationRework, registerImplementation, submitImplementation } from '../../src/task/workflow-implementation.js';

@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { dispatchCi } from '../../src/ci/queue-ci.js';
-import * as contract from '../../src/ci/ci-dispatch-contract.js';
-import * as transport from '../../src/github/github-process.js';
+import * as contract from '../../src/ci/dispatch-contract.js';
+import * as transport from '../../src/github/process.js';
 import { bindWorkflowDispatchWriter } from '../../src/task/writer-release.js';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';

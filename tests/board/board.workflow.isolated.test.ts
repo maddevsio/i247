@@ -73,7 +73,7 @@ it('keeps the configured CI route when there is no review purpose', async () => 
 });
 
 it('routes missing merge-result observation to CI without declaring it green', async () => {
-  const [{ projectBoard }, observations] = await Promise.all([import('../../src/board/board.js'), import('../../src/board/board-merge-observation.js')]);
+  const [{ projectBoard }, observations] = await Promise.all([import('../../src/board/board.js'), import('../../src/board/merge-observation.js')]);
   boardState.config.githubReadiness!.delivery = { freshness: 'merge-result' };
   boardState.issues = [issue(1, owned(1, 1))];
   boardState.pulls = [{ ...pull(1), base: { sha: 'b'.repeat(40), ref: 'main' } }];

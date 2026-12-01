@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { adoptionReport } from '../../../src/config/state/config-adoption.js';
 import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { scheduleStatus } from '../../../src/schedules/schedule-observations.js';
-import { applicationScenario } from '../../fixtures/configuration/config-application.js';
+import { applicationScenario } from '../../fixtures/configuration/application.js';
 import { mainOutput } from '../../fixtures/input/main-output.js';
 
 it('prints config health and adoption at the CLI boundary and retains the JSON and refusal contracts', async () => {

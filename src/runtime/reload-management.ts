@@ -1,7 +1,7 @@
 import { managementIntervals } from './management-intervals.js';
 import { realpathSync } from 'node:fs';
-import type { CliContext } from '../cli/cli-input.js';
-import { loadConfig } from '../config/config-file.js';
+import type { CliContext } from '../cli/input.js';
+import { loadConfig } from '../config/file.js';
 import { readWorkflowPolicy, writeWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { managementRoute } from '../task/workflow-task-admission.js';

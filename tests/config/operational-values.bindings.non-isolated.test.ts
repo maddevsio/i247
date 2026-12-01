@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { operationalScenario, readOperationalValues } from '../fixtures/operational-config-fixture.js';
-import { loadConfig } from '../../src/config/config-file.js';
+import { loadConfig } from '../../src/config/file.js';
 import { runCli } from '../../src/cli/cli.js';
 
 beforeEach(() => { blockGithubExec(); });

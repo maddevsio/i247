@@ -4,18 +4,18 @@ import { existsSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
-import * as revisions from '../../src/ci/ci-merge-result.js';
+import * as revisions from '../../src/ci/merge-result.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { deliverAcceptedWorkflowBatch, stageAcceptedWorkflowDelivery } from '../../src/delivery/workflow-batch.js';
-import { GithubRateLimit } from '../../src/github/github-process.js';
+import { GithubRateLimit } from '../../src/github/process.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
-import * as forge from '../../src/pr/pr-observation.js';
+import * as forge from '../../src/pr/observation.js';
 import * as approvals from '../../src/publication/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { actor, mockEvidence, setup, sha, transport, withBatchDelivery, work } from '../fixtures/workflow-implementation/batch-delivery.js';
 
 vi.mock('node:child_process', { spy: true });
-vi.mock('../../src/github/github-process.js', { spy: true });
+vi.mock('../../src/github/process.js', { spy: true });
 
 it.each([new VerbRefusal('Approval withdrawn'), new GithubRateLimit('GitHub rate limited')])(
   'handles a premerge error without merging an unchecked batch member: %s', async error => {

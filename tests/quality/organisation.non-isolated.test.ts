@@ -46,7 +46,10 @@ it('checks workflow paths without parsing source contents', () => {
 });
 
 
-it('rejects redundant prefixes in the configured internal domains', () => {
-  const root = fixture(['src/t3/read-session.ts', 'src/t3/t3-read-session.ts', 'src/t3/nested/t3-example.ts']);
-  expect(() => runOrganisationCheck(root, true)).toThrow(/Invalid placement: src\/t3\/t3-read-session\.ts.*src\/t3\/read-session\.ts/);
+it('rejects redundant prefixes in any source domain and preserves named entry points', () => {
+  const root = fixture(['src/board/board.ts', 'src/board/board-query.ts', 'src/t3/nested/nested-query.ts', 'src/ci/ci-identity.ts']);
+  expect(() => runOrganisationCheck(root, true)).toThrow([
+    'Invalid placement: src/board/board-query.ts repeats its directory name. Use src/board/query.ts.',
+    'Invalid placement: src/t3/nested/nested-query.ts repeats its directory name. Use src/t3/nested/query.ts.',
+  ].join('\n'));
 });

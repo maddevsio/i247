@@ -19,21 +19,10 @@
       "allowedRootFiles": [],
       "pathPattern": "^(?!t3-[^/]*-(?:rpc|transport|projection)\\.ts$).+$",
       "example": "src/t3/orchestration-rpc.ts"
-    },
-    "src/t3": {
-      "allowedRootFiles": [],
-      "pathPattern": "^(?!t3-[^/]+$).+$",
-      "example": "src/t3/read-session.ts"
-    },
-    "src/publication": {
-      "allowedRootFiles": [],
-      "pathPattern": "^(?!publication-[^/]+$).+$",
-      "example": "src/publication/state.ts"
-    },
-    "src/task-fields": {
-      "allowedRootFiles": [],
-      "pathPattern": "^(?!task-fields-[^/]+$).+$",
-      "example": "src/task-fields/driver.ts"
     }
-  }
+  },
+  "retainedSourcePaths": [
+    "ci/ci-identity.ts",
+    "ci/ci-runner-main.ts"
+  ]
 }

@@ -1,10 +1,10 @@
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
-import { observeBaseBranch } from './ci-merge-result.js';
+import { observeBaseBranch } from './merge-result.js';
 import { ciObservationFailure, ciSnapshot } from './ci.js';
-import { ciEvidence, ciResult, requestSchema, type CiRequest } from './ci-evidence.js';
+import { ciEvidence, ciResult, requestSchema, type CiRequest } from './evidence.js';
 import { dispatchCi } from '../ci/queue-ci.js';
-import { loadConfig } from '../config/config-file.js';
-import { baseBehind } from '../pr/pr-observation.js';
+import { loadConfig } from '../config/file.js';
+import { baseBehind } from '../pr/observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { bindWorkflowDispatchWriter } from '../task/writer-release.js';
 import { assertManagementRunning, managementKey, requireWorkflowCandidate, type WorkflowAssignment, type WorkflowCandidate } from '../runtime/management-state.js';

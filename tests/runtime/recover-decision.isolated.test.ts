@@ -1,9 +1,9 @@
-import * as githubProcess from '../../src/github/github-process.js';
+import * as githubProcess from '../../src/github/process.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
 import { canonicalState, canonicalText } from '../fixtures/github-fixture.js';
 import * as ci from '../../src/ci/workflow-ci.js';
 import * as publication from '../../src/cli/verb-publication.js';
-import * as github from '../../src/pr/pr-observation.js';
+import * as github from '../../src/pr/observation.js';
 import * as admission from '../../src/task/workflow-task-admission.js';
 import { requireReleasedWriter } from '../../src/task/writer-release.js';
 import { publishRecoveredDecision } from '../../src/publication/workflow-decisions.js';

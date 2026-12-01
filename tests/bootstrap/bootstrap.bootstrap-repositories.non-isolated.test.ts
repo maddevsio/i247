@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 import * as bootstrapOwner from '../../src/bootstrap/bootstrap.js';
-import * as configOwner from '../../src/config/config-file.js';
+import * as configOwner from '../../src/config/file.js';
 import { testBootstrapTargets, handoffTransport } from '../fixtures/bootstrap-fixture.js';
 
 const commandTextSchema = z.string();

@@ -1,6 +1,6 @@
 import { assertManagementRunning, managementKey, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
-import { loadConfig } from '../../src/config/config-file.js';
-import { admitCliWriter } from '../../src/cli/cli-admission.js';
+import { loadConfig } from '../../src/config/file.js';
+import { admitCliWriter } from '../../src/cli/admission.js';
 import '../fixtures/onboarding/startup-mocks.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -8,13 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { inspectStartup, runStart } from '../../src/onboarding/start.js';
 import { probe } from '../../src/onboarding/process.js';
 import { startManagement, stopInstallation } from '../../src/runtime/start-management.js';
 import { startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
-import * as discovery from '../../src/config/config-discovery.js';
+import * as discovery from '../../src/config/discovery.js';
 import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 
 vi.mock('node:child_process', async original => ({

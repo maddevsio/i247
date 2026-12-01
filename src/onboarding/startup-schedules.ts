@@ -1,5 +1,5 @@
-import type { CliContext } from '../cli/cli-input.js';
-import { loadConfig } from '../config/config-file.js';
+import type { CliContext } from '../cli/input.js';
+import { loadConfig } from '../config/file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
 import { scheduleStatus } from '../schedules/schedule-observations.js';

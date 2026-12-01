@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { issueRequirements } from '../task/task-observation.js';
+import { issueRequirements } from '../task/observation.js';
 import { historyProtection, type HistorySettings, type ObservedHistoryPull } from '../runtime/history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from '../config/authorization.js';
@@ -8,7 +8,7 @@ import { assertBodyBudget } from '../github/body-budget.js';
 import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { readBodyState, replaceBodyState, type BodyState } from './github-body.js';
-import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/observation.js';
 
 type PublicationPull = { head: { sha: string }; state: string; merged: boolean };
 

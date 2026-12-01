@@ -39,7 +39,7 @@ it('reports observed zero and names every configured stage without task detail',
 it('counts only evidenced work stages while readiness labels remain independent', async () => {
   const [{ projectBoard }, { renderBoard }, trackedConfig, boardCiModule, fixtures] = await Promise.all([
     import('../../src/board/board.js'), import('../../src/board/render-board.js'),
-    import('../../src/config/tracked-config.js'), import('../../src/board/board-ci.js'), import('../fixtures/fixture.js'),
+    import('../../src/config/tracked-config.js'), import('../../src/board/ci.js'), import('../fixtures/fixture.js'),
   ]);
   const tracked = trackedConfig.readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml');
   const project = boardState.config;

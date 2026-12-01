@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import * as ci from '../../src/ci/workflow-ci.js';
 import * as comments from '../../src/cli/verb-publication.js';
-import * as github from '../../src/pr/pr-observation.js';
+import * as github from '../../src/pr/observation.js';
 import { publishWorkflowDecision, restoreWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { launchManagement } from '../../src/runtime/restart-management.js';
 import { saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';

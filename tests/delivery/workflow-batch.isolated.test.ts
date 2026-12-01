@@ -7,7 +7,7 @@ import { workflowDatabasePath } from '../../src/config/state/workflow-migrations
 import { deliverAcceptedWorkflowBatch, stageAcceptedWorkflowDelivery } from '../../src/delivery/workflow-batch.js';
 import { batchReady } from '../../src/delivery/workflow-batch-state.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
-import * as forge from '../../src/pr/pr-observation.js';
+import * as forge from '../../src/pr/observation.js';
 import * as approvals from '../../src/publication/workflow-decisions.js';
 import { finishQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { managementKey, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
@@ -16,7 +16,7 @@ import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { actor, mockEvidence, setup, sha, transport, withBatchDelivery, work } from '../fixtures/workflow-implementation/batch-delivery.js';
 
 vi.mock('node:child_process', { spy: true });
-vi.mock('../../src/github/github-process.js', { spy: true });
+vi.mock('../../src/github/process.js', { spy: true });
 
 it('tests one exact batch, honors STOP after the first closure, and resumes without duplicate writes', async () => {
   await withStartupFixture(async fixture => {

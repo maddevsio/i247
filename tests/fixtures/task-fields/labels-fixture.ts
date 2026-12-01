@@ -4,10 +4,10 @@ import { writeFileSync } from 'node:fs';
 import { afterEach, vi } from 'vitest';
 import { configuration } from '../config-fixture.js';
 import { temporaryDirectory } from '../temp-directory.js';
-import { newTaskState } from '../../../src/task/task-metadata.js';
+import { newTaskState } from '../../../src/task/metadata.js';
 import { replaceBodyState } from '../../../src/publication/github-body.js';
 import { boardGraphql } from '../board-graphql-fixture.js';
-import { githubGraphqlInputSchema } from '../input/github-request.js';
+import { githubGraphqlInputSchema } from '../input/request.js';
 import { runSynchronousCli } from '../input/synchronous-cli.js';
 const requestBody = z.record(z.string(), z.unknown());
 const source = `## Problem / goal

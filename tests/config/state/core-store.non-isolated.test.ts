@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { reconcileExternal, resolveObligation } from '../../../src/state/state-reconciliation.js';
-import { registerGuard } from '../../../src/state/state-guards.js';
-import { restoreState } from '../../../src/state/state-recovery.js';
+import { reconcileExternal, resolveObligation } from '../../../src/state/reconciliation.js';
+import { registerGuard } from '../../../src/state/guards.js';
+import { restoreState } from '../../../src/state/recovery.js';
 import { mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -10,10 +10,10 @@ import { coreStore } from '../../../src/config/state/core-store.js';
 import { directoryHealth } from '../../../src/state/directory-health.js';
 import { registerBinding, resolveBinding } from '../../../src/config/state/bindings.js';
 import { localHandovers } from '../../../src/state/local-handovers.js';
-import { cleanState, resetState } from '../../../src/state/state-maintenance.js';
+import { cleanState, resetState } from '../../../src/state/maintenance.js';
 import { acceptConfiguration, adoptionReport } from '../../../src/config/state/config-adoption.js';
 import { acquireLock } from '../../../src/platform/node-lock.js';
-import { stateContext } from '../../../src/config/state/state-context.js';
+import { stateContext } from '../../../src/config/state/context.js';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })) }));
 

@@ -1,4 +1,4 @@
-import * as observation from '../../src/pr/pr-observation.js';
+import * as observation from '../../src/pr/observation.js';
 import { expect, it, vi } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';

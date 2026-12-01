@@ -1,5 +1,5 @@
 import { afterAll } from 'vitest';
-import { fixtureConfigFile } from './config-file.js';
+import { fixtureConfigFile } from './file.js';
 
 /** Own a neutral CLI config for the lifetime of the calling test file. */
 export function scopedConfigFile() {

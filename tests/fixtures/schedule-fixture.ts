@@ -5,7 +5,7 @@ import { temporaryDirectory } from './temp-directory.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { scheduleDeclarationSchema, schedulingSchema } from '../../src/config/schedule-config.js';
 import { initializedInstallation } from './configuration/state-installation.js';
-import type { CoreState } from '../../src/config/state/state-schema.js';
+import type { CoreState } from '../../src/config/state/schema.js';
 import { sense } from '../../src/sensors/sense.js';
 import * as worker from '../../src/sensors/sensor-process.js';
 

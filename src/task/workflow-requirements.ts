@@ -1,6 +1,6 @@
 import { recordReconciledRequirements } from '../runtime/management-requirements-state.js';
 import { authorize, type Actor } from '../config/authorization.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { t3Environment } from '../config/t3-selectors.js';
 import { TaskAdmissionBlocked, VerbRefusal } from '../model/verb-refusal.js';
 import { managementKey, managementStopped, readManagement, readWorkflowTaskState, withWorkflowAssignment, type WorkflowAssignment } from '../runtime/management-state.js';

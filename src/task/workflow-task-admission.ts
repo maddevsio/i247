@@ -10,15 +10,15 @@ import { z } from 'zod';
 import { requireIntakeApproval, requireScopeChangeApproval } from './intake-approval.js';
 import type { FactoryConfig } from '../config/config.js';
 import { authorize } from '../config/authorization.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { TaskAdmissionBlocked, VerbRefusal } from '../model/verb-refusal.js';
 import { supervisorOutcome } from '../notifications/workflow-event.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
 import { requirements } from '../publication/github-requirements.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
-import { queueAdmissionLabels, requireReadyTask } from '../task/task-state.js';
+import { queueAdmissionLabels, requireReadyTask } from '../task/state.js';
 import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, managementKey, managementStopped, readManagement, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
 
 import { verifyManagementAgentReceipt, verifyManagementQueueCoordinator } from '../runtime/workflow-receipts.js';

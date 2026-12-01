@@ -1,9 +1,9 @@
-import { selectedConfigSource } from '../config/config-source.js';
+import { selectedConfigSource } from '../config/source.js';
 import { assertProject } from '../config/project-identity.js';
 import { readWorkflow } from '../config/workflow.js';
 import { authorize } from '../config/authorization.js';
-import { loadConfig } from '../config/config-file.js';
-import { readinessForIssue } from '../pr/pr-observation.js';
+import { loadConfig } from '../config/file.js';
+import { readinessForIssue } from '../pr/observation.js';
 import { admitPublicationWriter } from '../publication/state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

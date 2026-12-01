@@ -1,11 +1,11 @@
 import { runConfigCli } from '../../src/cli/config-cli.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import * as fs from 'node:fs';
 import * as paths from 'node:path';
 import * as yaml from 'yaml';
 import { expect, it, vi } from 'vitest';
-vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
-import { githubExec } from '../../src/github/github-process.js';
+vi.mock('../../src/github/process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
+import { githubExec } from '../../src/github/process.js';
 import * as adoption from '../../src/config/state/config-adoption.js';
 import * as schedules from '../../src/schedules/schedule-observations.js';
 import * as labels from '../../src/bootstrap/config-labels.js';

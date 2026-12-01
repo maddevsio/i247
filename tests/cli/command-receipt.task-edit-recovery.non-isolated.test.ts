@@ -7,9 +7,9 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
 import * as bodyState from '../../src/publication/github-body.js';
-import { projectTaskStatus } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/status.js';
 import { literalText } from '../fixtures/literal-text.js';
-import { githubBodySchema } from '../fixtures/input/github-request.js';
+import { githubBodySchema } from '../fixtures/input/request.js';
 
 
 it.each([1, 2])('refuses concurrent label changes at write %s', failAt => {

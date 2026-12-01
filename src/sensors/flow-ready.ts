@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { githubGraphqlRequest } from '../github/github-graphql.js';
-import { githubCompleteConnection, githubConnection } from '../github/github-graphql-pagination.js';
-import { assertNativeIdentity } from '../native/native-read.js';
-import { nativeReference } from '../native/native-schema.js';
+import { githubGraphqlRequest } from '../github/graphql.js';
+import { githubCompleteConnection, githubConnection } from '../github/graphql-pagination.js';
+import { assertNativeIdentity } from '../native/read.js';
+import { nativeReference } from '../native/schema.js';
 import { readStoredBodyState } from '../publication/github-body.js';
 import { labelsRelations } from '../task-fields/labels-read.js';
-import { admissionRefusal, queueAdmissionLabels } from '../task/task-state.js';
+import { admissionRefusal, queueAdmissionLabels } from '../task/state.js';
 import { taskLabelEqual } from '../config/policy.js';
 import { intakeStatus } from '../task/intake-approval.js';
 

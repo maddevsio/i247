@@ -111,8 +111,8 @@ in #167 are:
 | Entry point | Extracted responsibilities |
 | --- | --- |
 | `github-update.ts` | Input schemas, mutation preparation, ownership, progress, decisions and publication; body migration/write helpers retain persistence and readback |
-| `pr-status.ts` | Native evidence, outcome rows, readiness, Markdown and guarded publication |
-| `task-verbs.ts` | Assignment, worker and delivery families; shared context, receipt, operation and publication boundaries |
+| `status.ts` | Native evidence, outcome rows, readiness, Markdown and guarded publication |
+| `verbs.ts` | Assignment, worker and delivery families; shared context, receipt, operation and publication boundaries |
 | `cli.ts` | Input parsing, admission, read commands, execution, CI and delivery queue; GitHub command parsing/publication stay beside their owners |
 | `ci.ts` | API observations, run selection, verdicts and evidence |
 | `deliver-queue.ts` | Context, selection, candidate observation and readiness |
@@ -126,7 +126,7 @@ The organisation gate runs in both `make quick` and `make check`. It requires
 source domains to live below `src/`, with `src/main.ts` as the sole top-level
 file, and limits each source and test directory to 64 immediate files. Tests
 mirror source paths. For example, `tests/task/task-status.isolated.test.ts` owns
-`src/task/task-status.ts`, and
+`src/task/status.ts`, and
 `task-status.requirements.test.ts` is a named variant of that same owner. Shared
 helpers and data live in `tests/fixtures/`. Every test must name an existing source
 owner; fixture helpers are counted toward their directory's file limit too.
