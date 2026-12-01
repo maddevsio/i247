@@ -180,7 +180,7 @@ it('keeps the slot available when the open board contains issues with historical
       expect(observeCoordinatorFlow(path, run, [])).toBeNull();
       expect(observe.mock.lastCall?.[1]).toEqual(new Set([902]));
 
-      database.prepare('INSERT INTO workflow_delivery VALUES (?, ?, ?, ?, ?, ?, ?, 1)')
+      database.prepare('INSERT INTO workflow_delivery (run, repository, pr, head, base_ref, base, tested, completed) VALUES (?, ?, ?, ?, ?, ?, ?, 1)')
         .run(run, 'maddevsio/i247', 904, 'head', 'main', 'base', 'tested');
       expect(observeCoordinatorFlow(path, run, [])?.wouldWake).toEqual([901, 902, 903]);
       expect(observe.mock.lastCall?.[1]).toEqual(new Set());

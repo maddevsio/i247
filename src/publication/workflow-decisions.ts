@@ -204,9 +204,15 @@ export async function checkWorkflowDeliveryAdmission(configPath: string, assignm
   if (signal) return runWorkflowCheck(new URL(import.meta.url), 'checkWorkflowDeliveryAdmission', [configPath, assignment, candidate], signal);
   await requireCurrentScope(configPath, assignment);
   const revision = decisionRevision(await requireCurrentCi(configPath, assignment, candidate));
-  const review = await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
-  const acceptance = await verifyPublishedApproval(configPath, assignment, candidate, 'acceptance', plannedDecision(configPath, 'acceptance'), revision);
+  const approvals = await checkWorkflowBatchApprovals(configPath, assignment, candidate, revision);
   const ci = await requireCurrentCi(configPath, assignment, candidate);
   decisionRevision(ci, revision);
-  return { review, acceptance, ci };
+  return { ...approvals, ci };
+}
+
+export async function checkWorkflowBatchApprovals(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision) {
+  await requireCurrentScope(configPath, assignment);
+  const review = await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
+  const acceptance = await verifyPublishedApproval(configPath, assignment, candidate, 'acceptance', plannedDecision(configPath, 'acceptance'), revision);
+  return { review, acceptance };
 }

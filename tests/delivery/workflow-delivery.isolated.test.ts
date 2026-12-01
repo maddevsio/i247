@@ -99,12 +99,12 @@ it('refuses a merge without an intent, a changed PR and an unpinned CI revision'
   });
 });
 
-it('requires merge-result freshness for an explicit T3 delivery', async () => {
+it('requires a configured repository for an explicit T3 delivery', async () => {
   await withStartupFixture(async fixture => {
     const { invoke, native } = await prepareWorkflowDelivery(fixture);
-    fixture.config.delivery.freshness = 'head-contains-base';
+    delete fixture.config.githubReadiness;
     writeFileSync(fixture.path, stringify(fixture.config));
-    await expect(invoke()).rejects.toThrow('merge-result');
+    await expect(invoke()).rejects.toThrow('configured GitHub repository');
     expect(native.write).not.toHaveBeenCalled();
   });
 });
@@ -236,5 +236,25 @@ it('recovers a retained merge through closure and cleanup failures even after ma
     expect(cleanup).toHaveBeenCalledTimes(2);
     expect(mutations(native).filter(([command]) => command === 'pr')).toEqual([['pr', 'merge']]);
     expect(native.write).toHaveBeenCalledTimes(3);
+  });
+});
+
+it.each(['merge ref', 'head branch'] as const)('checks STOP after observing the %s and before deleting it', async target => {
+  await withDeliveryDatabase(async ({ native, invoke }, database) => {
+    const observe = native.read.getMockImplementation()!;
+    native.read.mockImplementation(endpoint => {
+      if (target === 'merge ref' && endpoint.includes('/git/matching-refs/')) {
+        database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)');
+        return [{ ref: mergeResultRef({ pr: 17, base, head }), object: { sha: tested } }];
+      }
+      if (target === 'head branch' && endpoint.endsWith('/branches/i247%2Fissue-878')) {
+        database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)');
+        return { protected: false, commit: { sha: head } };
+      }
+      return observe(endpoint);
+    });
+    await expect(invoke()).rejects.toThrow('STOP is active');
+    expect(mutations(native)).toEqual([['pr', 'merge'], ['issue', 'close']]);
+    expect(database.prepare('SELECT completed FROM workflow_delivery').get()).toEqual({ completed: 1 });
   });
 });

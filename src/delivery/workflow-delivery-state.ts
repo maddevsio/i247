@@ -6,6 +6,7 @@ import { managementKey, readManagement, updateManagement, withWorkflowCandidate,
 
 const deliveryIntent = z.object({
   base_ref: z.string().min(1), base: commitShaSchema, tested: commitShaSchema, completed: z.union([z.literal(0), z.literal(1)]),
+  batch_candidate: commitShaSchema.nullable(), batch_run: z.url().nullable(),
 });
 export type WorkflowDeliveryIntent = z.infer<typeof deliveryIntent>;
 
@@ -16,20 +17,21 @@ function identity({ assignment, candidate }: Candidate) {
 
 export function pendingWorkflowDelivery(config: FactoryConfig, path: string, candidate: Candidate) {
   return readManagement(config, path, database => {
-    const row = database.prepare(`SELECT base_ref, base, tested, completed FROM workflow_delivery
+    const row = database.prepare(`SELECT base_ref, base, tested, completed, batch_candidate, batch_run FROM workflow_delivery
       WHERE run = ? AND repository = ? AND pr = ? AND head = ?`).get(...identity(candidate));
     return row ? deliveryIntent.parse(row) : null;
   });
 }
 
-export function rememberWorkflowDelivery(config: FactoryConfig, path: string, selected: Candidate, baseRef: string, revision: WorkflowDecisionRevision) {
-  const plan = deliveryIntent.parse({ base_ref: baseRef, ...revision, completed: 0 });
+export function rememberWorkflowDelivery(config: FactoryConfig, path: string, selected: Candidate, baseRef: string, revision: WorkflowDecisionRevision, batch?: { candidate: string; run: string }) {
+  const plan = deliveryIntent.parse({ base_ref: baseRef, ...revision, completed: 0, batch_candidate: batch?.candidate ?? null, batch_run: batch?.run ?? null });
   return withWorkflowCandidate(config, managementKey(path), selected.assignment, selected.candidate, database => {
     const write = database.prepare(`
-      INSERT INTO workflow_delivery (run, repository, pr, head, base_ref, base, tested) VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO workflow_delivery (run, repository, pr, head, base_ref, base, tested, batch_candidate, batch_run) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (run, repository, pr, head) DO UPDATE SET
-        base_ref = excluded.base_ref, base = excluded.base, tested = excluded.tested WHERE completed = 0
-    `).run(...identity(selected), plan.base_ref, plan.base, plan.tested);
+        base_ref = excluded.base_ref, base = excluded.base, tested = excluded.tested,
+        batch_candidate = excluded.batch_candidate, batch_run = excluded.batch_run WHERE completed = 0
+    `).run(...identity(selected), plan.base_ref, plan.base, plan.tested, plan.batch_candidate, plan.batch_run);
     if (write.changes !== 1) throw new VerbRefusal('Delivery already has a completed receipt. Recheck the live PR.');
     return plan;
   });
@@ -38,8 +40,8 @@ export function rememberWorkflowDelivery(config: FactoryConfig, path: string, se
 export function finishWorkflowDelivery(config: FactoryConfig, path: string, selected: Candidate, plan: WorkflowDeliveryIntent) {
   return updateManagement(config, managementKey(path), database => {
     const write = database.prepare(`UPDATE workflow_delivery SET completed = 1
-      WHERE run = ? AND repository = ? AND pr = ? AND head = ? AND base_ref = ? AND base = ? AND tested = ?`)
-      .run(...identity(selected), plan.base_ref, plan.base, plan.tested);
+      WHERE run = ? AND repository = ? AND pr = ? AND head = ? AND base_ref = ? AND base = ? AND tested = ? AND batch_candidate IS ? AND batch_run IS ?`)
+      .run(...identity(selected), plan.base_ref, plan.base, plan.tested, plan.batch_candidate, plan.batch_run);
     if (write.changes !== 1) throw new VerbRefusal('Verified delivery has no matching retained SQLite receipt.');
   });
 }
