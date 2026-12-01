@@ -57,6 +57,9 @@ i247 diagnostics
 `init` detects the repository, publishing login and workflow job names. Review the
 root `i247.yaml`, provider profiles and CI identity contract. Enable Workflows
 in T3 Labs and use a verified i247 runtime for authorized GitHub operations.
+For the tracked self-hosting configuration, supply `I247_T3_PROJECT` and
+`I247_T3_ENVIRONMENT_ID` to both i247 and the T3 workflow host.
+[.env.example](.env.example) lists the telemetry and notification inputs.
 The target's README supplies initial context. Configuration paths resolve
 relative to the config file, discovered upwards from the project root or a
 subdirectory.

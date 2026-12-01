@@ -119,38 +119,37 @@ candidate variable it falls back to `CI_RUNS_ON`, then `ubuntu-latest`, preservi
 existing installations. Reservation requires configuring disjoint matching pools;
 a shared label alone does not reserve capacity.
 
-The live i247 runner labels are `Linux`, `arm64` and `i247-ci`; neither runner
-has a `self-hosted` label. GitHub label matching is case-insensitive. The shared
-fallback variable is `["linux","i247-ci"]`. To reserve disjoint pools, the
-repository administrator must:
+For example, an organization can reserve two runners that share the custom
+label `example-ci`. Substitute the organization, repository, runner IDs and
+labels for your installation. GitHub label matching is case-insensitive.
 
-1. Verify the organization runner IDs and names (observed: `3072` is
-   `i247-ci-01`, `3073` is `i247-ci-02`), then add one lane label to each:
-
-   ```sh
-   gh api orgs/maddevsio/actions/runners --jq '.runners[] | {id, name, labels: [.labels[].name]}'
-   gh api --method POST orgs/maddevsio/actions/runners/3072/labels -f 'labels[]=i247-candidate'
-   gh api --method POST orgs/maddevsio/actions/runners/3073/labels -f 'labels[]=i247-ordinary'
-   ```
-
-   Keep the existing labels. If runner IDs have changed, use the IDs from the
-   first command for those exact names. These POST requests add labels without
-   replacing the runner's other custom labels.
-2. After the updated workflow lands, set the repository variables:
+1. List the organization runners and select one distinct runner per lane.
+   Set `GITHUB_ORG`, `CANDIDATE_RUNNER_ID` and `ORDINARY_RUNNER_ID` to the
+   organization and the IDs you verified before adding lane labels:
 
    ```sh
-   gh variable set CI_CANDIDATE_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci","i247-candidate"]'
-   gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci","i247-ordinary"]'
+   gh api "orgs/$GITHUB_ORG/actions/runners" --jq '.runners[] | {id, name, labels: [.labels[].name]}'
+   gh api --method POST "orgs/$GITHUB_ORG/actions/runners/$CANDIDATE_RUNNER_ID/labels" -f 'labels[]=delivery-candidate'
+   gh api --method POST "orgs/$GITHUB_ORG/actions/runners/$ORDINARY_RUNNER_ID/labels" -f 'labels[]=ordinary-ci'
    ```
 
-   Ordinary CI must include `i247-ordinary`: leaving it at `["linux","i247-ci"]`
-   would also match the candidate runner and defeat the reservation.
+   These requests add labels and preserve existing custom labels.
+2. After the workflow with lane support lands, set the repository variables.
+   Set `GITHUB_REPO` to your target in `OWNER/REPO` form:
+
+   ```sh
+   gh variable set CI_CANDIDATE_RUNS_ON --repo "$GITHUB_REPO" --body '["linux","example-ci","delivery-candidate"]'
+   gh variable set CI_RUNS_ON --repo "$GITHUB_REPO" --body '["linux","example-ci","ordinary-ci"]'
+   ```
+
+   Include the ordinary lane label so ordinary runs cannot also match the
+   reserved delivery runner.
 
 3. Let runs dispatched with the old broad labels drain before measuring. Dispatch
    only the selected delivery through the reserved lane; implementer new-head CI
    stays ordinary. Record the `check` job's `started_at - created_at` (not the
    workflow `run_started_at`, which can equal dispatch while still queued) for
-   three consecutive deliveries. Record dispatch-to-job-start as well for AC-01.
+   three consecutive deliveries. Record dispatch-to-job-start as well.
 
 This leaves one runner for ordinary work and one for serial delivery. It adds no
 scheduler or gate; offline runners and candidate work already in progress remain
@@ -215,16 +214,16 @@ commit. See the [delivery freshness decision](adr/active/validate-delivery-fresh
   repository variable `CI_RUNS_ON` (a JSON array), defaulting to GitHub-hosted
   `ubuntu-latest`; see [manual CI](manual-ci.md).
 
-Runner lane reservation and the exact administrator steps are documented in
-[manual CI](manual-ci.md#reserved-delivery-runner-lane). The shared-pool setup
-below remains the fallback until that configuration is applied.
-
-Our installation uses a runner labelled `linux` and `i247-ci`. Before running
-CI, the repository administrator configures it with:
+Before running CI on a shared runner pool, the repository administrator sets
+`CI_RUNS_ON` to the JSON array of labels the pool actually advertises. For
+example, with `GITHUB_REPO` set to the target repository:
 
 ```sh
-gh variable set CI_RUNS_ON --repo maddevsio/i247 --body '["linux","i247-ci"]'
+gh variable set CI_RUNS_ON --repo "$GITHUB_REPO" --body '["linux","example-ci"]'
 ```
+
+See [reserved delivery runner lane](#reserved-delivery-runner-lane) to configure
+separate pools.
 
 Required CI evidence uses
 only the configured `requiredChecks` (`check` here); optional jobs may remain

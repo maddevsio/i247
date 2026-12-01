@@ -106,7 +106,7 @@ function failGit() {
 it('shows current-head review and acceptance from the factory cwd even when carry-over Git fails', async () => {
   const configFile = await import('../../src/config/config-file.js');
   const { runGithubCommand } = await import('../../src/cli/github-cli.js');
-  const root = '/media/blitz/hdd/development/notetaker';
+  const root = '/example/projects/notetaker';
   expect(root).not.toBe(process.cwd());
   f.config = { ...f.config, id: 'notetaker', root };
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);

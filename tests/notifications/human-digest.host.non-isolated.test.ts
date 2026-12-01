@@ -11,13 +11,13 @@ it('renders compact host facts for humans while preserving operational and detai
   const text = humanDigest(message, 'ru', 'Europe/Moscow');
   expect(text).toContain('<b>Квоты</b>');
   expect(text).toContain('<b>Хост</b>');
-  expect(text).toContain('Диск: свободно 811 из 983 ГБ');
+  expect(text).toContain('Диск: свободно 720 из 900 ГБ');
   expect(text).toContain('Готовы к работе: неизвестно');
-  expect(text).not.toMatch(/могут пересекаться|811448418304|983349346304|8830|2026-11-16T22:26/);
-  expect(compactDigest(message.digest!)).not.toMatch(/CPU|811448418304|сброс|reset:/);
+  expect(text).not.toMatch(/могут пересекаться|720100000000|900200000000|8500|2026-01-05T12:30/);
+  expect(compactDigest(message.digest!)).not.toMatch(/CPU|720100000000|сброс|reset:/);
   const detailed = renderSense(message.digest!);
-  for (const raw of ['/media/blitz/hdd/development/project-24-7', '811448418304 B', '983349346304 B', '8830 ms',
-    '2026-11-16T22:26:13.514Z']) expect(detailed).toContain(raw);
+  for (const raw of ['/example/projects/factory', '720100000000 B', '900200000000 B', '8500 ms',
+    '2026-01-05T12:30:13.514Z']) expect(detailed).toContain(raw);
   expect(JSON.stringify(message)).toBe(original);
 });
 

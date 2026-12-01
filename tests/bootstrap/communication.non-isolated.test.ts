@@ -39,7 +39,7 @@ it('resolves project defaults, role replies and agent-channel overrides independ
   }
   const factory = configFiles.readTrackedConfig('tests/fixtures/factory.yaml');
   factory.operatingRules = []; // Language checks do not observe live expiry issues.
-  const supervisor = 'mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030';
+  const supervisor = 'mcp:launch:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
   expect(factory.supervisor?.threadId).toBe(supervisor);
   expect(factory.deliveryAuthority?.threadId).toBe(supervisor);
   for (const role of Object.keys(factory.roles)) {
