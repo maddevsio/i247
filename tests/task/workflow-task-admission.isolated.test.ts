@@ -6,7 +6,6 @@ import * as observations from '../../src/pr/pr-observation.js';
 import * as readiness from '../../src/sensors/flow-ready.js';
 import * as native from '../../src/native/native-read.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
-import { requirements } from '../../src/publication/github-requirements.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
 import { nativeIssueSchema } from '../../src/native/native-schema.js';
 import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
@@ -25,7 +24,6 @@ const owner = { threadId: 'coordinator', environment: 'fixture' };
 const fields = { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } };
 const url = 'https://github.com/team/target/issues/878';
 const issue = { number: 878, html_url: url, state: 'open', body: 'Approved work', labels: [{ name: 'ready' }], user: { type: 'User', node_id: 'author' } };
-const approvals = { 878: { authorId: issue.user.node_id, requirements: requirements(issue.body).hash } };
 
 function nativeTask(blockedBy: unknown = fields) {
   return nativeIssueSchema.parse({
@@ -40,7 +38,6 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     config.t3 = { environmentId: 'fixture', management: {
       ref: 'i247-management', params: { project: 'fixture', issue: 878 },
     } };
-    config.githubReadiness!.intakeApprovals = approvals;
     writeFileSync(path, stringify(config));
     await expect(assignWorkflowTask(path, 879)).rejects.toThrow('not selected');
     await expect(assignWorkflowTask(path, 878)).rejects.toThrow('no confirmed launch');
@@ -80,8 +77,6 @@ it('requires confirmed startup and creates one durable assignment for unchanged 
     await expect(claimWorkflowTask(path, 878, coordinator)).rejects.toThrow('already has an active assignment');
     readIssue.mockReturnValue(issue);
     vi.mocked(native.readNativeIssue).mockReturnValue(nativeTask());
-    readIssue.mockReturnValueOnce({ ...issue, user: { type: 'Bot', node_id: issue.user.node_id } });
-    await expect(claimWorkflowTask(path, 878, coordinator)).rejects.toThrow('maintainer for intake triage');
     const assignment = await claimWorkflowTask(path, 878, coordinator);
     expect(assignment).toMatchObject({ run: 'run', issue: 878 });
     await expect(recordWorkflowAssignment(config, managementKey(path), 878, () => assignment.requirements, { ...coordinator, run: 'stale-run' })).rejects.toThrow('Coordinator receipt no longer belongs');
@@ -98,7 +93,6 @@ it('leaves an unfulfilled coordinator choice unassigned when current admission b
   await withStartupFixture(async ({ config, path }) => {
     config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture', issue: 878 } } };
     config.roles.dispatcher.permissions.push('task.assign');
-    config.githubReadiness!.intakeApprovals = approvals;
     writeFileSync(path, stringify(config));
     await recordManagementRun(config, managementKey(path), () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
     vi.spyOn(receipts, 'verifyManagementAgentReceipt').mockResolvedValue({ issue: 878 });
@@ -165,7 +159,6 @@ async function prepareQueue(config: Parameters<typeof recordManagementRun>[0], p
   } };
   config.roles.dispatcher.permissions.push('task.assign');
   config.tasks.maxActive = 1;
-  config.githubReadiness!.intakeApprovals = approvals;
   writeFileSync(path, stringify(config));
   const key = managementKey(path);
   const receipt = { runId: 'queue-run', workflow: 'i247-management', status: 'running' };
@@ -277,7 +270,6 @@ async function verifyQueuedAssignment(config: Parameters<typeof recordManagement
   expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer');
   await expect(assignWorkflowTask(path, 878)).resolves.toEqual(assignment);
   const revised = { ...issue, body: 'Scope changed' };
-  config.githubReadiness!.intakeApprovals = { 878: { ...approvals[878], requirements: requirements(revised.body).hash } };
   writeFileSync(path, stringify(config));
   vi.mocked(observations.github).mockReturnValueOnce(revised);
   await expect(assignWorkflowTask(path, 878)).rejects.toThrow('The assigned issue or its approved requirements changed.');

@@ -32,6 +32,7 @@ export function runOrganisationCheck(root = process.cwd(), placementOnly = false
   }
   if (!placementOnly) errors.push(...roleLiteralErrors(root, source));
   const sourcePaths = new Set(source);
+  const counts = new Map<string, number>();
   for (const path of tests.filter(path => path.endsWith('.test.ts'))) {
     const owner = path.slice(0, -'.test.ts'.length).split('.')[0] + '.ts';
     if (!sourcePaths.has(owner)) errors.push(`Orphan test: tests/${path} (expected src/${owner})`);

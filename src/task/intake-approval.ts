@@ -1,40 +1,65 @@
 import type { FactoryConfig } from '../config/config.js';
 import { z } from 'zod';
+import { githubGraphqlRequest } from '../github/github-graphql.js';
 import { TaskAdmissionBlocked } from '../model/verb-refusal.js';
 import { requirements } from '../publication/github-requirements.js';
+import { taskLabelEqual } from '../config/policy.js';
 
 type Contract = NonNullable<FactoryConfig['githubReadiness']>;
-type IntakePolicy = Pick<Contract, 'intakeApprovals' | 'taskSections'>;
+type IntakePolicy = Pick<Contract, 'repository' | 'trustedApprovers' | 'taskSections'>;
 type IntakeIssue = { number: number; body: string };
 
-const restAuthorFields = { node_id: z.string().optional(), type: z.string().optional() };
-export const intakeRestAuthor = z.object(restAuthorFields).nullish().transform(githubAuthorId);
+const query = `query($owner:String!,$name:String!,$issue:Int!,$before:String){
+  repository(owner:$owner,name:$name){issue(number:$issue){body lastEditedAt
+    timelineItems(last:25,before:$before,itemTypes:[LABELED_EVENT]){
+      pageInfo{hasPreviousPage startCursor}
+      nodes{... on LabeledEvent{createdAt label{name} actor{... on User{login}}}}
+    }
+  }} rateLimit{cost remaining resetAt}
+}`;
+const response = z.object({ repository: z.object({ issue: z.object({
+  body: z.string(), lastEditedAt: z.iso.datetime().nullable(),
+  timelineItems: z.object({
+    pageInfo: z.object({ hasPreviousPage: z.boolean(), startCursor: z.string().nullable() }),
+    nodes: z.array(z.object({ createdAt: z.iso.datetime(), label: z.object({ name: z.string() }),
+      actor: z.object({ login: z.string().optional() }).nullable() }).nullable()),
+  }),
+}) }) });
 
-export function githubAuthorId(user?: { node_id?: string; type?: string } | null) {
-  return user?.type === 'User' ? user.node_id : undefined;
+function latestReady(policy: IntakePolicy, issue: IntakeIssue, label: string) {
+  const [owner, name] = policy.repository.split('/');
+  let before: string | undefined;
+  do {
+    const observed = response.parse(githubGraphqlRequest(query, { owner, name, issue: issue.number, ...(before && { before }) })).repository.issue;
+    if (observed.body !== issue.body) return null;
+    const { nodes, pageInfo } = observed.timelineItems;
+    const event = nodes.findLast(node => node && taskLabelEqual(node.label.name, label));
+    if (event) {
+      const login = event.actor?.login;
+      return login ? { login, current: !observed.lastEditedAt || Date.parse(event.createdAt) > Date.parse(observed.lastEditedAt) } : null;
+    }
+    before = pageInfo.hasPreviousPage && pageInfo.startCursor && pageInfo.startCursor !== before ? pageInfo.startCursor : undefined;
+  } while (before);
+  return null;
 }
 
-function currentScope(policy: IntakePolicy, issue: IntakeIssue): string | null {
+export function intakeStatus(policy: IntakePolicy, issue: IntakeIssue, readyLabel: string, hasReady: boolean) {
+  let scope = null;
   try {
-    return requirements(issue.body, policy.taskSections).hash;
+    scope = requirements(issue.body, policy.taskSections).hash;
   } catch {
-    return null;
+    // Incomplete requirements cannot produce an assignment snapshot.
   }
+  const event = hasReady && policy.trustedApprovers ? latestReady(policy, issue, readyLabel) : null;
+  const trusted = Boolean(event && policy.trustedApprovers?.some(login => login.toLowerCase() === event.login.toLowerCase()));
+  const provenance = event ? trusted ? 'trusted' : 'external' : 'unknown';
+  return { authorId: event?.login ?? null, requirements: scope, provenance,
+    approved: Boolean(hasReady && scope && (!policy.trustedApprovers || trusted && event?.current)) };
 }
 
-export function intakeStatus(policy: IntakePolicy, issue: IntakeIssue, authorId?: string) {
-  const requirements = currentScope(policy, issue);
-  const approval = policy.intakeApprovals?.[issue.number];
-  const trusted = !!authorId && approval?.authorId === authorId;
-  const knownProvenance = trusted ? 'trusted' : 'external';
-  const provenance = authorId ? knownProvenance : 'unknown';
-  const approved = provenance === 'trusted' && requirements === approval?.requirements;
-  return { authorId: authorId ?? null, requirements, provenance, approved };
-}
-
-export function requireIntakeApproval(policy: IntakePolicy, issue: IntakeIssue, authorId?: string): string {
-  const status = intakeStatus(policy, issue, authorId);
+export function requireIntakeApproval(policy: IntakePolicy, issue: IntakeIssue, label: string): string {
+  const status = intakeStatus(policy, issue, label, true);
   const scope = status.approved && status.requirements;
-  if (!scope) throw new TaskAdmissionBlocked('Trusted intake approval is missing or the approved requirements changed. Route this issue to a maintainer for intake triage.');
+  if (!scope) throw new TaskAdmissionBlocked(`READY approval could not be confirmed. Ask a trusted maintainer to reapply ${label} after the latest issue edit.`);
   return scope;
 }

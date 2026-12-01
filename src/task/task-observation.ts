@@ -5,8 +5,9 @@ import { imageAttachments } from './task-attachments.js';
 import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
 import { readBodyState, requirementsSchema, type BodyState } from '../publication/github-body.js';
+import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
 import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
-import { githubAuthorId, intakeStatus } from './intake-approval.js';
+import { intakeStatus } from './intake-approval.js';
 
 const progressSliceLimit = 5;
 
@@ -88,5 +89,6 @@ function authoredCommentRecords(comments: z.infer<typeof commentSchema>[], write
 export type TaskObservation = Omit<ReturnType<typeof observeTask>, 'images'> & { taskSections?: string[]; images?: ReturnType<typeof imageAttachments> };
 
 export function observeTaskIntake(config: ReadinessConfig, issue: TaskObservation['issue']) {
-  return intakeStatus(config, { number: issue.number, body: issue.body ?? '' }, githubAuthorId(issue.user));
+  const label = config.policy?.taskReadyLabel ?? defaultPolicy.taskReadyLabel;
+  return intakeStatus(config, { number: issue.number, body: issue.body ?? '' }, label, issue.labels.some(current => taskLabelEqual(current.name, label)));
 }

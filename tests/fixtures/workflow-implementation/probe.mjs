@@ -71,7 +71,8 @@ globalThis.T3 = {
       return { thread: options.thread, value: {} };
     }
     const attempt = name === 'implement-approved-issue' ? 0 : Number(name.split('-').at(-1));
-    return { thread: options.thread, value: candidate(headFor(attempt)) };
+    const invalid = failure === 'invalid-exhausted' || failure === 'invalid-submission' && attempt === 0;
+    return { thread: options.thread, value: { ...candidate(headFor(attempt)), ...(invalid && { pr: 0 }) } };
   }),
   invoke: (name, definition, input, options) => effect(async () => {
     events.push({ name });
@@ -505,7 +506,13 @@ try {
     if (blocker) await assert.rejects(run, blocker);
     else assert.equal((await run).status, 'accepted');
   };
-  if (failure === 'resume-candidate') {
+  if (['invalid-submission', 'invalid-exhausted'].includes(failure)) {
+    await expectOutcome(failure === 'invalid-exhausted' ? /Rework limit reached.*positive PR number/ : undefined);
+    const retry = events.find(event => event.name === 'rework-implementation-1');
+    assert.equal(retry.thread, worker.threadId);
+    assert.match(retry.brief, /Previous submission refused: Expected a positive PR number, received 0/);
+    assert.equal(recorded?.head, failure === 'invalid-exhausted' ? undefined : after);
+  } else if (failure === 'resume-candidate') {
     // Each adapter captures its fixture method on first import.
     let suspended = true;
     fixture.saveCandidate = () => suspended;

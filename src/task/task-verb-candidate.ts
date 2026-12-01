@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { validateDecisionNotes } from '../publication/decisions.js';
 import { github } from '../pr/pr-observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { requireIntakeApproval } from './intake-approval.js';
 
 import type { VerbContext } from './task-verb-context.js';
 import { hash, positive, type OwnedVerbInput } from './task-verb-input.js';
@@ -13,7 +12,6 @@ import { hash, positive, type OwnedVerbInput } from './task-verb-input.js';
 export function prepareVerbCandidate(context: VerbContext, input: OwnedVerbInput, checkout?: string, progress?: (message: string) => void) {
   const { decision, actor, settings, candidateFacts } = context;
   const assignment = ownedAssignment(context, input);
-  if (input.command === 'task-start') requireIntakeApproval(settings, context.issue, context.authorId);
   const pull = candidatePull(context, input);
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   const candidate = { ...context, input, assignment, pull, checkout };

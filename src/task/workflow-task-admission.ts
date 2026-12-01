@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { managementIntervals } from '../runtime/management-intervals.js';
 import { z } from 'zod';
-import { intakeRestAuthor, requireIntakeApproval } from './intake-approval.js';
+import { requireIntakeApproval } from './intake-approval.js';
 import type { FactoryConfig } from '../config/config.js';
 import { authorize } from '../config/authorization.js';
 import { loadConfig } from '../config/config-file.js';
@@ -28,7 +28,6 @@ export { resumeQueueCandidates, saveQueueCandidateOnStop } from '../runtime/save
 const issueSchema = z.object({
   number: z.int().positive(), state: z.enum(['open', 'closed']), body: z.string(),
   html_url: z.url(), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional(),
-  user: intakeRestAuthor,
 });
 
 const decision = z.object({ issue: z.int().positive() });
@@ -151,7 +150,7 @@ function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig
   if (readStoredBodyState(task.body, task.html_url)?.assignment?.active) {
     throw new TaskAdmissionBlocked('The GitHub issue already has an active assignment.');
   }
-  const scope = requireIntakeApproval(contract, task, task.user);
+  const scope = requireIntakeApproval(contract, task, config.policy.taskReadyLabel);
   driver.requireDependencies(driver.readIssue(contract.repository, issue));
   return scope;
 }

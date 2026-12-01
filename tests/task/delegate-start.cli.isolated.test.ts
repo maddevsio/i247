@@ -8,7 +8,7 @@ import { coreStore } from '../../src/config/state/core-store.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import * as host from '../../src/runtime/t3-thread.js';
-import { approveFixtureIssue, checkpointState } from '../fixtures/github-fixture.js';
+import { checkpointState } from '../fixtures/github-fixture.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
@@ -41,7 +41,6 @@ function prepare(configure?: (config: FactoryConfig) => void) {
   configure?.(config);
   const issue = verbState.f.issues.get(8)!;
   issue.body = data.header('—');
-  approveFixtureIssue(config, issue);
   writeFileSync(fixtureFile.path, JSON.stringify(config));
   const store = coreStore(readTrackedConfig(fixtureFile.path));
   store.update((state, save) => { delete state!.bindings[key]; save(state!); });
