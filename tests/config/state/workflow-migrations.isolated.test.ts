@@ -76,13 +76,18 @@ it('creates schema once and preserves the exact run, assignment and STOP on upgr
   });
 });
 
-it('refuses unknown or newer SQLite schemas without changing them', () => {
+function migrationFixture() {
   const { config, path, remove } = startupFixture();
   const sqlite = workflowDatabasePath(config);
+  const key = managementKey(path);
   const database = new Open(sqlite);
   onTestFinished(() => { database.close(); remove(); });
+  return { database, migrate: () => migrateWorkflowDatabase(sqlite, key) };
+}
+
+it('refuses unknown or newer SQLite schemas without changing them', () => {
+  const { database, migrate } = migrationFixture();
   database.exec('CREATE TABLE foreign_data (name TEXT); INSERT INTO foreign_data VALUES (\'retained\')');
-  const migrate = () => migrateWorkflowDatabase(sqlite, managementKey(path));
   expect(migrate).toThrow('Unknown unversioned workflow SQLite schema');
   expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
   for (const version of [-1, 3, 99]) {
@@ -145,15 +150,11 @@ it('reports a migration refusal from the prepared command and propagates an unex
 });
 
 it('rolls back an earlier revision when a later schema migration fails', () => {
-  const { config, path, remove } = startupFixture();
-  const sqlite = workflowDatabasePath(config);
-  const key = managementKey(path);
-  migrateWorkflowDatabase(sqlite, key);
-  const database = new Open(sqlite);
-  onTestFinished(() => { database.close(); remove(); });
+  const { database, migrate } = migrationFixture();
+  migrate();
   selectPriorWorkflowSchema(database, 1);
   database.exec('CREATE TABLE workflow_revision_decision (conflict TEXT)');
-  expect(() => migrateWorkflowDatabase(sqlite, key)).toThrow('workflow_revision_decision already exists');
+  expect(migrate).toThrow('workflow_revision_decision already exists');
   expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 });
   expect(database.prepare("SELECT name FROM sqlite_schema WHERE name IN ('management_fact', 'workflow_schema')").all()).toEqual([]);
   expect(database.prepare('PRAGMA table_info(management_run)').all().map(column => column.name)).not.toContain('exact_ci');
