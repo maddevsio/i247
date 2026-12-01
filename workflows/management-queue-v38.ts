@@ -147,6 +147,7 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
     const approval = { base, tested };
     const selected = { assignment, candidate: accepted, approval };
     const staged = yield* stageDelivery(step, lane, selected);
+    if (staged === null) return 'STOP is active';
     if (staged) yield* T3.wait(`${step}-collect`, { returns: Schema.String, timeout: '5 seconds' });
     const outcome = yield* deliver(step, lane, selected, staged);
     if (outcome.status === 'stopped') return 'STOP is active';
@@ -187,8 +188,17 @@ async function executeBatchStep<Method extends keyof BatchOperations>(method: Me
 }
 
 function stageDelivery(step: string, lane: Lane, selected: Selected) {
-  return T3.step(`${step}-stage`, { returns: Schema.Boolean }, Effect.tryPromise(async signal =>
-    executeBatchStep('stageAcceptedWorkflowDelivery', lane, selected, signal)));
+  return T3.step(`${step}-stage`, { returns: Schema.NullOr(Schema.Boolean) }, Effect.tryPromise(async signal => {
+    if (await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return null;
+    try {
+      return await executeBatchStep('stageAcceptedWorkflowDelivery', lane, selected, signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof Error && error.message === 'STOP is active for this installation.'
+        && await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return null;
+      throw error;
+    }
+  }));
 }
 
 function deliver(step: string, lane: Lane, selected: Selected, staged: boolean) {

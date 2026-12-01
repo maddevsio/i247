@@ -8,6 +8,7 @@ import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWork
 import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { launchManagement } from '../../src/runtime/restart-management.js';
 import { resumeQueueCandidates, saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';
+import { batchReady, readBatchPlan, registerBatchReady, saveBatchPlan } from '../../src/delivery/workflow-batch-state.js';
 import { pendingWorkflowDelivery, rememberWorkflowDelivery } from '../../src/delivery/workflow-delivery-state.js';
 
 const prior = { runId: 'prior', workflow: 'i247-management', status: 'running' };
@@ -38,6 +39,18 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
       let delivery;
       if (progress?.delivery) {
         await recordWorkflowCandidate(config, key, assignment, worker, candidate);
+        const selected = { assignment, candidate, approval: revision };
+        await registerBatchReady(config, path, selected);
+        await saveBatchPlan(config, path, prior.runId, {
+          batch: {
+            base: revision.base, ref: 'refs/heads/i247/batch/test', merge: revision.tested,
+            members: [{
+              issue: assignment.issue, pr: candidate.pr, priority: 0, at: '', sha: candidate.head,
+              head: candidate.head, merge: revision.tested, baseRef: 'main',
+            }],
+          },
+          selected: [selected],
+        });
         delivery = await rememberWorkflowDelivery(config, path, { assignment, candidate }, 'main', revision);
       }
       await stopManagement(config, key);
@@ -60,6 +73,12 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
       await expect(requireWorkflowApproval(config, key, moved, candidate, 'review', 'approve', revision))
         .resolves.toMatchObject({ publication, originRun: assignment.run });
       expect(pendingWorkflowDelivery(config, path, { assignment: moved, candidate })).toEqual(delivery ?? null);
+      if (progress?.delivery) {
+        const selected = { assignment: moved, candidate, approval: revision };
+        expect(batchReady(config, path, replacement.runId)).toEqual([selected]);
+        expect(readBatchPlan(config, path, prior.runId)).toBeNull();
+        expect(readBatchPlan(config, path, replacement.runId)).toMatchObject({ selected: [selected] });
+      }
       await expect(saveQueueCandidateOnStop(path, moved)).resolves.toBe(false);
       await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([]);
       expect(start).toHaveBeenCalledOnce();

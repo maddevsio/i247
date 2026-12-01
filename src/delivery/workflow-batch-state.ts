@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { commitShaSchema as sha } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -55,4 +56,15 @@ export function saveBatchPlan(config: FactoryConfig, path: string, parent: strin
     if (plan) database.prepare('INSERT INTO workflow_batch_plan (parent, plan) VALUES (?, ?)').run(parent, JSON.stringify(plan));
     else database.prepare('DELETE FROM workflow_batch_plan WHERE parent = ?').run(parent);
   });
+}
+
+export function moveBatchPlan(database: DatabaseSync, parent: string, replacement: string, reassigned: ReadonlyMap<string, string>) {
+  const row = database.prepare('SELECT plan FROM workflow_batch_plan WHERE parent = ?').get(parent);
+  if (!row) return;
+  const plan = retained.parse(JSON.parse(String(row.plan)));
+  for (const { assignment } of plan.selected) {
+    assignment.run = reassigned.get(assignment.run) ?? assignment.run;
+  }
+  database.prepare('UPDATE workflow_batch_plan SET parent = ?, plan = ? WHERE parent = ?')
+    .run(replacement, JSON.stringify(plan), parent);
 }

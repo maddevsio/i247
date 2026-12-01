@@ -128,17 +128,21 @@ async function deliverPlan(context: BatchContext, path: string, actor: Actor, pl
         { size: plan.batch.members.length, revision: { base, tested: member.merge }, approval: selected.approval, evidence: { candidate: plan.batch.merge, run: batchRun } });
       base = result.verification.mergeCommit!;
     } catch (error) {
-      if (pull.merged || error instanceof GithubRateLimit) throw error;
-      assertManagementRunning(context.config, path);
-      const after = deliveryPullResponse.parse(pullWithBody(context, member.pr));
-      if (after.merged) throw error;
-      canMergeBatchMember(context, after, member.baseRef, base, true, false);
+      reconcileFailedBatchMerge(error, context, path, member, base, pull.merged);
       return;
     }
   }
 }
 
-function canMergeBatchMember(context: BatchContext, pull: { state: string; merge_commit_sha: string | null }, baseRef: string, base: string, attempted: boolean, allowNew: boolean) {
+function reconcileFailedBatchMerge(error: unknown, context: BatchContext, path: string, member: BatchPlan['batch']['members'][number], base: string, wasMerged: boolean) {
+  if (wasMerged || error instanceof GithubRateLimit) throw error;
+  assertManagementRunning(context.config, path);
+  const after = deliveryPullResponse.parse(pullWithBody(context, member.pr));
+  if (after.merged) throw error;
+  canMergeBatchMember(context, after, member.baseRef, base, true, false);
+}
+
+function canMergeBatchMember(context: BatchContext, pull: { state: string; merge_commit_sha?: string | null }, baseRef: string, base: string, attempted: boolean, allowNew: boolean) {
   const current = observeBaseBranch(context.root, baseRef);
   if (current === base) return allowNew;
   if (attempted && pull.state === 'closed' && pull.merge_commit_sha

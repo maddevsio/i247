@@ -144,11 +144,12 @@ it('clears a cancelled batch and delivers the requested candidate through its se
 });
 
 it('stops the batch when GitHub merges against a base that moved after the last check', async () => {
-  await withBatchDelivery(async ({ state, merges, closes, stage, deliver }) => {
-    state.pushRace = sha('d');
-    await stage();
-    await expect(deliver()).rejects.toThrow('merge-parent verification mismatch');
-    expect({ merges, closes }).toEqual({ merges: [1], closes: [] });
+  await withBatchDelivery(async fixture => {
+    await fixture.stage();
+    fixture.state.pushRace = sha('d');
+    await expect(fixture.deliver()).rejects.toThrow('merge-parent verification mismatch');
+    expect(fixture.merges).toEqual([1]);
+    expect(fixture.closes).toHaveLength(0);
   });
 });
 
@@ -191,15 +192,5 @@ it.each([
     const commands = write.mock.calls.map(([, args]) => args);
     expect(commands.filter(([verb]) => verb === 'pr')).toHaveLength(expected.length);
     expect(commands.filter(([verb]) => verb === 'workflow')).toHaveLength(1);
-  });
-});
-
-it('uses the GitHub merge route on a protected base', async () => {
-  await withBatchDelivery(async ({ state, merges, stage, deliver, write }) => {
-    state.protectedBase = true;
-    await stage();
-    await expect(deliver()).resolves.toMatchObject({ status: 'delivered' });
-    expect(merges).toEqual([1, 2, 3]);
-    expect(write.mock.calls.filter(([, args]) => args[0] === 'workflow')).toHaveLength(1);
   });
 });

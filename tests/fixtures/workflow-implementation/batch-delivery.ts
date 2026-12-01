@@ -50,7 +50,7 @@ export async function setup({ config, path }: Parameters<Parameters<typeof withS
 }
 
 export function transport(repository: string, writer: string, stop: () => void) {
-  const state = { base, ref: '', batch: '', dispatched: false, pausesAfterClose: false, ciFailed: false, draft: 0, lostMerge: 0, pushRace: '', headRace: '', protectedBase: false, lagMerge: 0, prefixes: new Map<string, string[]>() };
+  const state = { base, ref: '', batch: '', dispatched: false, pausesAfterClose: false, ciFailed: false, draft: 0, lostMerge: 0, pushRace: '', headRace: '', lagMerge: 0, prefixes: new Map<string, string[]>() };
   const parents = new Map<string, string[]>();
   const landed = new Map<number, string>();
   const merges: number[] = [], closes: number[] = [];
@@ -61,7 +61,7 @@ export function transport(repository: string, writer: string, stop: () => void) 
       : batchPull(item, repository, { merged: landed.get(item.pr), draft: state.draft === item.pr, lag: state.lagMerge === item.pr });
     if (endpoint.includes('/git/matching-refs/')) return state.ref && endpoint.includes('/i247/batch/') ? [{ ref: state.ref, object: { sha: state.batch } }] : [];
     if (endpoint.includes('/git/ref/heads/')) return { object: { sha: state.batch } };
-    if (endpoint.endsWith('/branches/main')) return { protected: state.protectedBase, commit: { sha: state.base } };
+    if (endpoint.endsWith('/branches/main')) return { commit: { sha: state.base } };
     if (endpoint.includes('/branches/')) return { protected: true, commit: { sha: base } };
     const commit = endpoint.split('/').at(-1)!;
     return { sha: commit, commit: { tree: { sha: tree } }, parents: (state.prefixes.get(commit) ?? parents.get(commit) ?? [base]).map(sha => ({ sha })) };

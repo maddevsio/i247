@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { loadConfig } from '../config/config-file.js';
+import { moveBatchPlan } from '../delivery/workflow-batch-state.js';
 import { t3Environment } from '../config/t3-selectors.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { commitShaSchema } from '../model/commit-sha.js';
@@ -77,9 +78,11 @@ export function resumeQueueCandidates(path: string, parent: string, coordinator:
 
 export function moveSuspendedCandidates(database: DatabaseSync, parent: string, replacement: string) {
   const saved = suspendedCandidates(database, parent);
+  const reassigned = new Map<string, string>();
   database.exec('PRAGMA defer_foreign_keys = ON');
   for (const { run, issue } of saved) {
     const replacementTask = queueTaskKey(replacement, issue);
+    reassigned.set(run, replacementTask);
     database.prepare('UPDATE workflow_assignment SET run = ? WHERE run = ?').run(replacementTask, run);
     database.prepare('UPDATE workflow_queue_task SET run = ?, parent = ? WHERE run = ?').run(replacementTask, replacement, run);
     database.prepare('UPDATE workflow_implementer SET run = ? WHERE run = ?').run(replacementTask, run);
@@ -87,7 +90,9 @@ export function moveSuspendedCandidates(database: DatabaseSync, parent: string, 
     database.prepare('UPDATE workflow_queue_checkpoint SET run = ? WHERE run = ?').run(replacementTask, run);
     database.prepare('UPDATE workflow_revision_decision SET origin_run = COALESCE(origin_run, run), run = ? WHERE run = ?').run(replacementTask, run);
     database.prepare('UPDATE workflow_delivery SET run = ? WHERE run = ?').run(replacementTask, run);
+    database.prepare('UPDATE workflow_batch_ready SET run = ? WHERE run = ?').run(replacementTask, run);
   }
+  moveBatchPlan(database, parent, replacement, reassigned);
 }
 
 export function requireSavedQueueCandidates(database: DatabaseSync, parent: string) {
