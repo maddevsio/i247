@@ -13,7 +13,7 @@ import * as ci from '../../src/ci/ci.js';
 import { GithubRateLimit } from '../../src/github/process.js';
 import { configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 vi.mock('node:fs', async original => ({ ...await original<typeof fs>(), writeFileSync: vi.fn() }));
 const actualFs = await vi.importActual<typeof fs>('node:fs');

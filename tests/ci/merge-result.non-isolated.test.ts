@@ -13,7 +13,7 @@ import { runIdentityRefusal } from '../../src/ci/run-verdict.js';
 import { requestSchema, type CiJob, type CiRun } from '../../src/ci/evidence.js';
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 
-import { mergeCheckSteps } from '../fixtures/evidence.js';
+import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
 
 const merge = 'c'.repeat(40);
 function fixture() {

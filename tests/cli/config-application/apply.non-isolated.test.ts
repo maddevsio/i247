@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import * as fs from 'node:fs';
 import * as driver from '../../../src/schedules/schedule-driver.js';
-import { applicationScenario } from '../../fixtures/configuration/application.js';
+import { applicationScenario } from '../../fixtures/configuration/config-application.js';
 import { consumeDeliveryConfiguration } from '../../../src/delivery/config-consumption.js';
 import * as applicationState from '../../../src/config/application-store.js';
 import { selectedCliInput as cliInput } from '../../fixtures/input/selected-cli.js';

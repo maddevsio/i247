@@ -3,7 +3,7 @@ import * as configFile from '../../src/config/tracked-config.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
-import { testConfigFile } from '../fixtures/file.js';
+import { testConfigFile } from '../fixtures/config-file.js';
 import { mainProcessFixture } from '../fixtures/main-process.js';
 
 

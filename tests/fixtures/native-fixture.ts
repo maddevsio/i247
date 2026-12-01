@@ -1,4 +1,4 @@
-import { githubGraphqlInputSchema, readGithubInput } from './input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 import { writeFileSync } from 'node:fs';
 import { configuration } from './fixture.js';
 import { temporaryDirectory } from './temp-directory.js';

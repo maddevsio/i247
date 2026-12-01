@@ -2,7 +2,7 @@ import liveRun from './workflow-run-live.json' with { type: 'json' };
 import * as child from 'node:child_process';
 import { vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
-import { nativeCiEvidence, mergeCheckSteps } from './evidence.js';
+import { nativeCiEvidence, mergeCheckSteps } from './ci-evidence.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import * as delivery from '../../src/delivery/github-delivery-snapshot.js';
 import * as observation from '../../src/pr/observation.js';

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { writeFileSync } from 'node:fs';
 import { runTaskNew } from '../../src/task/new.js';

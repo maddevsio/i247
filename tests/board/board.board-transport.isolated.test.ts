@@ -12,7 +12,7 @@ import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { flowFacts } from '../../src/sensors/flow.js';
 import { completePage, graphqlHead } from '../fixtures/board-graphql-fixture.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 const fixtureFile = scopedConfigFile();
 

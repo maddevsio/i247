@@ -6,7 +6,7 @@ import { requestValues } from '../../src/cli/request.js';
 import { commandFields, commandSchema, schemaDocument } from '../../src/cli/command-schema.js';
 import { runCli } from '../../src/cli/cli.js';
 import { jsonFileFixture } from '../fixtures/input/json-file.js';
-import { fixtureConfigFile } from '../fixtures/file.js';
+import { fixtureConfigFile } from '../fixtures/config-file.js';
 
 const printedSchema = z.object({ input: z.record(z.string(), z.unknown()) });
 const emittedImplementationSchema = z.fromJSONSchema(schemaDocument('task-impl').input);

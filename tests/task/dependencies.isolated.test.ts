@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { configuration } from '../fixtures/fixture.js';
 import { nativeFixture, nativeRate } from '../fixtures/native-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const settings = () => readinessForIssue(configuration().githubReadiness!, 8);

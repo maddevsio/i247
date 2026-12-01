@@ -1,7 +1,7 @@
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
 import { editing, interruptRequirementsPatch, template } from '../fixtures/task-edit-fixture.js';
-import { githubBodySchema } from '../fixtures/input/request.js';
+import { githubBodySchema } from '../fixtures/input/github-request.js';
 import { readBodyState } from '../../src/publication/github-body.js';
 
 it('normalizes a malformed external issue and reuses its durable receipt after interruption', async () => {

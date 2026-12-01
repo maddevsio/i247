@@ -13,10 +13,10 @@ import * as boardCi from '../../src/board/ci.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import { readBodyState, replaceBodyState, type BodyState } from '../../src/publication/github-body.js';
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
-import { fixtureConfigFile } from './file.js';
+import { fixtureConfigFile } from './config-file.js';
 import { applyWorkerUpdate } from '../../src/task/github-update-progress.js';
 import { readinessForIssue } from '../../src/pr/observation.js';
-import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/request.js';
+import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
 
 
 export const bodyTime = '2026-11-10T20:00:00Z';

@@ -8,7 +8,7 @@ import * as mutations from '../../src/task/github-update.js';
 import * as markdown from '../../src/cli/markdown-source.js';
 import { actors } from '../fixtures/fixture.js';
 import { bodyTime, githubFixture } from '../fixtures/github-fixture.js';
-import { githubBodySchema, githubIssueWriteSchema, githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubBodySchema, githubIssueWriteSchema, githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 
 const createdTask = z.looseObject({ url: z.url() });

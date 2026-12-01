@@ -9,7 +9,7 @@ import { dispatchCi } from '../../src/ci/queue-ci.js';
 import { withThrottle } from '../../src/throttle/runtime.js';
 import { candidateSha, configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 import { throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 let config: ReturnType<typeof configuration>;
 let initial: ReturnType<typeof ci.ciSnapshot>;

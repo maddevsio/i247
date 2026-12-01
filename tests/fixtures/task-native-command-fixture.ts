@@ -1,4 +1,4 @@
-import { githubGraphqlInputSchema, githubIssuePatchSchema, githubIssueWriteSchema, readGithubInput } from './input/request.js';
+import { githubGraphqlInputSchema, githubIssuePatchSchema, githubIssueWriteSchema, readGithubInput } from './input/github-request.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { vi } from 'vitest';

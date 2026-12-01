@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as files from 'node:fs';
 import { scenario, source } from '../fixtures/task-new-fixture.js';
-import { githubBodySchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubBodySchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 it.each(['#2', '#3'])('refuses authored provenance on creation with --found-in %s before any observation or write', reference => {
   const s = scenario();

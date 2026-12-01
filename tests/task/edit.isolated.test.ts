@@ -11,7 +11,7 @@ import { GithubRateLimit } from '../../src/github/process.js';
 import { managedSection } from '../../src/cli/markdown-source.js';
 import { projectTaskStatus } from '../../src/task/status.js';
 import * as taskFixtures from '../fixtures/github-fixture.js';
-import { githubBodySchema } from '../fixtures/input/request.js';
+import { githubBodySchema } from '../fixtures/input/github-request.js';
 
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));

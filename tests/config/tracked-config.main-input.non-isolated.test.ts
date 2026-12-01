@@ -1,4 +1,4 @@
-import { testConfigFile } from '../fixtures/file.js';
+import { testConfigFile } from '../fixtures/config-file.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';

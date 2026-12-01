@@ -6,7 +6,7 @@ import { githubPage } from '../../src/github/graphql-pagination.js';
 import { projectBoard } from '../../src/board/board.js';
 import { graphqlIssue, completePage } from '../fixtures/board-graphql-fixture.js';
 import { nativeTaskFixture, nativePage } from '../fixtures/native-fixture.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 const issuePageSchema = z.looseObject({ nodes: z.array(z.looseObject({ url: z.string() })), pageInfo: githubPage });
 const pullPageSchema = z.looseObject({ nodes: z.array(z.looseObject({ labels: z.looseObject({ pageInfo: githubPage }) })) });

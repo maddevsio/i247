@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as ci from '../../src/ci/ci.js';
-import { queuedCiEvidence } from '../fixtures/evidence.js';
+import { queuedCiEvidence } from '../fixtures/ci-evidence.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });

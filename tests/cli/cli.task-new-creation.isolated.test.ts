@@ -7,7 +7,7 @@ import { readBodyState } from '../../src/publication/github-body.js';
 import * as markdown from '../../src/cli/markdown-source.js';
 import { githubFixture } from '../fixtures/github-fixture.js';
 import { literalText } from '../fixtures/literal-text.js';
-import { githubBodySchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubBodySchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 const taskCreationSchema = githubBodySchema.extend({ title: z.string() });
 

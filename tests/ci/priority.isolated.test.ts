@@ -10,7 +10,7 @@ import { dispatchCi } from '../../src/ci/queue-ci.js';
 import { queuedPriorityRuns, admitCiDispatch } from '../../src/ci/priority.js';
 import * as ci from '../../src/ci/ci.js';
 import { configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 import { withGithubCommand } from '../../src/github/accounting.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let config: ReturnType<typeof configuration>;

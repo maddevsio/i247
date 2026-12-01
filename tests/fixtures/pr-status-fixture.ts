@@ -1,4 +1,4 @@
-import { githubBodySchema, readGithubInput } from './input/request.js';
+import { githubBodySchema, readGithubInput } from './input/github-request.js';
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeEach, vi } from 'vitest';
 import * as ownerPrObservation from '../../src/pr/observation.js';

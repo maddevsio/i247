@@ -14,7 +14,7 @@ import { shellCommands } from '../../src/documentation/shell.js';
 import { readFileSync } from 'node:fs';
 import * as queue from '../../src/ci/queue-ci.js';
 
-import { mergeCheckSteps } from '../fixtures/evidence.js';
+import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
 
 const merge = 'c'.repeat(40), moved = 'd'.repeat(40);
 function fixture() {

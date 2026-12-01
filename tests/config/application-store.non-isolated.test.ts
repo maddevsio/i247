@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { applicationStore } from '../../src/config/application-store.js';
 import { reconcileApplication } from '../../src/config/application.js';
-import { applicationScenario } from '../fixtures/configuration/application.js';
+import { applicationScenario } from '../fixtures/configuration/config-application.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 
 it('shares one serialized core record with STOP and bindings and refuses absent or corrupt evidence', () => {

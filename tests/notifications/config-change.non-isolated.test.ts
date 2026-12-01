@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import * as driver from '../../src/schedules/schedule-driver.js';
-import { applicationScenario } from '../fixtures/configuration/application.js';
+import { applicationScenario } from '../fixtures/configuration/config-application.js';
 import { announceConfiguration } from '../../src/notifications/config-change.js';
 import { reconcileApplication } from '../../src/config/application.js';
 

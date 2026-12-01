@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import { applicationReport, applicationSnapshot, reconcileApplication, renderApplication } from '../../src/config/application.js';
-import { applicationScenario } from '../fixtures/configuration/application.js';
+import { applicationScenario } from '../fixtures/configuration/config-application.js';
 
 let s: ReturnType<typeof applicationScenario>;
 beforeEach(() => {

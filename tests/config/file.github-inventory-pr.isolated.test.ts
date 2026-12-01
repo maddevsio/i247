@@ -1,4 +1,4 @@
-import { nativeCiResponse } from '../fixtures/evidence.js';
+import { nativeCiResponse } from '../fixtures/ci-evidence.js';
 import { data, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';

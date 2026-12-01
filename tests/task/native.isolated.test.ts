@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { expect, it, vi } from 'vitest';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { writeFileSync, readFileSync, readdirSync, renameSync } from 'node:fs';
 import { taskNativeIntent, taskNativeKey, publishTaskNative, prepareTaskNative, taskAdmissionLabels } from '../../src/task/native.js';

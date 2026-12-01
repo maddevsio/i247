@@ -6,7 +6,7 @@ import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config
 import { readinessForIssue } from '../../src/pr/observation.js';
 import { observeTask } from '../../src/task/observation.js';
 import { taskStatus } from '../../src/task/status.js';
-import { githubGraphqlInputSchema, readGithubInput } from './input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 
 export const observations: { labels: string[]; currentBody: string | null; nativeState: 'open' | 'closed'; records: ReturnType<typeof comment>[]; childRecords: Map<number, ReturnType<typeof comment>[]>; childBodies: Map<number, string> } = { labels: [], currentBody: undefined!, nativeState: undefined!, records: undefined!, childRecords: undefined!, childBodies: undefined! };
 

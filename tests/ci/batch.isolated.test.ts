@@ -10,7 +10,7 @@ import { prepareBatch } from '../../src/delivery/batch-candidate.js';
 import { actors } from '../fixtures/fixture.js';
 import * as fs from 'node:fs';
 
-import * as snapshots from '../fixtures/evidence.js';
+import * as snapshots from '../fixtures/ci-evidence.js';
 import * as priorityRetries from '../../src/ci/priority-retry.js';
 
 vi.mock('node:fs', async original => ({ ...await original<typeof fs>() }));

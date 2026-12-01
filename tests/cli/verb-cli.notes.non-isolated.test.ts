@@ -1,4 +1,4 @@
-import { testConfigFile } from '../fixtures/file.js';
+import { testConfigFile } from '../fixtures/config-file.js';
 import { expect, it } from 'vitest';
 import { invokeMain } from '../fixtures/main-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';

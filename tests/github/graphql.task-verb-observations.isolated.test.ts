@@ -1,5 +1,5 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { nativeCiResponse } from '../fixtures/evidence.js';
+import { nativeCiResponse } from '../fixtures/ci-evidence.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
 import { assign, configured, data, mergeCalls, review, run, setApprovedTaskBody, verbState } from '../fixtures/task-verb-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
@@ -13,7 +13,7 @@ import * as ownerGithubUpdate from '../../src/task/github-update.js';
 import { observePr, readinessForIssue } from '../../src/pr/observation.js';
 import * as ownerVerbPublication from '../../src/cli/verb-publication.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
-import { githubBodySchema, githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubBodySchema, githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 
 it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'deliver with 3 peer PRs']] as const)('bounds GitHub transport calls for result, review, decide and delivery (%s other PRs)', (count, scenario) => {

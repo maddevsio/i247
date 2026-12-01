@@ -12,7 +12,7 @@ import { prepareConcurrent, retainedMerge } from '../fixtures/delivery-merge-fix
 import { assertBudget } from '../fixtures/github-budget.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 const objectSha = z.object({ sha });
 const refsReply = z.array(z.object({ ref: z.string(), object: objectSha }));

@@ -52,7 +52,7 @@ it.each([
 });
 
 it('requires request flags to stay inside JSON while allowing global selectors', async () => {
-  const { fixtureConfigFile } = await import('../fixtures/file.js');
+  const { fixtureConfigFile } = await import('../fixtures/config-file.js');
   const fixtureFile = fixtureConfigFile();
   const request = jsonFileFixture({});
   try {

@@ -1,4 +1,4 @@
-import { queuedCiEvidence } from '../fixtures/evidence.js';
+import { queuedCiEvidence } from '../fixtures/ci-evidence.js';
 import * as ci from '../../src/ci/ci.js';
 import * as childProcess from 'node:child_process';
 import { writeFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-import { mergeCheckSteps } from '../fixtures/evidence.js';
+import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
 import { job, reply, run } from '../fixtures/ci-fixture.js';
 import * as childProcess from 'node:child_process';
 import { writeFileSync, rmSync } from 'node:fs';

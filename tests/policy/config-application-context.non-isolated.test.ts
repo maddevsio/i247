@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as paths from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as driver from '../../src/schedules/schedule-driver.js';
-import * as fixtures from '../fixtures/configuration/application.js';
+import * as fixtures from '../fixtures/configuration/config-application.js';
 import * as contextOwner from '../../src/policy/config-application-context.js';
 import * as consumption from '../../src/delivery/config-consumption.js';
 import * as applicationState from '../../src/config/application-store.js';

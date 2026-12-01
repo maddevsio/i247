@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks';
 import { expect, it } from 'vitest';
-import { githubBodySchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubBodySchema, readGithubInput } from '../fixtures/input/github-request.js';
 import { scenario } from '../fixtures/task-new-fixture.js';
 
 it('creates and recovers task-new on a two-page inventory after an uncertain POST', () => {

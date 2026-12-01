@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { queueState, root } from './delivery-queue-fixture.js';
 import { nativeCiEvidence } from './fixture.js';
-import { githubGraphqlInputSchema, readGithubInput } from './input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 
 export function batchTransport() {
   const project = queueState.config;

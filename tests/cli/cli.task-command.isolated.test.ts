@@ -3,7 +3,7 @@ import { scopedConfigFile } from '../fixtures/fixture.js';
 import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 const fixtureFile = scopedConfigFile();
 

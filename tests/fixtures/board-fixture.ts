@@ -11,7 +11,7 @@ import { execFileSync, type SpawnSyncOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
 import * as mergeObservations from '../../src/board/merge-observation.js';
-import { githubGraphqlInputSchema, readGithubInput } from './input/request.js';
+import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; issues: object[]; pulls: object[]; calls: string[]; includeCatalog?: boolean };
 
 

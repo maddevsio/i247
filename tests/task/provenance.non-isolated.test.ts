@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import * as files from 'node:fs';
 import { editing, template } from '../fixtures/task-edit-fixture.js';
 import { runCli } from '../../src/cli/cli.js';
-import { githubBodySchema } from '../fixtures/input/request.js';
+import { githubBodySchema } from '../fixtures/input/github-request.js';
 
 it('validates edit provenance before writes and emits exactly one line in JSON and persisted output', async () => {
   const s = editing();

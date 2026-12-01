@@ -1,4 +1,4 @@
-import { mergeCheckSteps } from '../fixtures/evidence.js';
+import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
 import { localDeliveries } from '../../src/delivery/marker.js';
 import { fixtureFile, expectCoordinatorDelivery, assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as ci from '../../src/ci/queue-ci.js';

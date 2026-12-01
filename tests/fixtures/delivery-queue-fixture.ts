@@ -1,5 +1,5 @@
 import { deliverySteps } from '../../src/delivery/step-log.js';
-import { githubBodySchema, githubGraphqlInputSchema, readGithubInput } from './input/request.js';
+import { githubBodySchema, githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 import * as priority from '../../src/ci/priority.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import * as boardCi from '../../src/board/ci.js';

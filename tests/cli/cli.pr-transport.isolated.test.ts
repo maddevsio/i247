@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import * as ci from '../../src/ci/ci.js';
 import * as occupancy from '../../src/ci/occupancy.js';
 import { shellCommands } from '../../src/documentation/shell.js';
-import { nativeCiEvidence } from '../fixtures/evidence.js';
+import { nativeCiEvidence } from '../fixtures/ci-evidence.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
