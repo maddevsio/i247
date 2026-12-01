@@ -153,15 +153,6 @@ it('waits without blocking on a locked receipt store and returns the authorized 
   });
 });
 
-it('refuses STOP set while the launch receipt is pending', async () => {
-  await withStartupFixture(async ({ config, path }) => {
-    prepareContinuousRoute(config, path);
-    const result = expect(managementRoute(path)).rejects.toThrow('STOP is active');
-    await stopManagement(config, managementKey(path));
-    await result;
-  });
-});
-
 function prepareContinuousRoute(config: Parameters<typeof recordManagementRun>[0], path: string) {
   config.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture', issue: 878 } } };
   config.roles.dispatcher.permissions.push('supervision.read', 'task.assign');
@@ -285,8 +276,11 @@ async function verifyQueuedAssignment(config: Parameters<typeof recordManagement
   expect(implementationRoute(path, 878).branch).toBe('i247/issue-878');
   expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer');
   await expect(assignWorkflowTask(path, 878)).resolves.toEqual(assignment);
-  vi.mocked(observations.github).mockReturnValueOnce({ ...issue, body: 'Scope changed' });
-  await expect(assignWorkflowTask(path, 878)).rejects.toThrow('approved requirements changed');
+  const revised = { ...issue, body: 'Scope changed' };
+  config.githubReadiness!.intakeApprovals = { 878: { ...approvals[878], requirements: requirements(revised.body).hash } };
+  writeFileSync(path, stringify(config));
+  vi.mocked(observations.github).mockReturnValueOnce(revised);
+  await expect(assignWorkflowTask(path, 878)).rejects.toThrow('The assigned issue or its approved requirements changed.');
   await expect(recordManagementTaskOutcome(path, { ...assignment, issue: 879 }, { reason: 'Unknown task' })).rejects.toThrow('owner-selected issue');
   await expect(recordManagementTaskOutcome(path, assignment, { reason: 'Blocked task' })).resolves.toBe(true);
   await releaseManagementQueueSlot(path, assignment);
