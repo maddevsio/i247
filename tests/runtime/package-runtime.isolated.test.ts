@@ -14,6 +14,7 @@ import { nodeEnvironment } from '../../src/runtime/cli-command.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { seedHistoricalWorkflowInstallation, selectWorkflowInstallation } from './historical-workflow-installation.js';
 import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
 
 vi.mock('node:child_process', async load => ({ ...await load<typeof import('node:child_process')>(), spawnSync: vi.fn() }));
@@ -193,7 +194,9 @@ it('requires an installation directory and configuration before opening an artif
   expect(existsSync(root)).toBe(false);
 });
 
-it('builds the selected revision without project checks and installs through the package path', async () => {
+it('builds the selected revision and upgrades a populated workflow installation', async () => {
+  selectWorkflowInstallation(config, temp.path);
+  const verifyWorkflows = seedHistoricalWorkflowInstallation(join(temp.path, 't3-home'));
   const artifact = fixturePackage(firstSha);
   const run = vi.mocked(spawnSync).getMockImplementation()!;
   const commands: string[][] = [];
@@ -221,6 +224,7 @@ it('builds the selected revision without project checks and installs through the
   expect(commands[0]).toEqual(['rev-parse', '--verify', '--end-of-options', 'origin/topic^{commit}']);
   expect(commands[2]).toEqual(['checkout', '--detach', firstSha]);
   expect(version()).toBe(firstSha);
+  verifyWorkflows();
   expect(existsSync(join(root, 'current', '.verified-runtime.json'))).toBe(false);
   expect(existsSync(commands.at(-1)!.at(-1)!)).toBe(false);
   const repository = 'https://example.invalid/i247.git';
@@ -240,21 +244,13 @@ it('adopts a source-backed installation and can restore it with the same rollbac
   expect(readFileSync(join(root, 'bin/i247'), 'utf8')).toBe('legacy launcher');
 });
 
-function selectWorkflowInstallation() {
-  const selected = configuration();
-  selected.state.directory = join(temp.path, 'workflow-state');
-  selected.t3 = { environmentId: 'fixture', management: { ref: 'i247-management', params: { project: 'fixture' } } };
-  writeFileSync(config, stringify(selected));
-  return { selected, sqlite: join(selected.state.directory, 'workflow.sqlite') };
-}
-
 it('creates workflow SQLite on update and on the already-active artifact path', async () => {
-  const { sqlite } = selectWorkflowInstallation();
+  const { sqlite } = selectWorkflowInstallation(config, temp.path);
   const artifact = fixturePackage(firstSha);
   expect(existsSync(sqlite)).toBe(false);
   await update(artifact);
   const current = readlinkSync(join(root, 'current'));
-  const mounted = join(temp.path, 't3-home/workflows/i247-management.32.ts');
+  const mounted = join(temp.path, 't3-home/workflows/i247-management.33.ts');
   const workflow = readFileSync('workflows/management.ts', 'utf8');
   expect(readFileSync(mounted, 'utf8')).toBe(workflow);
   writeFileSync(mounted, 'different deployed workflow');
@@ -271,7 +267,7 @@ it('creates workflow SQLite on update and on the already-active artifact path', 
 });
 
 it('retains workflow rows and retries activation after a failed current switch', async () => {
-  const { selected, sqlite } = selectWorkflowInstallation();
+  const { selected, sqlite } = selectWorkflowInstallation(config, temp.path);
   await update(fixturePackage(firstSha, '0.1.0', 'i247', legacyEntry));
   const current = readlinkSync(join(root, 'current'));
   const key = managementKey(config);
