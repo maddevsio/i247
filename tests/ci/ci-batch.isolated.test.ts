@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { add, queueState, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, queueState, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
 import * as native from '../../src/github/github-process.js';
 import * as ci from '../../src/ci/ci.js';
@@ -105,5 +105,22 @@ it('uses a matching run discovered while reconciling a rejected dispatch', async
     await expect(batchOwner.batchCi(context, batch, undefined, discover)).resolves.toMatchObject({ status: 'success', tested_sha: batch.merge });
     expect(discover).toHaveBeenCalledOnce();
     expect(transport.runs).toHaveLength(0);
+  });
+});
+
+
+it('reuses a matching run visible at the dispatch discovery deadline', async () => {
+  await preparedBatch(async (context, batch, transport) => {
+    const timeout = context.project.delivery.queue.ciWaitTimeoutMs = 30;
+    const evidence = { ...snapshots.nativeCiEvidence(), tested_sha: batch.merge, candidate_sha: batch.merge };
+    const result = await runWithTimers(() => {
+      const deadline = Date.now() + timeout;
+      vi.mocked(ci.ciSnapshot).mockImplementation(() => Date.now() < deadline
+        ? { ...evidence, status: 'no-run', reason: 'no_matching_run', run: null, jobs: [] }
+        : evidence);
+      return batchOwner.batchCi(context, batch, undefined, undefined, vi.fn());
+    });
+    expect(result).toMatchObject({ status: 'success', tested_sha: batch.merge });
+    expect(transport.runs).toHaveLength(1);
   });
 });

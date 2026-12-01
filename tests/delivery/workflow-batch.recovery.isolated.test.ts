@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import * as revisions from '../../src/ci/ci-merge-result.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
@@ -94,5 +95,36 @@ it.each(['rejected', 'rate limited', 'response lost'] as const)('recovers a batc
     expect(state.ref).toBe('');
     const marker = join(config.root, config.delivery.queue.stateDirectory, `${work[2].prefix}.batch-dispatch`);
     expect(existsSync(marker)).toBe(outcome === 'response lost');
+  });
+});
+
+
+it.each(['fresh', 'expired'] as const)('releases a stalled batch with a %s dispatch marker without sending it again', async markerAge => {
+  await withBatchDelivery(async ({ config, path, state, write, merges, closes, stage, deliver }) => {
+    const timeout = 30;
+    config.delivery.queue.ciWaitTimeoutMs = timeout;
+    writeFileSync(path, stringify(config));
+    const execute = write.getMockImplementation()!;
+    write.mockImplementation((...call) => {
+      if (call[1][0] === 'workflow') throw new Error('Connection closed before a run was visible');
+      return execute(...call);
+    });
+    await stage();
+
+    vi.useFakeTimers();
+    try {
+      await expect(deliver()).rejects.toThrow('Connection closed');
+      expect(merges).toEqual([]);
+      const marker = join(config.root, config.delivery.queue.stateDirectory, `${work[2].prefix}.batch-dispatch`);
+      const created = new Date(Date.now() - (markerAge === 'expired' ? timeout : 0));
+      utimesSync(marker, created, created);
+
+      const recovery = deliver(1);
+      if (markerAge === 'fresh') await vi.advanceTimersByTimeAsync(timeout);
+      await expect(recovery).resolves.toMatchObject({ status: 'delivered' });
+      expect({ merges, closes, ref: state.ref }).toEqual({ merges: [2], closes: [872], ref: '' });
+      expect(write.mock.calls.filter(([, args]) => args[0] === 'workflow')).toHaveLength(1);
+      expect(existsSync(marker)).toBe(true);
+    } finally { vi.useRealTimers(); }
   });
 });

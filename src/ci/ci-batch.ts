@@ -1,6 +1,6 @@
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { retryDisplacedRuns } from './ci-priority-retry.js';
-import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import * as ci from './ci.js';
 import { ciResult } from './ci-evidence.js';
 import { batchPrs, candidateTitle } from './ci-identity.js';
@@ -19,9 +19,25 @@ export async function batchCi(context: BatchContext, batch: BatchCandidate, whil
   const request = { project: projectId, sha: batch.merge, mode: 'head' };
   const observed = ci.ciSnapshot(config, request);
   const initial = observed.status === 'no-run' ? dispatchBatchCi(context, batch, request, observed, beforeDispatch) : observed;
-  return waitForCi(config, request, message => process.stderr.write(message), { initial, discover: true, whileQueued, onStarted: beforeDispatch ? undefined : () => retryDisplacedRuns(config, batch.merge),
-    onRun: observed.status === 'no-run' ? onRun : undefined,
-    intervalMs: project.delivery.queue.ciPollIntervalMs, timeoutMs: project.delivery.queue.ciWaitTimeoutMs });
+  let foundRun = false;
+  const result = await waitForCi(config, request, message => process.stderr.write(message), {
+    initial, discover: true, whileQueued, onStarted: beforeDispatch ? undefined : () => retryDisplacedRuns(config, batch.merge),
+    onRun: run => {
+      foundRun = true;
+      if (observed.status === 'no-run') onRun?.(run);
+    },
+    intervalMs: project.delivery.queue.ciPollIntervalMs, timeoutMs: project.delivery.queue.ciWaitTimeoutMs,
+  });
+  if (beforeDispatch && !foundRun && result.reason === 'wait_timeout') {
+    const latest = ci.ciSnapshot(config, request);
+    return latest.status === 'no-run' ? discoveryExpired(latest) : latest;
+  }
+  return result;
+}
+
+function discoveryExpired(evidence: ReturnType<typeof ci.ciSnapshot>) {
+  // Keep the dispatch marker: a late run may still appear, but only serial evidence can authorize delivery now.
+  return ciResult(evidence, 'failure', 'batch_dispatch_discovery_timeout');
 }
 
 function dispatchBatchCi(context: BatchContext, batch: BatchCandidate, request: Parameters<typeof ci.ciSnapshot>[1],
@@ -41,7 +57,11 @@ function dispatchBatchCi(context: BatchContext, batch: BatchCandidate, request: 
     const marker = join(directory, `${batch.merge}.batch-dispatch`);
     beforeDispatch?.();
     try { writeFileSync(marker, JSON.stringify(batch), { flag: 'wx', mode: 0o600, flush: true }); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return initial; throw error; }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      return beforeDispatch && Date.now() - statSync(marker).mtimeMs >= project.delivery.queue.ciWaitTimeoutMs
+        ? discoveryExpired(initial) : initial;
+    }
     if (admitCiDispatch(config, projectId, pr, 'candidate') && !beforeDispatch) cancelPriorityRuns(config, pr, batch.merge, 'candidate');
     try {
       native.githubExec('gh', ['workflow', 'run', initial.workflow!, '--repo', initial.repository!, '--ref', batch.ref,
