@@ -1,3 +1,4 @@
+import { recordConcurrentStop } from '../fixtures/onboarding/startup.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi, type MockInstance } from 'vitest';
@@ -6,7 +7,6 @@ import * as ci from '../../src/ci/ci.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as queue from '../../src/ci/queue-ci.js';
 import { GithubRateLimit, GithubTransient } from '../../src/github/github-process.js';
-import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { checkWorkflowCi } from '../../src/ci/workflow-ci.js';
@@ -168,12 +168,7 @@ it('refuses dispatch if STOP arrives during live base verification', async () =>
     const state = { ...mergeEvidence(evidence), status: 'no-run' as const, run: null };
     vi.spyOn(ci, 'ciSnapshot').mockReturnValue(state);
     vi.spyOn(merge, 'observeBaseBranch').mockImplementation(() => {
-      const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
-      try {
-        database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)');
-      } finally {
-        database.close();
-      }
+      recordConcurrentStop(config);
       return candidateSha;
     });
     const writeRemote = vi.fn();

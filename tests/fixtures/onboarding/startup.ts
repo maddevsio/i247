@@ -1,3 +1,4 @@
+import { workflowDatabasePath } from '../../../src/config/state/workflow-migrations.js';
 import { resumeOwnerStop } from '../../../src/state/state-resume.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { writeFileSync } from 'node:fs';
@@ -49,4 +50,10 @@ export function startupProbe(defaultBranch: string) {
     if (args.includes('defaultBranchRef')) return JSON.stringify({ defaultBranchRef: { name: defaultBranch } });
     return 'available';
   };
+}
+
+export function recordConcurrentStop(config: ReturnType<typeof startupFixture>['config']) {
+  const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+  try { database.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)'); }
+  finally { database.close(); }
 }

@@ -1,4 +1,3 @@
-import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
@@ -8,7 +7,7 @@ import { observeRequirementsChange, reconcileWorkflowRequirements, workflowRecon
 import { bindWorkflowImplementer, managementKey, readWorkflowTaskState, recordManagementRun, recordWorkflowAssignment,
   recordWorkflowCandidate, requireWorkflowCandidate } from '../../src/runtime/management-state.js';
 import { TaskAdmissionBlocked } from '../../src/model/verb-refusal.js';
-import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { recordConcurrentStop, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 const actor = { role: 'dispatcher', sessionId: 'worker' };
 const worker = { threadId: actor.sessionId, environment: 'fixture' };
@@ -50,9 +49,7 @@ it('updates the bound T3 snapshot through task-reconcile and guards its prior ca
       approve.mockImplementationOnce(() => { throw new Error('GitHub unavailable'); });
       expect(() => observeRequirementsChange(path, reconciled)).toThrow('GitHub unavailable');
       approve.mockImplementationOnce(() => {
-        const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
-        try { db.exec('INSERT INTO management_stop (id, stopped) VALUES (1, 1)'); }
-        finally { db.close(); }
+        recordConcurrentStop(config);
         return revised;
       });
       expect(observeRequirementsChange(path, reconciled)).toEqual({ stopped: true });
