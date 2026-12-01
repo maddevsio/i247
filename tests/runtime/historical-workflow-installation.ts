@@ -6,18 +6,18 @@ import { configuration } from '../fixtures/fixture.js';
 
 export function seedHistoricalWorkflowInstallation(t3Home: string) {
   const workflows = join(t3Home, 'workflows');
-  const historical = ['i247-management.32.ts', 'management-role-pass-v29.ts', 'i247-management.34.ts', 'management-queue-v34.ts'];
+  const historical = ['i247-management.32.ts', 'management-role-pass-v29.ts', 'i247-management.34.ts', 'management-queue-v34.ts', 'i247-management.35.ts', 'management-queue-v35.ts'];
   mkdirSync(workflows, { recursive: true });
   for (const file of historical) writeFileSync(join(workflows, file), file);
 
   return () => {
     for (const file of historical) expect(readFileSync(join(workflows, file), 'utf8')).toBe(file);
-    const latest = readFileSync(join(workflows, 'i247-management.35.ts'), 'utf8');
-    expect(latest).toContain('version: 35');
+    const latest = readFileSync(join(workflows, 'i247-management.36.ts'), 'utf8');
+    expect(latest).toContain('version: 36');
     expect(latest).toContain("from './management-role-pass-v30.ts'");
-    expect(latest).toContain("from './management-queue-v35.ts'");
+    expect(latest).toContain("from './management-queue-v36.ts'");
     expect(readFileSync(join(workflows, 'management-role-pass-v30.ts'))).toEqual(readFileSync('workflows/management-role-pass-v30.ts'));
-    expect(readFileSync(join(workflows, 'management-queue-v35.ts'))).toEqual(readFileSync('workflows/management-queue-v35.ts'));
+    expect(readFileSync(join(workflows, 'management-queue-v36.ts'))).toEqual(readFileSync('workflows/management-queue-v36.ts'));
   };
 }
 

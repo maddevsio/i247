@@ -4,6 +4,8 @@ import type { DatabaseSync } from 'node:sqlite';
 export function selectPriorWorkflowSchema(database: DatabaseSync, version: 0 | 1) {
   database.exec(`
     DROP TABLE IF EXISTS workflow_runtime_pin;
+    DROP TABLE IF EXISTS workflow_batch_plan;
+    DROP TABLE IF EXISTS workflow_batch_ready;
     DROP TABLE IF EXISTS workflow_queue_task;
     DROP TABLE IF EXISTS workflow_notification_route;
     DROP TABLE IF EXISTS workflow_notification;
