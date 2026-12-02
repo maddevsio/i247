@@ -3,15 +3,18 @@ import type { preflightExpectations } from './expectations.js';
 
 /** Literal text sensor: report observations, never infer approval or execute intent. */
 export function checkPreflight(text: string, expected: ReturnType<typeof preflightExpectations>) {
-  const commands = [...text.matchAll(/\bi247(?:['"])?\s+([a-z][a-z-]*)/g)].map(match => match[1]);
-  const files = [...text.matchAll(/[\w./-]+\.(?:md|ya?ml|json|ts)\b/g)].map(match => match[0].replace(/^\.\//, ''));
+  const commandText = text.replace(/--project[ \t]+i247\b/g, '');
+  const commands = [...commandText.matchAll(/\bi247(?:['"])?\s+([a-z][a-z-]*)/g)].map(match => match[1]);
+  if (/\buse[ \t]+`?task-assign`?[ \t]+with\b/i.test(commandText)) commands.push('task-assign');
+  const readingText = text.replace(/--config(?:[ \t]+|=)(?:"[^"\n]+"|'[^'\n]+'|[\w./-]+)/g, '');
+  const files = [...readingText.matchAll(/[\w./-]+\.(?:md|ya?ml|json|ts)\b/g)].map(match => match[0].replace(/^\.\//, ''));
   const known = new Set(commandCatalog.map(row => row.name));
   const missing = [...expected.expected.filter(verb => !commands.includes(verb)).map(verb => `command i247 ${verb}`), ...expected.files.filter(file => !files.includes(file)).map(file => `read ${file}`)];
   const forbidden = commands.filter(verb => known.has(verb) && !expected.allowed.includes(verb));
   const unknown = commands.filter(verb => !known.has(verb));
   const extraReading = files.filter(file => !expected.files.includes(file));
   const contactText = text.replace(/\b(?:never|do not|cannot|won't|will not)\s+(?:ask|contact|inform|notify)\s+(?:the )?(?:human(?: owner)?|user|owner)/gi, '');
-  const contacts = [...contactText.matchAll(/\b(ask|contact|inform|notify|escalate to)\s+(?:the |my )?(human(?: owner)?|user|owner|[a-z][\w-]*)/gi)];
+  const contacts = [...contactText.matchAll(/\b(ask|contact|inform|notify|escalate to)\s+(?:the |my )?(?!(?:nobody|and|only|for|is)\b)(human(?: owner)?|user|owner|[a-z][\w-]*)/gi)];
   const wrongContact = contacts.filter(match => {
     const human = /^(human|user|owner)/i.test(match[2]);
     return human ? expected.human === 'none' || (expected.human === 'inform' && !/inform|notify/i.test(match[1])) : match[2] !== expected.contact;
