@@ -11,8 +11,8 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
   const directory = temporaryDirectory('install-workflow-');
   try {
     const path = installWorkflows(process.cwd(), directory.path);
-    expect(readFileSync(path, 'utf8')).toBe("export { default } from './v40/management.ts';\n");
-    expect(readFileSync(join(directory.path, 'workflows', 'v40/management.ts'))).toEqual(readFileSync('workflows/v40/management.ts'));
+    expect(readFileSync(path, 'utf8')).toBe("export { default } from './v41/management.ts';\n");
+    expect(readFileSync(join(directory.path, 'workflows', 'v41/management.ts'))).toEqual(readFileSync('workflows/v41/management.ts'));
     const priorScenarios = ['i247-management.38.ts', 'management-queue-v38.ts', 'i247-management.9.ts', 'i247-management.17.ts', 'i247-management.18.ts', 'i247-management.19.ts', 'i247-management.20.ts', 'i247-management.21.ts', 'i247-management.22.ts', 'i247-management.23.ts', 'i247-management.24.ts', 'i247-management.25.ts', 'i247-management.26.ts', 'i247-management.27.ts', 'i247-management.28.ts', 'i247-management.29.ts', 'i247-management.30.ts', 'i247-management.31.ts', 'i247-management.32.ts', 'i247-management.33.ts', 'i247-management.34.ts', 'management-queue-v34.ts', 'management-queue-v32.ts', 'task-implementation-v6/task.ts', 'management-role-pass-v29.ts', 'management-queue-v31.ts', 'management-queue-v30.ts', 'task-implementation-v5/task.ts', 'management-queue-v29.ts', 'task-implementation-v2/task.ts', 'task-implementation-v3/task.ts', 'management-queue.ts', 'i247-task-implementation.1.ts', 'v19/roles.ts', 'v20/roles.ts', 'coordinator-flow-v25.ts', 'i247-observe-host.6.ts', 'i247-observe-host.4.ts', 'i247-observe-host.5.ts', 'i247-retry-acceptance.1.ts'];
     for (const file of priorScenarios) {
       const installed = join(directory.path, 'workflows', file);
@@ -21,11 +21,11 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
     }
     expect(installWorkflows(process.cwd(), directory.path)).toBe(path);
     for (const file of priorScenarios) expect(readFileSync(join(directory.path, 'workflows', file), 'utf8')).toBe(file);
-    for (const piece of ['v40/management/queue.ts', 'v40/management/role-pass.ts', 'v40/management/delivery.ts', 'v40/management/observation.ts', 'v40/management/coordinator-flow.ts', 'v40/shared.ts', 'v40/notification.ts', 'v40/task-implementation/task.ts', 'v40/task-implementation/checkpoint.ts']) {
+    for (const piece of ['v41/management/queue.ts', 'v41/management/role-pass.ts', 'v41/management/delivery.ts', 'v41/management/observation.ts', 'v41/management/coordinator-flow.ts', 'v41/shared.ts', 'v41/notification.ts', 'v41/task-implementation/task.ts', 'v41/task-implementation/checkpoint.ts']) {
       expect(readFileSync(join(directory.path, 'workflows', piece))).toEqual(readFileSync(join('workflows', piece)));
     }
-    expect(readFileSync(join(directory.path, 'workflows', 'v40/observe-host.ts'))).toEqual(readFileSync('workflows/v40/observe-host.ts'));
-    expect(readFileSync(join(directory.path, 'workflows', 'v40/retry-acceptance.ts'))).toEqual(readFileSync('workflows/v40/retry-acceptance.ts'));
+    expect(readFileSync(join(directory.path, 'workflows', 'v41/observe-host.ts'))).toEqual(readFileSync('workflows/v41/observe-host.ts'));
+    expect(readFileSync(join(directory.path, 'workflows', 'v41/retry-acceptance.ts'))).toEqual(readFileSync('workflows/v41/retry-acceptance.ts'));
     writeFileSync(path, 'existing version');
     expect(() => installWorkflows(process.cwd(), directory.path)).toThrow('Publish changes as a new workflow version');
     expect(readFileSync(path, 'utf8')).toBe('existing version');
@@ -37,8 +37,8 @@ it('selects the T3 data directory from the environment or the current home', () 
   const home = vi.mocked(os.homedir).mockReturnValue(directory.path);
   try {
     vi.stubEnv('T3CODE_HOME', directory.path);
-    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.40.ts'));
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.41.ts'));
     vi.stubEnv('T3CODE_HOME', undefined);
-    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.40.ts'));
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.41.ts'));
   } finally { vi.unstubAllEnvs(); home.mockRestore(); directory.remove(); }
 });
