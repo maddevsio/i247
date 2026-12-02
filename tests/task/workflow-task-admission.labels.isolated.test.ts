@@ -64,6 +64,9 @@ it('skips open and unverified labels dependencies, then rechecks before assignin
     closed = false;
     await expect(admitManagementQueueIssue(path, input)).resolves.toBeNull();
     closed = true;
+    dependencyIsPull = true;
+    await expect(admitManagementQueueIssue(path, input)).resolves.toBeNull();
+    dependencyIsPull = false;
     const labels = issues[0].labels;
     issues[0].labels = [{ name: label }];
     await expect(admitManagementQueueIssue(path, input)).resolves.toBeNull();
