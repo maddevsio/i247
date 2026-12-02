@@ -12,7 +12,7 @@ export function workflowSequence({ config, project }: StartupInputs): string {
     return prefix + `Configured decisions in prerequisite order: ${decisions.map(([name, policy]) => `${name} (${policy.roles.join(', ')})`).join(' → ') || 'none'}. Deliver after all required configured outcomes pass.`;
   }
   return prefix + `Workflow starts at ${model.initial}. ` + workflowStages(model).map(stage =>
-    `${stage.id} (${stage.roles.join(', ') || ('check' in stage.owner ? stage.owner.check : '—')}): entry ${stage.entry.join('; ')}; requires ${stage.requires.map(row => row.id).join(', ') || 'none'}; output ${stage.output}; criteria ${stage.criteria.map(row => row.id).join(', ') || 'none'}; ${stage.terminal ? 'terminal' : stage.transitions.map(edge => `${edge.to} when ${edge.when}`).join('; ')}`,
+    `${stage.id} (${stage.roles.join(', ') || ('check' in stage.owner ? stage.owner.check : '—')}): entry ${(stage.entry ?? []).join('; ')}; requires ${stage.requires.map(row => row.id).join(', ') || 'none'}; output ${stage.output ?? 'as configured'}; criteria ${stage.criteria.map(row => row.id).join(', ') || 'none'}; ${stage.terminal ? 'terminal' : stage.transitions.map(edge => `${edge.to} when ${edge.when}`).join('; ')}`,
   ).join('. ') + '. Follow task-status for the current stage and prerequisites; deliver after all required configured outcomes pass.';
 }
 

@@ -75,7 +75,8 @@ const readyPollMs = 300_000;
 
 function* manageDeclarative(paths: Runtime, selected: ManagementRoute, supervisor: T3Thread, coordinator: T3Thread) {
   const { delivery, blocker } = selected.declarative!;
-  const threads = new Map([[selected.supervisor.role, supervisor], [selected.coordinator.role, coordinator]]);
+  // Keep the assignment conversation available while the same role handles recurring work or delivery.
+  const threads = new Map([[selected.supervisor.role, supervisor]]);
   const managed = selected.periodic.filter(schedule => schedule.session === 'managed');
   for (const role of [delivery, blocker, ...managed]) {
     if (threads.has(role.role)) continue;

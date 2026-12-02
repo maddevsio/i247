@@ -87,7 +87,7 @@ function validateExecutableRoute(config: FactoryConfig, workflow: NonNullable<Pr
   const management = workflow.management!;
   const model = readWorkflow(config, config)!;
   const ready = config.githubReadiness;
-  if (!config.t3?.management) configProblem('t3.management', 'Missing workflow launch settings', 'Configure T3 environment, management ref and project', 'i247-management');
+  validateManagementMode(config);
   if (!ready?.repository) configProblem('githubReadiness.repository', 'Missing task repository', 'Set the repository for READY polling', 'owner/repo');
   if (workflow.entry?.roles.length !== 1) configProblem(`${path}.entry.roles`, 'Assignment requires one role', 'Set exactly one role with task.assign and github.update', Object.keys(config.roles));
   validateEntryMode(workflow.entry, path);
@@ -109,6 +109,18 @@ function validateExecutableRoute(config: FactoryConfig, workflow: NonNullable<Pr
   }
   if (operations.get(model.initial) !== 'implementation') configProblem(`${path}.initial`, 'Initial stage must record implementation evidence', 'Point to the stage declaring TASK-IMPL', 'implementation');
   validateForwardEvidence(model, operations, ready.taskDefaults?.outcomes ?? [], path);
+}
+
+function validateManagementMode(config: FactoryConfig) {
+  const launch = config.t3?.management;
+  if (!launch) configProblem('t3.management', 'Missing workflow launch settings', 'Configure T3 environment, management ref and project', 'i247-management');
+  for (const field of ['intervals', 'periodicRoles'] as const) {
+    if (launch[field]) configProblem(`t3.management.${field}`, 'Legacy management timing cannot be combined with declarative schedules', 'Move schedules to workflow.management.schedules', {});
+  }
+  for (const [role, settings] of Object.entries(config.roles)) {
+    if (settings.observationIntervalMs !== undefined) configProblem(`roles.${role}.observationIntervalMs`, 'Unit-suffixed legacy cadence', 'Set every in workflow.management.schedules', '5m');
+  }
+  if (config.scheduling) configProblem('scheduling', 'External schedules and declarative management use separate execution modes', 'Remove scheduling from the management configuration', {});
 }
 
 function validateManagement(config: FactoryConfig, management: NonNullable<NonNullable<Project['workflow']>['management']>, path: string) {

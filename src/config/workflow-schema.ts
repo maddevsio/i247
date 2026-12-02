@@ -29,7 +29,7 @@ export const workflowSchema = z.strictObject({
   initial: id.describe('Stage at which an assigned task starts.'),
   stages: z.record(id, z.strictObject({
     owner: z.union([
-      z.strictObject({ roles: z.array(id).min(1).refine(roles => new Set(roles).size === roles.length, 'Stage owner roles must be unique').describe('Configured role IDs owning the stage.') }),
+      z.strictObject({ roles: z.array(id).refine(roles => new Set(roles).size === roles.length, 'Stage owner roles must be unique').describe('Configured role IDs owning the stage.') }),
       z.strictObject({ decision: id.describe('Existing githubReadiness.decisions key; supplies roles and criterion.') }),
       z.strictObject({ check: z.literal('required-ci') }),
     ]).optional().describe('Stage ownership references existing configuration.'),
@@ -40,8 +40,11 @@ export const workflowSchema = z.strictObject({
     terminal: z.boolean().default(false).describe('Whether this stage ends the process.'),
     transitions: z.array(z.strictObject({ to: id.describe('Destination stage ID.'), when: text.describe('Condition permitting this transition.') })).default([]).describe('Allowed forward and return paths.'),
   }).superRefine((stage, context) => {
-    if (!stage.terminal && !stage.owner) {
+    if (stage.terminal) return;
+    if (!stage.owner) {
       context.addIssue({ code: 'custom', path: ['owner'], message: 'Set roles, decision or check for an executable stage' });
+    } else if ('roles' in stage.owner && !stage.owner.roles.length) {
+      context.addIssue({ code: 'custom', path: ['owner', 'roles'], message: 'Name at least one configured role' });
     }
-  }).transform(stage => ({ ...stage, entry: stage.entry ?? [], output: stage.output ?? '', owner: stage.owner ?? { roles: [] } }))).refine(stages => Object.keys(stages).length > 0, 'At least one workflow stage is required'),
+  }).transform(stage => ({ ...stage, owner: stage.owner ?? { roles: [] } }))).refine(stages => Object.keys(stages).length > 0, 'At least one workflow stage is required'),
 }).describe('Workflow stages and transitions; tools use referenced evidence for hints and admission, while condition text remains guidance.');

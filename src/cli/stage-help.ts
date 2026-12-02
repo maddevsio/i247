@@ -9,14 +9,15 @@ import { roleCommands } from './command-catalog.js';
 
 /** Map resolved evidence sources and ownership to existing verbs, never stage names. */
 export function stageCommands(config: FactoryConfig, role: string, model: Workflow, stageId: string | undefined) {
+  if (!stageId) return [];
   const available = roleCommands(config, role);
-  const stage = stageId ? model.stages[stageId] : undefined;
+  const stage = model.stages[stageId];
   if (!stage || !stage.roles.includes(role)) return [];
   const commands = new Map<string, string>();
   const delivery = deliveryStages(model);
   const add = (names: string[], why: string) => names.forEach(name => commands.set(`i247 ${name}`, why));
-  if (stage.terminal) add(['task-status', 'task-cleanup'], stage.output);
-  else if (delivery.length === 1 && stageId === delivery[0].id && stage.criteria.length === 0) add(['pr-status', 'deliver'], stage.output);
+  if (stage.terminal) add(['task-status', 'task-cleanup'], stage.output ?? stageId);
+  else if (delivery.length === 1 && stageId === delivery[0].id && stage.criteria.length === 0) add(['pr-status', 'deliver'], stage.output ?? stageId);
   else {
     for (const row of stage.criteria) {
       const statusCommands = row.source === 'ci' ? ['pr-status', 'ci-status'] : ['pr-status', 'decide'];

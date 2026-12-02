@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { parseConfig } from '../../src/config/config.js';
+import { applyOperational } from '../../src/config/operational-values.js';
 import { parse, parseDocument } from 'yaml';
 import { renderInitialConfig, runInit } from '../../src/onboarding/init.js';
 import { cliInput } from '../../src/cli/input.js';
@@ -53,6 +54,9 @@ it('renders the declarative route with detected facts and valid root-relative co
     expect(config.topology.actors.implementer).toEqual({ placement: 'delegate', parent: 'coordinator' });
     expect(parse(result.text)).not.toHaveProperty('topology');
     expect(parse(result.text)).toHaveProperty('workflow.stages.ci.owner.check', 'required-ci');
+    const effective = applyOperational(config, config.id, { 'ci.runners': 2 });
+    expect(effective.ci.runners).toBe(2);
+    expect(effective.workflow).toEqual(config.workflow);
   } finally { directory.remove(); }
 });
 
@@ -153,6 +157,57 @@ it.each([
   }],
   ['role', /workflow.management.entrypoint: Unknown management role/, (config: ReturnType<typeof parseDocument>) => {
     config.setIn(['workflow', 'management', 'entrypoint'], 'missing');
+  }],
+  ['legacy duration spelling', /ci.waitInitialMs: Unit-suffixed duration field/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['ci', 'waitInitialMs'], 15_000);
+  }],
+  ['legacy topology', /topology: Declarative management provides the role routes/, (config: ReturnType<typeof parseDocument>) => {
+    config.set('topology', { entrypoint: 'supervisor' });
+  }],
+  ['missing launcher', /t3.management: Missing workflow launch settings/, (config: ReturnType<typeof parseDocument>) => {
+    config.delete('t3');
+  }],
+  ['legacy schedules', /t3.management.periodicRoles: Legacy management timing/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['t3', 'management', 'periodicRoles'], { supervisor: { interval: '5m' } });
+  }],
+  ['legacy role cadence', /roles.supervisor.observationIntervalMs: Unit-suffixed legacy cadence/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['roles', 'supervisor', 'observationIntervalMs'], 60_000);
+  }],
+  ['assignment binding', /workflow.entry.roles: Assignment requires one role/, (config: ReturnType<typeof parseDocument>) => {
+    config.deleteIn(['workflow', 'entry']);
+  }],
+  ['unsupported per-task route', /entry.startsWith: Per-task routes are unsupported/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'entry', 'startsWith'], { docs: 'implementation' });
+  }],
+  ['unknown schedule role', /schedules.supervision.run: Unknown role/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'management', 'schedules', 'supervision', 'run'], 'missing');
+  }],
+  ['blocker recipient', /escalations.taskBlocked: Recipient has no managed thread/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'management', 'escalations', 'taskBlocked'], 'reviewer');
+  }],
+  ['managed report', /schedules.supervision.reportTo: Managed passes already report/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'management', 'schedules', 'supervision', 'reportTo'], 'coordinator');
+  }],
+  ['missing transition', /stages.ci.transitions: Missing transition for candidate-changes-required/, (config: ReturnType<typeof parseDocument>) => {
+    config.deleteIn(['workflow', 'stages', 'ci', 'transitions', 1]);
+  }],
+  ['decision permission', /decisions.review.roles: Decision needs one authorized agent role/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['roles', 'reviewer', 'permissions'], []);
+  }],
+  ['decision kind', /decisions.review.kind: Decision stage needs an agent/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['githubReadiness', 'decisions', 'review', 'kind'], 'human');
+  }],
+  ['wrong decision criterion', /stages.review.criteria: Decision stage criteria must match its policy/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'stages', 'review', 'criteria'], ['TASK-ACCEPTANCE']);
+  }],
+  ['missing required CI contract', /stages.ci.criteria: CI needs exact-head check evidence/, (config: ReturnType<typeof parseDocument>) => {
+    config.deleteIn(['githubReadiness', 'ciSource']);
+  }],
+  ['executable owner', /stages.implementation.owner: Set roles, decision or check/, (config: ReturnType<typeof parseDocument>) => {
+    config.deleteIn(['workflow', 'stages', 'implementation', 'owner']);
+  }],
+  ['empty executable owner', /stages.implementation.owner.roles: Name at least one configured role/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'stages', 'implementation', 'owner', 'roles'], []);
   }],
   ['outcome', /workflow.stages.review.transitions\[1\].when: Unsupported or duplicate outcome/, (config: ReturnType<typeof parseDocument>) => {
     config.setIn(['workflow', 'stages', 'review', 'transitions', 1, 'when'], 'review-approved');

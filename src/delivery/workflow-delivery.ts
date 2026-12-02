@@ -81,6 +81,7 @@ function withWorkflowDeliveryWriter<T>(config: FactoryConfig, repository: string
 
 function requireAdmittedSelection(selected: Selected, expected: Selected) {
   if (selected.assignment.run !== expected.assignment.run || selected.assignment.requirements !== expected.assignment.requirements
+    || selected.assignment.issue !== expected.assignment.issue || selected.candidate.pr !== expected.candidate.pr
     || selected.candidate.head !== expected.candidate.head || selected.candidate.repository !== expected.candidate.repository) {
     throw new VerbRefusal('The admitted T3 assignment or candidate changed before delivery.');
   }
@@ -179,8 +180,7 @@ async function planWorkflowDelivery(config: FactoryConfig, path: string, route: 
 
 function admitWorkflowMerge(path: string, actor: Actor, { assignment, candidate }: Selected, intent: WorkflowDeliveryIntent, batch?: BatchRevision) {
   const current = loadConfig(path);
-  authorize(current, actor, 'github.update');
-  authorize(current, actor, 'delivery.execute');
+  authorizeWorkflowDelivery(current, actor);
   if (batch && batch.size > workflowBatchLimit(current)) throw new VerbRefusal('The retained batch exceeds the current delivery limit.');
   const route = implementationRoute(path, assignment.issue);
   const raw = github(`repos/${route.repository}/pulls/${candidate.pr}`);
