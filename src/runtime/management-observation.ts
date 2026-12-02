@@ -1,3 +1,6 @@
+import type { FactoryConfig } from '../config/config.js';
+import { defaultSensorTimeoutMs } from '../config/sensor-config.js';
+import { readThreadMetadata } from '../sensors/thread-observation/thread-reader.js';
 import { runWorkflowCheck } from './workflow-check-process.js';
 import { selectedConfigSource } from '../config/source.js';
 import { optionalConfiguredValue } from '../config/environment-reference.js';
@@ -248,4 +251,49 @@ export function readManagementQueueIssue(path: string, run: string) {
     `).get(run);
     return row ? Number(row.issue) : null;
   });
+}
+
+export async function readManagementAssignedWork(path: string, run: string, role: string, pass: number) {
+  const config = loadConfig(path);
+  const capacity = queueCapacity(config);
+  if (!capacity || role !== workflowRole(config, 'task.assign')) return null;
+
+  const active = readManagement(config, path, database => {
+    if (managementStopped(database) || recordedManagementRun(database, managementKey(path)) !== run) return null;
+    return database.prepare(`
+      SELECT a.issue, w.thread FROM workflow_queue_task q JOIN workflow_assignment a ON a.run = q.run
+      LEFT JOIN workflow_implementer w ON w.run = a.run
+      LEFT JOIN workflow_candidate c ON c.run = a.run
+      WHERE q.parent = ? AND q.finished = 0 AND c.run IS NULL ORDER BY a.issue LIMIT ?
+    `).all(run, capacity);
+  });
+  if (!active) return unavailable('Active queue assignments are unavailable');
+  if (!active.length) return { status: 'observed', issue: null, reason: 'No queued implementation awaiting a candidate' };
+  const selected = active[(pass - 1) % active.length];
+  const issue = Number(selected.issue);
+  const threadId = selected.thread;
+  if (typeof threadId !== 'string') return unavailable('The sampled assignment has no available implementer observation', issue);
+  return observeImplementer(config, issue, threadId);
+}
+
+async function observeImplementer(config: FactoryConfig, issue: number, threadId: string) {
+  const sensor = config.sensors?.['thread-observation'];
+  if (!sensor?.enabled) return unavailable('Thread observation is disabled', issue);
+  const observation = await readThreadMetadata('t3', {
+    role: workflowRole(config, 'work.submit'), instance: `issue-${issue}`, threadId, bindingSource: 'workflow assignment',
+  }, () => new Date().toISOString(), sensor.threadObservation?.freshnessMs, undefined, sensor.timeoutMs ?? defaultSensorTimeoutMs);
+  const runtime = observation.queue.runtime;
+  if (!runtime) return unavailable(observation.acquisitionReason, issue);
+  if (runtime.activeRunId && runtime.pendingRuntimeRequests > 0) {
+    return {
+      status: 'blocked', issue,
+      reason: `T3 reports ${runtime.pendingRuntimeRequests} pending runtime request(s) on the assigned implementer’s active turn.`,
+      next: 'Inspect the pending request with the assigned implementer. Escalate if it requires an owner decision.',
+    };
+  }
+  return { status: 'observed', issue, reason: 'The sampled implementer has no confirmed pending request on an active turn' };
+}
+
+function unavailable(reason: string, issue: number | null = null) {
+  return { status: 'unavailable', issue, reason };
 }

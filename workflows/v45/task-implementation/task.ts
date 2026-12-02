@@ -21,7 +21,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 44, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
+  version: 45, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
 }, Effect.fn(function* (input: Input) {
   if (input.recheck) return yield* recheckCandidate(input, input.recheck);
   return yield* implement(input);

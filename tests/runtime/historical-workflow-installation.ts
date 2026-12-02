@@ -13,12 +13,12 @@ export function seedHistoricalWorkflowInstallation(t3Home: string) {
 
   return () => {
     for (const file of historical) expect(readFileSync(join(workflows, file), 'utf8')).toBe(file);
-    const latest = readFileSync(join(workflows, 'v44/management.ts'), 'utf8');
-    expect(latest).toContain('version: 44');
+    const latest = readFileSync(join(workflows, 'v45/management.ts'), 'utf8');
+    expect(latest).toContain('version: 45');
     expect(latest).toContain("from './management/role-pass.ts'");
     expect(latest).toContain("from './management/queue.ts'");
-    expect(readFileSync(join(workflows, 'v44/management/role-pass.ts'))).toEqual(readFileSync('workflows/v44/management/role-pass.ts'));
-    expect(readFileSync(join(workflows, 'v44/management/queue.ts'))).toEqual(readFileSync('workflows/v44/management/queue.ts'));
+    expect(readFileSync(join(workflows, 'v45/management/role-pass.ts'))).toEqual(readFileSync('workflows/v45/management/role-pass.ts'));
+    expect(readFileSync(join(workflows, 'v45/management/queue.ts'))).toEqual(readFileSync('workflows/v45/management/queue.ts'));
   };
 }
 

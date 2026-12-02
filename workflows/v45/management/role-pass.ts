@@ -81,7 +81,7 @@ function* routeReport(cycle: Cycle, round: string, fact: typeof factType.Type | 
     });
   }));
   return routed.status === 'unknown' || routed.status === 'disabled'
-    ? { stopReason: `Management ${action} is ${routed.status}. The disposition is recorded and any pending fact is retained.` }
+    ? { stopReason: null }
     : null;
 }
 
@@ -90,7 +90,7 @@ function* decide(cycle: Cycle, round: string, fact: typeof factType.Type | null,
     (await observationOperations(cycle.runtimeRoot)).managementReportLanguage(cycle.configPath)));
   const observation = fact?.observation;
   const issue = observation?.source === 'management-report' ? observation.issue : cycle.issue;
-  const scope = issue === undefined ? 'No owner-selected issue. Report blockers or no-action.' : `Only issue #${issue} is in scope.`;
+  const scope = issue === undefined ? 'No issue is attached to this pass. Report blockers or no-action.' : `The attached issue facts concern #${issue}. Continue other authorized role work.`;
   const allowed = cycle.direction === 'scope'
     ? [
       fact?.observation.source === 'management-report' ? '' : 'Use handoff to give the coordinator bounded work on the selected issue.',

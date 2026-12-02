@@ -26,9 +26,9 @@ pending reports. See the [configuration guide](configuration.md#declarative-mana
 for role routing and schedule fields.
 
 The updater mounts a new workflow revision alongside earlier revisions in
-the same T3 data directory. An update from v43 to v44 uses the usual
+the same T3 data directory. An update from v44 to v45 uses the usual
 STOP, update and start sequence with the existing declarative state
-directory. Leave the mounted v43 files and their forwarding entries in place
+directory. Leave the mounted v44 files and their forwarding entries in place
 so earlier runs can still resolve their workflow definitions.
 
 ## Inspect installed workflow files
@@ -43,7 +43,7 @@ To preview the recorded files, set `workflow_home` to the T3 data directory
 used by the installation and read its marker:
 
 ```sh
-jq -r '.files | to_entries[] | [.key, .value] | @tsv' "$workflow_home/workflows/v44/.i247-install.json"
+jq -r '.files | to_entries[] | [.key, .value] | @tsv' "$workflow_home/workflows/v45/.i247-install.json"
 ```
 
 The preview establishes the recorded installation contents. Before planning
