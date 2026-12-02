@@ -148,6 +148,11 @@ it.each(['overlap-green', 'overlap-review', 'overlap-stale', 'sequential-review'
   expect(() => execFileSync(process.execPath, [...loader, probe, cause], { stdio: 'pipe' })).not.toThrow();
 });
 
+it('admits a coordinator only after reading and reporting each required CLI section', () => {
+  const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));
+  expect(() => execFileSync(process.execPath, ['--import', 'tsx', probe, 'coordinator-startup'], { stdio: 'pipe' })).not.toThrow();
+});
+
 it('continues four concurrent workflows while one retries a CI observation', async () => {
   const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));
   const run = promisify(execFile);
