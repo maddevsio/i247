@@ -1,3 +1,4 @@
+import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { loadConfig } from '../config/file.js';
 import { millisecondsPerSecond, millisecondsPerMinute, millisecondsPerHour, millisecondsPerDay } from '../model/time-units.js';
 import { managementKey, managementStopped, readManagement, recordedManagementRun, updateManagement } from './management-state.js';
@@ -46,18 +47,7 @@ export function claimPeriodicRole(path: string, run: string, role: string, step:
     database.prepare('INSERT OR IGNORE INTO workflow_periodic_role (role, due) VALUES (?, ?)').run(role, now + interval);
     const row = database.prepare('SELECT * FROM workflow_periodic_role WHERE role = ?').get(role)!;
     if (row.report_to === settings.reportTo && row.report && ['pending', 'retry', 'sending'].includes(String(row.delivery))) {
-      const previous = String(row.delivery_claim);
-      const sameAttempt = row.delivery === 'sending' && previous === claim;
-      if (row.delivery === 'sending' && !sameAttempt && previous.slice(0, previous.lastIndexOf('/')) === run) {
-        return instruction('wait', interval);
-      }
-      if (!sameAttempt && row.delivery !== 'pending' && Number(row.due) > now) {
-        return instruction('wait', Number(row.due) - now);
-      }
-      if (!sameAttempt) {
-        database.prepare("UPDATE workflow_periodic_role SET delivery = 'sending', delivery_claim = ?, due = ? WHERE role = ?").run(claim, now + interval, role);
-      }
-      return instruction('report', 0, String(row.report), String(row.claim));
+      return claimPeriodicDelivery(database, row, { role, run, claim, now, interval });
     }
     if (row.claim === claim) return instruction('start');
     if (Number(row.due) > now) return instruction('wait', Number(row.due) - now);
@@ -65,6 +55,22 @@ export function claimPeriodicRole(path: string, run: string, role: string, step:
       .run(now + interval, claim, role);
     return instruction('start');
   });
+}
+
+function claimPeriodicDelivery(database: DatabaseSync, row: Record<string, SQLOutputValue>,
+  { role, run, claim, now, interval }: { role: string; run: string; claim: string; now: number; interval: number }) {
+  const previous = String(row.delivery_claim);
+  const sameAttempt = row.delivery === 'sending' && previous === claim;
+  if (row.delivery === 'sending' && !sameAttempt && previous.slice(0, previous.lastIndexOf('/')) === run) {
+    return instruction('wait', interval);
+  }
+  if (!sameAttempt && row.delivery !== 'pending' && Number(row.due) > now) {
+    return instruction('wait', Number(row.due) - now);
+  }
+  if (!sameAttempt) {
+    database.prepare("UPDATE workflow_periodic_role SET delivery = 'sending', delivery_claim = ?, due = ? WHERE role = ?").run(claim, now + interval, role);
+  }
+  return instruction('report', 0, String(row.report), String(row.claim));
 }
 
 export function savePeriodicReport(path: string, role: string, claim: string, report: string, reportTo: string | null) {
