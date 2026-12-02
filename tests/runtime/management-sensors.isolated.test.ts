@@ -112,12 +112,12 @@ it('retains facts and supplies a retry command for a timed-out scheduled sensor'
       [id, sensorConfigSchema.parse({ command: ['fixture'], timeoutMs: 50 })]));
     writeFileSync(path, stringify(config));
     const signal = new AbortController();
-    vi.spyOn(worker, 'sensorProcess').mockImplementation(async (_config, _project, id, _shared, _board, _role, observedSignal) => {
-      expect(observedSignal).toBe(signal.signal);
+    const acquire = vi.spyOn(worker, 'sensorProcess').mockImplementation(async (_config, _project, id) => {
       if (id === 'sample-ok') return { confirmed: 1 };
       throw new worker.SensorAcquisitionFailure({ status: 'pending/slow', reason: 'Observation exceeded its 50 ms deadline' });
     });
     const observed = await readScheduledManagementSensors(path, 1, 'dispatcher', signal.signal);
+    expect(acquire.mock.calls.map(call => call[6])).toEqual([signal.signal, signal.signal]);
     expect(observed.confirmed).toMatchObject([{ id: 'sample-ok', data: { confirmed: 1 } }]);
     expect(observed.unverified).toEqual([{
       input: 'sample-slow', reason: 'Observation exceeded its 50 ms deadline',

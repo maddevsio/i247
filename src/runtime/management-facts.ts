@@ -74,12 +74,14 @@ export function readStoredRoleFact(config: FactoryConfig, path: string, run: str
   });
 }
 
-export function nextRoleFact(config: FactoryConfig, key: string, run: string, audience: ManagementAudience) {
+export function nextRoleFact(config: FactoryConfig, key: string, run: string, audience: ManagementAudience, blockersOnly = false) {
   return updateManagement(config, key, database => {
     if (managementStopped(database)) return { stopped: true, fact: null, revision: null };
     requireRun(assignmentRun(database, key), run);
-    const row = database.prepare('SELECT id, observation FROM management_fact WHERE run = ? AND audience = ? AND acknowledged = 0 ORDER BY rowid LIMIT 1')
-      .get(run, audience);
+    const row = database.prepare(`SELECT id, observation FROM management_fact
+      WHERE run = ? AND audience = ? AND acknowledged = 0
+        AND (? = 0 OR (id GLOB 'task-*-outcome' AND json_extract(observation, '$.source') = 'management-report'))
+      ORDER BY rowid LIMIT 1`).get(run, audience, Number(blockersOnly));
     const fact = row ? { id: String(row.id), observation: roleObservation.parse(JSON.parse(String(row.observation))) } : null;
     return { stopped: false, fact, revision: readWorkflowPolicy(database)?.revision ?? null };
   });

@@ -33,7 +33,10 @@ export function periodicRolePasses(paths: Runtime, project: string, run: string,
         yield* T3.wait(`${key}-wait`, { returns: Schema.String, timeout: `${claim.waitMs} millis` });
       }
       if (claim.kind === 'start') yield* rolePass(paths, project, run, role, key, operations, managedThread);
-      if (claim.kind === 'report' && recipient) yield* deliverReport(paths, run, role, key, operations, claim, recipient);
+      if (claim.kind === 'report' && recipient) {
+        if (!(yield* Effect.tryPromise(async () => operations.periodicManagementRunning(paths.configPath, run)))) return;
+        yield* deliverReport(paths, run, role, key, operations, claim, recipient);
+      }
     }
   });
 }

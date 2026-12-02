@@ -11,7 +11,7 @@ const page = Schema.Struct({
   unavailable: Schema.optional(Schema.Boolean),
   slots: Schema.NullOr(Schema.Number), cursor: Schema.NullOr(Schema.String),
 });
-type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; supervisor: T3Thread; repository: string; role: string; delivery?: { role: string; thread: T3Thread; stage?: string; projectMerge?: boolean }; blocker?: T3Thread };
+type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; supervisor: T3Thread; repository: string; role: string; delivery?: { role: string; thread: T3Thread; stage?: string; projectMerge?: boolean } };
 const savedTask = Schema.Struct({ assignment: scope, ...resumedCandidate.fields });
 type Resume = typeof resumedCandidate.Type;
 
@@ -147,11 +147,6 @@ function* blockQueueTask(lane: Lane, round: string, assignment: typeof scope.Typ
   yield* T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
     (await observationOperations(lane.runtimeRoot)).recordManagementTaskOutcome(lane.configPath, assignment, { reason })));
   yield* releaseSlot(lane, round, assignment, false);
-  if (lane.blocker) yield* T3.agent.try(`${round}-notify-blocker`, {
-    thread: lane.blocker,
-    brief: `Issue #${assignment.issue} is blocked. The task slot was released. Review the recorded blocker: ${JSON.stringify(reason)}`,
-    returns: Schema.Struct({ report: Schema.String }),
-  });
   return null;
 }
 

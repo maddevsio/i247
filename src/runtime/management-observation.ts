@@ -97,6 +97,14 @@ export function readManagementRolePass(path: string, run: string, audience: Mana
   return nextRoleFact(loadConfig(path), managementKey(path), run, audience);
 }
 
+export async function readManagementBlocker(path: string, run: string, audience: ManagementAudience) {
+  const { stopped, fact } = await nextRoleFact(loadConfig(path), managementKey(path), run, audience, true);
+  const blocker = fact?.observation;
+  return { stopped, blocker: blocker?.source === 'management-report' ? {
+    id: fact!.id, issue: blocker.issue, report: blocker.report,
+  } : null };
+}
+
 export function acknowledgeManagementRolePass(path: string, run: string, audience: ManagementAudience, id: string, requireRunning = false) {
   return confirmRoleFact(loadConfig(path), managementKey(path), run, { audience, id }, requireRunning ? 'acknowledge-running' : 'acknowledge');
 }

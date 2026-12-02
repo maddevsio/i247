@@ -1,4 +1,5 @@
 import { periodicOperations, periodicRolePasses, periodicRoute } from './management/periodic-role.ts';
+import { deliverManagementBlockers } from './management/blockers.ts';
 import { queuePasses } from './management/queue.ts';
 import { candidateReceipt, guardedDelivery } from './management/delivery.ts';
 import { continuousRolePasses } from './management/role-pass.ts';
@@ -87,11 +88,11 @@ function* manageDeclarative(paths: Runtime, selected: ManagementRoute, superviso
     role.reportTo ? threads.get(role.reportTo) : undefined, role.session === 'managed' ? threads.get(role.role) : undefined));
   return yield* Effect.all([
     ...schedules,
+    deliverManagementBlockers(paths, selected.run, blocker.role, threads.get(blocker.role)!, readyPollMs),
     queuePasses({
       ...paths, run: selected.run, project: selected.project, repository: selected.repository,
       waitMs: readyPollMs, coordinator, supervisor, role: selected.coordinator.role,
       delivery: { role: delivery.role, stage: delivery.stage, projectMerge: delivery.projectMerge, thread: threads.get(delivery.role)! },
-      blocker: threads.get(blocker.role)!,
     }),
   ], { concurrency: 'unbounded' });
 }
