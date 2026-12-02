@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { candidateCi, ci, readCandidateCi, recoverCandidateCi, recoverNamedCandidateCi } from './candidate-ci.ts';
 import { evaluateConfiguredCandidate, taskRoute } from './candidate-route.ts';
 import { model, openRole, runtime, scope, taskOperations, worktreeTarget } from '../shared.ts';
@@ -20,7 +21,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 46, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
+  version: 47, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
 }, Effect.fn(function* (input: Input) {
   if (input.recheck) return yield* recheckCandidate(input, input.recheck);
   return yield* implement(input);
@@ -254,7 +255,8 @@ function* decide(input: Input, project: string, candidate: Candidate, checked: t
   const restored = yield* restoreDecision(input, candidate, checked, purpose, key);
   if (restored) return restored;
   const role = yield* candidateCheckpoint(input, `route-${key}`, verdictRoute, async () => (await decisions(input)).decisionRoute(configPath, purpose), { progress });
-  const target = worktreeTarget(project, role.model, `i247 ${key} #${assignment.issue}`, candidate.head, `i247/issue-${assignment.issue}-${key}`, false);
+  const execution = createHash('sha256').update(assignment.run).digest('hex');
+  const target = worktreeTarget(project, role.model, `i247 ${key} #${assignment.issue}`, candidate.head, `i247/issue-${assignment.issue}-${key}-${execution}`, false);
   const thread = yield* openRole(`briefing-${key}`, input, role.role, assignment.issue, target, purpose);
   if (assignment.run.endsWith(`/issue-${assignment.issue}`)) {
     yield* candidateCheckpoint(input, `before-decision-${key}`, Schema.Boolean, async () => true, { progress });
