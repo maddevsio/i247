@@ -39,10 +39,10 @@
       "unused-member"
     ],
     "entry": [
-      "workflows/v45/management.ts",
-      "workflows/v45/observe-host.ts",
+      "workflows/v46/management.ts",
+      "workflows/v46/observe-host.ts",
       "src/runtime/management-observation.ts",
-      "workflows/v45/retry-acceptance.ts",
+      "workflows/v46/retry-acceptance.ts",
       "**/runtime/install-workflows.ts",
       "**/runtime/workflow-task-admission.ts",
       "**/runtime/workflow-implementation.ts",
