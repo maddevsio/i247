@@ -9,7 +9,6 @@ const workerType = Schema.Struct({ threadId: Schema.String, environment: Schema.
 const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, localCheck: Schema.Union([Schema.Literal('quick'), Schema.Literal('check')]), reviewBeforeCi: Schema.Boolean, taskRoute: Schema.optional(taskRoute), reworkLimit: Schema.Union([Schema.Number, Schema.Literal("infinite")]), model });
 const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.String, negative: Schema.String, model });
 const publication = Schema.Struct({ publication: Schema.String, approved: Schema.Boolean });
-const decisionValue = Schema.Struct({ notes: Schema.String, verdict: Schema.String, head: Schema.String, base: Schema.String, tested: Schema.String });
 const recheckType = Schema.Struct({ candidate: candidateType, ordinal: Schema.Number, project: Schema.String, declarative: Schema.optional(Schema.Boolean), correction: Schema.optional(Schema.String) });
 const maximumDeliveryCorrections = 5;
 export const resumedCandidate = Schema.Struct({ candidate: Schema.NullOr(candidateType), worker: workerType, progress: Schema.NullOr(candidateProgress), reconciliation: Schema.optional(Schema.Struct({ retiredHead: Schema.String })) });
@@ -21,7 +20,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 44, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
+  version: 45, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
 }, Effect.fn(function* (input: Input) {
   if (input.recheck) return yield* recheckCandidate(input, input.recheck);
   return yield* implement(input);
@@ -251,19 +250,16 @@ function* decide(input: Input, project: string, candidate: Candidate, checked: t
   if (assignment.run.endsWith(`/issue-${assignment.issue}`)) {
     yield* candidateCheckpoint(input, `before-decision-${key}`, Schema.Boolean, async () => true, { progress });
   }
-  const result = yield* T3.agent(`decision-${key}`, {
-    thread,
-    brief: [
-      `Check https://github.com/${candidate.repository}/pull/${candidate.pr} against approved issue #${assignment.issue}. Inspect head ${candidate.head} against base ${checked.base}. ${checked.status === "success" ? `Exact CI tested ${checked.tested} at ${checked.run}.` : `Exact CI is pending for ${checked.tested}.`}`,
-      purpose === 'review' ? 'Independently verify technical correctness.' : 'Independently verify product acceptance criteria. Include a nonempty ## Checked section in the notes.',
-      `Return head, base, tested, notes and verdict ${role.positive} or ${role.negative}. Leave publication and edits to the workflow.`,
-    ].join('\n'),
-    returns: decisionValue,
-  });
+  const { base, tested } = checked;
+  if (!base || !tested) return yield* T3.stop('Decision lacks a verified base or tested revision.');
+  const submitted = yield* askDecision(input, key, purpose, thread, [
+    `Check https://github.com/${candidate.repository}/pull/${candidate.pr} against approved issue #${assignment.issue}. Inspect head ${candidate.head} against base ${base}. ${checked.status === 'success' ? `Exact CI tested ${tested} at ${checked.run}.` : `Exact CI is pending for ${tested}.`}`,
+    purpose === 'review' ? 'Independently verify technical correctness.' : 'Independently verify product acceptance criteria. Include a nonempty ## Checked section in the notes.',
+  ].join('\n'), progress);
   return yield* candidateCheckpoint(input, `record-${key}`, publication,
     async signal => {
       try {
-        return await (await decisions(input)).publishWorkflowDecision(configPath, assignment, candidate, purpose, result.thread, attempt, recheck, signal);
+        return await (await decisions(input)).publishWorkflowDecision(configPath, assignment, candidate, purpose, submitted.thread, attempt, recheck, signal, { base, tested, correction: submitted.correction });
       } catch (error) {
         signal.throwIfAborted();
         if (input.stage && decisionRevisionChanged(error)) {
@@ -273,6 +269,29 @@ function* decide(input: Input, project: string, candidate: Candidate, checked: t
       }
     },
     { progress, finish: true });
+}
+
+function* askDecision(input: Input, key: string, purpose: 'review' | 'acceptance', thread: T3Thread, brief: string, progress: typeof ci.Type & { delivery: boolean }) {
+  const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
+  const module = new URL('../publication/workflow-decisions.js', input.runtimeRoot).href;
+  const script = "import {readFileSync} from 'node:fs'; const [module, config, purpose] = process.argv.slice(1); const {validateWorkflowDecision} = await import(module); try { const error = validateWorkflowDecision(config, purpose, JSON.parse(readFileSync(0, 'utf8'))); if (error) throw new Error(error); console.log('Decision valid'); } catch (error) { console.error(error.message); process.exitCode = 1; }";
+  const command = `node --input-type=module -e ${quote(script)} ${quote(module)} ${quote(input.configPath)} ${purpose} < decision.json`;
+  let refusal: string | null = null;
+  for (const correction of [false, true]) {
+    const step = correction ? `${key}-correction` : key;
+    const result: { thread: T3Thread; value: unknown } = yield* T3.agent(`decision-${step}`, {
+      thread,
+      brief: [brief, 'Write your proposed JSON object with notes and verdict to decision.json. Check it with:',
+        command, 'Return those two fields after validation succeeds. Leave publication to the workflow.',
+        ...(refusal ? [`Your previous response was refused: ${refusal} Correct it here and retain your review findings in notes.`] : []),
+      ].join('\n'),
+      returns: Schema.Unknown,
+    });
+    refusal = yield* candidateCheckpoint(input, `validate-decision-${step}`, Schema.NullOr(Schema.String),
+      async (): Promise<string | null> => (await decisions(input)).validateWorkflowDecision(input.configPath, purpose, result.value), { progress });
+    if (!refusal) return { thread: result.thread, correction };
+  }
+  return yield* T3.stop(`The ${purpose} decision response could not be validated after correction. ${refusal}`);
 }
 
 function decisionRevisionChanged(error: unknown) {

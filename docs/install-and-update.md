@@ -26,9 +26,9 @@ pending reports. See the [configuration guide](configuration.md#declarative-mana
 for role routing and schedule fields.
 
 The updater mounts a new workflow revision alongside earlier revisions in
-the same T3 data directory. An update from v43 to v44 uses the usual
+the same T3 data directory. An update from v44 to v45 uses the usual
 STOP, update and start sequence with the existing declarative state
-directory. Leave the mounted v43 files and their forwarding entries in place
+directory. Leave the mounted v44 files and their forwarding entries in place
 so earlier runs can still resolve their workflow definitions.
 
 ## Inspect installed workflow files
@@ -43,7 +43,7 @@ To preview the recorded files, set `workflow_home` to the T3 data directory
 used by the installation and read its marker:
 
 ```sh
-jq -r '.files | to_entries[] | [.key, .value] | @tsv' "$workflow_home/workflows/v44/.i247-install.json"
+jq -r '.files | to_entries[] | [.key, .value] | @tsv' "$workflow_home/workflows/v45/.i247-install.json"
 ```
 
 The preview establishes the recorded installation contents. Before planning
@@ -304,3 +304,19 @@ graph determines which operation follows a recorded candidate, an exact CI
 result, or an independent decision. A rework edge can return the task to the
 bound implementer. Delivery is complete after observation verifies the exact
 merge and issue closure. See the [task lifecycle](architecture.md#task-lifecycle).
+
+### Recover a v44 decision paused on an invalid revision field
+
+Keep STOP active and retain the child journal, including the reviewer notes.
+Check that the queue entry has a suspended candidate checkpoint before
+cancelling the paused run. A saved candidate includes the assignment,
+implementer, candidate head and the current stage. If it is missing, the
+replacement startup refuses the unfinished task. Preserve the installation and
+have the operator checkpoint the task before cancelling it. Do not clear its
+queue entry or retry the malformed v44 decision receipt.
+
+Once the checkpoint is verified and the old management run and its children
+are terminal, update to v45 and start with the same declarative state directory.
+Saved candidates resume serially before fresh READY work. The replacement reuses
+published decisions only when the exact revision still matches. A review that
+never published requires an independent reviewer to confirm the findings.

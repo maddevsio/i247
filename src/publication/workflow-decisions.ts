@@ -20,7 +20,33 @@ import { verifyAcceptanceRetryAgent, verifyRejectedAcceptance, verifyTaskAgentRe
 
 type Purpose = WorkflowDecision['purpose'];
 const revisionSchema = z.object({ base: commitShaSchema, tested: commitShaSchema });
-const submission = revisionSchema.extend({ head: commitShaSchema, verdict: z.string().min(1), notes: z.string().trim().min(1) });
+const decisionText = z.object({ verdict: z.string().min(1), notes: z.string().trim().min(1) });
+const submission = revisionSchema.extend({ head: commitShaSchema, ...decisionText.shape });
+type ReviewContext = WorkflowDecisionRevision & { correction?: boolean };
+
+function validatedDecisionText(policy: ReturnType<typeof plannedDecision>['policy'], response: unknown) {
+  const parsed = decisionText.safeParse(response);
+  if (!parsed.success) {
+    const fields = parsed.error.issues.map(issue => String(issue.path[0] ?? 'response')).join(', ');
+    throw new VerbRefusal(`Invalid ${fields}. Submit an object with a nonempty notes string and a verdict string.`);
+  }
+  if (![policy.verdicts.positive, policy.verdicts.negative].includes(parsed.data.verdict)) {
+    throw new VerbRefusal(`Invalid verdict. Choose ${policy.verdicts.positive} or ${policy.verdicts.negative}.`);
+  }
+  validateDecisionNotes(policy, parsed.data.verdict, parsed.data.notes);
+  return parsed.data;
+}
+
+export function validateWorkflowDecision(configPath: string, purpose: Purpose, response: unknown) {
+  try {
+    validatedDecisionText(plannedDecision(configPath, purpose).policy, response);
+    return null;
+  } catch (error) {
+    if (!(error instanceof VerbRefusal)) throw error;
+    return error.message;
+  }
+}
+
 const savedDecision = z.object({ threadId: z.string(), environment: z.string(), originRun: z.string().nullable(), verdict: z.string(), notes: z.string() });
 type AgentThread = { threadId: string; environment?: string };
 
@@ -40,14 +66,18 @@ export function decisionRoute(configPath: string, purpose: Purpose) {
   return { role, model: { instanceId: profile.provider, model: profile.model }, ...policy.verdicts };
 }
 
-export async function publishWorkflowDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, receipt: AgentThread, attempt = 0, recheck?: number, signal?: AbortSignal): Promise<{ approved: boolean; publication: string }> {
-  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'publishWorkflowDecision', [configPath, assignment, candidate, purpose, receipt, attempt, recheck ?? 0], signal);
+export async function publishWorkflowDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, receipt: AgentThread, attempt = 0, recheck?: number, signal?: AbortSignal, observedRevision?: ReviewContext): Promise<{ approved: boolean; publication: string }> {
+  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'publishWorkflowDecision', [configPath, assignment, candidate, purpose, receipt, attempt, recheck ?? 0, null, observedRevision ?? null], signal);
   const selected = plannedDecision(configPath, purpose);
   const thread = decisionThread(selected, purpose, receipt);
   const original = attempt ? `${purpose}-${attempt}` : purpose;
   const step = recheck ? `${purpose}-recheck-${recheck}${attempt ? `-${attempt}` : ''}` : original;
-  const response = await verifyTaskAgentReceipt(assignment.run, `decision-${step}`, thread, `briefing-${step}`, ...(recheck ? [recheck] : []));
-  return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response, recheck });
+  const decisionStep = observedRevision?.correction ? `decision-${step}-correction` : `decision-${step}`;
+  const response = await verifyTaskAgentReceipt(assignment.run, decisionStep, thread, `briefing-${step}`, ...(recheck ? [recheck] : []));
+  const decision = observedRevision
+    ? { ...validatedDecisionText(selected.policy, response), ...revisionSchema.parse(observedRevision), head: candidate.head }
+    : response;
+  return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response: decision, recheck });
 }
 
 export async function restoreWorkflowDecision(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, purpose: Purpose, revision: WorkflowDecisionRevision, signal?: AbortSignal): Promise<{ approved: boolean; publication: string } | null> {

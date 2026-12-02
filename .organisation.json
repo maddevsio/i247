@@ -13,7 +13,7 @@
         "t3-host.d.ts"
       ],
       "pathPattern": "^v[1-9][0-9]*/(?:(?![^/]*-v[0-9]+(?:/|\\.|$))[a-z][a-z0-9-]*/)*(?![^/]*-v[0-9]+(?:\\.|$))[a-z][a-z0-9-]*\\.ts$",
-      "example": "workflows/v44/management/queue.ts"
+      "example": "workflows/v45/management/queue.ts"
     },
     "src/runtime": {
       "allowedRootFiles": [],
