@@ -24,15 +24,19 @@ flowchart LR
     I --> V["Independent review and exact-candidate CI"]
     V -->|accepted and green| M["Verify identity and merge"]
     V -->|changes required| I
+    M -->|candidate correction| I
+    M -->|base changed| V
     I -->|candidate refused| I
 ```
 
 Admission checks READY and records the approved requirements snapshot with the
-assignment. The workflow returns actionable rework to the same implementer.
+assignment. A configured readiness policy can require a trusted READY event.
+The task graph chooses whether review starts before or after green CI. The
+workflow returns actionable rework to the same implementer.
 Delivery verifies the candidate and the evidence for its head, base, and tested
 revision. When a task exhausts its recovery budget, the workflow records the
 blocker and releases the queue slot. STOP prevents new admissions and preserves
-eligible checkpoints for recovery.
+the assigned worker, candidate SHA, and active stage for recovery.
 
 | Component | Owns | Guide |
 | --- | --- | --- |
@@ -75,7 +79,9 @@ operations and verify the merged PR and closed issue before releasing delivery.
 
 ## Recurring work and observations
 
-Queue polling and periodic role schedules run independently. Managed passes reuse the role thread, and separate passes can send a report to a managed recipient. The
+Queue polling and periodic role schedules run independently. Managed passes
+reuse the role thread, read configured sensors, and acknowledge processed
+facts. Separate passes can send a report to a managed recipient. The
 installation retains the next due time and pending reports across management
 replacement. Installations using the foreground scheduler reconnect through
 `i247 schedule loop`. Its lock prevents overlapping writers and its recovery

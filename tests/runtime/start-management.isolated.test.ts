@@ -124,7 +124,7 @@ it('discovers the tracked root config and starts one continuous queue without is
       expect(output.slice(1).map(value => JSON.parse(value) as unknown)).toEqual([receipt, receipt]);
       const { managementQueueCapacity, managementRoute } = await import('../../src/task/workflow-task-admission.js');
       await expect(managementRoute(fixture.path)).resolves.toMatchObject({
-        run: receipt.runId, intervals: { supervisorWaitMs: 600000, coordinatorWaitMs: 300000 },
+        run: receipt.runId, intervals: null, declarative: { delivery: { stage: 'delivery' } },
       });
       expect(managementQueueCapacity(fixture.path)).toBeGreaterThan(0);
     } finally {

@@ -1,4 +1,4 @@
-import { decisionStage, readWorkflow, workflowStages } from '../config/workflow.js';
+import { decisionStage, readWorkflow, reviewBeforeCi, workflowStages } from '../config/workflow.js';
 import { decisionsFor } from '../config/decision-policy.js';
 import type { StartupInputs } from './project.js';
 
@@ -29,7 +29,10 @@ function managementRouteGuidance(project: StartupInputs['project']) {
 /** A decision before CI needs the implementation result before that decision. */
 export function resultPublication({ config, project }: StartupInputs): string {
   const model = readWorkflow(config, project);
-  if (model) {
+  if (project.workflow?.management && reviewBeforeCi(project)) {
+    return 'Publish task-impl for the current PR head. The workflow starts or reuses exact-candidate CI at registration. Independent review may proceed while CI runs. Delivery requires both results for the current revision.';
+  }
+  if (model && !project.workflow?.management) {
     const stages = workflowStages(model);
     const decision = stages.findIndex(stage => 'decision' in stage.owner);
     const ci = stages.findIndex(stage => stage.criteria.some(row => row.source === 'ci'));

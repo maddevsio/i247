@@ -1,3 +1,5 @@
+import { recordQueueAssignment } from '../../../src/runtime/management-queue-state.js';
+import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate } from '../../../src/runtime/management-state.js';
 import { writeFileSync } from 'node:fs';
 import { expect, vi } from 'vitest';
 import { stringify } from 'yaml';
@@ -17,14 +19,19 @@ export const [tested, mergedCommit, tree] = ['c', 'd', 'e'].map(letter => letter
 const environment = 'fixture';
 
 type Startup = Parameters<Parameters<typeof withStartupFixture>[0]>[0];
-export async function prepareWorkflowDelivery({ config, path }: Startup) {
+export async function prepareWorkflowDelivery({ config, path }: Startup, queued = false) {
   const contract = selectFixtureDecisionRoles(config, { issue: 878, environment, project: 'fixture', scopeLabel: 'approved' });
   config.delivery.freshness = 'merge-result';
   config.roles.dispatcher.permissions.push('delivery.execute');
   config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
   config.topology.actors = { ...config.topology.actors, implementer: { placement: 'standalone' } };
+  if (queued) {
+    delete config.t3!.management!.params.issue;
+    config.tasks.maxActive = 2;
+  }
   writeFileSync(path, stringify(config));
-  const { assignment, candidate } = await recordFixtureWorkflowCandidate(config, path, {
+  const recorded = queued ? recordDeliveryQueueCandidate : recordFixtureWorkflowCandidate;
+  const { assignment, candidate } = await recorded(config, path, {
     runId: 'management', issue: 878, requirements: 'approved scope', worker: { threadId: 'worker', environment },
     candidate: { pr: 17, head, repository: contract.repository },
   });
@@ -40,6 +47,19 @@ export async function prepareWorkflowDelivery({ config, path }: Startup) {
   const invoke = (issue = '878', pr = '17', role = 'dispatcher', format = 'json') => runCli(['deliver', '--config', path, '--issue', issue, '--pr', pr,
     '--role', role, '--session', 'coordinator', '--format', format], output);
   return { native, verified, observeTuple, invoke, output, path, assignment, candidate };
+}
+
+async function recordDeliveryQueueCandidate(config: Startup['config'], path: string,
+  selected: Parameters<typeof recordFixtureWorkflowCandidate>[2]) {
+  const key = managementKey(path);
+  await recordManagementRun(config, key, () => ({ runId: selected.runId, workflow: 'i247-management', status: 'running' }));
+  const assignment = (await recordQueueAssignment(config, key, {
+    parent: selected.runId, checkpoint: 'claim', issue: selected.issue,
+    coordinator: { threadId: 'coordinator', environment },
+  }, () => ({ requirements: selected.requirements, external: [] })))!;
+  await bindWorkflowImplementer(config, key, assignment, selected.worker);
+  const candidate = await recordWorkflowCandidate(config, key, assignment, selected.worker, selected.candidate);
+  return { key, assignment, candidate };
 }
 
 function nativeDelivery(repository: string, login: string) {

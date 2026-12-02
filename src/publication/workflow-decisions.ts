@@ -45,7 +45,7 @@ export async function publishWorkflowDecision(configPath: string, assignment: Wo
   const selected = plannedDecision(configPath, purpose);
   const thread = decisionThread(selected, purpose, receipt);
   const original = attempt ? `${purpose}-${attempt}` : purpose;
-  const step = recheck ? `${purpose}-recheck-${recheck}` : original;
+  const step = recheck ? `${purpose}-recheck-${recheck}${attempt ? `-${attempt}` : ''}` : original;
   const response = await verifyTaskAgentReceipt(assignment.run, `decision-${step}`, thread, `briefing-${step}`, ...(recheck ? [recheck] : []));
   return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response, recheck });
 }
@@ -142,7 +142,7 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
   const queued = !retry && assignment.run.endsWith(`/issue-${assignment.issue}`);
   const admitWriter = () => recovery ? recovery.verify()
     : requireWorkflowWriter(config, configPath, retryRun ?? assignment.run, retryRun ? 'i247-retry-acceptance' : 'task', recheck);
-  const allowIncompleteCi = purpose === 'review' && !recheck && reviewBeforeCi(config);
+  const allowIncompleteCi = purpose === 'review' && (!recheck || config.workflow?.management !== undefined) && reviewBeforeCi(config);
   const requireRevision = async () => decisionRevision(await requireCurrentCi(configPath, assignment, candidate, allowIncompleteCi), revision);
   const publication = await withIssueWriter(candidate.repository, candidate.pr, async () => {
     await requireCurrentScope(configPath, assignment);

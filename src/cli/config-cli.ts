@@ -1,3 +1,4 @@
+import { validateRoleSensorLists } from '../runtime/management-sensors.js';
 import { assertProject } from '../config/project-identity.js';
 import { acceptConfiguration, adoptionReport } from '../config/state/config-adoption.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
@@ -84,6 +85,7 @@ function authorizeOperationalWriter(config: FactoryConfig, values: CliContext['v
 function checkConfig(path: string, output: CliContext['output'], native: boolean) {
   try {
     const config = readTrackedConfig(path);
+    if (config.workflow?.management) validateRoleSensorLists(config);
     const project = native ? config : undefined;
     const catalog = project?.githubReadiness ? taskFieldsDriver(project).catalog(project.githubReadiness.repository) : null;
     if (catalog) {

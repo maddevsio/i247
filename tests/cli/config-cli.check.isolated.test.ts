@@ -49,7 +49,10 @@ it.each([
   } finally { process.exitCode = previous; directory.remove(); }
 });
 
-it.each(['tests/fixtures/factory.yaml', 'i247.bootstrap.yaml'])('checks schema-valid controlled/example configuration %s', async path => {
+const examples = fs.readdirSync('examples/config').filter(name => /\.ya?ml$/.test(name))
+  .map(name => paths.join('examples/config', name));
+
+it.each(['tests/fixtures/factory.yaml', 'i247.bootstrap.yaml', 'i247.yaml', ...examples])('checks schema-valid controlled/example configuration %s', async path => {
   const output: string[] = [];
   await cli.runCli(['config', 'check', '--config', path, '--format', 'json'], text => output.push(text));
   expect(JSON.parse(output.join(''))).toEqual({ valid: true, problems: [] });
@@ -57,6 +60,39 @@ it.each(['tests/fixtures/factory.yaml', 'i247.bootstrap.yaml'])('checks schema-v
   output.length = 0;
   await cli.runCli(['config', 'check', '--config', path], text => output.push(text));
   expect(output.join('')).toContain('Config valid:');
+});
+
+it.each([
+  ['tasks.driver', 'labels'],
+  ['tasks.maxActive', undefined],
+  ['t3.management.params.issue', 42],
+  ['roles.supervisor.sensors', ['unknown-sensor']],
+  ['roles.coordinator.sensors', ['message-load']],
+  ['workflow.management.schedules.supervision.session', 'separate'],
+  ['workflow.stages.ci.transitions.1.to', 'review'],
+  ['workflow.stages.delivery.transitions.1.to', 'delivery'],
+  ['workflow.stages.review.transitions.1.to', 'ci'],
+] as const)('rejects an unusable declarative setting at %s', async (key, value) => {
+  const dir = temporaryDirectory('declarative-config-check-');
+  const previous = process.exitCode;
+  try {
+    const doc = yaml.parseDocument(fs.readFileSync('i247.yaml', 'utf8'));
+    doc.set('context', {});
+    for (const role of ['implementer', 'reviewer', 'acceptor']) doc.deleteIn(['roles', role, 'context']);
+    const path = key.split('.').map(segment => /^\d+$/.test(segment) ? Number(segment) : segment);
+    if (value === undefined) doc.deleteIn(path);
+    else doc.setIn(path, value);
+    const file = paths.join(dir.path, 'i247.yaml');
+    fs.writeFileSync(file, String(doc));
+    const output: string[] = [];
+    await cli.runCli(['config', 'check', '--config', file, '--format', 'json'], line => output.push(line));
+    const expected = key.endsWith('.sensors') ? key + '[0]'
+      : key.endsWith('.session') ? 'roles.supervisor.sensors'
+      : key.replace(/\.transitions\.(\d+)\./, '.transitions[$1].');
+    expect(JSON.parse(output.join(''))).toMatchObject({ valid: false });
+    expect(JSON.parse(output.join(''))).toHaveProperty('problems.0.path', expect.stringContaining(expected));
+    expect(JSON.parse(output.join(''))).toHaveProperty('problems.0.expected', expect.stringMatching(/./));
+  } finally { process.exitCode = previous; dir.remove(); }
 });
 
 it('keeps unexpected filesystem failures diagnostic', () => {

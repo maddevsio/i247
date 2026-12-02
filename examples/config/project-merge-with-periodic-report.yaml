@@ -1,0 +1,362 @@
+version: 1
+profiles:
+  supervisor:
+    provider: claude
+    model: claude-fable-5-2
+    effort: xhigh
+  coordinator:
+    provider: claude
+    model: claude-opus-5-5
+    effort: medium
+  implementer:
+    provider: claude
+    model: claude-opus-5-5
+    effort: max
+  reviewer:
+    provider: antigravity
+    model: gemini-4-neon
+    options:
+      thought_level: high
+  reviewer-fallback:
+    provider: codex
+    model: gpt-6.2-astra
+    effort: high
+  guard:
+    provider: claude
+    model: claude-opus-5-5
+    effort: max
+roles:
+  supervisor:
+    context:
+      - path: README.md
+        why: Read the example project rules.
+    human: ask
+    alias: super
+    language: ru
+    profile: supervisor
+    permissions:
+      - capacity.snapshot
+      - github.update
+      - config.operational
+      - task.create
+      - task.edit
+      - finding.write
+      - task.triage
+      - task.backlog
+      - supervision.read
+  coordinator:
+    context:
+      - path: README.md
+        why: Read the example project rules.
+    sensors:
+      - flow
+    human: inform
+    alias: crd
+    language: ru
+    profile: coordinator
+    permissions:
+      - github.update
+      - task.assign
+      - task.release
+      - task.ready
+      - delivery.execute
+      - capacity.reset
+      - config.operational
+      - task.create
+      - task.edit
+      - finding.write
+      - task.triage
+      - capacity.snapshot
+  implementer:
+    context:
+      - path: README.md
+        why: Read the example project rules.
+    human: none
+    alias: imp
+    profile: implementer
+    permissions:
+      - github.update
+      - verification.run
+      - work.submit
+  reviewer:
+    context:
+      - path: README.md
+        why: Read the example project rules.
+    human: none
+    alias: rev
+    profile: reviewer
+    permissions:
+      - github.decision
+      - review.record
+  guard:
+    context:
+      - path: README.md
+        why: Read the example project rules.
+    human: none
+    alias: grd
+    profile: guard
+    permissions:
+      - task.create
+      - task.edit
+      - github.update
+policy:
+  capacityReuse: 1m
+  capacityFresh: 5m
+  capacityHistory: 1h
+  taskReadyLabel: i247:ready
+  taskWaitingLabel: i247:waiting
+  taskBacklogLabel: i247:backlog
+  decisionNotesCharacters: 16000
+  taskInputBytes: 60000
+id: project-merge-with-periodic-report
+ci:
+  runners: 1
+  precedence: never
+  staleQueued: 1h
+  localCheck: full
+delivery:
+  strategy: serial
+  freshness: head-contains-base
+  batch:
+    max: 3
+  queue:
+    stateDirectory: .state/delivery-queue
+    gitTimeout: 30s
+    ciPollInterval: 1m
+    ciWaitTimeout: 30m
+root: .
+tasks:
+  driver: native
+  maxActive: 2
+  stall:
+    ownReturns: 3
+    externalReturns: 3
+    after: 6h
+    advice:
+      enabled: true
+      rules:
+        - level: 1
+          metric: ageHours
+          at: 6
+          action: Identify the remaining user outcome and remove unnecessary scope.
+        - level: 2
+          metric: ownReturns
+          at: 3
+          action: Inspect the recurring defect before resubmitting.
+        - level: 2
+          metric: externalReturns
+          at: 3
+          action: Resolve the dependency or ownership conflict.
+        - level: 3
+          metric: ageHours
+          at: 12
+          action: Ask the supervising role to resolve the remaining blocker.
+priorities:
+  - name: critical
+    option: Urgent
+    rank: 100
+    urgentMessages: true
+    blocksOtherDeliveries: true
+    ciPrecedence: true
+    useCapacityReserve: true
+  - name: high
+    rank: 80
+  - name: medium
+    rank: 50
+  - name: low
+    rank: 20
+language: ru
+findingClasses:
+  - race
+  - stall
+  - status-lie
+  - contract
+  - env
+  - process
+  - safety
+verification:
+  quality:
+    target: check
+    timeout: 30m
+githubReadiness:
+  taskSections:
+    - Проблема и цель
+    - Что сделать
+    - Вне задачи
+    - Приёмка
+  repository: example-org/project-merge-with-periodic-report
+  bodyWriter: example-writer
+  issueStateLabels:
+    in-progress:
+      name: i247:in-progress
+      color: ededed
+  stateLabels:
+    in-progress:
+      name: state:in-progress
+      color: ededed
+    in-review:
+      name: state:in-review
+      color: fbca04
+    changes-requested:
+      name: state:changes-requested
+      color: d73a4a
+    in-acceptance:
+      name: state:in-acceptance
+      color: 1d76db
+    ready-to-deliver:
+      name: state:ready-to-deliver
+      color: 0e8a16
+    needs-update:
+      name: state:needs-update
+      color: d93f0b
+  requiredChecks:
+    - ci-ok
+  ciSource:
+    repository: example-org/project-merge-with-periodic-report
+    workflow: ci.yml
+    requiredJobs:
+      - ci-ok
+  decisions:
+    review:
+      roles:
+        - reviewer
+      criterion: TASK-REVIEW
+      marker: Review
+      verdicts:
+        positive: approve
+        negative: changes
+      required: all
+      kind: agent
+      guidance: code-review
+      carryOverOnBaseMerge: true
+  taskDefaults:
+    scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
+    outcomes:
+      - id: TASK-IMPL
+        meaning: Assigned worker result for this issue and exact candidate
+        source: result
+        next: Assigned owner records scoped evidence through task-update
+        requiredForDelivery: true
+      - id: TASK-CHECK
+        meaning: Configured native CI passes for the exact candidate
+        source: ci
+        next: Observe configured native checks
+        requiredForDelivery: true
+      - id: TASK-REVIEW
+        meaning: Independent current-cycle review for this issue
+        source: review
+        next: Assigned reviewer records own scoped decision
+        requiredForDelivery: true
+  testFixture: false
+  metadataBudgetBytes: 60000
+  progressLimit: 30m
+workflow:
+  entry:
+    roles:
+      - coordinator
+    method: Approved scope is assigned by the configured planning actor.
+  initial: implementation
+  stages:
+    implementation:
+      owner:
+        roles:
+          - implementer
+      entry:
+        - Approved scope and active implementer assignment
+      output: Scoped result for the exact candidate
+      criteria:
+        - TASK-IMPL
+      transitions:
+        - to: review
+          when: candidate-recorded
+    ci:
+      owner:
+        check: required-ci
+      entry:
+        - Exact candidate available for configured CI
+      output: Green exact-revision CI
+      criteria:
+        - TASK-CHECK
+      transitions:
+        - to: delivery
+          when: exact-head-ci-passed
+        - to: implementation
+          when: candidate-changes-required
+    review:
+      owner:
+        decision: review
+      requires:
+        - TASK-IMPL
+      entry:
+        - Independent reviewer assigned and exact candidate recorded
+      output: Independent exact-revision code review decision
+      transitions:
+        - to: ci
+          when: review-approved
+        - to: implementation
+          when: review-requested-changes
+    delivery:
+      owner:
+        roles:
+          - coordinator
+      requires:
+        - TASK-IMPL
+        - TASK-CHECK
+        - TASK-REVIEW
+      entry:
+        - All required outcomes pass and current-base delivery gate passes
+      output: Verified merge and issue closure
+      transitions:
+        - to: done
+          when: delivery-verified
+        - to: review
+          when: base-ci-refresh-required
+        - to: implementation
+          when: candidate-changes-required
+    done:
+      owner:
+        roles:
+          - coordinator
+      entry:
+        - Delivery verified
+      output: Durable delivered record
+      terminal: true
+  management:
+    entrypoint: supervisor
+    escalations:
+      taskBlocked: supervisor
+    schedules:
+      supervision:
+        every: 15m
+        run: supervisor
+        session: managed
+        prompt: Resolve actionable blockers and report material changes to the owner.
+      coordination:
+        every: 5m
+        run: coordinator
+        session: managed
+        prompt: Review assignments, reviews and delivery and resolve actionable blockers.
+      guard-pass:
+        every: 24h
+        run: guard
+        session: separate
+        prompt: Summarize the available maintenance report and cite its evidence.
+        reportTo: supervisor
+t3:
+  environmentId:
+    env: EXAMPLE_T3_ENVIRONMENT_ID
+  management:
+    ref: i247-management
+    params:
+      project:
+        env: EXAMPLE_T3_PROJECT
+context:
+  entry: README.md
+decisions: .i247-decisions
+sensors:
+  flow:
+    audience:
+      - coordinator
+    thresholds:
+      - path: readyWaiting
+        above: 0

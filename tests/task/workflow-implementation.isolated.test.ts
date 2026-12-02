@@ -71,7 +71,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     observe.mockReturnValue(observedPull(next.head));
     await expect(submitImplementation(path, assignment, owner, next, { attempt: 1, previous: prior })).resolves.toEqual(next);
     await expect(submitImplementation(path, assignment, owner, next, { attempt: 1, previous: prior })).resolves.toEqual(next);
-    expect(verify).toHaveBeenLastCalledWith(assignment.run, 'rework-implementation-1', owner, 'open-implementer');
+    expect(verify).toHaveBeenLastCalledWith(assignment.run, 'rework-implementation-1', owner, 'open-implementer', undefined);
     await expect(submitImplementation(path, assignment, { ...owner, threadId: 'foreign' }, next, { attempt: 1, previous: prior })).rejects.toThrow('owned by another worker');
     const competing = { ...next, head: 'c'.repeat(40) };
     verify.mockResolvedValueOnce(competing);
@@ -142,9 +142,10 @@ async function checkStoppedSubmission(config: Parameters<typeof stopManagement>[
     .resolves.toEqual({ stopped: true, retiredHead: next.head });
 }
 
-it.each(['overlap-green', 'overlap-review', 'overlap-stale', 'sequential-review', 'supervisor-handoff', 'ci', 'review', 'acceptance', 'infra', 'delivery', 'delivery-stage-exhausted', 'delivery-stop', 'delivery-recheck-stopped', 'resume-delivery', 'parallel-delivery', 'parallel-delivery-base-moved', 'queue-admission-failure', 'queue-refill', 'declarative-ready-docs', 'declarative-project-delivery', 'declarative-project-base-refresh', 'declarative-green', 'declarative-rework', 'declarative-review-to-ci', 'invalid-submission', 'invalid-exhausted', 'registration-retry', 'approved-scope-change', 'approved-scope-stop', 'approved-scope-resume', 'management-title', 'periodic-role', 'queue-invalid-exhausted', 'queue-ready-observation', 'queue-intake', 'resume-candidate', 'stop-pending-ci', 'stop-after-resumed-rework', 'acceptance-limit', 'infinite', 'read-recovery', 'read-exhausted', 'infra-retry', 'infra-fix', 'infra-invalid', 'infra-no-decision', 'infra-wrong-worker', 'initial-no-run', 'initial-stale', 'pr-conflict', 'base-retry', 'base-fix', 'base-wrong-worker-fix', 'base-wrong-worker-retry'])('continues the same workflow for actionable %s results only', cause => {
+it.each(['overlap-green', 'overlap-review', 'overlap-stale', 'sequential-review', 'supervisor-handoff', 'ci', 'review', 'acceptance', 'infra', 'delivery', 'delivery-stage-exhausted', 'delivery-stop', 'delivery-recheck-stopped', 'resume-delivery', 'parallel-delivery', 'parallel-delivery-base-moved', 'queue-admission-failure', 'queue-refill', 'declarative-ready-docs', 'declarative-delivery-correction', 'declarative-project-delivery', 'declarative-project-base-refresh', 'declarative-green', 'declarative-rework', 'declarative-review-to-ci', 'declarative-review-to-ci-stop', 'invalid-submission', 'invalid-exhausted', 'registration-retry', 'approved-scope-change', 'approved-scope-stop', 'approved-scope-resume', 'management-title', 'periodic-role', 'queue-invalid-exhausted', 'queue-ready-observation', 'queue-intake', 'resume-candidate', 'stop-pending-ci', 'stop-after-resumed-rework', 'acceptance-limit', 'infinite', 'read-recovery', 'read-exhausted', 'infra-retry', 'infra-fix', 'infra-invalid', 'infra-no-decision', 'infra-wrong-worker', 'initial-no-run', 'initial-stale', 'pr-conflict', 'base-retry', 'base-fix', 'base-wrong-worker-fix', 'base-wrong-worker-retry'])('continues the same workflow for actionable %s results only', cause => {
   const probe = fileURLToPath(new URL('../fixtures/workflow-implementation/probe.mjs', import.meta.url));
-  expect(() => execFileSync(process.execPath, ['--experimental-strip-types', probe, cause], { stdio: 'pipe' })).not.toThrow();
+  const loader = ['declarative-ready-docs', 'declarative-delivery-correction', 'declarative-project-delivery', 'declarative-project-base-refresh'].includes(cause) ? ['--import', 'tsx'] : ['--experimental-strip-types'];
+  expect(() => execFileSync(process.execPath, [...loader, probe, cause], { stdio: 'pipe' })).not.toThrow();
 });
 
 it('continues four concurrent workflows while one retries a CI observation', async () => {

@@ -37,7 +37,7 @@ export function* recordImplementation({ pr, head }: typeof submission.Type, atte
 }
 
 type Candidate = typeof candidateType.Type;
-type Input = typeof runtime.Type & { assignment: typeof scope.Type; resume?: { candidate: Candidate | null; reconciliation?: { retiredHead: string } } };
+type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: { ordinal: number }; resume?: { candidate: Candidate | null; reconciliation?: { retiredHead: string } } };
 
 export function workerOps(input: typeof runtime.Type) {
   return import(new URL('../task/workflow-implementation.js', input.runtimeRoot).href) as Promise<typeof import('../../../src/task/workflow-implementation.js')>;
@@ -62,6 +62,6 @@ function* requestImplementation(input: Input, worker: T3Thread, { prior, rework,
     });
     const candidateRework = prior ? { attempt, previous: prior } : null;
     return yield* recordImplementation(work.value, attempt, seenHeads, async signal =>
-      (await workerOps(input)).registerImplementation(input.configPath, assignment, work.thread, work.value, candidateRework, step, signal));
+      (await workerOps(input)).registerImplementation(input.configPath, assignment, work.thread, work.value, candidateRework, step, signal, input.recheck?.ordinal));
 }
 

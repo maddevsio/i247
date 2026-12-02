@@ -448,10 +448,24 @@ See [external schedules](external-schedules.md) for its supported backends.
 
 ### Periodic T3 management roles
 
+The [canonical bootstrap template](../i247.bootstrap.yaml) is used by `i247 init`
+and shipped in the npm package. The [complete examples](../examples/config/README.md)
+show the batch and project-merge routes with anonymized values. Declarative
+management uses the native task-fields driver, a configured slot limit and
+READY polling across the repository.
+
+The success path selects when review starts. With implementation → CI →
+review, the workflow waits for green CI before handing off review. With
+implementation → review → CI, it starts or reuses exact-candidate CI and
+hands off review while that check is pending. Delivery still verifies both
+results on the same revision. A changed base invalidates those results and
+routes the candidate back through the configured evidence stages.
+
 A managed schedule continues its role's thread. A separate schedule opens an
 independent session using the configured profile and permissions. Its optional
 `reportTo` names the management entrypoint or a role with a managed schedule.
-With no recipient, the result stays in the pass record.
+With no recipient, the result stays in the pass record. Only managed passes
+read role sensors. Use a managed session for a role with an explicit sensor list.
 
 ```yaml config=workflow.management.schedules
 coordination:
@@ -471,4 +485,6 @@ cadence. Omitting schedules leaves queue polling active. A schedule's first
 pass waits for its interval. SQLite retains the next due time and undelivered
 report across management replacement. Report delivery uses the original
 report ID, and the recipient acknowledges receipt before it is marked delivered.
-STOP suspends admission of new tasks and scheduled passes.
+STOP suspends admission of new tasks and scheduled passes. Use STOP and restart
+to apply changes to the management entrypoint, schedule definitions or their
+recipients. Managed passes read sensor settings at the pass boundary.

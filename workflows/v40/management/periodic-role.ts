@@ -45,7 +45,8 @@ type Operations = Awaited<ReturnType<typeof periodicOperations>>;
 
 function* rolePass(paths: Runtime, project: string, run: string, role: Route, key: string, operations: Operations, managedThread?: T3Thread) {
   const context = managedThread ? yield* managedObservations(paths, run, role.role, key, managedThread) : null;
-  if (context?.paused) {
+  if (context?.paused || (context && !(yield* Effect.tryPromise(async () =>
+    operations.periodicManagementRunning(paths.configPath, run))))) {
     yield* retainPassResult(paths, run, role, key, operations, '', null);
     return;
   }
@@ -59,7 +60,12 @@ function* rolePass(paths: Runtime, project: string, run: string, role: Route, ke
     ].join('\n'),
     returns: report,
   });
-  if (result.outcome === 'done') yield* retainPassResult(paths, run, role, key, operations, result.value.report, role.reportTo);
+  if (result.outcome === 'done') {
+    yield* retainPassResult(paths, run, role, key, operations, result.value.report, role.reportTo);
+    const factId = context?.factId;
+    if (factId) yield* T3.step(`${key}-acknowledge`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
+      (await observationOperations(paths.runtimeRoot)).acknowledgeManagementRolePass(paths.configPath, run, role.role, factId, true)));
+  }
   else if (role.key) yield* retainPassResult(paths, run, role, key, operations, '', null);
 }
 
@@ -71,18 +77,20 @@ function retainPassResult(paths: Runtime, run: string, role: Route, key: string,
 }
 
 function managedObservations(paths: Runtime, run: string, role: string, key: string, thread: T3Thread) {
-  return T3.step(`${key}-observations`, { returns: Schema.Struct({ paused: Schema.Boolean, observations: Schema.Unknown }) }, Effect.tryPromise(async signal => {
+  return T3.step(`${key}-observations`, { returns: Schema.Struct({
+    paused: Schema.Boolean, factId: Schema.NullOr(Schema.String), observations: Schema.Unknown,
+  }) }, Effect.tryPromise(async signal => {
     const operations = await observationOperations(paths.runtimeRoot);
     const state = await operations.readManagementRolePass(paths.configPath, run, role);
-    if (state.stopped || state.revision === null) return { paused: true, observations: null };
+    if (state.stopped || state.revision === null) return { paused: true, factId: null, observations: null };
     const source = new URL('../sensors/thread-observation/role-budget.js', paths.runtimeRoot);
     const { readRoleContextBudget } = await import(source.href) as typeof import('../../../src/sensors/thread-observation/role-budget.js');
     const budget = await readRoleContextBudget(role, thread.threadId, operations.managementContextSettings(paths.configPath));
-    if (budget.pause) return { paused: true, observations: null };
+    if (budget.pause) return { paused: true, factId: null, observations: null };
     const sensors = await sensorOperations(paths.runtimeRoot);
     const { confirmed, unverified } = await sensors.readScheduledManagementSensors(paths.configPath, state.revision, role, signal);
     const status = unverified.length === 0 ? 'complete' : confirmed.length || state.fact ? 'partial' : 'failed';
-    return { paused: false, observations: { status, fact: state.fact, confirmed, unverified } };
+    return { paused: false, factId: state.fact?.id ?? null, observations: { status, fact: state.fact, confirmed, unverified } };
   }));
 }
 

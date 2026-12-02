@@ -157,7 +157,7 @@ async function saveDeliveryOnStop(lane: Lane, assignment: typeof scope.Type, acc
 
 type Accepted = Pick<typeof candidateReceipt.Type, 'repository' | 'pr' | 'head'> & { ci: { base: string | null; tested: string | null } };
 const deliveryResult = Schema.Struct({
-  status: Schema.Union([Schema.Literal('delivered'), Schema.Literal('stale'), Schema.Literal('blocked'), Schema.Literal('stopped')]),
+  status: Schema.Union([Schema.Literal('delivered'), Schema.Literal('stale'), Schema.Literal('blocked'), Schema.Literal('stopped'), Schema.Literal('correction')]),
   reason: Schema.NullOr(Schema.String),
 });
 
@@ -175,9 +175,9 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
     const outcome = yield* attemptDelivery(step, lane, { assignment, candidate: accepted, approval });
     if (outcome.status === 'stopped' || outcome.status === 'delivered') return outcome;
     if (outcome.reason) reason = outcome.reason;
-    if (outcome.status === 'stale' && attempt < deliveryAttempts) {
+    if ((outcome.status === 'stale' || outcome.status === 'correction') && attempt < deliveryAttempts) {
       const refreshed: { outcome: 'completed'; value: Accepted } | { outcome: 'stopped' | 'skipped' | 'cancelled'; reason: string }
-        = yield* invokeRecheck(lane, assignment, accepted, attempt);
+        = yield* invokeRecheck(lane, assignment, accepted, attempt, outcome.status === 'correction' ? reason : undefined);
       if (refreshed.outcome !== 'completed') {
         if (refreshed.reason === savedForRestart || (yield* T3.step(`${step}-recheck-stop`, { returns: Schema.Boolean },
           Effect.tryPromise(() => saveDeliveryOnStop(lane, assignment, approval))))) return { status: 'stopped', reason: null };
@@ -222,10 +222,10 @@ function* requestProjectMerge(step: string, lane: Lane, selected: Selected, thre
   });
 }
 
-function invokeRecheck(lane: Lane, assignment: typeof scope.Type, candidate: Accepted, ordinal: number) {
+function invokeRecheck(lane: Lane, assignment: typeof scope.Type, candidate: Accepted, ordinal: number, correction?: string) {
   const { configPath, runtimeRoot, launcherPath, project } = lane;
   return T3.invoke(`run-queued-recheck-${assignment.issue}-${ordinal}`, task, {
-    configPath, runtimeRoot, launcherPath, assignment, recheck: { candidate, project, ordinal, declarative: lane.delivery ? true : undefined }, resume: undefined,
+    configPath, runtimeRoot, launcherPath, assignment, recheck: { candidate, project, ordinal, declarative: lane.delivery ? true : undefined, correction }, resume: undefined,
   }, { key: `${assignment.run}/recheck-${ordinal}` });
 }
 

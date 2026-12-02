@@ -98,9 +98,19 @@ export async function prepareImplementationRework(configPath: string, assignment
   return true;
 }
 
-export async function submitImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread, submission: Submission, rework?: Rework, step = rework ? `rework-implementation-${rework.attempt}` : 'implement-approved-issue') {
+export function assignedImplementationWorker(configPath: string, assignment: WorkflowAssignment) {
+  const config = loadConfig(configPath);
+  assertManagementRunning(config, configPath);
+  const state = readWorkflowTaskState(config, configPath, assignment.issue, true);
+  if (!state?.threadId || !state.environment || state.assignment.run !== assignment.run || state.assignment.requirements !== assignment.requirements) {
+    throw new VerbRefusal('Candidate correction requires the current assigned worker.');
+  }
+  return { threadId: state.threadId, environment: state.environment };
+}
+
+export async function submitImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread, submission: Submission, rework?: Rework, step = rework ? `rework-implementation-${rework.attempt}` : 'implement-approved-issue', recheck?: number) {
   const { config, thread } = worker(configPath, receipt);
-  const receiptValue = submissionSchema.parse(await verifyTaskAgentReceipt(assignment.run, step, thread, 'open-implementer'));
+  const receiptValue = submissionSchema.parse(await verifyTaskAgentReceipt(assignment.run, step, thread, 'open-implementer', recheck));
   if (receiptValue.pr !== submission.pr || receiptValue.head !== submission.head) {
     throw new VerbRefusal('Implementation submission differs from the verified T3 step result.');
   }
@@ -116,10 +126,10 @@ type Registration = { candidate: WorkflowCandidate } | { refusal: string } | { r
 const registrationRetryMs = 2_000;
 
 export async function registerImplementation(configPath: string, assignment: WorkflowAssignment, thread: Thread, submission: Submission,
-  rework: Rework | null, step: string, signal?: AbortSignal): Promise<Registration> {
-  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'registerImplementation', [configPath, assignment, thread, submission, rework, step], signal);
+  rework: Rework | null, step: string, signal?: AbortSignal, recheck?: number): Promise<Registration> {
+  if (signal) return runWorkflowCheck(new URL(import.meta.url), 'registerImplementation', [configPath, assignment, thread, submission, rework, step, null, recheck], signal);
   try {
-    return { candidate: await submitImplementation(configPath, assignment, thread, submission, rework ?? undefined, step) };
+    return { candidate: await submitImplementation(configPath, assignment, thread, submission, rework ?? undefined, step, recheck ?? undefined) };
   } catch (error) {
     if (error instanceof WorkflowRequirementsChanged) return observeReconciliation(configPath, assignment, submission.head);
     if (error instanceof GithubTransient) return { retryAfterMs: error.retryAfterMs ?? registrationRetryMs };

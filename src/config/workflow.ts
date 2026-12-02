@@ -35,6 +35,12 @@ export function decisionStage(model: Workflow | undefined, purpose: string) {
 
 /** A recorded native submission satisfies the result prerequisites for its head. */
 export function reviewBeforeCi(config: FactoryConfig) {
+  const workflow = config.workflow;
+  if (workflow?.management) {
+    const next = workflow.stages[workflow.initial].transitions.find(edge => edge.when === 'candidate-recorded')?.to;
+    const owner = next && workflow.stages[next].owner;
+    return Boolean(owner && 'decision' in owner && owner.decision === 'review');
+  }
   const stage = decisionStage(readWorkflow(config, config), 'review');
   return stage !== undefined && stage.requires.every(row => row.source === 'result');
 }

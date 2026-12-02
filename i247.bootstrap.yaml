@@ -145,7 +145,7 @@ delivery:
     commitAuthorEmail: factory@example.invalid
 root: .
 tasks:
-  driver: native # Use labels for personal repos; see docs/onboarding.md.
+  driver: native # Required for the declarative READY queue.
   maxActive: 2
   stall:
     ownReturns: 3
@@ -406,5 +406,11 @@ workflow:
     escalations:
       taskBlocked: supervisor
     schedules:
-      supervision: { every: 10m, run: supervisor, session: managed }
-      coordination: { every: 5m, run: coordinator, session: managed }
+      supervision:
+        every: 10m
+        run: supervisor
+        session: managed
+      coordination:
+        every: 5m
+        run: coordinator
+        session: managed

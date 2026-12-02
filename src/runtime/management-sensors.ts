@@ -1,5 +1,6 @@
 import type { FactoryConfig } from '../config/config.js';
 import { loadConfig } from '../config/file.js';
+import { configProblem } from '../config/diagnostics.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { builtinSensors } from '../sensors/builtin-sensors.js';
 import { sense } from '../sensors/sense.js';
@@ -19,9 +20,10 @@ function sensorAvailable(config: FactoryConfig, id: string, audience: string): b
 
 export function validateRoleSensorLists(config: FactoryConfig): void {
   for (const [audience, settings] of Object.entries(config.roles)) {
-    for (const id of settings.sensors ?? []) {
+    for (const [index, id] of (settings.sensors ?? []).entries()) {
       if (!sensorAvailable(config, id, audience)) {
-        throw new VerbRefusal(`Sensor "${id}" is unknown, disabled or unavailable to ${audience} under roles.${audience}.sensors.`);
+        configProblem(`roles.${audience}.sensors[${index}]`, `Sensor "${id}" is unknown, disabled or unavailable to ${audience}`,
+          'Select an enabled sensor with this role in its audience, or remove the sensor', 'host-load');
       }
     }
   }
@@ -84,7 +86,7 @@ export async function readScheduledManagementSensors(path: string, revision: num
   const [ids] = boundedManagementSensorLists(path, [audience], ['host-load']);
   const readings = await readManagementSensors(path, revision, audience, ids, undefined, signal);
   const confirmed = readings.filter(reading => reading.status === 'observed');
-  const retry = (id: string) => `i247 sense --config ${JSON.stringify(path)} --project ${config.id} --sensor ${id} --role ${audience} --format json`;
+  const retry = (id: string) => `i247 sense --config ${JSON.stringify(path)} --sensor ${id} --role ${audience} --format json`;
   const unverified = [
     ...readings.filter(reading => reading.status !== 'observed').map(reading => ({
       input: reading.id, reason: reading.reason, retry: retry(reading.id),

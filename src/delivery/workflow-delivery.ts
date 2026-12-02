@@ -32,6 +32,7 @@ import { observeDeliveryVerification } from './github-delivery-verification.js';
 import { finishWorkflowDelivery, pendingWorkflowDelivery, rememberWorkflowDelivery, type WorkflowDeliveryIntent } from './workflow-delivery-state.js';
 
 const viewer = z.object({ login: z.string().min(1) });
+const unmergeablePull = z.object({ mergeable: z.literal(false) });
 
 type Route = ReturnType<typeof implementationRoute>;
 type Settings = ReturnType<typeof readinessForIssue>;
@@ -208,7 +209,7 @@ function matchesDeliveryRevision(candidate: WorkflowCandidate, intent: WorkflowD
 }
 
 export async function attemptAcceptedWorkflowDelivery(path: string, actor: Actor, selected: Selected,
-  accepted: { base: string; tested: string }, signal?: AbortSignal): Promise<{ status: 'delivered' | 'stale' | 'blocked'; reason: string | null }> {
+  accepted: { base: string; tested: string }, signal?: AbortSignal): Promise<{ status: 'delivered' | 'stale' | 'blocked' | 'correction'; reason: string | null }> {
   if (signal) return runWorkflowCheck(new URL(import.meta.url), 'attemptAcceptedWorkflowDelivery', [path, actor, selected, accepted], signal);
   const { assignment, candidate } = selected;
   try {
@@ -220,21 +221,27 @@ export async function attemptAcceptedWorkflowDelivery(path: string, actor: Actor
     authorizeWorkflowDelivery(config, actor);
     const reason = error instanceof Error ? error.message : String(error);
     // An already merged PR uses the existing receipt recovery, even if the base has advanced.
-    return { status: acceptedRevisionMoved(path, assignment, candidate, accepted, config.delivery.freshness) ? 'stale' : 'blocked', reason };
+    return classifyDeliveryRefusal(path, assignment, candidate, accepted, config, reason);
   }
 }
 
-function acceptedRevisionMoved(path: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, accepted: { base: string; tested: string }, freshness: FactoryConfig['delivery']['freshness']) {
+function classifyDeliveryRefusal(path: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate,
+  accepted: { base: string; tested: string }, config: FactoryConfig, reason: string) {
+  const blocked = { status: 'blocked', reason } as const;
+  const stale = { status: 'stale', reason } as const;
   try {
     const root = `repos/${candidate.repository}`;
     const pull = github(`${root}/pulls/${candidate.pr}`);
-    if (deliveryPullResponse.parse(pull).merged) return false;
+    if (deliveryPullResponse.parse(pull).merged) return blocked;
     const ref = verifyWorkflowPull(implementationRoute(path, assignment.issue), assignment.issue, candidate, pull);
-    if (observeBaseBranch(root, ref) !== accepted.base) return true;
-    if (freshness === 'head-contains-base') return false;
+    if (config.workflow?.management && unmergeablePull.safeParse(pull).success) {
+      return { status: 'correction', reason: `Resolve the confirmed PR conflicts against origin/${ref}, then push a new head. ${reason}` } as const;
+    }
+    if (observeBaseBranch(root, ref) !== accepted.base) return stale;
+    if (config.delivery.freshness === 'head-contains-base') return blocked;
     const observed = observeMergeResult(root, requestSchema.parse({ pr: String(candidate.pr), sha: candidate.head, mode: 'merge-result' }));
-    return Boolean(observed?.merge && observed.merge !== accepted.tested);
+    return observed?.merge && observed.merge !== accepted.tested ? stale : blocked;
   } catch {
-    return false;
+    return blocked;
   }
 }

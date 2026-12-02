@@ -1,17 +1,19 @@
 import { tree, prepareWorkflowDelivery, mutations } from './fixtures/workflow-delivery.js';
 import { writeFileSync } from 'node:fs';
+import { loadConfig as pathConfig } from '../../src/config/file.js';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import * as target from '../../src/ci/merge-result.js';
 import * as githubObservation from '../../src/pr/observation.js';
 import * as managementState from '../../src/runtime/management-state.js';
 import * as checkWorker from '../../src/runtime/workflow-check-process.js';
-import { deliverAssignedWorkflowTask, prepareProjectWorkflowMerge } from '../../src/delivery/workflow-delivery.js';
+import { attemptAcceptedWorkflowDelivery, deliverAssignedWorkflowTask, prepareProjectWorkflowMerge } from '../../src/delivery/workflow-delivery.js';
+import { assignedImplementationWorker } from '../../src/task/workflow-implementation.js';
 import { candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('authorizes the configured delivery role and reads back a project merge without repeating it', async () => {
   await withStartupFixture(async fixture => {
-    const { native, path, assignment, candidate, verified } = await prepareWorkflowDelivery(fixture);
+    const { native, path, assignment, candidate, verified } = await prepareWorkflowDelivery(fixture, true);
     const config = declarativeStartupYaml(fixture.config);
     config.set('t3', fixture.config.t3);
     config.setIn(['delivery', 'freshness'], 'head-contains-base');
@@ -35,15 +37,19 @@ it('authorizes the configured delivery role and reads back a project merge witho
         waitMaxMs: 1000, timeoutMs: 1000, attempts: 1, rework: null, retryable: false, runId: 42,
       } };
     });
+    let mergeable = true;
     const read = native.read.getMockImplementation()!;
     native.read.mockImplementation(endpoint => {
       if (endpoint.endsWith(`/commits/${head}`)) return { sha: head, parents: [{ sha: base }], commit: { tree: { sha: tree } } };
-      return read(endpoint);
+      const result = read(endpoint);
+      if (endpoint.endsWith('/pulls/17') && result && typeof result === 'object') return { ...result, mergeable: mergeable };
+      return result;
     });
     await expect(prepareProjectWorkflowMerge(path, { role: 'coordinator', sessionId: 'assignment-owner' }, selected))
       .rejects.toThrow('Use the configured delivery stage owner');
     const lookup = vi.spyOn(managementState, 'readWorkflowTaskState');
-    lookup.mockReturnValueOnce(null);
+    const current = managementState.readWorkflowTaskState(pathConfig(path), path, assignment.issue);
+    lookup.mockReturnValueOnce(current).mockReturnValueOnce(null);
     await expect(prepareProjectWorkflowMerge(path, publisher, selected)).rejects.toThrow('No recorded delivery candidate');
     lookup.mockRestore();
     await expect(prepareProjectWorkflowMerge(path, publisher, { ...selected, candidate: { ...candidate, pr: 18 } }))
@@ -56,6 +62,7 @@ it('authorizes the configured delivery role and reads back a project merge witho
     await expect(prepareProjectWorkflowMerge(path, publisher, selected)).resolves.toBe(false);
     await expect(deliverAssignedWorkflowTask(path, publisher, assignment, candidate)).rejects.toThrow('through the project procedure');
     expect(mutations(native)).toEqual([]);
+    await checkCandidateCorrection(path, publisher, selected, value => { mergeable = value; });
 
     native.state.merged = true;
     await expect(prepareProjectWorkflowMerge(path, publisher, selected)).resolves.toBe(true);
@@ -66,3 +73,14 @@ it('authorizes the configured delivery role and reads back a project merge witho
     expect(mutations(native)).toEqual([['issue', 'close']]);
   });
 });
+
+async function checkCandidateCorrection(path: string, actor: Parameters<typeof attemptAcceptedWorkflowDelivery>[1],
+  selected: Parameters<typeof attemptAcceptedWorkflowDelivery>[2], setMergeable: (value: boolean) => void) {
+  expect(assignedImplementationWorker(path, selected.assignment)).toEqual({ threadId: 'worker', environment: 'fixture' });
+  expect(() => assignedImplementationWorker(path, { ...selected.assignment, requirements: 'stale' })).toThrow('current assigned worker');
+  setMergeable(false);
+  const result = await attemptAcceptedWorkflowDelivery(path, actor, selected, { base, tested: head });
+  expect(result.status).toBe('correction');
+  expect(result.reason).toContain('Resolve the confirmed PR conflicts');
+  setMergeable(true);
+}

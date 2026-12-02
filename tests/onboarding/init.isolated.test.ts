@@ -65,12 +65,18 @@ it('renders the declarative route with detected facts and valid root-relative co
 it('derives a valid project ID with absent readme/language and the first discovered workflow', () => {
   const directory = fixture();
   try {
-    vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'person/1.App', defaultBranchRef: { name: 'main' }, primaryLanguage: null, isInOrganization: false }));
+    vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'team/1.App', defaultBranchRef: { name: 'main' }, primaryLanguage: null, isInOrganization: true }));
     const result = renderInitialConfig(directory.path, workflow);
     expect(result.id).toBe('project-app');
-    expect(parse(result.text)).toMatchObject({ context: {}, tasks: { driver: 'labels' } });
+    expect(parse(result.text)).toMatchObject({ context: {}, tasks: { driver: 'native' } });
     expect(probe).toHaveBeenCalledWith('gh', expect.arrayContaining([expect.stringContaining('isInOrganization')]), directory.path);
   } finally { directory.remove(); }
+});
+
+it('refuses declarative init in a personal repository before writing configuration', () => {
+  vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'person/project', isInOrganization: false }));
+  expect(() => renderInitialConfig(process.cwd(), workflow)).toThrow('tasks.driver: Declarative init requires native issue fields');
+  expect(probe).toHaveBeenCalledTimes(1);
 });
 
 it.each([0, 1, 2])('refuses unavailable repository facts at probe %s', index => {

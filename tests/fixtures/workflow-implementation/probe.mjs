@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,8 +8,10 @@ import { pathToFileURL } from 'node:url';
 const failure = process.argv[2];
 const projectBaseMoves = failure === 'declarative-project-base-refresh';
 const projectDelivery = failure === 'declarative-project-delivery' || projectBaseMoves;
-const declarativeQueue = failure === 'declarative-ready-docs' || projectDelivery;
-const retryReview = failure === 'declarative-review-to-ci';
+const deliveryCorrection = failure === 'declarative-delivery-correction';
+const declarativeQueue = failure === 'declarative-ready-docs' || projectDelivery || deliveryCorrection;
+const stopOnReviewRetry = failure === 'declarative-review-to-ci-stop';
+const retryReview = failure === 'declarative-review-to-ci' || stopOnReviewRetry;
 const declarative = declarativeQueue || retryReview || ['declarative-green', 'declarative-rework'].includes(failure);
 const configuredRoute = {
   initial: 'edit-docs',
@@ -36,6 +38,42 @@ const invalidQueue = failure === 'queue-invalid-exhausted';
 const worker = { threadId: 'same-worker', environment: 'sandbox' };
 const supervisor = { ...worker, threadId: 'supervisor' };
 const assignment = { run: declarative || ['resume-candidate', 'stop-pending-ci', 'stop-after-resumed-rework'].includes(failure) ? 'management-run/issue-878' : 'management-run', issue: 878, requirements: 'approved-scope' };
+const loadedRoute = declarativeQueue ? await loadDocumentationRoute() : undefined;
+
+async function loadDocumentationRoute() {
+  const { parseDocument } = await import('yaml');
+  const { loadConfig } = await import('../../../src/config/file.ts');
+  const { coreStore } = await import('../../../src/config/state/core-store.ts');
+  const { resumeOwnerStop } = await import('../../../src/state/resume.ts');
+  const { managementKey, recordManagementRun } = await import('../../../src/runtime/management-state.ts');
+  const { recordQueueAssignment } = await import('../../../src/runtime/management-queue-state.ts');
+  const { implementationRoute } = await import('../../../src/task/workflow-implementation.ts');
+  const { managementRoute } = await import('../../../src/task/workflow-task-admission.ts');
+  const { managementPeriodicRoles } = await import('../../../src/runtime/management-periodic-roles.ts');
+  const example = projectDelivery ? 'project-merge-with-periodic-report' : 'batch-with-acceptance';
+  const doc = parseDocument(readFileSync(new URL(`../../../examples/config/${example}.yaml`, import.meta.url), 'utf8'));
+  const path = join(sandbox, 'i247.yaml');
+  doc.set('state', { directory: join(sandbox, 'state') });
+  doc.set('root', './documentation-checkout');
+  writeFileSync(join(sandbox, 'documentation-checkout', '.gitignore'), '/state/');
+  doc.set('context', {});
+  for (const role of Object.keys(doc.get('roles').toJSON())) doc.deleteIn(['roles', role, 'context']);
+  doc.set('t3', { environmentId: worker.environment, management: {
+    ref: 'i247-management', params: { project: 'sandbox', taskBase: 'main' },
+  } });
+  writeFileSync(path, String(doc));
+  const config = loadConfig(path);
+  coreStore(config).initialize();
+  resumeOwnerStop(config, `owner-resume:${config.id}`, 'Explicit fixture owner approval');
+  const key = managementKey(path);
+  await recordManagementRun(config, key, () => ({ runId: 'management-run', workflow: 'i247-management', status: 'running' }));
+  await recordQueueAssignment(config, key, { parent: 'management-run', checkpoint: 'assign', coordinator: worker, issue: assignment.issue },
+    () => ({ requirements: assignment.requirements, external: [] }));
+  const management = await managementRoute(path);
+  return { ...implementationRoute(path, assignment.issue),
+    assignedBy: management.coordinator.role, delivery: management.declarative.delivery,
+    schedules: managementPeriodicRoles(path) };
+}
 const candidate = head => ({ repository: 'team/target', pr: 17, head });
 const checked = { status: 'success', reason: 'green', base: 'c'.repeat(40), tested: projectDelivery ? before : 'd'.repeat(40), run: 'https://example.invalid/ci', attempts: 1, waitMs: 1, waitMaxMs: 2, timeoutMs: 3, wait: false, rework: null, retryable: false, runId: 42 };
 const overlap = failure.startsWith('overlap-');
@@ -170,7 +208,8 @@ const fixture = {
   savedQueue: () => [],
   saveCandidate: () => false,
   assign: async () => assignment,
-  route: () => ({ repository: 'team/target', base: 'main', branch: 'i247/issue-878', role: 'implementer', reviewBeforeCi: overlap, ...(declarative ? { taskRoute: configuredRoute } : {}), reworkLimit, project: 'sandbox', model: { instanceId: 'sandbox', model: 'fixture' } }),
+  route: () => loadedRoute ?? ({ repository: 'team/target', base: 'main', branch: 'i247/issue-878', role: 'implementer', reviewBeforeCi: overlap, ...(declarative ? { taskRoute: configuredRoute } : {}), reworkLimit, project: 'sandbox', model: { instanceId: 'sandbox', model: 'fixture' } }),
+  assignedWorker: () => worker,
   bind: async (_path, observed, thread) => { assert.deepEqual(observed, assignment); assert.deepEqual(thread, worker); return worker; },
   prepare: async (_path, observed, thread, previous) => {
     assert.deepEqual(observed, assignment);
@@ -270,11 +309,11 @@ const fixture = {
   restoreDecision: async () => null,
   decisionRoute: (_path, purpose) => ({ ...fixture.route(), role: purpose, positive: 'approve', negative: 'reject' }),
   publish: async (_path, _assignment, selected, purpose, thread, attempt, recheck) => {
-    const receipt = recheck ? `${purpose}-recheck-${recheck}` : attempt ? `${purpose}-${attempt}` : purpose;
+    const receipt = recheck ? `${purpose}-recheck-${recheck}${attempt ? `-${attempt}` : ""}` : attempt ? `${purpose}-${attempt}` : purpose;
     assert.equal(thread.threadId, `briefing-${receipt}`);
     events.push({ name: 'decision-receipt', head: selected.head, purpose, attempt });
     const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== (failure === 'infinite' ? 'acceptance' : failure.replace('overlap-', ''));
-    return { approved: approved && !(failure === 'declarative-rework' && attempt === 0) && !(retryReview && !recheck), publication: verdictUrl };
+    return { approved: approved && !(failure === 'declarative-rework' && attempt === 0) && !(retryReview && !attempt), publication: verdictUrl };
   },
   admit: async (_path, _assignment, selected, checkpointSignal) => {
     assert.equal(checkpointSignal, signal);
@@ -479,7 +518,8 @@ function documentationCommit(directory) {
 
 async function checkDeclarativeReadyDocs(input) {
   const admitted = { ...assignment, requirements: 'Update the documentation heading' };
-  const delivery = { role: 'publisher', thread: { ...worker, threadId: 'delivery-owner' }, projectMerge: projectDelivery };
+  const delivery = { ...loadedRoute.delivery, thread: { ...worker, threadId: 'delivery-owner' } };
+  const deliveredHead = deliveryCorrection ? after : before;
   const deliveries = [];
   const batchSteps = [];
   let observed = 0;
@@ -488,6 +528,7 @@ async function checkDeclarativeReadyDocs(input) {
   Object.assign(fixture, {
     assign: async () => admitted,
     bind: async (_path, scoped, thread) => { assert.deepEqual(scoped, admitted); return thread; },
+    prepare: async () => true,
     submit: async (_path, scoped, thread, value) => {
       assert.equal(scoped.requirements, admitted.requirements);
       assert.deepEqual(thread, worker);
@@ -509,14 +550,21 @@ async function checkDeclarativeReadyDocs(input) {
       if (projectBaseMoves && deliveryAttempts === 0) throw new Error('Project base advanced before merge');
       return false;
     },
-    ci: async () => events.some(event => event.name === 'ci-recheck-initial') ? { ...checked, base: refreshedBase } : checked,
+    ci: async (_path, _scope, _candidate, dispatch) => {
+      const recheck = events.some(event => event.name === 'ci-recheck-1-initial');
+      const current = recheck ? { ...checked, base: refreshedBase } : checked;
+      if (dispatch) return { ...current, status: 'pending', wait: true };
+      assert(events.some(event => event.name === 'decision-receipt' && event.purpose === 'review'));
+      return current;
+    },
     deliver: async (_path, actor, selected, approval) => {
       deliveryAttempts++;
+      if (deliveryCorrection && deliveryAttempts === 1) return { status: 'correction', reason: 'Resolve confirmed PR conflicts against origin/main.' };
       if (projectBaseMoves && deliveryAttempts === 1) return { status: 'stale', reason: 'Project base advanced' };
       if (projectDelivery) assert.equal(events.filter(event => event.name.endsWith('-project-merge')).length, 1);
       assert.deepEqual(actor, { role: delivery.role, sessionId: delivery.thread.threadId });
       assert.deepEqual(selected.assignment, admitted);
-      assert.equal(selected.candidate.head, before);
+      assert.equal(selected.candidate.head, deliveredHead);
       assert.deepEqual(approval, { base: projectBaseMoves ? refreshedBase : checked.base, tested: checked.tested });
       deliveries.push(selected.candidate);
       return { status: 'delivered', reason: null };
@@ -533,7 +581,7 @@ async function checkDeclarativeReadyDocs(input) {
       const [path, actor, selected] = args;
       if (method === 'stageAcceptedWorkflowDelivery') {
         assert.equal(actor.role, delivery.role);
-        assert.equal(selected.candidate.head, before);
+        assert.equal(selected.candidate.head, deliveryCorrection && deliveryAttempts > 0 ? after : before);
         return true;
       }
       assert.equal(method, 'deliverAcceptedWorkflowBatch');
@@ -544,12 +592,59 @@ async function checkDeclarativeReadyDocs(input) {
   const { queuePasses } = await import('../../../workflows/v40/management/queue.ts');
   assert.equal(await runEffect(queuePasses({ ...queueLane(input), delivery })), 'STOP is active');
   assert.equal(deliveries.length, 1);
-  assert.deepEqual(batchSteps, projectDelivery ? [] : ['stageAcceptedWorkflowDelivery', 'deliverAcceptedWorkflowBatch']);
+  const batchPair = ['stageAcceptedWorkflowDelivery', 'deliverAcceptedWorkflowBatch'];
+  assert.deepEqual(batchSteps, projectDelivery ? [] : deliveryCorrection ? [...batchPair, ...batchPair] : batchPair);
+  if (deliveryCorrection) {
+    const correction = events.find(event => event.name === 'rework-implementation-1');
+    assert.equal(correction.thread, worker.threadId);
+    assert.match(correction.brief, /Resolve confirmed PR conflicts against origin\/main/);
+  }
   assert.equal(events.some(row => row.name.endsWith('-collect')), !projectDelivery);
-  assert.deepEqual(events.filter(row => row.name === 'decision-receipt').map(row => row.purpose), projectBaseMoves ? ['review', 'review'] : projectDelivery ? ['review'] : ['review', 'acceptance']);
-  assert(events.some(event => event.name === 'ci-0-initial'));
-  assert.equal(events.some(event => event.name === 'ci-recheck-initial'), projectBaseMoves);
-  console.log(JSON.stringify({ issue: admitted.issue, delivery: deliveries[0], recipient: delivery.role, batchSteps }));
+  assert.deepEqual(events.filter(row => row.name === 'decision-receipt').map(row => row.purpose), projectBaseMoves ? ['review', 'review'] : projectDelivery ? ['review'] : deliveryCorrection ? ['review', 'acceptance', 'review', 'acceptance'] : ['review', 'acceptance']);
+  assert(events.some(event => event.name === (loadedRoute ? 'review-ci-0-initial' : 'ci-0-initial')));
+  assert.equal(events.some(event => event.name === 'ci-recheck-1-initial'), projectBaseMoves);
+  console.log(JSON.stringify({ issue: admitted.issue, delivery: deliveries[0], assignedBy: loadedRoute.assignedBy,
+    recipient: delivery.role, batchSteps, stages: loadedRoute.taskRoute.stages.map(stage => stage.id) }));
+  if (projectBaseMoves) await checkExamplePeriodicReport(input);
+}
+
+async function checkExamplePeriodicReport(input) {
+  const role = loadedRoute.schedules.find(schedule => schedule.session === 'separate');
+  assert.equal(role.role, 'guard');
+  assert.equal(role.reportTo, 'supervisor');
+  assert.equal(role.waitMs, 24 * 60 * 60 * 1000);
+  let claim = 0;
+  const content = 'Maintenance evidence from the controlled report.';
+  fixture.periodicClaim = () => [
+    { kind: 'wait', waitMs: role.waitMs },
+    { kind: 'start' },
+    { kind: 'report', reportId: 'example-daily-report', report: content },
+    { kind: 'stopped' },
+  ][claim++];
+  fixture.keepRunning = () => true;
+  fixture.saveReport = (_path, key, _claim, report, recipient) => {
+    assert.equal(key, role.key);
+    assert.equal(report, content);
+    assert.equal(recipient, role.reportTo);
+  };
+  let acknowledged = false;
+  fixture.finishReport = (_path, _key, _claim, delivered) => { acknowledged = delivered; };
+  adapter('runtime/management-periodic-roles.js', { periodicManagementRunning: 'keepRunning',
+    claimPeriodicRole: 'periodicClaim', savePeriodicReport: 'saveReport', finishPeriodicReport: 'finishReport' });
+  T3.agent.try = (name, options) => effect(() => {
+    if (name.endsWith('-report')) {
+      assert.equal(options.thread, supervisor);
+      assert.match(options.brief, /example-daily-report/);
+      return { outcome: 'done', value: { received: true } };
+    }
+    assert.equal(options.thread, undefined);
+    assert.deepEqual(options.model, role.model);
+    return { outcome: 'done', value: { report: content } };
+  });
+  const { periodicRolePasses } = await import('../../../workflows/v40/management/periodic-role.ts');
+  await runEffect(periodicRolePasses(input, 'fixture', 'management-run', role, supervisor));
+  assert(acknowledged);
+  console.log(JSON.stringify({ periodicRole: role.role, reportTo: role.reportTo, reportId: 'example-daily-report', acknowledged }));
 }
 
 function queueLane(input) {
@@ -681,8 +776,11 @@ async function checkSupervisorHandoff(input) {
 }
 
 async function checkPendingCiStop(task, input, expectOutcome) {
+  let resume = false;
   let stopped = false;
   let progress;
+  const runId = stopOnReviewRetry ? 43 : checked.runId;
+  const current = { ...checked, runId };
   fixture.saveCandidate = (_path, _assignment, value) => {
     if (stopped) progress = value;
     return stopped;
@@ -690,21 +788,32 @@ async function checkPendingCiStop(task, input, expectOutcome) {
   fixture.ci = async (_path, _assignment, selected, dispatch, options) => {
     assert.deepEqual(selected, candidate(before));
     ciRequests.push(dispatch);
-    if (dispatch) return { ...checked, status: 'pending', wait: true };
-    assert.equal(options.retained.runId, checked.runId);
-    return checked;
+    if (resume) {
+      assert.equal(dispatch, false);
+      assert.equal(options.retained.runId, runId);
+      return current;
+    }
+    if (stopOnReviewRetry && ciRequests.length === 1) return checked;
+    return { ...current, status: 'pending', wait: true };
   };
+  if (stopOnReviewRetry) fixture.publish = async () => ({ approved: resume, publication: verdictUrl });
   const wait = T3.wait;
   T3.wait = (name, options) => effect(async () => {
-    if (name === 'ci-0-wait-1') stopped = true;
+    const pause = stopOnReviewRetry ? /ci-0-revisit-.*-wait-1/.test(name) : name === 'ci-0-wait-1';
+    if (pause) stopped = true;
     return execute(wait(name, options)[Symbol.iterator]());
   });
   await expectOutcome(/candidate saved for restart/);
-  assert.deepEqual(ciRequests, [true]);
-  assert.equal(progress.runId, checked.runId);
+  assert.equal(progress.runId, runId);
+  if (stopOnReviewRetry) {
+    assert.equal(progress.stage, 'verify-head');
+    assert.equal(events.filter(event => event.name === 'decision-review').length, 1);
+  }
+  resume = true;
   stopped = false;
-  assert.equal((await execute(task.run({ ...input, resume: { candidate: recorded, worker, progress } }))).head, before);
-  assert.deepEqual(ciRequests, [true, false]);
+  const result = await execute(task.run({ ...input, resume: { candidate: recorded, worker, progress } }));
+  assert.equal(result.head, before);
+  assert.deepEqual(ciRequests, stopOnReviewRetry ? [true, true, false] : [true, false]);
   assert.equal(events.filter(event => event.name === 'implement-approved-issue').length, 1);
 }
 
@@ -721,7 +830,7 @@ try {
   writeFileSync(join(sandbox, 'package.json'), '{"type":"module"}');
   adapter('task/workflow-task-admission.js', { assignWorkflowTask: 'assign' });
   writeFileSync(join(sandbox, 'task/workflow-requirements.js'), `export const workflowReconciliationStopped = () => ${failure === 'approved-scope-stop'}; export const observeRequirementsChange = () => ({ requirements: 'new-approved-scope' });`);
-  adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', registerImplementation: 'submit' });
+  adapter('task/workflow-implementation.js', { implementationRoute: 'route', bindImplementation: 'bind', prepareImplementationRework: 'prepare', registerImplementation: 'submit', assignedImplementationWorker: 'assignedWorker' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', publishWorkflowDecision: 'publish', restoreWorkflowDecision: 'restoreDecision', checkWorkflowDeliveryAdmission: 'admit' });
 
@@ -770,6 +879,30 @@ try {
     assert(events.some(event => event.name === 'periodic-signal-reader-1-wait'));
     await execute(periodicRolePasses(input, 'fixture', 'management-run', role, supervisor)[Symbol.iterator]());
     assert.equal(scenario.attempts.length, 3);
+    const sensors = join(sandbox, 'sensors/thread-observation');
+    mkdirSync(sensors, { recursive: true });
+    writeFileSync(join(sensors, 'role-budget.js'), 'export const readRoleContextBudget = () => ({ pause: false });');
+    writeFileSync(join(sandbox, 'runtime/management-observation.js'), `
+      export const readManagementRolePass = () => ({ stopped: false, revision: 1, fact: { id: 'fact-1' } });
+      export const managementContextSettings = () => ({});
+      export const acknowledgeManagementRolePass = (_path, _run, _role, id) => { globalThis.periodicFixture.acknowledged = id; return true; };
+    `);
+    writeFileSync(join(sandbox, 'runtime/management-sensors.js'), `
+      export const readScheduledManagementSensors = () => {
+        const state = globalThis.periodicFixture;
+        if (state.stopDuringRead) state.running = false;
+        return { confirmed: [], unverified: [] };
+      };
+    `);
+    scenario.stopDuringRead = true;
+    const managed = { ...role, role: 'managed-reader', session: 'managed', reportTo: null };
+    await execute(periodicRolePasses(input, 'fixture', 'management-run', managed, undefined, supervisor)[Symbol.iterator]());
+    assert.equal(scenario.attempts.length, 3);
+    assert.equal(scenario.acknowledged, undefined);
+    scenario.stopDuringRead = false;
+    scenario.running = true;
+    await execute(periodicRolePasses(input, 'fixture', 'management-replacement', managed, undefined, supervisor)[Symbol.iterator]());
+    assert.equal(scenario.acknowledged, 'fact-1');
   } else if (failure === 'management-title') {
     const { default: management } = await import('../../../workflows/v40/management.ts');
     for (const id of ['7c19e4a2aaaaaaaa', '7c19e4a2aaaaaaaa', '1b27a963aaaaaaaa']) {
@@ -817,7 +950,7 @@ try {
     assert.equal((await execute(task.run({ ...input, resume: { candidate: recorded, worker, progress: null } }))).head, before);
     assert.equal(events.filter(event => event.name === 'implement-approved-issue').length, 1);
     assert.equal(events.filter(event => event.name === 'record-candidate-0').length, 1);
-  } else if (failure === 'stop-pending-ci') {
+  } else if (stopOnReviewRetry || failure === 'stop-pending-ci') {
     await checkPendingCiStop(task, input, expectOutcome);
   } else if (failure === 'stop-after-resumed-rework') {
     recorded = candidate(before);

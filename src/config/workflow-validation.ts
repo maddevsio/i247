@@ -109,11 +109,49 @@ function validateExecutableRoute(config: FactoryConfig, workflow: NonNullable<Pr
   }
   if (operations.get(model.initial) !== 'implementation') configProblem(`${path}.initial`, 'Initial stage must record implementation evidence', 'Point to the stage declaring TASK-IMPL', 'implementation');
   validateForwardEvidence(model, operations, ready.taskDefaults!.outcomes, path);
+  validateRecoveryEdges(model, operations, path);
+}
+
+function validateRecoveryEdges(model: Workflow, operations: ReadonlyMap<string, keyof typeof outcomesByOperation>, path: string) {
+  const firstEvidenceStage = model.stages[model.initial].transitions.find(edge => edge.when === 'candidate-recorded')!.to;
+  for (const [id, operation] of operations) {
+    for (const [index, edge] of model.stages[id].transitions.entries()) {
+      const target = operations.get(edge.to);
+      const at = `${path}.stages.${id}.transitions[${index}].to`;
+      if (edge.when === 'candidate-changes-required' && target !== 'implementation') {
+        configProblem(at, 'Candidate corrections require implementation', 'Point to the implementation stage', model.initial);
+      }
+      if (operation === 'delivery' && edge.when === 'base-ci-refresh-required' &&
+        (edge.to !== firstEvidenceStage || (target !== 'review' && target !== 'ci'))) {
+        configProblem(at, 'Base refresh invalidates CI and review evidence', 'Restart at the first CI or review stage on the success path', firstEvidenceStage);
+      }
+      if (edge.when === 'review-requested-changes' || edge.when === 'product-rejected') {
+        validateDecisionRecovery(model, operations, edge.to, id, at);
+      }
+    }
+  }
+}
+
+function validateDecisionRecovery(model: Workflow, operations: ReadonlyMap<string, keyof typeof outcomesByOperation>,
+  target: string, decision: string, path: string) {
+  const seen = new Set<string>();
+  let id: string | undefined = target;
+  while (id && !seen.has(id)) {
+    if (id === decision || id === model.initial) return;
+    seen.add(id);
+    const operation = operations.get(id);
+    if (!operation || operation === 'delivery') break;
+    id = model.stages[id].transitions.find(edge => edge.when === outcomesByOperation[operation][0])?.to;
+  }
+  configProblem(path, 'The recovery route bypasses the refused decision', 'Return to implementation or to a stage that leads back to the decision', model.initial);
 }
 
 function validateManagementMode(config: FactoryConfig) {
   const launch = config.t3?.management;
   if (!launch) configProblem('t3.management', 'Missing workflow launch settings', 'Configure T3 environment, management ref and project', 'i247-management');
+  if (launch.params.issue !== undefined) configProblem('t3.management.params.issue', 'Declarative management polls the READY queue', 'Remove issue from management params', { project: 'project-id' });
+  if (config.tasks.driver !== 'native') configProblem('tasks.driver', 'Declarative management requires native task fields', 'Use the native driver with declarative management', 'native');
+  if (config.tasks.maxActive === undefined) configProblem('tasks.maxActive', 'Declarative queue needs an active task limit', 'Set a positive slot count', 1);
   for (const field of ['intervals', 'periodicRoles'] as const) {
     if (launch[field]) configProblem(`t3.management.${field}`, 'Legacy management timing cannot be combined with declarative schedules', 'Move schedules to workflow.management.schedules', {});
   }
@@ -142,6 +180,9 @@ function validateManagement(config: FactoryConfig, management: NonNullable<NonNu
   for (const [id, schedule] of Object.entries(management.schedules)) {
     const at = `${path}.management.schedules.${id}`;
     configuredRole(schedule.run, `${at}.run`);
+    if (schedule.session === 'separate' && config.roles[schedule.run].sensors?.length) {
+      configProblem(`roles.${schedule.run}.sensors`, 'Separate passes do not read scheduled sensors', 'Remove the list or schedule the role in a managed session', []);
+    }
     if (schedule.reportTo !== undefined) {
       if (schedule.session !== 'separate') configProblem(`${at}.reportTo`, 'Managed passes already report in their thread', 'Remove reportTo or use a separate session', management.entrypoint);
       recipient(schedule.reportTo, `${at}.reportTo`);
