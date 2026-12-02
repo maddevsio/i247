@@ -92,7 +92,8 @@ to inform decisions or report to the configured audience. See
 | Add a configuration option | `src/config/` |
 | Add a workflow dependency | The caller's release directory under `workflows/v<N>/` |
 
-Keep tests alongside their mirrored source paths and use the
-[repository quality checks](code-quality.md). For launcher and release
-verification, see [install and update](install-and-update.md) and the
-[compiled launcher ADR](adr/active/compiled-launcher-with-revision-bound-build-freshness.md).
+Mirror source paths when placing tests.
+
+- [Repository quality checks](code-quality.md)
+- [Install and update i247](install-and-update.md)
+- [How the launcher verifies builds](adr/active/compiled-launcher-with-revision-bound-build-freshness.md)
