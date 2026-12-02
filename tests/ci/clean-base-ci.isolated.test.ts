@@ -1,4 +1,4 @@
-import { makeBaseMerge } from '../fixtures/clean-base-git.js';
+import { makeBaseMerge } from './fixtures/clean-base-git.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { proveCleanBaseMerge } from '../../src/ci/clean-base-ci.js';

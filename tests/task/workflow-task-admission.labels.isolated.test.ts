@@ -44,14 +44,18 @@ it('skips open and unverified labels dependencies, then rechecks before assignin
       issues: page(issues.map(row => ({ ...row, url: row.html_url, labels: page(row.labels) }))),
     } });
     let closed = false;
+    let dependencyIsPull = false;
     vi.spyOn(github, 'github').mockImplementation(endpoint => {
-      if (endpoint.endsWith('/issues/9')) return { ...issue(9, label), state: closed ? 'closed' : 'open' };
+      if (endpoint.endsWith('/issues/9')) return { ...issue(9, label), state: closed ? 'closed' : 'open', ...(dependencyIsPull && { pull_request: {} }) };
       if (endpoint.endsWith('/issues/10')) throw new Error('Dependency temporarily unavailable');
       return issues.find(row => endpoint.endsWith(`/issues/${row.number}`));
     });
     await expect(observeManagementQueue(path, run.runId, null)).resolves.toMatchObject({ candidates: [880], unverified: [879] });
     expect(read.mock.lastCall?.[0]).not.toMatch(/issueType|blockedBy\(/);
     closed = true;
+    dependencyIsPull = true;
+    await expect(observeManagementQueue(path, run.runId, null)).resolves.toMatchObject({ candidates: [880], unverified: [878, 879] });
+    dependencyIsPull = false;
     const observed = await observeManagementQueue(path, run.runId, null);
     expect(observed).toMatchObject({ candidates: [878, 880] });
     vi.stubEnv('T3CODE_HOME', root);

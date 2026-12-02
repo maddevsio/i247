@@ -1,7 +1,8 @@
 import * as graphql from '../../src/github/graphql.js';
 import { admitManagementQueueIssue, observeManagementQueue } from '../../src/task/workflow-task-admission.js';
 import { writeQueueSelection } from '../fixtures/workflow-implementation/journal.js';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { parseDocument } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import * as dispatch from '../../src/ci/queue-ci.js';
@@ -13,7 +14,7 @@ import { pendingWorkflowDelivery } from '../../src/delivery/workflow-delivery-st
 import * as github from '../../src/pr/observation.js';
 import * as comments from '../../src/publication/workflow-decision-comment.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate, saveWorkflowDecision, updateManagement } from '../../src/runtime/management-state.js';
-import { makeBaseMerge } from '../fixtures/clean-base-git.js';
+import { makeBaseMerge } from '../ci/fixtures/clean-base-git.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -177,6 +178,10 @@ it('keeps the merged recording blocked on scope, ancestry and observed tree chan
     state.changedScope = false;
     state.wrongTree = true;
     await expect(record()).rejects.toThrow('merge-parent verification mismatch');
+    const config = parseDocument(readFileSync(cfg.path, 'utf8'));
+    config.setIn(['githubReadiness', 'ciSource', 'repository'], 'another-org/untrusted');
+    writeFileSync(cfg.path, String(config));
+    await expect(record()).rejects.toThrow('No trusted CI workflow is configured for this candidate repository.');
   });
 });
 
