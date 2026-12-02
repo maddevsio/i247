@@ -53,6 +53,6 @@ function checkBootstrap(config: ReturnType<typeof readTrackedConfig>) {
     acceptance: { roles: ['product-acceptance'], carryOverOnBaseMerge: false },
   });
   expect(config.delivery.freshness).toBe('merge-result');
-  expect(config.workflow).toBeUndefined();
+  expect(config.workflow?.management?.entrypoint).toBe(config.topology.entrypoint);
   expect(config.scheduling).toBeUndefined();
 }

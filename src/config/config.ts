@@ -4,6 +4,7 @@ import { taskSectionsSchema } from './task-headings.js';
 import { notificationsSchema } from './notification-config.js';
 import { schedulingSchema } from './schedule-config.js';
 import communicationSchema from './communication.js';
+import { normalizeWorkflowDurations } from './workflow-durations.js';
 import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from './sensor-config.js';
 import { labelSchema } from './label.js';
@@ -262,14 +263,24 @@ export const configSchema = z.strictObject({
     sensors: z.array(identifier).optional().describe("Sensor IDs selected for this role in workflow observations."),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),
-  topology: executionTopologySchema.partial({ actors: true }),
+  topology: executionTopologySchema.partial({ actors: true }).optional(),
 }).transform(config => {
   if (Object.hasOwn(config.roles, 'root')) configProblem('roles.root', 'Role root was renamed; use supervisor', 'The supervisor role name', 'supervisor');
   return { ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
-  topology: resolveConfiguredTopology(config.roles, config.topology, Boolean(config.t3?.management)),
+  topology: configuredWorkflowTopology(config),
   githubReadiness: config.githubReadiness ? { ...config.githubReadiness, localCheck: config.ci.localCheck,
     delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch } as z.infer<typeof contractDeliverySchema> } : undefined };
 });
+
+function configuredWorkflowTopology(config: { roles: Record<string, { permissions: readonly string[] }>; workflow?: z.infer<typeof workflowSchema>; topology?: Partial<z.infer<typeof executionTopologySchema>> & Pick<z.infer<typeof executionTopologySchema>, 'entrypoint'>; t3?: { management?: unknown } }) {
+  const management = config.workflow?.management;
+  if (management && !Object.hasOwn(config.roles, management.entrypoint)) {
+    configProblem('workflow.management.entrypoint', 'Unknown management role', 'Use a configured role', Object.keys(config.roles));
+  }
+  const topology = management ? { entrypoint: management.entrypoint } : config.topology;
+  if (!topology) configProblem('topology', 'Execution topology is missing', 'Configure workflow.management or a legacy topology', { entrypoint: 'supervisor' });
+  return resolveConfiguredTopology(config.roles, topology, Boolean(management || config.t3?.management), management ? config.workflow?.entry?.roles[0] : undefined);
+}
 
 export type Capability = z.infer<typeof capabilitySchema>;
 export type FactoryConfig = z.infer<typeof configSchema>;
@@ -279,7 +290,7 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   if (input && typeof input === 'object' && Object.hasOwn(input, 'handover')) {
     configProblem('handover', 'Remove the obsolete top-level handover key from the configuration file', 'Local installation state under state.directory', {});
   }
-  const parsed = configSchema.safeParse(input);
+  const parsed = configSchema.safeParse(normalizeWorkflowDurations(input));
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
   const config = parsed.data;
   validateConfigReferences(config, baseDirectory);

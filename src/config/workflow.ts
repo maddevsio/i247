@@ -12,7 +12,7 @@ export function readWorkflow(_config: FactoryConfig, project: Project) {
     initial: project.workflow.initial,
     stages: Object.fromEntries(Object.entries(project.workflow.stages).map(([id, stage]) => {
       const decision = 'decision' in stage.owner ? project.githubReadiness!.decisions![stage.owner.decision] : undefined;
-      const roles = 'roles' in stage.owner ? stage.owner.roles : decision!.roles;
+      const roles = 'roles' in stage.owner ? stage.owner.roles : decision?.roles ?? [];
       const criteria = [...new Set([...stage.criteria, ...(decision ? [decision.criterion] : [])])];
       return [id, { ...stage, declaredRequires: stage.requires, roles: [...roles], criteria: criteria.map(key => ({ ...outcomes.find(row => row.id === key)! })), requires: [] as typeof outcomes }];
     })),

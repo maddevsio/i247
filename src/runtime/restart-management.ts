@@ -40,7 +40,7 @@ function reserveRestart(config: FactoryConfig, key: string, prior: string | unde
     if (prior) requireSavedQueueCandidates(database, prior);
     const launchKey = prior ? `${key}-after-${prior}` : key;
     reserveRuntimePin(database, launchKey, pin);
-    if (managementIntervals(config)) writeWorkflowPolicy(database, config, true);
+    if (config.workflow?.management || managementIntervals(config)) writeWorkflowPolicy(database, config, true);
     database.prepare('UPDATE management_stop SET restart_key = ? WHERE id = 1').run(launchKey);
     return launchKey;
   });

@@ -18,3 +18,7 @@ export function* openRole(step: string, configPath: string, launcherPath: string
 export function taskOperations(path: string) {
   return import(new URL('../task/workflow-task-admission.js', path).href) as Promise<typeof import('../../src/task/workflow-task-admission.js')>;
 }
+
+export function worktreeTarget(project: string, selectedModel: typeof model.Type, title: string, baseRef: string, branch: string, startFromOrigin: boolean): T3AgentTarget {
+  return { project, model: selectedModel, title, workspace: { type: 'worktree', baseRef, branch, startFromOrigin } };
+}

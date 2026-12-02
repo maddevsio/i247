@@ -209,7 +209,8 @@ export async function recordManagementTaskOutcome(path: string, assignment: Work
   if (!managementIssueAllowed(config, path, assignment.issue, parent)) {
     throw new VerbRefusal('A task outcome requires the current owner-selected issue.');
   }
-  const audience = workflowRole(config, 'task.assign');
+  const audience = 'reason' in result && config.workflow?.management
+    ? config.workflow.management.escalations.taskBlocked : workflowRole(config, 'task.assign');
   const { issue, requirements } = assignment;
   await recordRoleFact(config, managementKey(path), parent, { audience, id: `task-${issue}-outcome` }, () => {
     const observedAt = new Date().toISOString();

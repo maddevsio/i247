@@ -40,8 +40,8 @@ export function renderInitialConfig(root: string, workflow: WorkflowSetup) {
   const standard = bootstrapSchema.parse(doc.toJS());
   doc.set('id', id);
   const prefix: string[] = [];
-  const retained = ['ci', 'delivery', 'root', 'tasks', 'priorities', 'language', 'findingClasses', 'verification', 'githubReadiness', 'context', 'policy', 'decisions'];
-  for (const key of Object.keys(standard)) if (!retained.includes(key) && !['version', 'id', 'profiles', 'roles', 'topology', 'state'].includes(key)) doc.deleteIn([...prefix, key]);
+  const retained = ['ci', 'delivery', 'root', 'tasks', 'priorities', 'language', 'findingClasses', 'verification', 'githubReadiness', 'context', 'policy', 'decisions', 'workflow'];
+  for (const key of Object.keys(standard)) if (!retained.includes(key) && !['version', 'id', 'profiles', 'roles', 'state'].includes(key)) doc.deleteIn([...prefix, key]);
   doc.setIn([...prefix, 'root'], '.');
   if (facts.isInOrganization === false) doc.setIn(['tasks', 'driver'], 'labels');
   doc.setIn([...prefix, 'context'], existsSync(join(root, 'README.md')) ? { entry: 'README.md' } : {});

@@ -104,7 +104,7 @@ export async function recordWorkflowOperation(config: FactoryConfig, key: string
       throw new VerbRefusal('The existing run uses the earlier decision policy. Use a separately configured workflow installation.');
     }
     reserveRuntimePin(database, operation, pin);
-    if (operation === key && managementIntervals(config)) writeWorkflowPolicy(database, config, true);
+    if (operation === key && (config.workflow?.management || managementIntervals(config))) writeWorkflowPolicy(database, config, true);
   });
 
   const run = await start();

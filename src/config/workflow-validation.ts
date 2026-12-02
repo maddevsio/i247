@@ -35,6 +35,7 @@ export function validateWorkflow(config: FactoryConfig, project: Project, path: 
   const model = readWorkflow(config, project)!;
   validateReachability(model, names, path);
   if (project.githubReadiness) validateDelivery(config, model, path);
+  if (workflow.management) validateExecutableRoute(config, workflow, path);
 }
 
 function validateReachability(model: Workflow, names: string[], path: string) {
@@ -72,4 +73,133 @@ function validateEntry(config: FactoryConfig, workflow: NonNullable<Project['wor
     }
   });
   for (const [type, stage] of Object.entries(workflow.entry?.startsWith ?? {})) stageReference(stage, `${path}.entry.startsWith.${type}`);
+}
+
+const outcomesByOperation = {
+  implementation: ['candidate-recorded'],
+  ci: ['exact-head-ci-passed', 'candidate-changes-required'],
+  review: ['review-approved', 'review-requested-changes'],
+  acceptance: ['product-accepted', 'product-rejected'],
+  delivery: ['delivery-verified', 'candidate-changes-required', 'base-ci-refresh-required'],
+} as const;
+
+function validateExecutableRoute(config: FactoryConfig, workflow: NonNullable<Project['workflow']>, path: string) {
+  const management = workflow.management!;
+  const model = readWorkflow(config, config)!;
+  const ready = config.githubReadiness;
+  if (!config.t3?.management) configProblem('t3.management', 'Missing workflow launch settings', 'Configure T3 environment, management ref and project', 'i247-management');
+  if (!ready?.repository) configProblem('githubReadiness.repository', 'Missing task repository', 'Set the repository for READY polling', 'owner/repo');
+  if (workflow.entry?.roles.length !== 1) configProblem(`${path}.entry.roles`, 'Assignment requires one role', 'Set exactly one role with task.assign and github.update', Object.keys(config.roles));
+  validateEntryMode(workflow.entry, path);
+  validateManagement(config, management, path);
+  const operations = new Map<string, keyof typeof outcomesByOperation>();
+  for (const stage of workflowStages(model)) {
+    const at = `${path}.stages.${stage.id}`;
+    if (stage.terminal) {
+      if (stage.transitions.length) configProblem(`${at}.transitions`, 'Terminal stages cannot transition', 'Remove all outgoing transitions', []);
+      continue;
+    }
+    const op = executableOperation(stage);
+    if (!op) configProblem(`${at}.owner.decision`, 'Unsupported decision operation', 'Use review or acceptance', 'review');
+    if ([...operations.values()].includes(op)) configProblem(at, `Ambiguous ${op} operation`, 'Bind the operation in one stage', op);
+    operations.set(stage.id, op);
+    validateOperationEdges(model, stage, op, at);
+    validateOperationOwner(config, ready, stage, op, at);
+    validateDecisionOwner(config, stage, at);
+  }
+  if (operations.get(model.initial) !== 'implementation') configProblem(`${path}.initial`, 'Initial stage must record implementation evidence', 'Point to the stage declaring TASK-IMPL', 'implementation');
+  validateForwardEvidence(model, operations, ready.taskDefaults?.outcomes ?? [], path);
+}
+
+function validateManagement(config: FactoryConfig, management: NonNullable<NonNullable<Project['workflow']>['management']>, path: string) {
+  const configuredRole = (role: string, field: string) => {
+    if (!Object.hasOwn(config.roles, role)) configProblem(field, `Unknown role: ${role}`, 'Use a configured role', Object.keys(config.roles));
+  };
+  const managed = new Set([management.entrypoint]);
+  configuredRole(management.entrypoint, `${path}.management.entrypoint`);
+  for (const schedule of Object.values(management.schedules)) {
+    if (schedule.session === 'managed') managed.add(schedule.run);
+  }
+  const recipient = (role: string, field: string) => {
+    configuredRole(role, field);
+    if (!managed.has(role)) configProblem(field, 'Recipient has no managed thread', 'Use the entrypoint or add a managed schedule for the recipient', management.entrypoint);
+  };
+  recipient(management.escalations.taskBlocked, `${path}.management.escalations.taskBlocked`);
+  for (const [id, schedule] of Object.entries(management.schedules)) {
+    const at = `${path}.management.schedules.${id}`;
+    configuredRole(schedule.run, `${at}.run`);
+    if (schedule.reportTo !== undefined) {
+      if (schedule.session !== 'separate') configProblem(`${at}.reportTo`, 'Managed passes already report in their thread', 'Remove reportTo or use a separate session', management.entrypoint);
+      recipient(schedule.reportTo, `${at}.reportTo`);
+    }
+  }
+}
+
+type ExecutableStage = ReturnType<typeof workflowStages>[number];
+
+function executableOperation(stage: ExecutableStage) {
+  if ('check' in stage.owner) return 'ci';
+  if ('decision' in stage.owner) return stage.owner.decision === 'review' || stage.owner.decision === 'acceptance' ? stage.owner.decision : undefined;
+  return stage.criteria.some(row => row.id === 'TASK-IMPL') ? 'implementation' : 'delivery';
+}
+
+function validateOperationEdges(model: Workflow, stage: ExecutableStage, op: keyof typeof outcomesByOperation, at: string) {
+  const expected: readonly string[] = outcomesByOperation[op];
+  const seen = new Set<string>();
+  for (const [index, edge] of stage.transitions.entries()) {
+    const field = `${at}.transitions[${index}]`;
+    if (!expected.includes(edge.when) || seen.has(edge.when)) configProblem(`${field}.when`, `Unsupported or duplicate outcome: ${edge.when}`, 'Choose an unused engine outcome for this operation', expected);
+    if (model.stages[edge.to].terminal !== (edge.when === 'delivery-verified')) configProblem(`${field}.to`, 'Terminal stages require verified delivery', 'Point delivery-verified to the terminal stage and every other outcome to an executable stage', edge.to);
+    seen.add(edge.when);
+  }
+  for (const outcome of expected) {
+    if (outcome !== 'base-ci-refresh-required' && !seen.has(outcome)) configProblem(`${at}.transitions`, `Missing transition for ${outcome}`, 'Add a transition for this engine outcome', { when: outcome, to: model.initial });
+  }
+}
+
+function validateOperationOwner(config: FactoryConfig, ready: NonNullable<FactoryConfig['githubReadiness']>, stage: ExecutableStage, op: keyof typeof outcomesByOperation, at: string) {
+  if (op === 'implementation' && (stage.roles.length !== 1 || !config.roles[stage.roles[0]].permissions.includes('work.submit'))) {
+    configProblem(`${at}.owner.roles`, 'Implementation needs one authorized role', 'Set one configured role with work.submit', Object.keys(config.roles));
+  }
+  if (op === 'ci' && (!stage.criteria.some(row => row.id === 'TASK-CHECK' && row.source === 'ci') || !ready.ciSource || !ready.requiredChecks.length)) {
+    configProblem(`${at}.criteria`, 'CI needs exact-head check evidence', 'Declare TASK-CHECK with source ci and configure githubReadiness.ciSource and requiredChecks', ['TASK-CHECK']);
+  }
+}
+
+function validateDecisionOwner(config: FactoryConfig, stage: ExecutableStage, path: string) {
+  if (!('decision' in stage.owner)) return;
+  const name = stage.owner.decision;
+  const policy = config.githubReadiness!.decisions![name];
+  const field = `githubReadiness.decisions.${name}`;
+  if (policy.kind !== 'agent') configProblem(`${field}.kind`, 'Decision stage needs an agent', 'Set kind to agent', 'agent');
+  if (policy.roles.length !== 1 || !config.roles[policy.roles[0]].permissions.includes('github.decision')) {
+    configProblem(`${field}.roles`, 'Decision needs one authorized agent role', 'Configure one role with github.decision', Object.keys(config.roles));
+  }
+  if (stage.criteria.some(row => row.id !== policy.criterion)) {
+    configProblem(`${path}.criteria`, 'Decision stage criteria must match its policy', 'Omit criteria or list the policy criterion', [policy.criterion]);
+  }
+}
+
+function validateForwardEvidence(model: Workflow, operations: ReadonlyMap<string, keyof typeof outcomesByOperation>, outcomes: NonNullable<NonNullable<FactoryConfig['githubReadiness']>['taskDefaults']>['outcomes'], path: string) {
+  const required = new Set(['TASK-IMPL', 'TASK-CHECK', ...outcomes.filter(row => row.requiredForDelivery || row.source === 'review').map(row => row.id)]);
+  const evidence = new Set<string>();
+  const visited = new Set<string>();
+  let id = model.initial;
+  while (!visited.has(id)) {
+    visited.add(id);
+    const stage = model.stages[id];
+    const operation = operations.get(id);
+    if (!operation) return;
+    const prerequisites = new Set(stage.declaredRequires);
+    const missing = [...prerequisites].find(row => !evidence.has(row))
+      ?? (operation === 'delivery' ? [...required].find(row => !evidence.has(row) || !prerequisites.has(row)) : undefined);
+    if (missing) configProblem(`${path}.stages.${id}.requires`, `Missing preceding evidence: ${missing}`, 'Route successful stages through the producer and declare delivery prerequisites', [...required]);
+    stage.criteria.forEach(row => evidence.add(row.id));
+    id = stage.transitions.find(edge => edge.when === outcomesByOperation[operation][0])!.to;
+  }
+  configProblem(`${path}.stages.${id}.transitions`, 'Successful route cycles without verified delivery', 'Route success toward delivery and a terminal stage', 'delivery');
+}
+
+function validateEntryMode(entry: NonNullable<NonNullable<Project['workflow']>['entry']>, path: string) {
+  if (entry.startsWith) configProblem(`${path}.entry.startsWith`, 'Per-task routes are unsupported', 'Remove this field and use workflow.initial', 'implementation');
 }

@@ -13,7 +13,7 @@ import type { WorkflowAssignment, WorkflowThread } from './management-state-type
 
 const checkpoint = 'suspended-candidate-';
 const progressSchema = z.object({
-  base: commitShaSchema.nullable(), tested: commitShaSchema.nullable(), runId: githubNumberSchema.nullable(), delivery: z.boolean(),
+  base: commitShaSchema.nullable(), tested: commitShaSchema.nullable(), runId: githubNumberSchema.nullable(), delivery: z.boolean(), stage: z.string().min(1).optional(),
 });
 
 const reconciliationSchema = z.object({ retiredHead: commitShaSchema });

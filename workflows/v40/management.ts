@@ -12,6 +12,7 @@ const route = Schema.Struct({
   project: Schema.String, repository: Schema.String, run: Schema.String,
   supervisor: roleRoute, coordinator: roleRoute, intervals: Schema.NullOr(intervals), contextBudget: roleBudget, capacity: Schema.NullOr(Schema.Number),
   periodic: Schema.Array(periodicRoute),
+  declarative: Schema.optional(Schema.Struct({ delivery: Schema.Struct({ ...roleRoute.fields, stage: Schema.String, projectMerge: Schema.Boolean }), blocker: roleRoute })),
   sensors: Schema.Struct({ supervisor: Schema.Array(Schema.String), coordinator: Schema.Array(Schema.String) }),
 });
 const titleSuffixLength = 8;
@@ -34,17 +35,19 @@ export default T3.workflow(
       const route = await operations.managementRoute(configPath);
       const contextBudget = (await observationOperations(runtimeRoot)).managementContextSettings(configPath);
       const [supervisor, coordinator] = (await sensorOperations(runtimeRoot)).boundedManagementSensorLists(configPath, [route.supervisor.role, route.coordinator.role], ['host-load']);
-      const periodic = (await periodicOperations(paths)).managementPeriodicRoles(configPath);
-      return { ...route, periodic, contextBudget, capacity: operations.managementQueueCapacity(configPath), sensors: { supervisor, coordinator } };
+      const periodic = (await periodicOperations(paths)).managementPeriodicRoles(configPath)
+        .map(entry => ({ ...entry, key: entry.key, session: entry.session }));
+      return { ...route, declarative: route.declarative, periodic, contextBudget, capacity: operations.managementQueueCapacity(configPath), sensors: { supervisor, coordinator } };
     }));
     if (context.id !== selected.run) return yield* T3.stop("Management execution does not match the authorized i247 run");
-    if (issue === undefined && !selected.intervals && !selected.periodic.length) return yield* T3.stop("No owner-selected issue is configured");
+    if (!managementHasWork(selected, issue)) return yield* T3.stop("No owner-selected issue is configured");
 
     const flowScope = { ...paths, run: selected.run };
-    const initialFlow = selected.capacity ? { recorded: [] } : yield* observeCoordinatorReadiness(flowScope, "initial", []);
+    const initialFlow = selected.declarative || selected.capacity ? { recorded: [] } : yield* observeCoordinatorReadiness(flowScope, "initial", []);
 
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
     const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
+    if (selected.declarative) return yield* manageDeclarative(paths, selected, supervisor, coordinator);
     const claimed = issue === undefined ? null : yield* claimAssignment(paths, selected.run, selected.repository, issue, supervisor, coordinator);
     const { assignment, work } = selectedTask(paths, claimed?.assignment ?? undefined);
     const periodic = periodicPasses(paths, selected, supervisor, coordinator);
@@ -63,6 +66,34 @@ export default T3.workflow(
     ], { concurrency: 'unbounded' });
   }),
 );
+
+function managementHasWork(selected: ManagementRoute, issue: number | undefined) {
+  return issue !== undefined || Boolean(selected.declarative) || Boolean(selected.intervals) || selected.periodic.length > 0;
+}
+
+const readyPollMs = 300_000;
+
+function* manageDeclarative(paths: Runtime, selected: ManagementRoute, supervisor: T3Thread, coordinator: T3Thread) {
+  const { delivery, blocker } = selected.declarative!;
+  const threads = new Map([[selected.supervisor.role, supervisor], [selected.coordinator.role, coordinator]]);
+  const managed = selected.periodic.filter(schedule => schedule.session === 'managed');
+  for (const role of [delivery, blocker, ...managed]) {
+    if (threads.has(role.role)) continue;
+    const thread = yield* openManagementRole(`briefing-${role.role}`, paths, selected, role, undefined);
+    threads.set(role.role, thread);
+  }
+  const schedules = selected.periodic.map(role => periodicRolePasses(paths, selected.project, selected.run, role,
+    role.reportTo ? threads.get(role.reportTo) : undefined, role.session === 'managed' ? threads.get(role.role) : undefined));
+  return yield* Effect.all([
+    ...schedules,
+    queuePasses({
+      ...paths, run: selected.run, project: selected.project, repository: selected.repository,
+      waitMs: readyPollMs, coordinator, supervisor, role: selected.coordinator.role,
+      delivery: { role: delivery.role, stage: delivery.stage, projectMerge: delivery.projectMerge, thread: threads.get(delivery.role)! },
+      blocker: threads.get(blocker.role)!,
+    }),
+  ], { concurrency: 'unbounded' });
+}
 
 function selectedTask(paths: Runtime, assignment?: typeof scope.Type) {
   const work = assignment ? [T3.invoke("run-assigned-task", task, { ...paths, assignment, recheck: undefined, resume: undefined }, {

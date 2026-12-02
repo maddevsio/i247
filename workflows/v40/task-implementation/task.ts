@@ -1,21 +1,18 @@
-import { model, openRole, runtime, scope, taskOperations } from '../shared.ts';
+import { candidateCi, ci, readCandidateCi, recoverCandidateCi } from './candidate-ci.ts';
+import { evaluateConfiguredCandidate, taskRoute } from './candidate-route.ts';
+import { model, openRole, runtime, scope, taskOperations, worktreeTarget } from '../shared.ts';
 import { confirmReconciliationMayStart, reconciliationBrief, restoreReconciliation, stopReconciliation } from './reconcile.ts';
 import { candidateType, implementationAttempt, workerOps } from './registration.ts';
 import { candidateCheckpoint, candidateProgress, checkpoint, savedForRestart } from './checkpoint.ts';
 
 const workerType = Schema.Struct({ threadId: Schema.String, environment: Schema.String });
-const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, reviewBeforeCi: Schema.Boolean, reworkLimit: Schema.Union([Schema.Number, Schema.Literal("infinite")]), model });
+const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, reviewBeforeCi: Schema.Boolean, taskRoute: Schema.optional(taskRoute), reworkLimit: Schema.Union([Schema.Number, Schema.Literal("infinite")]), model });
 const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.String, negative: Schema.String, model });
 const publication = Schema.Struct({ publication: Schema.String, approved: Schema.Boolean });
-const ci = Schema.Struct({
-  rework: Schema.NullOr(Schema.String), waitMs: Schema.Number, attempts: Schema.Number, wait: Schema.Boolean,
-  runId: Schema.NullOr(Schema.Number), retryable: Schema.Boolean, waitMaxMs: Schema.Number, timeoutMs: Schema.Number,
-  status: Schema.String, tested: Schema.NullOr(Schema.String), reason: Schema.String, run: Schema.NullOr(Schema.String), base: Schema.NullOr(Schema.String),
-});
 const decisionValue = Schema.Struct({ notes: Schema.String, verdict: Schema.String, head: Schema.String, base: Schema.String, tested: Schema.String });
-const recheckType = Schema.Struct({ candidate: candidateType, ordinal: Schema.Number, project: Schema.String });
+const recheckType = Schema.Struct({ candidate: candidateType, ordinal: Schema.Number, project: Schema.String, declarative: Schema.optional(Schema.Boolean) });
 export const resumedCandidate = Schema.Struct({ candidate: Schema.NullOr(candidateType), worker: workerType, progress: Schema.NullOr(candidateProgress), reconciliation: Schema.optional(Schema.Struct({ retiredHead: Schema.String })) });
-type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: typeof recheckType.Type; resume?: typeof resumedCandidate.Type };
+type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: typeof recheckType.Type; resume?: typeof resumedCandidate.Type; stage?: string };
 type Candidate = typeof candidateType.Type;
 
 function decisions(input: Input) {
@@ -85,7 +82,14 @@ function* implementationPasses(initial: Input, route: typeof setup.Type, worker:
     if (yield* pauseQueueCandidate(input, attempt)) {
       return yield* T3.stop(savedForRestart);
     }
-    const outcome = yield* evaluateCandidate(input, route, candidate, worker, attempt);
+    const outcome = route.taskRoute
+      ? yield* evaluateConfiguredCandidate(route.taskRoute, {
+        check: (stage, revisit) => Effect.gen(() => recoverCandidateCi({ ...input, stage }, candidate, worker, attempt, undefined, revisit)),
+        decide: (stage, checked, purpose, revisit) => Effect.gen(() => decide({ ...input, stage }, route.project, candidate, checked, purpose, attempt, revisit)),
+        accept: (checked, review, acceptance) => Effect.gen(() => acceptedResult(input, candidate, checked, review, acceptance, attempt)),
+        ciFailure: checked => Effect.gen(() => ciRework(checked)),
+      }, attempt)
+      : yield* evaluateCandidate(input, route, candidate, worker, attempt);
     if ('status' in outcome) return outcome;
     rework = outcome.rework;
     if ('acceptanceRefused' in outcome && attempt === reworkLimit) return yield* T3.stop(rework);
@@ -150,6 +154,8 @@ function reviewRework(review: typeof publication.Type) {
 
 function* recheckCandidate(input: Input, recheck: typeof recheckType.Type) {
   const { candidate, project, ordinal } = recheck;
+  const route = yield* recheckRoute(input, recheck);
+  if (route) return yield* configuredRecheck(input, recheck, route);
   let checked = yield* candidateCi(input, candidate, 'ci-recheck');
   if (checked.reason === 'retained_ci_base_changed') {
     checked = yield* candidateCi(input, candidate, 'ci-recheck-new-base');
@@ -160,6 +166,28 @@ function* recheckCandidate(input: Input, recheck: typeof recheckType.Type) {
   const acceptance = yield* decide(input, project, candidate, checked, 'acceptance', 0, ordinal);
   if (!acceptance.approved) return yield* T3.stop(`Candidate recheck acceptance refused: ${acceptance.publication}`);
   return { status: 'accepted', requirements: input.assignment.requirements, ...candidate, ci: checked, review: review.publication, acceptance: acceptance.publication };
+}
+
+function* recheckRoute(input: Input, recheck: typeof recheckType.Type) {
+  if (!recheck.declarative) return undefined;
+  const route = yield* checkpoint('recheck-route', setup, async () =>
+    (await workerOps(input)).implementationRoute(input.configPath, input.assignment.issue));
+  return route.taskRoute;
+}
+
+function* configuredRecheck(input: Input, recheck: typeof recheckType.Type, route: typeof taskRoute.Type) {
+  const { candidate, project, ordinal } = recheck;
+  const delivery = route.stages.find(stage => stage.operation === 'delivery');
+  const target = delivery?.transitions.find(edge => edge.when === 'base-ci-refresh-required');
+  if (!target) return yield* T3.stop('The delivery route has no base CI refresh transition.');
+  const outcome = yield* evaluateConfiguredCandidate(route, {
+    check: stage => Effect.gen(() => candidateCi({ ...input, stage }, candidate, 'ci-recheck')),
+    decide: (stage, checked, purpose) => Effect.gen(() => decide({ ...input, stage }, project, candidate, checked, purpose, 0, ordinal)),
+    accept: (checked, review, acceptance) => Effect.gen(() => acceptedResult(input, candidate, checked, review, acceptance, 0)),
+    ciFailure: checked => Effect.gen(() => ciRework(checked)),
+  }, 0, target.to);
+  if ('rework' in outcome) return yield* T3.stop(outcome.rework);
+  return outcome;
 }
 
 function* acceptedResult(input: Input, candidate: Candidate, checked: typeof ci.Type, review: string, acceptance: string, attempt: number) {
@@ -176,113 +204,6 @@ function* startCandidateReview(input: Input, project: string, candidate: Candida
   if (!initial.base || !initial.tested || !['pending', 'no-run'].includes(initial.status)) return { initial };
   const review = yield* decide(input, project, candidate, initial, 'review', attempt);
   return { initial, review };
-}
-
-function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Thread, attempt: number, initial?: typeof ci.Type) {
-  const key = `ci-${attempt}`;
-  let state = yield* candidateCi(input, candidate, key, undefined, initial);
-  if (state.reason === 'retained_ci_base_changed') {
-    const decision = yield* chooseRecovery(worker, `${key}-choose-base-recovery`, `The base of ${candidateLink(candidate)} moved to ${state.base} while checking head ${candidate.head}. Inspect the current base and candidate.`);
-    if (decision.outcome !== 'done' || decision.thread?.threadId !== worker.threadId || decision.thread.environment !== worker.environment) {
-      return { ...state, reason: 'base_recovery_decision_unavailable' };
-    }
-    if (decision.value.action === 'fix') {
-      return { ...state, rework: `Update the branch for the new main base ${state.base}.` };
-    }
-    if (decision.value.action === 'retry') {
-      state = yield* candidateCi(input, candidate, `${key}-new-base`);
-    }
-  }
-  if (state.retryable && state.runId !== null) state = yield* recoverStartup(input, candidate, worker, key, state);
-  if (state.wait || state.status === 'unavailable' || state.reason === 'retained_ci_base_changed') {
-    yield* notifyWorker(worker, candidate, `${key}-blocked`, state);
-    const diagnostic = state.wait ? `observation budget exhausted (${state.reason})` : state.reason;
-    return { ...state, reason: `${diagnostic}. Observe PR #${candidate.pr} at ${candidate.head} using ci-status${state.runId ? ` --run ${state.runId}` : ''} before any dispatch` };
-  }
-  return state;
-}
-
-function* recoverStartup(input: Input, candidate: Candidate, worker: T3Thread, key: string, state: typeof ci.Type) {
-  const choice = yield* chooseRecovery(worker, `${key}-choose-startup-recovery`,
-    `CI startup failed for ${candidateLink(candidate)} at ${candidate.head}. Run ${state.run}, tested SHA ${state.tested}, base SHA ${state.base}. Inspect the exact candidate and failure.`);
-  if (choice.outcome !== 'done' || choice.thread?.threadId !== worker.threadId || choice.thread.environment !== worker.environment) {
-    return { ...state, reason: 'startup_failure_recovery_decision_unavailable' };
-  }
-  if (choice.value?.action === 'fix') {
-    return { ...state, rework: `Investigate the startup failure at ${state.run} and fix the branch for the current base ${state.base}.` };
-  }
-  if (choice.value?.action !== 'retry') {
-    return { ...state, reason: 'startup_failure_recovery_decision_invalid' };
-  }
-  return yield* candidateCi(input, candidate, `${key}-retry`, state);
-}
-
-function candidateLink(candidate: Candidate) {
-  return `https://github.com/${candidate.repository}/pull/${candidate.pr}`;
-}
-
-function chooseRecovery(worker: T3Thread, name: string, diagnostic: string) {
-  return T3.agent.try(name, {
-    thread: worker,
-    brief: `${diagnostic} Return fix if the branch needs changes, or retry to check the same head. Leave edits and CI to the next workflow step.`,
-    returns: Schema.Struct({ action: Schema.Union([Schema.Literal('fix'), Schema.Literal('retry')]) }),
-  });
-}
-
-function notifyWorker(worker: T3Thread, candidate: Candidate, key: string, state: typeof ci.Type) {
-  return T3.agent.try(`${key}-notify-implementer`, {
-    thread: worker,
-    brief: `CI recovery for ${candidateLink(candidate)} at ${candidate.head}. Run ${state.run ?? 'not observed'}, tested SHA ${state.tested ?? 'unknown'}, base SHA ${state.base ?? 'unknown'}. Diagnostic: ${state.reason}. Acknowledge the diagnostic as received. The workflow owns CI observation and any guarded retry. Leave the branch and PR as they are.`,
-    returns: Schema.Struct({ received: Schema.Boolean }),
-  });
-}
-
-async function readCandidateCi(input: Input, candidate: Candidate, signal: AbortSignal, dispatch: boolean, options?: Parameters<typeof import('../../../src/ci/workflow-ci.js').checkWorkflowCi>[4]) {
-  const module = await import(new URL('../ci/workflow-ci.js', input.runtimeRoot).href) as typeof import('../../../src/ci/workflow-ci.js');
-  return module.checkWorkflowCi(input.configPath, input.assignment, candidate, dispatch, options, signal);
-}
-
-function* candidateCi(input: Input, candidate: Candidate, key: string, retry?: typeof ci.Type, initial?: typeof ci.Type) {
-  const afterRun = retry?.runId ?? undefined;
-  let state = initial ?? (yield* initialCandidateCi(input, candidate, key, retry));
-  let dispatchPending = !retry && state.status === 'unavailable';
-  let remaining = state.timeoutMs;
-  let interval = state.waitMs;
-  let retained = retainRun(state);
-  let retryPending = retry && state.status === 'unavailable' ? retry : undefined;
-  for (let poll = 1; state.wait && remaining > 0; poll++) {
-    const delay = Math.min(interval, remaining);
-    yield* T3.wait(`${key}-wait-${poll}`, { returns: Schema.String, timeout: `${delay} millis` });
-    remaining -= delay;
-    interval = Math.min(interval * 2, state.waitMaxMs);
-    state = yield* candidateCheckpoint(input, `${key}-poll-${poll}`, ci, signal => retryPending
-      ? readCandidateCi(input, candidate, signal, false, { retryRun: afterRun, retained: retryPending })
-      : readCandidateCi(input, candidate, signal, dispatchPending, { retained, afterRun }),
-    { progress: { ...(retained ?? state), delivery: false } });
-    if (state.status !== 'unavailable') {
-      retryPending = undefined;
-      dispatchPending = false;
-    }
-    retained = retainRun(state) ?? retained;
-  }
-  const lastRun = retained ?? retry;
-  return state.wait && lastRun
-    ? { ...state, run: lastRun.run, runId: lastRun.runId, tested: lastRun.tested, base: lastRun.base }
-    : state;
-}
-
-function initialCandidateCi(input: Input, candidate: Candidate, key: string, retry?: typeof ci.Type) {
-  const progress = key === 'ci-0' ? input.resume?.progress ?? undefined : undefined;
-  return candidateCheckpoint(input, `${key}-initial`, ci, signal => {
-    if (retry) return readCandidateCi(input, candidate, signal, false, { retryRun: retry.runId ?? undefined, retained: retry });
-    if (progress?.runId) return readCandidateCi(input, candidate, signal, false, { retained: progress });
-    return readCandidateCi(input, candidate, signal, true);
-  }, { progress });
-}
-
-function retainRun(state: typeof ci.Type) {
-  if (state.status === 'no-run' && state.tested && state.base) return state;
-  return state.status === 'pending' && state.runId !== null ? state : undefined;
 }
 
 function* decide(input: Input, project: string, candidate: Candidate, checked: typeof ci.Type, purpose: 'review' | 'acceptance', attempt: number, recheck?: number) {
@@ -318,8 +239,4 @@ function* restoreDecision(input: Input, candidate: Candidate, checked: typeof ci
   return yield* candidateCheckpoint(input, `restore-${key}`, Schema.NullOr(publication), async signal =>
     (await decisions(input)).restoreWorkflowDecision(input.configPath, input.assignment, candidate, purpose, revision, signal),
   { progress: { ...checked, delivery: false } });
-}
-
-function worktreeTarget(project: string, selectedModel: typeof model.Type, title: string, baseRef: string, branch: string, startFromOrigin: boolean): T3AgentTarget {
-  return { project, model: selectedModel, title, workspace: { type: 'worktree', baseRef, branch, startFromOrigin } };
 }

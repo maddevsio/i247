@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { declarativeDurationPaths } from './workflow-durations.js';
 import { configSchema } from './config.js';
 
 type Field = {
@@ -24,6 +25,13 @@ export function configReference(schema: z.ZodType = configSchema): Row[] {
     for (const variant of field.anyOf ?? field.oneOf ?? []) visit(variant, key, value, required);
   }
   visit(z.toJSONSchema(schema, { io: 'input' }) as Field, '', undefined, true);
+  for (const field of declarativeDurationPaths()) {
+    const legacy = rows.get(field.legacy.replace('.windows.*.', '.windows[].'));
+    if (legacy) rows.set(field.key.replace('.windows.*.', '.windows[].'), {
+      key: field.key.replace('.windows.*.', '.windows[].'), type: 'duration string', default: '—', operational: 'no',
+      description: `Declarative YAML field. Use s, m, h or d. ${legacy.description}`,
+    });
+  }
   return [...rows.values()].sort((left, right) => left.key.localeCompare(right.key));
 }
 

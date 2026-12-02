@@ -1,6 +1,7 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { stringify } from 'yaml';
+import { parseDocument, stringify } from 'yaml';
+import { loadConfig } from '../../src/config/file.js';
 import { claimPeriodicRole, finishPeriodicReport, managementPeriodicRoles, periodicManagementRunning, savePeriodicReport } from '../../src/runtime/management-periodic-roles.js';
 import { managementKey, readManagement, recordManagementRun, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
@@ -67,6 +68,7 @@ async function verifyDurablePasses(config: Parameters<typeof recordManagementRun
     await updateManagement(config, key, database => {
       database.prepare('UPDATE management_run SET run = ? WHERE key = ?').run('recovered', key);
     });
+    await finishPeriodicReport(path, role, 'replacement/retry', true);
     expect(reportState()).toEqual({ delivery: 'sending', report: 'Saved report' });
     await expect(claim('recovered', 'too-early')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });
     clock.mockReturnValue(10_000 + 4 * interval);
@@ -78,3 +80,53 @@ async function verifyDurablePasses(config: Parameters<typeof recordManagementRun
     await expect(claim('recovered', 'next')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });
   } finally { clock.mockRestore(); }
 }
+
+it('claims a declarative schedule by ID and retains its report across a management replacement', async () => {
+  await withStartupFixture(async ({ config: standalone, path }) => {
+    const template = readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8');
+    const yaml = parseDocument(template);
+    yaml.set('context', {});
+    yaml.set('id', standalone.id);
+    yaml.set('state', standalone.state);
+    yaml.setIn(['t3', 'environmentId'], 'fixture');
+    yaml.setIn(['t3', 'management', 'params', 'project'], 'fixture');
+    yaml.setIn(['workflow', 'management', 'schedules', 'audit'], {
+      every: '1m', run: yaml.getIn(['workflow', 'entry', 'roles', 0]), session: 'separate',
+      reportTo: yaml.getIn(['workflow', 'management', 'entrypoint']),
+    });
+    yaml.setIn(['workflow', 'management', 'schedules', 'audit-second'], {
+      every: '1m', run: yaml.getIn(['workflow', 'entry', 'roles', 0]), session: 'separate',
+      reportTo: yaml.getIn(['workflow', 'management', 'entrypoint']),
+    });
+    writeFileSync(path, String(yaml));
+    const config = loadConfig(path);
+    const key = managementKey(path);
+    const role = config.workflow!.entry!.roles[0];
+    const recipient = config.topology.entrypoint;
+    expect(managementPeriodicRoles(path)).toContainEqual(expect.objectContaining({
+      key: 'schedule-audit', role, session: 'separate', waitMs: 60_000, reportTo: recipient,
+    }));
+    await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(100);
+    try {
+      const schedule = 'schedule-audit';
+      const second = 'schedule-audit-second';
+      await expect(claimPeriodicRole(path, 'run', schedule, 'initial')).resolves.toMatchObject({ kind: 'wait', waitMs: 60_000 });
+      await expect(claimPeriodicRole(path, 'run', second, 'initial')).resolves.toMatchObject({ kind: 'wait' });
+      clock.mockReturnValue(60_100);
+      await expect(claimPeriodicRole(path, 'run', schedule, 'audit')).resolves.toMatchObject({ kind: 'start' });
+      await expect(claimPeriodicRole(path, 'run', second, 'competing-audit')).resolves.toMatchObject({ kind: 'wait' });
+      await savePeriodicReport(path, schedule, 'run/audit', 'Read-only report', recipient);
+      await expect(claimPeriodicRole(path, 'run', second, 'second-audit')).resolves.toMatchObject({ kind: 'start' });
+      await savePeriodicReport(path, second, 'run/second-audit', '', null);
+      await updateManagement(config, key, database => {
+        database.prepare('UPDATE management_run SET run = ? WHERE key = ?').run('replacement', key);
+      });
+      await expect(claimPeriodicRole(path, 'replacement', schedule, 'receive')).resolves.toMatchObject({
+        kind: 'report', reportId: 'run/audit', report: 'Read-only report',
+      });
+      await finishPeriodicReport(path, schedule, 'replacement/receive', true);
+      await expect(claimPeriodicRole(path, 'replacement', schedule, 'next')).resolves.toMatchObject({ kind: 'wait' });
+    } finally { clock.mockRestore(); }
+  });
+});

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { parseConfig } from '../../src/config/config.js';
-import { parse } from 'yaml';
+import { parse, parseDocument } from 'yaml';
 import { renderInitialConfig, runInit } from '../../src/onboarding/init.js';
 import { cliInput } from '../../src/cli/input.js';
 import { probe } from '../../src/onboarding/process.js';
@@ -28,7 +28,7 @@ function fixture() {
   return directory;
 }
 
-it('renders the standard topology with detected facts and valid root-relative context', () => {
+it('renders the declarative route with detected facts and valid root-relative context', () => {
   const directory = fixture();
   try {
     writeFileSync(join(directory.path, 'README.md'), 'Target');
@@ -48,10 +48,11 @@ it('renders the standard topology with detected facts and valid root-relative co
     expect(config.deliveryAuthority).toBeUndefined();
     expect(config.roles.implementer.context).toBeUndefined();
     expect(config.topology).not.toHaveProperty('coordinator');
-    expect(config.workflow).toBeUndefined();
+    expect(config.workflow?.management?.entrypoint).toBe('supervisor');
     expect(config.topology.entrypoint).toBe('supervisor');
     expect(config.topology.actors.implementer).toEqual({ placement: 'delegate', parent: 'coordinator' });
-    expect(parse(result.text)).toHaveProperty('topology.entrypoint', 'supervisor');
+    expect(parse(result.text)).not.toHaveProperty('topology');
+    expect(parse(result.text)).toHaveProperty('workflow.stages.ci.owner.check', 'required-ci');
   } finally { directory.remove(); }
 });
 
@@ -137,11 +138,34 @@ it('initializes a clean T3 workflow configuration from explicit project and envi
 
     await runInit(cliInput([...options, '--t3-environment', 'pilot-environment'], output, true));
     const config = parseConfig(parse(readFileSync('i247.yaml', 'utf8')), directory.path);
-    expect(config.workflow).toBeUndefined();
+    expect(config.workflow?.management?.entrypoint).toBe('supervisor');
     expect(config.scheduling).toBeUndefined();
     expect(config.t3).toMatchObject({
       environmentId: 'pilot-environment',
       management: { ref: 'i247-management', params: { project: 'pilot-project' } },
     });
   } finally { process.chdir(cwd); directory.remove(); }
+});
+
+it.each([
+  ['duration', /ci.waitInitial: Invalid duration/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['ci', 'waitInitial'], '30min');
+  }],
+  ['role', /workflow.management.entrypoint: Unknown management role/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'management', 'entrypoint'], 'missing');
+  }],
+  ['outcome', /workflow.stages.review.transitions\[1\].when: Unsupported or duplicate outcome/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'stages', 'review', 'transitions', 1, 'when'], 'review-approved');
+  }],
+  ['delivery prerequisite', /workflow.stages.delivery.requires: Missing preceding evidence: TASK-ACCEPTANCE/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'stages', 'review', 'transitions', 0, 'to'], 'delivery');
+    config.setIn(['workflow', 'stages', 'review', 'transitions', 1, 'to'], 'acceptance');
+  }],
+] as const)('refuses an invalid %s in the generated route', (_name, diagnostic, edit) => {
+  const directory = fixture();
+  try {
+    const config = parseDocument(renderInitialConfig(directory.path, workflow).text);
+    edit(config);
+    expect(() => parseConfig(config.toJS(), directory.path)).toThrow(diagnostic);
+  } finally { directory.remove(); }
 });

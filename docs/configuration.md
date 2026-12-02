@@ -79,7 +79,7 @@ the [schema](../src/config/config.ts) for accepted configuration.
 
 ## Stalled task advice
 
-`tasks.stall` remains the sole stall configuration key. Its existing `afterHours`,
+`tasks.stall` remains the sole stall configuration key. Its existing `after`,
 `ownReturns` and `externalReturns` thresholds activate the signal. Optional
 `advice` augments that signal; `enabled: false` suppresses recommendations while
 leaving base status and detection usable. With no custom rules, the signal gives
@@ -88,7 +88,7 @@ one concise action for own returns, external returns or age, in that order.
 ```yaml
 tasks:
   stall:
-    afterHours: 1
+    after: 1h
     ownReturns: 3
     externalReturns: 3
     advice:
@@ -207,6 +207,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `tasks.stall.externalReturns`: `3`
 - `tasks.stall.ownReturns`: `3`
 - `tasks.types`: `["Task","Feature","Bug","Epic"]`
+- `workflow.management.schedules`: `{}`
 - `workflow.stages.*.criteria`: `[]`
 - `workflow.stages.*.terminal`: `false`
 - `workflow.stages.*.transitions`: `[]`
@@ -419,35 +420,55 @@ available; `above` keeps its existing direction (it is not a low-space rule).
 No disk threshold, restriction, deletion or cleanup is enabled by this change.
 Standalone local load admission still selects only `load5`, without a disk stat.
 
+## Declarative management and task routes
+
+`i247 init` generates one management workflow and one task route. Check the
+file with `i247 config check` after editing it. The [bootstrap example](../i247.bootstrap.yaml)
+shows the complete route, including its required CI and decision policies.
+
+| YAML path | Purpose |
+| --- | --- |
+| `workflow.entry.roles` | One role that assigns eligible READY issues. |
+| `workflow.initial` and `workflow.stages` | Starting stage, operation owners, evidence, and named outcome transitions. |
+| `workflow.management.entrypoint` | Management role whose thread receives the supervisory briefing. |
+| `workflow.management.escalations.taskBlocked` | Managed role that receives a recorded task blocker. |
+| `workflow.management.schedules` | Optional named schedules, each with `every`, `run`, and `session`. |
+
+Stage IDs can be renamed if all references are updated. A role-owned
+implementation stage declares `TASK-IMPL`, a CI stage uses
+`owner.check: required-ci` and declares `TASK-CHECK`, and a decision stage
+uses a configured `owner.decision`. The delivery stage binds one authorized
+role, declares its evidence prerequisites, and reaches the terminal stage
+on `delivery-verified`. Assignment authority stays with the role named in
+`workflow.entry.roles` when the delivery owner changes.
+
+Use positive duration strings such as `30s`, `5m`, `6h`, or `1d` in
+declarative config. Legacy external scheduler files retain their own schema.
+See [external schedules](external-schedules.md) for its supported backends.
+
 ### Periodic T3 management roles
 
-Add `t3.management.periodicRoles` to schedule passes for roles declared in
-`roles`. Each entry takes an interval such as `15m` or `24h` and an optional
-prompt. The workflow starts each pass with the selected role's configured
-profile and uses that role's briefing and permissions.
+A managed schedule continues its role's thread. A separate schedule opens an
+independent session using the configured profile and permissions. Its optional
+`reportTo` names the management entrypoint or a role with a managed schedule.
+With no recipient, the result stays in the pass record.
 
-```yaml
-t3:
-  management:
-    ref: i247-management
-    params:
-      project: example
-    periodicRoles:
-      signal-reader:
-        interval: 24h
-        prompt: Read the latest existing report and summarize it.
-        reportTo: supervisor
+```yaml config=workflow.management.schedules
+coordination:
+  every: 5m
+  run: coordinator
+  session: managed
+audit:
+  every: 1d
+  run: reviewer
+  session: separate
+  prompt: Summarize the latest available report and cite its evidence.
+  reportTo: supervisor
 ```
 
-`reportTo` is optional. Use the configured management entrypoint or the holder
-of `task.assign`, whose thread the workflow already manages. With no recipient,
-the report remains in the pass record. A pass finishes before that role starts
-another one. STOP prevents the workflow from starting another pass. Omitting
-`periodicRoles` retains the existing supervisor and coordinator passes.
-
-The first pass waits for its interval. The next due time is stored per role in
-`workflow.sqlite`, so replacing management does not start an extra pass.
-Reports carry the original pass ID. A failed or unacknowledged delivery retains
-the report for retry at the next due time with the same ID. A replacement run
-can retry an interrupted delivery after the stored due time using the same
-report ID. The delivery turn only acknowledges receipt.
+Queue polling runs every five minutes independently of the configured schedule
+cadence. Omitting schedules leaves queue polling active. A schedule's first
+pass waits for its interval. SQLite retains the next due time and undelivered
+report across management replacement. Report delivery uses the original
+report ID, and the recipient acknowledges receipt before it is marked delivered.
+STOP suspends admission of new tasks and scheduled passes.

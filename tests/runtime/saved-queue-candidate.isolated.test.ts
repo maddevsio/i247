@@ -56,7 +56,7 @@ async function verifyReconciliationResume(config: Parameters<typeof launchManage
 }
 
 const reconciliation = { retiredHead: candidate.head };
-const checkpoints = [reconciliation, null, { ...revision, runId: 42, delivery: false }, { ...revision, runId: null, delivery: true }];
+const checkpoints = [reconciliation, null, { ...revision, runId: 42, delivery: false, stage: 'independent-review' }, { ...revision, runId: null, delivery: true }];
 
 it.each(checkpoints)('restores candidate, worker and checkpoint %j under one replacement management run', async progress => {
   await withStartupFixture(async ({ config, path, root }) => {

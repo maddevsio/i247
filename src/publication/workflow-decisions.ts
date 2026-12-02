@@ -213,6 +213,11 @@ export async function checkWorkflowDeliveryAdmission(configPath: string, assignm
 export async function checkWorkflowBatchApprovals(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision) {
   await requireCurrentScope(configPath, assignment);
   const review = await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
-  const acceptance = await verifyPublishedApproval(configPath, assignment, candidate, 'acceptance', plannedDecision(configPath, 'acceptance'), revision);
+  const config = loadConfig(configPath);
+  const stages = config.workflow?.management ? Object.values(config.workflow.stages) : null;
+  const needsAcceptance = !stages || stages.some(({ owner }) => 'decision' in owner && owner.decision === 'acceptance');
+  const acceptance = needsAcceptance
+    ? await verifyPublishedApproval(configPath, assignment, candidate, 'acceptance', plannedDecision(configPath, 'acceptance', config), revision)
+    : '';
   return { review, acceptance };
 }

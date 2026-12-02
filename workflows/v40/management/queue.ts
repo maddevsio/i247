@@ -11,7 +11,7 @@ const page = Schema.Struct({
   unavailable: Schema.optional(Schema.Boolean),
   slots: Schema.NullOr(Schema.Number), cursor: Schema.NullOr(Schema.String),
 });
-type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; supervisor: T3Thread; repository: string; role: string };
+type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; supervisor: T3Thread; repository: string; role: string; delivery?: { role: string; thread: T3Thread; stage?: string; projectMerge?: boolean }; blocker?: T3Thread };
 const savedTask = Schema.Struct({ assignment: scope, ...resumedCandidate.fields });
 type Resume = typeof resumedCandidate.Type;
 
@@ -29,7 +29,7 @@ export function queuePasses(lane: Lane) {
     const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
       const operations = await taskOperations(lane.runtimeRoot);
       const candidates = await operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
-      return candidates.map(item => ({ reconciliation: undefined, ...item }));
+      return candidates.map(item => ({ reconciliation: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage } }));
     }));
     for (const { assignment, ...resume } of saved) {
       yield* startTask(`resume-${assignment.issue}`, assignment, resume);
@@ -127,14 +127,13 @@ function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type
   const finished = yield* T3.invoke(`run-queued-task-${assignment.issue}`, task, { configPath, runtimeRoot, launcherPath, assignment, recheck: undefined, resume }, { key: assignment.run });
   if (finished.outcome === 'completed') return yield* finishDelivery(lane, round, { ...assignment, requirements: finished.value.requirements ?? assignment.requirements }, finished.value);
   if (finished.reason === savedForRestart) return 'STOP is active';
-  yield* reportBlocker(lane, round, assignment, finished.reason);
-  return yield* releaseSlot(lane, round, assignment, false);
+  return yield* blockQueueTask(lane, round, assignment, finished.reason);
 }
 
 function* finishDelivery(lane: Lane, round: string, assignment: typeof scope.Type, candidate: Accepted) {
   const outcome = yield* deliverAcceptedCandidate(lane, round, assignment, candidate);
   if (outcome.status === 'stopped') return 'STOP is active';
-  if (outcome.reason) yield* reportBlocker(lane, round, assignment, outcome.reason);
+  if (outcome.reason) return yield* blockQueueTask(lane, round, assignment, outcome.reason);
   return yield* releaseSlot(lane, round, assignment, outcome.status === 'delivered');
 }
 
@@ -144,14 +143,21 @@ function* releaseSlot(lane: Lane, round: string, assignment: typeof scope.Type, 
   return null;
 }
 
-function reportBlocker(lane: Lane, round: string, assignment: typeof scope.Type, reason: string) {
-  return T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
+function* blockQueueTask(lane: Lane, round: string, assignment: typeof scope.Type, reason: string) {
+  yield* T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
     (await observationOperations(lane.runtimeRoot)).recordManagementTaskOutcome(lane.configPath, assignment, { reason })));
+  yield* releaseSlot(lane, round, assignment, false);
+  if (lane.blocker) yield* T3.agent.try(`${round}-notify-blocker`, {
+    thread: lane.blocker,
+    brief: `Issue #${assignment.issue} is blocked. The task slot was released. Review the recorded blocker: ${JSON.stringify(reason)}`,
+    returns: Schema.Struct({ report: Schema.String }),
+  });
+  return null;
 }
 
 async function saveDeliveryOnStop(lane: Lane, assignment: typeof scope.Type, accepted: { base: string; tested: string }) {
   const operations = await taskOperations(lane.runtimeRoot);
-  return operations.saveQueueCandidateOnStop(lane.configPath, assignment, { ...accepted, runId: null, delivery: true });
+  return operations.saveQueueCandidateOnStop(lane.configPath, assignment, { ...accepted, runId: null, delivery: true, stage: lane.delivery?.stage });
 }
 
 type Accepted = Pick<typeof candidateReceipt.Type, 'repository' | 'pr' | 'head'> & { ci: { base: string | null; tested: string | null } };
@@ -195,14 +201,36 @@ function* attemptDelivery(step: string, lane: Lane, selected: Selected) {
   const staged = yield* stageDelivery(step, lane, selected);
   if (staged.stopped) return { status: 'stopped', reason: null };
   if (staged.reason) return { status: 'blocked', reason: staged.reason };
+  if (lane.delivery?.projectMerge) yield* requestProjectMerge(step, lane, selected, lane.delivery.thread);
   if (staged.batch) yield* T3.wait(`${step}-collect`, { returns: Schema.String, timeout: '5 seconds' });
   return yield* deliver(step, lane, selected, staged.batch);
+}
+
+function* requestProjectMerge(step: string, lane: Lane, selected: Selected, thread: T3Thread) {
+  const readiness = yield* T3.step(`${step}-project-merge-admission`, { returns: Schema.Boolean }, Effect.tryPromise(async signal => {
+    const source = new URL('../delivery/workflow-delivery.js', lane.runtimeRoot);
+    const { prepareProjectWorkflowMerge } = await import(source.href) as typeof import('../../../src/delivery/workflow-delivery.js');
+    try {
+      return await prepareProjectWorkflowMerge(lane.configPath, deliveryActor(lane), selected, signal);
+    } catch {
+      signal.throwIfAborted();
+      // The delivery operation re-reads the authoritative PR and classifies the refusal or stale base.
+      return true;
+    }
+  }));
+  if (readiness) return;
+  const { pr, head, repository } = selected.candidate;
+  yield* T3.agent.try(`${step}-project-merge`, {
+    thread,
+    brief: `Follow your project merge instructions for https://github.com/${repository}/pull/${pr} at the exact head ${head}. Use the configured project checks and leave delivery recording to this workflow. If main or the candidate changes, return the concrete blocker. Do not merge a different head.`,
+    returns: Schema.Struct({ report: Schema.String }),
+  });
 }
 
 function invokeRecheck(lane: Lane, assignment: typeof scope.Type, candidate: Accepted, ordinal: number) {
   const { configPath, runtimeRoot, launcherPath, project } = lane;
   return T3.invoke(`run-queued-recheck-${assignment.issue}-${ordinal}`, task, {
-    configPath, runtimeRoot, launcherPath, assignment, recheck: { candidate, project, ordinal }, resume: undefined,
+    configPath, runtimeRoot, launcherPath, assignment, recheck: { candidate, project, ordinal, declarative: lane.delivery ? true : undefined }, resume: undefined,
   }, { key: `${assignment.run}/recheck-${ordinal}` });
 }
 
@@ -215,7 +243,7 @@ async function executeBatchStep<Method extends keyof BatchOperations>(method: Me
   const { runWorkflowCheck } = await import(source.href) as typeof import('../../../src/runtime/workflow-check-process.js');
   const batch = new URL('../delivery/workflow-batch.js', lane.runtimeRoot);
   return runWorkflowCheck<Awaited<ReturnType<BatchOperations[Method]>>>(batch, method,
-    [lane.configPath, { role: lane.role, sessionId: lane.coordinator.threadId }, selected], signal);
+    [lane.configPath, deliveryActor(lane), selected], signal);
 }
 
 const stagingResult = Schema.Struct({ stopped: Schema.Boolean, batch: Schema.Boolean, reason: Schema.NullOr(Schema.String) });
@@ -241,7 +269,7 @@ function deliver(step: string, lane: Lane, selected: Selected, staged: boolean) 
     const stopped = { status: 'stopped', reason: null } as const;
     if (await saveDeliveryOnStop(lane, selected.assignment, selected.approval)) return stopped;
     try {
-      const actor = { role: lane.role, sessionId: lane.coordinator.threadId };
+      const actor = deliveryActor(lane);
       if (staged) return await executeBatchStep('deliverAcceptedWorkflowBatch', lane, selected, signal);
       const source = new URL('../delivery/workflow-delivery.js', lane.runtimeRoot);
       const { attemptAcceptedWorkflowDelivery } = await import(source.href) as typeof import('../../../src/delivery/workflow-delivery.js');
@@ -252,4 +280,10 @@ function deliver(step: string, lane: Lane, selected: Selected, staged: boolean) 
       return { status: 'blocked' as const, reason: error instanceof Error ? error.message : 'Guarded delivery failed' };
     }
   }));
+}
+
+function deliveryActor(lane: Lane) {
+  return lane.delivery
+    ? { role: lane.delivery.role, sessionId: lane.delivery.thread.threadId }
+    : { role: lane.role, sessionId: lane.coordinator.threadId };
 }

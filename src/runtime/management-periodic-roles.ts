@@ -1,4 +1,5 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
+import type { FactoryConfig } from '../config/config.js';
 import { loadConfig } from '../config/file.js';
 import { millisecondsPerSecond, millisecondsPerMinute, millisecondsPerHour, millisecondsPerDay } from '../model/time-units.js';
 import { managementKey, managementStopped, readManagement, recordedManagementRun, updateManagement } from './management-state.js';
@@ -9,11 +10,23 @@ export function periodicIntervalMs(interval: string): number {
   return Number(interval.slice(0, -1)) * durationUnits[interval.at(-1) as keyof typeof durationUnits];
 }
 
+function periodicSettings(config: FactoryConfig) {
+  const management = config.workflow?.management;
+  if (management) return Object.entries(management.schedules).map(([id, settings]) => ({
+    key: `schedule-${id}`, role: settings.run, interval: settings.every,
+    prompt: settings.prompt, reportTo: settings.reportTo, session: settings.session,
+  }));
+  return Object.entries(config.t3?.management?.periodicRoles ?? {}).map(([role, settings]) => ({
+    role, ...settings, key: undefined, session: undefined,
+  }));
+}
+
 export function managementPeriodicRoles(path: string) {
   const config = loadConfig(path);
-  return Object.entries(config.t3?.management?.periodicRoles ?? {}).map(([role, settings]) => {
+  return periodicSettings(config).map(({ role, key, session, ...settings }) => {
     const profile = config.profiles[config.roles[role].profile];
     return {
+      ...(key ? { key, session } : {}),
       role, waitMs: periodicIntervalMs(settings.interval), prompt: settings.prompt ?? '',
       permissions: config.roles[role].permissions, reportTo: settings.reportTo ?? null,
       model: { instanceId: profile.provider, model: profile.model },
@@ -37,7 +50,8 @@ const instruction = (kind: PeriodicClaim['kind'], waitMs = 0, report = '', repor
 export function claimPeriodicRole(path: string, run: string, role: string, step: string) {
   const config = loadConfig(path);
   const key = managementKey(path);
-  const settings = config.t3?.management?.periodicRoles?.[role];
+  const schedules = periodicSettings(config);
+  const settings = schedules.find(settings => (settings.key ?? settings.role) === role);
   if (!settings) return instruction('stopped');
   const interval = periodicIntervalMs(settings.interval);
   const claim = `${run}/${step}`;
@@ -51,9 +65,19 @@ export function claimPeriodicRole(path: string, run: string, role: string, step:
     }
     if (row.claim === claim) return instruction('start');
     if (Number(row.due) > now) return instruction('wait', Number(row.due) - now);
+    if (settings.key && runningRolePass(database, schedules, settings.role, run)) return instruction('wait', millisecondsPerSecond);
     database.prepare('UPDATE workflow_periodic_role SET due = ?, claim = ?, report = NULL, report_to = NULL, delivery = NULL, delivery_claim = NULL WHERE role = ?')
       .run(now + interval, claim, role);
     return instruction('start');
+  });
+}
+
+function runningRolePass(database: DatabaseSync, schedules: ReturnType<typeof periodicSettings>, role: string, run: string) {
+  const keys = schedules.filter(schedule => schedule.role === role).map(schedule => schedule.key ?? schedule.role);
+  const active = database.prepare('SELECT claim FROM workflow_periodic_role WHERE role = ? AND report IS NULL');
+  return keys.some(key => {
+    const claim = String(active.get(key)?.claim);
+    return claim.slice(0, claim.lastIndexOf('/')) === run;
   });
 }
 
@@ -83,7 +107,9 @@ export function savePeriodicReport(path: string, role: string, claim: string, re
 
 export function finishPeriodicReport(path: string, role: string, claim: string, delivered: boolean) {
   const config = loadConfig(path);
-  return updateManagement(config, managementKey(path), database => {
+  const key = managementKey(path);
+  return updateManagement(config, key, database => {
+    if (recordedManagementRun(database, key) !== claim.slice(0, claim.lastIndexOf('/'))) return;
     database.prepare("UPDATE workflow_periodic_role SET delivery = ? WHERE role = ? AND delivery_claim = ? AND delivery = 'sending'")
       .run(delivered ? 'delivered' : 'retry', role, claim);
   });

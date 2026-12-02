@@ -12,7 +12,7 @@ flowchart LR
 
 - **Orchestrate in T3.** Workflows sequence steps, invoke agents, and resume from checkpoints. i247 validates authority, assignment scope, and policy before applying an operation. [Workflow execution and recovery](adr/active/t3-workflow-execution-and-recovery.md)
 - **Collect facts with sensors.** Bound reads by query size and time, use asynchronous I/O, and return structured results. The workflow or CLI formats them for the recipient. [Sensor development](sensor-development.md)
-- **Start with the selected project configuration.** It defines roles, profiles, permissions, workflow settings, and sensors. Role names and topology describe placement and routing. Operation permissions and assignment ownership govern who can act. [Configuration](configuration.md) · [Operational settings](operational-config.md)
+- **Start with the selected project configuration.** It defines roles, profiles, permissions, workflow settings, and sensors. The task graph selects stage owners and transitions. Management selects the assignment role, schedules and blocker recipient. Operation permissions and assignment ownership govern who can act. [Configuration](configuration.md) · [Operational settings](operational-config.md)
 - **Read each fact from its owner.** Use GitHub for PR and merge status, SQLite for local assignments and pending work, and T3 for execution and checkpoint progress.
 
 ## Task lifecycle
@@ -70,7 +70,7 @@ uncertain outcome, inspect the recorded intent and GitHub state before retrying.
 
 ## Recurring work and observations
 
-T3 management can schedule periodic passes for configured roles. The
+Queue polling and periodic role schedules run independently. Managed passes reuse the role thread, and separate passes can send a report to a managed recipient. The
 installation retains the next due time and pending reports across management
 replacement. Installations using the foreground scheduler reconnect through
 `i247 schedule loop`. Its lock prevents overlapping writers and its recovery

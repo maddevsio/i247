@@ -107,13 +107,11 @@ t3:
     reworkLimit: 5
     params:
       project: { env: I247_T3_PROJECT }
-topology:
-  entrypoint: supervisor
 # Timing, label and input defaults; structural policy stays reviewed.
 policy:
-  capacityReuseMs: 60000
-  capacityFreshMs: 300000
-  capacityHistoryMs: 3600000
+  capacityReuse: 1m
+  capacityFresh: 5m
+  capacityHistory: 1h
   taskReadyLabel: ready
   taskWaitingLabel: waiting
   taskBacklogLabel: backlog
@@ -121,15 +119,15 @@ policy:
   taskInputBytes: 60000
 id: example
 ci:
-  waitInitialMs: 15000
-  waitMaxMs: 60000
-  waitTimeoutMs: 1800000
+  waitInitial: 15s
+  waitMax: 1m
+  waitTimeout: 30m
   # Available CI runner count, a positive integer.
   runners: 1
   # always, cancel-when-saturated or never.
   precedence: always
   # full runs make check; quick runs the configured local subset.
-  staleQueuedMinutes: 60 # Queued runs older than this count only if they have jobs.
+  staleQueued: 1h # Queued runs older than this count only if they have jobs.
   localCheck: full
 delivery:
   # serial sends one decided PR per candidate CI; batch groups up to batch.max.
@@ -140,9 +138,9 @@ delivery:
   # Durable queue location, polling limits and merge author identity.
   queue:
     stateDirectory: .state/delivery-queue
-    gitTimeoutMs: 30000
-    ciPollIntervalMs: 60000
-    ciWaitTimeoutMs: 1800000
+    gitTimeout: 30s
+    ciPollInterval: 1m
+    ciWaitTimeout: 30m
     commitAuthorName: Example factory
     commitAuthorEmail: factory@example.invalid
 root: .
@@ -152,7 +150,7 @@ tasks:
   stall:
     ownReturns: 3
     externalReturns: 3
-    afterHours: 6
+    after: 6h
     # Optional advice; existing thresholds above still activate detection.
     # Highest matching level wins; equal levels use configuration order.
     advice:
@@ -196,7 +194,7 @@ capacity:
         spendCredits: false
         # Window lengths in minutes and ordered entry/recovery thresholds.
         windows:
-          - windowMinutes: 10080
+          - window: 7d
             # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
             thresholds:
               - id: low
@@ -209,11 +207,11 @@ capacity:
                 strategy: stop
       opencode:
         windows:
-          - windowMinutes: 300
+          - window: 5h
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
               - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
-          - windowMinutes: 10080
+          - window: 7d
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
               - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
@@ -222,7 +220,7 @@ capacity:
         spendCredits: false
         # Window lengths in minutes and ordered entry/recovery thresholds.
         windows:
-          - windowMinutes: 300
+          - window: 5h
             # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
             thresholds:
               - id: low
@@ -269,7 +267,7 @@ supervisor: {}
 verification:
   quality:
     target: check
-    timeoutMs: 1200000
+    timeout: 20m
 githubReadiness:
   # Optional ordered heading names; English defaults, independent of language.
   # taskSections: ["Problem / goal", "In scope", "Out of scope", "Acceptance criteria"]
@@ -363,7 +361,50 @@ githubReadiness:
         requiredForDelivery: true
   testFixture: false
   metadataBudgetBytes: 60000
-  progressLimitMs: 1800000
+  progressLimit: 30m
 context:
   entry: README.md
 decisions: docs/adr
+
+# Named engine outcomes connect the configured operations.
+workflow:
+  entry:
+    roles: [coordinator]
+  initial: implementation
+  stages:
+    implementation:
+      owner: { roles: [implementer] }
+      criteria: [TASK-IMPL]
+      transitions:
+        - { when: candidate-recorded, to: ci }
+    ci:
+      owner: { check: required-ci }
+      criteria: [TASK-CHECK]
+      transitions:
+        - { when: exact-head-ci-passed, to: review }
+        - { when: candidate-changes-required, to: implementation }
+    review:
+      owner: { decision: review }
+      transitions:
+        - { when: review-approved, to: acceptance }
+        - { when: review-requested-changes, to: implementation }
+    acceptance:
+      owner: { decision: acceptance }
+      transitions:
+        - { when: product-accepted, to: delivery }
+        - { when: product-rejected, to: implementation }
+    delivery:
+      owner: { roles: [coordinator] }
+      requires: [TASK-IMPL, TASK-CHECK, TASK-REVIEW, TASK-ACCEPTANCE]
+      transitions:
+        - { when: delivery-verified, to: done }
+        - { when: candidate-changes-required, to: implementation }
+    done:
+      terminal: true
+  management:
+    entrypoint: supervisor
+    escalations:
+      taskBlocked: supervisor
+    schedules:
+      supervision: { every: 10m, run: supervisor, session: managed }
+      coordination: { every: 5m, run: coordinator, session: managed }

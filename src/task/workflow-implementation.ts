@@ -36,6 +36,21 @@ type Submission = { pr: number; head: string };
 type Rework = { attempt: number; previous: WorkflowCandidate };
 class RejectedCandidate extends VerbRefusal {}
 
+function candidateRoute(config: ReturnType<typeof loadConfig>) {
+  const workflow = config.workflow;
+  if (!workflow?.management) return undefined;
+  return {
+    initial: workflow.initial,
+    stages: Object.entries(workflow.stages).map(([id, stage]) => {
+      let operation = stage.criteria.includes('TASK-IMPL') ? 'implementation' : 'delivery';
+      if (stage.terminal) operation = 'terminal';
+      else if ('check' in stage.owner) operation = 'ci';
+      else if ('decision' in stage.owner) operation = stage.owner.decision;
+      return { id, operation, transitions: stage.transitions };
+    }),
+  };
+}
+
 export function implementationRoute(configPath: string, issue: number) {
   const config = loadConfig(configPath);
   assertManagementRunning(config, configPath);
@@ -51,7 +66,7 @@ function resolveImplementationRoute(configPath: string, issue: number, config: R
   const role = workflowRole(config, 'work.submit');
   const profile = config.profiles[config.roles[role].profile];
   const base = installation.params.taskBase ?? defaultBranch.parse(github(`repos/${repository}`)).default_branch;
-  return { project: t3Project(config)!, role, repository, base, reviewBeforeCi: reviewBeforeCi(config), reworkLimit: installation.reworkLimit ?? defaultReworkLimit, branch: `i247/issue-${issue}`,
+  return { project: t3Project(config)!, role, repository, base, reviewBeforeCi: reviewBeforeCi(config), reworkLimit: installation.reworkLimit ?? defaultReworkLimit, taskRoute: candidateRoute(config), branch: `i247/issue-${issue}`,
     model: { instanceId: profile.provider, model: profile.model } };
 }
 

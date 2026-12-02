@@ -21,10 +21,10 @@ export function resolveExecutionTopology(roles: Record<string, unknown>, topolog
 }
 
 /** Render the legacy routing view for workflow installations that omit manual placement. */
-export function resolveConfiguredTopology(roles: Record<string, { permissions: readonly string[] }>, topology: Omit<ExecutionTopologyConfig, 'actors'> & { actors?: ExecutionTopologyConfig['actors'] }, managed: boolean) {
+export function resolveConfiguredTopology(roles: Record<string, { permissions: readonly string[] }>, topology: Omit<ExecutionTopologyConfig, 'actors'> & { actors?: ExecutionTopologyConfig['actors'] }, managed: boolean, assignmentRole?: string) {
   if (topology.actors) return resolveExecutionTopology(roles, { ...topology, actors: topology.actors });
   if (!managed) configProblem('topology.actors', 'Legacy execution requires explicit actor placement', 'One placement per configured role', {});
-  const coordinator = Object.keys(roles).find(role => roles[role].permissions.includes('task.assign'));
+  const coordinator = assignmentRole && Object.hasOwn(roles, assignmentRole) ? assignmentRole : Object.keys(roles).find(role => roles[role].permissions.includes('task.assign'));
   const specialists = ['work.submit', 'review.record', 'acceptance.record'];
   const actors = Object.fromEntries(Object.entries(roles).map(([id, role]) => [
     id, coordinator && id !== coordinator && id !== topology.entrypoint && role.permissions.some(permission => specialists.includes(permission))

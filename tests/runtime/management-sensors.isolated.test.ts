@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/file.js';
-import { boundedManagementSensorLists, roleSensorLists, managementSensorListsFromPath, readManagementSensors, validateRoleSensorLists } from '../../src/runtime/management-sensors.js';
+import { boundedManagementSensorLists, roleSensorLists, managementSensorListsFromPath, readManagementSensors, readScheduledManagementSensors, validateRoleSensorLists } from '../../src/runtime/management-sensors.js';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 import { cliInput } from '../../src/cli/input.js';
 import { startManagement } from '../../src/runtime/start-management.js';
@@ -102,5 +102,28 @@ it('keeps built-in inventory sensors out of periodic T3 turns and retains explic
     config.sensors.flow = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log("{}")'] });
     writeFileSync(path, stringify(config));
     expect(selected()).toEqual([['flow', 'host-load']]);
+  });
+});
+
+it('retains facts and supplies a retry command for a timed-out scheduled sensor', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    config.roles.dispatcher.sensors = ['sample-ok', 'sample-slow'];
+    config.sensors = Object.fromEntries(config.roles.dispatcher.sensors.map(id =>
+      [id, sensorConfigSchema.parse({ command: ['fixture'], timeoutMs: 50 })]));
+    writeFileSync(path, stringify(config));
+    const signal = new AbortController();
+    vi.spyOn(worker, 'sensorProcess').mockImplementation(async (_config, _project, id, _shared, _board, _role, observedSignal) => {
+      expect(observedSignal).toBe(signal.signal);
+      if (id === 'sample-ok') return { confirmed: 1 };
+      throw new worker.SensorAcquisitionFailure({ status: 'pending/slow', reason: 'Observation exceeded its 50 ms deadline' });
+    });
+    const observed = await readScheduledManagementSensors(path, 1, 'dispatcher', signal.signal);
+    expect(observed.confirmed).toMatchObject([{ id: 'sample-ok', data: { confirmed: 1 } }]);
+    expect(observed.unverified).toEqual([{
+      input: 'sample-slow', reason: 'Observation exceeded its 50 ms deadline',
+      retry: `i247 sense --config ${JSON.stringify(path)} --project ${config.id} --sensor sample-slow --role dispatcher --format json`,
+    }]);
+    signal.abort(new Error('cancelled pass'));
+    await expect(readScheduledManagementSensors(path, 1, 'dispatcher', signal.signal)).rejects.toThrow('cancelled pass');
   });
 });

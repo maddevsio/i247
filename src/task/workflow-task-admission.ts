@@ -23,6 +23,7 @@ import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, ma
 
 import { verifyManagementAgentReceipt, verifyManagementQueueCoordinator } from '../runtime/workflow-receipts.js';
 
+import { deliveryStages, readWorkflow } from '../config/workflow.js';
 import { workflowRole } from '../runtime/workflow-role.js';
 export { resumeQueueCandidates, saveQueueCandidateOnStop } from '../runtime/saved-queue-candidate.js';
 
@@ -140,7 +141,12 @@ export async function managementRoute(configPath: string) {
   const coordinator = workflowRole(config, 'task.assign');
   const intervals = managementIntervals(config);
   if (intervals && supervisor === coordinator) throw new VerbRefusal('Continuous observation requires distinct supervisor and coordinator roles.');
-  return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator) };
+  const management = config.workflow?.management;
+  const declarative = management ? {
+    delivery: { ...route(workflowRole(config, 'delivery.execute')), stage: deliveryStages(readWorkflow(config, config)!)[0].id, projectMerge: config.delivery.freshness === 'head-contains-base' },
+    blocker: route(management.escalations.taskBlocked),
+  } : undefined;
+  return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator), ...(declarative ? { declarative } : {}) };
 }
 
 export function approvedWorkflowRequirements(config: FactoryConfig, issue: number, current: string) {
