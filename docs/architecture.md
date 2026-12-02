@@ -41,6 +41,48 @@ eligible checkpoints for recovery.
 | GitHub | Issue requirements and READY events, PR heads, CI runs, decisions and merge evidence | [GitHub transport](github-transport.md) · [CI verification](manual-ci.md) |
 | SQLite | Installation-local assignments and requirement snapshots, queue checkpoints, STOP and outstanding work | [Install and update](install-and-update.md) · [Recovery ADR](adr/active/t3-workflow-execution-and-recovery.md) |
 
+## Configuration and command boundaries
+
+The selected project configuration supplies the tracked structure. i247
+applies the selected operational store's overrides and validates the effective
+configuration on each invocation. Use `i247 config show` to inspect effective
+values and their sources, and `i247 config reference` to find available
+settings. Native fields and label-based metadata use the same task command
+boundary. [Operational configuration](operational-config.md) ·
+[Task metadata](native-metadata.md)
+
+CLI requests share validation across flags, JSON, and Markdown input. Startup
+role and session supply the actor identity. i247 checks that identity and the
+assignment before a write. Pending publications retain receipts for readback
+before another attempt. Progress goes to stderr and structured command results
+stay on stdout. [Interfaces](interfaces.md) · [Task commands](task-verbs.md)
+
+## Delivery evidence and recovery
+
+Exact-candidate CI ties checks to a specific head, base, and tested commit.
+Delivery rechecks the candidate and current base before merging and verifies the
+result afterward. In batch mode, CI tests an ordered merge chain and delivery
+verifies each merged prefix before continuing. When an external write has an
+uncertain outcome, inspect the recorded intent and GitHub state before retrying.
+[Exact-candidate CI](adr/active/exact-candidate-ci.md) ·
+[Delivery freshness](adr/active/validate-delivery-freshness-on-the-merge-result.md) ·
+[Delivery commands](task-verbs.md)
+
+## Recurring work and observations
+
+T3 management can schedule periodic passes for configured roles. The
+installation retains the next due time and pending reports across management
+replacement. Installations using the foreground scheduler reconnect through
+`i247 schedule loop`. Its lock prevents overlapping writers and its recovery
+uses observed process identity. [Periodic T3 roles](configuration.md#periodic-t3-management-roles) ·
+[External schedules](external-schedules.md)
+
+Sensors such as lead time, CI timing, and message load derive observations
+from bounded samples and report unknown when evidence is unavailable. Sensor
+output goes to the configured audience and can inform a workflow decision.
+[Sensor development](sensor-development.md) · [CI observations](ci-brief.md) ·
+[Board](board.md)
+
 ## Source placement
 
 | Change | Owning code |
