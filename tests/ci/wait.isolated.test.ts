@@ -44,6 +44,7 @@ it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and
   vi.useFakeTimers();
   vi.setSystemTime(new Date(run.created_at));
   vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
+  vi.mocked(childProcess.spawnSync).mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) } as ReturnType<typeof childProcess.spawnSync>);
   github('queued', null);
   const progress = vi.fn<(message: string) => void>();
   const waiting = waitForCi(waitConfig(), { project: 'example', sha: candidateSha }, progress, { discover: true });
@@ -55,7 +56,7 @@ it.each(['success', 'failure', 'cancelled'])('waits through discovery, queue and
   await vi.advanceTimersByTimeAsync(60000);
   expect(await waiting).toMatchObject({ status: conclusion, candidate_sha: candidateSha, run: { id: run.id } });
   const paths = vi.mocked(childProcess.spawnSync).mock.calls.map(call => (call[1] as string[]).filter(value => value !== '--include').at(-1));
-  expect(paths.filter(path => path!.includes('/workflows/'))).toHaveLength(2);
+  expect(paths.filter(path => path!.includes('/workflows/'))).toHaveLength(3);
 });
 
 it('bounds queued waits to 30 minutes with capped backoff and timeout evidence', async () => {

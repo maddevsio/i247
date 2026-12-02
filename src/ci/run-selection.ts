@@ -8,8 +8,13 @@ export function discoverRun(context: RunObservation) {
   const { root, source, testedSha, evidence, input } = context;
   const finish = (status: Parameters<typeof ciResult>[1], reason: string) => ciResult(evidence, status, reason);
   const inspect = (runId: string) => inspectRun(context, runId);
-  const runs = workflowRuns(root, source.workflow, input.mode === 'merge-result' ? [evidence.base_sha!, input.sha] : [testedSha]);
+  let runs = workflowRuns(root, source.workflow, input.mode === 'merge-result' ? [evidence.base_sha!, input.sha] : [testedSha]);
   if (!runs) return finish('unavailable', 'incomplete_runs');
+  if (input.mode === 'head' && runs.length === 0) {
+    // GitHub can omit a visible run from its SHA-filtered index. Read one recent page.
+    runs = ciCollection(`${root}/actions/workflows/${source.workflow}/runs?per_page=30`, 'workflow_runs', ciRunsSchema, () => true)!
+      .filter(run => run.head_sha === testedSha);
+  }
   const candidates = runs.filter(run => run.id > (input.afterRun ?? 0) && ['push', 'workflow_dispatch'].includes(run.event)).filter(run => input.mode !== 'merge-result' || [true, false].some(short => run.display_title === mergeResultTitle(input.pr, testedSha, input.sha, evidence.base_sha!, short))).sort((a, b) => b.id - a.id);
   if (candidates.length === 0) return finish('no-run', 'no_matching_run');
   // A separate cancellation/pending run does not invalidate verified green at this SHA.

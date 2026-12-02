@@ -128,7 +128,7 @@ it('detects a head change during ancestry observation and preserves unavailable 
 it('uses localCheck in reduced readiness observations and tolerates older evidence', () => {
   const f = fixture();
   const contract = { ...f.config.githubReadiness!, localCheck: 'quick' as const };
-  f.read.mockReturnValueOnce({ total_count: 0, workflow_runs: [] });
+  f.read.mockReturnValueOnce({ total_count: 0, workflow_runs: [] }).mockReturnValueOnce({ total_count: 0, workflow_runs: [] });
   const observed = ciSnapshot(contract, { sha: head });
   expect(ciNext(observed, 'feature', '17').next).toContain('make quick locally');
   const legacy = { ...nativeCiEvidence(), status: 'stale' as const, reason: 'superseded_by_newer_run' };

@@ -19,7 +19,7 @@ it('binds exact-head pinned CI and explicit dispatch with no existing run', asyn
   reply(pull, run, { total_count: 1, jobs: [job] });
   vi.mocked(child.execFileSync).mockReturnValue(JSON.stringify({ total_count: 0, workflow_runs: [] }));
   await assertBudget('pinned exact-head CI', () => runCli(['ci-status', ...args, '--run', '42'], () => {}));
-  reply(pull, { total_count: 0, workflow_runs: [] }, { head: { sha: candidateSha }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
+  reply(pull, { total_count: 0, workflow_runs: [] }, { total_count: 0, workflow_runs: [] }, { head: { sha: candidateSha }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
   // Dispatch uses the same boundary, with opaque gh workflow internals kept unknown.
   vi.mocked(child.spawnSync).mockReturnValue({ status: 0, stdout: '' } as ReturnType<typeof child.spawnSync>);
   await assertBudget('dispatch missing CI', () => runCli(['ci-dispatch', ...args], () => {}));

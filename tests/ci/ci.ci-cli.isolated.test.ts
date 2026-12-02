@@ -18,7 +18,7 @@ it('suggests explicit exact-ref/SHA commands without executing them and distingu
     expect(next).toMatchObject({ state: conclusion === 'cancelled' ? 'cancelled' : 'manual-retry', command: `i247 ci-dispatch --pr '4' --sha '${head}' --ref 'feature'` });
     expect(next.inspect).toContain('--log-failed');
   }
-  reply({ total_count: 0, workflow_runs: [] });
+  reply({ total_count: 0, workflow_runs: [] }, { total_count: 0, workflow_runs: [] });
   const missing = ciSnapshot(config(), { project: 'example', sha: head });
   const suggestion = ciNext(missing, "feat/a'$(id)", '4');
   expect(suggestion).toMatchObject({ state: 'needs-ci', sha: head, ref: "feat/a'$(id)", inspect: null });
@@ -40,7 +40,7 @@ it('binds optional PR context to exact HEAD and generates its dispatch identity 
   reply({ ...pull, head: { sha: merge } });
   expect(ciSnapshot(config(), { project: 'example', sha: head, pr: '4' })).toMatchObject({ status: 'stale', reason: 'pr_identity_changed' });
   const write = vi.fn<(text: string) => void>();
-  reply({ ...pull, state: 'open' }, { total_count: 0, workflow_runs: [] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
+  reply({ ...pull, state: 'open' }, { total_count: 0, workflow_runs: [] }, { total_count: 0, workflow_runs: [] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
   await cli.runCli(['--format', 'json', '--config', fixtureFile.path, 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
   const observed: unknown = JSON.parse(write.mock.calls[0][0]);
   expect(observed).toHaveProperty('brief.identity', 'PR #4 · aaaaaaa');
@@ -54,7 +54,7 @@ it('exposes a DB-free JSON CLI and rejects invalid invocation', async () => {
   reply(run, { total_count: 1, jobs: [job] });
   await cli.runCli(['--format', 'json', '--config', fixtureFile.path, 'ci-status', '--sha', head, '--run', '42'], write);
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ status: 'success' });
-  reply({ total_count: 0, workflow_runs: [] });
+  reply({ total_count: 0, workflow_runs: [] }, { total_count: 0, workflow_runs: [] });
   await cli.runCli(['--format', 'json', '--config', fixtureFile.path, 'ci-status', '--sha', head, '--ref', 'feature'], write);
   expect(JSON.parse(write.mock.calls.at(-1)![0])).toMatchObject({ next: { state: 'needs-ci', ref: 'feature', sha: head } });
   expect(() => cli.runCli(['ci-status'], write)).toThrow('Usage: i247 ci-status --pr N');
@@ -69,7 +69,7 @@ it('derives omitted PR head and branch independently and preserves an explicit m
   const pull = { head: { sha: head, ref: 'live-feature' }, merge_commit_sha: null, state: 'open' };
   const args = ['--format', 'json', '--config', fixtureFile.path, 'ci-status', '--pr', '4'];
   for (const identity of [[], ['--sha', head], ['--ref', 'selected-feature']]) {
-    reply(pull, pull, { total_count: 0, workflow_runs: [] }, { ...pull, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
+    reply(pull, pull, { total_count: 0, workflow_runs: [] }, { total_count: 0, workflow_runs: [] }, { ...pull, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
     await cli.runCli([...args, ...identity], write);
     const result: unknown = JSON.parse(write.mock.calls.at(-1)![0]);
     expect(result).toMatchObject({ candidate_sha: head, status: 'no-run', next: { state: 'needs-ci', ref: identity[0] === '--ref' ? 'selected-feature' : 'live-feature' } });
@@ -98,7 +98,7 @@ it('requires a configured CI source to look up a PR while preserving explicit ob
 
 it('routes standalone CLI CI through the selected target and rejects missing selection', async () => {
   const write = vi.fn<(text: string) => void>();
-  reply({ total_count: 0, workflow_runs: [] });
+  reply({ total_count: 0, workflow_runs: [] }, { total_count: 0, workflow_runs: [] });
   await cli.runCli(['--format', 'json', '--config', targets.path, 'ci-status', '--sha', head], write);
   expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ repository: 'example/alpha', workflow: 'alpha.yml', status: 'no-run' });
   expect(vi.mocked(childProcess.spawnSync).mock.calls[0][1]).toContain(`repos/example/alpha/actions/workflows/alpha.yml/runs?head_sha=${head}&per_page=100`);
@@ -114,7 +114,7 @@ it('isolates identical PR and SHA observations across both configured targets', 
   const write = vi.fn<(text: string) => void>();
   for (const project of ['alpha', 'beta']) {
     vi.mocked(childProcess.spawnSync).mockClear();
-    reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { total_count: 0, workflow_runs: [] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
+    reply({ head: { sha: head }, merge_commit_sha: null, state: 'open' }, { total_count: 0, workflow_runs: [] }, { total_count: 0, workflow_runs: [] }, { head: { sha: head }, base: { ref: 'main' }, mergeable: true }, { behind_by: 0 });
     await cli.runCli(['--format', 'json', '--config', targets.paths[project], 'ci-status', '--sha', head, '--pr', '4', '--ref', 'feature'], write);
     const observed: unknown = JSON.parse(write.mock.calls.at(-1)![0]);
     expect(observed).toMatchObject({ repository: `example/${project}`, workflow: `${project}.yml`, candidate_sha: head, pr: '4', status: 'no-run' });
