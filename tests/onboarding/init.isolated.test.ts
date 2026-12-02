@@ -1,3 +1,5 @@
+import { startupInputs } from '../../src/bootstrap/project.js';
+import { workflowSequence } from '../../src/bootstrap/workflow-guidance.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -188,6 +190,40 @@ it.each([
   ['managed report', /schedules.supervision.reportTo: Managed passes already report/, (config: ReturnType<typeof parseDocument>) => {
     config.setIn(['workflow', 'management', 'schedules', 'supervision', 'reportTo'], 'coordinator');
   }],
+  ['missing repository', /githubReadiness.repository: Missing task repository/, (config: ReturnType<typeof parseDocument>) => {
+    config.delete('githubReadiness');
+    config.setIn(['workflow', 'stages'], { done: { terminal: true } });
+    config.setIn(['workflow', 'initial'], 'done');
+  }],
+  ['terminal outgoing edge', /stages.done.transitions: Terminal stages cannot transition/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'stages', 'done', 'transitions'], [{ when: 'restart', to: 'implementation' }]);
+  }],
+  ['wrong terminal edge', /stages.delivery.transitions.*Terminal stages require verified delivery/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'stages', 'delivery', 'transitions', 0, 'when'], 'base-ci-refresh-required');
+  }],
+  ['wrong initial operation', /workflow.initial: Initial stage must record implementation evidence/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'initial'], 'ci');
+  }],
+  ['implementation permission', /implementation.owner.roles: Implementation needs one authorized role/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'stages', 'implementation', 'owner', 'roles'], ['coordinator']);
+  }],
+  ['ambiguous implementation operation', /stages.duplicate: Ambiguous implementation operation/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'stages', 'duplicate'], config.getIn(['workflow', 'stages', 'implementation']));
+    config.setIn(['workflow', 'stages', 'review', 'transitions', 1, 'to'], 'duplicate');
+  }],
+  ['successful cycle', /transitions: Successful route cycles without verified delivery/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'stages', 'review', 'transitions', 0, 'to'], 'ci');
+    config.setIn(['workflow', 'stages', 'review', 'transitions', 1, 'to'], 'acceptance');
+  }],
+  ['unrepresentable duration', /ci.waitInitial: Invalid duration/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['ci', 'waitInitial'], '100000000000000000000d');
+  }],
+  ['unsupported decision operation', /stages.review.owner.decision: Unsupported decision operation/, (config: ReturnType<typeof parseDocument>) => {
+    const policy: unknown = config.getIn(['githubReadiness', 'decisions', 'review']);
+    config.deleteIn(['githubReadiness', 'decisions', 'review']);
+    config.setIn(['githubReadiness', 'decisions', 'audit'], policy);
+    config.setIn(['workflow', 'stages', 'review', 'owner', 'decision'], 'audit');
+  }],
   ['missing transition', /stages.ci.transitions: Missing transition for candidate-changes-required/, (config: ReturnType<typeof parseDocument>) => {
     config.deleteIn(['workflow', 'stages', 'ci', 'transitions', 1]);
   }],
@@ -222,5 +258,23 @@ it.each([
     const config = parseDocument(renderInitialConfig(directory.path, workflow).text);
     edit(config);
     expect(() => parseConfig(config.toJS(), directory.path)).toThrow(diagnostic);
+  } finally { directory.remove(); }
+});
+
+it('briefs optional schedules, a separate recipient and the named CI gate', () => {
+  const directory = fixture();
+  try {
+    const yaml = parseDocument(renderInitialConfig(directory.path, workflow).text);
+    yaml.deleteIn(['workflow', 'management', 'schedules']);
+    const read = () => {
+      const config = parseConfig(yaml.toJS(), directory.path);
+      return workflowSequence(startupInputs(config, 'coordinator', config.id));
+    };
+    expect(read()).toContain('Schedules none');
+    expect(read()).toContain('ci (required-ci)');
+    yaml.setIn(['workflow', 'management', 'schedules', 'audit'], {
+      every: '1d', run: 'reviewer', session: 'separate', reportTo: 'supervisor',
+    });
+    expect(read()).toContain('audit runs reviewer every 1d in a separate session, reports to supervisor');
   } finally { directory.remove(); }
 });

@@ -99,6 +99,10 @@ it('keeps built-in inventory sensors out of periodic T3 turns and retains explic
     const selected = () => boundedManagementSensorLists(path, ['dispatcher'], []);
     writeFileSync(path, stringify(config));
     expect(selected()).toEqual([['host-load']]);
+    const scheduled = await readScheduledManagementSensors(path, 1, 'dispatcher', new AbortController().signal);
+    expect(scheduled.unverified).toEqual(expect.arrayContaining([
+      expect.objectContaining({ input: 'flow', reason: 'Full inventory requires a separate observation' }),
+    ]));
     config.sensors.flow = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log("{}")'] });
     writeFileSync(path, stringify(config));
     expect(selected()).toEqual([['flow', 'host-load']]);

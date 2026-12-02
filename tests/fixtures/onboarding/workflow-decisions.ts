@@ -1,3 +1,8 @@
+import * as ci from '../../../src/ci/workflow-ci.js';
+import * as receipts from '../../../src/runtime/workflow-receipts.js';
+import * as admission from '../../../src/task/workflow-task-admission.js';
+import * as publication from '../../../src/cli/verb-publication.js';
+import * as github from '../../../src/pr/observation.js';
 import { recordQueueAssignment } from '../../../src/runtime/management-queue-state.js';
 import { writeT3WorkflowJournal } from '../workflow-implementation/journal.js';
 import * as fs from 'node:fs';
@@ -70,4 +75,25 @@ export async function recordFixtureQueuedRecovery(config: FactoryConfig, path: s
     steps: [{ name: 'run-queued-task-878/start', kind: 'step', status: 'completed', result: 'child', threadId: null, environmentId: null }],
   }], 'parent');
   return { key, assignment, candidate };
+}
+
+export function mockDecisions(head: string, revision: { base: string; tested: string }, comment: string, created_at: string) {
+  const currentScope = vi.spyOn(admission, 'assignWorkflowTask');
+  const verifiedCi = { status: 'success' as const, reason: 'verified', ...revision, run: 'run', wait: false, waitMs: 1000, waitMaxMs: 1000, timeoutMs: 1000, attempts: 1, rework: null, retryable: false, runId: 42 };
+  const checkCi = vi.spyOn(ci, 'checkWorkflowCi').mockResolvedValue(verifiedCi);
+  vi.spyOn(github, 'verifyBodyWriter').mockImplementation(() => {});
+  const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });
+  const notes = new Map<string, { html_url: string; created_at: string; body: string; user: { login: string } }>();
+  const read = vi.spyOn(github, 'github').mockImplementation(endpoint => notes.get(endpoint));
+  const publish = vi.spyOn(publication, 'publishReviewComment').mockImplementation((settings, _pr, sha, verdict, text, request, marker = 'Review') => {
+    const acceptanceId = verdict === 'reject' ? 3 : 2;
+    const reviewId = notes.has(`repos/${settings.repository}/issues/comments/1`) ? 4 : 1;
+    const id = marker === 'Review' ? reviewId : acceptanceId;
+    const url = comment + id;
+    notes.set(`repos/${settings.repository}/issues/comments/${id}`, {
+      html_url: url, created_at, body: publication.decisionCommentBody(sha, verdict, text, request, marker), user: { login: settings.bodyWriter },
+    });
+    return url;
+  });
+  return { currentScope, checkCi, verify, read, publish, verifiedCi };
 }
