@@ -10,7 +10,7 @@ import { finishQueueAssignment, recordQueueAssignment } from '../../src/runtime/
 import { launchManagement } from '../../src/runtime/restart-management.js';
 import { loadConfig } from '../../src/config/file.js';
 import { acknowledgeManagementRolePass, readManagementBlocker, readManagementRolePass, recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
-import { resumeQueueCandidates, saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';
+import { resumeQueueCandidates, saveQueueCandidateOnStop, retainInterruptedQueueTask } from '../../src/runtime/saved-queue-candidate.js';
 import { batchReady, readBatchPlan, registerBatchReady, saveBatchPlan } from '../../src/delivery/workflow-batch-state.js';
 import { pendingWorkflowDelivery, rememberWorkflowDelivery } from '../../src/delivery/workflow-delivery-state.js';
 
@@ -85,12 +85,16 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
         await retainBatch(config, path, assignment);
         delivery = await rememberWorkflowDelivery(config, path, { assignment, candidate }, 'main', revision);
       }
+      await expect(retainInterruptedQueueTask(path, assignment)).resolves.toBe(false);
       await stopManagement(config, key);
       await expect(requireWorkflowSelection(config, key, assignment.issue, true)).resolves.toEqual(assignment);
       await expect(recordQueueAssignment(config, key, { ...work, issue: 879 }, approve)).rejects.toThrow('STOP is active');
       if (!delivery) await expect(saveQueueCandidateOnStop(path, assignment)).rejects.toThrow('could not save the current queue candidate');
       await recordWorkflowCandidate(config, key, assignment, worker, candidate);
       await expect(saveQueueCandidateOnStop(path, assignment, progress ?? undefined)).resolves.toBe(true);
+      await updateManagement(config, key, database => database.prepare(
+        'UPDATE workflow_queue_task SET checkpoint = ? WHERE run = ?').run(`resumed-candidate-${assignment.issue}`, assignment.run));
+      await expect(retainInterruptedQueueTask(path, assignment)).resolves.toBe(true);
       await saveWorkflowDecision(config, key, assignment, candidate, review, publication, 'review', true);
       writeT3WorkflowJournal(home, [{
         run: { ...prior, status: 'completed', parentRunId: null }, steps: [],
