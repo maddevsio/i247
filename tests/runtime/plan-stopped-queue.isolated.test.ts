@@ -1,0 +1,132 @@
+import { runCli } from '../../src/cli/cli.js';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { expect, it, vi } from 'vitest';
+import { loadConfig } from '../../src/config/file.js';
+import { bindWorkflowImplementer, managementKey, readManagement, recordManagementRun, recordWorkflowCandidate, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
+import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
+import { planStoppedQueue } from '../../src/runtime/plan-stopped-queue.js';
+import { launchManagement } from '../../src/runtime/restart-management.js';
+import { resumeQueueCandidates, saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';
+import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
+
+const parent = '1'.repeat(32);
+const child = '2'.repeat(32);
+const candidateHead = 'a'.repeat(40);
+const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40), runId: null };
+const coordinator = { threadId: 'coordinator', environment: 'fixture' };
+
+function history(root: string, outcome = 'failed', tested = 'Local tests passed.') {
+  const step = { status: 'completed', kind: 'step' as const, threadId: null, environmentId: null };
+  writeT3WorkflowJournal(root, [
+    { run: { runId: parent, workflow: 'i247-management', parentRunId: null, status: 'stopped' },
+      steps: [{ ...step, name: 'run-queued-task-709/start', result: child }] },
+    { run: { runId: child, workflow: 'i247-task-implementation', parentRunId: parent, status: 'cancelled' },
+      steps: [
+        { ...step, name: 'review-ci-0-initial', result: { stopped: false, value: revision } },
+        { ...step, kind: 'agent', name: 'decision-review', result: { head: candidateHead, base: revision.base, tested, verdict: 'changes', notes: 'Keep this review.' } },
+        { ...step, name: 'record-review', status: outcome, result: null },
+      ] },
+  ], parent);
+}
+
+function commitRefs(root: string) {
+  const git = (...args: string[]) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  git('init');
+  return [927, 964].map(issue => {
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', String(issue));
+    const head = git('rev-parse', 'HEAD');
+    git('update-ref', `refs/i247-recovery/${parent.slice(0, 8)}/issue-${issue}`, head);
+    return { issue, head };
+  });
+}
+
+it('previews and recovers one paused review and two local commits without replacing their workers', async () => {
+  await withStartupFixture(async ({ config: base, root, path }) => {
+    writeFileSync(path, String(declarativeStartupYaml(base, { environmentId: 'fixture', ref: 'i247-management', project: 'fixture' })));
+    const config = loadConfig(path);
+    config.tasks.maxActive = 3;
+    const key = managementKey(path);
+    vi.stubEnv('T3CODE_HOME', root);
+    try {
+      history(root);
+      const tasks = [{ issue: 709, head: candidateHead, child }, ...commitRefs(root)];
+      await recordManagementRun(config, key, () => ({ runId: parent, workflow: 'i247-management', status: 'running' }));
+      for (const { issue } of tasks) {
+        const assignment = (await recordQueueAssignment(config, key, { parent, checkpoint: `selection-${issue}`, coordinator, issue },
+          () => ({ requirements: 'approved', external: [] })))!;
+        const worker = { ...coordinator, threadId: `worker-${issue}` };
+        await bindWorkflowImplementer(config, key, assignment, worker);
+        if (issue === 709) await recordWorkflowCandidate(config, key, assignment, worker, { repository: 'team/target', pr: 972, head: candidateHead });
+      }
+      const manifest = { parent, tasks };
+      await expect(planStoppedQueue(path, manifest)).rejects.toThrow('requires STOP');
+      await stopManagement(config, key);
+      await verifyRefusals(path, root, manifest);
+      const preview = await planStoppedQueue(path, manifest);
+      expect(preview[0]).toMatchObject({ reviewNotes: 'Keep this review.', progress: revision });
+      const manifestPath = join(root, 'recovery.json');
+      writeFileSync(manifestPath, JSON.stringify(manifest));
+      const output: string[] = [];
+      await runCli(['start', '--config', path, '--mode', 'apply-queue-recovery', '--input-file', manifestPath], text => output.push(text));
+      const applied = await planStoppedQueue(path, manifest);
+      expect(JSON.parse(output.join(''))).toEqual(applied);
+      expect(await planStoppedQueue(path, { parent, tasks: [{ issue: 709, head: candidateHead }] }, true))
+        .toMatchObject([{ issue: 709, unchanged: true }]);
+      expect(applied.map(row => row.checkpoint)).toEqual(tasks.map(row => `suspended-candidate-${row.issue}`));
+      await updateManagement(config, key, database => database.prepare(
+        "UPDATE workflow_queue_checkpoint SET progress = '{}' WHERE run = ?").run(applied[0].run));
+      await expect(planStoppedQueue(path, manifest, true)).rejects.toThrow('overwrite existing progress');
+      await updateManagement(config, key, database => database.prepare(
+        'UPDATE workflow_queue_checkpoint SET progress = ? WHERE run = ?').run(JSON.stringify(preview[0].progress), applied[0].run));
+      await launchManagement(config, path, key, () => ({ runId: 'replacement', workflow: 'i247-management', status: 'running' }));
+      const restored = await resumeQueueCandidates(path, 'replacement', coordinator);
+      expect(restored).toMatchObject([
+        { worker: { threadId: 'worker-709' }, candidate: { pr: 972, head: candidateHead }, progress: { stage: 'review' } },
+        { worker: { threadId: 'worker-927' }, candidate: null, recoveryHead: tasks[1].head },
+        { worker: { threadId: 'worker-964' }, candidate: null, recoveryHead: tasks[2].head },
+      ]);
+      expect(await saveQueueCandidateOnStop(path, restored[1].assignment)).toBe(false);
+      expect(await resumeQueueCandidates(path, 'replacement', coordinator)).toHaveLength(3);
+      await recordWorkflowCandidate(config, key, restored[2].assignment, restored[2].worker,
+        { repository: config.githubReadiness!.repository, pr: 975, head: tasks[2].head });
+      expect(await resumeQueueCandidates(path, 'replacement', coordinator)).toMatchObject([
+        {}, { recoveryHead: tasks[1].head }, { candidate: { pr: 975 }, progress: null },
+      ]);
+      await stopManagement(config, key);
+      expect(await saveQueueCandidateOnStop(path, restored[1].assignment)).toBe(true);
+      const readback = readManagement(config, path, database => database.prepare(
+        'SELECT progress FROM workflow_queue_checkpoint WHERE run = ?').get(restored[1].assignment.run));
+      expect(readback?.progress).toBe(JSON.stringify({ recoveryHead: tasks[1].head }));
+    } finally { vi.unstubAllEnvs(); }
+  });
+});
+
+async function verifyRefusals(path: string, root: string, manifest: { parent: string; tasks: { issue: number; head: string; child?: string }[] }) {
+  await expect(planStoppedQueue(path, { parent, tasks: [manifest.tasks[0], manifest.tasks[0]] })).rejects.toThrow('appear once');
+  await expect(planStoppedQueue(path, { parent, tasks: [{ ...manifest.tasks[1], head: candidateHead }] }, true)).rejects.toThrow('expected local commit');
+  await expect(planStoppedQueue(path, { parent, tasks: [{ issue: 709, head: candidateHead }] }))
+    .rejects.toThrow('exact candidate head and child run');
+  await expect(planStoppedQueue(path, { parent, tasks: [{ ...manifest.tasks[0], child: '3'.repeat(32) }] }))
+    .rejects.toThrow('did not confirm the child');
+  history(root, 'completed');
+  await expect(planStoppedQueue(path, manifest)).rejects.toThrow('lacks the completed review');
+  history(root, 'failed', revision.tested);
+  await expect(planStoppedQueue(path, manifest)).rejects.toThrow('malformed tested field');
+  history(root);
+}
+
+it('requires a declarative installation, persisted state and an explicit manifest', async () => {
+  await withStartupFixture(async ({ config, path, root }) => {
+    const manifest = { parent, tasks: [{ issue: 709, head: candidateHead, child }] };
+    await expect(planStoppedQueue(path, manifest)).rejects.toThrow('declarative review stage');
+    const yaml = declarativeStartupYaml(config, { environmentId: 'fixture', ref: 'i247-management', project: 'fixture' });
+    yaml.set('state', { directory: join(root, 'empty') });
+    writeFileSync(path, String(yaml));
+    await expect(planStoppedQueue(path, manifest)).rejects.toThrow('No saved installation state');
+    await expect(runCli(['start', '--config', path, '--mode', 'plan-queue-recovery'], () => {}))
+      .rejects.toThrow('Pass --config and --input-file');
+  });
+});

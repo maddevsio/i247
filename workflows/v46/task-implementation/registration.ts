@@ -37,7 +37,7 @@ export function* recordImplementation({ pr, head }: typeof submission.Type, atte
 }
 
 type Candidate = typeof candidateType.Type;
-type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: { ordinal: number }; resume?: { candidate: Candidate | null; reconciliation?: { retiredHead: string } } };
+type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: { ordinal: number }; resume?: { candidate: Candidate | null; reconciliation?: { retiredHead: string }; recoveryHead?: string } };
 
 export function workerOps(input: typeof runtime.Type) {
   return import(new URL('../task/workflow-implementation.js', input.runtimeRoot).href) as Promise<typeof import('../../../src/task/workflow-implementation.js')>;
@@ -53,11 +53,13 @@ function* requestImplementation(input: Input, worker: T3Thread, { prior, rework,
 }) {
     const { assignment } = input;
     const step = attempt ? `rework-implementation-${attempt}` : 'implement-approved-issue';
+    const recovered = input.resume?.recoveryHead;
+    const recoveryBrief = recovered ? `Recover your existing local work at ${recovered} from the retained worktree. Verify the commit before proceeding and preserve it. ` : '';
     const work = yield* T3.agent(step, {
       thread: worker,
       brief: prior
         ? `Revise PR https://github.com/${prior.repository}/pull/${prior.pr} at ${prior.head}. ${rework} Stay within approved issue #${assignment.issue}. Run make ${route.localCheck} and push a new commit to the same branch and PR. Return its number and full head SHA as pr and head. Leave CI, decisions and delivery to the workflow.`
-        : `Implement only the approved scope at https://github.com/${route.repository}/issues/${assignment.issue}. ${rework ? `Previous submission refused: ${rework} ` : ''}Run make ${route.localCheck}, push ${route.branch} and open one ready PR into ${route.base} with a separate Closes #${assignment.issue} line. Return pr and full head SHA. Leave CI, decisions and delivery to the workflow.`,
+        : `Implement only the approved scope at https://github.com/${route.repository}/issues/${assignment.issue}. ${recoveryBrief}${rework ? `Previous submission refused: ${rework} ` : ''}Run make ${route.localCheck}, push ${route.branch} and open one ready PR into ${route.base} with a separate Closes #${assignment.issue} line. Return pr and full head SHA. Leave CI, decisions and delivery to the workflow.`,
       returns: submission,
     });
     const candidateRework = prior ? { attempt, previous: prior } : null;

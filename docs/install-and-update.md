@@ -320,3 +320,28 @@ are terminal, update to v45 and start with the same declarative state directory.
 Saved candidates resume serially before fresh READY work. The replacement reuses
 published decisions only when the exact revision still matches. A review that
 never published requires an independent reviewer to confirm the findings.
+
+For an unsuspended v44 queue, keep STOP active, back up the state and retain
+each worker worktree and T3 journal. Prepare a JSON manifest with the
+management run ID in `parent` and a `tasks` array. Each row contains the
+numeric `issue` and full `head`. Include `child` for the registered candidate
+with a failed review record. For a local commit without a registered PR,
+retain the commit at `refs/i247-recovery/<first eight parent characters>/issue-N`
+in the source repository. Set `repositoryPath` to its absolute checkout path
+if the management checkout has a separate Git database.
+
+From a verified build of the recovery release, run the preview before applying.
+Apply writes and reads back the checkpoints atomically.
+
+```sh
+i247 start --config /absolute/i247.yaml --mode plan-queue-recovery --input-file /absolute/recovery.json
+i247 start --config /absolute/i247.yaml --mode apply-queue-recovery --input-file /absolute/recovery.json
+```
+
+Check the returned worker, scope, head and stage for every issue. The review
+notes are available in the preview for the independent reviewer and are never
+published by the recovery command. After apply, cancel only the identified old
+children and bring the old management run to a terminal state. Start v46 with
+the same installation and `tasks.maxActive: 1` to continue one task at a time.
+Local work continues on its assigned thread and passes through ordinary PR
+registration, CI and decisions.

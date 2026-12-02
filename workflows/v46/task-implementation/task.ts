@@ -11,7 +11,7 @@ const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.Strin
 const publication = Schema.Struct({ publication: Schema.String, approved: Schema.Boolean });
 const recheckType = Schema.Struct({ candidate: candidateType, ordinal: Schema.Number, project: Schema.String, declarative: Schema.optional(Schema.Boolean), correction: Schema.optional(Schema.String) });
 const maximumDeliveryCorrections = 5;
-export const resumedCandidate = Schema.Struct({ candidate: Schema.NullOr(candidateType), worker: workerType, progress: Schema.NullOr(candidateProgress), reconciliation: Schema.optional(Schema.Struct({ retiredHead: Schema.String })) });
+export const resumedCandidate = Schema.Struct({ candidate: Schema.NullOr(candidateType), worker: workerType, progress: Schema.NullOr(candidateProgress), recoveryHead: Schema.optional(Schema.String), reconciliation: Schema.optional(Schema.Struct({ retiredHead: Schema.String })) });
 type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: typeof recheckType.Type; resume?: typeof resumedCandidate.Type; stage?: string };
 type Candidate = typeof candidateType.Type;
 
@@ -20,7 +20,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 45, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
+  version: 46, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
 }, Effect.fn(function* (input: Input) {
   if (input.recheck) return yield* recheckCandidate(input, input.recheck);
   return yield* implement(input);
@@ -109,7 +109,16 @@ function* runCandidateRoute(input: Input, route: typeof setup.Type, candidate: C
 }
 
 function* implementationWorker(input: Input, route: typeof setup.Type) {
-  if (input.resume) return { worker: input.resume.worker, bound: input.resume.worker };
+  if (input.resume) {
+    const worker = input.resume.worker;
+    if (input.resume.recoveryHead) {
+      const stopped = yield* checkpoint('check-local-recovery-stop', Schema.Boolean, async () =>
+        (await taskOperations(input.runtimeRoot)).saveQueueCandidateOnStop(input.configPath, input.assignment));
+      if (stopped) return yield* T3.stop(savedForRestart);
+      yield* openRole('open-implementer', input, route.role, input.assignment.issue, { thread: worker });
+    }
+    return { worker, bound: worker };
+  }
   const { assignment, configPath } = input;
   const worker = yield* openRole('open-implementer', input, route.role, assignment.issue,
     worktreeTarget(route.project, route.model, `i247 implementer #${assignment.issue}`, `origin/${route.base}`, route.branch, true));
