@@ -50,6 +50,18 @@
         "api",
         "--hostname",
         "github.com",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?per_page=30"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
         "repos/maddevsio/project-24-7/pulls/17"
       ],
       "stdout": {
@@ -116,6 +128,18 @@
         "--hostname",
         "github.com",
         "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100"
+      ],
+      "stdout": {
+        "total_count": 0,
+        "workflow_runs": []
+      }
+    },
+    {
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "repos/maddevsio/project-24-7/actions/workflows/check.yml/runs?per_page=30"
       ],
       "stdout": {
         "total_count": 0,
