@@ -61,3 +61,29 @@ it.each([
     } finally { database.close(); }
   });
 });
+
+it('sends exact-head CI to the PR branch once after a legacy intent', async () => {
+  await withStartupFixture(async ({ config, root }) => {
+    config.delivery.freshness = 'head-contains-base';
+    config.ci.precedence = 'never';
+    vi.stubEnv('XDG_CACHE_HOME', root);
+    vi.spyOn(contract, 'dispatchContractGuidance').mockReturnValue(null);
+    const write = vi.spyOn(transport, 'githubExec').mockReturnValue('');
+    const dispatch = (base_ref?: string) =>
+      dispatchCi(config, config.id, 17, candidateSha, 'feature', { ...missing, base_ref });
+    // The legacy key omitted the actual dispatch target, including when it was the base.
+    dispatch();
+    dispatch('feature');
+    expect(write).toHaveBeenCalledOnce();
+    write.mockClear();
+
+    dispatch('main');
+    dispatch('main');
+    expect(write).toHaveBeenCalledOnce();
+    expect(write.mock.calls[0][1]).toEqual([
+      'workflow', 'run', 'check.yml', '--repo', 'maddevsio/i247', '--ref', 'feature',
+      '--field', `expected_sha=${candidateSha}`,
+      '--field', 'candidate_short_sha=aaaaaaa', '--field', 'candidate_ref=feature', '--field', 'candidate_pr=17',
+    ]);
+  });
+});
