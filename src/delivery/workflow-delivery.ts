@@ -188,9 +188,6 @@ const mergedParents = z.object({ parents: z.array(z.object({ sha: commitShaSchem
 
 async function recoverMergedProjectDelivery(config: FactoryConfig, path: string, route: Route, selected: Selected, settings: Settings, pull: DeliveryPull) {
   if (!config.workflow?.management || config.delivery.freshness !== 'head-contains-base' || !pull.mergeCommit) return null;
-  if (config.githubReadiness?.ciSource?.repository.toLowerCase() !== selected.candidate.repository.toLowerCase()) {
-    throw new VerbRefusal('No trusted CI workflow is configured for this candidate repository.');
-  }
   const observed = mergedParents.parse(github(`repos/${selected.candidate.repository}/commits/${pull.mergeCommit}`));
   const revision = { base: observed.parents[0].sha, tested: selected.candidate.head };
   if (baseBehind(selected.candidate, { head: { sha: revision.tested }, base: { sha: revision.base } }, true) !== 0) return null;

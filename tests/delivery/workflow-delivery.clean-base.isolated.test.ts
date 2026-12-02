@@ -181,7 +181,7 @@ it('keeps the merged recording blocked on scope, ancestry and observed tree chan
     const config = parseDocument(readFileSync(cfg.path, 'utf8'));
     config.setIn(['githubReadiness', 'ciSource', 'repository'], 'another-org/untrusted');
     writeFileSync(cfg.path, String(config));
-    await expect(record()).rejects.toThrow('No trusted CI workflow is configured for this candidate repository.');
+    expect(record).toThrow('Readiness CI repository must match');
   });
 });
 
