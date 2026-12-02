@@ -1,4 +1,5 @@
 import { loadConfig } from '../../src/config/file.js';
+import * as configFile from '../../src/config/file.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
@@ -54,6 +55,7 @@ it('records early review only under matching configured prerequisites and keeps 
     writeFileSync(path, stringify(config));
     checkCi.mockResolvedValueOnce({ ...pending, tested: head });
     await expect(publishReview()).rejects.toThrow('current exact CI revision');
+    expect(validateWorkflowDecision(path, 'review', null)).toContain('Invalid response');
     expect(validateWorkflowDecision(path, 'review', { notes: 7, verdict: 'approve' })).toContain('Invalid notes');
     expect(validateWorkflowDecision(path, 'review', { notes, verdict: notes })).toContain('Invalid verdict');
     expect(validateWorkflowDecision(path, 'review', { notes, verdict: 'changes' })).toBeNull();
@@ -64,6 +66,8 @@ it('records early review only under matching configured prerequisites and keeps 
     expect(publish).toHaveBeenCalledTimes(1);
     expect(publish.mock.calls[0][4]).toContain(notes);
     expect(publish.mock.calls[0][4]).toContain(revision.tested);
+    vi.spyOn(configFile, 'loadConfig').mockImplementationOnce(() => { throw new Error('Configuration unavailable'); });
+    expect(() => validateWorkflowDecision(path, 'review', { notes, verdict: 'changes' })).toThrow('Configuration unavailable');
   });
 });
 
