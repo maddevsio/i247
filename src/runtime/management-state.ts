@@ -177,9 +177,9 @@ export function recordWorkflowCandidate(config: FactoryConfig, key: string, assi
       if (!hasCandidate(database, assignment.run, previous)) throw new VerbRefusal('The recorded workflow candidate changed.');
     }
     database.prepare(`
-      INSERT INTO workflow_candidate (run, repository, pr, head) VALUES (?, ?, ?, ?)
-      ON CONFLICT(run) DO UPDATE SET repository = excluded.repository, pr = excluded.pr, head = excluded.head
-    `).run(assignment.run, candidate.repository, candidate.pr, candidate.head);
+      INSERT INTO workflow_candidate (run, repository, pr, head, previous_head) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(run) DO UPDATE SET repository = excluded.repository, pr = excluded.pr, head = excluded.head, previous_head = excluded.previous_head
+    `).run(assignment.run, candidate.repository, candidate.pr, candidate.head, previous?.head ?? null);
     return candidate;
   });
 }

@@ -451,8 +451,10 @@ See [external schedules](external-schedules.md) for its supported backends.
 The [canonical bootstrap template](../i247.bootstrap.yaml) is used by `i247 init`
 and shipped in the npm package. The [complete examples](../examples/config/README.md)
 show the batch and project-merge routes with anonymized values. Declarative
-management uses the native task-fields driver, a configured slot limit and
-READY polling across the repository.
+management supports native fields and labels. Both use a configured slot limit
+and the issue label in `githubReadiness.issueStateLabels.in-progress.name`.
+Create that label with `i247 config labels` before starting management.
+Labels-mode admission reads each dependency's current state before assigning.
 
 The success path selects when review starts. With implementation → CI →
 review, the workflow waits for green CI before handing off review. With
@@ -460,6 +462,16 @@ implementation → review → CI, it starts or reuses exact-candidate CI and
 hands off review while that check is pending. Delivery still verifies both
 results on the same revision. A changed base invalidates those results and
 routes the candidate back through the configured evidence stages.
+
+Declarative projects using `delivery.freshness: head-contains-base` can opt in
+with `delivery.carryCiAcrossCleanBaseMerge: true`. The workflow needs the
+previous registered head and the current base as the two parents of the new
+head, both histories in the local Git object store, disjoint changed paths,
+and a merge tree identical to a clean replay. It verifies successful CI for
+the previous exact head and checks the current candidate's independent
+decisions. The delivery receipt records both revisions and the prior CI run.
+Overlapping changes, a modified merge tree or missing Git evidence require
+current CI. GitHub branch protections still apply.
 
 A managed schedule continues its role's thread. A separate schedule opens an
 independent session using the configured profile and permissions. Its optional

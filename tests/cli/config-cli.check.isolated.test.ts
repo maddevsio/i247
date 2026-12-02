@@ -63,8 +63,9 @@ it.each(['tests/fixtures/factory.yaml', 'i247.bootstrap.yaml', 'i247.yaml', ...e
 });
 
 it.each([
-  ['tasks.driver', 'labels'],
+  ['githubReadiness.issueStateLabels.in-progress', undefined, 'githubReadiness.issueStateLabels.in-progress.name'],
   ['tasks.maxActive', undefined],
+  ['delivery.carryCiAcrossCleanBaseMerge', true],
   ['t3.management.params.issue', 42],
   ['roles.supervisor.sensors', ['unknown-sensor']],
   ['roles.coordinator.sensors', ['message-load']],

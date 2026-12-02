@@ -1,3 +1,6 @@
+import { taskLabelEqual } from '../config/policy.js';
+import { github } from '../pr/observation.js';
+import { githubNotFound } from '../github/native.js';
 import { workflowLaunchPin } from '../task/writer-release.js';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { managementIntervals } from './management-intervals.js';
@@ -30,6 +33,7 @@ export async function startManagement({ values, output }: CliContext) {
   t3Environment(config);
   const project = t3Project(config);
   managementIntervals(config);
+  if (config.workflow?.management) verifyActiveLabel(config.githubReadiness!);
   const execute = await workflowExecutor();
   const run = await launchManagement(config, configPath, key, launchKey => launchWorkflow(execute, {
     ref: management.ref, configPath, key: launchKey, params: { ...management.params, project },
@@ -40,6 +44,35 @@ export async function startManagement({ values, output }: CliContext) {
       : '';
     return `workflow: ${run.workflow}\nrun: ${run.runId}\nstatus: ${run.status}\n${next}`;
   });
+}
+
+const labelReceipt = z.object({ name: z.string().min(1) });
+const labelCollection = z.array(labelReceipt);
+
+function verifyActiveLabel(settings: NonNullable<ReturnType<typeof loadConfig>['githubReadiness']>) {
+  const label = settings.issueStateLabels!['in-progress']!.name;
+  const field = 'githubReadiness.issueStateLabels.in-progress.name';
+  const endpoint = `repos/${settings.repository}/labels`;
+  let found;
+  try {
+    found = observeActiveLabel(endpoint, label);
+  } catch (error) {
+    throw new VerbRefusal(`${field}: Could not verify label "${label}" in ${settings.repository}. Restore GitHub read access and retry start. ${String(error)}`);
+  }
+  if (!found) throw new VerbRefusal(`${field}: Label "${label}" is missing in ${settings.repository}. Run i247 config labels or correct the configured name.`);
+}
+
+function observeActiveLabel(endpoint: string, label: string) {
+  try {
+    const receipt = labelReceipt.parse(github(`${endpoint}/${encodeURIComponent(label)}`));
+    if (!taskLabelEqual(receipt.name, label)) throw new Error('GitHub returned another label');
+    return true;
+  } catch (error) {
+    if (!githubNotFound(error)) throw error;
+    // A private or inaccessible repository can also produce a 404.
+    labelCollection.parse(github(`${endpoint}?per_page=1`));
+    return false;
+  }
 }
 
 export async function stopInstallation({ values, output }: CliContext) {

@@ -120,8 +120,7 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
 
 it('reroutes an unacknowledged blocker to the configured role when management restarts', async () => {
   await withStartupFixture(async ({ config: standalone, path, root }) => {
-    const yaml = declarativeStartupYaml(standalone);
-    yaml.set('t3', { environmentId: 'fixture', management: { ref: prior.workflow, params: { project: 'fixture' } } });
+    const yaml = declarativeStartupYaml(standalone, { environmentId: 'fixture', ref: prior.workflow, project: 'fixture' });
     writeFileSync(path, String(yaml));
     const original = loadConfig(path);
     const key = managementKey(path);

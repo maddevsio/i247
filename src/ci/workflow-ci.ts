@@ -1,3 +1,4 @@
+import { observeCleanBaseCi, type CiCarryover } from './clean-base-ci.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { observeBaseBranch } from './merge-result.js';
 import { ciObservationFailure, ciSnapshot } from './ci.js';
@@ -27,7 +28,7 @@ export function checkWorkflowCi(configPath: string, assignment: WorkflowAssignme
 }
 
 async function observeCandidateCi(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, requestDispatch: boolean,
-  observation: ObservationOptions) {
+  observation: ObservationOptions): Promise<ReturnType<typeof receipt> & { carryover?: CiCarryover }> {
   const config = loadConfig(configPath);
   const source = config.githubReadiness?.ciSource;
   if (!source || source.repository.toLowerCase() !== candidate.repository.toLowerCase()) {
@@ -51,7 +52,17 @@ function observeCandidate(context: CiContext, requestDispatch: boolean, { retain
   if (verify.conflict) return receipt(config, state, verify.rework);
   if (retained && !sameRevision(state, retained)) return changedRevision(config, state, retained);
   if (retryRun !== undefined) return retryStartupFailure(context, state, verify.route!, request, retryRun);
+  return dispatchOrCarry(context, state, verify, requestDispatch);
+}
+
+function dispatchOrCarry(context: CiContext, state: Snapshot, verify: ReturnType<typeof checkedPull>, requestDispatch: boolean) {
+  const { config, candidate } = context;
   const mayDispatch = state.status === 'no-run' || state.reason === 'merge_result_base_stale';
+  if (state.status === 'no-run' && state.base_sha) {
+    const carried = observeCleanBaseCi(config, context.configPath, context.assignment, candidate, state.base_sha);
+    if (carried) return { ...receipt(config, { ...state, status: 'success', reason: 'clean_base_ci_carryover', run: carried.snapshot.run }),
+      carryover: carried.carryover };
+  }
   const result = requestDispatch && mayDispatch ? dispatchWorkflowCi(context, verify.route!, state) : state;
   return result === state ? receipt(config, state, verify.rework, isStartupFailure(state)) : checkedReceipt(context, result);
 }
@@ -108,12 +119,15 @@ function observeWorkflowCi(config: ReturnType<typeof loadConfig>, request: CiReq
   }
 }
 
-function checkedPull({ configPath, assignment: { issue }, candidate, workflow }: CiContext, state: Snapshot, retained?: RetainedRun) {
+function checkedPull({ configPath, config, assignment: { issue }, candidate, workflow }: CiContext, state: Snapshot, retained?: RetainedRun) {
   try {
     const route = implementationRoute(configPath, issue);
     const base = verifyWorkflowPull(route, issue, candidate);
     if (state.status === 'stale' && state.reason === 'pr_conflicts') {
       return { route, conflict: true, rework: `Resolve the confirmed PR conflict against the current origin/${base}.`, failure: null };
+    }
+    if (config.workflow?.management && state.reason === 'head_behind_main') {
+      return { route, rework: `Merge the current origin/${base} into the candidate branch and submit the resulting head.`, failure: null };
     }
     const movedBase = movedBaseAfterObservation(state, candidate.repository, base, retained);
     if (movedBase) return { movedBase, failure: null };

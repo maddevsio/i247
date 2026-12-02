@@ -7,6 +7,7 @@ type Project = FactoryConfig;
 /** Validate only configured references and reachability, not runtime process state. */
 export function validateWorkflow(config: FactoryConfig, project: Project, path: string) {
   const workflow = project.workflow;
+  validateCarryoverMode(project);
   if (!workflow) return;
   const names = Object.keys(workflow.stages);
   const stageReference = (id: string, at: string) => {
@@ -36,6 +37,13 @@ export function validateWorkflow(config: FactoryConfig, project: Project, path: 
   validateReachability(model, names, path);
   if (project.githubReadiness) validateDelivery(config, model, path);
   if (workflow.management) validateExecutableRoute(config, workflow, path);
+}
+
+function validateCarryoverMode(project: FactoryConfig) {
+  if (project.delivery.carryCiAcrossCleanBaseMerge && (!project.workflow?.management || project.delivery.freshness !== 'head-contains-base')) {
+    configProblem('delivery.carryCiAcrossCleanBaseMerge', 'CI carryover requires declarative head-contains-base delivery',
+      'Set this field only on a declarative head-contains-base route', false);
+  }
 }
 
 function validateReachability(model: Workflow, names: string[], path: string) {
@@ -86,9 +94,8 @@ const outcomesByOperation = {
 function validateExecutableRoute(config: FactoryConfig, workflow: NonNullable<Project['workflow']>, path: string) {
   const management = workflow.management!;
   const model = readWorkflow(config, config)!;
-  const ready = config.githubReadiness;
   validateManagementMode(config);
-  if (!ready?.repository) configProblem('githubReadiness.repository', 'Missing task repository', 'Set the repository for READY polling', 'owner/repo');
+  const ready = declarativeReadiness(config);
   if (workflow.entry?.roles.length !== 1) configProblem(`${path}.entry.roles`, 'Assignment requires one role', 'Set exactly one role with task.assign and github.update', Object.keys(config.roles));
   validateEntryMode(workflow.entry, path);
   validateManagement(config, management, path);
@@ -113,6 +120,15 @@ function validateExecutableRoute(config: FactoryConfig, workflow: NonNullable<Pr
   if (![...operations.values()].includes('review')) configProblem(`${path}.stages`, 'Missing independent review stage', 'Bind a stage to the configured review decision', { owner: { decision: 'review' } });
   validateForwardEvidence(model, operations, ready.taskDefaults!.outcomes, path);
   validateRecoveryEdges(model, operations, path);
+}
+
+function declarativeReadiness(config: FactoryConfig) {
+  const ready = config.githubReadiness;
+  if (!ready?.repository) configProblem('githubReadiness.repository', 'Missing task repository', 'Set the repository for READY polling', 'owner/repo');
+  if (!ready.issueStateLabels?.['in-progress']?.name) {
+    configProblem('githubReadiness.issueStateLabels.in-progress.name', 'Missing active-task label', 'Set the issue label used to count active work, then run i247 config labels', 'in-progress');
+  }
+  return ready;
 }
 
 function validateRecoveryEdges(model: Workflow, operations: ReadonlyMap<string, keyof typeof outcomesByOperation>, path: string) {
@@ -142,7 +158,6 @@ function validateManagementMode(config: FactoryConfig) {
   const launch = config.t3?.management;
   if (!launch) configProblem('t3.management', 'Missing workflow launch settings', 'Configure T3 environment, management ref and project', 'i247-management');
   if (launch.params.issue !== undefined) configProblem('t3.management.params.issue', 'Declarative management polls the READY queue', 'Remove issue from management params', { project: 'project-id' });
-  if (config.tasks.driver !== 'native') configProblem('tasks.driver', 'Declarative management requires native task fields', 'Use the native driver with declarative management', 'native');
   if (config.tasks.maxActive === undefined) configProblem('tasks.maxActive', 'Declarative queue needs an active task limit', 'Set a positive slot count', 1);
   for (const field of ['intervals', 'periodicRoles'] as const) {
     if (launch[field]) configProblem(`t3.management.${field}`, 'Legacy management timing cannot be combined with declarative schedules', 'Move schedules to workflow.management.schedules', {});

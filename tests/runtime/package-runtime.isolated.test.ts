@@ -298,7 +298,7 @@ it('retains workflow rows and retries activation after a failed current switch',
     mkdirSync(blocked);
     expect(reapply).toThrow('current.pending');
     expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
-    expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 14 });
+    expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 15 });
     expect(readlinkSync(join(root, 'current'))).toBe(current);
     rmSync(blocked, { recursive: true });
     await reapply();

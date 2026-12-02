@@ -212,6 +212,10 @@ export async function checkWorkflowDeliveryAdmission(configPath: string, assignm
 
 export async function checkWorkflowBatchApprovals(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision) {
   await requireCurrentScope(configPath, assignment);
+  return verifyRecordedDeliveryApprovals(configPath, assignment, candidate, revision);
+}
+
+export async function verifyRecordedDeliveryApprovals(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision) {
   const review = await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
   const config = loadConfig(configPath);
   const stages = config.workflow?.management ? Object.values(config.workflow.stages) : null;

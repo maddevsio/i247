@@ -46,8 +46,8 @@ target-repository PR, add or reconcile:
   its four sections and sequential acceptance criteria. `task-new` inputs omit
   the template's front matter and comments.
 - Labels `ready`, `waiting`, `backlog` and `needs-analysis`. For task metadata,
-  use native fields and relations for declarative management. The external
-  scheduler and manual commands can use labels where native fields are unavailable. Create missing workflow labels in GitHub.
+  use native fields or the labels driver. Declarative management requires
+  the configured active-task label to exist before startup. Create missing workflow labels in GitHub.
 - `docs/product.md` explaining the intended users, outcomes and boundaries, and
   `docs/architecture.md` explaining the implementation and quality commands.
 - A real `make check` target and configured required CI jobs that enforce the
@@ -421,9 +421,9 @@ reference documents are committed or generated during delivery.
 
 ## Repositories without native task fields
 
-The declarative READY queue requires `tasks.driver: native`. For manual work or
-external scheduling, choose `tasks.driver: labels` where GitHub issue types and
-the native Priority field are unavailable. Keep
+Choose `tasks.driver: labels` where GitHub issue types and the native Priority
+field are unavailable. `i247 init` selects labels for personal repositories.
+The declarative READY queue verifies current dependency state before assignment. Keep
 `native` (the default) when those organization definitions are available. Changing
 drivers does not migrate existing tasks.
 

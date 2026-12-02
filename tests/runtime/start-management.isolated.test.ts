@@ -110,6 +110,7 @@ it('discovers the tracked root config and starts one continuous queue without is
 
       const launches = new Map<string, string[]>();
       vi.mocked(execFileSync).mockImplementation((_command, rawArgs) => {
+        if (_command === 'gh') return JSON.stringify({ name: 'in-progress' });
         const args = [...rawArgs!];
         launches.set(args[args.indexOf('--key') + 1], args);
         return JSON.stringify({ run: receipt });

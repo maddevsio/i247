@@ -86,7 +86,7 @@ const deliveryQueue = {
   defaultQueueCiWaitTimeoutMs: 1_800_000,
 };
 
-const deliverySchema = z.strictObject({ strategy: operationalDeliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: operationalDeliveryBatchSchema.prefault({}), queue: z.strictObject({
+const deliverySchema = z.strictObject({ carryCiAcrossCleanBaseMerge: z.boolean().optional().describe('For declarative head-contains-base delivery, reuse exact prior candidate CI after a proven disjoint base-only merge.'), strategy: operationalDeliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: operationalDeliveryBatchSchema.prefault({}), queue: z.strictObject({
       stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.int().positive().default(deliveryQueue.defaultQueueGitTimeoutMs).describe("Git subprocess timeout in milliseconds."),
       ciPollIntervalMs: z.int().positive().default(deliveryQueue.defaultQueueCiPollIntervalMs).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.int().positive().default(deliveryQueue.defaultQueueCiWaitTimeoutMs).describe("Read-only CI wait deadline in milliseconds."),
       commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory').describe("Author name for factory-generated commits."),
@@ -211,7 +211,7 @@ export const configSchema = z.strictObject({
       progressLimitMs: z.int().positive().optional().describe("Age bound for reported progress in milliseconds."),
       prBody: z.strictObject({ summaryLimit: z.int().positive().max(configurationLimits.prProseLimit), notesLimit: z.int().positive().max(configurationLimits.prProseLimit) }).optional().describe("PR prose character limits (defaults: summary 600, notes 400)."),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/).describe("GitHub login authorized to publish managed bodies."),
-      issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") }).describe("Issue label synchronized from active primary ownership.") }).optional().describe("Managed issue state labels."),
+      issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") }).describe("Issue label synchronized from active primary ownership.").optional() }).optional().describe("Managed issue state labels."),
       stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),
         z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional().describe("Managed PR state labels."),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique').describe("Exact-head CI check names required for delivery."),

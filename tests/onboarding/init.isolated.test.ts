@@ -73,10 +73,13 @@ it('derives a valid project ID with absent readme/language and the first discove
   } finally { directory.remove(); }
 });
 
-it('refuses declarative init in a personal repository before writing configuration', () => {
-  vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'person/project', isInOrganization: false }));
-  expect(() => renderInitialConfig(process.cwd(), workflow)).toThrow('tasks.driver: Declarative init requires native issue fields');
-  expect(probe).toHaveBeenCalledTimes(1);
+it('generates labels management for a personal repository', () => {
+  vi.mocked(probe).mockReturnValueOnce(JSON.stringify({ nameWithOwner: 'person/project', defaultBranchRef: { name: 'main' }, primaryLanguage: null, isInOrganization: false }));
+  const generated = renderInitialConfig(process.cwd(), workflow);
+  const config = parseConfig(parse(generated.text));
+  expect(config.tasks.driver).toBe('labels');
+  expect(config.githubReadiness?.issueStateLabels?.['in-progress']?.name).toBeTruthy();
+
 });
 
 it.each([0, 1, 2])('refuses unavailable repository facts at probe %s', index => {

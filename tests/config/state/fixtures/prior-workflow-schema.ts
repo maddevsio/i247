@@ -8,6 +8,8 @@ export function selectWorkflowSchemaBeforeRuntimePins(path: string) {
       DROP TABLE workflow_periodic_role;
       DROP TABLE workflow_batch_plan;
       DROP TABLE workflow_batch_ready;
+      ALTER TABLE workflow_candidate DROP COLUMN previous_head;
+      ALTER TABLE workflow_delivery DROP COLUMN ci_carryover;
       ALTER TABLE workflow_delivery DROP COLUMN batch_candidate;
       ALTER TABLE workflow_delivery DROP COLUMN batch_run;
       ALTER TABLE management_run DROP COLUMN launch_key;
@@ -33,6 +35,7 @@ export function selectPriorWorkflowSchema(database: DatabaseSync, version: 0 | 1
     DROP TABLE IF EXISTS workflow_notification_route;
     DROP TABLE IF EXISTS workflow_notification;
     DROP TABLE IF EXISTS workflow_delivery;
+    ALTER TABLE workflow_candidate DROP COLUMN previous_head;
     DROP TABLE IF EXISTS management_policy;
     DROP TABLE IF EXISTS management_fact_tombstone;
     DROP TABLE management_fact;

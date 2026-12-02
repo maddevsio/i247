@@ -1,3 +1,4 @@
+import { labelsDependenciesClosed } from '../task-fields/labels-read.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { queueCapacity } from '../runtime/management-queue-scope.js';
 import { finishQueueAssignment, queuedCheckpoint, recordQueueAssignment } from '../runtime/management-queue-state.js';
@@ -169,11 +170,34 @@ function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig
   let scope: string;
   if (typeof assigned === 'string') scope = requireScopeChangeApproval(contract, task, label, assigned);
   else scope = assigned ? requirements(task.body, contract.taskSections).hash : requireIntakeApproval(contract, task, label);
-  driver.requireDependencies(driver.readIssue(contract.repository, issue));
+  if (config.tasks.driver === 'labels') requireLabelsScope(contract.repository, task);
+  else driver.requireDependencies(driver.readIssue(contract.repository, issue));
   return scope;
 }
 
+function requireLabelsScope(repository: string, task: z.infer<typeof issueSchema>) {
+  const types = task.labels.filter(label => label.name.startsWith('type:'));
+  if (types.length !== 1 || types[0].name === 'type:') throw new TaskAdmissionBlocked('Set one task type label before assignment.');
+  let ready;
+  try {
+    ready = labelsDependenciesClosed(repository, task.body, task.html_url);
+  } catch {
+    throw new TaskAdmissionBlocked('Labels dependencies could not be verified.');
+  }
+  if (!ready) throw new TaskAdmissionBlocked('Labels dependencies are open.');
+}
+
 type ApprovedAssignment = Awaited<ReturnType<typeof assignWorkflowTask>>;
+
+/** GitHub can close the issue as part of a project-owned merge. Recheck scope without requiring open admission. */
+export function requireMergedWorkflowScope(config: FactoryConfig, assignment: WorkflowAssignment) {
+  const contract = config.githubReadiness!;
+  const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${assignment.issue}`));
+  taskFieldsDriver(config).assertIdentity(contract.repository, assignment.issue, { number: task.number, url: task.html_url });
+  if (task.pull_request !== undefined || requirements(task.body, contract.taskSections).hash !== assignment.requirements) {
+    throw new WorkflowRequirementsChanged('The assigned issue or its approved requirements changed.');
+  }
+}
 
 export function assertCurrentWorkflowScope(current: ApprovedAssignment, assignment: ApprovedAssignment, operation: string) {
   if (current.run !== assignment.run || current.requirements !== assignment.requirements) {

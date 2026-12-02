@@ -1,3 +1,6 @@
+import { observeCleanBaseCi, observeExactHeadCi } from '../ci/clean-base-ci.js';
+import { requireMergedWorkflowScope } from '../task/workflow-task-admission.js';
+import { commitShaSchema } from '../model/commit-sha.js';
 import { deliveryPullResponse } from './pull-schema.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { workflowRole } from '../runtime/workflow-role.js';
@@ -14,7 +17,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { baseBehind, github, readinessForIssue } from '../pr/observation.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import { cleanupGithubMerges } from '../publication/github-merge-result.js';
-import { checkWorkflowBatchApprovals, checkWorkflowDeliveryAdmission } from '../publication/workflow-decisions.js';
+import { checkWorkflowBatchApprovals, checkWorkflowDeliveryAdmission, verifyRecordedDeliveryApprovals } from '../publication/workflow-decisions.js';
 import { assertManagementRunning, readWorkflowTaskState, type WorkflowAssignment, type WorkflowCandidate, type WorkflowDecisionRevision } from '../runtime/management-state.js';
 import { requireDeliveryTaskFields } from '../task/delivery-verbs.js';
 import { verbInput } from '../task/verb-input.js';
@@ -105,7 +108,9 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
   const before = forge.pull();
   requireSelectedPull(before, route, candidate);
   if (!before.merged) requireReadyPull(before);
-  intent = before.merged ? pendingWorkflowDelivery(config, path, selected) : await planWorkflowDelivery(config, path, route, selected, settings, batch);
+  intent = before.merged
+    ? pendingWorkflowDelivery(config, path, selected) ?? await recoverMergedProjectDelivery(config, path, route, selected, settings, before)
+    : await planWorkflowDelivery(config, path, route, selected, settings, batch);
   if (!intent) throw new VerbRefusal('GitHub reports a merge without a retained T3 delivery receipt.');
   await admitWriter();
   if (config.workflow?.management && config.delivery.freshness === 'head-contains-base' && !before.merged) {
@@ -127,7 +132,7 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
   const branchCleanup = deleteDeliveredBranch(settings.repository, finished.head, stop);
   return { command: 'deliver', alias: roleAlias(config, actor.role), requestId: `deliver-${assignment.issue}-${candidate.pr}-${candidate.head}`,
     head: candidate.head, merged: true, closed: true,
-    verification, branchCleanup, next: 'Report the verified merge and issue closure to the coordinator.' };
+    verification, ...(intent.carryover && { ciCarryover: { ...intent.carryover, targetHead: intent.tested, targetBase: intent.base } }), branchCleanup, next: 'Report the verified merge and issue closure to the coordinator.' };
 }
 
 /** Admit the exact candidate before the configured role performs a project merge. */
@@ -176,7 +181,31 @@ async function planWorkflowDelivery(config: FactoryConfig, path: string, route: 
   }
   const { ci } = await checkWorkflowDeliveryAdmission(path, assignment, candidate);
   if (!ci.base || !ci.tested) throw new VerbRefusal('Delivery requires the exact base and tested commit.');
-  return rememberWorkflowDelivery(config, path, selected, route.base, { base: ci.base, tested: ci.tested });
+  return rememberWorkflowDelivery(config, path, selected, route.base, { base: ci.base, tested: ci.tested }, undefined, ci.carryover);
+}
+
+const mergedParents = z.object({ parents: z.array(z.object({ sha: commitShaSchema })).nonempty() });
+
+async function recoverMergedProjectDelivery(config: FactoryConfig, path: string, route: Route, selected: Selected, settings: Settings, pull: DeliveryPull) {
+  if (!config.workflow?.management || config.delivery.freshness !== 'head-contains-base' || !pull.mergeCommit) return null;
+  if (config.githubReadiness?.ciSource?.repository.toLowerCase() !== selected.candidate.repository.toLowerCase()) {
+    throw new VerbRefusal('No trusted CI workflow is configured for this candidate repository.');
+  }
+  const observed = mergedParents.parse(github(`repos/${selected.candidate.repository}/commits/${pull.mergeCommit}`));
+  const revision = { base: observed.parents[0].sha, tested: selected.candidate.head };
+  if (baseBehind(selected.candidate, { head: { sha: revision.tested }, base: { sha: revision.base } }, true) !== 0) return null;
+  const current = observeExactHeadCi(config, revision.tested);
+  const carried = current.status === 'no-run' ? observeCleanBaseCi(config, path, selected.assignment, selected.candidate, revision.base) : null;
+  if (current.status !== 'success' && !carried) throw new VerbRefusal('Recording the merged PR requires successful CI for its exact head or a proven clean base merge.');
+  requireWorkflowScope(settings, selected.candidate.pr);
+  requireDeliveryTaskFields(config, selected.assignment.issue);
+  requireMergedWorkflowScope(config, selected.assignment);
+  await verifyRecordedDeliveryApprovals(path, selected.assignment, selected.candidate, revision);
+  const verification = observeDeliveryVerification(settings, selected.candidate.pr, pull, {
+    expectedBase: revision.base, testedMerge: revision.tested,
+  });
+  if (verification.status !== 'matched') throw new VerbRefusal(verification.warning!);
+  return rememberWorkflowDelivery(config, path, selected, route.base, revision, undefined, carried?.carryover);
 }
 
 function admitWorkflowMerge(path: string, actor: Actor, { assignment, candidate }: Selected, intent: WorkflowDeliveryIntent, batch?: BatchRevision) {

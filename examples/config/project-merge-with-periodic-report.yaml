@@ -117,6 +117,7 @@ ci:
 delivery:
   strategy: serial
   freshness: head-contains-base
+  carryCiAcrossCleanBaseMerge: true
   batch:
     max: 3
   queue:
@@ -126,7 +127,7 @@ delivery:
     ciWaitTimeout: 30m
 root: .
 tasks:
-  driver: native
+  driver: labels
   maxActive: 2
   stall:
     ownReturns: 3

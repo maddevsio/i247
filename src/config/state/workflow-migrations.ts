@@ -21,7 +21,9 @@ import revision12 from './migrations/0012-batch-delivery.js';
 import revision13 from './migrations/0013-reconcile-ready.js';
 import revision14 from './migrations/0014-periodic-role-state.js';
 
-const migrations = [revision1, revision2, revision3, revision4, revision5, revision6, revision7, revision8, revision9, revision10, revision11, revision12, revision13, revision14];
+import revision15 from './migrations/0015-clean-base-ci.js';
+
+const migrations = [revision1, revision2, revision3, revision4, revision5, revision6, revision7, revision8, revision9, revision10, revision11, revision12, revision13, revision14, revision15];
 const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const workflowRuntimePinRevision = 9;
