@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
@@ -56,13 +57,13 @@ it('skips open and unverified labels dependencies, then rechecks before assignin
       return issues.find(row => endpoint.endsWith(`/issues/${row.number}`));
     });
     await expect(observeManagementQueue(path, run.runId, null)).resolves.toMatchObject({ candidates: [880], unverified: [879], skipped: [
-      { issue: 881, reason: expect.stringContaining('type:*') }, { issue: 882, reason: expect.stringContaining('metadata is unreadable') },
-      { issue: 883, reason: expect.stringContaining('No valid requirements snapshot') },
+      { issue: 881, reason: asymmetric.stringContaining('type:*') }, { issue: 882, reason: asymmetric.stringContaining('metadata is unreadable') },
+      { issue: 883, reason: asymmetric.stringContaining('No valid requirements snapshot') },
     ] });
     let output = '';
     await runCli(['task-status', '--config', path, '--issue', '881', '--format', 'json'], value => { output += value; });
-    expect(JSON.parse(output)).toMatchObject({ issue: 881, reason: expect.stringContaining('Labels driver requires exactly one nonempty type:* label'),
-      next: expect.stringContaining('i247 task-edit --type') });
+    expect(JSON.parse(output)).toMatchObject({ issue: 881, reason: asymmetric.stringContaining('Labels driver requires exactly one nonempty type:* label'),
+      next: asymmetric.stringContaining('i247 task-edit --type') });
     expect(read.mock.lastCall?.[0]).not.toMatch(/issueType|blockedBy\(/);
     closed = true;
     dependencyIsPull = true;

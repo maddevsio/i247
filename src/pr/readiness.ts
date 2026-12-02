@@ -16,11 +16,8 @@ type WorkflowStatus = ReturnType<typeof projectTaskStatus>;
 export function prStatus(config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null, workflow?: WorkflowStatus) {
   const metadata = facts.metadata;
   const { report, superseded, pending } = publicationFacts(facts);
-  const canonical = workflow?.workflowAssignment && workflow.candidatePr === facts.pull.number ? workflow : undefined;
-  const rows = config.outcomes.map(row => {
-    const observed = outcomeRow(row, config, facts, verifiedCi);
-    return canonical ? workflowRow(observed, facts, canonical) : observed;
-  });
+  const canonical = matchingWorkflow(workflow, facts.pull.number);
+  const rows = readinessRows(config, facts, verifiedCi, canonical);
   const refusal = canonical ? undefined : publicationRefusal(facts, pending);
   const blockers = readinessBlockers(config, facts, rows, verifiedCi, canonical || refusal ? undefined : pending);
   if (refusal) blockers.unshift(refusal.blocker);
@@ -38,24 +35,48 @@ export function prStatus(config: ReadinessConfig, facts: PrObservation, verified
     publication: publicationSummary(pending, superseded, refusal !== undefined),
     publicationRefusal: refusal?.message,
     readiness: recommendation.readiness,
-    finalChecks: rows.map(row => ({ source: row.source, refs: row.refs, passed: row.verdict === 'passed' && (Boolean(canonical) || row.source === 'ci' || metadata!.decisions.some(decision => decision.sha === facts.pull.head.sha && decision.scope.includes(row.id))) })),
+    finalChecks: finalChecks(rows, facts, Boolean(canonical)),
     stateLabel: canonical ? undefined : prStateLabel(config, facts, rows), rows, blockers };
 }
 
-function workflowRow(row: ReturnType<typeof outcomeRow>, facts: PrObservation, task: WorkflowStatus): ReturnType<typeof outcomeRow> {
-  if (row.source === 'ci') return row;
+function matchingWorkflow(task: WorkflowStatus | undefined, pr: number) {
+  return task?.workflowAssignment && task.candidatePr === pr ? task : undefined;
+}
+
+function readinessRows(config: ReadinessConfig, facts: PrObservation, ci: ReturnType<typeof ciSnapshot> | null | undefined, task?: WorkflowStatus) {
+  const rows = config.outcomes.map(row => outcomeRow(row, config, facts, ci));
+  if (!task) return rows;
+  const current = matchesWorkflowRevision(task, facts.pull);
+  return rows.map(row => workflowRow(row, task, current, facts.pull.html_url));
+}
+
+function matchesWorkflowRevision(task: WorkflowStatus, pull: PrObservation['pull']) {
   const candidate = task.workflowCandidate?.pull;
-  const current = candidate && task.requirementsCurrent && task.candidate === facts.pull.head.sha
-    && candidate.head.sha === facts.pull.head.sha && candidate.base?.sha === facts.pull.base?.sha
-    && candidate.base?.ref === facts.pull.base?.ref;
+  return Boolean(candidate && task.requirementsCurrent && task.candidate === pull.head.sha
+    && candidate.head.sha === pull.head.sha && candidate.base?.sha === pull.base?.sha
+    && candidate.base?.ref === pull.base?.ref);
+}
+
+function workflowEvidence(task: WorkflowStatus, row: ReturnType<typeof outcomeRow>, current: boolean, prUrl: string) {
+  if (current && row.source === 'result' && task.criteria.some(criterion => criterion.id === row.id && criterion.verdict === 'passed')) {
+    return { verdict: 'passed' as const, reason: 'Registered workflow candidate', refs: [prUrl], owner: task.owner };
+  }
   const decision = current ? task.decisions.find(value => value.scope === row.id) : undefined;
-  const result = current && row.source === 'result' && task.criteria.some(value => value.id === row.id && value.verdict === 'passed');
-  const verdict = result ? 'passed' : decision?.decision?.verdict ?? 'unknown';
-  const label = result ? 'Registered workflow candidate' : decision?.decision?.reason ?? 'Current workflow evidence is missing or unverified';
+  return { verdict: decision?.decision?.verdict ?? 'unknown' as const, reason: decision?.decision?.reason ?? 'Current workflow evidence is missing or unverified',
+    refs: decision?.decision?.evidence ?? [], owner: row.owner, recheck: decision?.recheck };
+}
+
+function workflowRow(row: ReturnType<typeof outcomeRow>, task: WorkflowStatus, current: boolean, prUrl: string): ReturnType<typeof outcomeRow> {
+  if (row.source === 'ci') return row;
+  const { verdict, reason, refs, owner, recheck } = workflowEvidence(task, row, current, prUrl);
   const icon = { passed: '✅ passed', failed: '❌ failed', blocked: '⛔ blocked', unknown: '❔ unknown' };
-  return { ...row, verdict, status: `${icon[verdict]} — ${label}`, owner: result ? task.owner : row.owner,
-    refs: result ? [facts.pull.html_url] : decision?.decision?.evidence ?? [],
-    cycle: task.workflowAssignment!.run, next: verdict === 'passed' ? 'No action for this scoped criterion' : decision?.recheck ?? row.next };
+  return { ...row, verdict, status: `${icon[verdict]} — ${reason}`, owner, refs,
+    cycle: task.workflowAssignment!.run, next: verdict === 'passed' ? 'No action for this scoped criterion' : recheck ?? row.next };
+}
+
+function finalChecks(rows: ReturnType<typeof readinessRows>, facts: PrObservation, canonical: boolean) {
+  return rows.map(row => ({ source: row.source, refs: row.refs, passed: row.verdict === 'passed'
+    && (canonical || row.source === 'ci' || facts.metadata!.decisions.some(decision => decision.sha === facts.pull.head.sha && decision.scope.includes(row.id))) }));
 }
 
 function publicationRefusal(facts: PrObservation, pending: ReturnType<typeof publicationFacts>['pending']) {

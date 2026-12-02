@@ -1,3 +1,4 @@
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -14,59 +15,66 @@ import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { bodyTime, canonicalText, githubFixture } from '../fixtures/github-fixture.js';
 import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
-it('shows the same exact workflow evidence in task-status, pr-status and the acceptor briefing', async () => {
-  await withStartupFixture(async ({ config: original, path }) => {
-    const native = githubFixture('test-spy');
-    const repository = native.config.githubReadiness!.repository;
-    const yaml = declarativeStartupYaml(original, { environmentId: 'fixture', ref: 'i247-management', project: 'fixture', taskBase: 'main' });
-    yaml.setIn(['githubReadiness', 'repository'], repository);
-    yaml.setIn(['githubReadiness', 'ciSource', 'repository'], repository);
-    yaml.setIn(['githubReadiness', 'bodyWriter'], 'workflow-bot');
-    yaml.setIn(['delivery', 'freshness'], 'head-contains-base');
-    writeFileSync(path, String(yaml));
-    const config = loadConfig(path);
-    const contract = config.githubReadiness!;
-    const key = managementKey(path);
-    const parent = 'replacement';
-    const issue = 8;
-    const head = native.pull.head.sha;
-    const base = 'b'.repeat(40);
-    const revision = { base, tested: head };
-    const worker = { threadId: 'implementer-thread', environment: 'fixture' };
-    native.issues.get(issue)!.body = canonicalText;
-    Object.assign(native.pull.base, { sha: base, repo: { full_name: repository } });
-    Object.assign(native.pull, { draft: false, body: 'Closes #8\n' });
-    native.pull.head.ref = 'i247/issue-8';
-    native.ciSpy.mockImplementation((_settings, request) => ({
-      ...nativeCiEvidence(), candidate_sha: request.sha!, tested_sha: request.sha!, base_sha: null,
-    }));
-    vi.spyOn(github, 'baseBehind').mockReturnValue(0);
-    await recordManagementRun(config, key, () => ({ runId: parent, workflow: 'i247-management', status: 'running' }));
-    const requirements = createHash('sha256').update(requirementsText(canonicalText, contract.taskSections)).digest('hex');
-    const assignment = (await recordQueueAssignment(config, key,
-      { parent, checkpoint: 'queue-1-select-8', coordinator: { ...worker, threadId: 'coordinator-thread' }, issue },
-      () => ({ requirements, external: [] })))!;
-    await bindWorkflowImplementer(config, key, assignment, worker);
-    const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository, pr: 17, head });
-    const comments = new Map<string, object>();
-    const githubRead = github.github;
-    vi.spyOn(github, 'github').mockImplementation((endpoint, ...args) => comments.get(endpoint) ?? githubRead(endpoint, ...args));
-    for (const [id, purpose, verdict, origin] of [[1, 'review', 'approve', 'original/issue-8'], [2, 'acceptance', 'accept', assignment.run]] as const) {
-      const url = `https://github.com/${repository}/pull/17#issuecomment-${id}`;
-      const notes = `Independent ${purpose} evidence.`;
-      const policy = contract.decisions![purpose];
-      const request = decisionRequest({ ...assignment, run: origin }, candidate, purpose, false, revision);
-      comments.set(`repos/${repository}/issues/comments/${id}`, {
-        body: decisionCommentBody(head, verdict, decisionNotes(notes, revision), request, policy.marker),
-        html_url: url, user: { login: contract.bodyWriter }, created_at: bodyTime,
-      });
-      await saveWorkflowDecision(config, key, assignment, candidate, { purpose, verdict, notes, revision,
-        thread: { ...worker, threadId: purpose } }, url);
-    }
-    const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
-    try { db.exec("UPDATE workflow_revision_decision SET origin_run = 'original/issue-8' WHERE purpose = 'review'"); }
-    finally { db.close(); }
+type Startup = Parameters<Parameters<typeof withStartupFixture>[0]>[0];
 
+async function recordedTask({ config: original, path }: Startup) {
+  const native = githubFixture('test-spy');
+  const repository = native.config.githubReadiness!.repository;
+  const yaml = declarativeStartupYaml(original, { environmentId: 'fixture', ref: 'i247-management', project: 'fixture', taskBase: 'main' });
+  yaml.setIn(['githubReadiness', 'repository'], repository);
+  yaml.setIn(['githubReadiness', 'ciSource', 'repository'], repository);
+  yaml.setIn(['githubReadiness', 'bodyWriter'], 'workflow-bot');
+  yaml.setIn(['delivery', 'freshness'], 'head-contains-base');
+  writeFileSync(path, String(yaml));
+  const config = loadConfig(path);
+  const contract = config.githubReadiness!;
+  const key = managementKey(path);
+  const parent = 'replacement';
+  const issue = 8;
+  const head = native.pull.head.sha;
+  const base = 'b'.repeat(40);
+  const revision = { base, tested: head };
+  const worker = { threadId: 'implementer-thread', environment: 'fixture' };
+  native.issues.get(issue)!.body = canonicalText;
+  Object.assign(native.pull.base, { sha: base, repo: { full_name: repository } });
+  Object.assign(native.pull, { draft: false, body: 'Closes #8\n' });
+  native.pull.head.ref = 'i247/issue-8';
+  native.ciSpy.mockImplementation((_settings, request) => ({
+    ...nativeCiEvidence(), candidate_sha: request.sha!, tested_sha: request.sha!, base_sha: null,
+  }));
+  vi.spyOn(github, 'baseBehind').mockReturnValue(0);
+  await recordManagementRun(config, key, () => ({ runId: parent, workflow: 'i247-management', status: 'running' }));
+  const requirements = createHash('sha256').update(requirementsText(canonicalText, contract.taskSections)).digest('hex');
+  const assignment = (await recordQueueAssignment(config, key,
+    { parent, checkpoint: 'queue-1-select-8', coordinator: { ...worker, threadId: 'coordinator-thread' }, issue },
+    () => ({ requirements, external: [] })))!;
+  await bindWorkflowImplementer(config, key, assignment, worker);
+  const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository, pr: 17, head });
+  const comments = new Map<string, object>();
+  const githubRead = github.github;
+  vi.spyOn(github, 'github').mockImplementation((endpoint, ...args) => comments.get(endpoint) ?? githubRead(endpoint, ...args));
+  for (const [id, purpose, verdict, origin] of [[1, 'review', 'approve', 'original/issue-8'], [2, 'acceptance', 'accept', assignment.run]] as const) {
+    const url = `https://github.com/${repository}/pull/17#issuecomment-${id}`;
+    const notes = `Independent ${purpose} evidence.`;
+    const policy = contract.decisions![purpose];
+    const request = decisionRequest({ ...assignment, run: origin }, candidate, purpose, false, revision);
+    comments.set(`repos/${repository}/issues/comments/${id}`, {
+      body: decisionCommentBody(head, verdict, decisionNotes(notes, revision), request, policy.marker),
+      html_url: url, user: { login: contract.bodyWriter }, created_at: bodyTime,
+    });
+    await saveWorkflowDecision(config, key, assignment, candidate, { purpose, verdict, notes, revision,
+      thread: { ...worker, threadId: purpose } }, url);
+  }
+  const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(workflowDatabasePath(config));
+  try { db.exec("UPDATE workflow_revision_decision SET origin_run = 'original/issue-8' WHERE purpose = 'review'"); }
+  finally { db.close(); }
+
+  return { native, path, head, base, assignment };
+}
+
+it('shows the same exact workflow evidence in task-status, pr-status and the acceptor briefing', async () => {
+  await withStartupFixture(async fixture => {
+    const { native, path, head, base, assignment } = await recordedTask(fixture);
     const read = async (verb: string, ...flags: string[]) => {
       let output = '';
       await runCli([verb, '--config', path, '--issue', '8', '--format', 'json', ...flags], text => { output += text; });
@@ -75,7 +83,7 @@ it('shows the same exact workflow evidence in task-status, pr-status and the acc
     const decisions = ['review', 'acceptance'].map(purpose => ({ purpose, decision: { verdict: 'passed', sha: head } }));
     await expect(read('task-status')).resolves.toMatchObject({ workflowAssignment: assignment, candidate: head, decisions });
     await expect(read('briefing', '--role', 'product-acceptance')).resolves.toMatchObject({ workflowTask: { assignment, candidate: head, decisions } });
-    await expect(read('pr-status', '--pr', '17')).resolves.toMatchObject({ cycle: assignment.run, head, owner: expect.any(String),
+    await expect(read('pr-status', '--pr', '17')).resolves.toMatchObject({ cycle: assignment.run, head, owner: asymmetric.any(String),
       rows: ['TASK-IMPL', 'TASK-CHECK', 'TASK-REVIEW', 'TASK-ACCEPTANCE'].map(id => ({ id, verdict: 'passed' })) });
     native.pull.base.sha = 'e'.repeat(40);
     await expect(read('task-status')).resolves.toMatchObject({ decisions: [{ decision: null }, { decision: null }] });
@@ -86,7 +94,7 @@ it('shows the same exact workflow evidence in task-status, pr-status and the acc
     await expect(read('task-status')).resolves.toMatchObject({ decisions: [{ decision: null }, { decision: null }] });
     native.pull.head.sha = 'd'.repeat(40);
     await expect(read('pr-status', '--pr', '17')).resolves.toMatchObject({
-      rows: expect.arrayContaining(['TASK-IMPL', 'TASK-REVIEW', 'TASK-ACCEPTANCE'].map(id => ({ id, verdict: 'unknown' })).map(value => expect.objectContaining(value))),
+      rows: asymmetric.arrayContaining(['TASK-IMPL', 'TASK-REVIEW', 'TASK-ACCEPTANCE'].map(id => ({ id, verdict: 'unknown' })).map(value => asymmetric.objectContaining(value))),
     });
   });
 });

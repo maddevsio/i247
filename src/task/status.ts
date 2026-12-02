@@ -1,12 +1,9 @@
+import { currentWorkflowDecisions, observeWorkflowStatus, recordedCandidateResult } from './workflow-status.js';
 import { labelsTypeProblem, nativeTypeProblem } from '../task-fields/type-diagnostic.js';
 import type { FactoryConfig } from '../config/config.js';
-import { readWorkflowTaskState, type WorkflowCandidate, type WorkflowDecisionRevision } from '../runtime/management-state.js';
+import { type readWorkflowTaskState } from '../runtime/management-state.js';
 import { workflowRole } from '../runtime/workflow-role.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
-import { readTaskCandidatePull } from './candidate.js';
-import { verifyWorkflowDecisionComment, WorkflowDecisionEvidenceError } from '../publication/workflow-decision-comment.js';
 import { isoHourMinute } from '../model/time-units.js';
-import { ciSnapshot } from '../ci/ci.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { workflowResult } from '../publication/workflow-admission.js';
 import { stalledSignal } from './stalled.js';
@@ -94,7 +91,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
     ...(activeAssignment || workflow ? { workflowAssignment: activeAssignment?.task.assignment ?? null } : {}), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
     commands: statusCommands(metadata),
     ...canonicalTaskState(metadata), decisions, publication,
-    criteria: statusCriteria(config, metadata, pull, workflow?.factory.workflow?.management ? Boolean(candidate.candidate && candidate.candidate === pull?.head.sha && parent.requirementsCurrent) : undefined) };
+    criteria: statusCriteria(config, metadata, pull, recordedCandidateResult(workflow, parent.requirementsCurrent)) };
 }
 
 function statusCommands(metadata: TaskMetadata) {
@@ -107,10 +104,12 @@ function statusCommands(metadata: TaskMetadata) {
 }
 
 function statusCriteria(config: StatusConfig, metadata: TaskMetadata, pull: TaskPull, recorded?: boolean) {
-  return config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery,
-    ...(config.workflow && source === 'result' ? { verdict: recorded === undefined
-      ? workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown'
-      : recorded ? 'passed' as const : 'unknown' as const } : {}) }));
+  return config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => {
+    const row: Omit<StatusConfig['outcomes'][number], 'next'> & { verdict?: NonNullable<ReturnType<typeof workflowResult>>['verdict'] } = { id, meaning, source, requiredForDelivery };
+    if (!config.workflow || source !== 'result') return row;
+    if (recorded !== undefined) return { ...row, verdict: recorded ? 'passed' as const : 'unknown' as const };
+    return { ...row, verdict: workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' };
+  });
 }
 
 function projectCandidate(config: StatusConfig, parent: TaskParent, metadata: TaskMetadata, observePull: (number: number) => TaskPull,
@@ -120,54 +119,12 @@ function projectCandidate(config: StatusConfig, parent: TaskParent, metadata: Ta
   let pull: TaskPull = workflow?.pull ?? null;
   if (!workflow && pr) pull = observePull(pr);
   const rows = decisionRows(config, parent, workflow?.factory.workflow?.management ? null : metadata, pull);
-  const decisions = currentWorkflowDecisions(config, parent, pull, rows, workflow);
+  const decisions = currentWorkflowDecisions(config, parent.requirementsCurrent, rows, workflow);
   return { pull, candidate: pull ? { candidate: recorded?.head ?? pull.head.sha, candidatePr: pr } : {}, decisions };
 }
 
 function legacyPublicationPr(metadata: TaskMetadata) {
   return metadata?.requests.findLast(request => request.publication)?.publication?.pr;
-}
-
-function currentWorkflowDecisions(config: StatusConfig, parent: TaskParent, pull: TaskPull, rows: DecisionStatus[],
-  workflow?: ReturnType<typeof observeWorkflowStatus>) {
-  const task = workflow?.task;
-  const recorded = task?.candidate;
-  if (!task || !recorded || recorded.head !== pull?.head.sha || !parent.requirementsCurrent) return rows;
-  const ci = workflow?.ci;
-  if (ci?.reason === 'pr_identity_changed') return rows.map(row => ({ ...row, recheck: 'The PR and CI observations differ. Recheck the current candidate.' }));
-  const revision = observedDecisionRevision(ci, recorded.head, workflow?.factory.workflow?.management ? pull?.base?.sha : undefined);
-  return revision ? observeWorkflowDecisions(config, task, recorded, rows, revision) : rows;
-}
-
-function observedDecisionRevision(ci: ReturnType<typeof ciSnapshot> | null | undefined, head: string, observedBase?: string) {
-  if (!ci || ci.candidate_sha !== head || !ci.tested_sha) return null;
-  if (ci.status !== 'success' && (!observedBase || ci.status === 'stale' || ci.status === 'unavailable')) return null;
-  const base = ci.base_sha ?? (ci.identity === 'head' && ci.tested_sha === head ? observedBase : undefined);
-  return base ? { base, tested: ci.tested_sha } : null;
-}
-
-function observeWorkflowStatus(config: StatusConfig, issue: number, { factory, path }: { factory: FactoryConfig; path: string }) {
-  const continuous = factory.t3?.management?.params.issue === undefined;
-  const task = readWorkflowTaskState(factory, path, issue, continuous && !factory.workflow?.management);
-  if (continuous && !task) return undefined;
-  const candidate = task?.candidate;
-  if (!candidate) return { factory, task, pull: null, ci: null };
-  const expectedRepository = repositoryAlias(config.repository).toLowerCase();
-  if (repositoryAlias(candidate.repository).toLowerCase() !== expectedRepository) {
-    throw new VerbRefusal('Recorded T3 candidate belongs to another GitHub repository.');
-  }
-  const pull = readTaskCandidatePull(config, candidate.pr, expectedRepository);
-  const ci = observeWorkflowCandidateCi(config, pull);
-  return { factory, task, pull, ci };
-}
-
-function observeWorkflowCandidateCi(config: StatusConfig, pull: ReturnType<typeof readTaskCandidatePull>) {
-  const ci = ciSnapshot(config, { sha: pull.head.sha, pr: String(pull.number) });
-  if (ci.identity === 'merge-result' && ci.base_sha
-    && (ci.base_sha !== pull.base?.sha || ci.base_ref !== pull.base?.ref)) {
-    return { ...ci, status: 'stale' as const, reason: 'pr_identity_changed' };
-  }
-  return ci;
 }
 
 type AssignmentProjection = {
@@ -198,33 +155,6 @@ function projectWorkflowAssignment(facts: TaskObservation, parent: TaskParent, w
     requirementsCurrent, requirements: requirementsCurrent ? 'Matched — current MAIN snapshot' : 'Changed — reconciliation required',
     sourceRefs: [...parent.sourceRefs, ...task.threadId ? [thread] : []],
   };
-}
-
-function observeWorkflowDecisions(config: StatusConfig, state: NonNullable<ReturnType<typeof readWorkflowTaskState>>, candidate: WorkflowCandidate, rows: ReturnType<typeof decisionRows>, revision: WorkflowDecisionRevision) {
-  const policies = decisionsFor(config);
-  return rows.map(row => {
-    const purpose = row.purpose;
-    if (purpose !== 'review' && purpose !== 'acceptance') return row;
-    const policy = policies[purpose];
-    if (!policy) return row;
-    const decision = state.decisions.find(value => {
-      return value.base === revision.base && value.tested === revision.tested
-        && (value.purpose === purpose || (purpose === 'acceptance' && value.purpose === 'acceptance-retry'));
-    });
-    if (!decision || ![policy.verdicts.positive, policy.verdicts.negative].includes(decision.verdict)) return row;
-    try {
-      const published = verifyWorkflowDecisionComment(state.assignment, candidate, purpose, {
-        ...decision, revision, retry: decision.purpose === 'acceptance-retry', marker: policy.marker, writer: config.bodyWriter,
-      });
-      return { ...row, decision: {
-        verdict: decision.verdict === policy.verdicts.positive ? 'passed' as const : 'failed' as const,
-        reason: decision.notes, sha: candidate.head, evidence: [published.html_url], at: published.created_at,
-      } };
-    } catch (error) {
-      if (!(error instanceof WorkflowDecisionEvidenceError)) throw error;
-      return { ...row, decision: null, recheck: error.message };
-    }
-  });
 }
 
 type TaskRecord = TaskObservation['records'][number];
@@ -271,7 +201,7 @@ type TaskParent = ReturnType<typeof taskStatus>;
 type TaskMetadata = TaskObservation['metadata'];
 type TaskPull = Pick<PrObservation['pull'], 'head' | 'base'> | null;
 
-type DecisionStatus = Omit<ReturnType<typeof resolvedDecision>, 'decision'> & {
+export type DecisionStatus = Omit<ReturnType<typeof resolvedDecision>, 'decision'> & {
   scope: string; purpose: string;
   decision: ReturnType<typeof resolvedDecision>['decision'] | Pick<NonNullable<ReturnType<typeof resolvedDecision>['decision']>, 'verdict' | 'reason' | 'sha' | 'at' | 'evidence'>;
 };
@@ -319,8 +249,7 @@ function taskDiagnostic(config: StatusConfig, observation: TaskObservation, pare
       diagnostic = `not a factory task: ${(error as Error).message}; coordinator: task-edit to the template or relabel`;
     }
   }
-  const typeProblem = config.tasks?.driver === 'labels' ? labelsTypeProblem(parent.labels)
-    : nativeType === null ? nativeTypeProblem : null;
+  const typeProblem = taskTypeProblem(config, parent.labels, nativeType);
   if (typeProblem) diagnostic = `not a factory task: ${typeProblem}`;
   const refusal = admissionRefusal(parent.labels, config.policy);
   if (diagnostic) advisory.admission = { state: 'no', reason: 'invalid_factory_task', references: [observation.issue.html_url], next: diagnostic };
@@ -331,6 +260,11 @@ function taskDiagnostic(config: StatusConfig, observation: TaskObservation, pare
   }
 
   return diagnostic;
+}
+
+function taskTypeProblem(config: StatusConfig, labels: readonly string[], nativeType?: TaskFieldsIssue['issueType']) {
+  if (config.tasks?.driver === 'labels') return labelsTypeProblem(labels);
+  return nativeType === null ? nativeTypeProblem : null;
 }
 
 function canonicalTaskState(metadata: TaskMetadata) {

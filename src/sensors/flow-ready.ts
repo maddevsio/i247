@@ -112,7 +112,7 @@ function readyState(config: FactoryConfig, issue: z.infer<typeof node>, active: 
     return false;
   }
   const labelsMode = config.tasks.driver === 'labels';
-  const problem = labelsMode ? labelsTypeProblem(labels) : issue.issueType ? null : nativeTypeProblem;
+  const problem = labelsMode ? labelsTypeProblem(labels) : missingNativeType(issue);
   if (problem) {
     skipped.push({ issue: issue.number, reason: problem });
     return false;
@@ -129,4 +129,8 @@ function labelDependencyState(config: FactoryConfig, issue: z.infer<typeof node>
   } catch {
     return null;
   }
+}
+
+function missingNativeType(issue: z.infer<typeof node>) {
+  return issue.issueType ? null : nativeTypeProblem;
 }

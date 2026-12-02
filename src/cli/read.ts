@@ -70,17 +70,13 @@ export function showBriefing(invocation: CliContext) {
   const { context, task } = briefingContext(config, invocation, mode);
   const render = (alerts: sensors.BriefingAlert[]) => {
     context.sensorAlerts = alerts;
-    const scoped = task?.workflowAssignment && config.workflow?.management ? { ...context, workflowTask: {
-      issue: task.issue, assignment: task.workflowAssignment, owner: task.owner, candidate: task.candidate,
-      pr: task.candidatePr, criteria: task.criteria, decisions: task.decisions, ci: task.workflowCandidate?.ci,
-    } } : context;
+    const workflow = workflowBriefingTask(config, task);
+    const scoped = workflow ? { ...context, workflowTask: workflow } : context;
     const source = prettyJson(revision === null ? scoped : { ...scoped, policyRevision: revision, hostLoadAbove: above }) + '\n';
     const rules = briefingRules(config, values.role!, values.project!, explicitConfig);
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
     const policyLine = revision === null ? '' : `T3 policy revision ${revision}. Host-load load5 above ${above}.\n`;
-    const taskLine = 'workflowTask' in scoped ? `Workflow issue #${scoped.workflowTask.issue} · ${scoped.workflowTask.assignment.run} · candidate ${scoped.workflowTask.candidate ?? 'unregistered'}
-${scoped.workflowTask.decisions.map(row => `${row.purpose}: ${row.decision?.verdict ?? 'unknown'}`).join(' · ')}
-` : '';
+    const taskLine = workflowBriefingLine(workflow);
     if (mode.section) return write(renderBriefingSection(source, mode.section) + (mode.section === 'all' ? policyLine + taskLine : ''));
     if (values.format !== 'json' && context.configuration) write(context.configuration.text);
     write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules) + policyLine + taskLine);
@@ -98,10 +94,29 @@ function briefingCheckout(identity: Parameters<typeof taskCheckout>[0]): string 
   return 'Run from your worktree; never edit the primary checkout.';
 }
 
+function briefingTask(config: FactoryConfig, values: CliContext['values']) {
+  if (!values.issue) return undefined;
+  const { settings } = githubContext.githubCommandContext(values as Record<string, string | undefined>, false);
+  return taskStatus.projectTaskStatus(settings, Number(values.issue), undefined, false,
+    config.workflow?.management ? { factory: config, path: values.config! } : undefined);
+}
+
+function workflowBriefingTask(config: FactoryConfig, task: ReturnType<typeof briefingTask>) {
+  if (!task?.workflowAssignment || !config.workflow?.management) return undefined;
+  return { issue: task.issue, assignment: task.workflowAssignment, owner: task.owner, candidate: task.candidate,
+    pr: task.candidatePr, criteria: task.criteria, decisions: task.decisions, ci: task.workflowCandidate?.ci };
+}
+
+function workflowBriefingLine(task: ReturnType<typeof workflowBriefingTask>) {
+  if (!task) return '';
+  const decisions = task.decisions.map(row => `${row.purpose}: ${row.decision?.verdict ?? 'unknown'}`).join(' · ');
+  return `Workflow issue #${task.issue} · ${task.assignment.run} · candidate ${task.candidate ?? 'unregistered'}
+${decisions}
+`;
+}
+
 function briefingContext(config: FactoryConfig, { values, explicitConfig }: CliContext, mode: ReturnType<typeof briefingMode>) {
-  const task = values.issue && mode.live
-    ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue), undefined, false,
-      config.workflow?.management ? { factory: config, path: values.config! } : undefined) : undefined;
+  const task = mode.live ? briefingTask(config, values) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
   const context = readStartupBriefing(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete));
   if (values.issue) {
