@@ -345,3 +345,17 @@ children and bring the old management run to a terminal state. Start v46 with
 the same installation and `tasks.maxActive: 1` to continue one task at a time.
 Local work continues on its assigned thread and passes through ordinary PR
 registration, CI and decisions.
+
+### Recover a decision worktree collision on v46
+
+Keep STOP active. Use the recovery manifest with the current management run,
+the exact registered head, and the child whose review briefing failed before
+the decision turn. Preview the manifest. The affected issue must retain its
+review stage and previous progress. Other suspended candidates remain in place.
+
+After verifying the preview, apply the checkpoint change and compare its
+readback. Terminate the old paused child and management run only after the
+checkpoint is suspended again. Start v47 with the same declarative state
+directory. The replacement uses a fresh decision worktree branch and observes
+current CI before recording the review. Leave existing branches and worktrees
+in place.

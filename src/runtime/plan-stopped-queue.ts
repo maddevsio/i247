@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { CliContext } from '../cli/input.js';
@@ -26,6 +27,7 @@ const assignmentRow = z.object({
 const ciObservation = z.object({ stopped: z.literal(false), value: z.object({
   base: commitShaSchema, tested: commitShaSchema, runId: githubNumberSchema.nullable(),
 }) });
+const retainedReview = ciObservation.shape.value.extend({ stage: z.string(), delivery: z.literal(false) });
 const stepSchema = z.object({ name: z.string(), kind: z.string(), status: z.string(), result: z.unknown() });
 const legacyResponse = z.object({ head: commitShaSchema, base: commitShaSchema, notes: z.string().trim().min(1), verdict: z.string().min(1), tested: z.string() });
 type Request = z.infer<typeof manifestSchema>['tasks'][number];
@@ -35,13 +37,27 @@ function reviewProgress(parent: string, request: Request, row: Row, stage: strin
   if (!request.child || row.head !== request.head) throw new VerbRefusal('Supply the exact candidate head and child run.');
   const start = `run-queued-task-${request.issue}/start`;
   const management = readT3WorkflowSteps(parent, [start]);
-  const child = readT3WorkflowSteps(request.child, ['review-ci-0-initial', 'decision-review', 'record-review']);
+  const child = readT3WorkflowSteps(request.child, ['review-ci-0-initial', 'briefing-review', 'decision-review', 'record-review']);
   const launch = stepSchema.parse(management.steps[0]);
   if (management.run?.workflow !== 'i247-management' || launch.kind !== 'step' || launch.status !== 'completed' || launch.result !== request.child
     || child.run?.parentRunId !== parent || child.run.workflow !== 'i247-task-implementation') {
     throw new VerbRefusal('T3 did not confirm the child for the assigned queue entry.');
   }
-  return reviewEvidence(stepSchema.array().parse(child.steps), row.head, stage);
+  const steps = stepSchema.array().parse(child.steps);
+  const retained = interruptedBriefingProgress(steps, child.run.status, row, stage);
+  if (retained) return retained;
+  return reviewEvidence(steps, row.head, stage);
+}
+
+function interruptedBriefingProgress(steps: z.infer<typeof stepSchema>[], status: unknown, row: Row, stage: string) {
+  if (steps.some(step => step.name === 'briefing-review' && step.kind === 'agent' && step.status === 'failed')
+    && !steps.some(step => step.name === 'decision-review' || step.name === 'record-review')) {
+    if (status !== 'paused' && status !== 'cancelled') throw new VerbRefusal('The review child must be paused or cancelled.');
+    const progress = retainedReview.parse(JSON.parse(row.progress ?? 'null'));
+    if (progress.stage !== stage) throw new VerbRefusal('The retained checkpoint is not at the configured review stage.');
+    return { progress, interruptedBriefing: true as const };
+  }
+  return null;
 }
 
 function reviewEvidence(steps: z.infer<typeof stepSchema>[], head: string, stage: string) {
@@ -62,6 +78,11 @@ function localProgress(root: string, parent: string, request: Request) {
   const actual = execFileSync('git', ['-C', root, 'rev-parse', '--verify', `${ref}^{commit}`], { encoding: 'utf8' }).trim();
   if (actual !== request.head) throw new VerbRefusal(`The recovery ref ${ref} does not resolve to the expected local commit.`);
   return { recoveryHead: actual };
+}
+
+function sameProgress(saved: string, progress: object) {
+  const old: unknown = JSON.parse(saved);
+  return isDeepStrictEqual(old, progress);
 }
 
 export async function planStoppedQueue(path: string, input: unknown, apply = false) {
@@ -94,7 +115,7 @@ export async function planStoppedQueue(path: string, input: unknown, apply = fal
         ? { progress: localProgress(repositoryPath ?? config.root, parent, request) }
         : reviewProgress(parent, request, row, review);
       const { progress } = recovered;
-      if (row.progress && (row.checkpoint !== target || row.progress !== JSON.stringify(progress))) {
+      if (row.progress && (!sameProgress(row.progress, progress) || (row.checkpoint !== target && !('interruptedBriefing' in recovered)))) {
         throw new VerbRefusal(`Recovery would overwrite existing progress for #${request.issue}.`);
       }
       return { issue: request.issue, ...row, ...recovered, target };

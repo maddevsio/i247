@@ -18,16 +18,19 @@ const candidateHead = 'a'.repeat(40);
 const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40), runId: null };
 const coordinator = { threadId: 'coordinator', environment: 'fixture' };
 
-function history(root: string, outcome = 'failed', tested = 'Local tests passed.') {
+function history(root: string, outcome = 'failed', tested = 'Local tests passed.', childStatus = 'cancelled') {
+  const interrupted = outcome === 'briefing-failed';
   const step = { status: 'completed', kind: 'step' as const, threadId: null, environmentId: null };
   writeT3WorkflowJournal(root, [
     { run: { runId: parent, workflow: 'i247-management', parentRunId: null, status: 'stopped' },
       steps: [{ ...step, name: 'run-queued-task-709/start', result: child }] },
-    { run: { runId: child, workflow: 'i247-task-implementation', parentRunId: parent, status: 'cancelled' },
+    { run: { runId: child, workflow: 'i247-task-implementation', parentRunId: parent, status: childStatus },
       steps: [
         { ...step, name: 'review-ci-0-initial', result: { stopped: false, value: revision } },
-        { ...step, kind: 'agent', name: 'decision-review', result: { head: candidateHead, base: revision.base, tested, verdict: 'changes', notes: 'Keep this review.' } },
-        { ...step, name: 'record-review', status: outcome, result: null },
+        ...(interrupted ? [{ ...step, kind: 'agent' as const, name: 'briefing-review', status: 'failed', result: null }] : [
+          { ...step, kind: 'agent' as const, name: 'decision-review', result: { head: candidateHead, base: revision.base, tested, verdict: 'changes', notes: 'Keep this review.' } },
+          { ...step, name: 'record-review', status: outcome, result: null },
+        ]),
       ] },
   ], parent);
 }
@@ -79,8 +82,7 @@ it('previews and recovers one paused review and two local commits without replac
       await updateManagement(config, key, database => database.prepare(
         "UPDATE workflow_queue_checkpoint SET progress = '{}' WHERE run = ?").run(applied[0].run));
       await expect(planStoppedQueue(path, manifest, true)).rejects.toThrow('overwrite existing progress');
-      await updateManagement(config, key, database => database.prepare(
-        'UPDATE workflow_queue_checkpoint SET progress = ? WHERE run = ?').run(JSON.stringify(preview[0].progress), applied[0].run));
+      await repairBriefingCheckpoint(config, path, root, applied[0].run);
       await launchManagement(config, path, key, () => ({ runId: 'replacement', workflow: 'i247-management', status: 'running' }));
       const restored = await resumeQueueCandidates(path, 'replacement', coordinator);
       expect(restored).toMatchObject([
@@ -130,3 +132,29 @@ it('requires a declarative installation, persisted state and an explicit manifes
       .rejects.toThrow('Pass --config and --input-file');
   });
 });
+
+async function repairBriefingCheckpoint(config: ReturnType<typeof loadConfig>, path: string, root: string, run: string) {
+  const home = join(root, 'collision-journal');
+  vi.stubEnv('T3CODE_HOME', home);
+  const key = managementKey(path);
+  const progress = { ...revision, stage: 'review', delivery: false };
+  await updateManagement(config, key, database => {
+    database.prepare('UPDATE workflow_queue_task SET checkpoint = ? WHERE run = ?').run('resumed-candidate-709', run);
+    database.prepare('UPDATE workflow_queue_checkpoint SET progress = ? WHERE run = ?').run(JSON.stringify(progress), run);
+  });
+  const manifest = { parent, tasks: [{ issue: 709, head: candidateHead, child }] };
+  history(home, 'briefing-failed', undefined, 'running');
+  await expect(planStoppedQueue(path, manifest)).rejects.toThrow('must be paused or cancelled');
+  history(home, 'briefing-failed', undefined, 'paused');
+  const writeProgress = (stage: string) => updateManagement(config, key, database => database.prepare(
+    'INSERT OR REPLACE INTO workflow_queue_checkpoint (run, progress) VALUES (?, ?)').run(run, JSON.stringify({ ...progress, stage })));
+  await updateManagement(config, key, database => database.prepare('DELETE FROM workflow_queue_checkpoint WHERE run = ?').run(run));
+  await expect(planStoppedQueue(path, manifest)).rejects.toThrow('expected object');
+  await writeProgress('implementation');
+  await expect(planStoppedQueue(path, manifest)).rejects.toThrow('not at the configured review stage');
+  await writeProgress('review');
+  await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ checkpoint: 'resumed-candidate-709', progress }]);
+  await expect(planStoppedQueue(path, manifest, true)).resolves.toMatchObject([{ checkpoint: 'suspended-candidate-709', progress }]);
+  history(home, 'briefing-failed');
+  await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ checkpoint: 'suspended-candidate-709', progress }]);
+}
