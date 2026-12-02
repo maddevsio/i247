@@ -166,6 +166,12 @@ it.each([
   ['legacy topology', /topology: Declarative management provides the role routes/, (config: ReturnType<typeof parseDocument>) => {
     config.set('topology', { entrypoint: 'supervisor' });
   }],
+  ['missing routing mode', /topology: Execution topology is missing/, (config: ReturnType<typeof parseDocument>) => {
+    for (const key of ['workflow', 'ci', 'tasks', 'policy', 'verification', 'delivery', 'githubReadiness']) config.delete(key);
+  }],
+  ['mixed scheduler modes', /scheduling: External schedules and declarative management use separate execution modes/, (config: ReturnType<typeof parseDocument>) => {
+    config.set('scheduling', { command: ['t3'], schedules: {} });
+  }],
   ['missing launcher', /t3.management: Missing workflow launch settings/, (config: ReturnType<typeof parseDocument>) => {
     config.delete('t3');
   }],
@@ -266,6 +272,8 @@ it('briefs optional schedules, a separate recipient and the named CI gate', () =
   try {
     const yaml = parseDocument(renderInitialConfig(directory.path, workflow).text);
     yaml.deleteIn(['workflow', 'management', 'schedules']);
+    yaml.deleteIn(['ci', 'waitMax']);
+    yaml.deleteIn(['githubReadiness', 'taskDefaults', 'outcomes', 2, 'requiredForDelivery']);
     const read = () => {
       const config = parseConfig(yaml.toJS(), directory.path);
       return workflowSequence(startupInputs(config, 'coordinator', config.id));

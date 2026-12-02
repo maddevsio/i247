@@ -17,7 +17,7 @@ function periodicSettings(config: FactoryConfig) {
     prompt: settings.prompt, reportTo: settings.reportTo, session: settings.session,
   }));
   return Object.entries(config.t3?.management?.periodicRoles ?? {}).map(([role, settings]) => ({
-    role, ...settings, key: undefined, session: undefined,
+    role, ...settings, key: role, session: undefined,
   }));
 }
 
@@ -26,7 +26,7 @@ export function managementPeriodicRoles(path: string) {
   return periodicSettings(config).map(({ role, key, session, ...settings }) => {
     const profile = config.profiles[config.roles[role].profile];
     return {
-      ...(key ? { key, session } : {}),
+      ...(session ? { key, session } : {}),
       role, waitMs: periodicIntervalMs(settings.interval), prompt: settings.prompt ?? '',
       permissions: config.roles[role].permissions, reportTo: settings.reportTo ?? null,
       model: { instanceId: profile.provider, model: profile.model },
@@ -51,7 +51,7 @@ export function claimPeriodicRole(path: string, run: string, role: string, step:
   const config = loadConfig(path);
   const key = managementKey(path);
   const schedules = periodicSettings(config);
-  const settings = schedules.find(settings => (settings.key ?? settings.role) === role);
+  const settings = schedules.find(settings => settings.key === role);
   if (!settings) return instruction('stopped');
   const interval = periodicIntervalMs(settings.interval);
   const claim = `${run}/${step}`;
@@ -65,7 +65,7 @@ export function claimPeriodicRole(path: string, run: string, role: string, step:
     }
     if (row.claim === claim) return instruction('start');
     if (Number(row.due) > now) return instruction('wait', Number(row.due) - now);
-    if (settings.key && runningRolePass(database, schedules, settings.role, run)) return instruction('wait', millisecondsPerSecond);
+    if (settings.session && runningRolePass(database, schedules, settings.role, run)) return instruction('wait', millisecondsPerSecond);
     database.prepare('UPDATE workflow_periodic_role SET due = ?, claim = ?, report = NULL, report_to = NULL, delivery = NULL, delivery_claim = NULL WHERE role = ?')
       .run(now + interval, claim, role);
     return instruction('start');
@@ -73,7 +73,7 @@ export function claimPeriodicRole(path: string, run: string, role: string, step:
 }
 
 function runningRolePass(database: DatabaseSync, schedules: ReturnType<typeof periodicSettings>, role: string, run: string) {
-  const keys = schedules.filter(schedule => schedule.role === role).map(schedule => schedule.key ?? schedule.role);
+  const keys = schedules.filter(schedule => schedule.role === role).map(schedule => schedule.key);
   const active = database.prepare('SELECT claim FROM workflow_periodic_role WHERE role = ? AND report IS NULL');
   return keys.some(key => {
     const claim = String(active.get(key)?.claim);

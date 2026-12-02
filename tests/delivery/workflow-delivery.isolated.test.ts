@@ -6,6 +6,8 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { parseDocument, stringify } from 'yaml';
 import * as target from '../../src/ci/merge-result.js';
 import * as githubObservation from '../../src/pr/observation.js';
+import * as managementState from '../../src/runtime/management-state.js';
+import * as checkWorker from '../../src/runtime/workflow-check-process.js';
 import { attemptAcceptedWorkflowDelivery, deliverAssignedWorkflowTask, prepareProjectWorkflowMerge } from '../../src/delivery/workflow-delivery.js';
 import { mergeResultRef } from '../../src/delivery/merge-result.js';
 import { candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
@@ -296,6 +298,17 @@ it('authorizes the configured delivery role and reads back a project merge witho
     });
     await expect(prepareProjectWorkflowMerge(path, { role: 'coordinator', sessionId: 'assignment-owner' }, selected))
       .rejects.toThrow('Use the configured delivery stage owner');
+    const lookup = vi.spyOn(managementState, 'readWorkflowTaskState');
+    lookup.mockReturnValueOnce(null);
+    await expect(prepareProjectWorkflowMerge(path, publisher, selected)).rejects.toThrow('No recorded delivery candidate');
+    lookup.mockRestore();
+    await expect(prepareProjectWorkflowMerge(path, publisher, { ...selected, candidate: { ...candidate, pr: 18 } }))
+      .rejects.toThrow('changed before delivery');
+    const subprocess = vi.spyOn(checkWorker, 'runWorkflowCheck').mockResolvedValueOnce(false);
+    const signal = new AbortController().signal;
+    await expect(prepareProjectWorkflowMerge(path, publisher, selected, signal)).resolves.toBe(false);
+    expect(subprocess).toHaveBeenCalledWith(expect.any(URL), 'prepareProjectWorkflowMerge', [path, publisher, selected], signal);
+    subprocess.mockRestore();
     await expect(prepareProjectWorkflowMerge(path, publisher, selected)).resolves.toBe(false);
     await expect(deliverAssignedWorkflowTask(path, publisher, assignment, candidate)).rejects.toThrow('through the project procedure');
     expect(mutations(native)).toEqual([]);

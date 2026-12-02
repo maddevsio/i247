@@ -108,7 +108,7 @@ function validateExecutableRoute(config: FactoryConfig, workflow: NonNullable<Pr
     validateDecisionOwner(config, stage, at);
   }
   if (operations.get(model.initial) !== 'implementation') configProblem(`${path}.initial`, 'Initial stage must record implementation evidence', 'Point to the stage declaring TASK-IMPL', 'implementation');
-  validateForwardEvidence(model, operations, ready.taskDefaults?.outcomes ?? [], path);
+  validateForwardEvidence(model, operations, ready.taskDefaults!.outcomes, path);
 }
 
 function validateManagementMode(config: FactoryConfig) {

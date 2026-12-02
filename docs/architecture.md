@@ -68,6 +68,11 @@ uncertain outcome, inspect the recorded intent and GitHub state before retrying.
 [Delivery freshness](adr/active/validate-delivery-freshness-on-the-merge-result.md) ·
 [Delivery commands](task-verbs.md)
 
+i247 uses independent code review, product acceptance and merge-result batch
+delivery. Enji Market uses independent review, head-contains-base CI, and its
+configured delivery owner's project merge procedure. Both use the same stage
+operations and verify the merged PR and closed issue before releasing delivery.
+
 ## Recurring work and observations
 
 Queue polling and periodic role schedules run independently. Managed passes reuse the role thread, and separate passes can send a report to a managed recipient. The

@@ -12,6 +12,19 @@ must be saved before update and how a replacement management run resumes.
 | STOP is active | Verify that the management run has stopped and required checkpoints are saved. Run the update command for the intended source or package. | The updater validates and prepares the release before activation. |
 | The new runtime is active | Run `i247 start` for the same configuration. | The replacement management run restores saved candidates and checks their exact revisions before delivery. |
 
+## First declarative management release
+
+Validate the intended YAML with `i247 config check`. Stop the previous
+management run and confirm that active assignments and pending delivery writes
+have reached a safe disposition. Retain its release, configuration and SQLite
+state together for rollback. Choose a fresh ignored or external
+`state.directory` for the declarative release before installing it.
+
+On subsequent STOP and restart of a declarative installation, use that same
+directory to recover its exact candidates, assignment bindings, stages and
+pending reports. See the [configuration guide](configuration.md#declarative-management-and-task-routes)
+for role routing and schedule fields.
+
 ## Update from a client package
 
 Use a retained package and its trusted source SHA and SHA-256 digest. An optional
@@ -223,15 +236,11 @@ roles:
     sensors: [flow]
 ```
 
-The management workflow captures the lists at startup. Edit YAML and start a new
-management run to change the lists. Each pass receives its own structured
-observations, including unavailable readings. This does not restore the
-legacy schedule-health feed or the separate owner digest.
-
-The management workflow selects its role IDs from the topology and their
-capabilities. Set `roles.<roleId>.observationIntervalMs` on both selected roles
-for continuous passes. Existing YAML with `t3.management.intervals` remains
-valid. Choose one format per installation.
+Managed role passes select sensors from the current role configuration. Each
+pass receives available observations and a retry command for inputs that could
+not be verified in its bounded acquisition. Use
+`workflow.management.schedules` for cadence and session mode. Queue polling
+runs independently of these passes.
 
 The tracked configuration names its local selectors and owner Telegram
 credentials in [.env.example](../.env.example). Pass the environment to the
@@ -261,11 +270,8 @@ environment entries. For example, set `I247_T3_PROJECT` from
 `${{ vars.I247_T3_PROJECT }}` and `I247_TELEGRAM_TOKEN` from
 `${{ secrets.I247_TELEGRAM_TOKEN }}`. The CLI uses that environment directly.
 
-Management v22 starts `i247-task-implementation`. A candidate can return to its
-bound implementer after an identified repository CI failure, a published
-review change request, or a published acceptance refusal. Each rework turn must
-return a different head on the same PR. The workflow rechecks the assignment,
-STOP, exact CI and independent decisions. It allows up to three rework turns
-and stops for ambiguous or infrastructure CI outcomes. Installed v12 task
-assets remain available to existing runs. Delivery admission is the final
-step and does not merge the PR.
+Management starts the task workflow for each admitted issue. The declared stage
+graph determines which operation follows a recorded candidate, an exact CI
+result, or an independent decision. A rework edge can return the task to the
+bound implementer. Delivery is complete after observation verifies the exact
+merge and issue closure. See the [task lifecycle](architecture.md#task-lifecycle).
