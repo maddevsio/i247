@@ -1,4 +1,4 @@
-import { actors, base, bodyTime, candidateSha, canonicalState, canonicalText, decision, previousSha, result, settings, unassignedIssue12, update, updateState } from '../fixtures/github-update-fixture.js';
+import { actors, base, bodyTime, candidateSha, canonicalState, decision, previousSha, result, settings, unassignedIssue12, update, updateState } from '../fixtures/github-update-fixture.js';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import * as ownership from '../../src/task/github-update-ownership.js';
@@ -19,27 +19,21 @@ it('keeps publication domain rules on the refusal path', () => {
   for (const file of files) expect(file).toContain('throw new VerbRefusal');
 });
 
-it('requires current trusted intake approval at the native ownership write', () => {
-  const state = unassignedIssue12();
+it('requires READY at the native ownership write', () => {
+  unassignedIssue12();
   const { config, issues, calls } = updateState.f;
   const contract = config.githubReadiness!;
-  const approval = contract.intakeApprovals![12];
   const issue = issues.get(12)!;
-  const approvedBody = issue.body;
+  const labels = issue.labels;
   const claim = () => update({ ...base('claim', 'assign'), issue: 12, targetId: 'new', targetOwner: 'new',
     targetRole: 'implementer', targetSession: 'new', targetReference: 't3-thread://thread/new',
     scope: contract.taskDefaults!.outcomes.map(outcome => outcome.id) }, actors.coordinator);
-  delete contract.intakeApprovals![12];
-  issue.body += `\n${JSON.stringify({ intakeApprovals: { 12: approval } })}`;
-  expect(claim).toThrow('maintainer for intake triage');
-  contract.intakeApprovals![12] = approval;
-  updateState.f.setState(state, canonicalText.replace('verifiable result', 'different result'));
-  expect(claim).toThrow('approved requirements changed');
+  issue.labels = [];
+  expect(claim).toThrow('ready label required');
   expect(calls.some(call => call.patch)).toBe(false);
-  issue.body = approvedBody;
+  issue.labels = labels;
   expect(claim()).toMatchObject({ changed: true });
   expect(updateState.f.state(12).assignment).toMatchObject({ id: 'new', active: true });
-  expect(state.requirements.hash).toBe(approval.requirements);
 });
 
 it('refuses each ownership rule with recovery guidance', () => {

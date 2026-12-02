@@ -4,7 +4,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { z } from 'zod';
 import { retryInput, issueResponse, type Update, type Decision } from '../task/github-update-input.js';
 import { readBodyState } from './github-body.js';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
 
 const operationSelectors = z.looseObject({ action: z.string().optional(), projectId: z.string().optional() });
 

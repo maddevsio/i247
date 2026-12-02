@@ -55,11 +55,11 @@ it('collects only actual machine metrics and tolerates partial/no reports', () =
   const low = { ...coverage, pct: 99.92 };
   collectMetrics(uncovered, '/reports', path => path.endsWith('tests.json') ? { numTotalTests: 208, numPassedTests: 208, numFailedTests: 0 } : {
     total: { statements: coverage, branches: low, functions: coverage, lines: coverage },
-    'src/ci/ci-runner.ts': { statements: coverage, branches: low },
+    'src/ci/runner.ts': { statements: coverage, branches: low },
     'src/healthy.ts': { statements: coverage, branches: coverage, functions: coverage, lines: coverage },
     'src/unavailable.ts': null,
   });
-  expect(uncovered.stages[0]).toMatchObject({ status: 'failed', diagnostic: 'Coverage below 100%: src/ci/ci-runner.ts: branches 99.92%' });
+  expect(uncovered.stages[0]).toMatchObject({ status: 'failed', diagnostic: 'Coverage below 100%: src/ci/runner.ts: branches 99.92%' });
   collectMetrics(uncovered, '/reports', path => path.endsWith('tests.json') ? { numTotalTests: 208, numPassedTests: 208, numFailedTests: 0 } : {
     total: { statements: coverage, branches: coverage, functions: coverage, lines: coverage },
     'src/healthy.ts': { statements: coverage, branches: coverage },

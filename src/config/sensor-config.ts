@@ -1,7 +1,7 @@
 import { environmentReference } from './environment-reference.js';
 import { z } from 'zod';
 import type { FactoryConfig } from './config.js';
-import { configProblem } from './config-diagnostics.js';
+import { configProblem } from './diagnostics.js';
 
 const observationTimeoutLimitMs = 1_200_000;
 const routingLimit = 128;

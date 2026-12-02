@@ -1,6 +1,6 @@
 import { decisionsFor } from './decision-policy.js';
 import type { FactoryConfig } from './config.js';
-import { configProblem } from './config-diagnostics.js';
+import { configProblem } from './diagnostics.js';
 import { policyRegistry } from './policy-registry.js';
 import type { Scope, Unit } from './policy-unit.js';
 

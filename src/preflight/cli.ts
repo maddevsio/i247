@@ -1,5 +1,5 @@
 import { prettyJson } from '../output/json.js';
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import { preflightExpectations } from './expectations.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';

@@ -12,15 +12,12 @@ import { writeFileSync } from 'node:fs';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
-import * as ci from '../../src/ci/workflow-ci.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
-import * as admission from '../../src/task/workflow-task-admission.js';
 import * as publication from '../../src/cli/verb-publication.js';
-import * as github from '../../src/pr/pr-observation.js';
 import * as management from '../../src/runtime/management-state.js';
 import { acceptanceRetryReady, acceptanceRetryRoute, checkWorkflowDeliveryAdmission, decisionRoute, publishAcceptanceRetry, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate } from '../../src/runtime/management-state.js';
-import { mockVerifiedDecisionRuntime, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
+import { mockDecisions, mockVerifiedDecisionRuntime, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 vi.mock('node:fs', { spy: true });
@@ -87,26 +84,6 @@ it('publishes current-head decisions from independent T3 threads and requires a 
   });
 });
 
-function mockDecisions() {
-  const currentScope = vi.spyOn(admission, 'assignWorkflowTask');
-  const verifiedCi = { status: 'success' as const, reason: 'verified', ...revision, run: 'run', wait: false, waitMs: 1000, waitMaxMs: 1000, timeoutMs: 1000, attempts: 1, rework: null, retryable: false, runId: 42 };
-  const checkCi = vi.spyOn(ci, 'checkWorkflowCi').mockResolvedValue(verifiedCi);
-  vi.spyOn(github, 'verifyBodyWriter').mockImplementation(() => {});
-  const verify = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nAll criteria passed.' });
-  const notes = new Map<string, { html_url: string; created_at: string; body: string; user: { login: string } }>();
-  const read = vi.spyOn(github, 'github').mockImplementation(endpoint => notes.get(endpoint));
-  const publish = vi.spyOn(publication, 'publishReviewComment').mockImplementation((settings, _pr, sha, verdict, text, request, marker = 'Review') => {
-    const acceptanceId = verdict === 'reject' ? 3 : 2;
-    const reviewId = notes.has(`repos/${settings.repository}/issues/comments/1`) ? 4 : 1;
-    const id = marker === 'Review' ? reviewId : acceptanceId;
-    const url = comment + id;
-    notes.set(`repos/${settings.repository}/issues/comments/${id}`, {
-      html_url: url, created_at, body: publication.decisionCommentBody(sha, verdict, text, request, marker), user: { login: settings.bodyWriter },
-    });
-    return url;
-  });
-  return { currentScope, checkCi, verify, read, publish, verifiedCi };
-}
 
 it('starts one same-PR retry, preserves the refusal and admits only the new independent acceptance', async () => {
   await withStartupFixture(async ({ config, path }) => {
@@ -248,7 +225,7 @@ async function setupRetry(config: FactoryConfig, path: string, pin?: ReturnType<
   const worker = { threadId: 'worker', environment };
   await bindWorkflowImplementer(config, key, assignment, worker);
   const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository: contract.repository, pr: 17, head });
-  const doubles = mockDecisions();
+  const doubles = mockDecisions(head, revision, comment, created_at);
   doubles.currentScope.mockResolvedValue(assignment);
   return { contract, assignment, candidate, worker, ...doubles };
 }

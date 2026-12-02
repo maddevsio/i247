@@ -1,4 +1,4 @@
-import { configCommandFlag } from '../config/config-source.js';
+import { configCommandFlag } from '../config/source.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { commandRegistrations } from '../commands/registry.js';
 import { z } from 'zod';

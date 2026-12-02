@@ -2,8 +2,8 @@ import { finishCommand } from '../cli/command-receipt.js';
 import { writeIssue } from './github-body-write.js';
 import { readBodyState } from './github-body.js';
 import { issueResponse } from '../task/github-update-input.js';
-import { github, type ReadinessConfig } from '../pr/pr-observation.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
+import { github, type ReadinessConfig } from '../pr/observation.js';
+import type { PublicationObservations } from '../pr/status.js';
 
 /** The verb completes its receipt only after all of its publications have returned. */
 export function finishGithubCommand(settings: ReadinessConfig, requestId: string, exit = 0, observations?: PublicationObservations) {

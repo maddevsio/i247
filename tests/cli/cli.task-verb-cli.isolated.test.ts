@@ -4,13 +4,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import * as ownerCli from '../../src/cli/cli.js';
-import * as ownerTaskCheckout from '../../src/task/task-checkout.js';
-import * as ownerTaskVerbs from '../../src/task/task-verbs.js';
+import * as ownerTaskCheckout from '../../src/task/checkout.js';
+import * as ownerTaskVerbs from '../../src/task/verbs.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { loadConfig } from '../../src/config/config-file.js';
+import { loadConfig } from '../../src/config/file.js';
 import { coreStore } from '../../src/config/state/core-store.js';
-import { resumeOwnerStop } from '../../src/state/state-resume.js';
+import { resumeOwnerStop } from '../../src/state/resume.js';
 
 
 

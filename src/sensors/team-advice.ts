@@ -1,11 +1,11 @@
 import type { projectBoard } from '../board/board.js';
-import type { projectTaskFacts } from '../task/task-status.js';
+import type { projectTaskFacts } from '../task/status.js';
 import type { FactoryConfig } from '../config/config.js';
-import type { CoreState } from '../config/state/state-schema.js';
-import type { throttleCapacity } from '../throttle/throttle-runtime.js';
+import type { CoreState } from '../config/state/schema.js';
+import type { throttleCapacity } from '../throttle/runtime.js';
 import type { projectThreadObservation } from './thread-observation/observation.js';
 import { selectCandidate } from '../capacity/candidate-selection.js';
-import { admissionRefusal } from '../task/task-state.js';
+import { admissionRefusal } from '../task/state.js';
 import type { SensorConfig } from '../config/sensor-config.js';
 import { createHash } from 'node:crypto';
 import type { ScheduleState } from '../schedules/schedule-store.js';

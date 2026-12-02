@@ -1,4 +1,4 @@
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { observeT3 } from './t3-observe.js';
 

@@ -4,8 +4,8 @@ import * as childProcess from 'node:child_process';
 import { writeFileSync, rmSync } from 'node:fs';
 import { afterAll, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-import { ciModeSchema } from '../../src/ci/ci-evidence.js';
-import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
+import { ciModeSchema } from '../../src/ci/evidence.js';
+import { mergeResultTitle } from '../../src/ci/merge-result.js';
 import { candidateSha as head, previousSha as base, scopedConfigFile } from '../fixtures/fixture.js';
 
 const config = scopedConfigFile();

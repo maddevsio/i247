@@ -1,3 +1,4 @@
+import { loadConfig } from '../../src/config/file.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
@@ -5,11 +6,11 @@ import * as ci from '../../src/ci/workflow-ci.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import * as admission from '../../src/task/workflow-task-admission.js';
 import * as publication from '../../src/cli/verb-publication.js';
-import * as github from '../../src/pr/pr-observation.js';
+import * as github from '../../src/pr/observation.js';
 import { decisionsFor } from '../../src/config/decision-policy.js';
 import { checkWorkflowDeliveryAdmission, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
-import { recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
-import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { mockDecisions, recordFixtureQueuedCandidate, recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
+import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('records early review only under matching configured prerequisites and keeps delivery behind green CI', async () => {
   await withStartupFixture(async ({ config, path }) => {
@@ -55,5 +56,55 @@ it('records early review only under matching configured prerequisites and keeps 
     await expect(publishReview()).resolves.toMatchObject({ approved: false });
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('require current exact-candidate CI');
     expect(publish).toHaveBeenCalledTimes(1);
+  });
+});
+
+it.each([false, true])('binds delivery evidence to the declared acceptance operation (%s)', async acceptance => {
+  await withStartupFixture(async ({ config: original, path }) => {
+    const head = 'a'.repeat(40);
+    const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40) };
+    const environment = 'fixture';
+    const comment = 'https://github.com/team/target/pull/17#issuecomment-';
+    const yaml = declarativeStartupYaml(original);
+    const contract = original.githubReadiness!;
+    yaml.set('t3', { environmentId: environment, management: {
+      ref: 'i247-management', params: { project: 'fixture', taskBase: 'main' },
+    } });
+    yaml.setIn(['githubReadiness', 'repository'], contract.repository);
+    yaml.setIn(['githubReadiness', 'ciSource', 'repository'], contract.repository);
+    yaml.setIn(['githubReadiness', 'bodyWriter'], contract.bodyWriter);
+    yaml.setIn(['githubReadiness', 'testFixture'], true);
+    if (!acceptance) {
+      yaml.deleteIn(['workflow', 'stages', 'acceptance']);
+      yaml.deleteIn(['githubReadiness', 'decisions', 'acceptance']);
+      yaml.deleteIn(['githubReadiness', 'taskDefaults', 'outcomes', 3]);
+      yaml.deleteIn(['workflow', 'stages', 'delivery', 'requires', 3]);
+      yaml.setIn(['workflow', 'stages', 'implementation', 'transitions', 0, 'to'], 'review');
+      yaml.setIn(['workflow', 'stages', 'review', 'transitions', 0, 'to'], 'ci');
+      yaml.setIn(['workflow', 'stages', 'ci', 'transitions', 0, 'to'], 'delivery');
+      yaml.setIn(['workflow', 'stages', 'delivery', 'transitions', 1, 'to'], 'review');
+    }
+    writeFileSync(path, String(yaml));
+    const config = loadConfig(path);
+    const { assignment, candidate } = await recordFixtureQueuedCandidate(config, path, {
+      runId: 'run', issue: 878, requirements: 'approved docs', worker: { threadId: 'worker', environment },
+      candidate: { repository: contract.repository, pr: 17, head },
+    });
+    const mocks = mockDecisions(head, revision, comment, '2026-03-01T00:00:00Z');
+    mocks.currentScope.mockResolvedValue(assignment);
+    mocks.verify.mockResolvedValue({ head, ...revision, verdict: 'approve', notes: 'Review passed.' });
+    if (!acceptance) mocks.checkCi.mockResolvedValue({ ...mocks.verifiedCi, status: 'pending' });
+    await publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer', environment }, 1, 2);
+    expect(mocks.verify).toHaveBeenLastCalledWith(assignment.run, 'decision-review-recheck-2-1',
+      { threadId: 'reviewer', environment }, 'briefing-review-recheck-2-1', 2);
+    mocks.checkCi.mockResolvedValue(mocks.verifiedCi);
+    if (acceptance) {
+      await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('positive acceptance');
+      mocks.verify.mockResolvedValue({ head, ...revision, verdict: 'accept', notes: '## Checked\nScope matched.' });
+      await publishWorkflowDecision(path, assignment, candidate, 'acceptance', { threadId: 'acceptor', environment });
+    }
+    await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).resolves.toMatchObject({
+      review: comment + 1, acceptance: acceptance ? comment + 2 : '', ci: { status: 'success', ...revision },
+    });
   });
 });

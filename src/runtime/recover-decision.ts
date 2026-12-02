@@ -1,4 +1,4 @@
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { publishRecoveredDecision } from '../publication/workflow-decisions.js';
 import { readWorkflowTaskState } from './management-state.js';

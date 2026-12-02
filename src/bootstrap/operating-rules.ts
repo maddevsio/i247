@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
 
 /** Expiry is observed from GitHub; failed observations never imply expiration. */
 const issueStateSchema = z.object({ state: z.enum(['open', 'closed']) });

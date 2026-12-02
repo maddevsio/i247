@@ -40,7 +40,7 @@ function reserveRestart(config: FactoryConfig, key: string, prior: string | unde
     if (prior) requireSavedQueueCandidates(database, prior);
     const launchKey = prior ? `${key}-after-${prior}` : key;
     reserveRuntimePin(database, launchKey, pin);
-    if (managementIntervals(config)) writeWorkflowPolicy(database, config, true);
+    if (config.workflow?.management || managementIntervals(config)) writeWorkflowPolicy(database, config, true);
     database.prepare('UPDATE management_stop SET restart_key = ? WHERE id = 1').run(launchKey);
     return launchKey;
   });
@@ -61,6 +61,13 @@ function confirmRestart(config: FactoryConfig, key: string, launchKey: string, p
       ON CONFLICT(key) DO UPDATE SET run = excluded.run, workflow = excluded.workflow, exact_ci = 1, launch_key = excluded.launch_key
     `).run(key, receipt.runId, receipt.workflow, launchKey);
     if (prior) moveSuspendedCandidates(database, prior, receipt.runId);
+    if (prior && config.workflow?.management) {
+      database.prepare(`INSERT INTO management_fact (run, audience, id, observation)
+        SELECT ?, ?, id, observation FROM management_fact
+        WHERE run = ? AND acknowledged = 0 AND id GLOB 'task-*-outcome'
+          AND json_extract(observation, '$.source') = 'management-report'`)
+        .run(receipt.runId, config.workflow.management.escalations.taskBlocked, prior);
+    }
     database.prepare('DELETE FROM workflow_runtime_pin WHERE operation = ? AND operation <> ?').run(key, launchKey);
     database.prepare('UPDATE workflow_runtime_pin SET operation = ? WHERE operation = ?').run(key, launchKey);
     database.prepare('DELETE FROM management_stop WHERE id = 1').run();

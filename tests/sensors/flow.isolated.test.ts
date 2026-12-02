@@ -1,5 +1,5 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { withDeliveryMarker } from '../../src/delivery/delivery-marker.js';
+import { withDeliveryMarker } from '../../src/delivery/marker.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';

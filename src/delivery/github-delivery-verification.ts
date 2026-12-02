@@ -1,10 +1,10 @@
 import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import { readBodyState, type BodyState } from '../publication/github-body.js';
-import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, type ReadinessConfig } from '../pr/observation.js';
 import { writeDeliveryState } from './github-delivery-record.js';
-import { verifyDeliveryFreshness } from './delivery-freshness.js';
-import type { DeliveryPull, DeliveryVerification } from './delivery-forge.js';
+import { verifyDeliveryFreshness } from './freshness.js';
+import type { DeliveryPull, DeliveryVerification } from './forge.js';
 
 const issueBodySchema = z.object({ body: z.string() });
 

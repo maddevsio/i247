@@ -189,7 +189,7 @@ i247 capacity-reset --provider codex --role coordinator --session actual-thread-
 ```
 
 Claude uses the same verb with `--provider claude`. Both re-read their provider
-before consuming. The [reset admission owner](../src/throttle/throttle-observation.ts)
+before consuming. The [reset admission owner](../src/throttle/observation.ts)
 resolves `keepResets` and `maxPerWindow` fallback limits.
 Cooperating processes share a provider writer lock and durable intent ledger
 across projects and checkouts. A crossing key identifies one logical attempt;

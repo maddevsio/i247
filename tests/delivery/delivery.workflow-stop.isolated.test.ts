@@ -2,14 +2,14 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { githubDelivery } from '../../src/delivery/github-delivery.js';
 import { deliverCandidate } from '../../src/delivery/delivery.js';
-import { githubExec } from '../../src/github/github-process.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { githubExec } from '../../src/github/process.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { assertManagementRunning, managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { configuration, candidateSha } from '../fixtures/fixture.js';
 
-vi.mock('../../src/github/github-process.js', async original => ({
-  ...await original<typeof import('../../src/github/github-process.js')>(), githubExec: vi.fn(),
+vi.mock('../../src/github/process.js', async original => ({
+  ...await original<typeof import('../../src/github/process.js')>(), githubExec: vi.fn(),
 }));
 
 it('rechecks persisted STOP after freshness and before issuing the GitHub merge', async () => {

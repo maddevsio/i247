@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseConfig } from '../config/config.js';
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import { parse, parseDocument } from 'yaml';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -39,11 +39,11 @@ export function renderInitialConfig(root: string, workflow: WorkflowSetup) {
   for (const key of ['harnessSmoke', 't3', 'capacitySource']) doc.delete(key);
   const standard = bootstrapSchema.parse(doc.toJS());
   doc.set('id', id);
-  const prefix: string[] = [];
-  const retained = ['ci', 'delivery', 'root', 'tasks', 'priorities', 'language', 'findingClasses', 'verification', 'githubReadiness', 'context', 'policy', 'decisions'];
-  for (const key of Object.keys(standard)) if (!retained.includes(key) && !['version', 'id', 'profiles', 'roles', 'topology', 'state'].includes(key)) doc.deleteIn([...prefix, key]);
-  doc.setIn([...prefix, 'root'], '.');
   if (facts.isInOrganization === false) doc.setIn(['tasks', 'driver'], 'labels');
+  const prefix: string[] = [];
+  const retained = ['ci', 'delivery', 'root', 'tasks', 'priorities', 'language', 'findingClasses', 'verification', 'githubReadiness', 'context', 'policy', 'decisions', 'workflow'];
+  for (const key of Object.keys(standard)) if (!retained.includes(key) && !['version', 'id', 'profiles', 'roles', 'state'].includes(key)) doc.deleteIn([...prefix, key]);
+  doc.setIn([...prefix, 'root'], '.');
   doc.setIn([...prefix, 'context'], existsSync(join(root, 'README.md')) ? { entry: 'README.md' } : {});
   doc.setIn([...prefix, 'githubReadiness', 'repository'], facts.nameWithOwner);
   doc.setIn([...prefix, 'githubReadiness', 'bodyWriter'], facts.login);

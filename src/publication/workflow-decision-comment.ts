@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { decisionCommentBody } from '../cli/verb-publication.js';
-import { githubNotFound } from '../github/github-native.js';
+import { githubNotFound } from '../github/native.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
 import type { WorkflowAssignment, WorkflowCandidate, WorkflowDecision, WorkflowDecisionRevision } from '../runtime/management-state.js';
 
 type Purpose = WorkflowDecision['purpose'];

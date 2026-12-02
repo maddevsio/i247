@@ -27,7 +27,7 @@
         "defaultBranchRef": {
           "name": "main"
         },
-        "isInOrganization": false,
+        "isInOrganization": true,
         "primaryLanguage": {
           "name": "TypeScript"
         }

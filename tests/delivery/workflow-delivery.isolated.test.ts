@@ -4,7 +4,7 @@ import * as artifacts from '../../src/publication/github-merge-result.js';
 import { writeFileSync } from 'node:fs';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
-import * as target from '../../src/ci/ci-merge-result.js';
+import * as target from '../../src/ci/merge-result.js';
 import { attemptAcceptedWorkflowDelivery, deliverAssignedWorkflowTask } from '../../src/delivery/workflow-delivery.js';
 import { mergeResultRef } from '../../src/delivery/merge-result.js';
 import { candidateSha as head, previousSha as base } from '../fixtures/fixture.js';

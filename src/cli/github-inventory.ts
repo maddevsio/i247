@@ -1,6 +1,6 @@
-import rows from '../github/github-inventory.json' with { type: 'json' };
-import type { CliContext } from './cli-input.js';
-import { requireCliOptions } from './cli-input.js';
+import rows from '../github/inventory.json' with { type: 'json' };
+import type { CliContext } from './input.js';
+import { requireCliOptions } from './input.js';
 
 /** Concrete reviewed scenarios share their exact transport/cost signatures with tests. */
 export function showGithubInventory(context: CliContext) {

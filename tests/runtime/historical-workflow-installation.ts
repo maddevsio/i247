@@ -6,19 +6,19 @@ import { configuration } from '../fixtures/fixture.js';
 
 export function seedHistoricalWorkflowInstallation(t3Home: string) {
   const workflows = join(t3Home, 'workflows');
-  const historical = ['i247-management.32.ts', 'management-role-pass-v29.ts', 'i247-management.34.ts', 'management-queue-v34.ts',
+  const historical = ['i247-management.43.ts', 'v43/shared.ts', 'i247-management.42.ts', 'v42/management/queue.ts', 'i247-management.41.ts', 'v41/management/queue.ts', 'i247-management.40.ts', 'i247-observe-host.40.ts', 'i247-retry-acceptance.40.ts', 'v40/management/queue.ts', 'i247-management.32.ts', 'management-role-pass-v29.ts', 'i247-management.34.ts', 'management-queue-v34.ts',
     'i247-management.35.ts', 'management-queue-v35.ts'];
-  mkdirSync(workflows, { recursive: true });
+  for (const revision of ['v40', 'v41', 'v42', 'v43']) mkdirSync(join(workflows, revision, 'management'), { recursive: true });
   for (const file of historical) writeFileSync(join(workflows, file), file);
 
   return () => {
     for (const file of historical) expect(readFileSync(join(workflows, file), 'utf8')).toBe(file);
-    const latest = readFileSync(join(workflows, 'i247-management.38.ts'), 'utf8');
-    expect(latest).toContain('version: 38');
-    expect(latest).toContain("from './management-role-pass-v30.ts'");
-    expect(latest).toContain("from './management-queue-v38.ts'");
-    expect(readFileSync(join(workflows, 'management-role-pass-v30.ts'))).toEqual(readFileSync('workflows/management-role-pass-v30.ts'));
-    expect(readFileSync(join(workflows, 'management-queue-v38.ts'))).toEqual(readFileSync('workflows/management-queue-v38.ts'));
+    const latest = readFileSync(join(workflows, 'v44/management.ts'), 'utf8');
+    expect(latest).toContain('version: 44');
+    expect(latest).toContain("from './management/role-pass.ts'");
+    expect(latest).toContain("from './management/queue.ts'");
+    expect(readFileSync(join(workflows, 'v44/management/role-pass.ts'))).toEqual(readFileSync('workflows/v44/management/role-pass.ts'));
+    expect(readFileSync(join(workflows, 'v44/management/queue.ts'))).toEqual(readFileSync('workflows/v44/management/queue.ts'));
   };
 }
 

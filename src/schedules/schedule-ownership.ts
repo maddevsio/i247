@@ -4,9 +4,9 @@ import { platform } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
 import { coreStore } from '../config/state/core-store.js';
-import { primaryRoot } from '../config/state/state-path.js';
+import { primaryRoot } from '../config/state/path.js';
 import { isDeepStrictEqual } from 'node:util';
-import type { CoreState, ScheduleObservation } from '../config/state/state-schema.js';
+import type { CoreState, ScheduleObservation } from '../config/state/schema.js';
 import { processInstance } from '../platform/process-instance.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

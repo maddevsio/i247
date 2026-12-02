@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { adrIdentifier } from '../adr/adr-schema.js';
+import { adrIdentifier } from '../adr/schema.js';
 
 const text = z.string().min(1);
 const list = { command: z.literal('list'), tag: text.optional(), status: z.enum(['accepted', 'superseded', 'deprecated']).optional() };

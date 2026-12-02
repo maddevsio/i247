@@ -2,7 +2,7 @@ import { hostLoadSensor } from './host-load.js';
 import { flowSensor } from './flow.js';
 import { telemetrySensors } from './telemetry-sensors.js';
 import { z } from 'zod';
-import { throttleCapacity } from '../throttle/throttle-runtime.js';
+import { throttleCapacity } from '../throttle/runtime.js';
 import { boardSensor } from './board-summary.js';
 import { conflictsSensor } from './conflicts.js';
 import type { FactoryConfig } from '../config/config.js';

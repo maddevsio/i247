@@ -1,4 +1,4 @@
-import { selectedConfigSource } from './config-source.js';
+import { selectedConfigSource } from './source.js';
 import type { FactoryConfig } from './config.js';
 import { configuredValue } from './environment-reference.js';
 

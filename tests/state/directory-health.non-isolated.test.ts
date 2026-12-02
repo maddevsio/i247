@@ -5,7 +5,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { directoryHealth, directoryInventory } from '../../src/state/directory-health.js';
-import { cleanState } from '../../src/state/state-maintenance.js';
+import { cleanState } from '../../src/state/maintenance.js';
 
 const schema = z.strictObject({ resolved: z.boolean(), expiresAt: z.number() });
 function ownedArea() {

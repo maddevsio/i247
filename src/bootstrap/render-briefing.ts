@@ -1,3 +1,5 @@
+import { startupDecision } from './briefing-mode.js';
+import { renderStartupBriefing } from './render-briefing-startup.js';
 import { prettyJson } from '../output/json.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { renderSensorAlerts } from '../sensors/sensor-alerts.js';
@@ -35,7 +37,9 @@ function describeContextPath(key: string, path: string): string {
 
 export { renderBriefing } from './render-briefing-compact.js';
 
-export function renderBriefingSection(source: string, section: string): string {
+export function renderBriefingSection(source: string, section: string, workingRules: readonly string[] = []): string {
+  const independent = startupDecision(section) !== undefined;
+  if (section === 'startup' || independent) return renderStartupBriefing(source, workingRules, independent);
   if (section === 'all') return renderBriefingDetails(source);
   const context = JSON.parse(source) as Record<string, unknown>;
   if (!Object.hasOwn(context, section)) throw new VerbRefusal(`Unknown briefing section: ${section}`);

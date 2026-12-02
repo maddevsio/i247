@@ -1,4 +1,5 @@
-import { selectedConfigSource } from '../config/config-source.js';
+import { runWorkflowCheck } from './workflow-check-process.js';
+import { selectedConfigSource } from '../config/source.js';
 import { optionalConfiguredValue } from '../config/environment-reference.js';
 import { readRoleContextBudget } from '../sensors/thread-observation/role-budget.js';
 import { homedir } from 'node:os';
@@ -9,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { authorize } from '../config/authorization.js';
 import { queueCapacity, workflowTaskParent } from './management-queue-scope.js';
 import { workflowRole } from './workflow-role.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { hostLoadSensor } from '../sensors/host-load.js';
@@ -93,7 +94,16 @@ export async function wakeConfiguredManagementRole(path: string, fact: { audienc
 }
 
 export function readManagementRolePass(path: string, run: string, audience: ManagementAudience) {
-  return nextRoleFact(loadConfig(path), managementKey(path), run, audience);
+  const config = loadConfig(path);
+  return nextRoleFact(config, managementKey(path), run, audience, config.workflow?.management ? 'ordinary' : 'all');
+}
+
+export async function readManagementBlocker(path: string, run: string, audience: ManagementAudience) {
+  const { stopped, fact } = await nextRoleFact(loadConfig(path), managementKey(path), run, audience, 'blockers');
+  const blocker = fact?.observation;
+  return { stopped, blocker: blocker?.source === 'management-report' ? {
+    id: fact!.id, issue: blocker.issue, report: blocker.report,
+  } : null };
 }
 
 export function acknowledgeManagementRolePass(path: string, run: string, audience: ManagementAudience, id: string, requireRunning = false) {
@@ -125,7 +135,14 @@ export function managementRoleContext(path: string, audience: ManagementAudience
 }
 
 /** Unknown observations preserve the last known readiness period. */
-export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[]) {
+export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[]): ReturnType<typeof checkCoordinatorFlow>;
+export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[], signal: AbortSignal): Promise<ReturnType<typeof checkCoordinatorFlow>>;
+export function observeCoordinatorFlow(path: string, run: string, recorded: readonly number[], signal?: AbortSignal) {
+  if (signal) return runWorkflowCheck<ReturnType<typeof checkCoordinatorFlow>>(new URL(import.meta.url), 'observeCoordinatorFlow', [path, run, recorded], signal);
+  return checkCoordinatorFlow(path, run, recorded);
+}
+
+function checkCoordinatorFlow(path: string, run: string, recorded: readonly number[]) {
   try {
     const config = loadConfig(path);
     const key = managementKey(path);
@@ -201,7 +218,8 @@ export async function recordManagementTaskOutcome(path: string, assignment: Work
   if (!managementIssueAllowed(config, path, assignment.issue, parent)) {
     throw new VerbRefusal('A task outcome requires the current owner-selected issue.');
   }
-  const audience = workflowRole(config, 'task.assign');
+  const audience = 'reason' in result && config.workflow?.management
+    ? config.workflow.management.escalations.taskBlocked : workflowRole(config, 'task.assign');
   const { issue, requirements } = assignment;
   await recordRoleFact(config, managementKey(path), parent, { audience, id: `task-${issue}-outcome` }, () => {
     const observedAt = new Date().toISOString();

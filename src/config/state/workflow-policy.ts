@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { copyConfigSource } from '../config-source.js';
+import { copyConfigSource } from '../source.js';
 import { sensorConfigSchema } from '../sensor-config.js';
 import type { FactoryConfig } from '../config.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';

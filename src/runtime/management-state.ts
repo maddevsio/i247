@@ -1,3 +1,4 @@
+import { assertReconciledHead, priorScopeHead } from './management-requirements-state.js';
 import { reserveRuntimePin, type WorkflowRuntimePin } from './workflow-runtime-pin.js';
 import { bindWorkflowCoordinator } from './workflow-coordinator-binding.js';
 import { managementIntervals } from './management-intervals.js';
@@ -8,7 +9,7 @@ import { z } from 'zod';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import type { FactoryConfig } from '../config/config.js';
-import { exactDecisionRevision, queueStorageRevision, migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
+import { decisionOriginRevision, exactDecisionRevision, queueStorageRevision, scopeReconciliationRevision, migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
 import { writeWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
@@ -51,7 +52,7 @@ const taskStateRow = z.object({
 });
 const taskDecisionRow = z.object({
   purpose: z.enum(['review', 'acceptance', 'acceptance-retry']),
-  verdict: z.string(), notes: z.string(), publication: z.url(), base: z.string(), tested: z.string(),
+  verdict: z.string(), notes: z.string(), publication: z.url(), base: z.string(), tested: z.string(), originRun: z.string(),
 });
 
 export function readWorkflowTaskState(config: FactoryConfig, configPath: string, issue: number, activeQueueOnly = false) {
@@ -72,8 +73,8 @@ export function readWorkflowTaskState(config: FactoryConfig, configPath: string,
     if (!row) return null;
     const { run, requirements, threadId, environment, repository, pr, head } = taskStateRow.parse(row);
     const candidate = repository && pr && head ? { repository, pr, head } : null;
-    const decisions = candidate && revision >= exactDecisionRevision ? taskDecisionRow.array().parse(database.prepare(`
-      SELECT purpose, verdict, notes, publication, base, tested FROM workflow_revision_decision
+    const decisions = candidate && revision >= exactDecisionRevision && (revision < scopeReconciliationRevision || !priorScopeHead(database, run, candidate.head)) ? taskDecisionRow.array().parse(database.prepare(`
+      SELECT purpose, verdict, notes, publication, base, tested, ${revision >= decisionOriginRevision ? 'COALESCE(origin_run, run)' : 'run'} AS originRun FROM workflow_revision_decision
       WHERE run = ? AND head = ? AND publication IS NOT NULL ORDER BY purpose DESC
     `).all(run, candidate.head)) : [];
     return { assignment: { run, issue, requirements }, threadId, environment, candidate, decisions };
@@ -103,7 +104,7 @@ export async function recordWorkflowOperation(config: FactoryConfig, key: string
       throw new VerbRefusal('The existing run uses the earlier decision policy. Use a separately configured workflow installation.');
     }
     reserveRuntimePin(database, operation, pin);
-    if (operation === key && managementIntervals(config)) writeWorkflowPolicy(database, config, true);
+    if (operation === key && (config.workflow?.management || managementIntervals(config))) writeWorkflowPolicy(database, config, true);
   });
 
   const run = await start();
@@ -167,17 +168,18 @@ export function recordWorkflowCandidate(config: FactoryConfig, key: string, assi
   return updateManagement(config, key, database => {
     assertWorkflowAssignment(database, key, assignment, true);
     assertImplementer(database, assignment.run, thread);
+    assertReconciledHead(database, assignment.run, candidate.head);
     if (previous) {
       if (previous.pr !== candidate.pr || previous.repository !== candidate.repository || previous.head === candidate.head) {
         throw new VerbRefusal('Rework requires a new head on the same assigned pull request.');
       }
       if (hasCandidate(database, assignment.run, candidate)) return candidate;
-      assertCandidate(database, assignment.run, previous);
+      if (!hasCandidate(database, assignment.run, previous)) throw new VerbRefusal('The recorded workflow candidate changed.');
     }
     database.prepare(`
-      INSERT INTO workflow_candidate (run, repository, pr, head) VALUES (?, ?, ?, ?)
-      ON CONFLICT(run) DO UPDATE SET repository = excluded.repository, pr = excluded.pr, head = excluded.head
-    `).run(assignment.run, candidate.repository, candidate.pr, candidate.head);
+      INSERT INTO workflow_candidate (run, repository, pr, head, previous_head) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(run) DO UPDATE SET repository = excluded.repository, pr = excluded.pr, head = excluded.head, previous_head = excluded.previous_head
+    `).run(assignment.run, candidate.repository, candidate.pr, candidate.head, previous?.head ?? null);
     return candidate;
   });
 }
@@ -198,6 +200,7 @@ export function withWorkflowCandidate<T>(config: FactoryConfig, key: string, ass
 }
 
 function assertCandidate(database: DatabaseSync, run: string, candidate: WorkflowCandidate) {
+  assertReconciledHead(database, run, candidate.head);
   if (!hasCandidate(database, run, candidate)) throw new VerbRefusal('CI and decisions require the recorded workflow candidate.');
 }
 

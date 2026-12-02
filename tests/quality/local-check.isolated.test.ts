@@ -1,15 +1,15 @@
 import { localCheck, waitForLocalLoad } from '../../src/quality/local-check.js';
 import { hostLoadSensor } from '../../src/sensors/host-load.js';
-import { loadConfig } from '../../src/config/config-file.js';
-import { discoverConfig } from '../../src/config/config-discovery.js';
+import { loadConfig } from '../../src/config/file.js';
+import { discoverConfig } from '../../src/config/discovery.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 
 vi.mock('node:child_process');
 vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn(async () => undefined) }));
-vi.mock('../../src/config/config-file.js');
-vi.mock('../../src/config/config-discovery.js');
+vi.mock('../../src/config/file.js');
+vi.mock('../../src/config/discovery.js');
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.resetAllMocks(); });
 
 it('waits at 30 second intervals, announces once, and admits at equality', async () => {

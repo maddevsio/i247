@@ -1,8 +1,8 @@
 import { githubBodySchema, readGithubInput } from './input/github-request.js';
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeEach, vi } from 'vitest';
-import * as ownerPrObservation from '../../src/pr/pr-observation.js';
-import * as ownerPrStatus from '../../src/pr/pr-status.js';
+import * as ownerPrObservation from '../../src/pr/observation.js';
+import * as ownerPrStatus from '../../src/pr/status.js';
 import * as ownerFixture from './fixture.js';
 export const prState = {} as { current: ReturnType<typeof pull>; checks: ReturnType<typeof check>[]; reviews: ReturnType<typeof review>[]; writes: string[] };
 

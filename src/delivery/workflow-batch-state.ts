@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { commitShaSchema as sha } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { deliveryExecution } from '../config/delivery-config.js';
-import { throttleQueueLimit } from '../throttle/throttle-runtime.js';
+import { throttleQueueLimit } from '../throttle/runtime.js';
 import type { FactoryConfig } from '../config/config.js';
 import { managementKey, readManagement, updateManagement, withWorkflowCandidate } from '../runtime/management-state.js';
-import { batchCandidate } from './delivery-batch-candidate.js';
+import { batchCandidate } from './batch-candidate.js';
 
 const ready = z.object({
   assignment: z.object({ run: z.string(), issue: z.int().positive(), requirements: z.string() }),

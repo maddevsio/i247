@@ -4,7 +4,7 @@ import { configuredDecision, roleDecision } from './decision-receipts.js';
 export { configuredDecision, roleDecision } from './decision-receipts.js';
 import { decisionsFor } from '../config/decision-policy.js';
 export { decisionsFor, validateDecisionNotes, decisionPermission } from '../config/decision-policy.js';
-import type { ReadinessConfig } from '../pr/pr-observation.js';
+import type { ReadinessConfig } from '../pr/observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { BodyState } from './github-body.js';

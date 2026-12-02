@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync,
 import { resolve, join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { prepareSmoke, runtimeSmoke } from './harness-runtime-smoke.js';
 import { prepareRuntimeState, workflowDecisionPolicyMarker } from './prepare-runtime-state.js';
 

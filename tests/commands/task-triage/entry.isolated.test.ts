@@ -2,9 +2,9 @@ import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { verbState } from '../../fixtures/task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as cli from '../../../src/cli/cli.js';
-import { cliInput } from '../../../src/cli/cli-input.js';
+import { cliInput } from '../../../src/cli/input.js';
 import * as schemas from '../../../src/cli/command-schema.js';
-import * as configFile from '../../../src/config/config-file.js';
+import * as configFile from '../../../src/config/file.js';
 
 it('registers triage execution and keeps its action/reason flags scoped to that verb', async () => {
   vi.spyOn(configFile, 'loadConfig').mockImplementation(() => verbState.f.config);

@@ -1,13 +1,13 @@
 import { prettyJson } from '../output/json.js';
 import { resolvePolicies } from '../config/policy-resolve.js';
-import { decisionGuidance, policyGuidance, startupValidation, taskHandoffs, workflowGuidance } from './bootstrap-guidance.js';
-import { startupInputs, startupProject, type StartupInputs } from './bootstrap-project.js';
+import { decisionGuidance, policyGuidance, startupValidation, taskHandoffs, workflowGuidance } from './guidance.js';
+import { startupInputs, startupProject, type StartupInputs } from './project.js';
 import { communicationRules } from './communication.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { renderBoard } from '../board/render-board.js';
 import type { renderSensorAlerts } from '../sensors/sensor-alerts.js';
 import type { configurationContext } from '../policy/config-application-context.js';
-import type { matchedAdrs } from '../adr/adr-project.js';
+import type { matchedAdrs } from '../adr/project.js';
 
 type StartupBriefing = ReturnType<typeof startupFields> & {
   profile: { id: string } & FactoryConfig['profiles'][string];
@@ -24,8 +24,8 @@ type StartupBriefing = ReturnType<typeof startupFields> & {
 };
 
 /** Read-only startup guidance: selecting a role here never grants a runtime identity. */
-export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath?: string, alias?: string, observe = true): string {
-  const context = startupInputs(config, roleId, projectId, configPath);
+export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath?: string, alias?: string, observe = true, purpose?: string): string {
+  const context = startupInputs(config, roleId, projectId, configPath, purpose);
   const { role, selected } = context;
   const { operatingRules, ...fields } = startupFields(context, observe, alias);
   const output = prettyJson(fields,
@@ -51,7 +51,7 @@ function startupFields(context: StartupInputs, observe: boolean, alias?: string)
     ...startupValidation(context),
     ...communicationRules(context, alias),
     ...taskHandoffs(context),
-    policies: [...policyGuidance(), ...resolvePolicies(context.config, { role: context.roleId, point: 'briefing' })],
+    policies: [...policyGuidance(context), ...resolvePolicies(context.config, { role: context.roleId, point: 'briefing' })],
     ...decisionGuidance(context),
     ...workflowGuidance(context),
   };

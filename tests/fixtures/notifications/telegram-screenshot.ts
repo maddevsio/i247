@@ -1,5 +1,5 @@
 import { digestFixture } from '../digest-fixture.js';
-import type { CapacitySnapshot } from '../../../src/capacity/capacity-schema.js';
+import type { CapacitySnapshot } from '../../../src/capacity/schema.js';
 
 /** Synthetic digest with host and quota detail for rendering tests. */
 export function telegramScreenshot() {

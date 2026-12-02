@@ -5,14 +5,14 @@ import { quote } from '../onboarding/process.js';
 import * as assignmentIdentity from '../bootstrap/agent-alias.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { decisionsFor } from '../publication/decisions.js';
-import { matchedAdrs } from '../adr/adr-project.js';
+import { matchedAdrs } from '../adr/project.js';
 import * as prOutput from '../pr/render-pr-status.js';
 import * as taskOutput from '../task/render-task-status.js';
-import { observePr } from '../pr/pr-observation.js';
-import { observeCi, prStatus } from '../pr/pr-status.js';
-import { downloadAttachments } from '../task/task-attachments.js';
-import { taskCandidate } from '../task/task-candidate.js';
-import { projectTaskStatus } from '../task/task-status.js';
+import { observePr } from '../pr/observation.js';
+import { observeCi, prStatus } from '../pr/status.js';
+import { downloadAttachments } from '../task/attachments.js';
+import { taskCandidate } from '../task/candidate.js';
+import { projectTaskStatus } from '../task/status.js';
 import { taskStatusStart } from '../task/delegate-start.js';
 
 import type { GithubCliContext, GithubPrHandler } from './github-cli-context.js';
@@ -44,9 +44,11 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
   finish({ count: images!.length, files: [] });
 }
 
-export const showGithubPr: GithubPrHandler = ({ settings }, selector, values, write) => {
-  const facts = observePr(settings, Number(selector));
-  const status = prStatus(settings, facts, observeCi(settings, facts));
+export const showGithubPr: GithubPrHandler = ({ settings, config }, selector, values, write) => {
+  const workflow = config.workflow?.management ? projectTaskStatus(settings, settings.issue, undefined, false, { factory: config, path: values.config! }) : undefined;
+  const pr = Number(selector);
+  const facts = workflow?.candidatePr === pr ? observePr(settings, pr, undefined, true) : observePr(settings, pr);
+  const status = prStatus(settings, facts, observeCi(settings, facts), workflow);
   if (status.stateLabel) status.stateLabel.fix = status.stateLabel.fix.replace('--config <config>', () => `--config ${quote(resolve(values.config!))}`);
   write(values.format === 'json' ? `${prettyJson(status)}\n` : prOutput.renderPr(status, facts.metadata));
 };

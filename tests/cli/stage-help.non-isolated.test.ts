@@ -32,6 +32,10 @@ it.each([
   expect(commands(reviewer, undefined)).toEqual([]);
   expect(commands(implementer, 'missing')).toEqual([]);
   expect(commands(coordinator, 'done')).toContain('i247 task-status');
+  delete model.stages[delivery].output;
+  delete model.stages.done.output;
+  expect(stageCommands(config, coordinator, model, delivery).map(row => row.description)).toContain(delivery);
+  expect(stageCommands(config, coordinator, model, 'done').map(row => row.description)).toContain('done');
   for (const row of stageCommands(config, reviewer, model, review)) {
     expect(row.description).toContain(model.stages[review].criteria[0].meaning);
   }

@@ -1,6 +1,6 @@
 import { activeManagementConfig } from '../runtime/active-management-policy.js';
-import { loadConfig } from '../config/config-file.js';
-import { requireCliOptions, type CliContext } from '../cli/cli-input.js';
+import { loadConfig } from '../config/file.js';
+import { requireCliOptions, type CliContext } from '../cli/input.js';
 import { presentConflicts } from './conflicts.js';
 import { sense, renderSense } from './sense.js';
 

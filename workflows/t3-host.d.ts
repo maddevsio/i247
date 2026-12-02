@@ -30,6 +30,8 @@ type T3RunContext = { readonly id: string };
 declare const Effect: {
   fn<Input, Value>(body: (input: Input) => Generator<T3Effect<unknown>, Value, unknown>): (input: Input) => T3Effect<Value>;
   fn<Input, Value>(body: (input: Input, context: T3RunContext) => Generator<T3Effect<unknown>, Value, unknown>): (input: Input, context: T3RunContext) => T3Effect<Value>;
+  acquireUseRelease<Resource, Value>(acquire: T3Effect<Resource>, use: (resource: Resource) => T3Effect<Value>, release: (resource: Resource) => T3Effect<void>): T3Effect<Value>;
+  sync<Value>(run: () => Value): T3Effect<Value>;
   gen<Value>(body: () => Generator<T3Effect<unknown>, Value, unknown>): T3Effect<Value>;
   all(effects: readonly T3Effect<unknown>[], options: { concurrency: 'unbounded' }): T3Effect<unknown[]>;
   forkChild<Value>(effect: T3Effect<Value>, options: { startImmediately: boolean }): T3Effect<unknown>;
@@ -63,5 +65,6 @@ declare const T3: {
     try<Value>(name: string, options: T3AgentOptions<Value>): T3Effect<T3AgentAttempt<Value>>;
   };
   wait<Value>(name: string, options: { returns: T3Codec<Value>; timeout: string; channel?: string }): T3Effect<T3Option<Value>>;
+  title(value: string): T3Effect<void>;
   stop(reason: string): T3Effect<never>;
 };

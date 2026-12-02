@@ -39,9 +39,9 @@ const classify = (path, message) => {
   const file = posix.basename(path, '.ts');
   if (path === 'src/cli/command-receipt.ts' || message.startsWith('`Publication pending: requestId=') || message.startsWith('`Writer busy')) return ['notice', 'bounded wait (120s), then retain safety refusal on timeout'];
   if (path === 'src/github/body-budget.ts' || message.startsWith('`Metadata body cannot fit')) return ['notice', 'soft target notices; only the 65536-byte hard cap refuses'];
-  if (path === 'src/github/github-query-budget.ts') return ['remove', 'query policy lint moved to tests over owned queries'];
-  if (path === 'src/cli/cli-input.ts' && /was renamed/.test(message)) return ['remove', 'dead rename guard removed; ordinary unknown input handling applies'];
-  if (path === 'src/delivery/delivery-freshness.ts' && message.includes('behind ${base.ref}')) return ['remove', 'obsolete main-merge rule removed (#405)'];
+  if (path === 'src/github/query-budget.ts') return ['remove', 'query policy lint moved to tests over owned queries'];
+  if (path === 'src/cli/input.ts' && /was renamed/.test(message)) return ['remove', 'dead rename guard removed; ordinary unknown input handling applies'];
+  if (path === 'src/delivery/freshness.ts' && message.includes('behind ${base.ref}')) return ['remove', 'obsolete main-merge rule removed (#405)'];
   if (path === 'src/ci/queue-ci.ts' && message.includes('CI dispatch refused')) return ['remove', 'head_behind_main branch removed (#405); actual conflicts and changed identity still refuse'];
   if (noticeFiles.has(file)) return ['notice', file === 'ci-occupancy' ? 'notice (#455), applied from main' : file === 'ci-priority' ? 'notice (#444), applied from main' : 'applied in this slice'];
   return ['keep', followups[path.split('/')[1]]];
