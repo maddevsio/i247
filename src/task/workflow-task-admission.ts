@@ -1,3 +1,4 @@
+import { labelsTypeProblem } from '../task-fields/type-diagnostic.js';
 import { labelsDependenciesClosed } from '../task-fields/labels-read.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { queueCapacity } from '../runtime/management-queue-scope.js';
@@ -176,8 +177,8 @@ function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig
 }
 
 function requireLabelsScope(repository: string, task: z.infer<typeof issueSchema>) {
-  const types = task.labels.filter(label => label.name.startsWith('type:'));
-  if (types.length !== 1 || types[0].name === 'type:') throw new TaskAdmissionBlocked('Set one task type label before assignment.');
+  const problem = labelsTypeProblem(task.labels.map(label => label.name));
+  if (problem) throw new TaskAdmissionBlocked(problem);
   let ready;
   try {
     ready = labelsDependenciesClosed(repository, task.body, task.html_url);
@@ -265,6 +266,7 @@ export async function releaseManagementQueueSlot(path: string, assignment: Workf
 type QueueObservation = {
   triage: readonly number[] | undefined;
   unverified?: readonly number[];
+  skipped?: readonly { issue: number; reason: string }[];
   stopped: boolean; candidates: readonly number[]; slots: number | null; cursor: string | null;
 };
 
@@ -282,7 +284,7 @@ export async function observeManagementQueue(path: string, parent: string, pageC
   if (!page) return empty;
   const slots = Math.max(0, ceiling - new Set([...scope.active, ...page.external]).size);
   const candidates = page.states.filter(([issue, ready]) => ready === true && !scope.assigned.has(issue)).map(([issue]) => issue);
-  return { stopped: false, candidates: slots ? candidates : [], slots, cursor: slots ? nextQueuePage(page, cursor, waiting) : null, triage: page.triage, ...(page.unverified && { unverified: page.unverified }) };
+  return { stopped: false, candidates: slots ? candidates : [], slots, cursor: slots ? nextQueuePage(page, cursor, waiting) : null, triage: page.triage, ...(page.skipped && { skipped: page.skipped }), ...(page.unverified && { unverified: page.unverified }) };
 }
 
 type QueueSelection = {

@@ -93,7 +93,7 @@ export function observePull(config: Pick<ReadinessConfig, 'repository'>, number:
 }
 
 /** Observe native facts afresh. A missing check/review never becomes success. */
-export function observePr(config: ReadinessConfig, number: number, observedIssue?: { body: string; html_url: string }) {
+export function observePr(config: ReadinessConfig, number: number, observedIssue?: { body: string; html_url: string }, workflowState = false) {
   const base = `repos/${config.repository}`;
   const pull = observePull(config, number);
   // Check runs endpoint wraps each page; request a bounded page and reject truncation.
@@ -103,7 +103,7 @@ export function observePr(config: ReadinessConfig, number: number, observedIssue
   const reviews = githubPages(`${base}/pulls/${number}/reviews`, reviewSchema);
   const issue = observedIssue ?? observedIssueSchema.parse(github(`${base}/issues/${config.issue}`));
   const body = issue.body ?? '';
-  let metadata: BodyState | null = readBodyState(body, issue.html_url, config.taskSections);
+  let metadata: BodyState | null = workflowState ? null : readBodyState(body, issue.html_url, config.taskSections);
   if (metadata && createHash('sha256').update(requirementsText(body, config.taskSections)).digest('hex') !== metadata.requirements.hash) metadata = null;
   return { pull, behind: baseBehind(config, pull), checks: checks.check_runs.sort((a, b) => a.id - b.id), reviews: reviews.sort((a, b) => a.id - b.id),
     issueBodyHash: createHash('sha256').update(body).digest('hex'), metadata };

@@ -16,7 +16,7 @@ function operations(path: string) {
 
 export default T3.workflow(
   'i247-retry-acceptance',
-  { version: 42, payload },
+  { version: 43, payload },
   Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, assignment, candidate, revision }: typeof payload.Type, context: T3RunContext) {
     const role = yield* T3.step('verify-original-refusal-and-candidate', { returns: Schema.NullOr(route) }, Effect.tryPromise(async () => {
       return (await operations(runtimeRoot)).acceptanceRetryRoute(configPath, assignment, candidate, revision, context.id);

@@ -66,7 +66,8 @@ function resolveImplementationRoute(configPath: string, issue: number, config: R
   const role = workflowRole(config, 'work.submit');
   const profile = config.profiles[config.roles[role].profile];
   const base = installation.params.taskBase ?? defaultBranch.parse(github(`repos/${repository}`)).default_branch;
-  return { project: t3Project(config)!, role, repository, base, reviewBeforeCi: reviewBeforeCi(config), reworkLimit: installation.reworkLimit ?? defaultReworkLimit, taskRoute: candidateRoute(config), branch: `i247/issue-${issue}`,
+  const localCheck = config.ci.localCheck === 'quick' ? 'quick' as const : 'check' as const;
+  return { project: t3Project(config)!, role, repository, base, localCheck, reviewBeforeCi: reviewBeforeCi(config), reworkLimit: installation.reworkLimit ?? defaultReworkLimit, taskRoute: candidateRoute(config), branch: `i247/issue-${issue}`,
     model: { instanceId: profile.provider, model: profile.model } };
 }
 

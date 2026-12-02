@@ -10,6 +10,7 @@ const page = Schema.Struct({
   triage: Schema.optional(Schema.Array(Schema.Number)),
   unverified: Schema.optional(Schema.Array(Schema.Number)),
   unavailable: Schema.optional(Schema.Boolean),
+  skipped: Schema.optional(Schema.Array(Schema.Struct({ issue: Schema.Number, reason: Schema.String }))),
   slots: Schema.NullOr(Schema.Number), cursor: Schema.NullOr(Schema.String),
 });
 type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; supervisor: T3Thread; repository: string; role: string; delivery?: { role: string; thread: T3Thread; stage?: string; projectMerge?: boolean } };
@@ -68,8 +69,10 @@ function routeIntake(lane: Lane, round: string, issues: readonly number[]) {
 
 function readyDiagnostic(observed: typeof page.Type) {
   if (observed.unavailable) return 'Could not read the GitHub READY queue. The workflow will retry.';
-  if (!observed.unverified?.length) return '';
-  return observed.unverified.map(issue => `#${issue}: READY label history unavailable. Workflow will retry. Inspect with i247 task-status --issue ${issue} --format json.`).join('\n');
+  return [
+    ...(observed.skipped ?? []).map(({ issue, reason }) => `#${issue} skipped: ${reason}`),
+    ...(observed.unverified ?? []).map(issue => `#${issue}: READY label history unavailable. Workflow will retry. Inspect with i247 task-status --issue ${issue} --format json.`),
+  ].join('\n');
 }
 
 function notifyReadyDiagnostic(lane: Lane, round: string, diagnostic: string) {
@@ -85,10 +88,10 @@ function observeQueue(lane: Lane, round: string, cursor: string | null) {
     try {
       const operations = await taskOperations(lane.runtimeRoot);
       const observed = await operations.observeManagementQueue(lane.configPath, lane.run, cursor, signal);
-      return { ...observed, unverified: observed.unverified, unavailable: undefined };
+      return { ...observed, unverified: observed.unverified, skipped: observed.skipped, unavailable: undefined };
     } catch {
       signal.throwIfAborted();
-      return { stopped: false, candidates: [], slots: null, cursor: null, triage: undefined, unverified: undefined, unavailable: true };
+      return { stopped: false, candidates: [], slots: null, cursor: null, triage: undefined, unverified: undefined, skipped: undefined, unavailable: true };
     }
   }));
 }
@@ -220,7 +223,7 @@ function* requestProjectMerge(step: string, lane: Lane, selected: Selected, thre
   const { pr, head, repository } = selected.candidate;
   yield* roleAgent(`${step}-project-merge`, {
     thread,
-    brief: `Follow your project merge instructions for https://github.com/${repository}/pull/${pr} at the exact head ${head}. The management workflow admitted this exact candidate using its recorded assignment, CI and required decisions. For i247 evidence use this workflow admission: legacy pr-status body fields such as TASK-IMPL, REVIEW, ACCEPTANCE and cycle may be unknown for workflow-managed tasks. Keep all project merge checks in force, and leave delivery recording to this workflow. If main or the candidate changes, return the concrete blocker. Do not merge a different head.`,
+    brief: `Follow your project merge instructions for https://github.com/${repository}/pull/${pr} at the exact head ${head}. The management workflow admitted this exact candidate using its recorded assignment, CI and required decisions. Use i247 pr-status for the current workflow evidence and recheck the exact head before applying the project procedure. Keep all project merge checks in force, and leave delivery recording to this workflow. If main or the candidate changes, return the concrete blocker. Do not merge a different head.`,
     returns: Schema.Struct({ report: Schema.String }),
   });
 }

@@ -6,7 +6,7 @@ import { candidateType, implementationAttempt, workerOps } from './registration.
 import { candidateCheckpoint, candidateProgress, checkpoint, savedForRestart } from './checkpoint.ts';
 
 const workerType = Schema.Struct({ threadId: Schema.String, environment: Schema.String });
-const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, reviewBeforeCi: Schema.Boolean, taskRoute: Schema.optional(taskRoute), reworkLimit: Schema.Union([Schema.Number, Schema.Literal("infinite")]), model });
+const setup = Schema.Struct({ role: Schema.String, project: Schema.String, repository: Schema.String, base: Schema.String, branch: Schema.String, localCheck: Schema.Union([Schema.Literal('quick'), Schema.Literal('check')]), reviewBeforeCi: Schema.Boolean, taskRoute: Schema.optional(taskRoute), reworkLimit: Schema.Union([Schema.Number, Schema.Literal("infinite")]), model });
 const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.String, negative: Schema.String, model });
 const publication = Schema.Struct({ publication: Schema.String, approved: Schema.Boolean });
 const decisionValue = Schema.Struct({ notes: Schema.String, verdict: Schema.String, head: Schema.String, base: Schema.String, tested: Schema.String });
@@ -21,7 +21,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 42, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
+  version: 43, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
 }, Effect.fn(function* (input: Input) {
   if (input.recheck) return yield* recheckCandidate(input, input.recheck);
   return yield* implement(input);

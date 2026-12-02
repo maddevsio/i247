@@ -49,15 +49,15 @@ export function* implementationAttempt(input: Input, worker: T3Thread, request: 
 }
 
 function* requestImplementation(input: Input, worker: T3Thread, { prior, rework, attempt, seenHeads, route }: {
-  prior: Candidate | undefined; rework: string; attempt: number; seenHeads: ReadonlySet<string>; route: { repository: string; branch: string; base: string };
+  prior: Candidate | undefined; rework: string; attempt: number; seenHeads: ReadonlySet<string>; route: { repository: string; branch: string; base: string; localCheck: string };
 }) {
     const { assignment } = input;
     const step = attempt ? `rework-implementation-${attempt}` : 'implement-approved-issue';
     const work = yield* T3.agent(step, {
       thread: worker,
       brief: prior
-        ? `Revise PR https://github.com/${prior.repository}/pull/${prior.pr} at ${prior.head}. ${rework} Stay within approved issue #${assignment.issue}. Run make quick and push a new commit to the same branch and PR. Return its number and full head SHA as pr and head. Leave CI, decisions and delivery to the workflow.`
-        : `Implement only the approved scope at https://github.com/${route.repository}/issues/${assignment.issue}. ${rework ? `Previous submission refused: ${rework} ` : ''}Run make quick, push ${route.branch} and open one ready PR into ${route.base} with a separate Closes #${assignment.issue} line. Return pr and full head SHA. Leave CI, decisions and delivery to the workflow.`,
+        ? `Revise PR https://github.com/${prior.repository}/pull/${prior.pr} at ${prior.head}. ${rework} Stay within approved issue #${assignment.issue}. Run make ${route.localCheck} and push a new commit to the same branch and PR. Return its number and full head SHA as pr and head. Leave CI, decisions and delivery to the workflow.`
+        : `Implement only the approved scope at https://github.com/${route.repository}/issues/${assignment.issue}. ${rework ? `Previous submission refused: ${rework} ` : ''}Run make ${route.localCheck}, push ${route.branch} and open one ready PR into ${route.base} with a separate Closes #${assignment.issue} line. Return pr and full head SHA. Leave CI, decisions and delivery to the workflow.`,
       returns: submission,
     });
     const candidateRework = prior ? { attempt, previous: prior } : null;

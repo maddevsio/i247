@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import type { FactoryConfig } from '../config/config.js';
-import { exactDecisionRevision, queueStorageRevision, scopeReconciliationRevision, migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
+import { decisionOriginRevision, exactDecisionRevision, queueStorageRevision, scopeReconciliationRevision, migrateWorkflowDatabase, requireWorkflowInstallation, requireWorkflowSchema, workflowDatabasePath } from '../config/state/workflow-migrations.js';
 import { writeWorkflowPolicy } from '../config/state/workflow-policy.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
@@ -52,7 +52,7 @@ const taskStateRow = z.object({
 });
 const taskDecisionRow = z.object({
   purpose: z.enum(['review', 'acceptance', 'acceptance-retry']),
-  verdict: z.string(), notes: z.string(), publication: z.url(), base: z.string(), tested: z.string(),
+  verdict: z.string(), notes: z.string(), publication: z.url(), base: z.string(), tested: z.string(), originRun: z.string(),
 });
 
 export function readWorkflowTaskState(config: FactoryConfig, configPath: string, issue: number, activeQueueOnly = false) {
@@ -74,7 +74,7 @@ export function readWorkflowTaskState(config: FactoryConfig, configPath: string,
     const { run, requirements, threadId, environment, repository, pr, head } = taskStateRow.parse(row);
     const candidate = repository && pr && head ? { repository, pr, head } : null;
     const decisions = candidate && revision >= exactDecisionRevision && (revision < scopeReconciliationRevision || !priorScopeHead(database, run, candidate.head)) ? taskDecisionRow.array().parse(database.prepare(`
-      SELECT purpose, verdict, notes, publication, base, tested FROM workflow_revision_decision
+      SELECT purpose, verdict, notes, publication, base, tested, ${revision >= decisionOriginRevision ? 'COALESCE(origin_run, run)' : 'run'} AS originRun FROM workflow_revision_decision
       WHERE run = ? AND head = ? AND publication IS NOT NULL ORDER BY purpose DESC
     `).all(run, candidate.head)) : [];
     return { assignment: { run, issue, requirements }, threadId, environment, candidate, decisions };

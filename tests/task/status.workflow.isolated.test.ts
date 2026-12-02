@@ -1,6 +1,6 @@
 import { decisionsFor } from '../../src/config/decision-policy.js';
 import { workflowDatabasePath } from '../../src/config/state/workflow-migrations.js';
-import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
+import { selectPriorWorkflowSchema, selectWorkflowSchemaBeforeRuntimePins } from '../config/state/fixtures/prior-workflow-schema.js';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -30,6 +30,8 @@ it('renders SQLite decisions without issue metadata and clears them for a moved 
     await checkComments(context);
     await checkCandidate(context, receipts);
     await checkCorrections(context, receipts, agent);
+    selectWorkflowSchemaBeforeRuntimePins(workflowDatabasePath(context.config));
+    await expect(context.readStatus()).resolves.toMatchObject({ decisions: [{ decision: { verdict: 'failed' } }, { decision: null }] });
   });
 });
 

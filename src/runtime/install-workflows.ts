@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { homedir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
-const revision = 42;
+const revision = 43;
 const definitions = ['observe-host', 'retry-acceptance', 'management'];
 
 /** Retain prior versions while T3 runs may still reference them. */

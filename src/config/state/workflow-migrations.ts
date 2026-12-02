@@ -29,6 +29,7 @@ export const exactDecisionRevision = 3;
 export const workflowRuntimePinRevision = 9;
 export const policyStorageRevision = 4;
 export const queueStorageRevision = 8;
+export const decisionOriginRevision = 11;
 export const scopeReconciliationRevision = 13;
 
 function tableExists(database: DatabaseSync, name: string) {

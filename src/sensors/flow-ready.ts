@@ -1,3 +1,4 @@
+import { labelsTypeProblem, nativeTypeProblem } from '../task-fields/type-diagnostic.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { githubGraphqlRequest } from '../github/graphql.js';
@@ -70,6 +71,7 @@ function projectReadyPage(config: FactoryConfig, contract: NonNullable<FactoryCo
   const issues = observed.issues;
   const triage: number[] = [];
   const unverified: number[] = [];
+  const skipped: { issue: number; reason: string }[] = [];
   const states = issues.nodes.map(issue => {
     assertNativeIdentity(contract.repository, issue.number, issue);
     const label = config.policy.taskReadyLabel;
@@ -77,17 +79,22 @@ function projectReadyPage(config: FactoryConfig, contract: NonNullable<FactoryCo
     if (occupied.has(issue.number)) return [issue.number, false] as const;
     let approved: boolean;
     try {
-      ({ approved } = intakeStatus(contract, issue, label, Boolean(hasReady)));
+      const intake = intakeStatus(contract, issue, label, Boolean(hasReady));
+      if (!intake.requirements) {
+        skipped.push({ issue: issue.number, reason: 'No valid requirements snapshot. Fix the issue scope with i247 task-edit before requeuing it.' });
+        return [issue.number, false] as const;
+      }
+      approved = intake.approved;
     } catch {
       unverified.push(issue.number);
       return [issue.number, null] as const;
     }
     if (!approved) triage.push(issue.number);
-    const ready = approved && readyState(config, issue, occupied, waiting, observeLabels);
+    const ready = approved && readyState(config, issue, occupied, waiting, observeLabels, skipped);
     if (ready === null && observeLabels && config.tasks.driver === 'labels') unverified.push(issue.number);
     return [issue.number, ready] as const;
   });
-  return { states, ...(triage.length ? { triage } : {}), ...(unverified.length ? { unverified } : {}), complete: !issues.pageInfo.hasNextPage, cursor: issues.pageInfo.endCursor, external: observed.active.nodes.map(issue => issue.number) };
+  return { states, ...(skipped.length ? { skipped } : {}), ...(triage.length ? { triage } : {}), ...(unverified.length ? { unverified } : {}), complete: !issues.pageInfo.hasNextPage, cursor: issues.pageInfo.endCursor, external: observed.active.nodes.map(issue => issue.number) };
 }
 
 function queueQueryOptions(config: FactoryConfig, page?: { cursor: string | null; waiting: boolean }): Record<string, string> {
@@ -95,16 +102,23 @@ function queueQueryOptions(config: FactoryConfig, page?: { cursor: string | null
   return page?.cursor ? { ready, cursor: page.cursor } : { ready };
 }
 
-function readyState(config: FactoryConfig, issue: z.infer<typeof node>, active: ReadonlySet<number>, waiting: boolean, observeLabels: boolean) {
+function readyState(config: FactoryConfig, issue: z.infer<typeof node>, active: ReadonlySet<number>, waiting: boolean, observeLabels: boolean, skipped: { issue: number; reason: string }[]) {
   const labels = issue.labels.nodes.map(label => label.name);
-  if (active.has(issue.number) || admissionRefusal(waiting ? queueAdmissionLabels(labels, config.policy) : labels, config.policy)
-    || readStoredBodyState(issue.body, issue.url)?.assignment?.active) return false;
-  if (config.tasks.driver === 'labels') {
-    const types = labels.filter(label => label.startsWith('type:'));
-    if (types.length !== 1 || !types[0].slice('type:'.length)) return false;
-    return labelDependencyState(config, issue, observeLabels);
+  if (active.has(issue.number) || admissionRefusal(waiting ? queueAdmissionLabels(labels, config.policy) : labels, config.policy)) return false;
+  try {
+    if (readStoredBodyState(issue.body, issue.url)?.assignment?.active) return false;
+  } catch {
+    skipped.push({ issue: issue.number, reason: 'Managed issue metadata is unreadable. Repair the generated issue metadata before requeuing it.' });
+    return false;
   }
-  if (!issue.issueType || issue.blockedBy.nodes.some(blocker => blocker.state === 'OPEN')) return false;
+  const labelsMode = config.tasks.driver === 'labels';
+  const problem = labelsMode ? labelsTypeProblem(labels) : issue.issueType ? null : nativeTypeProblem;
+  if (problem) {
+    skipped.push({ issue: issue.number, reason: problem });
+    return false;
+  }
+  if (labelsMode) return labelDependencyState(config, issue, observeLabels);
+  if (issue.blockedBy.nodes.some(blocker => blocker.state === 'OPEN')) return false;
   return issue.blockedBy.pageInfo.hasNextPage ? null : true;
 }
 

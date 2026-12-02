@@ -455,6 +455,13 @@ management supports native fields and labels. Both use a configured slot limit
 and the issue label in `githubReadiness.issueStateLabels.in-progress.name`.
 Create that label with `i247 config labels` before starting management.
 Labels-mode admission reads each dependency's current state before assigning.
+The queue reports the issue number and repair action for invalid task
+metadata, then continues with valid candidates. In labels mode, set exactly
+one nonempty `type:*` label. In native mode, set a GitHub issue type. Both can
+be configured with `i247 task-edit --type`.
+Workers receive the configured `ci.localCheck` target on implementation and
+rework: `quick` runs `make quick`, and `full` runs `make check`.
+
 
 The success path selects when review starts. With implementation → CI →
 review, the workflow waits for green CI before handing off review. With
@@ -466,9 +473,12 @@ routes the candidate back through the configured evidence stages.
 For a project-owned merge, management verifies the workflow assignment,
 exact-candidate CI and configured decisions before handing off the exact PR
 head to the delivery owner. Use that admission for i247 workflow evidence.
-The body-backed `i247 pr-status` criteria and cycle can show unknown for a
-workflow-managed task. Project merge checks still apply, and management
-verifies the merge before recording delivery.
+`i247 task-status`, `i247 pr-status --pr N --issue N` and an issue-scoped
+full briefing show the current declarative assignment, registered candidate
+and published decisions. The scope, PR head and CI revision must match. A
+moved head or base invalidates the corresponding displayed evidence. Legacy
+projects retain their body-backed status. Management verifies the merge before
+recording delivery.
 
 Declarative projects using `delivery.freshness: head-contains-base` can opt in
 with `delivery.carryCiAcrossCleanBaseMerge: true`. The workflow needs the

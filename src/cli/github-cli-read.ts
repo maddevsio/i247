@@ -44,9 +44,11 @@ export function showGithubTask(context: GithubCliContext, selector: string, valu
   finish({ count: images!.length, files: [] });
 }
 
-export const showGithubPr: GithubPrHandler = ({ settings }, selector, values, write) => {
-  const facts = observePr(settings, Number(selector));
-  const status = prStatus(settings, facts, observeCi(settings, facts));
+export const showGithubPr: GithubPrHandler = ({ settings, config }, selector, values, write) => {
+  const workflow = config.workflow?.management ? projectTaskStatus(settings, settings.issue, undefined, false, { factory: config, path: values.config! }) : undefined;
+  const pr = Number(selector);
+  const facts = workflow?.candidatePr === pr ? observePr(settings, pr, undefined, true) : observePr(settings, pr);
+  const status = prStatus(settings, facts, observeCi(settings, facts), workflow);
   if (status.stateLabel) status.stateLabel.fix = status.stateLabel.fix.replace('--config <config>', () => `--config ${quote(resolve(values.config!))}`);
   write(values.format === 'json' ? `${prettyJson(status)}\n` : prOutput.renderPr(status, facts.metadata));
 };

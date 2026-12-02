@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
+import { runCli } from '../../src/cli/cli.js';
 import { loadConfig } from '../../src/config/file.js';
 import * as graphql from '../../src/github/graphql.js';
 import * as github from '../../src/pr/observation.js';
@@ -38,19 +39,30 @@ it('skips open and unverified labels dependencies, then rechecks before assignin
     const key = managementKey(path);
     await recordManagementRun(config, key, () => run);
     const label = config.policy.taskReadyLabel;
-    const issues = [issue(878, label, 9), issue(879, label, 10), issue(880, label)];
+    const typeMissing = { ...issue(881, label), labels: [{ name: label }] };
+    const malformed = { ...issue(882, label), body: replaceBodyState('Approved docs.', newTaskState(url(882), 'Approved docs.', '2026-12-01T00:00:00Z')).replace('```json', '```text') };
+    const issues = [issue(878, label, 9), issue(879, label, 10), issue(880, label), typeMissing, malformed, { ...issue(883, label), body: '' }];
     const read = vi.spyOn(graphql, 'githubGraphqlRequest').mockReturnValue({ repository: {
       activeLabel: { id: 'active' }, active: page([]),
       issues: page(issues.map(row => ({ ...row, url: row.html_url, labels: page(row.labels) }))),
     } });
     let closed = false;
     let dependencyIsPull = false;
+    vi.spyOn(github, 'githubPages').mockImplementation(endpoint => endpoint.includes('/comments') ? [] : [typeMissing]);
     vi.spyOn(github, 'github').mockImplementation(endpoint => {
+      if (endpoint.endsWith('/issues/881')) return { ...typeMissing, title: 'Missing type', updated_at: '2026-12-01T00:00:00Z' };
       if (endpoint.endsWith('/issues/9')) return { ...issue(9, label), state: closed ? 'closed' : 'open', ...(dependencyIsPull && { pull_request: {} }) };
       if (endpoint.endsWith('/issues/10')) throw new Error('Dependency temporarily unavailable');
       return issues.find(row => endpoint.endsWith(`/issues/${row.number}`));
     });
-    await expect(observeManagementQueue(path, run.runId, null)).resolves.toMatchObject({ candidates: [880], unverified: [879] });
+    await expect(observeManagementQueue(path, run.runId, null)).resolves.toMatchObject({ candidates: [880], unverified: [879], skipped: [
+      { issue: 881, reason: expect.stringContaining('type:*') }, { issue: 882, reason: expect.stringContaining('metadata is unreadable') },
+      { issue: 883, reason: expect.stringContaining('No valid requirements snapshot') },
+    ] });
+    let output = '';
+    await runCli(['task-status', '--config', path, '--issue', '881', '--format', 'json'], value => { output += value; });
+    expect(JSON.parse(output)).toMatchObject({ issue: 881, reason: expect.stringContaining('Labels driver requires exactly one nonempty type:* label'),
+      next: expect.stringContaining('i247 task-edit --type') });
     expect(read.mock.lastCall?.[0]).not.toMatch(/issueType|blockedBy\(/);
     closed = true;
     dependencyIsPull = true;
