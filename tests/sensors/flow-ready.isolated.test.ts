@@ -1,3 +1,4 @@
+import { canonicalState } from '../fixtures/github-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as github from '../../src/github/graphql.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
@@ -37,14 +38,16 @@ it('reads a single ready-labelled page without fetching PRs or CI', async () => 
     const backlog = { ...ready(4), labels: page([{ name: 'i247:ready' }, { name: 'i247:backlog' }]) };
     const unknown = { ...ready(5), blockedBy: page([], true) };
     const noType = { ...ready(6), issueType: null };
+    const assigned = ready(9);
+    assigned.body = replaceBodyState(assigned.body, { ...canonicalState(9), issue: assigned.url });
     const read = vi.spyOn(github, 'githubGraphqlRequest').mockReturnValue(result(page([
-      ready(1), ready(2), blocked, backlog, unknown, noType, issue(7), ready(8),
+      ready(1), ready(2), blocked, backlog, unknown, noType, issue(7), ready(8), assigned,
     ], true)));
     expect(observeReadyWork(config, new Set([1, 2]))).toBeNull();
     expect(read).not.toHaveBeenCalled();
     expect(observeReadyWork(config, new Set([1]))).toEqual({
       states: [[1, false], [2, true], [3, false], [4, false], [5, null], [6, false], [7, false],
-        [8, true]],
+        [8, true], [9, false]],
       triage: [7], complete: false, cursor: null, external: [],
     });
     expect(read).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('issues(first:20,after:$cursor,states:OPEN,labels:[$ready]'),

@@ -17,6 +17,12 @@ import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboardi
 
 type Startup = Parameters<Parameters<typeof withStartupFixture>[0]>[0];
 
+async function textBriefing(path: string) {
+  let output = '';
+  await runCli(['briefing', '--config', path, '--issue', '8', '--role', 'product-acceptance', '--section', 'all'], line => { output += line; });
+  return output;
+}
+
 async function recordedTask({ config: original, path }: Startup) {
   const native = githubFixture('test-spy');
   const repository = native.config.githubReadiness!.repository;
@@ -48,6 +54,7 @@ async function recordedTask({ config: original, path }: Startup) {
   const assignment = (await recordQueueAssignment(config, key,
     { parent, checkpoint: 'queue-1-select-8', coordinator: { ...worker, threadId: 'coordinator-thread' }, issue },
     () => ({ requirements, external: [] })))!;
+  await expect(textBriefing(path)).resolves.toContain(`candidate unregistered\nreview: unknown · acceptance: unknown`);
   await bindWorkflowImplementer(config, key, assignment, worker);
   const candidate = await recordWorkflowCandidate(config, key, assignment, worker, { repository, pr: 17, head });
   const comments = new Map<string, object>();
@@ -92,6 +99,12 @@ it('shows the same exact workflow evidence in task-status, pr-status and the acc
     await expect(read('task-status')).resolves.toMatchObject({ decisions });
     native.ciSpy.mockReturnValueOnce({ ...nativeCiEvidence(), candidate_sha: head, tested_sha: head, base_sha: null, status: 'unavailable' });
     await expect(read('task-status')).resolves.toMatchObject({ decisions: [{ decision: null }, { decision: null }] });
+    const exact = { ...nativeCiEvidence(), candidate_sha: head, tested_sha: head, base_sha: null };
+    for (const changes of [{ candidate_sha: 'f'.repeat(40) }, { tested_sha: null }, { tested_sha: 'f'.repeat(40) },
+      { identity: 'merge-result' as const }, { status: 'stale' as const }]) {
+      native.ciSpy.mockReturnValueOnce({ ...exact, ...changes });
+      await expect(read('task-status')).resolves.toMatchObject({ decisions: [{ decision: null }, { decision: null }] });
+    }
     native.pull.head.sha = 'd'.repeat(40);
     await expect(read('pr-status', '--pr', '17')).resolves.toMatchObject({
       rows: asymmetric.arrayContaining(['TASK-IMPL', 'TASK-REVIEW', 'TASK-ACCEPTANCE'].map(id => ({ id, verdict: 'unknown' })).map(value => asymmetric.objectContaining(value))),

@@ -33,6 +33,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
       ref: 'i247-management', params: { project: 'project', issue: 878, taskBase: base },
     } };
     config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
+    config.ci.localCheck = 'quick';
     const configured = {
       ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' as const } } },
     };
@@ -41,7 +42,7 @@ it('verifies a bound worker submission against the live exact PR and requires a 
     await recordManagementRun(config, key, () => ({ runId: 'run', workflow: 'i247-management', status: 'running' }));
     const assignment = await recordWorkflowAssignment(config, key, 878, () => 'scope');
     const selection = vi.spyOn(admission, 'assignWorkflowTask').mockResolvedValue(assignment);
-    expect(implementationRoute(path, 878)).toMatchObject({ repository, branch, base, reworkLimit: 5 });
+    expect(implementationRoute(path, 878)).toMatchObject({ repository, branch, base, reworkLimit: 5, localCheck: 'quick' });
     expect(() => implementationRoute(path, 879)).toThrow('No authorized implementer profile');
     await expect(bindImplementation(path, assignment, { ...owner, environment: 'foreign' })).rejects.toThrow('another T3 environment');
     const binding = vi.spyOn(receipts, 'readTaskAgentReceipt').mockResolvedValue({ runId: 'child', result: { briefingRead: false } });
