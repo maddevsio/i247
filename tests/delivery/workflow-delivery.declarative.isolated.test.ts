@@ -1,22 +1,18 @@
 import { tree, prepareWorkflowDelivery, mutations } from './fixtures/workflow-delivery.js';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { parseDocument } from 'yaml';
 import * as target from '../../src/ci/merge-result.js';
 import * as githubObservation from '../../src/pr/observation.js';
 import * as managementState from '../../src/runtime/management-state.js';
 import * as checkWorker from '../../src/runtime/workflow-check-process.js';
 import { deliverAssignedWorkflowTask, prepareProjectWorkflowMerge } from '../../src/delivery/workflow-delivery.js';
 import { candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
-import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('authorizes the configured delivery role and reads back a project merge without repeating it', async () => {
   await withStartupFixture(async fixture => {
     const { native, path, assignment, candidate, verified } = await prepareWorkflowDelivery(fixture);
-    const config = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
-    config.set('id', fixture.config.id);
-    config.set('state', fixture.config.state);
-    config.set('context', {});
+    const config = declarativeStartupYaml(fixture.config);
     config.set('t3', fixture.config.t3);
     config.setIn(['delivery', 'freshness'], 'head-contains-base');
     config.setIn(['githubReadiness', 'repository'], candidate.repository);

@@ -1,9 +1,9 @@
 import { workflowDatabasePath } from '../../../src/config/state/workflow-migrations.js';
 import { resumeOwnerStop } from '../../../src/state/resume.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { stringify } from 'yaml';
+import { parseDocument, stringify } from 'yaml';
 import { parseConfig } from '../../../src/config/config.js';
 import { temporaryDirectory } from '../temp-directory.js';
 
@@ -22,6 +22,14 @@ export function startupFixture(initialized = true) {
   const config = parseConfig(input, directory.path);
   if (initialized) { coreStore(config).initialize(); resumeOwnerStop(config, 'owner-resume:target', 'Explicit fixture OWNER approval'); }
   return { ...directory, remove: () => { directory.remove(); state.remove(); }, path, root: directory.path, config };
+}
+
+export function declarativeStartupYaml(config: ReturnType<typeof startupFixture>['config']) {
+  const yaml = parseDocument(readFileSync(new URL('../../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
+  yaml.set('id', config.id);
+  yaml.set('state', config.state);
+  yaml.set('context', {});
+  return yaml;
 }
 
 export async function withStartupFixture(action: (fixture: ReturnType<typeof startupFixture>) => Promise<void>) {

@@ -1,10 +1,10 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { parseDocument, stringify } from 'yaml';
+import { stringify } from 'yaml';
 import { loadConfig } from '../../src/config/file.js';
 import { claimPeriodicRole, finishPeriodicReport, managementPeriodicRoles, periodicManagementRunning, savePeriodicReport } from '../../src/runtime/management-periodic-roles.js';
 import { managementKey, readManagement, recordManagementRun, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
-import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('resolves configured passes and checks the current run and STOP', async () => {
   await withStartupFixture(async ({ config, path }) => {
@@ -83,11 +83,7 @@ async function verifyDurablePasses(config: Parameters<typeof recordManagementRun
 
 it('claims a declarative schedule by ID and retains its report across a management replacement', async () => {
   await withStartupFixture(async ({ config: standalone, path }) => {
-    const template = readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8');
-    const yaml = parseDocument(template);
-    yaml.set('context', {});
-    yaml.set('id', standalone.id);
-    yaml.set('state', standalone.state);
+    const yaml = declarativeStartupYaml(standalone);
     yaml.setIn(['t3', 'environmentId'], 'fixture');
     yaml.setIn(['t3', 'management', 'params', 'project'], 'fixture');
     yaml.setIn(['workflow', 'management', 'schedules', 'audit'], {

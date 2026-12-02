@@ -1,6 +1,6 @@
 import { loadConfig } from '../../src/config/file.js';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { parseDocument, stringify } from 'yaml';
+import { writeFileSync } from 'node:fs';
+import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/workflow-ci.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
@@ -10,7 +10,7 @@ import * as github from '../../src/pr/observation.js';
 import { decisionsFor } from '../../src/config/decision-policy.js';
 import { checkWorkflowDeliveryAdmission, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { mockDecisions, recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
-import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 it('records early review only under matching configured prerequisites and keeps delivery behind green CI', async () => {
   await withStartupFixture(async ({ config, path }) => {
@@ -65,11 +65,8 @@ it.each([false, true])('binds delivery evidence to the declared acceptance opera
     const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40) };
     const environment = 'fixture';
     const comment = 'https://github.com/team/target/pull/17#issuecomment-';
-    const yaml = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
+    const yaml = declarativeStartupYaml(original);
     const contract = original.githubReadiness!;
-    yaml.set('id', original.id);
-    yaml.set('state', original.state);
-    yaml.set('context', {});
     yaml.set('t3', { environmentId: environment, management: {
       ref: 'i247-management', params: { project: 'fixture', issue: 878, taskBase: 'main' },
     } });

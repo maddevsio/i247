@@ -1,21 +1,17 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { parseDocument } from 'yaml';
+import { writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { loadConfig } from '../../src/config/file.js';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
 import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { implementationRoute } from '../../src/task/workflow-implementation.js';
 import { managementRoute } from '../../src/task/workflow-task-admission.js';
-import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 const owner = { threadId: 'coordinator', environment: 'fixture' };
 
 it('projects the declared management owners and explicit task operations onto the active run', async () => {
   await withStartupFixture(async ({ config: original, path }) => {
-    const yaml = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
-    yaml.set('id', original.id);
-    yaml.set('state', original.state);
-    yaml.set('context', {});
+    const yaml = declarativeStartupYaml(original);
     yaml.set('t3', { environmentId: owner.environment, management: {
       ref: 'i247-management', params: { project: 'fixture', taskBase: 'main' },
     } });

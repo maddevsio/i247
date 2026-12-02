@@ -1,15 +1,14 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { parseDocument, stringify } from 'yaml';
-import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { stringify } from 'yaml';
+import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate, requireWorkflowApproval, requireWorkflowSelection, saveWorkflowDecision, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
-import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
+import { finishQueueAssignment, recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { launchManagement } from '../../src/runtime/restart-management.js';
 import { loadConfig } from '../../src/config/file.js';
-import { recordRoleFact } from '../../src/runtime/management-facts.js';
-import { acknowledgeManagementRolePass, readManagementBlocker } from '../../src/runtime/management-observation.js';
+import { acknowledgeManagementRolePass, readManagementBlocker, recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
 import { resumeQueueCandidates, saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';
 import { batchReady, readBatchPlan, registerBatchReady, saveBatchPlan } from '../../src/delivery/workflow-batch-state.js';
 import { pendingWorkflowDelivery, rememberWorkflowDelivery } from '../../src/delivery/workflow-delivery-state.js';
@@ -120,10 +119,7 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
 
 it('reroutes an unacknowledged blocker to the configured role when management restarts', async () => {
   await withStartupFixture(async ({ config: standalone, path, root }) => {
-    const yaml = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
-    yaml.set('id', standalone.id);
-    yaml.set('state', standalone.state);
-    yaml.set('context', {});
+    const yaml = declarativeStartupYaml(standalone);
     yaml.set('t3', { environmentId: 'fixture', management: { ref: prior.workflow, params: { project: 'fixture' } } });
     writeFileSync(path, String(yaml));
     const original = loadConfig(path);
@@ -133,8 +129,10 @@ it('reroutes an unacknowledged blocker to the configured role when management re
     const id = 'task-878-outcome';
     const report = 'The implementer needs a confirmed READY revision.';
     await recordManagementRun(original, key, () => prior);
-    await recordRoleFact(original, key, prior.runId, { audience: recipient, id }, () =>
-      ({ source: 'management-report', issue: 878, observedAt: new Date().toISOString(), report }));
+    const assigned = await recordQueueAssignment(original, key, { parent: prior.runId, coordinator, issue: 878, checkpoint: 'blocker-fixture' },
+      () => ({ requirements: 'approved scope', external: [] }));
+    await recordManagementTaskOutcome(path, assigned!, { reason: report });
+    await finishQueueAssignment(original, key, assigned!);
     expect(await readManagementBlocker(path, prior.runId, recipient)).toEqual({ stopped: false, blocker: { id, issue: 878, report } });
     await stopManagement(original, key);
     expect(await readManagementBlocker(path, prior.runId, recipient)).toEqual({ stopped: true, blocker: null });
