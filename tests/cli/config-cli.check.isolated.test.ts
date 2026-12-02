@@ -73,7 +73,7 @@ it.each([
   ['workflow.stages.delivery.transitions.1.to', 'delivery'],
   ['workflow.stages.review.transitions.1.to', 'ci'],
   ['workflow.stages.implementation.transitions.0.to', 'acceptance', 'workflow.stages.acceptance.requires'],
-] as const)('rejects an unusable declarative setting at %s', async (key, value, diagnostic) => {
+] as const)('rejects an unusable declarative setting at %s', async (key, value, diagnostic?: string) => {
   const dir = temporaryDirectory('declarative-config-check-');
   const previous = process.exitCode;
   try {

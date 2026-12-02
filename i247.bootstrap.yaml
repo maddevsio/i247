@@ -398,6 +398,7 @@ workflow:
       requires: [TASK-IMPL, TASK-CHECK, TASK-REVIEW, TASK-ACCEPTANCE]
       transitions:
         - { when: delivery-verified, to: done }
+        - { when: base-ci-refresh-required, to: ci }
         - { when: candidate-changes-required, to: implementation }
     done:
       terminal: true

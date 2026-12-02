@@ -82,6 +82,7 @@ it.each([false, true])('binds delivery evidence to the declared acceptance opera
       yaml.setIn(['workflow', 'stages', 'implementation', 'transitions', 0, 'to'], 'review');
       yaml.setIn(['workflow', 'stages', 'review', 'transitions', 0, 'to'], 'ci');
       yaml.setIn(['workflow', 'stages', 'ci', 'transitions', 0, 'to'], 'delivery');
+      yaml.setIn(['workflow', 'stages', 'delivery', 'transitions', 1, 'to'], 'review');
     }
     writeFileSync(path, String(yaml));
     const config = loadConfig(path);
