@@ -13,7 +13,7 @@ function installedOperations() {
 
 export default T3.workflow(
   'i247-observe-host',
-  { version: 43, payload },
+  { version: 44, payload },
   Effect.fn(function* (input: typeof payload.Type, context: T3RunContext) {
     const fact = yield* T3.step('record-host-fact', {
       returns: Schema.Struct({ ...payload.fields, run: Schema.String, observation: hostReading }),

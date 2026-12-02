@@ -1,3 +1,4 @@
+import { VerbRefusal } from '../model/verb-refusal.js';
 import { resolveHumanContact } from '../config/human-contact.js';
 import { configCommandFlag } from '../config/source.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -5,7 +6,7 @@ import * as decisionPolicy from '../publication/decisions.js';
 import { operatingRules } from './operating-rules.js';
 import * as policy from '../config/policy.js';
 
-export function startupInputs(config: FactoryConfig, roleId: string, projectId: string, configPath?: string) {
+export function startupInputs(config: FactoryConfig, roleId: string, projectId: string, configPath?: string, purpose?: string) {
 
   if (!Object.hasOwn(config.roles, roleId)) throw new Error(`Unknown role: ${roleId}`);
 
@@ -20,7 +21,8 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
 
   const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-impl|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, (_match, verb: string) => `i247 ${verb}${selector}`);
 
-  const decision = project.githubReadiness ? Object.entries(decisionPolicy.decisionsFor(project.githubReadiness)).find(([, p]) => p.roles.includes(roleId)) : undefined;
+  const decision = project.githubReadiness ? Object.entries(decisionPolicy.decisionsFor(project.githubReadiness)).find(([name, p]) => p.roles.includes(roleId) && (purpose === undefined || purpose === name)) : undefined;
+  if (purpose && !decision) throw new VerbRefusal(`Role ${roleId} does not own the configured ${purpose} decision.`);
   return { config, roleId, projectId, role, project, trusted, selector, selected, decision: decision?.[1], decisionVerb: decision?.[0] === 'review' ? 'review' : 'decide' };
 }
 export type StartupInputs = ReturnType<typeof startupInputs>;

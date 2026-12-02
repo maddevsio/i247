@@ -522,10 +522,22 @@ within a thread, while different roles can work concurrently. Review and
 acceptance keep their own independent task sessions. A schedule with
 `session: separate` starts a fresh session on each pass.
 
-A fresh session runs one full briefing with `--format json`. The briefing
-points to shared and role-specific instructions. Follow those instructions for
-the route and permissions. Managed ticks receive their configured prompt and
-new observations. Restart management to pick up material changes to role
+A fresh session runs `briefing --section startup` once. i247 lists the required
+sections and explains the purpose of each. Sections include
+context, role rules, the configured route and checks, plus the independent
+decision contract for review or acceptance roles. Task workflow sessions select
+`--section startup-review` or `--section startup-acceptance` for those stages,
+including when the same configured role owns both. The startup text preserves
+complete commands and rules. If the command tool returns a background command
+ID, wait for that command to exit successfully before reading the output and
+returning the required titles in `sectionsRead`. The titles may appear in any
+order. Output redirection is optional. Use
+`--section all` for a broader text view and `--format json` for tools.
+Managed ticks receive their configured prompt and
+new observations. The stock supervision and coordination prompts describe
+the work of each pass and request a status report, with actions listed only
+when taken. After context compaction, recover missing role instructions
+using the startup briefing. Restart management to pick up material changes to role
 instructions or routing. A separate scheduled session briefs itself on each pass.
 
 Observations use labeled text in prompts. Confirmed facts remain visible when

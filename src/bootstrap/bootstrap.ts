@@ -24,8 +24,8 @@ type StartupBriefing = ReturnType<typeof startupFields> & {
 };
 
 /** Read-only startup guidance: selecting a role here never grants a runtime identity. */
-export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath?: string, alias?: string, observe = true): string {
-  const context = startupInputs(config, roleId, projectId, configPath);
+export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath?: string, alias?: string, observe = true, purpose?: string): string {
+  const context = startupInputs(config, roleId, projectId, configPath, purpose);
   const { role, selected } = context;
   const { operatingRules, ...fields } = startupFields(context, observe, alias);
   const output = prettyJson(fields,
@@ -51,7 +51,7 @@ function startupFields(context: StartupInputs, observe: boolean, alias?: string)
     ...startupValidation(context),
     ...communicationRules(context, alias),
     ...taskHandoffs(context),
-    policies: [...policyGuidance(), ...resolvePolicies(context.config, { role: context.roleId, point: 'briefing' })],
+    policies: [...policyGuidance(context), ...resolvePolicies(context.config, { role: context.roleId, point: 'briefing' })],
     ...decisionGuidance(context),
     ...workflowGuidance(context),
   };

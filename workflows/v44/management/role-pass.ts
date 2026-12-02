@@ -3,7 +3,7 @@ import { hostReading, observationOperations, roleBudget, sensorOperations } from
 import { candidateReceipt, guardedDelivery } from './delivery.ts';
 import { observationText } from './observation-text.ts';
 import { roleTurn } from './role-thread.ts';
-import { briefingInstructions, runtime } from '../shared.ts';
+import { briefingInstructions, briefingOmission, runtime } from '../shared.ts';
 
 type Cycle = typeof runtime.Type & {
   run: string; audience: string; direction: 'scope' | 'execution'; thread: T3Thread; waitMs: number;
@@ -34,11 +34,13 @@ const disposition = Schema.Struct({
 });
 
 function* refreshBriefing(cycle: Cycle, round: string, revision: number) {
-  yield* roleTurn(cycle.thread, T3.agent(`${round}-briefing`, {
+  const opened = yield* roleTurn(cycle.thread, T3.agent(`${round}-briefing`, {
     thread: cycle.thread,
     brief: `${briefingInstructions(cycle.launcherPath, cycle.configPath, cycle.audience, cycle.issue, revision)} Leave actions for the pass.`,
-    returns: Schema.Struct({ briefingRead: Schema.Literal(true), revision: Schema.Literal(revision) }),
+    returns: Schema.Struct({ sectionsRead: Schema.Array(Schema.String), revision: Schema.Literal(revision) }),
   }));
+  const omission = yield* briefingOmission(cycle, opened.value.sectionsRead);
+  if (omission) return yield* T3.stop(`${cycle.audience}: ${omission}`);
 }
 
 function* finish(cycle: Cycle, round: string, fact: typeof factType.Type | null, result: typeof disposition.Type) {

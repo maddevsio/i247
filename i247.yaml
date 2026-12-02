@@ -391,7 +391,15 @@ workflow:
         every: 10m
         run: supervisor
         session: managed
+        prompt: |
+          Watch for blockers, delays, and idle capacity when work is available.
+          Act within your configured permissions. Clarify scope with OWNER when needed and pass agreed scope to CRD.
+          Report under "What is happening now". Add "What I did" only when you took an action.
       coordination:
         every: 5m
         run: coordinator
         session: managed
+        prompt: |
+          Monitor assigned work and delivery. Resolve blockers within your configured authority and escalate when needed.
+          Leave routine READY handling, CI, and stage transitions to the workflow.
+          Report under "What is happening now". Add "What I did" only when you took an action.

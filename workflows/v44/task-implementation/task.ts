@@ -21,7 +21,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 43, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
+  version: 44, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
 }, Effect.fn(function* (input: Input) {
   if (input.recheck) return yield* recheckCandidate(input, input.recheck);
   return yield* implement(input);
@@ -55,7 +55,7 @@ function implementationState(input: Input, bound: T3Thread, role: string, correc
 
 function* implementationPasses(initial: Input, route: typeof setup.Type, worker: T3Thread, bound: T3Thread, correction?: { candidate: Candidate; rework: string }) {
   let input = initial;
-  const { configPath, assignment, launcherPath } = initial;
+  const { configPath, assignment } = initial;
   const state = implementationState(input, bound, route.role, correction);
   const { seenHeads } = state;
   let { reconciling, previous, rework } = state;
@@ -89,7 +89,7 @@ function* implementationPasses(initial: Input, route: typeof setup.Type, worker:
     rework = outcome.rework;
     if ('acceptanceRefused' in outcome && attempt === reworkLimit) return yield* T3.stop(rework);
     if (input.resume && attempt === 0) {
-      yield* openRole('open-implementer', configPath, launcherPath, route.role, assignment.issue, { thread: worker });
+      yield* openRole('open-implementer', input, route.role, assignment.issue, { thread: worker });
     }
     previous = candidate;
   }
@@ -111,8 +111,8 @@ function* runCandidateRoute(input: Input, route: typeof setup.Type, candidate: C
 
 function* implementationWorker(input: Input, route: typeof setup.Type) {
   if (input.resume) return { worker: input.resume.worker, bound: input.resume.worker };
-  const { assignment, configPath, launcherPath } = input;
-  const worker = yield* openRole('open-implementer', configPath, launcherPath, route.role, assignment.issue,
+  const { assignment, configPath } = input;
+  const worker = yield* openRole('open-implementer', input, route.role, assignment.issue,
     worktreeTarget(route.project, route.model, `i247 implementer #${assignment.issue}`, `origin/${route.base}`, route.branch, true));
   const bound = yield* checkpoint('bind-implementer', workerType,
     async () => (await workerOps(input)).bindImplementation(configPath, assignment, worker));
@@ -208,7 +208,7 @@ function* correctDeliveryCandidate(input: Input, recheck: typeof recheckType.Typ
     return yield* T3.stop(reason);
   }
   const worker = yield* assignedWorker(input);
-  const bound = yield* openRole('open-implementer', input.configPath, input.launcherPath, route.role, input.assignment.issue, { thread: worker });
+  const bound = yield* openRole('open-implementer', input, route.role, input.assignment.issue, { thread: worker });
   const reworkLimit = route.reworkLimit === 'infinite' ? maximumDeliveryCorrections : Math.min(route.reworkLimit, maximumDeliveryCorrections);
   return yield* implementationPasses(input, { ...route, reworkLimit }, worker, bound, { candidate: recheck.candidate, rework: reason });
 }
@@ -241,13 +241,13 @@ function observeCandidateRevision(input: Input, candidate: Candidate, key: strin
 function* decide(input: Input, project: string, candidate: Candidate, checked: typeof ci.Type, purpose: 'review' | 'acceptance', attempt: number, recheck?: number) {
   const original = attempt ? `${purpose}-${attempt}` : purpose;
   const key = recheck ? `${purpose}-recheck-${recheck}${attempt ? `-${attempt}` : ''}` : original;
-  const { configPath, launcherPath, assignment } = input;
+  const { configPath, assignment } = input;
   const progress = { ...checked, delivery: false };
   const restored = yield* restoreDecision(input, candidate, checked, purpose, key);
   if (restored) return restored;
   const role = yield* candidateCheckpoint(input, `route-${key}`, verdictRoute, async () => (await decisions(input)).decisionRoute(configPath, purpose), { progress });
   const target = worktreeTarget(project, role.model, `i247 ${key} #${assignment.issue}`, candidate.head, `i247/issue-${assignment.issue}-${key}`, false);
-  const thread = yield* openRole(`briefing-${key}`, configPath, launcherPath, role.role, assignment.issue, target);
+  const thread = yield* openRole(`briefing-${key}`, input, role.role, assignment.issue, target, purpose);
   if (assignment.run.endsWith(`/issue-${assignment.issue}`)) {
     yield* candidateCheckpoint(input, `before-decision-${key}`, Schema.Boolean, async () => true, { progress });
   }

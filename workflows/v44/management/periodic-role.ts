@@ -1,14 +1,14 @@
 import { observationOperations, sensorOperations } from './observation.ts';
 import { observationText } from './observation-text.ts';
 import { roleAgent, roleTurn } from './role-thread.ts';
-import { briefingInstructions, model, runtime } from '../shared.ts';
+import { briefingInstructions, briefingOmission, model, runtime } from '../shared.ts';
 
 export const periodicRoute = Schema.Struct({
   key: Schema.optional(Schema.String), session: Schema.optional(Schema.Union([Schema.Literal('managed'), Schema.Literal('separate')])),
   role: Schema.String, waitMs: Schema.Number, prompt: Schema.String, permissions: Schema.Array(Schema.String),
   model, reportTo: Schema.NullOr(Schema.String),
 });
-const report = Schema.Struct({ report: Schema.String });
+const report = Schema.Struct({ report: Schema.String, sectionsRead: Schema.optional(Schema.Array(Schema.String)) });
 type Runtime = typeof runtime.Type;
 type Route = typeof periodicRoute.Type;
 
@@ -64,12 +64,18 @@ function* rolePass(paths: Runtime, project: string, run: string, role: Route, ke
   });
   const result = yield* (managedThread ? roleTurn(managedThread, turn) : turn);
   if (result.outcome === 'done') {
-    yield* retainPassResult(paths, run, role, key, operations, result.value.report, role.reportTo);
+    const text = yield* verifiedPeriodicReport(paths, result.value, managedThread);
+    yield* retainPassResult(paths, run, role, key, operations, text, role.reportTo);
     const factId = context?.factId;
     if (factId) yield* T3.step(`${key}-acknowledge`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
       (await observationOperations(paths.runtimeRoot)).acknowledgeManagementRolePass(paths.configPath, run, role.role, factId, true)));
   }
   else if (role.key) yield* retainPassResult(paths, run, role, key, operations, '', null);
+}
+
+function* verifiedPeriodicReport(paths: Runtime, result: typeof report.Type, managedThread?: T3Thread) {
+  if (managedThread) return result.report;
+  return (yield* briefingOmission(paths, result.sectionsRead ?? [])) ?? result.report;
 }
 
 function retainPassResult(paths: Runtime, run: string, role: Route, key: string, operations: Operations, report: string, reportTo: string | null) {

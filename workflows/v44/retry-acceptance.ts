@@ -1,3 +1,4 @@
+import { openRole } from './shared.ts';
 import { model, runtime, scope } from './shared.ts';
 
 const candidateSchema = Schema.Struct({ repository: Schema.String, pr: Schema.Number, head: Schema.String });
@@ -16,18 +17,16 @@ function operations(path: string) {
 
 export default T3.workflow(
   'i247-retry-acceptance',
-  { version: 43, payload },
+  { version: 44, payload },
   Effect.fn(function* ({ configPath, runtimeRoot, launcherPath, assignment, candidate, revision }: typeof payload.Type, context: T3RunContext) {
     const role = yield* T3.step('verify-original-refusal-and-candidate', { returns: Schema.NullOr(route) }, Effect.tryPromise(async () => {
       return (await operations(runtimeRoot)).acceptanceRetryRoute(configPath, assignment, candidate, revision, context.id);
     }));
     if (!role) return yield* T3.stop('Acceptance retry execution does not match the authorized i247 run');
-    const { thread: acceptor } = yield* T3.agent('briefing-acceptance', {
+    const acceptor = yield* openRole('briefing-acceptance', { configPath, runtimeRoot, launcherPath }, role.role, assignment.issue, {
       project: role.project, model: role.model, title: `i247 acceptance retry #${assignment.issue}`,
       workspace: { type: 'worktree', baseRef: candidate.head, branch: `i247/issue-${assignment.issue}-acceptance-retry-${revision.base}-${revision.tested}`, startFromOrigin: false },
-      brief: `Read AGENTS.md. Run Node.js with the verified launcher ${JSON.stringify(launcherPath)} and arguments briefing --role ${role.role} --issue ${assignment.issue} --config ${JSON.stringify(configPath)} --section all. Confirm briefingRead only after reading it. Leave evaluation and publication for later steps.`,
-      returns: Schema.Struct({ briefingRead: Schema.Literal(true) }),
-    });
+    }, 'acceptance');
     const observed = yield* T3.agent('decision-acceptance', {
       thread: acceptor,
       brief: [

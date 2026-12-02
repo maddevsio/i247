@@ -1,3 +1,9 @@
+export function startupDecision(section?: string) {
+  if (section === 'startup-review') return 'review';
+  if (section === 'startup-acceptance') return 'acceptance';
+  return undefined;
+}
+
 /** Only explicitly requested observations may leave the local startup path. */
 export function briefingMode(values: { section?: string; format?: string; 'dry-run'?: boolean; 'check-plan'?: string }) {
   const section = values.section;

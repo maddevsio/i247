@@ -1,6 +1,6 @@
 import { activeManagementConfig } from '../runtime/active-management-policy.js';
 import { prettyJson } from '../output/json.js';
-import { briefingMode } from '../bootstrap/briefing-mode.js';
+import { briefingMode, startupDecision } from '../bootstrap/briefing-mode.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
 import type { FactoryConfig } from '../config/config.js';
 import { assertProject } from '../config/project-identity.js';
@@ -73,11 +73,11 @@ export function showBriefing(invocation: CliContext) {
     const workflow = workflowBriefingTask(config, task);
     const scoped = workflow ? { ...context, workflowTask: workflow } : context;
     const source = prettyJson(revision === null ? scoped : { ...scoped, policyRevision: revision, hostLoadAbove: above }) + '\n';
-    const rules = briefingRules(config, values.role!, values.project!, explicitConfig);
+    const rules = briefingRules(config, values.role!, values.project!, explicitConfig, startupDecision(mode.section));
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
     const policyLine = revision === null ? '' : `T3 policy revision ${revision}. Host-load load5 above ${above}.\n`;
     const taskLine = workflowBriefingLine(workflow);
-    if (mode.section) return write(renderBriefingSection(source, mode.section) + (mode.section === 'all' ? policyLine + taskLine : ''));
+    if (mode.section) return write(renderBriefingSection(source, mode.section, rules) + (mode.section === 'all' ? policyLine + taskLine : ''));
     if (values.format !== 'json' && context.configuration) write(context.configuration.text);
     write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules) + policyLine + taskLine);
   };
@@ -118,7 +118,7 @@ ${decisions}
 function briefingContext(config: FactoryConfig, { values, explicitConfig }: CliContext, mode: ReturnType<typeof briefingMode>) {
   const task = mode.live ? briefingTask(config, values) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
-  const context = readStartupBriefing(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete));
+  const context = readStartupBriefing(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete, startupDecision(mode.section)));
   if (values.issue) {
     context.nextCommand = context.nextCommand.replace('<approved-GitHub-task>', values.issue);
     context.next = context.next.replaceAll('<approved-GitHub-task>', values.issue);

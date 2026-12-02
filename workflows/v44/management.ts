@@ -24,7 +24,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 43, payload: Schema.Struct({
+  { version: 44, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -128,7 +128,7 @@ function* manageSelectedTask(paths: Runtime, selected: ManagementRoute, coordina
 
 function* openManagementRole(step: string, paths: Runtime, selected: ManagementRoute, role: typeof roleRoute.Type, issue: number | undefined) {
   const target = { project: selected.project, model: role.model, title: `i247 ${role.role}` };
-  const thread = yield* openRole(step, paths.configPath, paths.launcherPath, role.role, issue, target);
+  const thread = yield* openRole(step, paths, role.role, issue, target);
   return manageRoleThread(thread, async () =>
     (await periodicOperations(paths)).periodicManagementRunning(paths.configPath, selected.run));
 }

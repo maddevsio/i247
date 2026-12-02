@@ -1,3 +1,4 @@
+import { confirmedStartupBriefing } from '../bootstrap/startup-receipt.js';
 import { githubNotFound } from '../github/native.js';
 import { GithubTransient } from '../github/limit-error.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
@@ -21,7 +22,6 @@ import { observeRequirementsChange } from './workflow-requirements.js';
 import { workflowRole } from '../runtime/workflow-role.js';
 
 const defaultBranch = z.object({ default_branch: z.string().min(1) });
-const briefing = z.object({ briefingRead: z.boolean() });
 const submissionSchema = z.object({ pr: githubNumberSchema, head: commitShaSchema });
 const repositorySchema = z.object({ full_name: z.string() });
 const refSchema = z.object({ ref: z.string(), repo: repositorySchema });
@@ -75,7 +75,7 @@ function resolveImplementationRoute(configPath: string, issue: number, config: R
 export async function bindImplementation(configPath: string, assignment: WorkflowAssignment, receipt: Thread) {
   const { config, thread } = worker(configPath, receipt);
   const confirmed = await readTaskAgentReceipt(assignment.run, 'open-implementer', thread);
-  if (!briefing.parse(confirmed.result).briefingRead) throw new VerbRefusal('Implementer briefing was not confirmed.');
+  if (!confirmedStartupBriefing(confirmed.result, 'open-implementer')) throw new VerbRefusal('Implementer briefing was not confirmed.');
   const bound = await bindWorkflowImplementer(config, managementKey(configPath), assignment, thread);
   await notifyWorkflowEvent(config, configPath, {
     type: 'task-started', payload: { issue: assignment.issue, threadId: bound.threadId, environmentId: bound.environment },
