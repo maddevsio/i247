@@ -61,6 +61,17 @@ export async function recordFixtureQueuedRecovery(config: FactoryConfig, path: s
   delete management.params.issue;
   config.tasks.driver = 'native';
   config.tasks.maxActive = 2;
+  const recorded = await recordFixtureQueuedCandidate(config, path, selection);
+  vi.stubEnv('T3CODE_HOME', root);
+  writeT3WorkflowJournal(root, [{
+    run: { runId: 'parent', workflow: 'i247-management', parentRunId: null, status: 'waiting' },
+    steps: [{ name: 'run-queued-task-878/start', kind: 'step', status: 'completed', result: 'child', threadId: null, environmentId: null }],
+  }], 'parent');
+  return recorded;
+}
+
+export async function recordFixtureQueuedCandidate(config: FactoryConfig, path: string,
+  selection: Parameters<typeof recordFixtureWorkflowCandidate>[2]) {
   const key = managementKey(path);
   await recordManagementRun(config, key, () => ({ runId: selection.runId, workflow: 'i247-management', status: 'running' }));
   const assignment = (await recordQueueAssignment(config, key, {
@@ -69,11 +80,6 @@ export async function recordFixtureQueuedRecovery(config: FactoryConfig, path: s
   }, () => ({ requirements: selection.requirements, external: [] })))!;
   await bindWorkflowImplementer(config, key, assignment, selection.worker);
   const candidate = await recordWorkflowCandidate(config, key, assignment, selection.worker, selection.candidate);
-  vi.stubEnv('T3CODE_HOME', root);
-  writeT3WorkflowJournal(root, [{
-    run: { runId: 'parent', workflow: 'i247-management', parentRunId: null, status: 'waiting' },
-    steps: [{ name: 'run-queued-task-878/start', kind: 'step', status: 'completed', result: 'child', threadId: null, environmentId: null }],
-  }], 'parent');
   return { key, assignment, candidate };
 }
 

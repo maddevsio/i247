@@ -121,8 +121,7 @@ function validateRecoveryEdges(model: Workflow, operations: ReadonlyMap<string, 
       if (edge.when === 'candidate-changes-required' && target !== 'implementation') {
         configProblem(at, 'Candidate corrections require implementation', 'Point to the implementation stage', model.initial);
       }
-      if (operation === 'delivery' && edge.when === 'base-ci-refresh-required' &&
-        (edge.to !== firstEvidenceStage || (target !== 'review' && target !== 'ci'))) {
+      if (operation === 'delivery' && edge.when === 'base-ci-refresh-required' && edge.to !== firstEvidenceStage) {
         configProblem(at, 'Base refresh invalidates CI and review evidence', 'Restart at the first CI or review stage on the success path', firstEvidenceStage);
       }
       if (edge.when === 'review-requested-changes' || edge.when === 'product-rejected') {
@@ -237,6 +236,7 @@ function validateDecisionOwner(config: FactoryConfig, stage: ExecutableStage, pa
 
 function validateForwardEvidence(model: Workflow, operations: ReadonlyMap<string, keyof typeof outcomesByOperation>, outcomes: NonNullable<NonNullable<FactoryConfig['githubReadiness']>['taskDefaults']>['outcomes'], path: string) {
   const required = new Set(['TASK-IMPL', 'TASK-CHECK', ...outcomes.filter(row => row.requiredForDelivery || row.source === 'review').map(row => row.id)]);
+  const acceptanceInputs = ['TASK-CHECK', ...outcomes.filter(row => row.source === 'review').map(row => row.id)];
   const evidence = new Set<string>();
   const visited = new Set<string>();
   let id = model.initial;
@@ -247,6 +247,7 @@ function validateForwardEvidence(model: Workflow, operations: ReadonlyMap<string
     if (!operation) return;
     const prerequisites = new Set(stage.declaredRequires);
     const missing = [...prerequisites].find(row => !evidence.has(row))
+      ?? (operation === 'acceptance' ? acceptanceInputs.find(row => !evidence.has(row)) : undefined)
       ?? (operation === 'delivery' ? [...required].find(row => !evidence.has(row) || !prerequisites.has(row)) : undefined);
     if (missing) configProblem(`${path}.stages.${id}.requires`, `Missing preceding evidence: ${missing}`, 'Route successful stages through the producer and declare delivery prerequisites', [...required]);
     stage.criteria.forEach(row => evidence.add(row.id));

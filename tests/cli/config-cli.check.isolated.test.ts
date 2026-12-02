@@ -72,7 +72,8 @@ it.each([
   ['workflow.stages.ci.transitions.1.to', 'review'],
   ['workflow.stages.delivery.transitions.1.to', 'delivery'],
   ['workflow.stages.review.transitions.1.to', 'ci'],
-] as const)('rejects an unusable declarative setting at %s', async (key, value) => {
+  ['workflow.stages.implementation.transitions.0.to', 'acceptance', 'workflow.stages.acceptance.requires'],
+] as const)('rejects an unusable declarative setting at %s', async (key, value, diagnostic) => {
   const dir = temporaryDirectory('declarative-config-check-');
   const previous = process.exitCode;
   try {
@@ -86,7 +87,7 @@ it.each([
     fs.writeFileSync(file, String(doc));
     const output: string[] = [];
     await cli.runCli(['config', 'check', '--config', file, '--format', 'json'], line => output.push(line));
-    let expected = key.replace(/\.transitions\.(\d+)\./, '.transitions[$1].');
+    let expected = diagnostic ?? key.replace(/\.transitions\.(\d+)\./, '.transitions[$1].');
     if (key.endsWith('.sensors')) expected += '[0]';
     if (key.endsWith('.session')) expected = 'roles.supervisor.sensors';
     expect(JSON.parse(output.join(''))).toMatchObject({ valid: false });

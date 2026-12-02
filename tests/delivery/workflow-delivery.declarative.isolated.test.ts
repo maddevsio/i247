@@ -78,8 +78,12 @@ async function checkCandidateCorrection(path: string, actor: Parameters<typeof a
   selected: Parameters<typeof attemptAcceptedWorkflowDelivery>[2], setMergeable: (value: boolean) => void) {
   expect(assignedImplementationWorker(path, selected.assignment)).toEqual({ threadId: 'worker', environment: 'fixture' });
   expect(() => assignedImplementationWorker(path, { ...selected.assignment, requirements: 'stale' })).toThrow('current assigned worker');
+  const attempt = () => attemptAcceptedWorkflowDelivery(path, actor, selected, { base, tested: head });
+  await expect(attempt()).resolves.toEqual({
+    status: 'blocked', reason: 'The configured delivery owner must merge the exact candidate through the project procedure before recording delivery.',
+  });
   setMergeable(false);
-  const result = await attemptAcceptedWorkflowDelivery(path, actor, selected, { base, tested: head });
+  const result = await attempt();
   expect(result.status).toBe('correction');
   expect(result.reason).toContain('Resolve the confirmed PR conflicts');
   setMergeable(true);
