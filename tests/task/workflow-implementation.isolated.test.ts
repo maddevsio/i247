@@ -33,9 +33,8 @@ it('verifies a bound worker submission against the live exact PR and requires a 
       ref: 'i247-management', params: { project: 'project', issue: 878, taskBase: base },
     } };
     config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
-    config.ci.localCheck = 'quick';
     const configured = {
-      ...config, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' as const } } },
+      ...config, ci: { ...config.ci, localCheck: 'quick' as const }, topology: { ...config.topology, actors: { ...config.topology.actors, implementer: { placement: 'standalone' as const } } },
     };
     writeFileSync(path, stringify(configured));
     const key = managementKey(path);
