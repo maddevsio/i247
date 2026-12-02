@@ -34,7 +34,8 @@ export function queuePasses(lane: Lane) {
       return candidates.map(item => ({ reconciliation: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage } }));
     }));
     for (const { assignment, ...resume } of saved) {
-      yield* startTask(`resume-${assignment.issue}`, assignment, resume);
+      const restored = yield* runQueuedTask(lane, `resume-${assignment.issue}`, assignment, resume);
+      if (restored) return restored;
     }
     for (let pass = 1; ; pass++) {
       const round = `queue-${pass}`;

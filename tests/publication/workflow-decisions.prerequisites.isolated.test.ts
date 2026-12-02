@@ -1,4 +1,5 @@
 import { loadConfig } from '../../src/config/file.js';
+import * as configFile from '../../src/config/file.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
@@ -8,7 +9,7 @@ import * as admission from '../../src/task/workflow-task-admission.js';
 import * as publication from '../../src/cli/verb-publication.js';
 import * as github from '../../src/pr/observation.js';
 import { decisionsFor } from '../../src/config/decision-policy.js';
-import { checkWorkflowDeliveryAdmission, publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
+import { checkWorkflowDeliveryAdmission, publishWorkflowDecision, validateWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { mockDecisions, recordFixtureQueuedCandidate, recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
 import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
@@ -44,18 +45,29 @@ it('records early review only under matching configured prerequisites and keeps 
       timeoutMs: 1, attempts: 1, rework: null, retryable: false, run: null, runId: null,
     };
     const checkCi = vi.spyOn(ci, 'checkWorkflowCi').mockResolvedValue(pending);
-    vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, ...revision, verdict: 'changes', notes: 'Correct this candidate.' });
+    const notes = 'Correct this candidate. Local tests: 12 passed.';
+    const receipt = vi.spyOn(receipts, 'verifyTaskAgentReceipt').mockResolvedValue({ head, ...revision, tested: notes, verdict: 'changes', notes });
     vi.spyOn(github, 'verifyBodyWriter').mockImplementation(() => {});
     const publish = vi.spyOn(publication, 'publishReviewComment').mockReturnValue('https://github.com/team/target/pull/17#issuecomment-1');
-    const publishReview = () => publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' });
+    const publishReview = () => publishWorkflowDecision(path, assignment, candidate, 'review', { threadId: 'reviewer' }, 0, undefined, undefined, { ...revision, correction: true });
     await expect(publishReview()).rejects.toThrow('require current exact-candidate CI');
     config.workflow.stages.review.requires = ['IMPL'];
     writeFileSync(path, stringify(config));
     checkCi.mockResolvedValueOnce({ ...pending, tested: head });
     await expect(publishReview()).rejects.toThrow('current exact CI revision');
+    expect(validateWorkflowDecision(path, 'review', null)).toContain('Invalid response');
+    expect(validateWorkflowDecision(path, 'review', { notes: 7, verdict: 'approve' })).toContain('Invalid notes');
+    expect(validateWorkflowDecision(path, 'review', { notes, verdict: notes })).toContain('Invalid verdict');
+    expect(validateWorkflowDecision(path, 'review', { notes, verdict: 'changes' })).toBeNull();
     await expect(publishReview()).resolves.toMatchObject({ approved: false });
+    expect(receipt).toHaveBeenLastCalledWith(assignment.run, 'decision-review-correction',
+      { threadId: 'reviewer', environment }, 'briefing-review');
     await expect(checkWorkflowDeliveryAdmission(path, assignment, candidate)).rejects.toThrow('require current exact-candidate CI');
     expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish.mock.calls[0][4]).toContain(notes);
+    expect(publish.mock.calls[0][4]).toContain(revision.tested);
+    vi.spyOn(configFile, 'loadConfig').mockImplementationOnce(() => { throw new Error('Configuration unavailable'); });
+    expect(() => validateWorkflowDecision(path, 'review', { notes, verdict: 'changes' })).toThrow('Configuration unavailable');
   });
 });
 
