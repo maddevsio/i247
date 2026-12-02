@@ -6,6 +6,7 @@ import { continuousRolePasses } from './management/role-pass.ts';
 import { coordinatorFlowPasses, observeCoordinatorReadiness } from './management/coordinator-flow.ts';
 import { notificationReceipt } from './notification.ts';
 import { openRole, runtime, scope, taskOperations } from './shared.ts';
+import { manageRoleThread, roleTurn } from './management/role-thread.ts';
 import { task } from './task-implementation/task.ts';
 import { intervals, observationOperations, readHost, roleBudget, roleRoute, sensorOperations } from './management/observation.ts';
 
@@ -23,7 +24,7 @@ type ManagementRoute = typeof route.Type;
 
 export default T3.workflow(
   "i247-management",
-  { version: 41, payload: Schema.Struct({
+  { version: 42, payload: Schema.Struct({
     ...runtime.fields,
     project: Schema.String,
     issue: Schema.optional(Schema.Number),
@@ -47,7 +48,8 @@ export default T3.workflow(
     const initialFlow = selected.declarative || selected.capacity ? { recorded: [] } : yield* observeCoordinatorReadiness(flowScope, "initial", []);
 
     const supervisor = yield* openManagementRole("supervisor-briefing", paths, selected, selected.supervisor, issue);
-    const coordinator = yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
+    const coordinator = selected.coordinator.role === selected.supervisor.role ? supervisor
+      : yield* openManagementRole("coordinator-briefing", paths, selected, selected.coordinator, issue);
     if (selected.declarative) return yield* manageDeclarative(paths, selected, supervisor, coordinator);
     const claimed = issue === undefined ? null : yield* claimAssignment(paths, selected.run, selected.repository, issue, supervisor, coordinator);
     const { assignment, work } = selectedTask(paths, claimed?.assignment ?? undefined);
@@ -77,7 +79,7 @@ const readyPollMs = 300_000;
 function* manageDeclarative(paths: Runtime, selected: ManagementRoute, supervisor: T3Thread, coordinator: T3Thread) {
   const { delivery, blocker } = selected.declarative!;
   // Keep the assignment conversation available while the same role handles recurring work or delivery.
-  const threads = new Map([[selected.supervisor.role, supervisor]]);
+  const threads = new Map([[selected.supervisor.role, supervisor], [selected.coordinator.role, coordinator]]);
   const managed = selected.periodic.filter(schedule => schedule.session === 'managed');
   for (const role of [delivery, blocker, ...managed]) {
     if (threads.has(role.role)) continue;
@@ -126,32 +128,27 @@ function* manageSelectedTask(paths: Runtime, selected: ManagementRoute, coordina
 
 function* openManagementRole(step: string, paths: Runtime, selected: ManagementRoute, role: typeof roleRoute.Type, issue: number | undefined) {
   const target = { project: selected.project, model: role.model, title: `i247 ${role.role}` };
-  if (issue !== undefined) return yield* openRole(step, paths.configPath, paths.launcherPath, role.role, issue, target);
-  const opened = yield* T3.agent(step, {
-    ...target,
-    brief: `Read AGENTS.md and use Node.js to run the i247 launcher at ${JSON.stringify(paths.launcherPath)} with arguments briefing --role ${role.role} --config ${JSON.stringify(paths.configPath)} --section all. Confirm full briefing read as briefingRead.`,
-    returns: Schema.Struct({ briefingRead: Schema.Boolean }),
-  });
-  if (!opened.value.briefingRead) return yield* T3.stop(`Briefing was not confirmed for ${role.role}`);
-  return opened.thread;
+  const thread = yield* openRole(step, paths.configPath, paths.launcherPath, role.role, issue, target);
+  return manageRoleThread(thread, async () =>
+    (await periodicOperations(paths)).periodicManagementRunning(paths.configPath, selected.run));
 }
 
 function* claimAssignment(paths: Runtime, run: string, repository: string, issue: number, supervisor: T3Thread, coordinator: T3Thread) {
   const observation = yield* readHost("observe-host-load", paths.runtimeRoot);
   const issueUrl = `https://github.com/${repository}/issues/${issue}`;
-  const briefing = yield* T3.agent("supervisor-scope", {
+  const briefing = yield* roleTurn(supervisor, T3.agent("supervisor-scope", {
     thread: supervisor,
     brief: `Read ${issueUrl}. Summarize the existing owner-approved scope and any reported blocker. Return outcome observed for a confirmed scope, blocked for a reported blocker, or unknown when verification is unavailable. Host sensor: ${JSON.stringify(observation)}. Keep this step read-only.`,
     returns: Schema.Struct({ summary: Schema.String, outcome: Schema.Union([Schema.Literal("observed"), Schema.Literal("blocked"), Schema.Literal("unknown")]) }),
-  });
+  }));
   yield* T3.step("notify-supervisor-result", { returns: notificationReceipt }, Effect.tryPromise(async () => {
     return (await taskOperations(paths.runtimeRoot)).notifySupervisorResult(paths.configPath, run, issue, briefing.thread);
   }));
-  const choice = yield* T3.agent("coordinator-assignment", {
+  const choice = yield* roleTurn(coordinator, T3.agent("coordinator-assignment", {
     thread: coordinator,
     brief: `Check ${issueUrl}. Supervisor observation: ${briefing.value.summary}. If this owner-selected issue is ready, return its number as issue. Return zero if blocked. The workflow confirms GitHub scope and records the assignment.`,
     returns: Schema.Struct({ issue: Schema.Number }),
-  });
+  }));
   if (choice.value.issue !== issue) return null;
   return yield* T3.step("assign-approved-issue", {
     returns: Schema.Struct({ assignment: Schema.NullOr(scope), blocked: Schema.NullOr(Schema.String) }),

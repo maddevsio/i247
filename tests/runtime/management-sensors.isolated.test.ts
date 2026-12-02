@@ -125,7 +125,7 @@ it('retains facts and supplies a retry command for a timed-out scheduled sensor'
     expect(observed.confirmed).toMatchObject([{ id: 'sample-ok', data: { confirmed: 1 } }]);
     expect(observed.unverified).toEqual([{
       input: 'sample-slow', reason: 'Observation exceeded its 50 ms deadline',
-      retry: `i247 sense --config ${JSON.stringify(path)} --sensor sample-slow --role dispatcher --format json`,
+      retry: `i247 sense --config '${path}' --sensor sample-slow --role dispatcher --format json`,
     }]);
     signal.abort(new Error('cancelled pass'));
     await expect(readScheduledManagementSensors(path, 1, 'dispatcher', signal.signal)).rejects.toThrow('cancelled pass');

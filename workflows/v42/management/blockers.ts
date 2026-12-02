@@ -1,3 +1,4 @@
+import { roleAgent } from './role-thread.ts';
 import { runtime } from '../shared.ts';
 import { observationOperations } from './observation.ts';
 
@@ -24,7 +25,7 @@ function* deliverBlocker(paths: typeof runtime.Type, key: string, run: string, r
   const current = yield* Effect.tryPromise(async () =>
     (await observationOperations(paths.runtimeRoot)).readManagementBlocker(paths.configPath, run, role));
   if (current.stopped || current.blocker?.id !== blocker.id) return false;
-  const result = yield* T3.agent.try(`${key}-report`, {
+  const result = yield* roleAgent(`${key}-report`, {
     thread,
     brief: `Blocker ID ${blocker.id}, issue #${blocker.issue}. A repeated ID is the same blocker. The queue released the slot. Review this recorded report and confirm receipt: ${JSON.stringify(blocker.report)}`,
     returns: Schema.Struct({ received: Schema.Boolean }),

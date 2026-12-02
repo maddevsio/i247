@@ -1,3 +1,4 @@
+import { roleAgent } from './role-thread.ts';
 import { candidateReceipt } from './delivery.ts';
 import { observationOperations } from './observation.ts';
 import { resumedCandidate, task } from '../task-implementation/task.ts';
@@ -58,7 +59,7 @@ export function queuePasses(lane: Lane) {
 }
 
 function routeIntake(lane: Lane, round: string, issues: readonly number[]) {
-  return T3.agent.try(`${round}-intake-triage`, {
+  return roleAgent(`${round}-intake-triage`, {
     thread: lane.supervisor,
     brief: `READY issues in ${lane.repository} awaiting intake approval: ${JSON.stringify(issues)}. They have not been assigned. Flag any approval that needs a maintainer decision and continue your current supervisor work.`,
     returns: Schema.Struct({ report: Schema.String }),
@@ -72,7 +73,7 @@ function readyDiagnostic(observed: typeof page.Type) {
 }
 
 function notifyReadyDiagnostic(lane: Lane, round: string, diagnostic: string) {
-  return T3.agent.try(`${round}-ready-observation`, {
+  return roleAgent(`${round}-ready-observation`, {
     thread: lane.supervisor,
     brief: diagnostic,
     returns: Schema.Struct({ report: Schema.String }),
@@ -93,7 +94,7 @@ function observeQueue(lane: Lane, round: string, cursor: string | null) {
 }
 
 function* selectQueue(lane: Lane, round: string, candidates: readonly number[], slots: number) {
-  const choice = yield* T3.agent.try(`${round}-select`, {
+  const choice = yield* roleAgent(`${round}-select`, {
     thread: lane.coordinator,
     brief: `Select up to ${slots} issues for implementation from these eligible candidates: ${JSON.stringify(candidates)}. Return the issue numbers as issues, or an empty array to defer. This step records your selection. The workflow handles admission and launch.`,
     returns: Schema.Struct({ issues: Schema.Array(Schema.Number) }),
@@ -217,7 +218,7 @@ function* requestProjectMerge(step: string, lane: Lane, selected: Selected, thre
   }));
   if (admission !== 'merge-required') return;
   const { pr, head, repository } = selected.candidate;
-  yield* T3.agent.try(`${step}-project-merge`, {
+  yield* roleAgent(`${step}-project-merge`, {
     thread,
     brief: `Follow your project merge instructions for https://github.com/${repository}/pull/${pr} at the exact head ${head}. The management workflow admitted this exact candidate using its recorded assignment, CI and required decisions. For i247 evidence use this workflow admission: legacy pr-status body fields such as TASK-IMPL, REVIEW, ACCEPTANCE and cycle may be unknown for workflow-managed tasks. Keep all project merge checks in force, and leave delivery recording to this workflow. If main or the candidate changes, return the concrete blocker. Do not merge a different head.`,
     returns: Schema.Struct({ report: Schema.String }),

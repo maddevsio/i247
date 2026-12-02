@@ -26,9 +26,9 @@ pending reports. See the [configuration guide](configuration.md#declarative-mana
 for role routing and schedule fields.
 
 The updater mounts a new workflow revision alongside earlier revisions in
-the same T3 data directory. An update from v40 to v41 uses the usual
+the same T3 data directory. An update from v41 to v42 uses the usual
 STOP, update and start sequence with the existing declarative state
-directory. Leave the mounted v40 files and their forwarding entries in place
+directory. Leave the mounted v41 files and their forwarding entries in place
 so earlier runs can still resolve their workflow definitions.
 
 ## Update from a client package

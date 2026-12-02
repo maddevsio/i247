@@ -1,6 +1,6 @@
 import type { FactoryConfig } from './config.js';
 import { configProblem } from './diagnostics.js';
-import { deliveryStages, readWorkflow, workflowStages, type Workflow } from './workflow.js';
+import { deliveryStageRoles, deliveryStages, readWorkflow, workflowStages, type Workflow } from './workflow.js';
 
 type Project = FactoryConfig;
 
@@ -98,7 +98,7 @@ function validateExecutableRoute(config: FactoryConfig, workflow: NonNullable<Pr
   const ready = declarativeReadiness(config);
   if (workflow.entry?.roles.length !== 1) configProblem(`${path}.entry.roles`, 'Assignment requires one role', 'Set exactly one role with task.assign and github.update', Object.keys(config.roles));
   validateEntryMode(workflow.entry, path);
-  validateManagement(config, management, path);
+  validateManagement(config, management, model, workflow.entry.roles[0], path);
   const operations = new Map<string, keyof typeof outcomesByOperation>();
   for (const stage of workflowStages(model)) {
     const at = `${path}.stages.${stage.id}`;
@@ -168,11 +168,11 @@ function validateManagementMode(config: FactoryConfig) {
   if (config.scheduling) configProblem('scheduling', 'External schedules and declarative management use separate execution modes', 'Remove scheduling from the management configuration', {});
 }
 
-function validateManagement(config: FactoryConfig, management: NonNullable<NonNullable<Project['workflow']>['management']>, path: string) {
+function validateManagement(config: FactoryConfig, management: NonNullable<NonNullable<Project['workflow']>['management']>, model: Workflow, coordinator: string, path: string) {
   const configuredRole = (role: string, field: string) => {
     if (!Object.hasOwn(config.roles, role)) configProblem(field, `Unknown role: ${role}`, 'Use a configured role', Object.keys(config.roles));
   };
-  const managed = new Set([management.entrypoint]);
+  const managed = new Set([management.entrypoint, coordinator, management.escalations.taskBlocked, ...deliveryStageRoles(model)]);
   if (!config.roles[management.entrypoint].permissions.includes('supervision.read')) {
     configProblem(`${path}.management.entrypoint`, 'Management entrypoint lacks supervision.read', 'Bind a configured role with supervision.read', Object.keys(config.roles));
   }
@@ -181,7 +181,7 @@ function validateManagement(config: FactoryConfig, management: NonNullable<NonNu
   }
   const recipient = (role: string, field: string) => {
     configuredRole(role, field);
-    if (!managed.has(role)) configProblem(field, 'Recipient has no managed thread', 'Use the entrypoint or add a managed schedule for the recipient', management.entrypoint);
+    if (!managed.has(role)) configProblem(field, 'Recipient has no managed thread', 'Use a management route role or add a managed schedule for the recipient', management.entrypoint);
   };
   configuredRole(management.escalations.taskBlocked, `${path}.management.escalations.taskBlocked`);
   for (const [id, schedule] of Object.entries(management.schedules)) {
