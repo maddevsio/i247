@@ -77,11 +77,10 @@ replacement. Installations using the foreground scheduler reconnect through
 uses observed process identity. [Periodic T3 roles](configuration.md#periodic-t3-management-roles) ·
 [External schedules](external-schedules.md)
 
-Sensors such as lead time, CI timing, and message load derive observations
-from bounded samples and report unknown when evidence is unavailable. Sensor
-output goes to the configured audience and can inform a workflow decision.
-[Sensor development](sensor-development.md) · [CI observations](ci-brief.md) ·
-[Board](board.md)
+Sensors collect facts within configured bounds and report when evidence is
+incomplete or unavailable. Workflows and CLI commands use these observations
+to inform decisions or report to the configured audience. See
+[Configuration](configuration.md) and [Sensor development](sensor-development.md).
 
 ## Source placement
 
