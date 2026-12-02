@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as os from 'node:os';
 import { dirname, join } from 'node:path';
@@ -41,4 +42,29 @@ it('selects the T3 data directory from the environment or the current home', () 
     vi.stubEnv('T3CODE_HOME', undefined);
     expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.44.ts'));
   } finally { vi.unstubAllEnvs(); home.mockRestore(); directory.remove(); }
+});
+
+it('records newly mounted files and entries without claiming other files in the same version', () => {
+  const directory = temporaryDirectory('workflow-marker-');
+  try {
+    const workflows = join(directory.path, 'workflows');
+    const marker = join(workflows, 'v44/.i247-install.json');
+    mkdirSync(join(workflows, 'v44'), { recursive: true });
+    writeFileSync(join(workflows, 'v44/foreign.ts'), 'foreign definition');
+    writeFileSync(join(workflows, 'i247-management.42.ts'), 'unmarked rollback');
+    const entry = installWorkflows(process.cwd(), directory.path);
+    const saved = readFileSync(marker, 'utf8');
+    const { files } = JSON.parse(saved) as { files: Record<string, string> };
+    for (const file of ['i247-management.44.ts', 'i247-observe-host.44.ts', 'i247-retry-acceptance.44.ts', 'v44/management.ts']) {
+      expect(files[file]).toBe(createHash('sha256').update(readFileSync(join(workflows, file))).digest('hex'));
+    }
+    expect(files).not.toHaveProperty('v44/foreign.ts');
+    expect(installWorkflows(process.cwd(), directory.path)).toBe(entry);
+    expect(readFileSync(marker, 'utf8')).toBe(saved);
+    expect(readFileSync(join(workflows, 'v44/foreign.ts'), 'utf8')).toBe('foreign definition');
+    expect(readFileSync(join(workflows, 'i247-management.42.ts'), 'utf8')).toBe('unmarked rollback');
+    unlinkSync(marker);
+    expect(installWorkflows(process.cwd(), directory.path)).toBe(entry);
+    expect(existsSync(marker)).toBe(false);
+  } finally { directory.remove(); }
 });

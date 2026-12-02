@@ -31,6 +31,29 @@ STOP, update and start sequence with the existing declarative state
 directory. Leave the mounted v43 files and their forwarding entries in place
 so earlier runs can still resolve their workflow definitions.
 
+## Inspect installed workflow files
+
+For a newly mounted revision, i247 writes `.i247-install.json` in the
+revision directory. The marker lists file paths relative to the T3
+`workflows` directory, including the forwarding entries, and their SHA-256
+digests. Existing unmarked revisions remain unmarked. A revision directory
+can also contain files from other sources.
+
+To preview the recorded files, set `workflow_home` to the T3 data directory
+used by the installation and read its marker:
+
+```sh
+jq -r '.files | to_entries[] | [.key, .value] | @tsv' "$workflow_home/workflows/v44/.i247-install.json"
+```
+
+The preview establishes the recorded installation contents. Before planning
+removal, reconcile those contents with the current and previous releases of
+every installation sharing that T3 directory, retained releases needed for
+recovery, and T3 run or launch references. A T3 run listing alone cannot
+enumerate installations or their rollback slots. Treat missing markers,
+unknown references, and changed or unlisted files as reasons to preserve the
+affected files. Install and update leave mounted files in place.
+
 ## Update from a client package
 
 Use a retained package and its trusted source SHA and SHA-256 digest. An optional
