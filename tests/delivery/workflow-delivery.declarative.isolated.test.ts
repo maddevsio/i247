@@ -54,18 +54,18 @@ it('authorizes the configured delivery role and reads back a project merge witho
     lookup.mockRestore();
     await expect(prepareProjectWorkflowMerge(path, publisher, { ...selected, candidate: { ...candidate, pr: 18 } }))
       .rejects.toThrow('changed before delivery');
-    const subprocess = vi.spyOn(checkWorker, 'runWorkflowCheck').mockResolvedValueOnce(false);
+    const subprocess = vi.spyOn(checkWorker, 'runWorkflowCheck').mockResolvedValueOnce('merge-required');
     const signal = new AbortController().signal;
-    await expect(prepareProjectWorkflowMerge(path, publisher, selected, signal)).resolves.toBe(false);
+    await expect(prepareProjectWorkflowMerge(path, publisher, selected, signal)).resolves.toBe('merge-required');
     expect(subprocess).toHaveBeenCalledWith(expect.any(URL), 'prepareProjectWorkflowMerge', [path, publisher, selected], signal);
     subprocess.mockRestore();
-    await expect(prepareProjectWorkflowMerge(path, publisher, selected)).resolves.toBe(false);
+    await expect(prepareProjectWorkflowMerge(path, publisher, selected)).resolves.toBe('merge-required');
     await expect(deliverAssignedWorkflowTask(path, publisher, assignment, candidate)).rejects.toThrow('through the project procedure');
     expect(mutations(native)).toEqual([]);
     await checkCandidateCorrection(path, publisher, selected, value => { mergeable = value; });
 
     native.state.merged = true;
-    await expect(prepareProjectWorkflowMerge(path, publisher, selected)).resolves.toBe(true);
+    await expect(prepareProjectWorkflowMerge(path, publisher, selected)).resolves.toBe('already-merged');
     await expect(deliverAssignedWorkflowTask(path, publisher, assignment, candidate)).resolves.toMatchObject({
       head, merged: true, closed: true, verification: { status: 'matched' },
     });

@@ -463,6 +463,13 @@ hands off review while that check is pending. Delivery still verifies both
 results on the same revision. A changed base invalidates those results and
 routes the candidate back through the configured evidence stages.
 
+For a project-owned merge, management verifies the workflow assignment,
+exact-candidate CI and configured decisions before handing off the exact PR
+head to the delivery owner. Use that admission for i247 workflow evidence.
+The body-backed `i247 pr-status` criteria and cycle can show unknown for a
+workflow-managed task. Project merge checks still apply, and management
+verifies the merge before recording delivery.
+
 Declarative projects using `delivery.freshness: head-contains-base` can opt in
 with `delivery.carryCiAcrossCleanBaseMerge: true`. The workflow needs the
 previous registered head and the current base as the two parents of the new

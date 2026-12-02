@@ -122,7 +122,7 @@ it.each([false, true])('uses identical carried CI for project-merge admission or
     await expect(checkWorkflowCi(path, assignment, candidate, true)).resolves.toMatchObject({ status: 'success', tested: git.head, carryover });
     await expect(prepareProjectWorkflowMerge(path, owner, cfg)).rejects.toThrow('positive review');
     await approve(cfg);
-    if (!alreadyMerged) await expect(prepareProjectWorkflowMerge(path, owner, cfg)).resolves.toBe(false);
+    if (!alreadyMerged) await expect(prepareProjectWorkflowMerge(path, owner, cfg)).resolves.toBe('merge-required');
     else expect(pendingWorkflowDelivery(config, path, cfg)).toBeNull();
     state.merged = true;
     await expect(deliverAssignedWorkflowTask(path, owner, assignment, candidate)).resolves.toMatchObject({

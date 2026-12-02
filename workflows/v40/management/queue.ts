@@ -202,7 +202,9 @@ function* attemptDelivery(step: string, lane: Lane, selected: Selected) {
 }
 
 function* requestProjectMerge(step: string, lane: Lane, selected: Selected, thread: T3Thread) {
-  const readiness = yield* T3.step(`${step}-project-merge-admission`, { returns: Schema.Boolean }, Effect.tryPromise(async signal => {
+  const admission = yield* T3.step(`${step}-project-merge-admission-v2`, {
+    returns: Schema.Union([Schema.Literal('merge-required'), Schema.Literal('already-merged'), Schema.Literal('recheck-delivery')]),
+  }, Effect.tryPromise(async signal => {
     const source = new URL('../delivery/workflow-delivery.js', lane.runtimeRoot);
     const { prepareProjectWorkflowMerge } = await import(source.href) as typeof import('../../../src/delivery/workflow-delivery.js');
     try {
@@ -210,14 +212,14 @@ function* requestProjectMerge(step: string, lane: Lane, selected: Selected, thre
     } catch {
       signal.throwIfAborted();
       // The delivery operation re-reads the authoritative PR and classifies the refusal or stale base.
-      return true;
+      return 'recheck-delivery' as const;
     }
   }));
-  if (readiness) return;
+  if (admission !== 'merge-required') return;
   const { pr, head, repository } = selected.candidate;
   yield* T3.agent.try(`${step}-project-merge`, {
     thread,
-    brief: `Follow your project merge instructions for https://github.com/${repository}/pull/${pr} at the exact head ${head}. Use the configured project checks and leave delivery recording to this workflow. If main or the candidate changes, return the concrete blocker. Do not merge a different head.`,
+    brief: `Follow your project merge instructions for https://github.com/${repository}/pull/${pr} at the exact head ${head}. The management workflow admitted this exact candidate using its recorded assignment, CI and required decisions. For i247 evidence use this workflow admission: legacy pr-status body fields such as TASK-IMPL, REVIEW, ACCEPTANCE and cycle may be unknown for workflow-managed tasks. Keep all project merge checks in force, and leave delivery recording to this workflow. If main or the candidate changes, return the concrete blocker. Do not merge a different head.`,
     returns: Schema.Struct({ report: Schema.String }),
   });
 }

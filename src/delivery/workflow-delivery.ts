@@ -136,7 +136,7 @@ async function executeWorkflowDelivery(config: FactoryConfig, actor: Actor, path
 }
 
 /** Admit the exact candidate before the configured role performs a project merge. */
-export async function prepareProjectWorkflowMerge(path: string, actor: Actor, selected: Selected, signal?: AbortSignal): Promise<boolean> {
+export async function prepareProjectWorkflowMerge(path: string, actor: Actor, selected: Selected, signal?: AbortSignal): Promise<'merge-required' | 'already-merged'> {
   if (signal) return runWorkflowCheck(new URL(import.meta.url), 'prepareProjectWorkflowMerge', [path, actor, selected], signal);
   const config = loadConfig(path);
   authorizeWorkflowDelivery(config, actor);
@@ -153,11 +153,11 @@ export async function prepareProjectWorkflowMerge(path: string, actor: Actor, se
   requireDeliveryWriter(settings, viewer.parse(github('user')).login);
   const pull = githubDelivery(settings, candidate.pr).pull();
   requireSelectedPull(pull, route, candidate);
-  if (pull.merged) return true;
+  if (pull.merged) return 'already-merged';
   requireReadyPull(pull);
   const plan = await planWorkflowDelivery(config, path, route, selected, settings);
   admitWorkflowMerge(path, actor, selected, plan);
-  return false;
+  return 'merge-required';
 }
 
 function requireReadyPull(pull: { merged: boolean; draft: boolean; state: string }) {

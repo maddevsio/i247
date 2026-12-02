@@ -166,6 +166,9 @@ globalThis.T3.agent.try = (name, options) => effect(() => {
   if (name.endsWith('-project-merge')) {
     assert.equal(options.thread.threadId, 'delivery-owner');
     assert(options.brief.includes(before));
+    assert.match(options.brief, /management workflow admitted this exact candidate/);
+    assert.match(options.brief, /legacy pr-status body fields.*may be unknown/);
+    assert.match(options.brief, /Keep all project merge checks in force/);
     events.push({ name });
     return { outcome: 'done', thread: options.thread, value: { report: 'Mock project merge completed.' } };
   }
@@ -558,7 +561,7 @@ async function checkDeclarativeReadyDocs(input) {
       assert.equal(actor.role, delivery.role);
       assert.equal(selected.candidate.head, before);
       if (projectBaseMoves && deliveryAttempts === 0) throw new Error('Project base advanced before merge');
-      return false;
+      return 'merge-required';
     },
     ci: async (_path, _scope, _candidate, dispatch) => {
       const recheck = events.some(event => event.name === 'ci-recheck-1-initial');
