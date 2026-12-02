@@ -1,4 +1,4 @@
-import { candidateCi, ci, readCandidateCi, recoverCandidateCi } from './candidate-ci.ts';
+import { candidateCi, ci, readCandidateCi, recoverCandidateCi, recoverNamedCandidateCi } from './candidate-ci.ts';
 import { evaluateConfiguredCandidate, taskRoute } from './candidate-route.ts';
 import { model, openRole, runtime, scope, taskOperations, worktreeTarget } from '../shared.ts';
 import { confirmReconciliationMayStart, reconciliationBrief, restoreReconciliation, stopReconciliation } from './reconcile.ts';
@@ -189,9 +189,10 @@ function* configuredRecheck(input: Input, recheck: typeof recheckType.Type, rout
   if (recheck.correction) return yield* correctDeliveryCandidate(input, recheck, delivery, recheck.correction);
   const target = delivery?.transitions.find(edge => edge.when === 'base-ci-refresh-required');
   if (!target) return yield* T3.stop('The delivery route has no base CI refresh transition.');
+  const worker = yield* assignedWorker(input);
   const outcome = yield* evaluateConfiguredCandidate(route, {
     observe: stage => Effect.gen(() => observeCandidateRevision({ ...input, stage }, candidate, `ci-recheck-${ordinal}-initial`)),
-    check: (stage, _revisit, initial) => Effect.gen(() => candidateCi({ ...input, stage }, candidate, 'ci-recheck', undefined, initial)),
+    check: (stage, _revisit, initial) => Effect.gen(() => recoverNamedCandidateCi({ ...input, stage }, candidate, worker, 'ci-recheck', initial)),
     decide: (stage, checked, purpose) => Effect.gen(() => decide({ ...input, stage }, project, candidate, checked, purpose, 0, ordinal)),
     accept: (checked, review, acceptance) => Effect.gen(() => acceptedResult(input, candidate, checked, review, acceptance, 0)),
     ciFailure: checked => Effect.gen(() => ciRework(checked)),
@@ -206,11 +207,15 @@ function* correctDeliveryCandidate(input: Input, recheck: typeof recheckType.Typ
   if (!delivery?.transitions.some(edge => edge.when === 'candidate-changes-required' && edge.to === route.taskRoute?.initial)) {
     return yield* T3.stop(reason);
   }
-  const worker = yield* checkpoint('delivery-correction-worker', workerType, async () =>
-    (await workerOps(input)).assignedImplementationWorker(input.configPath, input.assignment));
+  const worker = yield* assignedWorker(input);
   const bound = yield* openRole('open-implementer', input.configPath, input.launcherPath, route.role, input.assignment.issue, { thread: worker });
   const reworkLimit = route.reworkLimit === 'infinite' ? maximumDeliveryCorrections : Math.min(route.reworkLimit, maximumDeliveryCorrections);
   return yield* implementationPasses(input, { ...route, reworkLimit }, worker, bound, { candidate: recheck.candidate, rework: reason });
+}
+
+function assignedWorker(input: Input) {
+  return checkpoint('delivery-assigned-worker', workerType, async () =>
+    (await workerOps(input)).assignedImplementationWorker(input.configPath, input.assignment));
 }
 
 function* acceptedResult(input: Input, candidate: Candidate, checked: typeof ci.Type, review: string, acceptance: string, attempt: number) {

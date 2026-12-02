@@ -1,3 +1,4 @@
+import { recordRoleFact } from '../../src/runtime/management-facts.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -8,7 +9,7 @@ import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWork
 import { finishQueueAssignment, recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { launchManagement } from '../../src/runtime/restart-management.js';
 import { loadConfig } from '../../src/config/file.js';
-import { acknowledgeManagementRolePass, readManagementBlocker, recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
+import { acknowledgeManagementRolePass, readManagementBlocker, readManagementRolePass, recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
 import { resumeQueueCandidates, saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';
 import { batchReady, readBatchPlan, registerBatchReady, saveBatchPlan } from '../../src/delivery/workflow-batch-state.js';
 import { pendingWorkflowDelivery, rememberWorkflowDelivery } from '../../src/delivery/workflow-delivery-state.js';
@@ -133,6 +134,13 @@ it('reroutes an unacknowledged blocker to the configured role when management re
       () => ({ requirements: 'approved scope', external: [] }));
     await recordManagementTaskOutcome(path, assigned!, { reason: report });
     await finishQueueAssignment(original, key, assigned!);
+    const ordinary = { audience: recipient, id: 'ordinary-report' };
+    await recordRoleFact(original, key, prior.runId, ordinary, () => ({
+      source: 'management-report', issue: 878, observedAt: '2026-12-01T00:00:00Z', report: 'Scheduled observation',
+    }));
+    expect(await readManagementRolePass(path, prior.runId, recipient)).toMatchObject({ fact: { id: ordinary.id } });
+    await acknowledgeManagementRolePass(path, prior.runId, recipient, ordinary.id, true);
+    expect(await readManagementRolePass(path, prior.runId, recipient)).toMatchObject({ fact: null });
     expect(await readManagementBlocker(path, prior.runId, recipient)).toEqual({ stopped: false, blocker: { id, issue: 878, report } });
     await stopManagement(original, key);
     expect(await readManagementBlocker(path, prior.runId, recipient)).toEqual({ stopped: true, blocker: null });

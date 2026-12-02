@@ -1,3 +1,6 @@
+import { join } from 'node:path';
+import { launchManagement } from '../../src/runtime/restart-management.js';
+import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
@@ -81,8 +84,8 @@ async function verifyDurablePasses(config: Parameters<typeof recordManagementRun
   } finally { clock.mockRestore(); }
 }
 
-it('claims a declarative schedule by ID and retains its report across a management replacement', async () => {
-  await withStartupFixture(async ({ config: standalone, path }) => {
+it('keeps a pending report and its ID across STOP and a change of recipient', async () => {
+  await withStartupFixture(async ({ config: standalone, path, root }) => {
     const yaml = declarativeStartupYaml(standalone);
     yaml.setIn(['t3', 'environmentId'], 'fixture');
     yaml.setIn(['t3', 'management', 'params', 'project'], 'fixture');
@@ -113,16 +116,29 @@ it('claims a declarative schedule by ID and retains its report across a manageme
       await expect(claimPeriodicRole(path, 'run', schedule, 'audit')).resolves.toMatchObject({ kind: 'start' });
       await expect(claimPeriodicRole(path, 'run', second, 'competing-audit')).resolves.toMatchObject({ kind: 'wait' });
       await savePeriodicReport(path, schedule, 'run/audit', 'Read-only report', recipient);
+      await expect(claimPeriodicRole(path, 'run', schedule, 'send')).resolves.toMatchObject({ kind: 'report', reportId: 'run/audit' });
       await expect(claimPeriodicRole(path, 'run', second, 'second-audit')).resolves.toMatchObject({ kind: 'start' });
       await savePeriodicReport(path, second, 'run/second-audit', '', null);
-      await updateManagement(config, key, database => {
-        database.prepare('UPDATE management_run SET run = ? WHERE key = ?').run('replacement', key);
-      });
-      await expect(claimPeriodicRole(path, 'replacement', schedule, 'receive')).resolves.toMatchObject({
+      await stopManagement(config, key);
+      await expect(claimPeriodicRole(path, 'run', schedule, 'stopped')).resolves.toMatchObject({ kind: 'stopped' });
+      yaml.setIn(['workflow', 'management', 'schedules', 'audit'], yaml.createNode({ every: '1m', run: role, session: 'separate' }));
+      writeFileSync(path, String(yaml));
+      const home = join(root, 't3');
+      vi.stubEnv('T3CODE_HOME', home);
+      const workflow = 'i247-management';
+      writeT3WorkflowJournal(home, [{ run: { runId: 'run', workflow, status: 'completed', parentRunId: null }, steps: [] }], 'run');
+      await launchManagement(loadConfig(path), path, key, () => ({ runId: 'replacement', workflow, status: 'running' }));
+      await expect(claimPeriodicRole(path, 'replacement', schedule, 'paused', null)).resolves.toMatchObject({ kind: 'wait' });
+      yaml.setIn(['workflow', 'management', 'schedules', 'audit', 'reportTo'], role);
+      writeFileSync(path, String(yaml));
+      await expect(claimPeriodicRole(path, 'replacement', schedule, 'old-route', recipient)).resolves.toMatchObject({ kind: 'wait' });
+      await expect(claimPeriodicRole(path, 'replacement', schedule, 'receive', role)).resolves.toMatchObject({
         kind: 'report', reportId: 'run/audit', report: 'Read-only report',
       });
+      await finishPeriodicReport(path, schedule, 'run/send', true);
+      await expect(claimPeriodicRole(path, 'replacement', schedule, 'receive', role)).resolves.toMatchObject({ kind: 'report', reportId: 'run/audit' });
       await finishPeriodicReport(path, schedule, 'replacement/receive', true);
       await expect(claimPeriodicRole(path, 'replacement', schedule, 'next')).resolves.toMatchObject({ kind: 'wait' });
-    } finally { clock.mockRestore(); }
+    } finally { clock.mockRestore(); vi.unstubAllEnvs(); }
   });
 });

@@ -9,19 +9,22 @@ const failure = process.argv[2];
 const projectBaseMoves = failure === 'declarative-project-base-refresh';
 const projectDelivery = failure === 'declarative-project-delivery' || projectBaseMoves;
 const deliveryCorrection = failure === 'declarative-delivery-correction';
-const declarativeQueue = failure === 'declarative-ready-docs' || projectDelivery || deliveryCorrection;
-const stopOnReviewRetry = failure === 'declarative-review-to-ci-stop';
-const retryReview = failure === 'declarative-review-to-ci' || stopOnReviewRetry;
+const productRejection = failure === 'declarative-product-rejection';
+const declarativeQueue = failure === 'declarative-ready-docs' || projectDelivery || deliveryCorrection || productRejection;
+const stopOnReviewRework = failure === 'declarative-review-rework-stop';
+const declarativeReadFailure = failure === 'declarative-ci-transient' || failure === 'declarative-ci-infra-blocker';
+const confirmedCiFailure = failure === 'declarative-ci-confirmed-failure';
+const declarativeStartupOutage = failure === 'declarative-ci-startup-outage';
 const decisionRevisionMoves = failure === 'declarative-decision-revision-change';
-const declarative = declarativeQueue || retryReview || decisionRevisionMoves || ['declarative-green', 'declarative-rework'].includes(failure);
+const declarative = declarativeQueue || stopOnReviewRework || declarativeReadFailure || confirmedCiFailure || declarativeStartupOutage || decisionRevisionMoves || ['declarative-green', 'declarative-rework'].includes(failure);
 const configuredRoute = {
   initial: 'edit-docs',
   stages: [
     { id: 'edit-docs', operation: 'implementation', transitions: [{ when: 'candidate-recorded', to: 'verify-head' }] },
-    { id: 'verify-head', operation: 'ci', transitions: [{ when: 'exact-head-ci-passed', to: 'independent-review' }] },
+    { id: 'verify-head', operation: 'ci', transitions: [{ when: 'exact-head-ci-passed', to: 'independent-review' }, { when: 'candidate-changes-required', to: 'edit-docs' }] },
     { id: 'independent-review', operation: 'review', transitions: [
       { when: 'review-approved', to: declarativeQueue && !projectDelivery ? 'product-check' : 'ship' },
-      { when: 'review-requested-changes', to: retryReview ? 'verify-head' : 'edit-docs' },
+      { when: 'review-requested-changes', to: 'edit-docs' },
     ] },
     { id: 'product-check', operation: 'acceptance', transitions: [{ when: 'product-accepted', to: 'ship' }] },
     { id: 'ship', operation: 'delivery', transitions: [{ when: 'base-ci-refresh-required', to: 'verify-head' }] },
@@ -272,9 +275,13 @@ const fixture = {
       }
       return checked;
     }
-    if (startupRecovery || ['read-recovery', 'read-exhausted'].includes(failure)) {
+    if (startupRecovery || declarativeStartupOutage || declarativeReadFailure || ['read-recovery', 'read-exhausted'].includes(failure)) {
       events.push({ name: 'observe', selected, dispatch, options });
       const reads = events.filter(event => event.name === 'observe').length;
+      if (declarativeStartupOutage) {
+        if (reads > 1) assert.equal(options.retryRun, checked.runId);
+        return { ...checked, status: 'failure', reason: 'startup_failure', retryable: true };
+      }
       if (startupRecovery) {
         if (reads === 1) return { ...checked, status: 'failure', reason: 'startup_failure', retryable: true };
         if (failure === 'infra-fix') {
@@ -295,7 +302,7 @@ const fixture = {
       if (reads === 1) return { ...checked, status: 'pending', wait: true };
       assert.equal(options.retained.runId, checked.runId);
       assert.equal(options.retained.tested, checked.tested);
-      if (reads === 2 || failure === 'read-exhausted') {
+      if (reads === 2 || failure === 'read-exhausted' || failure === 'declarative-ci-infra-blocker') {
         return { ...checked, status: 'unavailable', reason: 'github_read_failed', run: null, runId: null, wait: true };
       }
       return checked;
@@ -303,8 +310,8 @@ const fixture = {
     if (failure === 'pr-conflict' && selected.head === before) {
       return { ...checked, status: 'stale', reason: 'pr_conflicts', rework: conflictRework };
     }
-    return selected.head === before && ['ci', 'infra'].includes(failure)
-      ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' ? 'Run tests: https://example.invalid/ci' : null }
+    return selected.head === before && (['ci', 'infra'].includes(failure) || confirmedCiFailure)
+      ? { ...checked, status: 'failure', reason: 'unsuccessful_conclusion', rework: failure === 'ci' || confirmedCiFailure ? 'Run tests: https://example.invalid/ci' : null }
       : checked;
   },
   restoreDecision: async () => null,
@@ -315,7 +322,8 @@ const fixture = {
     if (decisionRevisionMoves && !attempt) throw new Error('Decision does not identify the current exact CI revision.');
     events.push({ name: 'decision-receipt', head: selected.head, purpose, attempt });
     const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== (failure === 'infinite' ? 'acceptance' : failure.replace('overlap-', ''));
-    return { approved: approved && !(failure === 'declarative-rework' && attempt === 0) && !(retryReview && !attempt), publication: verdictUrl };
+    const refusedProduct = productRejection && purpose === 'acceptance' && selected.head === before;
+    return { approved: approved && !refusedProduct && !(failure === 'declarative-rework' && attempt === 0), publication: verdictUrl };
   },
   admit: async (_path, _assignment, selected, checkpointSignal) => {
     assert.equal(checkpointSignal, signal);
@@ -521,7 +529,7 @@ function documentationCommit(directory) {
 async function checkDeclarativeReadyDocs(input) {
   const admitted = { ...assignment, requirements: 'Update the documentation heading' };
   const delivery = { ...loadedRoute.delivery, thread: { ...worker, threadId: 'delivery-owner' } };
-  const deliveredHead = deliveryCorrection ? after : before;
+  const deliveredHead = deliveryCorrection || productRejection ? after : before;
   const deliveries = [];
   const batchSteps = [];
   let observed = 0;
@@ -583,7 +591,7 @@ async function checkDeclarativeReadyDocs(input) {
       const [path, actor, selected] = args;
       if (method === 'stageAcceptedWorkflowDelivery') {
         assert.equal(actor.role, delivery.role);
-        assert.equal(selected.candidate.head, deliveryCorrection && deliveryAttempts > 0 ? after : before);
+        assert.equal(selected.candidate.head, productRejection || (deliveryCorrection && deliveryAttempts > 0) ? after : before);
         return true;
       }
       assert.equal(method, 'deliverAcceptedWorkflowBatch');
@@ -596,13 +604,14 @@ async function checkDeclarativeReadyDocs(input) {
   assert.equal(deliveries.length, 1);
   const batchPair = ['stageAcceptedWorkflowDelivery', 'deliverAcceptedWorkflowBatch'];
   assert.deepEqual(batchSteps, projectDelivery ? [] : deliveryCorrection ? [...batchPair, ...batchPair] : batchPair);
-  if (deliveryCorrection) {
+  if (deliveryCorrection || productRejection) {
     const correction = events.find(event => event.name === 'rework-implementation-1');
     assert.equal(correction.thread, worker.threadId);
-    assert.match(correction.brief, /Resolve confirmed PR conflicts against origin\/main/);
+    const diagnostic = productRejection ? /acceptance refused the candidate/ : /Resolve confirmed PR conflicts against origin\/main/;
+    assert.match(correction.brief, diagnostic);
   }
   assert.equal(events.some(row => row.name.endsWith('-collect')), !projectDelivery);
-  assert.deepEqual(events.filter(row => row.name === 'decision-receipt').map(row => row.purpose), projectBaseMoves ? ['review', 'review'] : projectDelivery ? ['review'] : deliveryCorrection ? ['review', 'acceptance', 'review', 'acceptance'] : ['review', 'acceptance']);
+  assert.deepEqual(events.filter(row => row.name === 'decision-receipt').map(row => row.purpose), projectBaseMoves ? ['review', 'review'] : projectDelivery ? ['review'] : deliveryCorrection || productRejection ? ['review', 'acceptance', 'review', 'acceptance'] : ['review', 'acceptance']);
   assert(events.some(event => event.name === (loadedRoute ? 'review-ci-0-initial' : 'ci-0-initial')));
   assert.equal(events.some(event => event.name === 'ci-recheck-1-initial'), projectBaseMoves);
   console.log(JSON.stringify({ issue: admitted.issue, delivery: deliveries[0], assignedBy: loadedRoute.assignedBy,
@@ -781,41 +790,46 @@ async function checkPendingCiStop(task, input, expectOutcome) {
   let resume = false;
   let stopped = false;
   let progress;
-  const runId = stopOnReviewRetry ? 43 : checked.runId;
+  const runId = stopOnReviewRework ? 43 : checked.runId;
   const current = { ...checked, runId };
   fixture.saveCandidate = (_path, _assignment, value) => {
     if (stopped) progress = value;
     return stopped;
   };
   fixture.ci = async (_path, _assignment, selected, dispatch, options) => {
-    assert.deepEqual(selected, candidate(before));
+    const expectedHead = stopOnReviewRework && (resume || ciRequests.length) ? after : before;
+    assert.deepEqual(selected, candidate(expectedHead));
     ciRequests.push(dispatch);
     if (resume) {
       assert.equal(dispatch, false);
       assert.equal(options.retained.runId, runId);
       return current;
     }
-    if (stopOnReviewRetry && ciRequests.length === 1) return checked;
+    if (stopOnReviewRework && ciRequests.length === 1) return checked;
     return { ...current, status: 'pending', wait: true };
   };
-  if (stopOnReviewRetry) fixture.publish = async () => ({ approved: resume, publication: verdictUrl });
+  if (stopOnReviewRework) fixture.publish = async (_path, _assignment, selected) => ({ approved: selected.head === after, publication: verdictUrl });
   const wait = T3.wait;
   T3.wait = (name, options) => effect(async () => {
-    const pause = stopOnReviewRetry ? /ci-0-revisit-.*-wait-1/.test(name) : name === 'ci-0-wait-1';
+    const pause = stopOnReviewRework ? name === 'ci-1-wait-1' : name === 'ci-0-wait-1';
     if (pause) stopped = true;
     return execute(wait(name, options)[Symbol.iterator]());
   });
   await expectOutcome(/candidate saved for restart/);
   assert.equal(progress.runId, runId);
-  if (stopOnReviewRetry) {
+  if (stopOnReviewRework) {
     assert.equal(progress.stage, 'verify-head');
     assert.equal(events.filter(event => event.name === 'decision-review').length, 1);
   }
   resume = true;
   stopped = false;
   const result = await execute(task.run({ ...input, resume: { candidate: recorded, worker, progress } }));
-  assert.equal(result.head, before);
-  assert.deepEqual(ciRequests, stopOnReviewRetry ? [true, true, false] : [true, false]);
+  assert.equal(result.head, stopOnReviewRework ? after : before);
+  if (stopOnReviewRework) {
+    assert.equal(events.filter(event => event.name === 'rework-implementation-1').length, 1);
+    console.log(JSON.stringify({ stoppedStage: progress.stage, head: result.head, runId, redispatched: ciRequests.at(-1) }));
+  }
+  assert.deepEqual(ciRequests, stopOnReviewRework ? [true, true, false] : [true, false]);
   assert.equal(events.filter(event => event.name === 'implement-approved-issue').length, 1);
 }
 
@@ -853,7 +867,10 @@ try {
       export const claimPeriodicRole = (_path, _run, _role, key) => {
         const pass = Number(key.split('-').at(-1));
         if (pass === 1) return { kind: 'wait', waitMs: 100 };
-        if (pass < 4) return { kind: 'start' };
+        if (pass < 4) {
+          if (globalThis.periodicFixture.stopAfterClaim) globalThis.periodicFixture.running = false;
+          return { kind: 'start' };
+        }
         if (pass === 4) return { kind: 'report', report: 'Test report', reportId: 'stable' };
         return { kind: 'stopped' };
       };
@@ -881,12 +898,22 @@ try {
     assert(events.some(event => event.name === 'periodic-signal-reader-1-wait'));
     await execute(periodicRolePasses(input, 'fixture', 'management-run', role, supervisor)[Symbol.iterator]());
     assert.equal(scenario.attempts.length, 3);
+    scenario.stopAfterClaim = true;
+    await execute(periodicRolePasses(input, 'fixture', 'management-run', { ...role, role: 'claimed-separate', key: 'schedule-claimed-separate', session: 'separate' }, supervisor)[Symbol.iterator]());
+    assert.equal(scenario.attempts.length, 3);
+    scenario.stopAfterClaim = false;
+    scenario.running = true;
     const sensors = join(sandbox, 'sensors/thread-observation');
     mkdirSync(sensors, { recursive: true });
     writeFileSync(join(sensors, 'role-budget.js'), 'export const readRoleContextBudget = () => ({ pause: false });');
     writeFileSync(join(sandbox, 'runtime/management-observation.js'), `
       export const readManagementRolePass = () => ({ stopped: false, revision: 1, fact: { id: 'fact-1' } });
       export const managementContextSettings = () => ({});
+      export const readManagementBlocker = () => {
+        const state = globalThis.periodicFixture;
+        const stopped = state.acknowledged === 'task-878-outcome';
+        return { stopped, blocker: stopped ? null : { id: 'task-878-outcome', issue: 878, report: 'Infra blocked' } };
+      };
       export const acknowledgeManagementRolePass = (_path, _run, _role, id) => { globalThis.periodicFixture.acknowledged = id; return true; };
     `);
     writeFileSync(join(sandbox, 'runtime/management-sensors.js'), `
@@ -905,6 +932,19 @@ try {
     scenario.running = true;
     await execute(periodicRolePasses(input, 'fixture', 'management-replacement', managed, undefined, supervisor)[Symbol.iterator]());
     assert.equal(scenario.acknowledged, 'fact-1');
+    const { deliverManagementBlockers } = await import('../../../workflows/v40/management/blockers.ts');
+    let receipts = 0;
+    T3.agent.try = (_key, options) => effect(() => {
+      assert.equal(options.thread, supervisor);
+      assert.match(options.brief, /task-878-outcome/);
+      assert.equal(scenario.acknowledged, 'fact-1');
+      return { outcome: 'done', value: { received: ++receipts === 2 } };
+    });
+    await runEffect(deliverManagementBlockers(input, 'management-replacement', managed.role, supervisor, role.waitMs));
+    assert.equal(receipts, 2);
+    assert.equal(scenario.acknowledged, 'task-878-outcome');
+    console.log(JSON.stringify({ separateDispatchAfterStop: false, managedDispatchAfterStop: false,
+      ordinaryAcknowledgement: 'fact-1', blockerReportAttempts: receipts, blockerAcknowledgement: scenario.acknowledged }));
   } else if (failure === 'management-title') {
     const { default: management } = await import('../../../workflows/v40/management.ts');
     for (const id of ['7c19e4a2aaaaaaaa', '7c19e4a2aaaaaaaa', '1b27a963aaaaaaaa']) {
@@ -952,7 +992,7 @@ try {
     assert.equal((await execute(task.run({ ...input, resume: { candidate: recorded, worker, progress: null } }))).head, before);
     assert.equal(events.filter(event => event.name === 'implement-approved-issue').length, 1);
     assert.equal(events.filter(event => event.name === 'record-candidate-0').length, 1);
-  } else if (stopOnReviewRetry || failure === 'stop-pending-ci') {
+  } else if (stopOnReviewRework || failure === 'stop-pending-ci') {
     await checkPendingCiStop(task, input, expectOutcome);
   } else if (failure === 'stop-after-resumed-rework') {
     recorded = candidate(before);
@@ -1006,15 +1046,27 @@ try {
     assert.equal(events.some(event => event.name === 'rework-implementation-1'), failure === 'base-fix');
   } else if (declarativeQueue) {
     await checkDeclarativeReadyDocs(input);
+  } else if (declarativeReadFailure || declarativeStartupOutage || confirmedCiFailure) {
+    const infraBlocker = failure === 'declarative-ci-infra-blocker' || declarativeStartupOutage;
+    await expectOutcome(infraBlocker ? /Candidate CI .*ci-status --run 42/ : undefined);
+    assert.equal(recorded.head, confirmedCiFailure ? after : before);
+    const corrections = events.filter(event => event.name === 'rework-implementation-1');
+    assert.equal(corrections.length, Number(confirmedCiFailure));
+    if (confirmedCiFailure) {
+      assert.equal(corrections[0].thread, worker.threadId);
+      assert.match(corrections[0].brief, /Run tests/);
+    } else {
+      const observations = events.filter(event => event.name === 'observe');
+      assert.deepEqual(observations.map(event => event.selected.head), observations.map(() => before));
+      assert.equal(observations.length, declarativeStartupOutage ? 2 : 3);
+    }
+    console.log(JSON.stringify({ candidate: recorded.head, infraBlocker, observedRunId: checked.runId,
+      correctionThread: corrections[0]?.thread ?? null }));
   } else if (declarative) {
     const result = await execute(task.run(input));
     assert.equal(result.status, 'accepted');
     assert.equal(result.head, failure === 'declarative-rework' || decisionRevisionMoves ? after : before);
     assert(events.some(event => event.name === 'rework-implementation-1') === (failure === 'declarative-rework' || decisionRevisionMoves));
-    if (retryReview) {
-      assert(events.some(event => /ci-0-revisit-.*-initial/.test(event.name)));
-      assert.equal(events.filter(event => event.name === 'decision-receipt').length, 2);
-    }
     assert(events.filter(event => event.name === 'decision-receipt').every(event => event.purpose === 'review'));
   } else if (failure === 'green') {
     assert.equal((await execute(task.run(input))).status, 'accepted');

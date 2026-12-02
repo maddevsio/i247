@@ -27,7 +27,7 @@ export function periodicRolePasses(paths: Runtime, project: string, run: string,
       const running = yield* Effect.tryPromise(async () => operations.periodicManagementRunning(paths.configPath, run));
       if (!running) return;
       const claim = yield* T3.step(`${key}-claim`, { returns: claimType }, Effect.tryPromise(async () =>
-        operations.claimPeriodicRole(paths.configPath, run, role.key ?? role.role, key)));
+        operations.claimPeriodicRole(paths.configPath, run, role.key ?? role.role, key, role.reportTo)));
       if (claim.kind === 'stopped') return;
       if (claim.kind === 'wait') {
         yield* T3.wait(`${key}-wait`, { returns: Schema.String, timeout: `${claim.waitMs} millis` });
@@ -45,8 +45,8 @@ type Operations = Awaited<ReturnType<typeof periodicOperations>>;
 
 function* rolePass(paths: Runtime, project: string, run: string, role: Route, key: string, operations: Operations, managedThread?: T3Thread) {
   const context = managedThread ? yield* managedObservations(paths, run, role.role, key, managedThread) : null;
-  if (context?.paused || (context && !(yield* Effect.tryPromise(async () =>
-    operations.periodicManagementRunning(paths.configPath, run))))) {
+  if (context?.paused || !(yield* Effect.tryPromise(async () =>
+    operations.periodicManagementRunning(paths.configPath, run)))) {
     yield* retainPassResult(paths, run, role, key, operations, '', null);
     return;
   }

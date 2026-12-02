@@ -97,6 +97,7 @@ function validateExecutableRoute(config: FactoryConfig, workflow: NonNullable<Pr
     const at = `${path}.stages.${stage.id}`;
     if (stage.terminal) {
       if (stage.transitions.length) configProblem(`${at}.transitions`, 'Terminal stages cannot transition', 'Remove all outgoing transitions', []);
+      if (stage.criteria.length) configProblem(`${at}.criteria`, 'Terminal stages cannot produce evidence', 'Move criteria to an executable stage that records them', []);
       continue;
     }
     const op = executableOperation(stage);
@@ -106,8 +107,10 @@ function validateExecutableRoute(config: FactoryConfig, workflow: NonNullable<Pr
     validateOperationEdges(model, stage, op, at);
     validateOperationOwner(config, ready, stage, op, at);
     validateDecisionOwner(config, stage, at);
+    validateEvidenceProducer(stage, op, at);
   }
   if (operations.get(model.initial) !== 'implementation') configProblem(`${path}.initial`, 'Initial stage must record implementation evidence', 'Point to the stage declaring TASK-IMPL', 'implementation');
+  if (![...operations.values()].includes('review')) configProblem(`${path}.stages`, 'Missing independent review stage', 'Bind a stage to the configured review decision', { owner: { decision: 'review' } });
   validateForwardEvidence(model, operations, ready.taskDefaults!.outcomes, path);
   validateRecoveryEdges(model, operations, path);
 }
@@ -118,31 +121,21 @@ function validateRecoveryEdges(model: Workflow, operations: ReadonlyMap<string, 
     for (const [index, edge] of model.stages[id].transitions.entries()) {
       const target = operations.get(edge.to);
       const at = `${path}.stages.${id}.transitions[${index}].to`;
-      if (edge.when === 'candidate-changes-required' && target !== 'implementation') {
-        configProblem(at, 'Candidate corrections require implementation', 'Point to the implementation stage', model.initial);
+      if (['candidate-changes-required', 'review-requested-changes', 'product-rejected'].includes(edge.when) && target !== 'implementation') {
+        configProblem(at, 'Candidate corrections and refused decisions require implementation', 'Point to the implementation stage for a new candidate revision', model.initial);
       }
       if (operation === 'delivery' && edge.when === 'base-ci-refresh-required' && edge.to !== firstEvidenceStage) {
         configProblem(at, 'Base refresh invalidates CI and review evidence', 'Restart at the first CI or review stage on the success path', firstEvidenceStage);
-      }
-      if (edge.when === 'review-requested-changes' || edge.when === 'product-rejected') {
-        validateDecisionRecovery(model, operations, edge.to, id, at);
       }
     }
   }
 }
 
-function validateDecisionRecovery(model: Workflow, operations: ReadonlyMap<string, keyof typeof outcomesByOperation>,
-  target: string, decision: string, path: string) {
-  const seen = new Set<string>();
-  let id: string | undefined = target;
-  while (id && !seen.has(id)) {
-    if (id === decision || id === model.initial) return;
-    seen.add(id);
-    const operation = operations.get(id);
-    if (!operation || operation === 'delivery') break;
-    id = model.stages[id].transitions.find(edge => edge.when === outcomesByOperation[operation][0])?.to;
-  }
-  configProblem(path, 'The recovery route bypasses the refused decision', 'Return to implementation or to a stage that leads back to the decision', model.initial);
+function validateEvidenceProducer(stage: ExecutableStage, operation: keyof typeof outcomesByOperation, at: string) {
+  const source = { implementation: 'result', ci: 'ci', review: 'review', acceptance: 'decision', delivery: null }[operation];
+  const invalid = stage.criteria.findIndex(row => row.source !== source);
+  if (invalid >= 0) configProblem(`${at}.criteria[${invalid}]`, `The ${operation} operation cannot produce ${stage.criteria[invalid].id}`,
+    'Declare the criterion on the operation that records its evidence', source ?? []);
 }
 
 function validateManagementMode(config: FactoryConfig) {
@@ -207,7 +200,12 @@ function validateOperationEdges(model: Workflow, stage: ExecutableStage, op: key
     seen.add(edge.when);
   }
   for (const outcome of expected) {
-    if (outcome !== 'base-ci-refresh-required' && !seen.has(outcome)) configProblem(`${at}.transitions`, `Missing transition for ${outcome}`, 'Add a transition for this engine outcome', { when: outcome, to: model.initial });
+    if (!seen.has(outcome)) {
+      const to = outcome === 'base-ci-refresh-required'
+        ? model.stages[model.initial].transitions.find(edge => edge.when === 'candidate-recorded')!.to
+        : model.initial;
+      configProblem(`${at}.transitions`, `Missing transition for ${outcome}`, 'Add a transition for this engine outcome', { when: outcome, to });
+    }
   }
 }
 

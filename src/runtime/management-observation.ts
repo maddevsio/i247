@@ -94,11 +94,12 @@ export async function wakeConfiguredManagementRole(path: string, fact: { audienc
 }
 
 export function readManagementRolePass(path: string, run: string, audience: ManagementAudience) {
-  return nextRoleFact(loadConfig(path), managementKey(path), run, audience);
+  const config = loadConfig(path);
+  return nextRoleFact(config, managementKey(path), run, audience, config.workflow?.management ? 'ordinary' : 'all');
 }
 
 export async function readManagementBlocker(path: string, run: string, audience: ManagementAudience) {
-  const { stopped, fact } = await nextRoleFact(loadConfig(path), managementKey(path), run, audience, true);
+  const { stopped, fact } = await nextRoleFact(loadConfig(path), managementKey(path), run, audience, 'blockers');
   const blocker = fact?.observation;
   return { stopped, blocker: blocker?.source === 'management-report' ? {
     id: fact!.id, issue: blocker.issue, report: blocker.report,

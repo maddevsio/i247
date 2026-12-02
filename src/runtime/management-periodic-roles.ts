@@ -47,20 +47,28 @@ type PeriodicClaim = {
 const instruction = (kind: PeriodicClaim['kind'], waitMs = 0, report = '', reportId = ''): PeriodicClaim =>
   ({ kind, waitMs, report, reportId });
 
-export function claimPeriodicRole(path: string, run: string, role: string, step: string) {
+export function claimPeriodicRole(path: string, run: string, role: string, step: string, expectedRecipient?: string | null) {
   const config = loadConfig(path);
   const key = managementKey(path);
   const schedules = periodicSettings(config);
   const settings = schedules.find(settings => settings.key === role);
   if (!settings) return instruction('stopped');
   const interval = periodicIntervalMs(settings.interval);
+  const reportTo = settings.reportTo ?? null;
   const claim = `${run}/${step}`;
   return updateManagement(config, key, database => {
     if (managementStopped(database) || recordedManagementRun(database, key) !== run) return instruction('stopped');
+    if (expectedRecipient !== undefined && expectedRecipient !== reportTo) return instruction('wait', interval);
     const now = Date.now();
     database.prepare('INSERT OR IGNORE INTO workflow_periodic_role (role, due) VALUES (?, ?)').run(role, now + interval);
     const row = database.prepare('SELECT * FROM workflow_periodic_role WHERE role = ?').get(role)!;
-    if (row.report_to === settings.reportTo && row.report && ['pending', 'retry', 'sending'].includes(String(row.delivery))) {
+    if (row.report && ['pending', 'retry', 'sending'].includes(String(row.delivery))) {
+      if (!reportTo) return instruction('wait', interval);
+      if (row.report_to !== reportTo) {
+        database.prepare("UPDATE workflow_periodic_role SET report_to = ?, delivery = 'pending', delivery_claim = NULL WHERE role = ?").run(reportTo, role);
+        row.delivery = 'pending';
+        row.delivery_claim = null;
+      }
       return claimPeriodicDelivery(database, row, { role, run, claim, now, interval });
     }
     if (row.claim === claim) return instruction('start');

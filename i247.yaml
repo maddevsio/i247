@@ -191,13 +191,6 @@ capacity:
         thresholds:
           - { id: low, belowPercent: 30, recoverPercent: 35, strategy: notify }
           - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
-operatingRules:
-  - id: head-contains-main
-    text: "Before deliver the PR head must contain origin/main; otherwise merge
-      main, CI, task-impl, then narrow re-check."
-    appliesTo: [ coordinator ]
-    until: "#125"
-    source: "supervisor 2026-11-11"
 sensors:
   thread-observation:
     timeout: 30s

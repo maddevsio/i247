@@ -15,6 +15,10 @@ export const ci = Schema.Struct({
 
 export function* recoverCandidateCi(input: Input, candidate: Candidate, worker: T3Thread, attempt: number, initial?: typeof ci.Type, revisit?: number) {
   const key = revisit === undefined ? `ci-${attempt}` : `ci-${attempt}-revisit-${revisit}`;
+  return yield* recoverNamedCandidateCi(input, candidate, worker, key, initial);
+}
+
+export function* recoverNamedCandidateCi(input: Input, candidate: Candidate, worker: T3Thread, key: string, initial?: typeof ci.Type) {
   let state = yield* candidateCi(input, candidate, key, undefined, initial);
   if (state.reason === 'retained_ci_base_changed') {
     const decision = yield* chooseRecovery(worker, `${key}-choose-base-recovery`, `The base of ${candidateLink(candidate)} moved to ${state.base} while checking head ${candidate.head}. Inspect the current base and candidate.`);
@@ -29,7 +33,7 @@ export function* recoverCandidateCi(input: Input, candidate: Candidate, worker: 
     }
   }
   if (state.retryable && state.runId !== null) state = yield* recoverStartup(input, candidate, worker, key, state);
-  if (state.wait || state.status === 'unavailable' || state.reason === 'retained_ci_base_changed') {
+  if (state.wait || state.status === 'unavailable' || state.reason === 'retained_ci_base_changed' || (input.stage && state.retryable)) {
     yield* notifyWorker(worker, candidate, `${key}-blocked`, state);
     return ciRecoveryDiagnostic(candidate, state);
   }
@@ -37,6 +41,7 @@ export function* recoverCandidateCi(input: Input, candidate: Candidate, worker: 
 }
 
 function* recoverStartup(input: Input, candidate: Candidate, worker: T3Thread, key: string, state: typeof ci.Type) {
+  if (input.stage) return yield* candidateCi(input, candidate, `${key}-retry`, state);
   const choice = yield* chooseRecovery(worker, `${key}-choose-startup-recovery`,
     `CI startup failed for ${candidateLink(candidate)} at ${candidate.head}. Run ${state.run}, tested SHA ${state.tested}, base SHA ${state.base}. Inspect the exact candidate and failure.`);
   if (choice.outcome !== 'done' || choice.thread?.threadId !== worker.threadId || choice.thread.environment !== worker.environment) {

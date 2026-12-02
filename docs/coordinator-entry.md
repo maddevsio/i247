@@ -2,13 +2,18 @@
 
 ## T3 management installations
 
-With `t3.management` configured, the owner starts the management run with
-`i247 start`. Management opens the supervisor selected by `topology.entrypoint`
-and the coordinator selected by `task.assign`. The coordinator confirms the
-owner-selected issue through its workflow step. The task workflow opens the
-implementer, reviewer and acceptor separately, using the configured capabilities
-and decision roles. It checks T3 receipts and records assignment and implementer
-binding in SQLite. The coordinator waits for workflow instructions.
+With declarative management configured, the owner starts the run with
+`i247 start`. The entrypoint comes from `workflow.management.entrypoint`
+and READY assignments go to `workflow.entry.roles`. The task graph selects
+the implementation and delivery owners. Decision stages use the independent
+roles in `githubReadiness.decisions`. Task blockers go to
+`workflow.management.escalations.taskBlocked`, where the receiving role
+explicitly acknowledges them. The workflow verifies T3 receipts and stores
+the assignment and implementer binding in SQLite.
+
+Legacy T3 management uses `topology.entrypoint` and its task assignment
+capability and can select a single issue. Its coordinator waits for workflow
+instructions.
 
 `topology.actors.*.placement` and `parent` still describe legacy session routing
 and observation eligibility. They can be omitted from T3 YAML. i247 derives
