@@ -6,7 +6,8 @@ import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const failure = process.argv[2];
-const projectDelivery = failure === 'declarative-project-delivery';
+const projectBaseMoves = failure === 'declarative-project-base-refresh';
+const projectDelivery = failure === 'declarative-project-delivery' || projectBaseMoves;
 const declarativeQueue = failure === 'declarative-ready-docs' || projectDelivery;
 const retryReview = failure === 'declarative-review-to-ci';
 const declarative = declarativeQueue || retryReview || ['declarative-green', 'declarative-rework'].includes(failure);
@@ -20,7 +21,7 @@ const configuredRoute = {
       { when: 'review-requested-changes', to: retryReview ? 'verify-head' : 'edit-docs' },
     ] },
     { id: 'product-check', operation: 'acceptance', transitions: [{ when: 'product-accepted', to: 'ship' }] },
-    { id: 'ship', operation: 'delivery', transitions: [] },
+    { id: 'ship', operation: 'delivery', transitions: [{ when: 'base-ci-refresh-required', to: 'verify-head' }] },
   ],
 };
 const reworkLimit = failure === 'infinite' ? 'infinite' : failure === 'acceptance-limit' ? 5 : 1;
@@ -480,7 +481,10 @@ async function checkDeclarativeReadyDocs(input) {
   const admitted = { ...assignment, requirements: 'Update the documentation heading' };
   const delivery = { role: 'publisher', thread: { ...worker, threadId: 'delivery-owner' }, projectMerge: projectDelivery };
   const deliveries = [];
+  const batchSteps = [];
   let observed = 0;
+  let deliveryAttempts = 0;
+  const refreshedBase = 'e'.repeat(40);
   Object.assign(fixture, {
     assign: async () => admitted,
     bind: async (_path, scoped, thread) => { assert.deepEqual(scoped, admitted); return thread; },
@@ -502,14 +506,18 @@ async function checkDeclarativeReadyDocs(input) {
     prepareProjectMerge: async (_path, actor, selected) => {
       assert.equal(actor.role, delivery.role);
       assert.equal(selected.candidate.head, before);
+      if (projectBaseMoves && deliveryAttempts === 0) throw new Error('Project base advanced before merge');
       return false;
     },
+    ci: async () => events.some(event => event.name === 'ci-recheck-initial') ? { ...checked, base: refreshedBase } : checked,
     deliver: async (_path, actor, selected, approval) => {
+      deliveryAttempts++;
+      if (projectBaseMoves && deliveryAttempts === 1) return { status: 'stale', reason: 'Project base advanced' };
       if (projectDelivery) assert.equal(events.filter(event => event.name.endsWith('-project-merge')).length, 1);
       assert.deepEqual(actor, { role: delivery.role, sessionId: delivery.thread.threadId });
       assert.deepEqual(selected.assignment, admitted);
       assert.equal(selected.candidate.head, before);
-      assert.deepEqual(approval, { base: checked.base, tested: checked.tested });
+      assert.deepEqual(approval, { base: projectBaseMoves ? refreshedBase : checked.base, tested: checked.tested });
       deliveries.push(selected.candidate);
       return { status: 'delivered', reason: null };
     },
@@ -518,12 +526,30 @@ async function checkDeclarativeReadyDocs(input) {
   adapter('task/workflow-task-admission.js', { assignWorkflowTask: 'assign', observeManagementQueue: 'observeQueue',
     admitManagementQueueIssue: 'admitQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver', prepareProjectWorkflowMerge: 'prepareProjectMerge' });
+  if (!projectDelivery) {
+    fixture.batchCommand = async (_source, method, args, signalForStep) => {
+      assert.equal(signalForStep, signal);
+      batchSteps.push(method);
+      const [path, actor, selected] = args;
+      if (method === 'stageAcceptedWorkflowDelivery') {
+        assert.equal(actor.role, delivery.role);
+        assert.equal(selected.candidate.head, before);
+        return true;
+      }
+      assert.equal(method, 'deliverAcceptedWorkflowBatch');
+      return fixture.deliver(path, actor, selected, selected.approval);
+    };
+    adapter('runtime/workflow-check-process.js', { runWorkflowCheck: 'batchCommand' });
+  }
   const { queuePasses } = await import('../../../workflows/v40/management/queue.ts');
   assert.equal(await runEffect(queuePasses({ ...queueLane(input), delivery })), 'STOP is active');
   assert.equal(deliveries.length, 1);
-  assert.deepEqual(events.filter(row => row.name === 'decision-receipt').map(row => row.purpose), projectDelivery ? ['review'] : ['review', 'acceptance']);
+  assert.deepEqual(batchSteps, projectDelivery ? [] : ['stageAcceptedWorkflowDelivery', 'deliverAcceptedWorkflowBatch']);
+  assert.equal(events.some(row => row.name.endsWith('-collect')), !projectDelivery);
+  assert.deepEqual(events.filter(row => row.name === 'decision-receipt').map(row => row.purpose), projectBaseMoves ? ['review', 'review'] : projectDelivery ? ['review'] : ['review', 'acceptance']);
   assert(events.some(event => event.name === 'ci-0-initial'));
-  console.log(JSON.stringify({ issue: admitted.issue, delivery: deliveries[0], recipient: delivery.role }));
+  assert.equal(events.some(event => event.name === 'ci-recheck-initial'), projectBaseMoves);
+  console.log(JSON.stringify({ issue: admitted.issue, delivery: deliveries[0], recipient: delivery.role, batchSteps }));
 }
 
 function queueLane(input) {
