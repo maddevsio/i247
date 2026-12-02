@@ -19,20 +19,25 @@ const revision = { base: 'b'.repeat(40), tested: 'c'.repeat(40), runId: null };
 const coordinator = { threadId: 'coordinator', environment: 'fixture' };
 
 function history(root: string, outcome = 'failed', tested = 'Local tests passed.', childStatus = 'cancelled') {
-  const interrupted = outcome === 'briefing-failed';
+  const ciFailed = outcome === 'ci-failed';
+  const interrupted = outcome === 'briefing-failed' || ciFailed;
   const step = { status: 'completed', kind: 'step' as const, threadId: null, environmentId: null };
   writeT3WorkflowJournal(root, [
     { run: { runId: parent, workflow: 'i247-management', parentRunId: null, status: 'stopped' },
       steps: [{ ...step, name: 'run-queued-task-709/start', result: child }] },
     { run: { runId: child, workflow: 'i247-task-implementation', parentRunId: parent, status: childStatus },
       steps: [
-        { ...step, name: 'review-ci-0-initial', result: { stopped: false, value: revision } },
-        ...(interrupted ? [{ ...step, kind: 'agent' as const, name: 'briefing-review', status: 'failed', result: null }] : [
+        { ...step, name: 'review-ci-0-initial', status: ciFailed ? 'failed' : step.status, result: ciFailed ? null : { stopped: false, value: revision } },
+        ...(interrupted ? failedReviewSteps(step, ciFailed) : [
           { ...step, kind: 'agent' as const, name: 'decision-review', result: { head: candidateHead, base: revision.base, tested, verdict: 'changes', notes: 'Keep this review.' } },
           { ...step, name: 'record-review', status: outcome, result: null },
         ]),
       ] },
   ], parent);
+}
+
+function failedReviewSteps(step: { status: string; threadId: null; environmentId: null }, ciFailed: boolean) {
+  return ciFailed ? [] : [{ ...step, kind: 'agent', name: 'briefing-review', status: 'failed', result: null }];
 }
 
 function commitRefs(root: string) {
@@ -155,6 +160,8 @@ async function repairBriefingCheckpoint(config: ReturnType<typeof loadConfig>, p
   await writeProgress('review');
   await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ checkpoint: 'resumed-candidate-709', progress }]);
   await expect(planStoppedQueue(path, manifest, true)).resolves.toMatchObject([{ checkpoint: 'suspended-candidate-709', progress }]);
-  history(home, 'briefing-failed');
+    const ciHome = join(root, 'ci-journal');
+  vi.stubEnv('T3CODE_HOME', ciHome);
+  history(ciHome, 'ci-failed');
   await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ checkpoint: 'suspended-candidate-709', progress }]);
 }
