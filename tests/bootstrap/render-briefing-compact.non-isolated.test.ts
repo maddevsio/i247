@@ -1,9 +1,9 @@
-import * as observation from '../../src/pr/pr-observation.js';
+import * as observation from '../../src/pr/observation.js';
 import { expect, it, vi } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { briefingRules } from '../../src/bootstrap/briefing-rules.js';
-import { renderBriefing } from '../../src/bootstrap/render-briefing.js';
+import { renderBriefing, renderBriefingSection } from '../../src/bootstrap/render-briefing.js';
 import { runCli } from '../../src/cli/cli.js';
 import { configuration, scopedConfigFile } from '../fixtures/fixture.js';
 import { parseConfig } from '../../src/config/config.js';
@@ -107,6 +107,8 @@ it('shows all applicable rules verbatim beyond the compact byte budget', () => {
   const source = startupContext(config, 'coordinator', 'example', '/target with spaces/i247.yaml');
   const text = renderBriefing(source);
   for (const rule of rules) expect(text).toContain(`operatingRules: ${rule.id} [active]: ${rule.text}`);
+  const startup = renderBriefingSection(source, 'startup');
+  for (const rule of rules) expect(startup).toContain(rule.text);
   expect(readStartupBriefing(source).nextCommand).toContain("i247 --config '/target with spaces/i247.yaml'");
   expect(text).toContain('scheduling:');
 });
@@ -124,4 +126,21 @@ it('keeps JSON complete and serves indexed sections without changing startup dat
   expect(JSON.parse(await run('--section', 'commands'))).toEqual(context.commands);
   expect(await run('--section', 'all')).toContain('policies:');
   await expect(run('--section', 'missing')).rejects.toThrow('Unknown briefing section');
+});
+
+it('prints the required startup sections without shortening their content', async () => {
+  const config = configuration();
+  const fixture = scopedConfigFile();
+  const output: string[] = [];
+  await runCli(['briefing', '--config', fixture.path, '--role', 'supervisor', '--section', 'startup'], value => output.push(value));
+  const text = output.join('');
+  expect(text.match(/^## .+$/gm)).toEqual([
+    '## Project and role context', '## Role rules', '## Workflow route',
+    '## Checks and next action',
+  ]);
+  const source = startupContext(readTrackedConfig(fixture.path), 'supervisor', 'example', fixture.path, undefined, false);
+  expect(text).toContain(readStartupBriefing(source).decisionSequence);
+  delete config.githubReadiness;
+  const local = startupContext(config, 'implementer', 'example', undefined, undefined, false);
+  expect(renderBriefingSection(local, 'startup')).toContain('## Checks and next action');
 });

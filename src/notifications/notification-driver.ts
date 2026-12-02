@@ -1,4 +1,4 @@
-import { selectedConfigSource } from '../config/config-source.js';
+import { selectedConfigSource } from '../config/source.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { SendDriver } from '../schedules/schedule-driver.js';
 import type { z } from 'zod';

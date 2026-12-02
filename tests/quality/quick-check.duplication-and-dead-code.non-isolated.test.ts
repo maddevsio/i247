@@ -33,6 +33,7 @@ it('excludes import-only duplicates while the unchanged dead-code gate rejects u
   try {
     copyFileSync('.jscpd.json', join(directory, '.jscpd.json'));
     for (const name of ['src', 'tests', 'bin', 'lint-plugins', 'workflows']) mkdirSync(join(directory, name));
+    mkdirSync(join(directory, 'scripts/build'), { recursive: true });
     for (const name of ['vitest.config.ts', 'vitest.conformance.config.ts']) writeFileSync(join(directory, name), 'export {};\n');
     writeFileSync(join(directory, 'package.json'), JSON.stringify({ type: 'module', main: 'src/main.ts' }));
     writeFileSync(join(directory, 'src/main.ts'), "import { spare } from './live.js';\nconst unusedDeclaration = 42;\nconsole.log('started');\n");

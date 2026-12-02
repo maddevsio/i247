@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { stringify } from 'yaml';
-import * as ownerConfigFile from '../../src/config/config-file.js';
+import * as ownerConfigFile from '../../src/config/file.js';
 import * as ownerConfig from '../../src/config/config.js';
 import { configuration } from '../fixtures/config-fixture.js';
 

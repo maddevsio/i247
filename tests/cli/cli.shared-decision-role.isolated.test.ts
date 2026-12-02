@@ -28,6 +28,7 @@ it('validates a shared auditor, assigns both scopes and publishes independent pu
   const directory = temporaryDirectory('shared-auditor-');
   const config = path.join(directory.path, 'config.json');
   fs.writeFileSync(config, JSON.stringify(verbState.f.config));
+  await checkStartupBriefing(config);
   const argv = ['decide', '--config', config, '--role', 'auditor', '--session', 'auditor', '--issue', '8', '--pr', '17', '--verdict', 'accept', '--text', checked, '--purpose', 'acceptance'];
   await runCli(argv, () => {});
   await runCli(argv, () => {});
@@ -87,3 +88,14 @@ it('refuses a second purpose by the same agent when shared decisions are disable
   assign('auditor'); decision('review', 'approve');
   expect(() => decision('acceptance')).toThrow('separate agents');
 });
+
+async function checkStartupBriefing(config: string) {
+  const briefing = async (section: string, role = 'auditor') => {
+    const output: string[] = [];
+    await runCli(['briefing', '--config', config, '--role', role, '--section', section], value => output.push(value));
+    return output.join('');
+  };
+  expect(await briefing('startup-review')).toMatch(/Independent decision[\s\S]*Inspection: APPROVE/);
+  expect(await briefing('startup-acceptance')).toMatch(/Independent decision[\s\S]*Product: ACCEPT/);
+  await expect(briefing('startup-acceptance', 'coordinator')).rejects.toThrow('does not own the configured acceptance decision');
+}

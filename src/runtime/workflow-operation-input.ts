@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs';
-import type { CliContext } from '../cli/cli-input.js';
-import { loadConfig } from '../config/config-file.js';
+import type { CliContext } from '../cli/input.js';
+import { loadConfig } from '../config/file.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

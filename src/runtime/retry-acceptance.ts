@@ -1,5 +1,5 @@
 import { workflowOperationInput } from './workflow-operation-input.js';
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import { acceptanceRetryKey, acceptanceRetryReady } from '../publication/workflow-decisions.js';
 import { assignWorkflowTask } from '../task/workflow-task-admission.js';
 import { requireReleasedWriter, workflowLaunchPin } from '../task/writer-release.js';

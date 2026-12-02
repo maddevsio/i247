@@ -1,6 +1,6 @@
 import { assertManagementRunning, managementKey, recordWorkflowAssignment } from '../../src/runtime/management-state.js';
-import { loadConfig } from '../../src/config/config-file.js';
-import { admitCliWriter } from '../../src/cli/cli-admission.js';
+import { loadConfig } from '../../src/config/file.js';
+import { admitCliWriter } from '../../src/cli/admission.js';
 import '../fixtures/onboarding/startup-mocks.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -8,13 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { inspectStartup, runStart } from '../../src/onboarding/start.js';
 import { probe } from '../../src/onboarding/process.js';
 import { startManagement, stopInstallation } from '../../src/runtime/start-management.js';
 import { startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
-import * as discovery from '../../src/config/config-discovery.js';
+import * as discovery from '../../src/config/discovery.js';
 import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 
 vi.mock('node:child_process', async original => ({
@@ -110,6 +110,7 @@ it('discovers the tracked root config and starts one continuous queue without is
 
       const launches = new Map<string, string[]>();
       vi.mocked(execFileSync).mockImplementation((_command, rawArgs) => {
+        if (_command === 'gh') return JSON.stringify({ name: 'in-progress' });
         const args = [...rawArgs!];
         launches.set(args[args.indexOf('--key') + 1], args);
         return JSON.stringify({ run: receipt });
@@ -124,7 +125,7 @@ it('discovers the tracked root config and starts one continuous queue without is
       expect(output.slice(1).map(value => JSON.parse(value) as unknown)).toEqual([receipt, receipt]);
       const { managementQueueCapacity, managementRoute } = await import('../../src/task/workflow-task-admission.js');
       await expect(managementRoute(fixture.path)).resolves.toMatchObject({
-        run: receipt.runId, intervals: { supervisorWaitMs: 600000, coordinatorWaitMs: 300000 },
+        run: receipt.runId, intervals: null, declarative: { delivery: { stage: 'delivery' } },
       });
       expect(managementQueueCapacity(fixture.path)).toBeGreaterThan(0);
     } finally {

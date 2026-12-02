@@ -19,8 +19,11 @@ profiles:
 
 roles:
   supervisor:
-    observationIntervalMs: 600000
-    sensors: [ capacity, host-load, thread-observation, delivery-waste ]
+    sensors:
+      - capacity
+      - host-load
+      - thread-observation
+      - delivery-waste
     human: ask
     alias: "sup"
     language: ru
@@ -37,8 +40,10 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
-    observationIntervalMs: 300000
-    sensors: [ flow, thread-observation, delivery-waste ]
+    sensors:
+      - flow
+      - thread-observation
+      - delivery-waste
     human: inform
     alias: "crd"
     language: en
@@ -105,16 +110,13 @@ roles:
     permissions:
       - github.decision
       - acceptance.record
-# Management selects this configured role as its supervisor.
-topology:
-  entrypoint: supervisor
 id: i247
 ci:
   runners: 2
   precedence: cancel-when-saturated
   localCheck: quick
-  waitInitialMs: 30000
-  waitMaxMs: 30000
+  waitInitial: 30s
+  waitMax: 30s
 delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 } }
 policy:
   taskReadyLabel: 'i247:ready'
@@ -124,7 +126,7 @@ tasks:
   {
     driver: native,
     maxActive: 4,
-    stall: { afterHours: 1, ownReturns: 2, externalReturns: 2 }
+    stall: { after: 1h, ownReturns: 2, externalReturns: 2 }
   }
 root: .
 priorities:
@@ -152,26 +154,26 @@ capacity:
         onThreshold: [ credits, narrow ]
         keepResets: 1
         windows:
-          - windowMinutes: 10080
+          - window: 7d
             thresholds:
               - { id: low, belowPercent: 20, recoverPercent: 25, strategy: notify }
               - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
       opencode:
         windows:
-          - windowMinutes: 300
+          - window: 5h
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
-          - windowMinutes: 10080
+          - window: 7d
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
       claude:
         onThreshold: [ narrow ]
         keepResets: 1
         windows:
-          - windowMinutes: 300
+          - window: 5h
             thresholds:
               - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
-          - windowMinutes: 10080
+          - window: 7d
             thresholds:
               - {
                   id: low,
@@ -189,45 +191,38 @@ capacity:
         thresholds:
           - { id: low, belowPercent: 30, recoverPercent: 35, strategy: notify }
           - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
-operatingRules:
-  - id: head-contains-main
-    text: "Before deliver the PR head must contain origin/main; otherwise merge
-      main, CI, task-impl, then narrow re-check."
-    appliesTo: [ coordinator ]
-    until: "#125"
-    source: "supervisor 2026-11-11"
 sensors:
   thread-observation:
-    timeoutMs: 30000
+    timeout: 30s
     enabled: true
     audience: [ supervisor, coordinator, owner ]
     threadObservation:
       workerRoles: [ implementer ]
       queueWarningAt: 5
-      freshnessMs: 900000
+      freshness: 15m
       contextSourcePath: { env: I247_T3_CONTEXT_SOURCE }
   schedule-health:
-    timeoutMs: 30000
+    timeout: 30s
     enabled: true
     audience: [ supervisor, coordinator ]
     thresholds:
       - { path: unknown, above: 0 }
       - { path: actionable, above: 0 }
   host-load:
-    timeoutMs: 30000
+    timeout: 30s
     at: [ task-assign, board ]
     thresholds: [ { path: load5, above: 15 } ]
   flow:
-    timeoutMs: 30000
+    timeout: 30s
     at: [ task-assign, board ]
     audience: [ coordinator ]
-    waitingMinutes: 20
+    waiting: 20m
     thresholds:
       - { path: greenWaiting, above: 0 }
       - { path: decidedWaiting, above: 0 }
       - { path: readyWaiting, above: 0 }
   delivery-waste:
-    timeoutMs: 30000
+    timeout: 30s
     at: [ board ]
     audience:
       - supervisor
@@ -235,26 +230,26 @@ sensors:
       - owner
     thresholds: [ { path: runsPerDelivery, above: 2 } ]
   coordinator-turn-rate:
-    timeoutMs: 30000
+    timeout: 30s
     audience: [ supervisor ]
   message-load:
-    timeoutMs: 30000
+    timeout: 30s
     at: [ board ]
     audience:
       - supervisor
       - owner
   board:
-    timeoutMs: 30000
+    timeout: 30s
   capacity:
-    timeoutMs: 30000
+    timeout: 30s
   ci-times:
-    timeoutMs: 30000
+    timeout: 30s
   conflicts:
-    timeoutMs: 30000
+    timeout: 30s
   lead-time:
-    timeoutMs: 30000
+    timeout: 30s
   local-findings:
-    timeoutMs: 30000
+    timeout: 30s
 
 notifications:
   channels:
@@ -279,14 +274,9 @@ deliveryAuthority:
 verification:
   quality:
     target: check
-    timeoutMs: 1200000
+    timeout: 20m
 githubReadiness:
-  intakeApprovals:
-    '957': { authorId: 'MDQ6VXNlcjMxNDk5MTk3', requirements: 'aaaa9ab1b6395401af056f0e549678d92f0273e31e829fec0feee9c05912fe7c' }
-    '954': { authorId: 'MDQ6VXNlcjMxNDk5MTk3', requirements: '31f99e3d12d97d90d7d8e4898b6b7f68746b7f6774ceb4d8c61ba0958a3c6239' }
-    '925': { authorId: 'MDQ6VXNlcjMxNDk5MTk3', requirements: 'c7857738a18c278197e7bcf3ee58e4b37b7b1f9c2afea6d9f92430c41e2dabf4' }
-    '926': { authorId: 'MDQ6VXNlcjMxNDk5MTk3', requirements: '3e7970c999dbe23410b9a41bc2e20e7eb5176a050c853952c0b4ba316d543cd4' }
-    '911': { authorId: 'MDQ6VXNlcjMxNDk5MTk3', requirements: '6432ef1c524c07351970df54fa71df00b68f79b62d6f8501c6a394249f273610' }
+  trustedApprovers: [blitz-1306]
   repository: maddevsio/i247
   bodyWriter: blitz-1306
   issueStateLabels:
@@ -349,3 +339,67 @@ context:
   product: README.md
   architecture: docs/architecture.md
   reference: docs/interfaces.md
+
+workflow:
+  entry:
+    roles: [coordinator]
+    method: Assign an eligible READY issue to an implementer.
+  initial: implementation
+  stages:
+    implementation:
+      owner: { roles: [implementer] }
+      criteria: [TASK-IMPL]
+      transitions:
+        - { to: review, when: candidate-recorded }
+    ci:
+      owner: { check: required-ci }
+      criteria: [TASK-CHECK]
+      transitions:
+        - { to: acceptance, when: exact-head-ci-passed }
+        - { to: implementation, when: candidate-changes-required }
+    # CI starts for the exact candidate at registration. Review can proceed
+    # while it runs. The ci stage verifies the result before advancing.
+    review:
+      owner: { decision: review }
+      requires: [TASK-IMPL]
+      criteria: [TASK-REVIEW]
+      transitions:
+        - { to: ci, when: review-approved }
+        - { to: implementation, when: review-requested-changes }
+    acceptance:
+      owner: { decision: acceptance }
+      criteria: [TASK-ACCEPTANCE]
+      transitions:
+        - { to: delivery, when: product-accepted }
+        - { to: implementation, when: product-rejected }
+    delivery:
+      owner: { roles: [coordinator] }
+      requires: [TASK-IMPL, TASK-CHECK, TASK-REVIEW, TASK-ACCEPTANCE]
+      transitions:
+        - { to: done, when: delivery-verified }
+        - { to: review, when: base-ci-refresh-required }
+        - { to: implementation, when: candidate-changes-required }
+    done:
+      terminal: true
+
+  management:
+    entrypoint: supervisor
+    escalations:
+      taskBlocked: supervisor
+    schedules:
+      supervision:
+        every: 10m
+        run: supervisor
+        session: managed
+        prompt: |
+          Watch for blockers, delays, and idle capacity when work is available.
+          Act within your configured permissions. Clarify scope with OWNER when needed and pass agreed scope to CRD.
+          Report under "What is happening now". Add "What I did" only when you took an action.
+      coordination:
+        every: 5m
+        run: coordinator
+        session: managed
+        prompt: |
+          Monitor assigned work and delivery. Resolve blockers within your configured authority and escalate when needed.
+          Leave routine READY handling, CI, and stage transitions to the workflow.
+          Report under "What is happening now". Add "What I did" only when you took an action.

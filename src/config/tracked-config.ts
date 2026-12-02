@@ -1,8 +1,8 @@
-import { setConfigSource } from './config-source.js';
+import { setConfigSource } from './source.js';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parse, YAMLParseError } from 'yaml';
-import { configProblem } from './config-diagnostics.js';
+import { configProblem } from './diagnostics.js';
 import { parseConfig, type FactoryConfig } from './config.js';
 
 /** Read a YAML configuration with project roots resolved against its location. */

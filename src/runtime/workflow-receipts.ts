@@ -1,3 +1,4 @@
+import { confirmedStartupBriefing } from '../bootstrap/startup-receipt.js';
 import { activeQueuedRecheck, readT3WorkflowSteps, readT3WorkflowTree } from './t3-workflow-steps.js';
 import { workflowTaskParent } from './management-queue-scope.js';
 import { promisify } from 'node:util';
@@ -17,7 +18,6 @@ const observation = z.object({
     threadId: z.string().nullable(), environmentId: z.string().nullable(),
   })),
 });
-const briefingSchema = z.object({ briefingRead: z.literal(true) });
 
 async function show(run: string) {
   const [command, ...prefix] = cliCommand(['t3']);
@@ -153,7 +153,7 @@ async function namedWorkflow(runId: string, workflow: string, refusal: string) {
 }
 
 function verifyAgentAfterBriefing(steps: z.infer<typeof observation>['steps'], name: string, expected: WorkflowThread, briefing?: string) {
-  if (briefing && !briefingSchema.safeParse(verifyAgent(steps, briefing, expected)).success) {
+  if (briefing && !confirmedStartupBriefing(verifyAgent(steps, briefing, expected), briefing)) {
     throw new VerbRefusal('The assigned agent did not confirm reading the briefing.');
   }
   return verifyAgent(steps, name, expected);
@@ -180,7 +180,7 @@ export async function readDecisionRecovery(taskId: string) {
   const step = failed.name;
   const suffix = step.slice('record-'.length);
   const briefing = child.steps.find(entry => entry.name === `briefing-${suffix}` && entry.kind === 'agent' && entry.status === 'completed');
-  if (!briefing?.threadId || !briefingSchema.safeParse(briefing.result).success) {
+  if (!briefing?.threadId || !confirmedStartupBriefing(briefing.result, briefing.name)) {
     throw new VerbRefusal('T3 has no confirmed briefing for the paused decision thread.');
   }
   const thread = { threadId: briefing.threadId, environment: briefing.environmentId };

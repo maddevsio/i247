@@ -1,8 +1,8 @@
 import * as progress from '../platform/command-progress.js';
-import type { DeliveryForge, DeliveryPull } from './delivery-forge.js';
+import type { DeliveryForge, DeliveryPull } from './forge.js';
 import { githubDelivery } from './github-delivery.js';
-import type { ReadinessConfig } from '../pr/pr-observation.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
+import type { ReadinessConfig } from '../pr/observation.js';
+import type { PublicationObservations } from '../pr/status.js';
 
 /** Published exact-head readiness precedes merge; retries observe external outcomes first. */
 export function deliverCandidate(settings: ReadinessConfig, pr: number, observations?: PublicationObservations, forge: DeliveryForge = githubDelivery(settings, pr, observations)) {

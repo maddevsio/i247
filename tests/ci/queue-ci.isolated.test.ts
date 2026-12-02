@@ -1,16 +1,16 @@
 import { readJsonMapping } from '../fixtures/input/json-mapping.js';
-import * as contract from '../../src/ci/ci-dispatch-contract.js';
+import * as contract from '../../src/ci/dispatch-contract.js';
 import * as artifacts from '../../src/publication/github-merge-result.js';
 import { withQuietProgress } from '../../src/platform/command-progress.js';
 import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
-import * as policy from '../../src/ci/ci-priority.js';
+import * as policy from '../../src/ci/priority.js';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { dispatchCi, queueCi } from '../../src/ci/queue-ci.js';
 import * as ci from '../../src/ci/ci.js';
-import { GithubRateLimit } from '../../src/github/github-process.js';
+import { GithubRateLimit } from '../../src/github/process.js';
 import { configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
@@ -270,7 +270,7 @@ it('prepares a stale tuple before explicit CI on the current base workflow and l
 
 it.each(['ordinary', 'candidate'] as const)('ci-dispatch requests %s CI and notes an occupancy count/list mismatch', async lane => {
   const { runCli } = await import('../../src/cli/cli.js');
-  const loader = await import('../../src/config/config-file.js');
+  const loader = await import('../../src/config/file.js');
   vi.spyOn(loader, 'loadConfig').mockReturnValue(config);
   config.ci.precedence = 'cancel-when-saturated';
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);

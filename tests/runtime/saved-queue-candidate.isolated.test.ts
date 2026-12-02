@@ -1,12 +1,15 @@
+import { recordRoleFact } from '../../src/runtime/management-facts.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
-import { withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
-import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate, requireWorkflowApproval, requireWorkflowSelection, saveWorkflowDecision, stopManagement } from '../../src/runtime/management-state.js';
-import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
+import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate, requireWorkflowApproval, requireWorkflowSelection, saveWorkflowDecision, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
+import { finishQueueAssignment, recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { launchManagement } from '../../src/runtime/restart-management.js';
+import { loadConfig } from '../../src/config/file.js';
+import { acknowledgeManagementRolePass, readManagementBlocker, readManagementRolePass, recordManagementTaskOutcome } from '../../src/runtime/management-observation.js';
 import { resumeQueueCandidates, saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';
 import { batchReady, readBatchPlan, registerBatchReady, saveBatchPlan } from '../../src/delivery/workflow-batch-state.js';
 import { pendingWorkflowDelivery, rememberWorkflowDelivery } from '../../src/delivery/workflow-delivery-state.js';
@@ -42,7 +45,21 @@ async function retainBatch(config: Parameters<typeof registerBatchReady>[0], pat
   });
 }
 
-const checkpoints = [null, { ...revision, runId: 42, delivery: false }, { ...revision, runId: null, delivery: true }];
+async function verifyReconciliationResume(config: Parameters<typeof launchManagement>[0], path: string, home: string,
+  key: string, assignment: Parameters<typeof saveQueueCandidateOnStop>[1], reconciliation: { retiredHead: string }) {
+  await stopManagement(config, key);
+  await expect(saveQueueCandidateOnStop(path, assignment, reconciliation)).resolves.toBe(true);
+  writeT3WorkflowJournal(home, [{ run: { ...prior, status: 'completed', parentRunId: null }, steps: [] }], prior.runId);
+  await expect(launchManagement(config, path, key, () => replacement)).resolves.toEqual(replacement);
+  await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([{
+    assignment: { ...assignment, run: 'replacement/issue-878' }, candidate: null, worker, progress: null, reconciliation,
+  }]);
+  await updateManagement(config, key, database => database.prepare('DELETE FROM workflow_queue_checkpoint').run());
+  await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).rejects.toThrow('has no candidate in its saved checkpoint');
+}
+
+const reconciliation = { retiredHead: candidate.head };
+const checkpoints = [reconciliation, null, { ...revision, runId: 42, delivery: false, stage: 'independent-review' }, { ...revision, runId: null, delivery: true }];
 
 it.each(checkpoints)('restores candidate, worker and checkpoint %j under one replacement management run', async progress => {
   await withStartupFixture(async ({ config, path, root }) => {
@@ -58,6 +75,10 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
       const approve = () => ({ requirements: 'approved', external: [] });
       const assignment = (await recordQueueAssignment(config, key, work, approve))!;
       await bindWorkflowImplementer(config, key, assignment, worker);
+      if (progress && 'retiredHead' in progress) {
+        await verifyReconciliationResume(config, path, home, key, assignment, progress);
+        return;
+      }
       let delivery;
       if (progress?.delivery) {
         await recordWorkflowCandidate(config, key, assignment, worker, candidate);
@@ -93,6 +114,48 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
       await expect(saveQueueCandidateOnStop(path, moved)).resolves.toBe(false);
       await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([]);
       expect(start).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllEnvs(); }
+  });
+});
+
+it('reroutes an unacknowledged blocker to the configured role when management restarts', async () => {
+  await withStartupFixture(async ({ config: standalone, path, root }) => {
+    const yaml = declarativeStartupYaml(standalone, { environmentId: 'fixture', ref: prior.workflow, project: 'fixture' });
+    writeFileSync(path, String(yaml));
+    const original = loadConfig(path);
+    const key = managementKey(path);
+    const recipient = original.workflow!.management!.escalations.taskBlocked;
+    const nextRecipient = original.workflow!.entry!.roles[0];
+    const id = 'task-878-outcome';
+    const report = 'The implementer needs a confirmed READY revision.';
+    await recordManagementRun(original, key, () => prior);
+    const assigned = await recordQueueAssignment(original, key, { parent: prior.runId, coordinator, issue: 878, checkpoint: 'blocker-fixture' },
+      () => ({ requirements: 'approved scope', external: [] }));
+    await recordManagementTaskOutcome(path, assigned!, { reason: report });
+    await finishQueueAssignment(original, key, assigned!);
+    const ordinary = { audience: recipient, id: 'ordinary-report' };
+    await recordRoleFact(original, key, prior.runId, ordinary, () => ({
+      source: 'management-report', issue: 878, observedAt: '2026-12-01T00:00:00Z', report: 'Scheduled observation',
+    }));
+    expect(await readManagementRolePass(path, prior.runId, recipient)).toMatchObject({ fact: { id: ordinary.id } });
+    await acknowledgeManagementRolePass(path, prior.runId, recipient, ordinary.id, true);
+    expect(await readManagementRolePass(path, prior.runId, recipient)).toMatchObject({ fact: null });
+    expect(await readManagementBlocker(path, prior.runId, recipient)).toEqual({ stopped: false, blocker: { id, issue: 878, report } });
+    await stopManagement(original, key);
+    expect(await readManagementBlocker(path, prior.runId, recipient)).toEqual({ stopped: true, blocker: null });
+
+    const home = join(root, 't3');
+    vi.stubEnv('T3CODE_HOME', home);
+    try {
+      writeT3WorkflowJournal(home, [{ run: { ...prior, status: 'completed', parentRunId: null }, steps: [] }], prior.runId);
+      yaml.setIn(['workflow', 'management', 'escalations', 'taskBlocked'], nextRecipient);
+      writeFileSync(path, String(yaml));
+      await expect(launchManagement(loadConfig(path), path, key, () => replacement)).resolves.toEqual(replacement);
+      await expect(acknowledgeManagementRolePass(path, prior.runId, recipient, id)).rejects.toThrow('confirmed run');
+      expect(await readManagementBlocker(path, replacement.runId, recipient)).toEqual({ stopped: false, blocker: null });
+      expect(await readManagementBlocker(path, replacement.runId, nextRecipient)).toEqual({ stopped: false, blocker: { id, issue: 878, report } });
+      await acknowledgeManagementRolePass(path, replacement.runId, nextRecipient, id);
+      expect(await readManagementBlocker(path, replacement.runId, nextRecipient)).toEqual({ stopped: false, blocker: null });
     } finally { vi.unstubAllEnvs(); }
   });
 });

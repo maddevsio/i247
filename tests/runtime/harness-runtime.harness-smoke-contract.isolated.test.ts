@@ -4,7 +4,7 @@ import * as paths from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import * as runtimeInstaller from '../../src/runtime/harness-runtime.js';
-import { loadConfig } from '../../src/config/config-file.js';
+import { loadConfig } from '../../src/config/file.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as catalog from '../../src/cli/command-catalog.js';

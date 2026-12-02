@@ -1,4 +1,4 @@
-import { selectedConfigSource } from '../../config/config-source.js';
+import { selectedConfigSource } from '../../config/source.js';
 import { optionalConfiguredValue } from '../../config/environment-reference.js';
 import { projectBoard } from '../../board/board.js';
 import { defaultSensorTimeoutMs } from '../../config/sensor-config.js';

@@ -1,9 +1,9 @@
 import { issueReadiness } from '../pr/issue-readiness.js';
-import type { prStatus } from '../pr/pr-readiness.js';
+import type { prStatus } from '../pr/readiness.js';
 import { readBodyState, replaceBodyState, type BodyState } from '../publication/github-body.js';
 import { historyProtection } from '../runtime/history-protection.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
-import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 

@@ -35,3 +35,12 @@ export function writeT3WorkflowJournal(home: string, fixtures: RunFixture[], lon
     db.close();
   }
 }
+
+export function writeQueueSelection(home: string, run: Omit<RunFixture['run'], 'parentRunId'>,
+  owner: { threadId: string; environment: string }, step: string, issues: number[]) {
+  const receipt = { kind: 'agent', status: 'completed', threadId: owner.threadId, environmentId: owner.environment };
+  writeT3WorkflowJournal(home, [{ run: { ...run, parentRunId: null }, steps: [
+    { ...receipt, name: 'coordinator-briefing', result: { briefingRead: true } },
+    { ...receipt, name: step, result: { issues } },
+  ] }], run.runId);
+}

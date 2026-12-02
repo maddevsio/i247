@@ -41,6 +41,25 @@ it('follows the confirmed child workflow and verifies the completed agent receip
   await expect(readTaskAgentReceipt('parent', 'open-implementer', owner)).resolves.toMatchObject({ runId: 'child' });
 });
 
+it('checks required decision sections in the recorded receipt regardless of their order', async () => {
+  const required = ['Checks and next action', 'Independent decision', 'Workflow route', 'Role rules', 'Project and role context'];
+  const review = (sectionsRead: string[]) => ({
+    ...child, steps: [
+      { ...briefing, name: 'briefing-review', result: { sectionsRead } },
+      { ...briefing, name: 'decision-review', result: 'decision' },
+    ],
+  });
+  const verify = () => verifyTaskAgentReceipt('parent', 'decision-review', owner, 'briefing-review');
+  installT3Observations({ parent, child: review(required) });
+  await expect(verify()).resolves.toBe('decision');
+  installT3Observations({ parent, child: review(required.filter(section => section !== 'Independent decision')) });
+  await expect(verify()).rejects.toThrow('did not confirm reading');
+  const sectionsRead = required.filter(section => section !== 'Independent decision');
+  installT3Observations({ parent, child: { ...child, steps: child.steps.map(step =>
+    step.name === 'open-implementer' ? { ...step, result: { sectionsRead } } : step) } });
+  await expect(verifyTaskAgentReceipt('parent', 'implementation', owner, 'open-implementer')).resolves.toBe('candidate');
+});
+
 it('rejects a child from another management run and an agent from another environment', async () => {
   installT3Observations({ parent, child: { ...child, run: { ...child.run, parentRunId: 'unrelated' } } });
   await expect(verifyTaskAgentReceipt('parent', 'implementation', owner)).rejects.toThrow('does not belong');

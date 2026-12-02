@@ -179,3 +179,10 @@ Read JSON status as the CI result; command exit success alone does not prove CI 
 and required checks govern readiness. Supervisor handles current user-approved GitHub
 tasks and explicit manual reconciliation within the delegated product scope.
 See [coordinator entry](coordinator-entry.md) for routing policy.
+
+
+## Issue discussion and contract evidence
+
+Implementers and reviewers read the issue body and current comments before working. Use `gh issue view N --repo OWNER/REPO --comments` and retain the comment author and permalink for any clarification used. The approved requirements snapshot governs scope. Use the requirements update process for scope changes raised in discussion.
+
+Implementers attach observed results for the scenarios agreed during READINESS. Reviewers start with those scenarios and the applicable ADRs. Tie a blocking finding to an acceptance criterion, an ADR, or a reproducible regression. For a rare case, record the conditions needed to reproduce it and the consequence.

@@ -1,11 +1,11 @@
 import { recordStartedSession } from '../task/session-binding.js';
-import { deliverWithCi } from '../task/task-delivery-ci.js';
+import { deliverWithCi } from '../task/delivery-ci.js';
 import { progressQuiet } from '../platform/command-progress.js';
-import { checkoutCommands } from '../task/task-checkout.js';
+import { checkoutCommands } from '../task/checkout.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { readFileSync } from 'node:fs';
-import { loadConfig } from '../config/config-file.js';
-import { runTaskVerb } from '../task/task-verbs.js';
+import { loadConfig } from '../config/file.js';
+import { runTaskVerb } from '../task/verbs.js';
 
 export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {
   const input = meaningInput(command, values, positionals);
@@ -15,7 +15,7 @@ export function runVerbCommand(command: string, values: Record<string, string | 
     const result = await deliverWorkflow(config, actor, input, values.config!);
     write(values.format === 'json' ? JSON.stringify(result) + '\n' : `next: ${result.alias}: ${result.next}\n`);
   });
-  const output = (result: ReturnType<typeof runTaskVerb>) => {
+  const output = (result: Pick<ReturnType<typeof runTaskVerb>, 'alias' | 'next' | 'requestId' | 'start'>) => {
     if (command === 'task-start' && result.requestId) {
       try { recordStartedSession(config, actor, values.issue!, result.requestId); }
       catch { process.stderr.write('Session registry unavailable; assignment publication succeeded. Observe state status and explicitly register the actual session.\n'); }
@@ -24,7 +24,13 @@ export function runVerbCommand(command: string, values: Record<string, string | 
     write(values.format === 'json' ? JSON.stringify(result) + '\n' : `${commandLine ? `placement command: ${commandLine}\n` : ''}next: ${command === 'task-assign' ? '' : result.alias + ': '}${result.next.replace(/[\r\n]+/g, ' ')}\n`);
   };
   if (command === 'deliver' && config.delivery.freshness !== 'head-contains-base') return deliverWithCi(config, actor, input).then(output);
-  output(runTaskVerb(config, actor, input, message => { if (!progressQuiet()) process.stderr.write(message); }, undefined, values.checkout));
+  const legacy = () => output(runTaskVerb(config, actor, input, message => { if (!progressQuiet()) process.stderr.write(message); }, undefined, values.checkout));
+  if (command !== 'task-reconcile' || !config.t3?.management || config.id !== input.projectId) return legacy();
+  return import('../task/workflow-requirements.js').then(async ({ reconcileWorkflowRequirements }) => {
+    const result = await reconcileWorkflowRequirements(config, values.config!, actor, Number(input.issue));
+    if (result) output(result);
+    else legacy();
+  });
 }
 
 function commandFields(command: string) {

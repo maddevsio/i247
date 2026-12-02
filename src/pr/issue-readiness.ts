@@ -1,7 +1,7 @@
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { managedSection } from '../cli/markdown-source.js';
-import type { prStatus } from './pr-readiness.js';
-import { prReference } from './pr-reference.js';
+import type { prStatus } from './readiness.js';
+import { prReference } from './reference.js';
 
 /** Readiness is a projection outside the unchanged requirement sections. */
 export function issueReadiness(body: string, status: ReturnType<typeof prStatus>): string {

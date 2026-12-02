@@ -4,11 +4,12 @@ import { taskSectionsSchema } from './task-headings.js';
 import { notificationsSchema } from './notification-config.js';
 import { schedulingSchema } from './schedule-config.js';
 import communicationSchema from './communication.js';
+import { normalizeWorkflowDurations } from './workflow-durations.js';
 import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from './sensor-config.js';
 import { labelSchema } from './label.js';
 import { ciWaitFields, defaultPolicy, policySchema, validatePolicy } from './policy.js';
-import { configProblem, schemaConfigError } from './config-diagnostics.js';
+import { configProblem, schemaConfigError } from './diagnostics.js';
 import {
   deliveryBatchSchema,
   deliveryFreshnessSchema,
@@ -17,7 +18,7 @@ import {
   operationalDeliveryStrategySchema,
 } from './delivery-config.js';
 import { policiesSchema } from './policy-config.js';
-import { resolveConfiguredTopology, validateConfigReferences } from './config-validation.js';
+import { resolveConfiguredTopology, validateConfigReferences } from './validation.js';
 import { executionTopologySchema } from './execution-topology/schema.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
 import { z } from 'zod';
@@ -85,7 +86,7 @@ const deliveryQueue = {
   defaultQueueCiWaitTimeoutMs: 1_800_000,
 };
 
-const deliverySchema = z.strictObject({ strategy: operationalDeliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: operationalDeliveryBatchSchema.prefault({}), queue: z.strictObject({
+const deliverySchema = z.strictObject({ carryCiAcrossCleanBaseMerge: z.boolean().optional().describe('For declarative head-contains-base delivery, reuse exact prior candidate CI after a proven disjoint base-only merge.'), strategy: operationalDeliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: operationalDeliveryBatchSchema.prefault({}), queue: z.strictObject({
       stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.int().positive().default(deliveryQueue.defaultQueueGitTimeoutMs).describe("Git subprocess timeout in milliseconds."),
       ciPollIntervalMs: z.int().positive().default(deliveryQueue.defaultQueueCiPollIntervalMs).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.int().positive().default(deliveryQueue.defaultQueueCiWaitTimeoutMs).describe("Read-only CI wait deadline in milliseconds."),
       commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory').describe("Author name for factory-generated commits."),
@@ -129,6 +130,11 @@ export const configSchema = z.strictObject({
         supervisorWaitMs: z.int().positive().describe("Maximum T3 wait before the next supervisor pass in milliseconds."),
         coordinatorWaitMs: z.int().positive().describe("Maximum T3 wait before the next coordinator pass in milliseconds."),
       }).optional().describe("Enable continuous role passes with independent waits."),
+      periodicRoles: z.record(identifier, z.strictObject({
+        interval: z.string().regex(/^[1-9][0-9]{0,7}[smhd]$/).describe("Positive interval with unit s, m, h or d, such as 15m."),
+        prompt: text.optional().describe("Instructions for this role’s periodic pass."),
+        reportTo: identifier.optional().describe("Management role that receives the pass report."),
+      })).optional().describe("Periodic management passes keyed by configured role ID."),
       contextBudget: z.strictObject({
         workTokens: z.int().positive().describe("Estimated token budget for a continuous role pass."),
         reserveTokens: z.int().positive().describe("Tokens to leave for a final turn and handover."),
@@ -198,17 +204,14 @@ export const configSchema = z.strictObject({
     delivery: deliverySchema,
     githubReadiness: z.strictObject({
       taskSections: taskSectionsSchema.optional(),
-      intakeApprovals: z.record(z.string().regex(/^[1-9][0-9]*$/), z.strictObject({
-        authorId: z.string().min(1).describe("GitHub issue author's node ID."),
-        requirements: z.string().regex(/^[a-f0-9]{64}$/).describe("Approved canonical requirements SHA-256."),
-      })).optional().describe("Maintainer-approved scope by issue number in trusted installation configuration."),
+      trustedApprovers: z.array(z.string().regex(/^[A-Za-z0-9-]+$/)).min(1).optional().describe("GitHub logins trusted to apply READY after the latest issue edit."),
       testFixture: z.boolean().default(false).describe("Isolated fixture permission boundary; never enable for live work."),
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
       metadataBudgetBytes: metadataBudgetSchema,
       progressLimitMs: z.int().positive().optional().describe("Age bound for reported progress in milliseconds."),
       prBody: z.strictObject({ summaryLimit: z.int().positive().max(configurationLimits.prProseLimit), notesLimit: z.int().positive().max(configurationLimits.prProseLimit) }).optional().describe("PR prose character limits (defaults: summary 600, notes 400)."),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/).describe("GitHub login authorized to publish managed bodies."),
-      issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") }).describe("Issue label synchronized from active primary ownership.") }).optional().describe("Managed issue state labels."),
+      issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") }).describe("Issue label synchronized from active primary ownership.").optional() }).optional().describe("Managed issue state labels."),
       stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),
         z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional().describe("Managed PR state labels."),
       requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique').describe("Exact-head CI check names required for delivery."),
@@ -260,14 +263,24 @@ export const configSchema = z.strictObject({
     sensors: z.array(identifier).optional().describe("Sensor IDs selected for this role in workflow observations."),
     permissions: z.array(capabilitySchema).refine(unique, 'Permissions must be unique').describe("Capabilities granted to this role."),
   })).refine(nonempty, 'At least one role is required').describe("Role permissions and profiles, keyed by role ID."),
-  topology: executionTopologySchema.partial({ actors: true }),
+  topology: executionTopologySchema.partial({ actors: true }).optional(),
 }).transform(config => {
   if (Object.hasOwn(config.roles, 'root')) configProblem('roles.root', 'Role root was renamed; use supervisor', 'The supervisor role name', 'supervisor');
   return { ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
-  topology: resolveConfiguredTopology(config.roles, config.topology, Boolean(config.t3?.management)),
+  topology: configuredWorkflowTopology(config),
   githubReadiness: config.githubReadiness ? { ...config.githubReadiness, localCheck: config.ci.localCheck,
     delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch } as z.infer<typeof contractDeliverySchema> } : undefined };
 });
+
+function configuredWorkflowTopology(config: { roles: Record<string, { permissions: readonly string[] }>; workflow?: z.infer<typeof workflowSchema>; topology?: Partial<z.infer<typeof executionTopologySchema>> & Pick<z.infer<typeof executionTopologySchema>, 'entrypoint'>; t3?: { management?: unknown } }) {
+  const management = config.workflow?.management;
+  if (management && !Object.hasOwn(config.roles, management.entrypoint)) {
+    configProblem('workflow.management.entrypoint', 'Unknown management role', 'Use a configured role', Object.keys(config.roles));
+  }
+  const topology = management ? { entrypoint: management.entrypoint } : config.topology;
+  if (!topology) configProblem('topology', 'Execution topology is missing', 'Configure workflow.management or a legacy topology', { entrypoint: 'supervisor' });
+  return resolveConfiguredTopology(config.roles, topology, Boolean(management || config.t3?.management), management ? config.workflow?.entry?.roles[0] : undefined);
+}
 
 export type Capability = z.infer<typeof capabilitySchema>;
 export type FactoryConfig = z.infer<typeof configSchema>;
@@ -277,7 +290,7 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   if (input && typeof input === 'object' && Object.hasOwn(input, 'handover')) {
     configProblem('handover', 'Remove the obsolete top-level handover key from the configuration file', 'Local installation state under state.directory', {});
   }
-  const parsed = configSchema.safeParse(input);
+  const parsed = configSchema.safeParse(normalizeWorkflowDurations(input));
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
   const config = parsed.data;
   validateConfigReferences(config, baseDirectory);

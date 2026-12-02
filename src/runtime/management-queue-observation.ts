@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { selectedConfigSource } from '../config/config-source.js';
+import { selectedConfigSource } from '../config/source.js';
 import { queueStorageRevision } from '../config/state/workflow-migrations.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { managementKey, readManagement } from './management-state.js';

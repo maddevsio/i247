@@ -3,10 +3,10 @@ import { dirname, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { expect, it } from 'vitest';
 import { parseConfig } from '../../src/config/config.js';
-import { ConfigValidationError } from '../../src/config/config-diagnostics.js';
+import { ConfigValidationError } from '../../src/config/diagnostics.js';
 import { readFileSync } from 'node:fs';
 import { configuration } from '../fixtures/config-fixture.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 
 function current() {
   const file = 'tests/fixtures/configuration/legacy-i247.yaml';

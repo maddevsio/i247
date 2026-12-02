@@ -6,7 +6,7 @@ import { humanDigest } from '../../src/notifications/human-digest.js';
 import { telegramDriver } from '../../src/notifications/telegram-driver.js';
 import { t3CliDriver } from '../../src/schedules/schedule-driver.js';
 import { digestFixture, boardDigestData } from '../fixtures/digest-fixture.js';
-import { capacityResultSchema, type CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
+import { capacityResultSchema, type CapacitySnapshot } from '../../src/capacity/schema.js';
 import type { ThrottleStatus } from '../../src/config/throttle-schema.js';
 import { creditPolicy } from '../fixtures/notifications/quota-policy.js';
 import { readTelegramBody } from '../fixtures/notifications/telegram-request.js';

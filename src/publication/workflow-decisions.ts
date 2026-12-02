@@ -6,11 +6,11 @@ import { z } from 'zod';
 import { checkWorkflowCi } from '../ci/workflow-ci.js';
 import { publishReviewComment, reconcileDecisionComment } from '../cli/verb-publication.js';
 import { authorize } from '../config/authorization.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { decisionPermission, decisionsFor, validateDecisionNotes } from '../config/decision-policy.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { readinessForIssue, verifyBodyWriter } from '../pr/pr-observation.js';
+import { readinessForIssue, verifyBodyWriter } from '../pr/observation.js';
 import { decisionNotes, decisionRequest, verifyWorkflowDecisionComment } from './workflow-decision-comment.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import { requireWorkflowWriter } from '../task/writer-release.js';
@@ -45,7 +45,7 @@ export async function publishWorkflowDecision(configPath: string, assignment: Wo
   const selected = plannedDecision(configPath, purpose);
   const thread = decisionThread(selected, purpose, receipt);
   const original = attempt ? `${purpose}-${attempt}` : purpose;
-  const step = recheck ? `${purpose}-recheck-${recheck}` : original;
+  const step = recheck ? `${purpose}-recheck-${recheck}${attempt ? `-${attempt}` : ''}` : original;
   const response = await verifyTaskAgentReceipt(assignment.run, `decision-${step}`, thread, `briefing-${step}`, ...(recheck ? [recheck] : []));
   return publishVerifiedDecision(configPath, assignment, candidate, { selected, purpose, thread, response, recheck });
 }
@@ -142,7 +142,7 @@ async function publishVerifiedDecision(configPath: string, assignment: WorkflowA
   const queued = !retry && assignment.run.endsWith(`/issue-${assignment.issue}`);
   const admitWriter = () => recovery ? recovery.verify()
     : requireWorkflowWriter(config, configPath, retryRun ?? assignment.run, retryRun ? 'i247-retry-acceptance' : 'task', recheck);
-  const allowIncompleteCi = purpose === 'review' && !recheck && reviewBeforeCi(config);
+  const allowIncompleteCi = purpose === 'review' && (!recheck || config.workflow?.management !== undefined) && reviewBeforeCi(config);
   const requireRevision = async () => decisionRevision(await requireCurrentCi(configPath, assignment, candidate, allowIncompleteCi), revision);
   const publication = await withIssueWriter(candidate.repository, candidate.pr, async () => {
     await requireCurrentScope(configPath, assignment);
@@ -212,7 +212,16 @@ export async function checkWorkflowDeliveryAdmission(configPath: string, assignm
 
 export async function checkWorkflowBatchApprovals(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision) {
   await requireCurrentScope(configPath, assignment);
+  return verifyRecordedDeliveryApprovals(configPath, assignment, candidate, revision);
+}
+
+export async function verifyRecordedDeliveryApprovals(configPath: string, assignment: WorkflowAssignment, candidate: WorkflowCandidate, revision: WorkflowDecisionRevision) {
   const review = await verifyPublishedApproval(configPath, assignment, candidate, 'review', plannedDecision(configPath, 'review'), revision);
-  const acceptance = await verifyPublishedApproval(configPath, assignment, candidate, 'acceptance', plannedDecision(configPath, 'acceptance'), revision);
+  const config = loadConfig(configPath);
+  const stages = config.workflow?.management ? Object.values(config.workflow.stages) : null;
+  const needsAcceptance = !stages || stages.some(({ owner }) => 'decision' in owner && owner.decision === 'acceptance');
+  const acceptance = needsAcceptance
+    ? await verifyPublishedApproval(configPath, assignment, candidate, 'acceptance', plannedDecision(configPath, 'acceptance', config), revision)
+    : '';
   return { review, acceptance };
 }

@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { runConfigCli } from '../../src/cli/config-cli.js';
 import { nodeEnvironment } from '../../src/runtime/cli-command.js';
 import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
@@ -68,6 +68,7 @@ function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i
   mkdirSync(join(content, 'dist'), { recursive: true });
   cpSync('workflows', join(content, 'workflows'), { recursive: true });
   cpSync('bin', join(content, 'bin'), { recursive: true, filter: path => !path.endsWith('/i247') });
+  cpSync('scripts/build', join(content, 'scripts/build'), { recursive: true });
   chmodSync(join(content, 'bin/i247.mjs'), mode);
   writeFileSync(join(content, 'dist/release.json'), JSON.stringify({ sha }));
   writeFileSync(join(content, 'dist/main.js'), entry);
@@ -250,8 +251,8 @@ it('creates workflow SQLite on update and on the already-active artifact path', 
   expect(existsSync(sqlite)).toBe(false);
   await update(artifact);
   const current = readlinkSync(join(root, 'current'));
-  const mounted = join(temp.path, 't3-home/workflows/i247-management.38.ts');
-  const workflow = readFileSync('workflows/management.ts', 'utf8');
+  const mounted = join(temp.path, 't3-home/workflows/i247-management.44.ts');
+  const workflow = "export { default } from './v44/management.ts';\n";
   expect(readFileSync(mounted, 'utf8')).toBe(workflow);
   writeFileSync(mounted, 'different deployed workflow');
   expect(() => update(fixturePackage(nextSha), nextSha)).toThrow('Installed workflow differs');
@@ -297,7 +298,7 @@ it('retains workflow rows and retries activation after a failed current switch',
     mkdirSync(blocked);
     expect(reapply).toThrow('current.pending');
     expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
-    expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 12 });
+    expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 15 });
     expect(readlinkSync(join(root, 'current'))).toBe(current);
     rmSync(blocked, { recursive: true });
     await reapply();

@@ -1,3 +1,5 @@
+import { labelsTypeProblem } from '../task-fields/type-diagnostic.js';
+import { labelsDependenciesClosed } from '../task-fields/labels-read.js';
 import { runWorkflowCheck } from '../runtime/workflow-check-process.js';
 import { queueCapacity } from '../runtime/management-queue-scope.js';
 import { finishQueueAssignment, queuedCheckpoint, recordQueueAssignment } from '../runtime/management-queue-state.js';
@@ -7,28 +9,29 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { t3Environment, t3Project } from '../config/t3-selectors.js';
 import { managementIntervals } from '../runtime/management-intervals.js';
 import { z } from 'zod';
-import { intakeRestAuthor, requireIntakeApproval } from './intake-approval.js';
+import { requireIntakeApproval, requireScopeChangeApproval } from './intake-approval.js';
 import type { FactoryConfig } from '../config/config.js';
 import { authorize } from '../config/authorization.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { TaskAdmissionBlocked, VerbRefusal } from '../model/verb-refusal.js';
 import { supervisorOutcome } from '../notifications/workflow-event.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
+import { requirements } from '../publication/github-requirements.js';
 import { readStoredBodyState } from '../publication/github-body.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
-import { queueAdmissionLabels, requireReadyTask } from '../task/task-state.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
+import { queueAdmissionLabels, requireReadyTask } from '../task/state.js';
 import { ManagementLaunchReceiptPending, assignmentRun, currentManagementRun, managementKey, managementStopped, readManagement, recordWorkflowAssignment, requireWorkflowSelection } from '../runtime/management-state.js';
 
 import { verifyManagementAgentReceipt, verifyManagementQueueCoordinator } from '../runtime/workflow-receipts.js';
 
+import { deliveryStages, readWorkflow } from '../config/workflow.js';
 import { workflowRole } from '../runtime/workflow-role.js';
 export { resumeQueueCandidates, saveQueueCandidateOnStop } from '../runtime/saved-queue-candidate.js';
 
 const issueSchema = z.object({
   number: z.int().positive(), state: z.enum(['open', 'closed']), body: z.string(),
   html_url: z.url(), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional(),
-  user: intakeRestAuthor,
 });
 
 const decision = z.object({ issue: z.int().positive() });
@@ -65,6 +68,8 @@ export async function observeWorkflowClaim(configPath: string, issue: number, re
   }
 }
 
+export class WorkflowRequirementsChanged extends VerbRefusal {}
+
 export async function assignWorkflowTask(configPath: string, issue: number, finalizing = false) {
   const config = loadConfig(configPath);
   const queued = Boolean(queueCapacity(config));
@@ -74,8 +79,8 @@ export async function assignWorkflowTask(configPath: string, issue: number, fina
     return recordWorkflowAssignment(config, key, issue, () => observeScope(config, contract, issue));
   }
   const assignment = await requireWorkflowSelection(config, managementKey(configPath), issue, finalizing);
-  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, queued) !== assignment.requirements) {
-    throw new VerbRefusal('The assigned issue or its approved requirements changed.');
+  if (!config.githubReadiness || observeScope(config, config.githubReadiness, issue, queued, true) !== assignment.requirements) {
+    throw new WorkflowRequirementsChanged('The assigned issue or its approved requirements changed.');
   }
   return assignment;
 }
@@ -138,29 +143,66 @@ export async function managementRoute(configPath: string) {
   const coordinator = workflowRole(config, 'task.assign');
   const intervals = managementIntervals(config);
   if (intervals && supervisor === coordinator) throw new VerbRefusal('Continuous observation requires distinct supervisor and coordinator roles.');
-  return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator) };
+  const management = config.workflow?.management;
+  const declarative = management ? {
+    delivery: { ...route(workflowRole(config, 'delivery.execute')), stage: deliveryStages(readWorkflow(config, config)!)[0].id, projectMerge: config.delivery.freshness === 'head-contains-base' },
+    blocker: route(management.escalations.taskBlocked),
+  } : undefined;
+  return { project, repository, run, intervals, supervisor: route(supervisor), coordinator: route(coordinator), ...(declarative ? { declarative } : {}) };
 }
 
-function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false) {
+export function approvedWorkflowRequirements(config: FactoryConfig, issue: number, current: string) {
+  const contract = config.githubReadiness;
+  if (!contract) throw new VerbRefusal('Workflow issue requires a configured GitHub repository.');
+  return observeScope(config, contract, issue, false, current);
+}
+
+function observeScope(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>, issue: number, queued = false, assigned: boolean | string = false) {
   const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${issue}`));
   const driver = taskFieldsDriver(config);
   driver.assertIdentity(contract.repository, issue, { number: task.number, url: task.html_url });
   if (task.state !== 'open' || task.pull_request !== undefined) throw new TaskAdmissionBlocked('Only an open GitHub issue may be assigned.');
   const labels = task.labels.map(label => label.name);
-  requireReadyTask(queued ? queueAdmissionLabels(labels, config.policy) : labels, config.policy);
+  if (assigned !== true) requireReadyTask(queued ? queueAdmissionLabels(labels, config.policy) : labels, config.policy);
   if (readStoredBodyState(task.body, task.html_url)?.assignment?.active) {
     throw new TaskAdmissionBlocked('The GitHub issue already has an active assignment.');
   }
-  const scope = requireIntakeApproval(contract, task, task.user);
-  driver.requireDependencies(driver.readIssue(contract.repository, issue));
+  const label = config.policy.taskReadyLabel;
+  let scope: string;
+  if (typeof assigned === 'string') scope = requireScopeChangeApproval(contract, task, label, assigned);
+  else scope = assigned ? requirements(task.body, contract.taskSections).hash : requireIntakeApproval(contract, task, label);
+  if (config.tasks.driver === 'labels') requireLabelsScope(contract.repository, task);
+  else driver.requireDependencies(driver.readIssue(contract.repository, issue));
   return scope;
+}
+
+function requireLabelsScope(repository: string, task: z.infer<typeof issueSchema>) {
+  const problem = labelsTypeProblem(task.labels.map(label => label.name));
+  if (problem) throw new TaskAdmissionBlocked(problem);
+  let ready;
+  try {
+    ready = labelsDependenciesClosed(repository, task.body, task.html_url);
+  } catch {
+    throw new TaskAdmissionBlocked('Labels dependencies could not be verified.');
+  }
+  if (!ready) throw new TaskAdmissionBlocked('Labels dependencies are open.');
 }
 
 type ApprovedAssignment = Awaited<ReturnType<typeof assignWorkflowTask>>;
 
+/** GitHub can close the issue as part of a project-owned merge. Recheck scope without requiring open admission. */
+export function requireMergedWorkflowScope(config: FactoryConfig, assignment: WorkflowAssignment) {
+  const contract = config.githubReadiness!;
+  const task = issueSchema.parse(github(`repos/${contract.repository}/issues/${assignment.issue}`));
+  taskFieldsDriver(config).assertIdentity(contract.repository, assignment.issue, { number: task.number, url: task.html_url });
+  if (task.pull_request !== undefined || requirements(task.body, contract.taskSections).hash !== assignment.requirements) {
+    throw new WorkflowRequirementsChanged('The assigned issue or its approved requirements changed.');
+  }
+}
+
 export function assertCurrentWorkflowScope(current: ApprovedAssignment, assignment: ApprovedAssignment, operation: string) {
   if (current.run !== assignment.run || current.requirements !== assignment.requirements) {
-    throw new VerbRefusal(`Approved requirements changed before ${operation}.`);
+    throw new WorkflowRequirementsChanged(`Approved requirements changed before ${operation}.`);
   }
 }
 
@@ -212,12 +254,19 @@ function queueCoordinator(config: FactoryConfig, receipt: { threadId: string; en
   return coordinator;
 }
 
-export function releaseManagementQueueSlot(path: string, assignment: WorkflowAssignment, delivered = false) {
-  return finishQueueAssignment(loadConfig(path), managementKey(path), assignment, delivered);
+export async function releaseManagementQueueSlot(path: string, assignment: WorkflowAssignment, delivered = false) {
+  const config = loadConfig(path);
+  const key = managementKey(path);
+  if (delivered) return finishQueueAssignment(config, key, assignment, true);
+  const current = await requireWorkflowSelection(config, key, assignment.issue);
+  if (current.run !== assignment.run) throw new VerbRefusal('Queue release requires the current task run.');
+  return finishQueueAssignment(config, key, current);
 }
 
 type QueueObservation = {
   triage: readonly number[] | undefined;
+  unverified?: readonly number[];
+  skipped?: readonly { issue: number; reason: string }[];
   stopped: boolean; candidates: readonly number[]; slots: number | null; cursor: string | null;
 };
 
@@ -235,7 +284,7 @@ export async function observeManagementQueue(path: string, parent: string, pageC
   if (!page) return empty;
   const slots = Math.max(0, ceiling - new Set([...scope.active, ...page.external]).size);
   const candidates = page.states.filter(([issue, ready]) => ready === true && !scope.assigned.has(issue)).map(([issue]) => issue);
-  return { stopped: false, candidates: slots ? candidates : [], slots, cursor: slots ? nextQueuePage(page, cursor, waiting) : null, triage: page.triage };
+  return { stopped: false, candidates: slots ? candidates : [], slots, cursor: slots ? nextQueuePage(page, cursor, waiting) : null, triage: page.triage, ...(page.skipped && { skipped: page.skipped }), ...(page.unverified && { unverified: page.unverified }) };
 }
 
 type QueueSelection = {

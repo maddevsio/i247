@@ -1,13 +1,13 @@
 import { requireWorkflowRole } from '../publication/workflow-admission.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { authorize, type Actor } from '../config/authorization.js';
-import { withOwnershipThrottle } from '../throttle/throttle-assignment.js';
+import { withOwnershipThrottle } from '../throttle/assignment.js';
 import type { FactoryConfig } from '../config/config.js';
 import { decisionPermission, decisionsFor } from '../publication/decisions.js';
 import { type BodyState } from '../publication/github-body.js';
 import { requireDecisionAssignment } from './github-decision-assignment.js';
 import type { Update } from './github-update-input.js';
-import { type ReadinessConfig } from '../pr/pr-observation.js';
+import { type ReadinessConfig } from '../pr/observation.js';
 
 export function applyOwnership(config: FactoryConfig, actor: Actor, input: Update, state: BodyState, settings: ReadinessConfig, now: string): boolean {
   return withOwnershipThrottle(config, input, () => ownershipOperation(config, actor, input, state, settings, now), state.assignment?.role);

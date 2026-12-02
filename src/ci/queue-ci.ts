@@ -1,5 +1,5 @@
 import { abbreviateCommitSha } from '../model/git-identity.js';
-import { retryDisplacedRuns } from './ci-priority-retry.js';
+import { retryDisplacedRuns } from './priority-retry.js';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -7,16 +7,16 @@ import * as mergeArtifacts from '../publication/github-merge-result.js';
 import { commandPhase, progressQuiet } from '../platform/command-progress.js';
 import { repositoryStorageKey } from '../github/repository-alias.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
-import { admitThrottleCi } from '../throttle/throttle-ci.js';
+import { admitThrottleCi } from '../throttle/ci.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as ci from './ci.js';
-import { dispatchContractGuidance } from './ci-dispatch-contract.js';
+import { dispatchContractGuidance, workflowDispatchRef } from './dispatch-contract.js';
 import { candidateTitle } from './ci-identity.js';
-import { waitForCi } from './ci-wait.js';
-import { githubExec, rethrowGithubRateLimit } from '../github/github-process.js';
+import { waitForCi } from './wait.js';
+import { githubExec, rethrowGithubRateLimit } from '../github/process.js';
 
-import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
+import { admitCiDispatch, cancelPriorityRuns } from './priority.js';
 
 /** One durable intent per exact CI candidate; uncertain external execution is observed, never repeated. */
 export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary', onSent?: () => void, verifyCandidate?: (snapshot: ReturnType<typeof ci.ciSnapshot>) => void, beforeWrite?: () => void) {
@@ -36,7 +36,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
     const precedence = admitCiDispatch(config, projectId, pr, lane);
     commandPhase('dispatch admission');
     admitThrottleCi(config, projectId, pr, sha, initial);
-    const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(lane === 'candidate' ? { lane } : {}), ...(initial.identity === 'merge-result' ? { merge: initial.tested_sha, base: initial.base_sha } : {}), ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
+    const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(lane === 'candidate' ? { lane } : {}), ...(initial.identity === 'merge-result' ? { merge: initial.tested_sha, base: initial.base_sha } : exactHeadDispatchBinding(initial, ref)), ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
     return withIssueWriter(binding.repository, pr, () => {
       verifyCandidate?.(initial);
       const directory = resolve(project.root, settings.stateDirectory);
@@ -72,6 +72,11 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
   return initial;
 }
 
+function exactHeadDispatchBinding(initial: ReturnType<typeof ci.ciSnapshot>, ref: string) {
+  // Older head observations with a different base could retain an intent for a request sent to that base.
+  return initial.base_ref && initial.base_ref !== ref ? { dispatchRef: ref } : {};
+}
+
 function refreshDispatchMerge(config: FactoryConfig, projectId: string, pr: number, sha: string,
   initial: ReturnType<typeof ci.ciSnapshot>, lane: 'ordinary' | 'candidate',
   verifyCandidate?: (snapshot: ReturnType<typeof ci.ciSnapshot>) => void, beforeWrite?: () => void) {
@@ -90,7 +95,7 @@ function refreshDispatchMerge(config: FactoryConfig, projectId: string, pr: numb
 
 function requestWorkflow(initial: ReturnType<typeof ci.ciSnapshot>, ref: string, fields: Record<string, string>, timeout: number) {
   try {
-    githubExec('gh', ['workflow', 'run', initial.workflow!, '--repo', initial.repository!, '--ref', initial.base_ref ?? ref,
+    githubExec('gh', ['workflow', 'run', initial.workflow!, '--repo', initial.repository!, '--ref', workflowDispatchRef(initial, ref),
       ...Object.entries(fields).flatMap(([key, value]) => ['--field', `${key}=${value}`])],
     { encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {

@@ -3,11 +3,11 @@ import { setNativePriority } from '../fixtures/native-fixture.js';
 import { add, edit, expectDropReason, queueState, run, runWithTimers, staleCi, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
-import * as githubObservation from '../../src/pr/pr-observation.js';
+import * as githubObservation from '../../src/pr/observation.js';
 import { runCli } from '../../src/cli/cli.js';
-import * as configFile from '../../src/config/config-file.js';
+import * as configFile from '../../src/config/file.js';
 import { deliverQueue, renderDeliveryQueue } from '../../src/delivery/deliver-queue.js';
-import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
+import { deliverySteps } from '../../src/delivery/step-log.js';
 import { actors } from '../fixtures/fixture.js';
 import { canonicalText } from '../fixtures/github-fixture.js';
 

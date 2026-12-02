@@ -2,14 +2,14 @@ import { writeFileSync } from 'node:fs';
 import { expect, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../../src/cli/cli.js';
-import * as target from '../../../src/ci/ci-merge-result.js';
+import * as target from '../../../src/ci/merge-result.js';
 import { workflowDatabasePath } from '../../../src/config/state/workflow-migrations.js';
-import * as githubProcess from '../../../src/github/github-process.js';
-import * as github from '../../../src/pr/pr-observation.js';
+import * as githubProcess from '../../../src/github/process.js';
+import * as github from '../../../src/pr/observation.js';
 import * as decisions from '../../../src/publication/workflow-decisions.js';
-import * as taskFields from '../../../src/task/task-delivery-verbs.js';
-import * as throttle from '../../../src/throttle/throttle-runtime.js';
-import { recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../../fixtures/onboarding/workflow-decisions.js';
+import * as taskFields from '../../../src/task/delivery-verbs.js';
+import * as throttle from '../../../src/throttle/runtime.js';
+import { recordFixtureQueuedCandidate, recordFixtureWorkflowCandidate, selectFixtureDecisionRoles } from '../../fixtures/onboarding/workflow-decisions.js';
 import { candidateSha as head, previousSha as base } from '../../fixtures/fixture.js';
 import { withStartupFixture } from '../../fixtures/onboarding/startup.js';
 
@@ -17,14 +17,19 @@ export const [tested, mergedCommit, tree] = ['c', 'd', 'e'].map(letter => letter
 const environment = 'fixture';
 
 type Startup = Parameters<Parameters<typeof withStartupFixture>[0]>[0];
-export async function prepareWorkflowDelivery({ config, path }: Startup) {
+export async function prepareWorkflowDelivery({ config, path }: Startup, queued = false) {
   const contract = selectFixtureDecisionRoles(config, { issue: 878, environment, project: 'fixture', scopeLabel: 'approved' });
   config.delivery.freshness = 'merge-result';
   config.roles.dispatcher.permissions.push('delivery.execute');
   config.roles.implementer = { ...config.roles.dispatcher, permissions: ['work.submit'] };
   config.topology.actors = { ...config.topology.actors, implementer: { placement: 'standalone' } };
+  if (queued) {
+    delete config.t3!.management!.params.issue;
+    config.tasks.maxActive = 2;
+  }
   writeFileSync(path, stringify(config));
-  const { assignment, candidate } = await recordFixtureWorkflowCandidate(config, path, {
+  const recorded = queued ? recordFixtureQueuedCandidate : recordFixtureWorkflowCandidate;
+  const { assignment, candidate } = await recorded(config, path, {
     runId: 'management', issue: 878, requirements: 'approved scope', worker: { threadId: 'worker', environment },
     candidate: { pr: 17, head, repository: contract.repository },
   });

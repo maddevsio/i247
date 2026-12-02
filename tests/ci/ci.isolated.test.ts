@@ -20,6 +20,21 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
     });
   });
 
+  it('recovers an exact-head run missing from the filtered index without inspecting other SHAs', () => {
+    reply({ total_count: 0, workflow_runs: [] },
+      { total_count: 100, workflow_runs: [{ ...run, id: 43, head_sha: merge }, run] },
+      run, { total_count: 1, jobs: [job] });
+    expect(ciSnapshot(config(), { project: 'example', sha: head })).toMatchObject({
+      status: 'success', reason: 'all_jobs_succeeded', run: { id: 42, head_sha: head },
+    });
+    expect(vi.mocked(childProcess.spawnSync).mock.calls.map(([, args]) => args?.find(value => value.startsWith('repos/')))).toEqual([
+      `repos/maddevsio/i247/actions/workflows/check.yml/runs?head_sha=${head}&per_page=100`,
+      'repos/maddevsio/i247/actions/workflows/check.yml/runs?per_page=30',
+      'repos/maddevsio/i247/actions/runs/42',
+      'repos/maddevsio/i247/actions/runs/42/attempts/1/jobs?per_page=100',
+    ]);
+  });
+
   it('observes only the selected project CI contract, without falling back to global CI', () => {
     const settings = config();
     settings.id = 'other';
@@ -189,7 +204,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
   });
 
   it('never treats empty discovery, empty jobs or missing required jobs as success', () => {
-    reply({ total_count: 0, workflow_runs: [] });
+    reply({ total_count: 0, workflow_runs: [] }, { total_count: 0, workflow_runs: [] });
     expect(ciSnapshot(config(), { project: 'example', sha: head })).toMatchObject({ status: 'no-run', run: null });
     expect(observe({}, [])).toMatchObject({ status: 'unavailable', reason: 'missing_required_jobs' });
     expect(observe({}, [{ ...job, name: 'other' }]).status).toBe('unavailable');

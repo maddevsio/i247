@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { configSchema } from '../config/config.js';
-import { configReference } from '../config/config-reference.js';
+import { normalizeWorkflowDurations } from '../config/workflow-durations.js';
+import { configReference } from '../config/reference.js';
 
 /** Fragments are overlaid on a valid example, then checked by the production schema. */
 export function configExampleErrors(source: string, baseline: unknown): string[] {
   try {
-    configSchema.parse(merge(baseline, parse(source)));
+    configSchema.parse(normalizeWorkflowDurations(merge(baseline, parse(source))));
     return [];
   } catch (error) {
     return [String(error)];

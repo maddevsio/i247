@@ -1,7 +1,7 @@
 import { localBriefing } from '../bootstrap/briefing-mode.js';
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { sense, renderSense } from './sense.js';
 
 /** Advisory output stays on stderr, preserving structured command results. */

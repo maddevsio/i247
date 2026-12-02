@@ -5,7 +5,7 @@ import type { CallExpression } from 'oxc-parser';
 import { sourceSyntax } from '../../src/quality/source-syntax.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it } from 'vitest';
-import rows from '../../src/github/github-inventory.json' with { type: 'json' };
+import rows from '../../src/github/inventory.json' with { type: 'json' };
 
 function bypasses(source: string) {
   const file = sourceSyntax('module.ts', source);
@@ -54,7 +54,7 @@ function sources(directory: string): string[] {
   });
 }
 it('finds no direct GitHub process or HTTP calls outside the shared transport', () => {
-  for (const name of sources('src').filter(name => name !== 'src/github/github-native.ts')) {
+  for (const name of sources('src').filter(name => name !== 'src/github/native.ts')) {
     expect(bypasses(readFileSync(name, 'utf8')), name).toEqual([]);
   }
 });

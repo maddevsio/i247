@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { findingAreas } from '../../src/findings/local-areas.js';
 import { directoryHealth } from '../../src/state/directory-health.js';
-import { cleanState } from '../../src/state/state-maintenance.js';
+import { cleanState } from '../../src/state/maintenance.js';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
 
 it('registers both schemas with real directory checks and preserves historical observations during cleanup', () => {

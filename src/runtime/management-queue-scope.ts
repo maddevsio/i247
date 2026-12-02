@@ -2,7 +2,7 @@ import type { FactoryConfig } from '../config/config.js';
 
 export function queueCapacity(config: FactoryConfig) {
   const management = config.t3?.management;
-  return management && management.params.issue === undefined && config.tasks.driver === 'native'
+  return management && management.params.issue === undefined && (config.tasks.driver === 'native' || config.workflow?.management !== undefined)
     ? config.tasks.maxActive ?? null
     : null;
 }

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -47,12 +47,19 @@ esac
   if (!execute(binary, ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Installed target config discovery failed');
   const runtime = join(temp, 'runtime');
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
-  execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', resolve('i247.bootstrap.yaml')], temp);
+  const bootstrapRoot = join(temp, 'bootstrap');
+  mkdirSync(bootstrapRoot);
+  execute('git', ['init', '--quiet'], bootstrapRoot);
+  writeFileSync(join(bootstrapRoot, '.gitignore'), '/.i247/\n');
+  const bootstrap = join(bootstrapRoot, 'i247.yaml');
+  copyFileSync(resolve('i247.bootstrap.yaml'), bootstrap);
+  copyFileSync(resolve('README.md'), join(bootstrapRoot, 'README.md'));
+  execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', bootstrap], temp);
   if (execute(join(runtime, 'bin/i247'), ['--version'], temp).trim() !== source) throw new Error('Activated launcher did not report the package SHA');
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime target config discovery failed');
   execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', join(target, 'i247.yaml')], target);
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime repair did not preserve target config');
-  if (!existsSync(join(temp, 't3/workflows/i247-management.38.ts'))) throw new Error('Package update did not mount the management workflow');
+  if (!existsSync(join(temp, 't3/workflows/i247-management.44.ts'))) throw new Error('Package update did not mount the management workflow');
   if (process.env.GITHUB_ENV) {
     const adapter = join(temp, 'i247-conformance');
     writeFileSync(adapter, `#!/bin/sh\nset -eu\nroot=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)\nexec "$I247_CONFORMANCE_NODE" "$root/prefix/node_modules/i247/bin/i247.mjs" "$@"\n`, { mode: 0o755 });

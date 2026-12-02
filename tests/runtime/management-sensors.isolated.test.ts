@@ -1,10 +1,10 @@
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
-import { loadConfig } from '../../src/config/config-file.js';
-import { boundedManagementSensorLists, roleSensorLists, managementSensorListsFromPath, readManagementSensors, validateRoleSensorLists } from '../../src/runtime/management-sensors.js';
+import { loadConfig } from '../../src/config/file.js';
+import { boundedManagementSensorLists, roleSensorLists, managementSensorListsFromPath, readManagementSensors, readScheduledManagementSensors, validateRoleSensorLists } from '../../src/runtime/management-sensors.js';
 import { managementKey, recordManagementRun } from '../../src/runtime/management-state.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { startManagement } from '../../src/runtime/start-management.js';
 import * as worker from '../../src/sensors/sensor-process.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
@@ -99,8 +99,35 @@ it('keeps built-in inventory sensors out of periodic T3 turns and retains explic
     const selected = () => boundedManagementSensorLists(path, ['dispatcher'], []);
     writeFileSync(path, stringify(config));
     expect(selected()).toEqual([['host-load']]);
+    const scheduled = await readScheduledManagementSensors(path, 1, 'dispatcher', new AbortController().signal);
+    expect(scheduled.unverified).toEqual(expect.arrayContaining([
+      expect.objectContaining({ input: 'flow', reason: 'Full inventory requires a separate observation' }),
+    ]));
     config.sensors.flow = sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log("{}")'] });
     writeFileSync(path, stringify(config));
     expect(selected()).toEqual([['flow', 'host-load']]);
+  });
+});
+
+it('retains facts and supplies a retry command for a timed-out scheduled sensor', async () => {
+  await withStartupFixture(async ({ config, path }) => {
+    config.roles.dispatcher.sensors = ['sample-ok', 'sample-slow'];
+    config.sensors = Object.fromEntries(config.roles.dispatcher.sensors.map(id =>
+      [id, sensorConfigSchema.parse({ command: ['fixture'], timeoutMs: 50 })]));
+    writeFileSync(path, stringify(config));
+    const signal = new AbortController();
+    const acquire = vi.spyOn(worker, 'sensorProcess').mockImplementation(async (_config, _project, id) => {
+      if (id === 'sample-ok') return { confirmed: 1 };
+      throw new worker.SensorAcquisitionFailure({ status: 'pending/slow', reason: 'Observation exceeded its 50 ms deadline' });
+    });
+    const observed = await readScheduledManagementSensors(path, 1, 'dispatcher', signal.signal);
+    expect(acquire.mock.calls.map(call => call[6])).toEqual([signal.signal, signal.signal]);
+    expect(observed.confirmed).toMatchObject([{ id: 'sample-ok', data: { confirmed: 1 } }]);
+    expect(observed.unverified).toEqual([{
+      input: 'sample-slow', reason: 'Observation exceeded its 50 ms deadline',
+      retry: `i247 sense --config '${path}' --sensor sample-slow --role dispatcher --format json`,
+    }]);
+    signal.abort(new Error('cancelled pass'));
+    await expect(readScheduledManagementSensors(path, 1, 'dispatcher', signal.signal)).rejects.toThrow('cancelled pass');
   });
 });

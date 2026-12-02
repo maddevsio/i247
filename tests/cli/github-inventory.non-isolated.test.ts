@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-import inventory from '../../src/github/github-inventory.json' with { type: 'json' };
+import inventory from '../../src/github/inventory.json' with { type: 'json' };
 
 it('prints the same reviewed fixtures in text and JSON without contacting GitHub', async () => {
   const write = vi.fn<(text: string) => void>();

@@ -35,6 +35,13 @@ superseded_by: null
 - Read API — src/config/workflow.ts resolves roles and outcome rows; absent workflow returns undefined for legacy projects.
 - Adoption — existing process tooling retains its behavior; issues #440 and #442 adopt the model separately.
 
+- Executable route — `workflow.management` enables one task graph. Transition conditions name engine outcomes. Stage IDs remain configurable.
+- Operation binding — A stage owner selects the operation through a role, a decision policy, or the required CI contract.
+- Management routes — The entrypoint, blocker recipient, schedules, assignment owner and delivery owner are set separately.
+- Runtime gates — Operations check permissions and evidence at their boundaries.
+- Scheduler compatibility — External scheduler installations retain their scheduler and descriptive workflow configuration.
+- State — Declarative management cutover starts with fresh state.
+
 ## Why
 
 - References keep existing policy in one place instead of creating competing sources.

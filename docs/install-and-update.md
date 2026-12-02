@@ -4,6 +4,56 @@ The [STOP-before-update decision](adr/active/stop-before-runtime-update.md)
 defines the management lifecycle around runtime activation, including what
 must be saved before update and how a replacement management run resumes.
 
+## Operator sequence
+
+| Current state | Action | Expected result |
+| --- | --- | --- |
+| Management is running | Run `i247 stop` for this installation. | STOP prevents new admissions. In-flight delivery or CI saves its checkpoint at the next guard. |
+| STOP is active | Verify that the management run has stopped and required checkpoints are saved. Run the update command for the intended source or package. | The updater validates and prepares the release before activation. |
+| The new runtime is active | Run `i247 start` for the same configuration. | The replacement management run restores saved candidates and checks their exact revisions before delivery. |
+
+## First declarative management release
+
+Validate the intended YAML with `i247 config check`. Stop the previous
+management run and confirm that active assignments and pending delivery writes
+have reached a safe disposition. Retain its release, configuration and SQLite
+state together for rollback. Choose a fresh ignored or external
+`state.directory` for the declarative release before installing it.
+
+On subsequent STOP and restart of a declarative installation, use that same
+directory to recover its exact candidates, assignment bindings, stages and
+pending reports. See the [configuration guide](configuration.md#declarative-management-and-task-routes)
+for role routing and schedule fields.
+
+The updater mounts a new workflow revision alongside earlier revisions in
+the same T3 data directory. An update from v43 to v44 uses the usual
+STOP, update and start sequence with the existing declarative state
+directory. Leave the mounted v43 files and their forwarding entries in place
+so earlier runs can still resolve their workflow definitions.
+
+## Inspect installed workflow files
+
+For a newly mounted revision, i247 writes `.i247-install.json` in the
+revision directory. The marker lists file paths relative to the T3
+`workflows` directory, including the forwarding entries, and their SHA-256
+digests. Existing unmarked revisions remain unmarked. A revision directory
+can also contain files from other sources.
+
+To preview the recorded files, set `workflow_home` to the T3 data directory
+used by the installation and read its marker:
+
+```sh
+jq -r '.files | to_entries[] | [.key, .value] | @tsv' "$workflow_home/workflows/v44/.i247-install.json"
+```
+
+The preview establishes the recorded installation contents. Before planning
+removal, reconcile those contents with the current and previous releases of
+every installation sharing that T3 directory, retained releases needed for
+recovery, and T3 run or launch references. A T3 run listing alone cannot
+enumerate installations or their rollback slots. Treat missing markers,
+unknown references, and changed or unlisted files as reasons to preserve the
+affected files. Install and update leave mounted files in place.
+
 ## Update from a client package
 
 Use a retained package and its trusted source SHA and SHA-256 digest. An optional
@@ -76,9 +126,7 @@ and PR numbers for each project being served. Missing fields or a missing
 manifest refuse the update with exit 2; supply all four fields before retrying.
 The candidate must understand the selected configuration schema. Smoke reads the
 candidate's own command catalog and runs briefing, task-status, pr-status,
-capacity and board. A revision without board prints `board: not provided by this
-revision`; other missing commands fail closed. No board implementation is added
-by the installer. External capacitySource commands are refused because they can
+capacity and board. Missing commands fail closed unless the candidate catalog marks the smoke route as unavailable. External capacitySource commands are refused because they can
 write outside the smoke boundary.
 
 When using a separate YAML for smoke, give it a dedicated state directory. For
@@ -183,33 +231,12 @@ and GitHub process boundaries.
 Existing legacy storage is reused in place; new installations use i247. See
 [rename compatibility](adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.
 
-## Migrating across the domain-directory cutover (#302)
-
-The new updater discovers each revision's catalog independently, accepting either
-`src/commands/commands.json` or the previous `src/commands.json`. Both layouts can
-participate in the same smoke comparison; existing releases are never rewritten.
-The pre-cutover updater only understands the flat catalog and cannot install the
-new layout. For this one-time migration, first update the clean primary checkout
-to the merged `origin/main`, then run its Make target with your checkout, configuration and runtime paths.
-
-```sh
-cd /path/to/i247-checkout
-make update-from-source \
-  CONFIG=/path/to/i247-checkout/i247.yaml \
-  RUNTIME="$HOME/.local/share/i247/runtime" \
-  REF=origin/main
-```
-
-This is an operator migration step after merge, not a development verification
-command. Regression tests exercise flat-current/grouped-release and the reverse
-with isolated filesystem fixtures and controlled process boundaries.
-
 ## Upgrading across removal of `--project` (#819)
 
 The old verified updater puts `--project` in the candidate's smoke commands.
 The new candidate refuses that option. For this one-time upgrade after merge,
 update the clean primary checkout to the merged `origin/main` and run
-`make update-from-source` using the variables in the command above. The updater derives the candidate's
+`make update-from-source` using the verified source update command in this guide. The updater derives the candidate's
 identity from the explicit config and supplies the retired selector only to the retained release when its
 catalog advertises it. Resume verified-runtime updates after activation.
 
@@ -238,15 +265,11 @@ roles:
     sensors: [flow]
 ```
 
-The management workflow captures the lists at startup. Edit YAML and start a new
-management run to change the lists. Each pass receives its own structured
-observations, including unavailable readings. This does not restore the
-legacy schedule-health feed or the separate owner digest.
-
-The management workflow selects its role IDs from the topology and their
-capabilities. Set `roles.<roleId>.observationIntervalMs` on both selected roles
-for continuous passes. Existing YAML with `t3.management.intervals` remains
-valid. Choose one format per installation.
+Managed role passes select sensors from the current role configuration. Each
+pass receives available observations and a retry command for inputs that could
+not be verified in its bounded acquisition. Use
+`workflow.management.schedules` for cadence and session mode. Queue polling
+runs independently of these passes.
 
 The tracked configuration names its local selectors and owner Telegram
 credentials in [.env.example](../.env.example). Pass the environment to the
@@ -276,11 +299,8 @@ environment entries. For example, set `I247_T3_PROJECT` from
 `${{ vars.I247_T3_PROJECT }}` and `I247_TELEGRAM_TOKEN` from
 `${{ secrets.I247_TELEGRAM_TOKEN }}`. The CLI uses that environment directly.
 
-Management v22 starts `i247-task-implementation`. A candidate can return to its
-bound implementer after an identified repository CI failure, a published
-review change request, or a published acceptance refusal. Each rework turn must
-return a different head on the same PR. The workflow rechecks the assignment,
-STOP, exact CI and independent decisions. It allows up to three rework turns
-and stops for ambiguous or infrastructure CI outcomes. Installed v12 task
-assets remain available to existing runs. Delivery admission is the final
-step and does not merge the PR.
+Management starts the task workflow for each admitted issue. The declared stage
+graph determines which operation follows a recorded candidate, an exact CI
+result, or an independent decision. A rework edge can return the task to the
+bound implementer. Delivery is complete after observation verifies the exact
+merge and issue closure. See the [task lifecycle](architecture.md#task-lifecycle).
