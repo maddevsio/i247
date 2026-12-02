@@ -28,8 +28,8 @@ it('resolves configured passes and checks the current run and STOP', async () =>
     expect(periodicManagementRunning(path, 'other')).toBe(false);
     await verifyDurablePasses(config, path, key, role);
     await stopManagement(config, key);
-    expect(periodicManagementRunning(path, 'replacement')).toBe(false);
-    await expect(claimPeriodicRole(path, 'replacement', 'signal-reader', 'step-after-stop')).resolves.toMatchObject({ kind: 'stopped' });
+    expect(periodicManagementRunning(path, 'recovered')).toBe(false);
+    await expect(claimPeriodicRole(path, 'recovered', 'signal-reader', 'step-after-stop')).resolves.toMatchObject({ kind: 'stopped' });
   });
 });
 
@@ -64,8 +64,17 @@ async function verifyDurablePasses(config: Parameters<typeof recordManagementRun
     await expect(claim('replacement', 'initial')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });
     clock.mockReturnValue(10_000 + 3 * interval);
     await expect(claim('replacement', 'retry')).resolves.toMatchObject({ kind: 'report', reportId: 'run/second', report: 'Saved report' });
-    await finishPeriodicReport(path, role, 'replacement/retry', true);
+    await updateManagement(config, key, database => {
+      database.prepare('UPDATE management_run SET run = ? WHERE key = ?').run('recovered', key);
+    });
+    expect(reportState()).toEqual({ delivery: 'sending', report: 'Saved report' });
+    await expect(claim('recovered', 'too-early')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });
+    clock.mockReturnValue(10_000 + 4 * interval);
+    await expect(claim('recovered', 'redeliver')).resolves.toMatchObject({ kind: 'report', reportId: 'run/second' });
+    await finishPeriodicReport(path, role, 'replacement/retry', false);
+    expect(reportState()).toEqual({ delivery: 'sending', report: 'Saved report' });
+    await finishPeriodicReport(path, role, 'recovered/redeliver', true);
     expect(reportState()).toEqual({ delivery: 'delivered', report: 'Saved report' });
-    await expect(claim('replacement', 'next')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });
+    await expect(claim('recovered', 'next')).resolves.toMatchObject({ kind: 'wait', waitMs: interval });
   } finally { clock.mockRestore(); }
 }

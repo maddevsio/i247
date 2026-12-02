@@ -46,9 +46,15 @@ export function claimPeriodicRole(path: string, run: string, role: string, step:
     database.prepare('INSERT OR IGNORE INTO workflow_periodic_role (role, due) VALUES (?, ?)').run(role, now + interval);
     const row = database.prepare('SELECT * FROM workflow_periodic_role WHERE role = ?').get(role)!;
     if (row.report_to === settings.reportTo && row.report && ['pending', 'retry', 'sending'].includes(String(row.delivery))) {
-      if (row.delivery === 'sending' && row.delivery_claim !== claim) return instruction('wait', interval);
-      if (row.delivery === 'retry' && Number(row.due) > now) return instruction('wait', Number(row.due) - now);
-      if (row.delivery !== 'sending') {
+      const previous = String(row.delivery_claim);
+      const sameAttempt = row.delivery === 'sending' && previous === claim;
+      if (row.delivery === 'sending' && !sameAttempt && previous.slice(0, previous.lastIndexOf('/')) === run) {
+        return instruction('wait', interval);
+      }
+      if (!sameAttempt && row.delivery !== 'pending' && Number(row.due) > now) {
+        return instruction('wait', Number(row.due) - now);
+      }
+      if (!sameAttempt) {
         database.prepare("UPDATE workflow_periodic_role SET delivery = 'sending', delivery_claim = ?, due = ? WHERE role = ?").run(claim, now + interval, role);
       }
       return instruction('report', 0, String(row.report), String(row.claim));
