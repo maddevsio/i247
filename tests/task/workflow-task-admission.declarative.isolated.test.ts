@@ -17,7 +17,8 @@ it('projects the declared management owners and explicit task operations onto th
     } });
     yaml.setIn(['roles', 'publisher'], yaml.getIn(['roles', 'coordinator']));
     yaml.setIn(['workflow', 'stages', 'delivery', 'owner', 'roles'], ['publisher']);
-    yaml.setIn(['workflow', 'management', 'escalations', 'taskBlocked'], 'coordinator');
+    yaml.setIn(['workflow', 'management', 'escalations', 'taskBlocked'], 'reviewer');
+    yaml.deleteIn(['workflow', 'management', 'schedules']);
     writeFileSync(path, String(yaml));
     const config = loadConfig(path);
     const key = managementKey(path);
@@ -27,7 +28,7 @@ it('projects the declared management owners and explicit task operations onto th
     expect(admitted?.issue).toBe(878);
     await expect(managementRoute(path)).resolves.toMatchObject({
       coordinator: { role: 'coordinator' },
-      declarative: { delivery: { role: 'publisher', stage: 'delivery', projectMerge: false }, blocker: { role: 'coordinator' } },
+      declarative: { delivery: { role: 'publisher', stage: 'delivery', projectMerge: false }, blocker: { role: 'reviewer' } },
     });
     const task = implementationRoute(path, 878);
     expect(task.role).toBe('implementer');

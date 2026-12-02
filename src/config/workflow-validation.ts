@@ -128,7 +128,9 @@ function validateManagement(config: FactoryConfig, management: NonNullable<NonNu
     if (!Object.hasOwn(config.roles, role)) configProblem(field, `Unknown role: ${role}`, 'Use a configured role', Object.keys(config.roles));
   };
   const managed = new Set([management.entrypoint]);
-  configuredRole(management.entrypoint, `${path}.management.entrypoint`);
+  if (!config.roles[management.entrypoint].permissions.includes('supervision.read')) {
+    configProblem(`${path}.management.entrypoint`, 'Management entrypoint lacks supervision.read', 'Bind a configured role with supervision.read', Object.keys(config.roles));
+  }
   for (const schedule of Object.values(management.schedules)) {
     if (schedule.session === 'managed') managed.add(schedule.run);
   }
@@ -136,7 +138,7 @@ function validateManagement(config: FactoryConfig, management: NonNullable<NonNu
     configuredRole(role, field);
     if (!managed.has(role)) configProblem(field, 'Recipient has no managed thread', 'Use the entrypoint or add a managed schedule for the recipient', management.entrypoint);
   };
-  recipient(management.escalations.taskBlocked, `${path}.management.escalations.taskBlocked`);
+  configuredRole(management.escalations.taskBlocked, `${path}.management.escalations.taskBlocked`);
   for (const [id, schedule] of Object.entries(management.schedules)) {
     const at = `${path}.management.schedules.${id}`;
     configuredRole(schedule.run, `${at}.run`);

@@ -190,8 +190,14 @@ it.each([
   ['unknown schedule role', /schedules.supervision.run: Unknown role/, (config: ReturnType<typeof parseDocument>) => {
     config.setIn(['workflow', 'management', 'schedules', 'supervision', 'run'], 'missing');
   }],
-  ['blocker recipient', /escalations.taskBlocked: Recipient has no managed thread/, (config: ReturnType<typeof parseDocument>) => {
-    config.setIn(['workflow', 'management', 'escalations', 'taskBlocked'], 'reviewer');
+  ['unknown blocker recipient', /escalations.taskBlocked: Unknown role/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'management', 'escalations', 'taskBlocked'], 'missing');
+  }],
+  ['entrypoint permission', /management.entrypoint: Management entrypoint lacks supervision.read/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'management', 'entrypoint'], 'reviewer');
+  }],
+  ['unscheduled report recipient', /schedules.audit.reportTo: Recipient has no managed thread/, (config: ReturnType<typeof parseDocument>) => {
+    config.setIn(['workflow', 'management', 'schedules', 'audit'], { every: '1d', run: 'reviewer', session: 'separate', reportTo: 'reviewer' });
   }],
   ['managed report', /schedules.supervision.reportTo: Managed passes already report/, (config: ReturnType<typeof parseDocument>) => {
     config.setIn(['workflow', 'management', 'schedules', 'supervision', 'reportTo'], 'coordinator');
@@ -272,17 +278,20 @@ it('briefs optional schedules, a separate recipient and the named CI gate', () =
   try {
     const yaml = parseDocument(renderInitialConfig(directory.path, workflow).text);
     yaml.deleteIn(['workflow', 'management', 'schedules']);
+    yaml.setIn(['workflow', 'management', 'escalations', 'taskBlocked'], 'reviewer');
     yaml.deleteIn(['ci', 'waitMax']);
-    yaml.deleteIn(['githubReadiness', 'taskDefaults', 'outcomes', 2, 'requiredForDelivery']);
+    yaml.setIn(['githubReadiness', 'taskDefaults', 'outcomes', 2, 'requiredForDelivery'], false);
     const read = () => {
       const config = parseConfig(yaml.toJS(), directory.path);
       return workflowSequence(startupInputs(config, 'coordinator', config.id));
     };
-    expect(read()).toContain('Schedules none');
+    expect(read()).toContain('Task blockers go to reviewer. Schedules none');
     expect(read()).toContain('ci (required-ci)');
     yaml.setIn(['workflow', 'management', 'schedules', 'audit'], {
       every: '1d', run: 'reviewer', session: 'separate', reportTo: 'supervisor',
     });
     expect(read()).toContain('audit runs reviewer every 1d in a separate session, reports to supervisor');
+    yaml.deleteIn(['workflow', 'stages', 'delivery', 'requires', 2]);
+    expect(read).toThrow('Missing preceding evidence: TASK-REVIEW');
   } finally { directory.remove(); }
 });
