@@ -50,6 +50,9 @@ it('reads a single ready-labelled page without fetching PRs or CI', async () => 
     expect(read).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('issues(first:20,after:$cursor,states:OPEN,labels:[$ready]'),
       { owner: 'team', name: 'target', ready: 'i247:ready', active: 'in-progress' });
     expect(read.mock.lastCall![0]).not.toMatch(/pullRequests|checkSuites/);
+    expect(observeReadyWork(config, new Set([1]), { cursor: null, waiting: false, queue: true })?.skipped).toEqual([
+      { issue: 6, reason: 'native issue type missing; set the GitHub issue type with i247 task-edit --type.' },
+    ]);
   });
 });
 

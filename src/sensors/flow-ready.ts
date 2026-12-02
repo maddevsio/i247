@@ -67,7 +67,7 @@ function readReadyPage(config: FactoryConfig, repository: string, activeLabel: s
 }
 
 function projectReadyPage(config: FactoryConfig, contract: NonNullable<FactoryConfig['githubReadiness']>,
-  observed: z.infer<typeof response>['repository'], occupied: ReadonlySet<number>, waiting: boolean, observeLabels: boolean) {
+  observed: z.infer<typeof response>['repository'], occupied: ReadonlySet<number>, waiting: boolean, queue: boolean) {
   const issues = observed.issues;
   const triage: number[] = [];
   const unverified: number[] = [];
@@ -80,7 +80,7 @@ function projectReadyPage(config: FactoryConfig, contract: NonNullable<FactoryCo
     let approved: boolean;
     try {
       const intake = intakeStatus(contract, issue, label, Boolean(hasReady));
-      if (!intake.requirements) {
+      if (queue && !intake.requirements) {
         skipped.push({ issue: issue.number, reason: 'No valid requirements snapshot. Fix the issue scope with i247 task-edit before requeuing it.' });
         return [issue.number, false] as const;
       }
@@ -90,11 +90,11 @@ function projectReadyPage(config: FactoryConfig, contract: NonNullable<FactoryCo
       return [issue.number, null] as const;
     }
     if (!approved) triage.push(issue.number);
-    const ready = approved && readyState(config, issue, occupied, waiting, observeLabels, skipped);
-    if (ready === null && observeLabels && config.tasks.driver === 'labels') unverified.push(issue.number);
+    const ready = approved && readyState(config, issue, occupied, waiting, queue, skipped);
+    if (ready === null && queue && config.tasks.driver === 'labels') unverified.push(issue.number);
     return [issue.number, ready] as const;
   });
-  return { states, ...(skipped.length ? { skipped } : {}), ...(triage.length ? { triage } : {}), ...(unverified.length ? { unverified } : {}), complete: !issues.pageInfo.hasNextPage, cursor: issues.pageInfo.endCursor, external: observed.active.nodes.map(issue => issue.number) };
+  return { states, ...(queue && skipped.length ? { skipped } : {}), ...(triage.length ? { triage } : {}), ...(unverified.length ? { unverified } : {}), complete: !issues.pageInfo.hasNextPage, cursor: issues.pageInfo.endCursor, external: observed.active.nodes.map(issue => issue.number) };
 }
 
 function queueQueryOptions(config: FactoryConfig, page?: { cursor: string | null; waiting: boolean }): Record<string, string> {
@@ -102,7 +102,7 @@ function queueQueryOptions(config: FactoryConfig, page?: { cursor: string | null
   return page?.cursor ? { ready, cursor: page.cursor } : { ready };
 }
 
-function readyState(config: FactoryConfig, issue: z.infer<typeof node>, active: ReadonlySet<number>, waiting: boolean, observeLabels: boolean, skipped: { issue: number; reason: string }[]) {
+function readyState(config: FactoryConfig, issue: z.infer<typeof node>, active: ReadonlySet<number>, waiting: boolean, queue: boolean, skipped: { issue: number; reason: string }[]) {
   const labels = issue.labels.nodes.map(label => label.name);
   if (active.has(issue.number) || admissionRefusal(waiting ? queueAdmissionLabels(labels, config.policy) : labels, config.policy)) return false;
   try {
@@ -117,7 +117,7 @@ function readyState(config: FactoryConfig, issue: z.infer<typeof node>, active: 
     skipped.push({ issue: issue.number, reason: problem });
     return false;
   }
-  if (labelsMode) return labelDependencyState(config, issue, observeLabels);
+  if (labelsMode) return labelDependencyState(config, issue, queue);
   if (issue.blockedBy.nodes.some(blocker => blocker.state === 'OPEN')) return false;
   return issue.blockedBy.pageInfo.hasNextPage ? null : true;
 }
