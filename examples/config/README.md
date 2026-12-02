@@ -1,7 +1,7 @@
 # Declarative configuration examples
 
 - [Batch delivery with product acceptance](batch-with-acceptance.yaml) uses trusted READY, independent review, product acceptance, and batch delivery.
-- [Project merge with periodic reporting](project-merge-with-periodic-report.yaml) uses ordinary READY, independent review, a project-owned merge, and a separate daily pass that reports to the supervisor.
+- [Project merge with periodic reporting](project-merge-with-periodic-report.yaml) uses labels and ordinary READY, independent review, a project-owned merge, and a separate daily pass that reports to the supervisor. It opts in to CI carryover for proven disjoint base merges.
 
 Both examples start CI for the exact candidate and allow independent review while CI runs. Delivery waits for both results. Role permissions apply to the role that owns each operation.
 

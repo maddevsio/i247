@@ -133,6 +133,7 @@ delivery:
   # serial sends one decided PR per candidate CI; batch groups up to batch.max.
   strategy: serial
   freshness: merge-result
+  # For head-contains-base only, opt in to proven clean catch-ups with carryCiAcrossCleanBaseMerge: true.
   batch:
     max: 3 # Applies to explicit batch; omitted strategy uses legacy max-based behavior.
   # Durable queue location, polling limits and merge author identity.
@@ -145,7 +146,7 @@ delivery:
     commitAuthorEmail: factory@example.invalid
 root: .
 tasks:
-  driver: native # Required for the declarative READY queue.
+  driver: native # Use labels when native issue fields are unavailable.
   maxActive: 2
   stall:
     ownReturns: 3
