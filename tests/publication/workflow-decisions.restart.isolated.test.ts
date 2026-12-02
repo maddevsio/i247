@@ -6,7 +6,7 @@ import * as comments from '../../src/cli/verb-publication.js';
 import * as github from '../../src/pr/observation.js';
 import { publishWorkflowDecision, restoreWorkflowDecision } from '../../src/publication/workflow-decisions.js';
 import { launchManagement } from '../../src/runtime/restart-management.js';
-import { saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';
+import { resumeQueueCandidates, saveQueueCandidateOnStop } from '../../src/runtime/saved-queue-candidate.js';
 import { stopManagement } from '../../src/runtime/management-state.js';
 import * as receipts from '../../src/runtime/workflow-receipts.js';
 import * as admission from '../../src/task/workflow-task-admission.js';
@@ -53,11 +53,13 @@ it('keeps a published review and a completed but unpublished acceptance through 
       agent.mockResolvedValueOnce({ head, ...revision, verdict: 'accept', notes: '## Checked\nVerified acceptance.' });
       await expect(publishWorkflowDecision(path, assignment, candidate, 'acceptance', { threadId: 'acceptor' })).rejects.toThrow('STOP is active');
       expect(post).toHaveBeenCalledOnce();
-      await saveQueueCandidateOnStop(path, assignment, { ...revision, runId: 42, delivery: false });
+      await saveQueueCandidateOnStop(path, assignment, { ...revision, runId: 42, delivery: false, stage: 'review' });
       writeT3WorkflowJournal(root, [{ run: { ...run, parentRunId: null }, steps: [] }], run.runId);
       await launchManagement(config, path, key, () => ({ ...run, runId: 'next', status: 'running' }));
       const moved = { ...assignment, run: 'next/issue-878' };
       scope.mockResolvedValue(moved);
+      expect(await resumeQueueCandidates(path, 'next', { threadId: 'coordinator', environment: 'fixture' }))
+        .toMatchObject([{ assignment: moved, candidate, progress: { ...revision, stage: 'review' } }]);
       await expect(restoreWorkflowDecision(path, moved, candidate, 'review', { ...revision, base: head })).resolves.toBeNull();
       await expect(restoreWorkflowDecision(path, moved, candidate, 'review', revision)).resolves.toEqual(published);
       await expect(restoreWorkflowDecision(path, moved, candidate, 'acceptance', revision)).resolves.toMatchObject({ approved: true });
