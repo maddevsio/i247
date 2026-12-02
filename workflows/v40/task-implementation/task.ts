@@ -261,13 +261,21 @@ function* decide(input: Input, project: string, candidate: Candidate, checked: t
         return await (await decisions(input)).publishWorkflowDecision(configPath, assignment, candidate, purpose, result.thread, attempt, recheck, signal);
       } catch (error) {
         signal.throwIfAborted();
-        if (input.stage && error instanceof Error && error.message === 'Decision does not identify the current exact CI revision.') {
+        if (input.stage && decisionRevisionChanged(error)) {
           return { approved: false, publication: 'The exact CI revision changed before publication. Recheck current base and tested SHA before resubmitting.' };
         }
         throw error;
       }
     },
     { progress, finish: true });
+}
+
+function decisionRevisionChanged(error: unknown) {
+  return error instanceof Error && [
+    'Decision does not identify the current exact CI revision.',
+    'Decision and delivery admission require current exact-candidate CI: merge_result_base_stale',
+    'Decision and delivery admission require current exact-candidate CI: head_behind_main',
+  ].includes(error.message);
 }
 
 function* restoreDecision(input: Input, candidate: Candidate, checked: typeof ci.Type, purpose: 'review' | 'acceptance', key: string) {

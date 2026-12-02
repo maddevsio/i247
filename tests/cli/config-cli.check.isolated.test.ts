@@ -86,9 +86,9 @@ it.each([
     fs.writeFileSync(file, String(doc));
     const output: string[] = [];
     await cli.runCli(['config', 'check', '--config', file, '--format', 'json'], line => output.push(line));
-    const expected = key.endsWith('.sensors') ? key + '[0]'
-      : key.endsWith('.session') ? 'roles.supervisor.sensors'
-      : key.replace(/\.transitions\.(\d+)\./, '.transitions[$1].');
+    let expected = key.replace(/\.transitions\.(\d+)\./, '.transitions[$1].');
+    if (key.endsWith('.sensors')) expected += '[0]';
+    if (key.endsWith('.session')) expected = 'roles.supervisor.sensors';
     expect(JSON.parse(output.join(''))).toMatchObject({ valid: false });
     expect(JSON.parse(output.join(''))).toHaveProperty('problems.0.path', expect.stringContaining(expected));
     expect(JSON.parse(output.join(''))).toHaveProperty('problems.0.expected', expect.stringMatching(/./));

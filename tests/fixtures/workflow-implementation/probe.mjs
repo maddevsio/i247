@@ -12,7 +12,8 @@ const deliveryCorrection = failure === 'declarative-delivery-correction';
 const declarativeQueue = failure === 'declarative-ready-docs' || projectDelivery || deliveryCorrection;
 const stopOnReviewRetry = failure === 'declarative-review-to-ci-stop';
 const retryReview = failure === 'declarative-review-to-ci' || stopOnReviewRetry;
-const declarative = declarativeQueue || retryReview || ['declarative-green', 'declarative-rework'].includes(failure);
+const decisionRevisionMoves = failure === 'declarative-decision-revision-change';
+const declarative = declarativeQueue || retryReview || decisionRevisionMoves || ['declarative-green', 'declarative-rework'].includes(failure);
 const configuredRoute = {
   initial: 'edit-docs',
   stages: [
@@ -311,6 +312,7 @@ const fixture = {
   publish: async (_path, _assignment, selected, purpose, thread, attempt, recheck) => {
     const receipt = recheck ? `${purpose}-recheck-${recheck}${attempt ? `-${attempt}` : ""}` : attempt ? `${purpose}-${attempt}` : purpose;
     assert.equal(thread.threadId, `briefing-${receipt}`);
+    if (decisionRevisionMoves && !attempt) throw new Error('Decision does not identify the current exact CI revision.');
     events.push({ name: 'decision-receipt', head: selected.head, purpose, attempt });
     const approved = failure === 'acceptance-limit' ? purpose === 'review' : selected.head === after || purpose !== (failure === 'infinite' ? 'acceptance' : failure.replace('overlap-', ''));
     return { approved: approved && !(failure === 'declarative-rework' && attempt === 0) && !(retryReview && !attempt), publication: verdictUrl };
@@ -1007,8 +1009,8 @@ try {
   } else if (declarative) {
     const result = await execute(task.run(input));
     assert.equal(result.status, 'accepted');
-    assert.equal(result.head, failure === 'declarative-rework' ? after : before);
-    assert(events.some(event => event.name === 'rework-implementation-1') === (failure === 'declarative-rework'));
+    assert.equal(result.head, failure === 'declarative-rework' || decisionRevisionMoves ? after : before);
+    assert(events.some(event => event.name === 'rework-implementation-1') === (failure === 'declarative-rework' || decisionRevisionMoves));
     if (retryReview) {
       assert(events.some(event => /ci-0-revisit-.*-initial/.test(event.name)));
       assert.equal(events.filter(event => event.name === 'decision-receipt').length, 2);
