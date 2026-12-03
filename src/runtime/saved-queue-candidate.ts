@@ -12,7 +12,10 @@ import { assignmentRun, managementKey, managementStopped, recordedManagementRun,
 import type { WorkflowAssignment, WorkflowThread } from './management-state-types.js';
 
 const checkpoint = 'suspended-candidate-';
-const terminalDelivery = z.object({ reason: z.string().nullable(), report: z.string(), notified: z.boolean() });
+const terminalDelivery = z.object({
+  reason: z.string().nullable(), report: z.string(), notified: z.boolean(),
+  receipt: z.object({ run: z.string(), name: z.string(), threadId: z.string() }).optional(),
+});
 const progressSchema = z.object({
   base: commitShaSchema.nullable(), tested: commitShaSchema.nullable(), runId: githubNumberSchema.nullable(), delivery: z.boolean(), stage: z.string().min(1).optional(),
   terminal: terminalDelivery.optional(),

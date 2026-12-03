@@ -393,6 +393,7 @@ const queuedCandidate = selected => ({ ...candidate(before), pr: selected.issue 
 async function checkDeliveryNotice(input) {
   const refusal = failure === 'delivery-notice-refusal';
   const beforeNotice = failure === 'delivery-notice-stop-before';
+  const interrupted = failure === 'delivery-notice-interrupted-confirmation';
   const coordinator = { ...worker, threadId: 'current-managed-coordinator' };
   const lane = { ...queueLane(input), coordinator, delivery: { role: 'publisher', thread: supervisor, stage: 'ship' } };
   const saved = { assignment, worker, candidate: candidate(before) };
@@ -407,6 +408,9 @@ async function checkDeliveryNotice(input) {
     savedQueue: () => [{ ...saved, progress }],
     saveCandidate: (_path, _assignment, value) => {
       if (!value?.terminal) return stopped;
+      if (interrupted && lane.coordinator === coordinator && value.terminal.notified) {
+        throw new Error('STOP interrupted the confirmation write');
+      }
       progress = value;
       if (!refusal && lane.coordinator === coordinator && (beforeNotice || value.terminal.notified)) stopped = true;
       return stopped;
@@ -437,11 +441,18 @@ async function checkDeliveryNotice(input) {
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('runtime/management-observation.js', { recordManagementTaskOutcome: 'reportOutcome' });
   const { queuePasses } = await import('../../../workflows/v50/management/queue.ts');
-  assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
+  if (interrupted) {
+    await assert.rejects(runEffect(queuePasses(lane)), /STOP interrupted the confirmation write/);
+    assert.equal(progress.terminal.notified, false);
+  } else {
+    assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
+  }
   if (!refusal) {
     assert(!released);
     assert.equal(notices().length, beforeNotice ? 0 : 1);
+    if (beforeNotice || interrupted) await installDeliveryJournal(lane.run, notices()[0]);
     stopped = false;
+    lane.run = 'replacement-management-run';
     lane.coordinator = { ...coordinator, threadId: 'replacement-managed-coordinator' };
     assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
   }
@@ -454,6 +465,18 @@ async function checkDeliveryNotice(input) {
   assert(notice.brief.includes(refusal ? reason : 'pull request merged and the issue closed'));
   assert.equal(events.filter(event => event.name.endsWith('-retry')).length, refusal ? 4 : 0);
   assert(events.indexOf(notice) < events.findIndex(event => event.name === 'queue-1'));
+}
+
+async function installDeliveryJournal(runId, notice) {
+  const { writeT3WorkflowJournal } = await import('./journal.ts');
+  process.env.T3CODE_HOME = sandbox;
+  const source = new URL('../../../src/runtime/workflow-receipts.ts', import.meta.url);
+  writeFileSync(join(sandbox, 'runtime/workflow-receipts.js'), `export * from ${JSON.stringify(source.href)};`);
+  const steps = notice ? [{
+    name: notice.name, kind: 'agent', status: 'completed', threadId: notice.thread, environmentId: worker.environment,
+    result: { received: true },
+  }] : [];
+  writeT3WorkflowJournal(sandbox, [{ run: { runId, workflow: 'i247-management', parentRunId: null, status: 'stopped' }, steps }], runId);
 }
 
 async function checkQueueDelivery(input) {

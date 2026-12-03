@@ -66,7 +66,10 @@ async function retainDelivery(config: Parameters<typeof recordWorkflowCandidate>
   return rememberWorkflowDelivery(config, path, { assignment, candidate }, 'main', revision);
 }
 
-const terminal = { reason: null, report: 'PR merged and issue closed', notified: true };
+const terminal = {
+  reason: null, report: 'PR merged and issue closed', notified: true,
+  receipt: { run: prior.runId, name: 'queue-1-878-notify-delivery-outcome', threadId: coordinator.threadId },
+};
 const checkpoints = [reconciliation, null, { ...revision, runId: 42, delivery: false, stage: 'independent-review' }, { ...revision, runId: null, delivery: true }, { ...revision, runId: null, delivery: true, terminal }];
 
 it.each(checkpoints)('restores candidate, worker and checkpoint %j under one replacement management run', async progress => {

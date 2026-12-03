@@ -1,6 +1,9 @@
 import { runtime, scope, taskOperations } from '../shared.ts';
 
-const terminalDelivery = Schema.Struct({ reason: Schema.NullOr(Schema.String), report: Schema.String, notified: Schema.Boolean });
+const terminalDelivery = Schema.Struct({
+  reason: Schema.NullOr(Schema.String), report: Schema.String, notified: Schema.Boolean,
+  receipt: Schema.optional(Schema.Struct({ run: Schema.String, name: Schema.String, threadId: Schema.String })),
+});
 export const candidateProgress = Schema.Struct({
   base: Schema.NullOr(Schema.String), tested: Schema.NullOr(Schema.String),
   runId: Schema.NullOr(Schema.Number), delivery: Schema.Boolean, stage: Schema.optional(Schema.String), terminal: Schema.optional(terminalDelivery),

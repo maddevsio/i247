@@ -1,9 +1,9 @@
 import * as os from 'node:os';
 import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { cliCommand } from '../../src/runtime/cli-command.js';
-import { activeDispatchTask, readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyActiveTaskRun, verifyManagementAgentReceipt, verifyManagementQueueCoordinator, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
+import { activeDispatchTask, confirmedDeliveryNotice, readTaskAgentReceipt, verifyAcceptanceRetryAgent, verifyActiveTaskRun, verifyManagementAgentReceipt, verifyManagementQueueCoordinator, verifyRejectedAcceptance, verifyTaskAgentReceipt, verifyTerminalManagementRun } from '../../src/runtime/workflow-receipts.js';
 
 vi.mock('node:os', { spy: true });
 vi.mock('../../src/runtime/cli-command.js', () => ({ cliCommand: vi.fn() }));
@@ -20,6 +20,29 @@ const child = { run: { runId: 'child', workflow: 'i247-task', parentRunId: 'pare
   ...briefing, name: 'open-implementer', result: { briefingRead: true },
 }, { ...briefing, name: 'implementation', result: 'candidate' },
 { ...briefing, name: 'not-read', result: { briefingRead: false } }] };
+
+it('requires a completed acknowledgment from the original management agent step', () => {
+  const home = temporaryDirectory('delivery-notice-journal-');
+  onTestFinished(home.remove);
+  vi.stubEnv('T3CODE_HOME', home.path);
+  const receipt = { run: 'parent', name: 'notify', threadId: owner.threadId };
+  const accepted = { ...briefing, name: receipt.name, result: { received: true } };
+  const record = (step: typeof accepted, workflow = parent.run.workflow) => {
+    writeT3WorkflowJournal(home.path, [{ run: { ...parent.run, workflow, status: 'stopped' }, steps: [step] }], receipt.run);
+  };
+  record(accepted);
+  expect(confirmedDeliveryNotice(receipt)).toBe(true);
+  expect(confirmedDeliveryNotice({ ...receipt, name: 'missing' })).toBe(false);
+  expect(confirmedDeliveryNotice({ ...receipt, threadId: 'other' })).toBe(false);
+  record({ ...accepted, result: { received: false } });
+  expect(confirmedDeliveryNotice(receipt)).toBe(false);
+  record({ ...accepted, status: 'cancelled' });
+  expect(confirmedDeliveryNotice(receipt)).toBe(false);
+  record({ ...accepted, kind: 'step' });
+  expect(confirmedDeliveryNotice(receipt)).toBe(false);
+  record(accepted, 'i247-task');
+  expect(confirmedDeliveryNotice(receipt)).toBe(false);
+});
 
 function installT3Observations(observations: unknown) {
   vi.mocked(cliCommand).mockReturnValue([process.execPath, '-e',

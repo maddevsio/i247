@@ -9,22 +9,46 @@ export function terminalDeliveryProgress(issue: number, candidate: Candidate, st
   const repository = `https://github.com/${candidate.repository}`;
   const links = `${repository}/issues/${issue} and ${repository}/pull/${candidate.pr}`;
   const report = reason ? `Delivery refused for ${links}. ${reason}` : `Delivery verified for ${links}. The pull request merged and the issue closed.`;
-  return { ...candidate.ci, stage, runId: null, delivery: true, terminal: { reason, report, notified: false } };
+  return { ...candidate.ci, stage, runId: null, delivery: true, terminal: { reason, report, notified: false, receipt: undefined } };
 }
 
-export function* notifyTerminalDelivery(paths: typeof runtime.Type & { coordinator: T3Thread }, round: string,
+export function* notifyTerminalDelivery(paths: NoticeContext, round: string,
   assignment: typeof scope.Type, progress: DeliveryProgress) {
-  const { terminal } = progress;
-  if (yield* saveNotice(paths, `${round}-save-delivery-outcome`, assignment, progress)) return true;
-  if (terminal.notified) return false;
-  yield* roleTurn(paths.coordinator, T3.agent(`${round}-notify-delivery-outcome`, {
+  const name = `${round}-notify-delivery-outcome`;
+  const receipt = { run: paths.run, name, threadId: paths.coordinator.threadId };
+  const prepared = yield* prepareNotice(paths, round, assignment, progress, receipt);
+  if (prepared.stopped || prepared.notified) return prepared.stopped;
+  yield* roleTurn(paths.coordinator, T3.agent(name, {
     thread: paths.coordinator,
-    brief: `${terminal.report} Confirm receipt by returning received: true.`,
+    brief: `${progress.terminal.report} Confirm receipt by returning received: true.`,
     returns: Schema.Struct({ received: Schema.Literal(true) }),
   }));
   return yield* saveNotice(paths, `${round}-confirm-delivery-notice`, assignment, {
-    ...progress, terminal: { ...terminal, notified: true },
+    ...progress, terminal: { ...progress.terminal, receipt, notified: true },
   });
+}
+
+type NoticeContext = typeof runtime.Type & { run: string; coordinator: T3Thread };
+type NoticeReceipt = NonNullable<DeliveryProgress['terminal']['receipt']>;
+
+function prepareNotice(paths: NoticeContext, round: string, assignment: typeof scope.Type, progress: DeliveryProgress, receipt: NoticeReceipt) {
+  return T3.step(`${round}-prepare-delivery-notice`, { returns: Schema.Struct({ stopped: Schema.Boolean, notified: Schema.Boolean }) },
+    Effect.tryPromise(async () => {
+      const { terminal } = progress;
+      const notified = terminal.notified || await reconcileNotice(paths.runtimeRoot, terminal.receipt);
+      const operations = await taskOperations(paths.runtimeRoot);
+      const stopped = await operations.saveQueueCandidateOnStop(paths.configPath, assignment, {
+        ...progress, terminal: { ...terminal, notified, receipt: notified ? terminal.receipt : receipt },
+      });
+      return { stopped, notified };
+    }));
+}
+
+async function reconcileNotice(root: string, receipt: NoticeReceipt | undefined) {
+  if (!receipt) return false;
+  const source = new URL('../runtime/workflow-receipts.js', root);
+  const { confirmedDeliveryNotice } = await import(source.href) as typeof import('../../../src/runtime/workflow-receipts.js');
+  return confirmedDeliveryNotice(receipt);
 }
 
 function saveNotice(paths: typeof runtime.Type, step: string, assignment: typeof scope.Type, progress: CandidateProgress) {

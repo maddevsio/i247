@@ -54,6 +54,15 @@ export async function verifyTerminalManagementRun(runId: string, workflow: strin
   }
 }
 
+const deliveryAcknowledgment = z.object({ received: z.literal(true) });
+
+export function confirmedDeliveryNotice(receipt: { run: string; name: string; threadId: string }) {
+  const { run, steps } = observation.parse(readT3WorkflowSteps(receipt.run, [receipt.name]));
+  const [step] = steps;
+  return run.workflow === 'i247-management' && step?.kind === 'agent' && step.status === 'completed'
+    && step.threadId === receipt.threadId && deliveryAcknowledgment.safeParse(step.result).success;
+}
+
 export async function verifyTaskAgentReceipt(parentId: string, name: string, expected: WorkflowThread, briefing?: string, recheck?: number) {
   return (await readTaskAgentReceipt(parentId, name, expected, briefing, recheck)).result;
 }
