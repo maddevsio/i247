@@ -2,7 +2,7 @@ import { admissionLabel } from './task-edit-state.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import * as nativeTasks from './task-native.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { newTaskState } from './task-metadata.js';
+import { checkTaskBodyHeadroom, newTaskState } from './task-metadata.js';
 import { requestedPriority } from '../config/task-priority.js';
 import { taskState } from './task-state.js';
 import { readBodyState, readStoredBodyState, replaceBodyState } from '../publication/github-body.js';
@@ -45,7 +45,10 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   state.requests.push(command);
   payload.body = replaceBodyState(body, state, readiness.metadataBudgetBytes);
   const found = findCreation(repository, title, command.digest);
-  if (!found) ensureCreationLabels(project, repository, label);
+  if (!found) {
+    checkTaskBodyHeadroom(payload.body, state, readiness.metadataBudgetBytes, readiness.taskSections);
+    ensureCreationLabels(project, repository, label);
+  }
   const result = found?.issue ?? JSON.parse(execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/issues`, '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) })) as CreatedIssue;
   const endpoint = `repos/${repository}/issues/${result.number}`;
   const session = String(values.session);

@@ -157,9 +157,9 @@ it('refuses oversized requested input before any receipt or requirements PATCH',
 it('prunes for the requested edit before saving the start receipt', async () => {
   const s = edits.editing();
   const state = s.f.state();
-  state.requests = Array.from({ length: 20 }, (_, index) => ({ id: `old-${index}`, digest: 'a'.repeat(64), publication: null, operation: JSON.stringify({ historical: 'x'.repeat(1000) }) }));
+  state.requests = Array.from({ length: 20 }, (_, index) => ({ id: `old-${index}`, digest: 'a'.repeat(64), publication: null, operation: JSON.stringify({ historical: 'x'.repeat(1800) }) }));
   s.f.setState(state);
-  files.writeFileSync(s.input, edits.template.replace('New requirements.', 'x'.repeat(40000)));
+  files.writeFileSync(s.input, edits.template.replace('New requirements.', 'x'.repeat(26000)));
   const saved: string[] = [];
   s.f.afterWrite(endpoint => {
     if (endpoint.endsWith('/issues/8')) saved.push(s.f.issues.get(8)!.body);
@@ -171,4 +171,13 @@ it('prunes for the requested edit before saving the start receipt', async () => 
   expect(started.requests.length).toBeLessThan(21);
   expect(started.requests.at(-1)!.command).toMatchObject({ finishedAt: null, exit: null });
   expect(s.f.state().requests.at(-1)!.command).toMatchObject({ finishedAt: asymmetric.any(String), exit: 0 });
+});
+
+it('refuses an edit that would consume review headroom once the UTF-8 requirements are reconciled', () => {
+  const s = edits.editing();
+  const original = s.f.issues.get(8)!.body;
+  files.writeFileSync(s.input, edits.template.replace('New requirements.', 'я'.repeat(14500)));
+  expect(() => s.run()).toThrow(/Reconciled task body needs \d+ bytes, above the 60000-byte publication budget/);
+  expect(s.f.issues.get(8)!.body).toBe(original);
+  expect(s.f.calls.filter(call => call.patch)).toHaveLength(0);
 });

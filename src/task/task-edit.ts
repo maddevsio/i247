@@ -12,7 +12,7 @@ import { z } from 'zod';
 import * as fs from 'node:fs';
 import { historyProtection } from '../runtime/history-protection.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
-import { newTaskState } from './task-metadata.js';
+import { checkTaskBodyHeadroom, newTaskState } from './task-metadata.js';
 import { github, readinessForIssue, verifyBodyWriter } from '../pr/pr-observation.js';
 import * as commandLifecycle from '../cli/command-receipt.js';
 import * as bodyState from '../publication/github-body.js';
@@ -137,7 +137,6 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const { settings, readIssue, endpoint, original, source, actor, number, requirements, priority, requestedState, labels, intent, nativeChanges, recovery } = edit;
   let { state, body } = edit;
   verifyBodyWriter(settings);
-  if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
   if (JSON.stringify(readIssue()) !== JSON.stringify(original)) throw new VerbRefusal('Issue changed before edit; read again before retry');
   const now = new Date().toISOString();
   state ??= newTaskState(original.html_url, requirementsText(source, settings.taskSections), now);
@@ -158,6 +157,8 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   }
   // Budget the requested requirements and receipt before persisting any start.
   body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
+  if (!unchanged && receipt === proposed) checkTaskBodyHeadroom(body, state, settings.metadataBudgetBytes, settings.taskSections, protection);
+  if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
   if (receipt === proposed) {
     const started = bodyState.replaceBodyState(source, state, settings.metadataBudgetBytes, undefined, protection);
     github(endpoint, { body: started });
