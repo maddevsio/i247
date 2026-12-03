@@ -1,10 +1,9 @@
-# i247
+# Изделие 247
 
-Run `i247 hello` and follow its setup guidance. Run `i247 diagnostics` to
-check readiness. When diagnostics reports `workflow-ready`, the owner runs
-`i247 start`. See [the short startup route](docs/start.md).
+If you are an agent asked to start i247: run `i247 hello` and follow its
+`next:` to set up the target. Run `i247 diagnostics` to inspect readiness. See [the short startup route](docs/start.md).
 
-**i247** is an agent factory that works 24/7.
+**Изделие 247** (*Izdeliye 247*, “Product No. 247”) is an agent factory that works 24/7.
 It turns approved GitHub issues into pull requests with tests, independent review
 and product acceptance. The aim is to let people set direction while agents carry
 work through a visible, repeatable process.
@@ -17,9 +16,8 @@ Owner (human): intent and approved scope
     → Coordinator: assignments and progress
       → Specialists: implementation → independent review → acceptance
 
-GitHub: issue requirements, PRs and CI evidence
-i247: permissions, assignments, STOP and decision receipts in SQLite
-T3: workflow execution, checkpoints, role conversations and waits
+GitHub issues: requirements, assignments, decisions → PRs: changes and CI evidence
+T3 Code: agent conversations, execution and schedules
 ```
 
 The CLI enforces ownership and work transitions, and publishes evidence for the
@@ -48,26 +46,19 @@ From your target repository root, generate one project configuration:
 ```sh
 cd /path/to/your/project
 gh auth status
-i247 hello
-i247 init --defaults --t3-project YOUR_T3_PROJECT --t3-environment YOUR_T3_ENVIRONMENT_ID
+i247 init --defaults
 i247 config check
-i247 diagnostics
+i247 briefing --role supervisor
 ```
 
 `init` detects the repository, publishing login and workflow job names. Review the
-root `i247.yaml`, provider profiles and CI identity contract. Enable Workflows
-in T3 Labs and use a verified i247 runtime for authorized GitHub operations.
-For the tracked self-hosting configuration, supply `I247_T3_PROJECT` and
-`I247_T3_ENVIRONMENT_ID` to both i247 and the T3 workflow host.
-[.env.example](.env.example) lists the telemetry and notification inputs.
-The target's README supplies initial context. Configuration paths resolve
-relative to the config file, discovered upwards from the project root or a
-subdirectory.
+root `i247.yaml`, provider profiles and CI identity contract before starting the
+factory with `i247 hello`. The target's own README is its initial context; no i247
+internal docs need to be copied into it. Configuration paths resolve relative to
+the config file, discovered upwards from the project root or a subdirectory.
 Without a root `i247.yaml`, project commands refuse and point to `i247 init`. Use `--config /path/to/i247.yaml`
 to select another installation. The selected file supplies the project identity.
 `config check` validates locally. Add `--native` to check the native Priority catalog online.
-The owner starts a ready installation with `i247 start` and can activate STOP
-with `i247 stop`.
 
 Joining an existing factory: use your assigned role and follow briefing's `next:`.
 Briefing supplies guidance and grants no assignment. Static sections such as
@@ -75,39 +66,11 @@ Briefing supplies guidance and grants no assignment. Static sections such as
 and explicit live observations. Use `i247 help` for commands.
 
 Follow [from project X to a running factory](docs/onboarding.md) to review the
-configuration, prepare the GitHub contract and install a verified runtime.
+configuration, install a verified runtime and launch the first coordinator.
 The [bootstrap template](i247.bootstrap.yaml) explains optional fields.
 
 Browse [this factory's issues](https://github.com/maddevsio/i247/issues), or run
 `i247 board` for a read-only overview.
-
-## Contributing
-
-See the [contribution guide](CONTRIBUTING.md) for support questions, bug reports,
-proposals, security reporting and pull requests.
-
-## Admit an issue to this factory
-
-Apply the configured READY label after reviewing the issue and confirming that
-its dependencies are closed. The issue should describe the expected PR artifact
-and how to verify it.
-
-Repositories that accept public intake can restrict who applies READY:
-
-```yaml
-githubReadiness:
-  repository: example-org/example-repo
-  trustedApprovers: [maintainer-login]
-```
-
-With this setting, GitHub must confirm that the last READY event came from a
-listed login after the last issue edit. A listed maintainer removes and reapplies
-READY after reviewing an edit. Omit the list to accept READY from any actor.
-Check `i247 task-status --issue N --format json` for the intake decision.
-
-Use `i247 config labels` with the assigned coordinator session to provision the
-configured labels. See the [coordinator route](docs/coordinator-entry.md) for
-assignment and dependency checks.
 
 ## Read more
 
@@ -116,16 +79,6 @@ assignment and dependency checks.
 - [CLI reference](docs/interfaces.md) · [write commands](docs/task-verbs.md)
 - [Coordinator guide](docs/coordinator-entry.md) · [worker protocol](docs/worker-protocol.md)
 - [Quality gates](docs/code-quality.md) · [verification](docs/verification.md) · [CI results](docs/ci-brief.md)
-- [Install and update i247](docs/install-and-update.md) · [capacity](docs/capacity.md) · [external schedules](docs/external-schedules.md)
+- [Runtime updates](docs/harness-runtime.md) · [capacity](docs/capacity.md) · [external schedules](docs/external-schedules.md)
 - [CLI output compatibility](docs/output-formats.md) · [npm cache](docs/npm-cache.md)
 - [Architecture decisions](docs/adr/README.md)
-
-## License
-
-i247 is released under the [MIT License](LICENSE). Bundled runtime dependencies
-carry their own license files.
-
-## Acknowledgements
-
-Thanks to [@puzanov](https://github.com/puzanov) and
-[@blitz-1306](https://github.com/blitz-1306) for their contributions to i247.

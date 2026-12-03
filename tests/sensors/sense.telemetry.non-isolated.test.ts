@@ -1,8 +1,8 @@
 import { configWithSensorThresholds } from '../fixtures/sensors/thresholds.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
-import * as observation from '../../src/pr/observation.js';
+import * as observation from '../../src/pr/pr-observation.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import * as graphql from '../../src/github/graphql.js';
+import * as graphql from '../../src/github/github-graphql.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';

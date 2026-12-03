@@ -2,7 +2,7 @@ import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { expect, it } from 'vitest';
 import { parseConfig, configSchema } from '../../src/config/config.js';
 import { readStartupBriefing, startupContext } from '../../src/bootstrap/bootstrap.js';
-import { renderBriefingDetails as renderBriefing, renderBriefingSection } from '../../src/bootstrap/render-briefing.js';
+import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { coreStore } from '../../src/config/state/core-store.js';
@@ -39,8 +39,6 @@ it.each([false, true])('briefs shared then addressed context in list order (cust
     const text = renderBriefing(source);
     expect(text).toContain('context.product: README.md');
     if (role === worker) {
-      expect(renderBriefingSection(source, 'startup')).toMatch(
-        /docs\/worker-protocol\.md — Implementation route\n- docs\/task-verbs\.md § Meaning-only write commands — Publish evidence/);
       expect(text).toContain('role_context: docs/worker-protocol.md — Implementation route');
       expect(text).toContain('role_context: docs/task-verbs.md § Meaning-only write commands — Publish evidence');
       expect(text.indexOf('context.product')).toBeLessThan(text.indexOf('role_context'));

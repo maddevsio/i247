@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as markdown from '../../src/cli/markdown-input.js';
-import { requestValues } from '../../src/cli/request.js';
-import { cliHelp } from '../../src/cli/help.js';
+import { requestValues } from '../../src/cli/cli-request.js';
+import { cliHelp } from '../../src/cli/cli-help.js';
 import { schemaDocument } from '../../src/cli/command-schema.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { invokeMainInput } from '../fixtures/main-fixture.js';

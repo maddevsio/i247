@@ -8,33 +8,6 @@ import { runCli } from '../../src/cli/cli.js';
 import { configuration as config, candidateSha as head, previousSha as merge, scopedConfigFile } from '../fixtures/fixture.js';
 
 {
-  it('ignores the prior run during retry discovery and recognizes exact Actions startup failures', () => {
-    const failed = { ...run, conclusion: 'startup_failure' };
-    reply(failed, { total_count: 0, jobs: [] });
-    expect(ciSnapshot(config(), { project: 'example', sha: head, run: '42' })).toMatchObject({
-      status: 'failure', reason: 'startup_failure',
-    });
-    reply({ total_count: 1, workflow_runs: [failed] });
-    expect(ciSnapshot(config(), { project: 'example', sha: head, afterRun: 42 })).toMatchObject({
-      status: 'no-run', reason: 'no_matching_run',
-    });
-  });
-
-  it('recovers an exact-head run missing from the filtered index without inspecting other SHAs', () => {
-    reply({ total_count: 0, workflow_runs: [] },
-      { total_count: 100, workflow_runs: [{ ...run, id: 43, head_sha: merge }, run] },
-      run, { total_count: 1, jobs: [job] });
-    expect(ciSnapshot(config(), { project: 'example', sha: head })).toMatchObject({
-      status: 'success', reason: 'all_jobs_succeeded', run: { id: 42, head_sha: head },
-    });
-    expect(vi.mocked(childProcess.spawnSync).mock.calls.map(([, args]) => args?.find(value => value.startsWith('repos/')))).toEqual([
-      `repos/maddevsio/i247/actions/workflows/check.yml/runs?head_sha=${head}&per_page=100`,
-      'repos/maddevsio/i247/actions/workflows/check.yml/runs?per_page=30',
-      'repos/maddevsio/i247/actions/runs/42',
-      'repos/maddevsio/i247/actions/runs/42/attempts/1/jobs?per_page=100',
-    ]);
-  });
-
   it('observes only the selected project CI contract, without falling back to global CI', () => {
     const settings = config();
     settings.id = 'other';
@@ -61,14 +34,9 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
     delete absent.githubReadiness!.ciSource;
     expect(ciSnapshot(absent, { project: 'example', sha: head }).reason).toBe('unconfigured');
     expect(childProcess.spawnSync).not.toHaveBeenCalled();
-    for (const [result, reason] of [
-      [{ status: 1, stderr: 'secret' }, 'github_read_failed'],
-      [{ status: 0, error: new Error('timeout') }, 'github_read_failed'],
-      [{ status: 0, stdout: 'invalid' }, 'invalid_github_payload'],
-      [{ status: 0, stdout: '{}' }, 'invalid_github_payload'],
-    ]) {
+    for (const result of [{ status: 1, stderr: 'secret' }, { status: 0, error: new Error('timeout') }, { status: 0, stdout: 'invalid' }, { status: 0, stdout: '{}' }]) {
       vi.mocked(childProcess.spawnSync).mockReturnValueOnce(result as unknown as ReturnType<typeof childProcess.spawnSync>);
-      expect(ciSnapshot(config(), { project: 'example', sha: head, run: '42' })).toMatchObject({ status: 'unavailable', reason });
+      expect(ciSnapshot(config(), { project: 'example', sha: head, run: '42' })).toMatchObject({ status: 'unavailable', reason: 'github_or_payload_unavailable' });
     }
     vi.mocked(childProcess.spawnSync).mockImplementationOnce(() => { throw new Error('spawn unavailable'); });
     expect(ciSnapshot(config(), { project: 'example', sha: head }).status).toBe('unavailable');
@@ -204,7 +172,7 @@ import { configuration as config, candidateSha as head, previousSha as merge, sc
   });
 
   it('never treats empty discovery, empty jobs or missing required jobs as success', () => {
-    reply({ total_count: 0, workflow_runs: [] }, { total_count: 0, workflow_runs: [] });
+    reply({ total_count: 0, workflow_runs: [] });
     expect(ciSnapshot(config(), { project: 'example', sha: head })).toMatchObject({ status: 'no-run', run: null });
     expect(observe({}, [])).toMatchObject({ status: 'unavailable', reason: 'missing_required_jobs' });
     expect(observe({}, [{ ...job, name: 'other' }]).status).toBe('unavailable');

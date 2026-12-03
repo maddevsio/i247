@@ -13,7 +13,7 @@ it('serializes concurrent independent publishers and spaces starts after process
   try {
     const script = directory.path + '/publisher.mjs';
     const events = directory.path + '/events';
-    writeFileSync(script, `import { withGithubRequest } from ${JSON.stringify(pathToFileURL(resolve('src/github/limits.ts')).href)};
+    writeFileSync(script, `import { withGithubRequest } from ${JSON.stringify(pathToFileURL(resolve('src/github/github-limits.ts')).href)};
 import { appendFileSync } from 'node:fs';
 withGithubRequest({transport:'GraphQL', mutation:true, opaque:false, quotaFree:false}, 3000, () => {
  appendFileSync(${JSON.stringify(events)}, JSON.stringify({event:'start', pid:process.pid, at:Date.now()})+'\\n');

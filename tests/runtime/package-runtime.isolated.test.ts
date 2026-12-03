@@ -1,21 +1,17 @@
-import { writeT3WorkflowJournal } from '../fixtures/workflow-implementation/journal.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
-import { cliInput } from '../../src/cli/input.js';
+import { cliInput } from '../../src/cli/cli-input.js';
 import { runConfigCli } from '../../src/cli/config-cli.js';
 import { nodeEnvironment } from '../../src/runtime/cli-command.js';
-import { managementKey, recordManagementRun, recordWorkflowAssignment, stopManagement } from '../../src/runtime/management-state.js';
 import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { seedHistoricalWorkflowInstallation, selectWorkflowInstallation } from './historical-workflow-installation.js';
-import { selectPriorWorkflowSchema } from '../config/state/fixtures/prior-workflow-schema.js';
 
 vi.mock('node:child_process', async load => ({ ...await load<typeof import('node:child_process')>(), spawnSync: vi.fn() }));
 const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process');
@@ -30,7 +26,6 @@ const nextSha = 'b'.repeat(40);
 beforeEach(() => {
   temp = temporaryDirectory('package-runtime-');
   root = join(temp.path, 'selected');
-  vi.stubEnv('T3CODE_HOME', join(temp.path, 't3-home'));
   config = join(temp.path, 'factory.yaml');
   writeFileSync(config, stringify(configuration()));
   log.mockClear();
@@ -48,7 +43,7 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.clearAllMocks(); temp.remove(); });
+afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); temp.remove(); });
 
 const builtEntry = `await import(${JSON.stringify(pathToFileURL(join(process.cwd(), 'dist/main.js')).href)});\n`;
 // Only A's installed launcher omits the receipt, at the older filesystem boundary.
@@ -66,17 +61,10 @@ function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i
   const workspace = temporaryDirectory('archive-', temp.path);
   const content = join(workspace.path, 'package');
   mkdirSync(join(content, 'dist'), { recursive: true });
-  cpSync('workflows', join(content, 'workflows'), { recursive: true });
   cpSync('bin', join(content, 'bin'), { recursive: true, filter: path => !path.endsWith('/i247') });
-  cpSync('scripts/build', join(content, 'scripts/build'), { recursive: true });
   chmodSync(join(content, 'bin/i247.mjs'), mode);
   writeFileSync(join(content, 'dist/release.json'), JSON.stringify({ sha }));
   writeFileSync(join(content, 'dist/main.js'), entry);
-  if (entry === builtEntry) {
-    mkdirSync(join(content, 'dist/runtime'));
-    const migration = 'dist/runtime/prepare-runtime-state-main.js';
-    writeFileSync(join(content, migration), `await import(${JSON.stringify(pathToFileURL(join(process.cwd(), migration)).href)});\n`);
-  }
   writeFileSync(join(content, 'package.json'), JSON.stringify({ name, version, type: 'module' }));
   const artifact = join(workspace.path, 'release.tgz');
   expect(actual.spawnSync('tar', ['-czf', artifact, 'package'], { cwd: workspace.path }).status).toBe(0);
@@ -195,45 +183,6 @@ it('requires an installation directory and configuration before opening an artif
   expect(existsSync(root)).toBe(false);
 });
 
-it('builds the selected revision and upgrades a populated workflow installation', async () => {
-  selectWorkflowInstallation(config, temp.path);
-  const verifyWorkflows = seedHistoricalWorkflowInstallation(join(temp.path, 't3-home'));
-  const artifact = fixturePackage(firstSha);
-  const run = vi.mocked(spawnSync).getMockImplementation()!;
-  const commands: string[][] = [];
-  const ref = ['update', '--runtime', root, '--config', config, '--ref', 'origin/topic', '--quiet'];
-  expect(() => runCli([...ref, '--artifact', artifact], output)).toThrow('either --ref or the artifact pins');
-  expect(existsSync(root)).toBe(false);
-  let produceArchive = false;
-  vi.mocked(spawnSync).mockImplementation((command, args, options) => {
-    if (command === 'git' || args?.includes('npm')) {
-      const argv = [...args!];
-      commands.push(argv);
-      if (argv[0] === 'rev-parse') return { status: 0, stdout: firstSha } as ReturnType<typeof spawnSync>;
-      if (argv.includes('pack') && produceArchive) cpSync(artifact, join(argv.at(-1)!, 'i247.tgz'));
-      return { status: 0, stdout: '' } as ReturnType<typeof spawnSync>;
-    }
-    return run(command, args, options);
-  });
-  expect(() => runCli(ref, output)).toThrow('did not produce one i247 package');
-  expect(existsSync(root)).toBe(false);
-  expect(existsSync(commands.at(-1)!.at(-1)!)).toBe(false);
-  commands.length = 0;
-  produceArchive = true;
-  await runCli(ref, output);
-  expect(commands.map(argv => argv.includes('npm') ? argv[argv.indexOf('npm') + 1] : argv[0])).toEqual(['rev-parse', 'clone', 'checkout', 'ci', 'pack']);
-  expect(commands[0]).toEqual(['rev-parse', '--verify', '--end-of-options', 'origin/topic^{commit}']);
-  expect(commands[2]).toEqual(['checkout', '--detach', firstSha]);
-  expect(version()).toBe(firstSha);
-  verifyWorkflows();
-  expect(existsSync(join(root, 'current', '.verified-runtime.json'))).toBe(false);
-  expect(existsSync(commands.at(-1)!.at(-1)!)).toBe(false);
-  const repository = 'https://example.invalid/i247.git';
-  await runCli([...ref.slice(0, -3), '--repo', repository, '--ref', 'topic'], output);
-  expect(commands).toContainEqual(['fetch', '--no-tags', '--depth=1', '--', repository, 'topic']);
-  expect(commands).toContainEqual(['rev-parse', '--verify', 'FETCH_HEAD^{commit}']);
-}, 15_000);
-
 it('adopts a source-backed installation and can restore it with the same rollback', async () => {
   const legacy = join(root, 'release-source');
   mkdirSync(join(legacy, 'bin'), { recursive: true });
@@ -244,75 +193,3 @@ it('adopts a source-backed installation and can restore it with the same rollbac
   await runCli(['rollback', '--runtime', root, '--quiet'], output);
   expect(readFileSync(join(root, 'bin/i247'), 'utf8')).toBe('legacy launcher');
 });
-
-it('creates workflow SQLite on update and on the already-active artifact path', async () => {
-  const { sqlite } = selectWorkflowInstallation(config, temp.path);
-  const artifact = fixturePackage(firstSha);
-  expect(existsSync(sqlite)).toBe(false);
-  await update(artifact);
-  const current = readlinkSync(join(root, 'current'));
-  const mounted = join(temp.path, 't3-home/workflows/i247-management.50.ts');
-  const workflow = "export { default } from './v50/management.ts';\n";
-  expect(readFileSync(mounted, 'utf8')).toBe(workflow);
-  writeFileSync(mounted, 'different deployed workflow');
-  expect(() => update(fixturePackage(nextSha), nextSha)).toThrow('Installed workflow differs');
-  expect(readlinkSync(join(root, 'current'))).toBe(current);
-  writeFileSync(mounted, workflow);
-  expect(existsSync(join(current, 'tests'))).toBe(false);
-  expect(existsSync(join(current, '.verified-runtime.json'))).toBe(false);
-  expect(existsSync(sqlite)).toBe(true);
-  rmSync(sqlite);
-  await update(artifact);
-  expect(existsSync(sqlite)).toBe(true);
-  expect(readlinkSync(join(root, 'current'))).toBe(current);
-});
-
-it('retains workflow rows and retries activation after a failed current switch', async () => {
-  const { selected, sqlite } = selectWorkflowInstallation(config, temp.path);
-  await update(fixturePackage(firstSha, '0.1.0', 'i247', legacyEntry));
-  const current = readlinkSync(join(root, 'current'));
-  const key = managementKey(config);
-  await recordManagementRun(selected, key, () => ({ runId: 'retained', workflow: 'i247-management', status: 'running' }));
-  await recordWorkflowAssignment(selected, key, 878, () => 'approved');
-  await stopManagement(selected, key);
-  const database = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(sqlite);
-  try {
-    const t3 = join(temp.path, 't3-home');
-    const observeRun = (status: string) => writeT3WorkflowJournal(t3, [{
-      run: { runId: 'retained', workflow: 'i247-management', parentRunId: null, status }, steps: [],
-    }], 'retained');
-    observeRun('waiting');
-    selectPriorWorkflowSchema(database, 0);
-    const artifact = fixturePackage(nextSha);
-    const reapply = () => update(artifact, nextSha);
-    expect(reapply).toThrow('must reach a terminal state before this SQLite upgrade');
-    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
-    expect(readlinkSync(join(root, 'current'))).toBe(current);
-    observeRun('stopped');
-    database.exec('CREATE TABLE unrelated (id INTEGER)');
-    expect(reapply).toThrow('Workflow SQLite migration failed');
-    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 0 });
-    expect(readlinkSync(join(root, 'current'))).toBe(current);
-    database.exec('DROP TABLE unrelated');
-    const blocked = join(root, 'current.pending');
-    mkdirSync(blocked);
-    expect(reapply).toThrow('current.pending');
-    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 1 });
-    expect(database.prepare('SELECT revision FROM workflow_schema').get()).toEqual({ revision: 15 });
-    expect(readlinkSync(join(root, 'current'))).toBe(current);
-    rmSync(blocked, { recursive: true });
-    await reapply();
-    expect(version()).toBe(nextSha);
-    expect(database.prepare('SELECT run FROM management_run').get()).toMatchObject({ run: 'retained' });
-    expect(database.prepare('SELECT issue, requirements FROM workflow_assignment').get()).toMatchObject({ issue: 878, requirements: 'approved' });
-    expect(database.prepare('SELECT stopped FROM management_stop').get()).toMatchObject({ stopped: 1 });
-    const upgraded = readlinkSync(join(root, 'current'));
-    expect(() => runCli(['rollback', '--runtime', root, '--quiet'], output)).toThrow('predates the active exact-CI decision policy');
-    expect(readlinkSync(join(root, 'current'))).toBe(upgraded);
-    expect(readlinkSync(join(root, 'previous'))).toBe(current);
-    const compatible = 'c'.repeat(40);
-    await update(fixturePackage(compatible), compatible);
-    await runCli(['rollback', '--runtime', root, '--quiet'], output);
-    expect(readlinkSync(join(root, 'current'))).toBe(upgraded);
-  } finally { database.close(); }
-}, 15_000);

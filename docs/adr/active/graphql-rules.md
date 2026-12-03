@@ -36,3 +36,5 @@ superseded_by: null
 - Transport — introduce no competing client.
 - Actions facts — retain REST where parity is unproven.
 - Removal dates — distinguish type-specific rules.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

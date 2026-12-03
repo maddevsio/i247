@@ -4,8 +4,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import * as ownerCli from '../../src/cli/cli.js';
-import { observePr, readinessForIssue } from '../../src/pr/observation.js';
-import { prCheck, prStatus } from '../../src/pr/status.js';
+import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { prCheck, prStatus } from '../../src/pr/pr-status.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 

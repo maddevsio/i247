@@ -28,3 +28,5 @@ superseded_by: null
 
 - Changed snapshot — reread and reconcile through supported commands.
 - Comment extras — report to coordinator.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

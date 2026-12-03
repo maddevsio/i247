@@ -1,29 +1,29 @@
-import { deliveryPullResponse } from './pull-schema.js';
+import { deliveryPullResponse } from './delivery-pull-schema.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { requireWorkflowScope, mergeGithubDelivery } from './github-delivery-refusal.js';
 import { cleanupGithubMerges } from '../publication/github-merge-result.js';
 import { githubDeliverySnapshot } from './github-delivery-snapshot.js';
 import * as progress from '../platform/command-progress.js';
-import { refreshOtherPrStateLabels } from '../pr/base-labels.js';
-import { syncIssueStateLabel, writePrStateLabel } from '../pr/state-label.js';
-import { deleteDeliveredBranch } from './branch.js';
+import { refreshOtherPrStateLabels } from '../pr/pr-base-labels.js';
+import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js';
+import { deleteDeliveredBranch } from './delivery-branch.js';
 import * as deliveryRecord from './github-delivery-record.js';
 import * as mergeVerification from './github-delivery-verification.js';
-import { retirePublications } from '../publication/state.js';
-import { readyDependents } from '../task/dependencies.js';
+import { retirePublications } from '../publication/publication-state.js';
+import { readyDependents } from '../task/task-dependencies.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import * as githubProcess from '../github/process.js';
+import * as githubProcess from '../github/github-process.js';
 import { z } from 'zod';
-import { github, type ReadinessConfig } from '../pr/observation.js';
-import type { PublicationObservations } from '../pr/status.js';
-import { confirmPrCheck, prCheck, prStatus } from '../pr/status.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
+import { confirmPrCheck, prCheck, prStatus } from '../pr/pr-status.js';
 
-import type { DeliveryForge } from './forge.js';
+import type { DeliveryForge } from './delivery-forge.js';
 
 /** GitHub operations retain their independent observation/write/readback boundaries. */
 const deliveryIssueSchema = z.object({ state: z.string(), body: z.string() });
 
-export function githubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }): Omit<DeliveryForge, 'pull'> & { pull: () => ReturnType<typeof observeDeliveryPull> } {
+export function githubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }): DeliveryForge {
   const root = `repos/${settings.repository}`;
   return {
     readiness: () => prepareGithubDelivery(settings, pr, observations),
@@ -31,7 +31,7 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
     merge: head => mergeGithubDelivery(settings, pr, head),
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
-    cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository, undefined, undefined, undefined, settings.root); return deleteDeliveredBranch(settings.repository, head); },
+    cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository); return deleteDeliveredBranch(settings.repository, head); },
     issue: () => deliveryIssueSchema.parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     record: (sha, body) => recordDelivery(settings, pr, sha, body, observations),

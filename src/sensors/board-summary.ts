@@ -4,7 +4,7 @@ import { boardStageCounts, projectBoard } from '../board/board.js';
 import { taskLabelEqual } from '../config/policy.js';
 import type { FactoryConfig } from '../config/config.js';
 import { localeMessages } from '../locales/locale-catalog.js';
-import { stalledReactionLine } from '../task/stalled.js';
+import { stalledReactionLine } from '../task/task-stalled.js';
 
 const schema = z.object({
   tasks: z.number(), actionable: z.number(), openPrs: z.number(),

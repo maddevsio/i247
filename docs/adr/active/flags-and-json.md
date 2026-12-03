@@ -36,3 +36,5 @@ superseded_by: null
 - Implementation — follow #286 in #287.
 - Equivalent requests — produce equivalent results.
 - Invalid input — return concise refusals.
+
+- language-neutral — Go: retain one shared input schema/contract in Go, replacing Zod without changing input modes.

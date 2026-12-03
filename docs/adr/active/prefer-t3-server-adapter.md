@@ -51,3 +51,4 @@ superseded_by: null
 - Authorization denial — A matching authorization failure proves the command was refused and allows a later due pass after permission recovery.
 - Recovery — A later interval may send a newly triggered digest. Keep an unresolved one-shot pending. Skip automatic replay and CLI fallback.
 - Cutover — SUP owns the one-time manual cutover and live busy-thread and reconnect checks in #844.
+- language-neutral — Go: preserve the scoped transport and receipt behavior.

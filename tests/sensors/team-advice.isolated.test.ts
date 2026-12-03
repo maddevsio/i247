@@ -2,19 +2,19 @@ import { expect, it } from 'vitest';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
 import { throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
-import { projectTaskFacts } from '../../src/task/status.js';
-import { taskFromIssue } from '../../src/task/observation.js';
-import { readinessForIssue } from '../../src/pr/observation.js';
+import { projectTaskFacts } from '../../src/task/task-status.js';
+import { taskFromIssue } from '../../src/task/task-observation.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { evaluateTeamAdvice, scheduledTeamAdvice } from '../../src/sensors/team-advice.js';
 import { projectThreadObservation } from '../../src/sensors/thread-observation/observation.js';
 import { snapshot } from './thread-observation/fixtures.js';
-import type { CoreState } from '../../src/config/state/schema.js';
+import type { CoreState } from '../../src/config/state/state-schema.js';
 import { sensorConfigSchema, teamAdviceSettings } from '../../src/config/sensor-config.js';
 import { augmentSenseReport, sense } from '../../src/sensors/sense.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 import { renderBoard } from '../../src/board/render-board.js';
 import { parseConfig } from '../../src/config/config.js';
-import { validateConfigReferences } from '../../src/config/validation.js';
+import { validateConfigReferences } from '../../src/config/config-validation.js';
 
 type Input = Parameters<typeof evaluateTeamAdvice>[0];
 const at = new Date(throttleNow).toISOString();
@@ -85,14 +85,6 @@ it('uses the same acquired board with zero incremental GitHub requests and no hi
   });
   expect(boardState.calls).toEqual(before);
   expect(before.length).toBeGreaterThan(0);
-});
-
-it('does not propose active workflow issues or assignments with unknown occupancy', () => {
-  const input = setup([1, 2]);
-  input.board!.workflowAssignments = [1];
-  expect(evaluateTeamAdvice(input).advice).toMatchObject([{ issues: [2] }]);
-  input.board!.workflowAssignments = null;
-  expect(evaluateTeamAdvice(input).advice).toEqual([]);
 });
 
 it('requires fresh substantive checkpoints plus runtime evidence and counts a worker session once', () => {

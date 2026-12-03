@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { type Actor } from '../config/authorization.js';
 import { type BodyState } from './github-body.js';
 import { requirements } from './github-requirements.js';
-import { type ReadinessConfig } from '../pr/observation.js';
-import { observeTask } from '../task/observation.js';
+import { type ReadinessConfig } from '../pr/pr-observation.js';
+import { observeTask } from '../task/task-observation.js';
 
 const legacyThreadBindingSchema = z.object({ threadId: text });
 

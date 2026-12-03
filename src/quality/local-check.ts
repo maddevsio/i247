@@ -3,8 +3,8 @@ import { setTimeout } from 'node:timers/promises';
 import { performance } from 'node:perf_hooks';
 import { spawnSync } from 'node:child_process';
 import { parseCLI } from 'vitest/node';
-import { discoverConfig } from '../config/discovery.js';
-import { loadConfig } from '../config/file.js';
+import { discoverConfig } from '../config/config-discovery.js';
+import { loadConfig } from '../config/config-file.js';
 import { hostLoadSensor } from '../sensors/host-load.js';
 
 const hostLoadWaitMinutes = 10;

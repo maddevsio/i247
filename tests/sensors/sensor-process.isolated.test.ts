@@ -140,19 +140,3 @@ it('signals the owned group at the configured deadline and reports timeout after
     await expect(read).rejects.toMatchObject({ code: 'ETIMEDOUT' });
   } finally { kill.mockRestore(); vi.useRealTimers(); }
 });
-
-it.each([false, true])('cancels the owned subprocess group (already cancelled: %s)', async early => {
-  const worker = controlledWorker(12345);
-  const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
-  vi.mocked(spawn).mockReturnValueOnce(worker as never);
-  const controller = new AbortController();
-  const reason = new Error('Management pass stopped');
-  if (early) controller.abort(reason);
-  try {
-    const read = sensorProcess(configuration(), 'example', 'thread-observation', undefined, undefined, undefined, controller.signal);
-    if (!early) controller.abort(reason);
-    worker.emit('close', null);
-    await expect(read).rejects.toMatchObject({ message: 'Sensor observation cancelled', cause: reason });
-    expect(kill).toHaveBeenCalledExactlyOnceWith(-12345, 'SIGKILL');
-  } finally { kill.mockRestore(); }
-});

@@ -37,3 +37,5 @@ superseded_by: null
 - Migration — remove repeated decision prose; do not change existing authorization or retry behavior.
 
 - Advisory — keep one-off proof off git; save PR/ignored proof before deletion; docs: owner asks, explain need; no task-brief doc boilerplate; no enforcement.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

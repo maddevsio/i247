@@ -17,7 +17,7 @@ import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { readTelegramBody } from '../fixtures/notifications/telegram-request.js';
 
 it('ports the existing observation owners and exposes schemas', async () => {
-  const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
+  const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/throttle-runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
   const config = configuration();
   const state = temporaryDirectory('sense-local-state-');
   config.state.directory = state.path;
@@ -175,7 +175,7 @@ it('renders the direct automatic host signal only when its configured load thres
 
 it('keeps internal counters out of the tracked owner feed Telegram payload', async () => {
   const { config } = scheduleInstallation();
-  const tracked = readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml');
+  const tracked = readTrackedConfig('i247.yaml');
   config.sensors = tracked.sensors;
   config.scheduling = { ...tracked.scheduling!, schedules: { 'owner-feed': tracked.scheduling!.schedules['owner-feed'] } };
   config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'UTC',

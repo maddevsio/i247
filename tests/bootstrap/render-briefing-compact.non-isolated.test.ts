@@ -1,9 +1,9 @@
-import * as observation from '../../src/pr/observation.js';
+import * as observation from '../../src/pr/pr-observation.js';
 import { expect, it, vi } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { briefingRules } from '../../src/bootstrap/briefing-rules.js';
-import { renderBriefing, renderBriefingSection } from '../../src/bootstrap/render-briefing.js';
+import { renderBriefing } from '../../src/bootstrap/render-briefing.js';
 import { runCli } from '../../src/cli/cli.js';
 import { configuration, scopedConfigFile } from '../fixtures/fixture.js';
 import { parseConfig } from '../../src/config/config.js';
@@ -25,9 +25,7 @@ it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets ever
     budget(output);
     expect(output.split('\n').findIndex(line => line.startsWith('next:')) + 1).toBeLessThanOrEqual(30);
     const first = output.split('\n').slice(0, 30).join('\n');
-    expect(first).toContain(config.t3?.management
-      ? 'T3 management controls observation passes and task wakeups.'
-      : 'While waiting for CI, assignment or decisions, end your turn; events wake you.');
+    expect(first).toContain('While waiting for CI, assignment or decisions, end your turn; events wake you.');
     for (const rule of rules) expect(first).toContain(rule);
     for (const rule of config.operatingRules ?? []) {
       if (rule.appliesTo.includes(role)) expect(first).toContain(rule.text);
@@ -35,13 +33,12 @@ it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets ever
     expect(output.indexOf('identity:')).toBeLessThan(output.indexOf('scheduling:'));
     expect(output.indexOf('next:')).toBeLessThan(output.indexOf('scheduling:'));
     expect(output.indexOf('next:')).toBeLessThan(output.indexOf('sections:'));
-    if (role === 'acceptor') expect(output).toMatch(/acceptance/i);
-    else expect(output).not.toMatch(/acceptance/i);
+    expect(output).not.toMatch(/acceptance/i);
     if (readStartupBriefing(source).decisionGuidance) {
       expect(first).toContain('git switch --detach <sha>');
       expect(first).toContain('Run targeted tests only; reuse exact-SHA CI.');
     }
-    if (role === 'acceptor') expect(first).toContain('Acceptance: ACCEPT|REJECT @ <sha>');
+    if (role === 'acceptor') expect(first).toContain('No decision for this role in the configured workflow');
   }
 });
 
@@ -107,8 +104,6 @@ it('shows all applicable rules verbatim beyond the compact byte budget', () => {
   const source = startupContext(config, 'coordinator', 'example', '/target with spaces/i247.yaml');
   const text = renderBriefing(source);
   for (const rule of rules) expect(text).toContain(`operatingRules: ${rule.id} [active]: ${rule.text}`);
-  const startup = renderBriefingSection(source, 'startup');
-  for (const rule of rules) expect(startup).toContain(rule.text);
   expect(readStartupBriefing(source).nextCommand).toContain("i247 --config '/target with spaces/i247.yaml'");
   expect(text).toContain('scheduling:');
 });
@@ -126,46 +121,4 @@ it('keeps JSON complete and serves indexed sections without changing startup dat
   expect(JSON.parse(await run('--section', 'commands'))).toEqual(context.commands);
   expect(await run('--section', 'all')).toContain('policies:');
   await expect(run('--section', 'missing')).rejects.toThrow('Unknown briefing section');
-});
-
-it('prints the required startup sections without shortening their content', async () => {
-  const config = configuration();
-  const fixture = scopedConfigFile();
-  const output: string[] = [];
-  await runCli(['briefing', '--config', fixture.path, '--role', 'supervisor', '--section', 'startup'], value => output.push(value));
-  const text = output.join('');
-  expect(text.match(/^## .+$/gm)).toEqual([
-    '## Project and role context', '## Role rules', '## Workflow route',
-    '## Checks and next action',
-  ]);
-  const source = startupContext(readTrackedConfig(fixture.path), 'supervisor', 'example', fixture.path, undefined, false);
-  expect(text).toContain(readStartupBriefing(source).decisionSequence);
-  delete config.githubReadiness;
-  const local = startupContext(config, 'implementer', 'example', undefined, undefined, false);
-  expect(renderBriefingSection(local, 'startup')).toContain('## Checks and next action');
-});
-
-it('renders a selected startup section with copyable help and rejects unknown titles', async () => {
-  const { path } = scopedConfigFile();
-  const read = async (section: string, ...options: string[]) => {
-    const output: string[] = [];
-    await runCli(['briefing', '--config', path, '--role', 'reviewer', '--section', section, ...options], value => output.push(value));
-    return output.join('');
-  };
-  vi.stubEnv('I247_INVOKED_LAUNCHER', undefined);
-  try {
-    const full = await read('startup-review');
-    const decision = await read('startup-review:Independent decision');
-    expect(full).toContain(decision.trimEnd());
-    expect(decision).toMatch(/^## Independent decision\n/);
-    expect(await read('startup-review:Checks and next action')).toContain(`i247 help --config '${path}' --role reviewer\n`);
-
-    vi.stubEnv('I247_INVOKED_LAUNCHER', './release with spaces/i247.mjs');
-    expect(await read('startup-review:Checks and next action', '--issue', '64')).toContain(
-      `'./release with spaces/i247.mjs' help --config '${path}' --role reviewer --issue 64\n`,
-    );
-    await expect(read('startup:Independent decision')).rejects.toThrow('Unknown startup briefing section: Independent decision');
-  } finally {
-    vi.unstubAllEnvs();
-  }
 });

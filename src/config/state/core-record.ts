@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { VerbRefusal } from '../../model/verb-refusal.js';
-import { coreStateSchema, type CoreState } from './schema.js';
-import { safePath } from './path.js';
+import { coreStateSchema, type CoreState } from './state-schema.js';
+import { safePath } from './state-path.js';
 
 /** Valid sections remain evidence even when another section cannot be decoded. */
 export class InvalidCoreRecord extends VerbRefusal {

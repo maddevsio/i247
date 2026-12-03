@@ -1,5 +1,5 @@
-import { loadConfig } from '../config/file.js';
-import { requireCliOptions, type CliContext } from '../cli/input.js';
+import { loadConfig } from '../config/config-file.js';
+import { requireCliOptions, type CliContext } from '../cli/cli-input.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { notify } from './notify.js';
 

@@ -2,7 +2,7 @@ import { constants, lstatSync, readdirSync, readFileSync, type Stats } from 'nod
 import { join, relative, sep } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
 import { coreStore } from '../config/state/core-store.js';
-import { safePath, stateLocation } from '../config/state/path.js';
+import { safePath, stateLocation } from '../config/state/state-path.js';
 
 /** Entity owners supply their actual schema and expiry decision to the shared store. */
 export type OwnedArea = { name: string; validate: (input: unknown) => boolean; disposable: (input: unknown, now: number) => boolean };

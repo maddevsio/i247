@@ -4,10 +4,6 @@
   "name": "writes root configuration once",
   "args": [
     "--defaults",
-    "--t3-project",
-    "consumer-project",
-    "--t3-environment",
-    "consumer-environment",
     "--format",
     "json"
   ],
@@ -27,7 +23,7 @@
         "defaultBranchRef": {
           "name": "main"
         },
-        "isInOrganization": true,
+        "isInOrganization": false,
         "primaryLanguage": {
           "name": "TypeScript"
         }

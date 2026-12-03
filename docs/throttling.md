@@ -14,7 +14,7 @@ capacity:
       codex:
         spendCredits: false
         windows:
-          - window: 5h
+          - windowMinutes: 300
             thresholds:
               - { id: low, belowPercent: 20, recoverPercent: 25, strategy: narrow, maxImplementers: 2 }
               - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }

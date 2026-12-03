@@ -38,3 +38,5 @@ superseded_by: null
 - Operational values — observe through config show; reference rendering never reads live stores.
 - HTML — reuse shared escaping, tables and saved-view helpers.
 - Verification — cover key enumeration, rendering, side-effect boundaries and CLI validation.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

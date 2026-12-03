@@ -1,8 +1,9 @@
 # Policies as code
 
-The TypeScript implementation lives in `src/policy/` and follows
+The current TypeScript v1 implementation lives in `src/policy/` and follows
 [#671](https://github.com/maddevsio/i247/issues/671) and the owner's KISS guard on
-[#610](https://github.com/maddevsio/i247/issues/610).
+[#610](https://github.com/maddevsio/i247/issues/610). The
+[migration inventory](policies-migration.md) tracks remaining prose.
 
 Units are plain TypeScript objects: stable id/version, rule/sensor/check/context
 kind, role/stage/verb applicability, typed parameters, briefing/turn delivery,

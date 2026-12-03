@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { updateGithubTask } from '../../src/task/github-update.js';
-import { observePr, readinessForIssue } from '../../src/pr/observation.js';
-import { prStatus } from '../../src/pr/status.js';
+import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { prStatus } from '../../src/pr/pr-status.js';
 import { currentResult } from '../../src/publication/github-body.js';
-import { projectTaskStatus } from '../../src/task/status.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
 import { githubFixture, canonicalState, bodyTime, taskUrl } from '../fixtures/github-fixture.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
 import { applyOwnership } from '../../src/task/github-update-ownership.js';

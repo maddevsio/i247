@@ -1,5 +1,5 @@
 import type { FactoryConfig } from '../config/config.js';
-import { applicationReport, renderApplication, type ApplicationState } from '../config/application.js';
+import { applicationReport, renderApplication, type ApplicationState } from '../config/config-application.js';
 import { t3CliDriver } from '../schedules/schedule-driver.js';
 
 /** Intent is persisted by the caller before this existing queued transport is used. */

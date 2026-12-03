@@ -1,7 +1,7 @@
 import type { FactoryConfig } from './config.js';
 import * as filesystem from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { githubExec } from '../github/process.js';
+import { githubExec } from '../github/github-process.js';
 import { dirname, resolve, relative } from 'node:path';
 
 type Project = FactoryConfig;

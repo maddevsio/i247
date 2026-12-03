@@ -3,7 +3,7 @@ import { actors, updateState } from '../fixtures/github-update-fixture.js';
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import * as mutation from '../../src/task/github-update.js';
-import * as projection from '../../src/task/status.js';
+import * as projection from '../../src/task/task-status.js';
 import { checkpointRequest } from '../fixtures/github-fixture.js';
 
 

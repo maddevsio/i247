@@ -1,4 +1,4 @@
-import type { CliContext } from '../cli/input.js';
+import type { CliContext } from '../cli/cli-input.js';
 import { authorize } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { resolveBinding } from '../config/state/bindings.js';

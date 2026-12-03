@@ -7,7 +7,7 @@ import { observedWorkflowStage, readWorkflow } from '../../src/config/workflow.j
 import { stageCommands } from '../../src/cli/stage-help.js';
 
 it.each([
-  ['tests/fixtures/configuration/legacy-bootstrap.yaml', 'example', 'implementer', 'reviewer', 'coordinator', 'implementation', 'review', 'delivery'],
+  ['i247.bootstrap.yaml', 'example', 'implementer', 'reviewer', 'coordinator', 'implementation', 'review', 'delivery'],
   ['tests/fixtures/workflow-no-acceptor.yaml', 'compact', 'builder', 'inspector', 'lead', 'build', 'inspect', 'ship'],
 ])('derives focused verbs from %s evidence and ownership', (file, _project, implementer, reviewer, coordinator, implementation, review, delivery) => {
   const config = parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
@@ -32,10 +32,6 @@ it.each([
   expect(commands(reviewer, undefined)).toEqual([]);
   expect(commands(implementer, 'missing')).toEqual([]);
   expect(commands(coordinator, 'done')).toContain('i247 task-status');
-  delete model.stages[delivery].output;
-  delete model.stages.done.output;
-  expect(stageCommands(config, coordinator, model, delivery).map(row => row.description)).toContain(delivery);
-  expect(stageCommands(config, coordinator, model, 'done').map(row => row.description)).toContain('done');
   for (const row of stageCommands(config, reviewer, model, review)) {
     expect(row.description).toContain(model.stages[review].criteria[0].meaning);
   }

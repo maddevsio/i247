@@ -5,7 +5,7 @@ import * as files from 'node:fs';
 import { projectBoard } from '../../src/board/board.js';
 import { renderBoard } from '../../src/board/render-board.js';
 import { runCli } from '../../src/cli/cli.js';
-import * as taskProjection from '../../src/task/status.js';
+import * as taskProjection from '../../src/task/task-status.js';
 import * as taskOutput from '../../src/task/render-task-status.js';
 import * as ownerFixture from '../fixtures/fixture.js';
 import * as ownerGithubFixture from '../fixtures/github-fixture.js';

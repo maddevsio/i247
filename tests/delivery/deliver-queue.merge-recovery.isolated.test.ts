@@ -2,7 +2,7 @@ import { add, queueState, run } from '../fixtures/delivery-queue-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as child from 'node:child_process';
 import * as ci from '../../src/ci/ci.js';
-import * as api from '../../src/ci/api.js';
+import * as api from '../../src/ci/ci-api.js';
 import { readBodyState } from '../../src/publication/github-body.js';
 
 function mergedCandidate() {

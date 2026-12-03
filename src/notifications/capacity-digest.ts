@@ -1,5 +1,5 @@
 import { capacityQuotaDetails, resetTime } from '../capacity/render-capacity.js';
-import type { CapacitySnapshot } from '../capacity/schema.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
 import { localeMessages } from '../locales/locale-catalog.js';
 

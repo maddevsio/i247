@@ -4,8 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import * as driver from '../../src/schedules/schedule-driver.js';
 import * as fixtures from '../fixtures/configuration/config-application.js';
 import * as contextOwner from '../../src/policy/config-application-context.js';
-import * as consumption from '../../src/delivery/config-consumption.js';
-import * as applicationState from '../../src/config/application-store.js';
+import * as consumption from '../../src/delivery/delivery-config-consumption.js';
+import * as applicationState from '../../src/config/config-application-store.js';
 import * as roles from '../fixtures/role-capability-fixture.js';
 
 afterEach(vi.restoreAllMocks);

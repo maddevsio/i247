@@ -34,3 +34,5 @@ superseded_by: null
 
 - Behavior and assertions — preserve with 100% coverage.
 - Health report — add and explain metric discrepancy in #167.
+
+- implementation-bound (TS/Node) — Go: replace Oxlint enforcement with Go tooling while preserving the accepted limits unless a later decision changes them.

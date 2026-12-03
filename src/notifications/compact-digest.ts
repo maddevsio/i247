@@ -1,6 +1,6 @@
 import { threadDigest } from './thread-digest.js';
 import type { DigestMessage } from '../schedules/schedule-driver.js';
-import type { CapacitySnapshot } from '../capacity/schema.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import { supervisionLead, type SupervisionContext } from './supervision-digest.js';
 import { capacityLines } from './capacity-digest.js';
 import { renderSense } from '../sensors/sense-render.js';

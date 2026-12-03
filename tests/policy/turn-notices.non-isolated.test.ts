@@ -1,11 +1,11 @@
 import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
 import { applicationScenario } from '../fixtures/configuration/config-application.js';
-import { consumeDeliveryConfiguration } from '../../src/delivery/config-consumption.js';
+import { consumeDeliveryConfiguration } from '../../src/delivery/delivery-config-consumption.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { policyNotices } from '../../src/policy/turn-notices.js';
 import { withQuietProgress } from '../../src/platform/command-progress.js';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
-import * as configFile from '../../src/config/file.js';
+import * as configFile from '../../src/config/config-file.js';
 import { configuration } from '../fixtures/fixture.js';
 import * as contextOwner from '../../src/policy/config-application-context.js';
 

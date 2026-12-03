@@ -15,7 +15,7 @@ export function twoTargetConfigFile() {
   const temp = temporaryDirectory('example-targets-');
   const paths: Record<string, string> = {};
   mkdirSync(join(temp.path, 'examples'));
-  const baseline = bootstrapTemplate.parse(parse(readFileSync('tests/fixtures/configuration/legacy-bootstrap.yaml', 'utf8')));
+  const baseline = bootstrapTemplate.parse(parse(readFileSync('i247.bootstrap.yaml', 'utf8')));
   for (const id of ['alpha', 'beta']) {
     const config = structuredClone(baseline);
     config.id = id; config.root = `../targets/${id}`;

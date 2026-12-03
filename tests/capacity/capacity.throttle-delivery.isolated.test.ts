@@ -1,7 +1,7 @@
 import { add, run, queueState } from '../fixtures/delivery-queue-fixture.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as capacity from '../../src/capacity/capacity.js';
-import { withThrottle } from '../../src/throttle/runtime.js';
+import { withThrottle } from '../../src/throttle/throttle-runtime.js';
 import { throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 beforeEach(() => {

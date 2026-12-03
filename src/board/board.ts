@@ -1,9 +1,8 @@
-import { observeQueueAssignments } from '../runtime/management-queue-observation.js';
-import { selectedConfigSource } from '../config/source.js';
-import { taskFieldsDriver } from '../task-fields/driver.js';
+import { selectedConfigSource } from '../config/config-source.js';
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { readWorkflow, workflowStages } from '../config/workflow.js';
-import { observeBoard } from './observation.js';
-import { boardRow } from './row.js';
+import { observeBoard } from './board-observation.js';
+import { boardRow } from './board-row.js';
 
 import type { FactoryConfig } from '../config/config.js';
 import { localInventory } from '../findings/local-service.js';
@@ -21,9 +20,8 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   const settings = { ...project.githubReadiness, invocationConfigPath: selectedConfigSource(config, 'invocation'), policy: project.policy, stalled: project.tasks.stall, workflow: readWorkflow(config, project) };
   const { issues, pulls, ciByHead, catalog } = observeBoard(project);
   taskFieldsDriver(project).validatePriorityCatalog(project.priorities, catalog);
-  const assignments = observeQueueAssignments(config);
   const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {
-    return boardRow(issue, { config, project, settings, issues, pulls, fieldId: catalog.field.id, ciByHead, now, assignments });
+    return boardRow(issue, { config, project, settings, issues, pulls, fieldId: catalog.field.id, ciByHead, now });
   });
   const priorities = rankedPriorities(project.priorities).map(priority => priority.name);
   const rank = (task: typeof tasks[number]) => {
@@ -33,6 +31,6 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   const blocked = (task: typeof tasks[number]) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);
   const ordered = tasks.sort((a, b) => rank(a) - rank(b) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue);
   const findingState = localInventory(config, now);
-  return { version: 1, kind: 'board', openPrs: pulls.length, project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, ...(assignments !== undefined ? { workflowAssignments: assignments ? [...assignments.keys()] : null } : {}), findings: findingState.items, findingState,
+  return { version: 1, kind: 'board', openPrs: pulls.length, project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, findings: findingState.items, findingState,
     actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }
