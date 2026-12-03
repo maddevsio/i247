@@ -142,11 +142,14 @@ it('resumes an unfinished task-edit receipt saved before transition identities w
 });
 
 
-it('refuses oversized requested input before any receipt or requirements PATCH', () => {
+it.each([
+  ['x'.repeat(65000), /Task input exceeds 60000 bytes/],
+  ['я'.repeat(14500), /Reconciled task body needs \d+ bytes, above the 60000-byte publication budget/],
+])('refuses edits that exceed the input limit or leave insufficient room for reconciliation', (text, refusal) => {
   const s = edits.editing();
   const original = s.f.issues.get(8)!.body;
-  files.writeFileSync(s.input, edits.template.replace('New requirements.', 'x'.repeat(65000)));
-  expect(() => s.run()).toThrow('Task input exceeds 60000 bytes');
+  files.writeFileSync(s.input, edits.template.replace('New requirements.', text));
+  expect(() => s.run()).toThrow(refusal);
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(0);
   expect(s.f.issues.get(8)!.body).toBe(original);
   expect(s.f.state().requests).toEqual([]);
@@ -157,9 +160,9 @@ it('refuses oversized requested input before any receipt or requirements PATCH',
 it('prunes for the requested edit before saving the start receipt', async () => {
   const s = edits.editing();
   const state = s.f.state();
-  state.requests = Array.from({ length: 20 }, (_, index) => ({ id: `old-${index}`, digest: 'a'.repeat(64), publication: null, operation: JSON.stringify({ historical: 'x'.repeat(1000) }) }));
+  state.requests = Array.from({ length: 20 }, (_, index) => ({ id: `old-${index}`, digest: 'a'.repeat(64), publication: null, operation: JSON.stringify({ historical: 'x'.repeat(1800) }) }));
   s.f.setState(state);
-  files.writeFileSync(s.input, edits.template.replace('New requirements.', 'x'.repeat(40000)));
+  files.writeFileSync(s.input, edits.template.replace('New requirements.', 'x'.repeat(26000)));
   const saved: string[] = [];
   s.f.afterWrite(endpoint => {
     if (endpoint.endsWith('/issues/8')) saved.push(s.f.issues.get(8)!.body);

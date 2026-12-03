@@ -137,7 +137,6 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const { settings, readIssue, endpoint, original, source, actor, number, requirements, priority, requestedState, labels, intent, nativeChanges, recovery } = edit;
   let { state, body } = edit;
   verifyBodyWriter(settings);
-  if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
   if (JSON.stringify(readIssue()) !== JSON.stringify(original)) throw new VerbRefusal('Issue changed before edit; read again before retry');
   const now = new Date().toISOString();
   state ??= newTaskState(original.html_url, requirementsText(source, settings.taskSections), now);
@@ -155,9 +154,11 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
     state.requests.push(receipt);
     state.version++;
     state.updatedAt = receipt.command!.startedAt;
+    bodyState.checkTaskBodyHeadroom(body, state, settings.metadataBudgetBytes, settings.taskSections, protection);
   }
   // Budget the requested requirements and receipt before persisting any start.
   body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
+  if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
   if (receipt === proposed) {
     const started = bodyState.replaceBodyState(source, state, settings.metadataBudgetBytes, undefined, protection);
     github(endpoint, { body: started });
