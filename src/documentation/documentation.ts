@@ -5,6 +5,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configExampleErrors, readExample } from './config-examples.js';
 import { documentedCommandErrors } from './commands.js';
+import { readTrackedConfig } from '../config/tracked-config.js';
 
 /** Run offline drift checks over the maintained guides and shipped config examples. */
 export function checkDocs(root: string, refresh: boolean): string[] {
@@ -12,8 +13,12 @@ export function checkDocs(root: string, refresh: boolean): string[] {
   const baseline = readExample(join(root, 'i247.bootstrap.yaml'));
   const targets = [...readFileSync(join(root, 'Makefile'), 'utf8').matchAll(/^([\w -]+):/gm)].flatMap(match => match[1].split(' '));
   const errors = files.flatMap(file => documentErrors(root, file, baseline, targets, refresh));
-  for (const file of (existsSync(join(root, 'examples')) ? readdirSync(join(root, 'examples')) : []).filter(name => /\.ya?ml$/.test(name))) {
-    errors.push(...configExampleErrors(readFileSync(join(root, 'examples', file), 'utf8'), {}).map(error => `examples/${file}:1: ${error}`));
+  const examples = ['examples', 'examples/config'].flatMap(directory =>
+    (existsSync(join(root, directory)) ? readdirSync(join(root, directory)) : [])
+      .filter(name => /\.ya?ml$/.test(name)).map(name => `${directory}/${name}`));
+  for (const file of ['i247.bootstrap.yaml', ...examples]) {
+    try { readTrackedConfig(join(root, file)); }
+    catch (error) { errors.push(`${file}:1: ${String(error)}`); }
   }
   return errors;
 }
@@ -28,7 +33,7 @@ function documentErrors(root: string, file: string, baseline: unknown, targets: 
   for (const match of source.matchAll(/```(?:yaml|yml)(?: config=([^\n]+))?\n([\s\S]*?)```/g)) {
     let yaml = match[2];
     if (match[1]) yaml = match[1].split('.').reverse().reduce((body, key) => `${key}:\n${body.split('\n').map(line => `  ${line}`).join('\n')}`, yaml);
-    for (const error of configExampleErrors(yaml, baseline)) report(match.index, `Invalid config example: ${error}`);
+    for (const error of configExampleErrors(yaml, baseline, root)) report(match.index, `Invalid config example: ${error}`);
   }
   checkCommands(source, targets, report);
   for (const link of markdownLinks(source)) {

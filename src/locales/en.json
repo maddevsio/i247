@@ -6,6 +6,7 @@
       "title": "Digest",
       "host": "Host",
       "workers": "Workers\nActive: %s",
+      "workersPartial": "Workers\nActive: at least %s; unknown states: %s",
       "workersUnavailable": "incomplete data"
     },
     "conflicts": {

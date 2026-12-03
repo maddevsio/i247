@@ -152,3 +152,32 @@ installation data.
    Verify the STOP state and pending obligations, and re-enable the selected
    schedule triggers once. Continue through the existing role chat after
    confirming the binding.
+
+## Project update and client packages
+
+Use the project checkout to update an operator-managed runtime. The source route
+resolves the requested revision, installs locked dependencies and runs conformance
+and read-only smoke checks before activating it.
+
+```sh
+make update-from-source CONFIG=/path/to/factory.yaml RUNTIME=/path/to/runtime REF=origin/main
+```
+
+For a client installation, `i247 update` accepts a trusted local npm archive.
+Supply the archive path, the full source commit SHA and the SHA-256 digest from
+the trusted release record. The client validates the archive and configuration
+before switching the active release. `i247 rollback` restores the previous release.
+
+```sh
+i247 update --runtime /path/to/client --config /path/to/factory.yaml --artifact /path/to/i247.tgz --sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --digest bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+i247 rollback --runtime /path/to/client
+```
+
+The source form of the client command packs a pinned commit in a temporary
+checkout and uses the same client activation. Use `--repo` to select a trusted
+repository explicitly. With no `--repo`, the current directory supplies the
+repository.
+
+```sh
+i247 update --runtime /path/to/client --config /path/to/factory.yaml --ref aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --repo /path/to/i247
+```

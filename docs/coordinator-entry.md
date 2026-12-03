@@ -114,3 +114,15 @@ contains the timeline, tool IDs and reproduction recipe.
 This hook is agent-executed guidance, not a host-level exception interceptor:
 T3 owns the tool transport. Explicit owner stop/pause remains binding and takes
 precedence over recovery. No exactly-once external execution is claimed.
+
+### Implementer capacity
+
+Before each primary assignment, read the flow sensor and confirm that
+`freeSlots` is positive. At zero, leave the next unassigned issue in READY.
+If slots are unknown, resolve the observation before assigning. Read the
+sensor again after an assignment so the next decision reflects the updated
+board. Use one coordinator writer for this sequence. The primary assignment writer checks the current open-task inventory against
+`tasks.maxActive` before writing. Cooperating processes on the same host
+serialize the check and write through the repository writer lock. Writers on
+different hosts can both observe a free slot before either publishes, so keep
+one active coordinator writer per repository.

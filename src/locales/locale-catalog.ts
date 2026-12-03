@@ -29,6 +29,7 @@ function buildLocale({ messages, formatters, conflictDays }: LocaleEntry) {
     digest: {
       title: digest.title,
       host: digest.host,
+      workersPartial: (active: number, unknown: number) => format(digest.workersPartial, active, unknown),
       workers: (active: number | null | undefined) => format(digest.workers, active ?? digest.workersUnavailable),
       quotas: messages.advice.headings.quotas,
       metrics: digestMetricsMessages(messages.digestMetrics.labels, formatters, unknown),

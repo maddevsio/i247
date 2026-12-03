@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { configSchema } from '../config/config.js';
+import { parseConfig } from '../config/config.js';
 import { configReference } from '../config/config-reference.js';
 
 /** Fragments are overlaid on a valid example, then checked by the production schema. */
-export function configExampleErrors(source: string, baseline: unknown): string[] {
+export function configExampleErrors(source: string, baseline: unknown, root?: string): string[] {
   try {
-    configSchema.parse(merge(baseline, parse(source)));
+    parseConfig(merge(baseline, parse(source)), root);
     return [];
   } catch (error) {
     return [String(error)];

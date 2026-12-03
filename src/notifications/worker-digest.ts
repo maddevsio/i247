@@ -3,6 +3,8 @@ import type { FactoryConfig } from '../config/config.js';
 import { localeMessages } from '../locales/locale-catalog.js';
 import type { threadObservationSensor } from '../sensors/thread-observation/sensor.js';
 
+export type WorkerCount = number | null | { confirmedActive: number; unknownStates: number };
+
 type Subject = Awaited<ReturnType<typeof threadObservationSensor>>['subjects'][number];
 
 function latestWorkers(subjects: Subject[], roles: string[]) {
@@ -18,7 +20,7 @@ function latestWorkers(subjects: Subject[], roles: string[]) {
 }
 
 /** Count only the supplied acquisition; missing configured coverage remains unknown, never a fabricated zero. */
-export function activeWorkerCount(config: FactoryConfig, raw: unknown, now: number): number | null {
+export function activeWorkerCount(config: FactoryConfig, raw: unknown, now: number): WorkerCount {
   const roles = eligibleWorkerRoles(config);
   const data = raw as Awaited<ReturnType<typeof threadObservationSensor>> | undefined;
   if (!roles.length || !Array.isArray(data?.subjects)) return null;
@@ -27,15 +29,20 @@ export function activeWorkerCount(config: FactoryConfig, raw: unknown, now: numb
   const workers = latestWorkers(data.subjects, roles);
   if (!workers || complete === undefined && (!workers.length || roles.some(role => !workers.some(worker => worker.subjectRole === role)))) return null;
   const freshMs = config.sensors!['thread-observation'].threadObservation!.freshnessMs ?? config.policy.capacityFreshMs;
-  const known = workers.every(worker => {
+  const known = workers.filter(worker => {
     const runtime = worker.observation?.queue.runtime;
     const age = now - Date.parse(runtime?.observedAt ?? '');
     return runtime && worker.binding.stateStatus === 'available' && !worker.binding.mismatch
       && runtime.execution !== 'runtime-request-wait-unclassified' && age >= 0 && age <= freshMs;
   });
-  return known ? workers.filter(worker => worker.observation!.queue.runtime!.execution === 'active-run').length : null;
+  const confirmedActive = known.filter(worker => worker.observation!.queue.runtime!.execution === 'active-run').length;
+  const unknownStates = workers.length - known.length;
+  if (!unknownStates) return confirmedActive;
+  return complete ? { confirmedActive, unknownStates } : null;
 }
 
-export function workerDigest(active: number | null | undefined, language: string) {
-  return localeMessages(language).digest.workers(active);
+export function workerDigest(active: WorkerCount | undefined, language: string) {
+  const { workers, workersPartial } = localeMessages(language).digest;
+  if (active && typeof active === 'object') return workersPartial(active.confirmedActive, active.unknownStates);
+  return workers(active);
 }

@@ -331,7 +331,6 @@ Using the profiles defined in [the example](../i247.bootstrap.yaml):
 ```yaml config=roles.implementer
 candidates:
   - gpt-6-1-sol-high
-  - deepseek-v4-1-flash
 ```
 
 `task-assign` returns a `launch` object in JSON and a launch hint in text. It
