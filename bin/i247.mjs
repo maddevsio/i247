@@ -2,8 +2,8 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { run, currentBuild, savedStamp, lockHash } from '../scripts/build/launcher-state.mjs';
-import { build } from '../scripts/build/build.mjs';
+import { run, currentBuild, savedStamp, lockHash } from './launcher-state.mjs';
+import { build } from './build.mjs';
 
 export function prepare(root, config = existsSync(join(root, 'i247.yaml')) ? join(root, 'i247.yaml') : '<target-config>') {
   if (existsSync(join(root, '.verified-runtime.json'))) {

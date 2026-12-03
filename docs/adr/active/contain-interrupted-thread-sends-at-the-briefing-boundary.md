@@ -42,3 +42,5 @@ superseded_by: null
 - T3 report — prepared but unfiled; maintainers need internal cancellation and approval traces to establish root cause.
 - Live acceptance — AC-02 requires one hour of coordinator activity after delivery; no such result is claimed here.
 - Independent evidence — review and product acceptance remain separate from this implementation report.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

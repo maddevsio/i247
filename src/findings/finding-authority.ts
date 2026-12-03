@@ -1,6 +1,6 @@
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { authorize } from '../config/authorization.js';
-import { loadConfig } from '../config/file.js';
+import { loadConfig } from '../config/config-file.js';
 
 /** Bind issue creation to trusted startup identity and the selected repository. */
 export function issueWriter(values: Record<string, string | boolean | undefined>, capability: 'task.create' | 'finding.write') {

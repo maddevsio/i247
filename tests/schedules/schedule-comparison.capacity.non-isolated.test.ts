@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
-import type { CapacitySnapshot } from '../../src/capacity/schema.js';
+import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 
 it('ignores percentage drift while retaining threshold crossings, exhaustion and unknownness without mutating input', () => {
   const report = digestFixture().digest!;

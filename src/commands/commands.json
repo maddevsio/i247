@@ -198,6 +198,12 @@
     "permission": null
   },
   {
+    "name": "harness-update",
+    "inputs": "[--runtime path] --config path [--ref origin/main]",
+    "description": "Activate a verified runtime update",
+    "permission": null
+  },
+  {
     "name": "harness-rollback",
     "inputs": "[--runtime path] --config path [--ref origin/main]",
     "description": "Restore the previous verified runtime",

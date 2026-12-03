@@ -2,7 +2,6 @@
   "name": "i247",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.13.0"
@@ -11,7 +10,8 @@
     "i247": "bin/i247.mjs"
   },
   "scripts": {
-    "build": "node scripts/build/build.mjs",
+    "handoff:779": "node --import tsx src/schedules/issue-779-handoff.ts",
+    "build": "node bin/build.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix .",
@@ -21,11 +21,11 @@
     "deadcode": "jscpd . --config .jscpd.json --output dist/code-quality/deadcode --dead-code --exit-code 1 --fail-on-empty",
     "check": "npm run organisation && npm run adr && npm run lint && npm run duplicates && npm run deadcode && npm run healthgate && npm test && npm run build",
     "health": "jscpd . --config .jscpd.json --dashboard --threshold 100 --reporters console,json,markdown --no-colors --output \"${I247_HEALTH_DIRECTORY:-dist/code-quality}/health\" && jscpd src --config .jscpd.json --complexity --summary-top 1000 --reporters console,json --no-colors --output \"${I247_HEALTH_DIRECTORY:-dist/code-quality}/complexity\" && jscpd --config .jscpd.json --threshold 100 --reporters json --output \"${I247_HEALTH_DIRECTORY:-dist/code-quality}/health-duplicates\" && node --import tsx src/quality/health-main.ts",
-    "adr": "node --import tsx src/adr/check-main.ts",
+    "adr": "node --import tsx src/adr/adr-check-main.ts",
     "healthgate": "npm run health -- --check",
     "quick": "node --import tsx src/quality/quick-check-main.ts",
     "organisation": "node --import tsx src/quality/organisation-main.ts",
-    "prepack": "node scripts/build/build.mjs --package",
+    "prepack": "node bin/build.mjs --package",
     "docs": "node --import tsx src/quality/organisation-main.ts",
     "docs-refresh": "node --import tsx src/quality/organisation-main.ts --refresh",
     "prequick": "node --import tsx src/quality/local-check-main.ts",
@@ -53,9 +53,7 @@
   },
   "files": [
     "bin/",
-    "scripts/build/",
     "dist/",
-    "workflows/",
     "docs/",
     "README.md",
     "!dist/.build-stamp.json",

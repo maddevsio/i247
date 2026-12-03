@@ -1,4 +1,4 @@
-import { selectedConfigSource } from '../config/source.js';
+import { selectedConfigSource } from '../config/config-source.js';
 import { readWorkflow } from '../config/workflow.js';
 import { retainedOperation, retainedDigest } from './mutation-retry.js';
 import { mutationPublication, mutationReceipt } from './mutation-receipt.js';
@@ -10,19 +10,16 @@ import { initialState } from './github-body-legacy.js';
 import { writeIssue } from './github-body-write.js';
 import { readBodyState, refusePendingPublication, type BodyState } from './github-body.js';
 import { requireDecisionAssignment } from '../task/github-decision-assignment.js';
-import { rethrowGithubRateLimit } from '../github/process.js';
+import { rethrowGithubRateLimit } from '../github/github-process.js';
 import { finishMutation, publicationError } from './github-publication.js';
 import { digest, refreshRequirements, requirements } from './github-requirements.js';
 import type { Decision, IssueResponse, Update } from '../task/github-update-input.js';
 import { issueResponse, retryInput } from '../task/github-update-input.js';
-import { github, observePull, readinessForIssue, verifyBodyWriter, type ReadinessConfig } from '../pr/observation.js';
-import { invocationConfigFlag } from '../config/source.js';
-import type { PublicationObservations } from '../pr/status.js';
-import { retirePublications, supersedePublications } from './state.js';
+import { github, observePull, readinessForIssue, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import { invocationConfigFlag } from '../config/config-source.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
+import { retirePublications, supersedePublications } from './publication-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { requireReadyTask } from '../task/state.js';
-import { requireIntakeApproval } from '../task/intake-approval.js';
-import { assertNativeIdentity } from '../native/read.js';
 
 export function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: Actor, raw: unknown,
   tool: 'github.update' | 'github.decision', schema: z.ZodType<T | z.infer<typeof retryInput>>,
@@ -65,25 +62,12 @@ function observeMutation(config: FactoryConfig, actor: Actor, input: Update | De
   if (!observations?.writerVerified) verifyBodyWriter(settings);
   if (observations) observations.writerVerified = true;
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const before = mutationIssue(project, input, endpoint, observations);
+  const before = observations?.issue ?? issueResponse.parse(github(endpoint));
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
   const current = readBodyState(before.body, before.html_url, settings.taskSections);
   supersedePublications(settings, current, observations?.candidate ? number => number === observations.candidate!.pull.number ? observations.candidate!.pull : observePull(settings, number) : undefined, before.body);
   refusePendingPublication(current, input.requestId, actor);
   return { settings, endpoint, before, current, config };
-}
-
-const assignmentIssueResponse = issueResponse.extend({ labels: z.array(z.object({ name: z.string() })) });
-
-function mutationIssue(project: FactoryConfig, input: Update | Decision, endpoint: string, observations?: PublicationObservations) {
-  if (input.action === 'rework' || input.action === 'start') return issueResponse.parse(github(endpoint));
-  if (input.action !== 'assign') return observations?.issue ?? issueResponse.parse(github(endpoint));
-  const contract = project.githubReadiness!;
-  const { labels, ...issue } = assignmentIssueResponse.parse(github(endpoint));
-  assertNativeIdentity(contract.repository, input.issue, { number: issue.number, url: issue.html_url });
-  requireReadyTask(labels.map(label => label.name), project.policy);
-  requireIntakeApproval(contract, issue, project.policy.taskReadyLabel);
-  return issue;
 }
 
 type MutationContext = ReturnType<typeof observeMutation>;

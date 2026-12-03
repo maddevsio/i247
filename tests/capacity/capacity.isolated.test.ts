@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as capacity from '../../src/capacity/capacity.js';
-import * as githubProcess from '../../src/github/process.js';
-import * as graphql from '../../src/github/graphql.js';
+import * as githubProcess from '../../src/github/github-process.js';
+import * as graphql from '../../src/github/github-graphql.js';
 
 function respondWithCapacity(raw: ReturnType<typeof external>) {
   execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });
@@ -14,7 +14,7 @@ function respondWithCapacity(raw: ReturnType<typeof external>) {
   it('uses the builtin collector when no external source is configured', async () => {
     delete config.capacitySource;
     const snapshot = { source: 'builtin', status: 'unknown', reason: null, observed_at: null, freshness: 'unknown', cached: false, products: [] } as const;
-    const builtin = vi.spyOn(await import('../../src/capacity/native.js'), 'builtinCapacity').mockResolvedValue({ ...snapshot, products: [] });
+    const builtin = vi.spyOn(await import('../../src/capacity/capacity-native.js'), 'builtinCapacity').mockResolvedValue({ ...snapshot, products: [] });
     expect(await capacity.capacitySnapshot(config)).toEqual({ ...snapshot, github: null, githubGraphql: null });
     expect(builtin).toHaveBeenLastCalledWith(3600000);
     config.policy.capacityHistoryMs = 7;

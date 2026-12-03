@@ -1,8 +1,8 @@
 import { median } from './timing-summary.js';
 import { z } from 'zod';
-import { ciApi } from '../ci/api.js';
-import { readCheckArtifact, readCiArtifact } from '../ci/brief.js';
-import { runSchema } from '../ci/evidence.js';
+import { ciApi } from '../ci/ci-api.js';
+import { readCheckArtifact, readCiArtifact } from '../ci/ci-brief.js';
+import { runSchema } from '../ci/ci-evidence.js';
 import type { FactoryConfig } from '../config/config.js';
 
 const slowTestLimit = 10;

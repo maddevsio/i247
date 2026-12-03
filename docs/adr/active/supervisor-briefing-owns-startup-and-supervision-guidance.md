@@ -34,3 +34,5 @@ superseded_by: null
 
 - Tests — exercise rendered supervisor guidance, config overrides and unknown defaults, while preserving other role briefings.
 - Delivery — independent review, acceptance and a supervisor "Supervisor OK" PR comment after reading the briefing are required.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

@@ -2,13 +2,13 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as metadata from '../../src/publication/github-body.js';
-import { runTaskVerb } from '../../src/task/verbs.js';
+import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { updateGithubTask } from '../../src/task/github-update.js';
 import { resolvedDecision, decisionsFor } from '../../src/publication/decisions.js';
 import { historyProtection } from '../../src/runtime/history-protection.js';
 import { boundHistory } from '../../src/publication/github-history.js';
-import * as publication from '../../src/publication/state.js';
-import { readinessForIssue } from '../../src/pr/observation.js';
+import * as publication from '../../src/publication/publication-state.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as github from '../fixtures/github-fixture.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
 

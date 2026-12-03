@@ -1,10 +1,10 @@
 import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import { readBodyState, type BodyState } from '../publication/github-body.js';
-import { github, type ReadinessConfig } from '../pr/observation.js';
+import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import { writeDeliveryState } from './github-delivery-record.js';
-import { verifyDeliveryFreshness } from './freshness.js';
-import type { DeliveryPull, DeliveryVerification } from './forge.js';
+import { verifyDeliveryFreshness } from './delivery-freshness.js';
+import type { DeliveryPull, DeliveryVerification } from './delivery-forge.js';
 
 const issueBodySchema = z.object({ body: z.string() });
 
@@ -31,7 +31,7 @@ export function verifyDeliveryMerge(settings: ReadinessConfig, pr: number, pull:
   const current = saved?.pr === pr && saved.head === pull.head.sha ? saved : null;
   const commit = pull.mergeCommit ?? null;
   const cached = cachedEvidence(current, commit);
-  const evidence = cached ?? observeDeliveryVerification(settings, pr, pull, current);
+  const evidence = cached ?? observeVerification(settings, pr, pull, current);
   if (evidence.warning) process.stderr.write(evidence.warning + '\n');
   writeDeliveryState(settings, body, (state, at) => {
     if (cached) return false;
@@ -47,7 +47,7 @@ function cachedEvidence(saved: BodyState['deliveryVerification'] | null, commit:
   return { pr, head, expectedBase, testedMerge, mergeCommit, actualParent, status, warning, actualTree, testedTree };
 }
 
-export function observeDeliveryVerification(settings: ReadinessConfig, pr: number, pull: DeliveryPull, saved: Pick<DeliveryVerification, 'expectedBase' | 'testedMerge'> | null): DeliveryVerification {
+function observeVerification(settings: ReadinessConfig, pr: number, pull: DeliveryPull, saved: BodyState['deliveryVerification'] | null): DeliveryVerification {
   const mergeCommit = pull.mergeCommit ?? null;
   const actual = observeCommit(settings, mergeCommit);
   const actualParent = actual?.parents[0].sha ?? null;

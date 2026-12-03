@@ -4,7 +4,7 @@ import { runCli } from '../../src/cli/cli.js';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { scopedConfigFile } from '../fixtures/fixture.js';
-import * as transport from '../../src/github/process.js';
+import * as transport from '../../src/github/github-process.js';
 
 import { beforeEach, expect, it, vi } from 'vitest';
 import { readStartupBriefing, startupContext } from '../../src/bootstrap/bootstrap.js';

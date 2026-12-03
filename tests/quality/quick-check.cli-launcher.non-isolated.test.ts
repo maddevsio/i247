@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { symlinkSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { packageLauncherScenario, sourceLauncherScenario } from '../fixtures/launcher/source-checkout.js';
@@ -7,6 +7,7 @@ import { packageLauncherScenario, sourceLauncherScenario } from '../fixtures/lau
 it('launches packaged dist from another cwd and npm-style symlinks, preserving literal arguments', () => {
   const temp = packageLauncherScenario();
   try {
+    mkdirSync(join(temp.path, 'dist'));
     writeFileSync(join(temp.path, 'dist/main.js'), 'process.stdout.write(JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2), launcher: process.env.I247_INVOKED_LAUNCHER }));');
     const link = join(temp.path, 'installed');
     symlinkSync(join(temp.path, 'bin/i247'), link);

@@ -46,8 +46,8 @@ target-repository PR, add or reconcile:
   its four sections and sequential acceptance criteria. `task-new` inputs omit
   the template's front matter and comments.
 - Labels `ready`, `waiting`, `backlog` and `needs-analysis`. For task metadata,
-  use native fields or the labels driver. Declarative management requires
-  the configured active-task label to exist before startup. Create missing workflow labels in GitHub.
+  use the labels driver on personal repositories or native fields and relations
+  where GitHub supports them. Create missing workflow labels in GitHub.
 - `docs/product.md` explaining the intended users, outcomes and boundaries, and
   `docs/architecture.md` explaining the implementation and quality commands.
 - A real `make check` target and configured required CI jobs that enforce the
@@ -81,22 +81,26 @@ From the unrelated target checkout, keep its own README and generate its root co
 
 ```sh
 cd /srv/projects/notetaker
-i247 init --defaults --t3-project PROJECT --t3-environment ENVIRONMENT
+i247 init --defaults
 i247 config check
 i247 briefing --role supervisor
 ```
 
 Review `i247.yaml` before starting. Init detects the repository, publishing login,
 workflow and job names, uses the existing README as entry context, and removes
-factory-specific role context. Both T3 selectors are required. The generated
-configuration selects the shipped `i247-management` workflow and requires
-independent review and product acceptance for the exact candidate.
+factory-specific role context. It creates one installation, with the default
+implementation → CI and independent review → delivery workflow. Review can
+start while CI runs. Delivery requires approval of the current head and green
+merge-result CI for the current base. Configure additional stages and project
+context when your process needs them.
 
-Enable Workflows on the selected T3 server and run `i247 diagnostics` before the
-owner explicitly runs `i247 start`. For a one-off workflow, add the owner-approved
-issue to `t3.management.params.issue`. For continuous observation, configure the
-two role intervals under `t3.management.intervals`; an issue is optional in that
-mode. See [Start i247](start.md).
+Init declares one five-minute T3 tick each for the supervisor and coordinator.
+After both sessions are bound, run `i247 diagnostics` for the live T3 schedule state.
+Follow its apply hint to reuse a matching task, enable a matching paused task by ID,
+or create a missing one. Resolve any reported mismatch with the existing task ID
+before applying. See [external schedules](external-schedules.md#inventory-actual-receipts-and-t3-wake-ups)
+for authorization and readback.
+The separate `flow` sensor runs in the i247 scheduler and sends only on its threshold.
 
 Use `/srv/projects/notetaker/i247.yaml` as CONFIG throughout the examples below.
 Root is relative to that file. Select provider models available in your account;
@@ -158,7 +162,7 @@ i247 briefing --role coordinator
 Keep the factory checkout: the installed launcher points to it. Commit the target
 configuration as `i247.yaml` at its repository root; discovery walks upwards from
 cwd. Use `--config` for an explicit override. Maintenance of an older verified
-runtime remains documented in [installation and update guide](install-and-update.md).
+runtime remains documented in [runtime details](harness-runtime.md).
 
 Before dispatching tasks, the coordinator bootstraps every configured task, issue
 and PR state label (including `needs-update`, `changes-requested` and
@@ -421,9 +425,8 @@ reference documents are committed or generated during delivery.
 
 ## Repositories without native task fields
 
-Choose `tasks.driver: labels` where GitHub issue types and the native Priority
-field are unavailable. `i247 init` selects labels for personal repositories.
-The declarative READY queue verifies current dependency state before assignment. Keep
+Choose `tasks.driver: labels` for a personal repository or an
+organization without GitHub issue types and the native Priority field. Keep
 `native` (the default) when those organization definitions are available. Changing
 drivers does not migrate existing tasks.
 

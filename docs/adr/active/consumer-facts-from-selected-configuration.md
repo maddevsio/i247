@@ -15,7 +15,7 @@ superseded_by: null
 - Finding [#145](https://github.com/maddevsio/i247/issues/145) records a consumer project.
 - Its configured role, repository, context documents and findings inventory differ from this installation.
 - Its briefing rendered `--role supervisor`, finding #147, this repository's issue #148 and relative product-document paths.
-- The portability failure blocked external release when this decision was made.
+- Internal delivery continues; only the external release is blocked.
 - The evidence is targeted, not a certification of every consumer path.
 - The [principles](../../principles.md) require fixing the owning source rather than adding a second interface.
 - Amendment — extends [operating policy versus protocol constants](operating-policy-and-protocol.md) with selected-project facts.
@@ -25,7 +25,7 @@ superseded_by: null
 - Audit — `src/config/supervisor-guidance.ts` start, cold-start and finding commands name `supervisor`; they must use the configured role id.
 - Audit — `src/config/supervisor-guidance.ts` appends to finding #147; discovery must use the board and finding inventory.
 - Audit — `src/config/supervisor-guidance.ts` names relative `docs/preflight.md` and `docs/task-verbs.md`; product docs need canonical links.
-- Audit — `src/bootstrap/guidance.ts` and `src/bootstrap/communication.ts` name relative product documents; they need canonical links.
+- Audit — `src/bootstrap/bootstrap-guidance.ts` and `src/bootstrap/communication.ts` name relative product documents; they need canonical links.
 - Retained — [repository alias](../../../src/github/repository-alias.ts) for `maddevsio/project-24-7` and `project-24-7:` markers.
 - Retained — the `i247` CLI and default role names in universal CLI syntax.
 - Retained — the official example URL in `src/output/config-reference-output.ts`.
@@ -72,3 +72,5 @@ superseded_by: null
 - Retained — the product CLI and official configuration example link keep their existing form.
 - Release — proof is the exact candidate's local and CI gate plus independent review.
 - Release — the result is not a general certification of all consumer paths.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

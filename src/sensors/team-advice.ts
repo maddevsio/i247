@@ -1,11 +1,11 @@
 import type { projectBoard } from '../board/board.js';
-import type { projectTaskFacts } from '../task/status.js';
+import type { projectTaskFacts } from '../task/task-status.js';
 import type { FactoryConfig } from '../config/config.js';
-import type { CoreState } from '../config/state/schema.js';
-import type { throttleCapacity } from '../throttle/runtime.js';
+import type { CoreState } from '../config/state/state-schema.js';
+import type { throttleCapacity } from '../throttle/throttle-runtime.js';
 import type { projectThreadObservation } from './thread-observation/observation.js';
 import { selectCandidate } from '../capacity/candidate-selection.js';
-import { admissionRefusal } from '../task/state.js';
+import { admissionRefusal } from '../task/task-state.js';
 import type { SensorConfig } from '../config/sensor-config.js';
 import { createHash } from 'node:crypto';
 import type { ScheduleState } from '../schedules/schedule-store.js';
@@ -129,19 +129,12 @@ function adviceMessage(condition: Condition, issues: number[], input: Input, ass
 }
 
 function assignedWorkers(input: Input) {
-  const assigned = new Set(input.board!.workflowAssignments);
-  for (const row of input.board!.tasks) {
-    if (row.assignment?.active && input.settings.workerRoles.includes(row.assignment.role)) assigned.add(row.issue);
-  }
-  return assigned.size;
+  return input.board!.tasks.filter(row => row.assignment?.active && input.settings.workerRoles.includes(row.assignment.role)).length;
 }
 
 function opportunityAdvice(input: Input, assigned: number, team: ReturnType<typeof workers>, targetKnown: boolean) {
-  const board = input.board!;
-  if (board.workflowAssignments === null) return {};
-  const workflowAssignments = new Set(board.workflowAssignments);
   const capacity = capacityKnown(input, assigned);
-  const candidates = board.tasks.filter(row => !workflowAssignments.has(row.issue) && !row.assignment?.active && !admissionRefusal(row.labels, input.config.policy))
+  const candidates = input.board!.tasks.filter(row => !row.assignment?.active && !admissionRefusal(row.labels, input.config.policy))
     .map(row => ({ issue: row.issue, state: candidateEvidence(row, input, capacity, assigned, targetKnown).state }));
   const confirmed = candidates.filter(candidate => candidate.state === 'confirmed').slice(0, 1).map(candidate => candidate.issue);
   const uncertain = candidates.filter(candidate => candidate.state === 'uncertain').slice(0, uncertainIssueLimit).map(candidate => candidate.issue);

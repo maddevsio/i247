@@ -38,3 +38,5 @@ superseded_by: null
 - Requirement edits — Real requirement edits still require owner reconciliation and fresh evidence.
 - Live validation — After verified runtime deployment, the coordinator runs task-status on every open task before live writes.
 - Isolation — That live check must show no unexpected new requirements-changed states; branch code never upgrades live issues.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

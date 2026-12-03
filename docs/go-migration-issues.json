@@ -1,0 +1,895 @@
+{
+  "schemaVersion": 1,
+  "parent": 536,
+  "precondition": 613,
+  "dependencyEncoding": "Local ids: supervisor resolves ids to created issue numbers and supplies --depends; do not submit ids as native GitHub dependencies.",
+  "issues": [
+    {
+      "id": "foundation",
+      "wave": 0,
+      "depends": [],
+      "packages": [
+        "model",
+        "fault",
+        "ports",
+        "command"
+      ],
+      "verbs": [
+        "command-help"
+      ],
+      "ownedPaths": [
+        "internal/model/",
+        "internal/fault/",
+        "internal/ports/",
+        "internal/command/",
+        "tests/fixtures/conformance/scenarios/command-help/",
+        "go.mod",
+        "go.sum",
+        "cmd/i247/",
+        "bin/",
+        "scripts/",
+        "Makefile",
+        ".github/workflows/check.yml",
+        "package.json",
+        "package-lock.json",
+        "tests/fixtures/conformance/runner.ts",
+        "tests/fixtures/conformance/group-tests.ts",
+        "tests/fixtures/conformance/registry.ts",
+        "tests/fixtures/conformance/data.ts",
+        "tests/fixtures/conformance/fixtures/",
+        "internal/testkit/",
+        "vitest.config.ts",
+        "vitest.conformance.config.ts",
+        ".jscpd.json",
+        ".jscpd-deadcode.json",
+        ".organisation.json",
+        "contracts/",
+        "tests/cli/cli.conformance-acceptance.test.ts",
+        "tests/cli/cli.conformance-creation-runtime.test.ts",
+        "tests/cli/cli.conformance-delivery.test.ts",
+        "tests/cli/cli.conformance-lifecycle.test.ts",
+        "tests/cli/cli.conformance-observations.test.ts",
+        "tests/cli/cli.conformance-readiness.test.ts",
+        "tests/cli/cli.conformance-results.test.ts",
+        "tests/cli/cli.conformance-review.test.ts",
+        "tests/cli/cli.conformance.test.ts",
+        "tests/fixtures/conformance/README.md",
+        "tests/fixtures/conformance/client",
+        "tests/fixtures/conformance/i247-built",
+        "tests/fixtures/conformance/operational.ts",
+        "tests/fixtures/conformance/process.mjs",
+        "tests/fixtures/conformance/requests.ts",
+        "tests/fixtures/conformance/responder.ts",
+        "tests/fixtures/conformance/transport.mjs",
+        "tests/fixtures/conformance/verbs/"
+      ],
+      "conformance": {
+        "command-help": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: main path"
+          ],
+          "required": "Role/stage-filtered help, every verb --help/--schema, unknown verb/option, JSON/Markdown/flags parity."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: foundation (wave 0)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort command-help after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Design cwd-upwards root i247.yaml discovery with explicit --config override and repository-relative config paths. Each repository owns its config; #623 uses an embedded default template.\n- Own only: internal/model/, internal/fault/, internal/ports/, internal/command/, tests/fixtures/conformance/scenarios/command-help/, go.mod, go.sum, cmd/i247/, bin/, scripts/, Makefile, .github/workflows/check.yml, package.json, package-lock.json, tests/fixtures/conformance/runner.ts, tests/fixtures/conformance/group-tests.ts, tests/fixtures/conformance/registry.ts, tests/fixtures/conformance/data.ts, tests/fixtures/conformance/fixtures/, internal/testkit/, vitest.config.ts, vitest.conformance.config.ts, .jscpd.json, .jscpd-deadcode.json, .organisation.json, contracts/, tests/cli/cli.conformance-acceptance.test.ts, tests/cli/cli.conformance-creation-runtime.test.ts, tests/cli/cli.conformance-delivery.test.ts, tests/cli/cli.conformance-lifecycle.test.ts, tests/cli/cli.conformance-observations.test.ts, tests/cli/cli.conformance-readiness.test.ts, tests/cli/cli.conformance-results.test.ts, tests/cli/cli.conformance-review.test.ts, tests/cli/cli.conformance.test.ts, tests/fixtures/conformance/README.md, tests/fixtures/conformance/client, tests/fixtures/conformance/i247-built, tests/fixtures/conformance/operational.ts, tests/fixtures/conformance/process.mjs, tests/fixtures/conformance/requests.ts, tests/fixtures/conformance/responder.ts, tests/fixtures/conformance/transport.mjs, tests/fixtures/conformance/verbs/.\n- Implement packages model, fault, ports, command; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- command-help: retain refusal: unknown payload field; success: main path. Add: Role/stage-filtered help, every verb --help/--schema, unknown verb/option, JSON/Markdown/flags parity.\n\n- Own ARM i247-ci actions/setup-go integration, module/build/generator and shared helpers. Pin tools; enforce Go coverage at 100%, govulncheck, x/tools deadcode, staticcheck and jscpd zero duplicates. Prove the configured coverage contract, retaining all TS gates; statement-only go cover is not evidence of branch coverage.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "platform",
+      "wave": 1,
+      "depends": [
+        "foundation"
+      ],
+      "packages": [
+        "configstore",
+        "throttle",
+        "githubtransport",
+        "output",
+        "policy"
+      ],
+      "verbs": [
+        "config"
+      ],
+      "ownedPaths": [
+        "internal/configstore/",
+        "internal/throttle/",
+        "internal/githubtransport/",
+        "internal/output/",
+        "internal/policy/",
+        "tests/fixtures/conformance/scenarios/config/"
+      ],
+      "conformance": {
+        "config": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain variable update followed by explicit retry",
+            "success: tracked operational values"
+          ],
+          "required": "reference/show/set/unset, YAML validation, store precedence, unauthorized writer and invalid key refuse before write."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: platform (wave 1)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort config after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Design cwd-upwards root i247.yaml discovery with explicit --config override and repository-relative config paths. Each repository owns its config; #623 uses an embedded default template.\n- Own only: internal/configstore/, internal/throttle/, internal/githubtransport/, internal/output/, internal/policy/, tests/fixtures/conformance/scenarios/config/.\n- Implement packages configstore, throttle, githubtransport, output, policy; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- config: retain refusal: unknown payload field; retry: uncertain variable update followed by explicit retry; success: tracked operational values. Add: reference/show/set/unset, YAML validation, store precedence, unauthorized writer and invalid key refuse before write.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "native",
+      "wave": 2,
+      "depends": [
+        "platform"
+      ],
+      "packages": [
+        "native"
+      ],
+      "verbs": [
+        "github-inventory"
+      ],
+      "ownedPaths": [
+        "internal/native/",
+        "tests/fixtures/conformance/scenarios/github-inventory/"
+      ],
+      "conformance": {
+        "github-inventory": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: main path"
+          ],
+          "required": "Pagination/truncation, missing OAuth scopes, REST/GraphQL accounting and unavailable observations."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: native (wave 2)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort github-inventory after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/native/, tests/fixtures/conformance/scenarios/github-inventory/.\n- Implement packages native; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- github-inventory: retain refusal: unknown payload field; success: main path. Add: Pagination/truncation, missing OAuth scopes, REST/GraphQL accounting and unavailable observations.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "publication",
+      "wave": 2,
+      "depends": [
+        "platform"
+      ],
+      "packages": [
+        "publication"
+      ],
+      "verbs": [],
+      "ownedPaths": [
+        "internal/publication/"
+      ],
+      "conformance": {},
+      "request": {
+        "project": "i247",
+        "title": "Go migration: publication (wave 2)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort publication shared services after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/publication/.\n- Implement packages publication; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- Transport/state contracts with controlled process, filesystem and clock; no external effects in unit tests.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "ci",
+      "wave": 3,
+      "depends": [
+        "native"
+      ],
+      "packages": [
+        "ci"
+      ],
+      "verbs": [
+        "ci-status",
+        "ci-dispatch"
+      ],
+      "ownedPaths": [
+        "internal/ci/",
+        "tests/fixtures/conformance/scenarios/ci-status/",
+        "tests/fixtures/conformance/scenarios/ci-dispatch/"
+      ],
+      "conformance": {
+        "ci-status": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: exact run green"
+          ],
+          "required": "Wrong SHA/run/attempt/parents, missing artifacts, stale base, wait timeout and failed/cancelled runs."
+        },
+        "ci-dispatch": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain workflow request is observed before retry",
+            "success: persist and request current head"
+          ],
+          "required": "Tuple-bound merge-result dispatch, wrong ref, duplicate observation and explicit retry after unknown effect."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: ci (wave 3)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort ci-status, ci-dispatch after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/ci/, tests/fixtures/conformance/scenarios/ci-status/, tests/fixtures/conformance/scenarios/ci-dispatch/.\n- Implement packages ci; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- ci-status: retain refusal: unknown payload field; success: exact run green. Add: Wrong SHA/run/attempt/parents, missing artifacts, stale base, wait timeout and failed/cancelled runs.\n- ci-dispatch: retain refusal: unknown payload field; retry: uncertain workflow request is observed before retry; success: persist and request current head. Add: Tuple-bound merge-result dispatch, wrong ref, duplicate observation and explicit retry after unknown effect.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "runtime",
+      "wave": 2,
+      "depends": [
+        "platform"
+      ],
+      "packages": [
+        "runtime"
+      ],
+      "verbs": [
+        "harness-install",
+        "harness-update",
+        "harness-rollback",
+        "verify"
+      ],
+      "ownedPaths": [
+        "internal/runtime/",
+        "tests/fixtures/conformance/scenarios/harness-install/",
+        "tests/fixtures/conformance/scenarios/harness-update/",
+        "tests/fixtures/conformance/scenarios/harness-rollback/",
+        "tests/fixtures/conformance/scenarios/verify/"
+      ],
+      "conformance": {
+        "harness-install": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: verified activation"
+          ],
+          "required": "Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures."
+        },
+        "harness-update": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: verified activation"
+          ],
+          "required": "Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures."
+        },
+        "harness-rollback": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: verified activation"
+          ],
+          "required": "Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures."
+        },
+        "verify": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: exact clean revision"
+          ],
+          "required": "Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: runtime (wave 2)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort harness-install, harness-update, harness-rollback, verify after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/runtime/, tests/fixtures/conformance/scenarios/harness-install/, tests/fixtures/conformance/scenarios/harness-update/, tests/fixtures/conformance/scenarios/harness-rollback/, tests/fixtures/conformance/scenarios/verify/.\n- Implement packages runtime; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- harness-install: retain refusal: unknown payload field; success: verified activation. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n- harness-update: retain refusal: unknown payload field; success: verified activation. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n- harness-rollback: retain refusal: unknown payload field; success: verified activation. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n- verify: retain refusal: unknown payload field; success: exact clean revision. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "capacity",
+      "wave": 2,
+      "depends": [
+        "platform"
+      ],
+      "packages": [
+        "capacity"
+      ],
+      "verbs": [
+        "capacity",
+        "capacity-reset"
+      ],
+      "ownedPaths": [
+        "internal/capacity/",
+        "tests/fixtures/conformance/scenarios/capacity/",
+        "tests/fixtures/conformance/scenarios/capacity-reset/"
+      ],
+      "conformance": {
+        "capacity": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: recorded advisory quota"
+          ],
+          "required": "All configured providers, unknown/stale quota, routing and text/HTML output."
+        },
+        "capacity-reset": {
+          "existing": [
+            "refusal: supervisor cannot spend resets",
+            "retry: unknown effect requires explicit persisted-key retry",
+            "success: guarded banked reset through fake app server"
+          ],
+          "required": "Exhausted bank, invalid account and persisted retry identity across restart."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: capacity (wave 2)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort capacity, capacity-reset after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/capacity/, tests/fixtures/conformance/scenarios/capacity/, tests/fixtures/conformance/scenarios/capacity-reset/.\n- Implement packages capacity; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- capacity: retain refusal: unknown payload field; success: recorded advisory quota. Add: All configured providers, unknown/stale quota, routing and text/HTML output.\n- capacity-reset: retain refusal: supervisor cannot spend resets; retry: unknown effect requires explicit persisted-key retry; success: guarded banked reset through fake app server. Add: Exhausted bank, invalid account and persisted retry identity across restart.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "local",
+      "wave": 2,
+      "depends": [
+        "platform"
+      ],
+      "packages": [
+        "local"
+      ],
+      "verbs": [
+        "adr",
+        "conflict-hotspots"
+      ],
+      "ownedPaths": [
+        "internal/local/",
+        "tests/fixtures/conformance/scenarios/adr/",
+        "tests/fixtures/conformance/scenarios/conflict-hotspots/"
+      ],
+      "conformance": {
+        "adr": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: list empty catalog"
+          ],
+          "required": "list/show/new/supersede/archive/check and status-filter paths, invalid IDs and empty/malformed catalogs."
+        },
+        "conflict-hotspots": {
+          "existing": [
+            "refusal: invalid duration",
+            "success: manual resolution counts"
+          ],
+          "required": "No conflicts, rename/path quoting, octopus exclusion and JSON/text parity."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: local (wave 2)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort adr, conflict-hotspots after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/local/, tests/fixtures/conformance/scenarios/adr/, tests/fixtures/conformance/scenarios/conflict-hotspots/.\n- Implement packages local; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- adr: retain refusal: unknown payload field; success: list empty catalog. Add: list/show/new/supersede/archive/check and status-filter paths, invalid IDs and empty/malformed catalogs.\n- conflict-hotspots: retain refusal: invalid duration; success: manual resolution counts. Add: No conflicts, rename/path quoting, octopus exclusion and JSON/text parity.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "task",
+      "wave": 4,
+      "depends": [
+        "ci",
+        "publication",
+        "runtime"
+      ],
+      "packages": [
+        "task"
+      ],
+      "verbs": [
+        "task-new",
+        "task-edit",
+        "task-ready",
+        "task-triage",
+        "task-assign",
+        "task-release",
+        "task-start",
+        "task-status",
+        "task-update",
+        "task-impl",
+        "task-decision",
+        "task-reconcile",
+        "task-cleanup",
+        "review",
+        "decide",
+        "handover",
+        "finding"
+      ],
+      "ownedPaths": [
+        "internal/task/",
+        "tests/fixtures/conformance/scenarios/task-new/",
+        "tests/fixtures/conformance/scenarios/task-edit/",
+        "tests/fixtures/conformance/scenarios/task-ready/",
+        "tests/fixtures/conformance/scenarios/task-triage/",
+        "tests/fixtures/conformance/scenarios/task-assign/",
+        "tests/fixtures/conformance/scenarios/task-release/",
+        "tests/fixtures/conformance/scenarios/task-start/",
+        "tests/fixtures/conformance/scenarios/task-status/",
+        "tests/fixtures/conformance/scenarios/task-update/",
+        "tests/fixtures/conformance/scenarios/task-impl/",
+        "tests/fixtures/conformance/scenarios/task-decision/",
+        "tests/fixtures/conformance/scenarios/task-reconcile/",
+        "tests/fixtures/conformance/scenarios/task-cleanup/",
+        "tests/fixtures/conformance/scenarios/review/",
+        "tests/fixtures/conformance/scenarios/decide/",
+        "tests/fixtures/conformance/scenarios/handover/",
+        "tests/fixtures/conformance/scenarios/finding/"
+      ],
+      "conformance": {
+        "task-new": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Template validation, supervisor/coordinator authority, native parent/depends/priority and partial creation retry."
+        },
+        "task-edit": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Explicit backlog/auto state, changed requirements, uncertain body/label write and readback recovery."
+        },
+        "task-ready": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Open dependencies, admission refusal and already-ready idempotence."
+        },
+        "task-triage": {
+          "existing": [
+            "refusal: specialist cannot triage",
+            "retry: uncertain canonical write recovery",
+            "success: main path"
+          ],
+          "required": "Native dependencies/priority, closed task and unauthorized coordinator/specialist."
+        },
+        "task-assign": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Existing conflicting owner, closed dependencies, actual alias/session and decision assignment separation."
+        },
+        "task-release": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Foreign session, active receipts, decision release and label recovery."
+        },
+        "task-start": {
+          "existing": [
+            "refusal: foreign session cannot start owned work",
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Wrong checkout/cycle, repeated start, stopped assignment and lock contention."
+        },
+        "task-status": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: main path"
+          ],
+          "required": "Unassigned/pending/stopped/delivered states, attachments, changed requirements and unknown CI."
+        },
+        "task-update": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "All supported operations, invalid transitions, persisted retry and foreign owner."
+        },
+        "task-impl": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Wrong PR/head, AC evidence validation, missing ownership and changed requirements."
+        },
+        "task-decision": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Each decision purpose, wrong role/head/cycle, reject/approve and independent owner."
+        },
+        "task-reconcile": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Closed issue, missing PR, drift and uncertain publication reconciliation."
+        },
+        "task-cleanup": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: remove owned merged checkout"
+          ],
+          "required": "Foreign/unmerged/dirty checkout refuses; missing checkout and failed cleanup retry."
+        },
+        "review": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Foreign decision assignment, reject/approve, exact revision mismatch and carry-over lineage."
+        },
+        "decide": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Acceptor assignment, accept/reject, exact revision mismatch and changed requirements."
+        },
+        "handover": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: latest role records and board pointer"
+          ],
+          "required": "record/read, role/session filtering, missing history and artifact inventory."
+        },
+        "finding": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Parent/found-in/dependency metadata, duplicate retry and invalid scope."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: task (wave 4)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort task-new, task-edit, task-ready, task-triage, task-assign, task-release, task-start, task-status, task-update, task-impl, task-decision, task-reconcile, task-cleanup, review, decide, handover, finding after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/task/, tests/fixtures/conformance/scenarios/task-new/, tests/fixtures/conformance/scenarios/task-edit/, tests/fixtures/conformance/scenarios/task-ready/, tests/fixtures/conformance/scenarios/task-triage/, tests/fixtures/conformance/scenarios/task-assign/, tests/fixtures/conformance/scenarios/task-release/, tests/fixtures/conformance/scenarios/task-start/, tests/fixtures/conformance/scenarios/task-status/, tests/fixtures/conformance/scenarios/task-update/, tests/fixtures/conformance/scenarios/task-impl/, tests/fixtures/conformance/scenarios/task-decision/, tests/fixtures/conformance/scenarios/task-reconcile/, tests/fixtures/conformance/scenarios/task-cleanup/, tests/fixtures/conformance/scenarios/review/, tests/fixtures/conformance/scenarios/decide/, tests/fixtures/conformance/scenarios/handover/, tests/fixtures/conformance/scenarios/finding/.\n- Implement packages task; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- task-new: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Template validation, supervisor/coordinator authority, native parent/depends/priority and partial creation retry.\n- task-edit: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Explicit backlog/auto state, changed requirements, uncertain body/label write and readback recovery.\n- task-ready: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Open dependencies, admission refusal and already-ready idempotence.\n- task-triage: retain refusal: specialist cannot triage; retry: uncertain canonical write recovery; success: main path. Add: Native dependencies/priority, closed task and unauthorized coordinator/specialist.\n- task-assign: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Existing conflicting owner, closed dependencies, actual alias/session and decision assignment separation.\n- task-release: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Foreign session, active receipts, decision release and label recovery.\n- task-start: retain refusal: foreign session cannot start owned work; refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Wrong checkout/cycle, repeated start, stopped assignment and lock contention.\n- task-status: retain refusal: unknown payload field; success: main path. Add: Unassigned/pending/stopped/delivered states, attachments, changed requirements and unknown CI.\n- task-update: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: All supported operations, invalid transitions, persisted retry and foreign owner.\n- task-impl: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Wrong PR/head, AC evidence validation, missing ownership and changed requirements.\n- task-decision: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Each decision purpose, wrong role/head/cycle, reject/approve and independent owner.\n- task-reconcile: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Closed issue, missing PR, drift and uncertain publication reconciliation.\n- task-cleanup: retain refusal: unknown payload field; success: remove owned merged checkout. Add: Foreign/unmerged/dirty checkout refuses; missing checkout and failed cleanup retry.\n- review: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Foreign decision assignment, reject/approve, exact revision mismatch and carry-over lineage.\n- decide: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Acceptor assignment, accept/reject, exact revision mismatch and changed requirements.\n- handover: retain refusal: unknown payload field; success: latest role records and board pointer. Add: record/read, role/session filtering, missing history and artifact inventory.\n- finding: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Parent/found-in/dependency metadata, duplicate retry and invalid scope.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "pr",
+      "wave": 4,
+      "depends": [
+        "ci",
+        "publication"
+      ],
+      "packages": [
+        "pr"
+      ],
+      "verbs": [
+        "pr-status",
+        "pr-status-update",
+        "pr-check"
+      ],
+      "ownedPaths": [
+        "internal/pr/",
+        "tests/fixtures/conformance/scenarios/pr-status/",
+        "tests/fixtures/conformance/scenarios/pr-status-update/",
+        "tests/fixtures/conformance/scenarios/pr-check/"
+      ],
+      "conformance": {
+        "pr-status": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: main path"
+          ],
+          "required": "Head/base drift, unknown evidence, carried decisions and JSON/text/HTML readiness."
+        },
+        "pr-status-update": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Foreign owner/new schema refuse, concurrent body change and label/create recovery."
+        },
+        "pr-check": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: stale readiness publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Exact head/merge tuple, stale base and independent outcome missing; publication readback recovery."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: pr (wave 4)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort pr-status, pr-status-update, pr-check after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/pr/, tests/fixtures/conformance/scenarios/pr-status/, tests/fixtures/conformance/scenarios/pr-status-update/, tests/fixtures/conformance/scenarios/pr-check/.\n- Implement packages pr; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- pr-status: retain refusal: unknown payload field; success: main path. Add: Head/base drift, unknown evidence, carried decisions and JSON/text/HTML readiness.\n- pr-status-update: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Foreign owner/new schema refuse, concurrent body change and label/create recovery.\n- pr-check: retain refusal: unknown payload field; retry: stale readiness publication then same-command retry; success: main path. Add: Exact head/merge tuple, stale base and independent outcome missing; publication readback recovery.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "board",
+      "wave": 5,
+      "depends": [
+        "task",
+        "pr",
+        "capacity"
+      ],
+      "packages": [
+        "board"
+      ],
+      "verbs": [
+        "board",
+        "briefing"
+      ],
+      "ownedPaths": [
+        "internal/board/",
+        "tests/fixtures/conformance/scenarios/board/",
+        "tests/fixtures/conformance/scenarios/briefing/"
+      ],
+      "conformance": {
+        "board": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: main path"
+          ],
+          "required": "Partial pagination, native CI attempt mismatch, readiness labels, unknown state and HTML/text."
+        },
+        "briefing": {
+          "existing": [
+            "refusal: unknown payload field",
+            "success: main path"
+          ],
+          "required": "Every role, issue ADR/context pointers, language/sender overrides, missing project."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: board (wave 5)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort board and briefing after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/board/, tests/fixtures/conformance/scenarios/board/, tests/fixtures/conformance/scenarios/briefing/.\n- Implement packages board; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- board: retain refusal: unknown payload field; success: main path. Add: Partial pagination, native CI attempt mismatch, readiness labels, unknown state and HTML/text.\n- briefing: retain refusal: unknown payload field; success: main path. Add: Every role, issue ADR/context pointers, language/sender overrides, missing project.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "delivery",
+      "wave": 5,
+      "depends": [
+        "task",
+        "pr"
+      ],
+      "packages": [
+        "delivery"
+      ],
+      "verbs": [
+        "deliver",
+        "task-deliver",
+        "deliver-queue"
+      ],
+      "ownedPaths": [
+        "internal/delivery/",
+        "tests/fixtures/conformance/scenarios/deliver/",
+        "tests/fixtures/conformance/scenarios/task-deliver/",
+        "tests/fixtures/conformance/scenarios/deliver-queue/"
+      ],
+      "conformance": {
+        "deliver": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Expected-head refusal, fresh base/merge CI, OAuth workflow scope, merge-then-close recovery and branch lease."
+        },
+        "task-deliver": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: stale readiness publication then same-command retry",
+            "success: main path"
+          ],
+          "required": "Alias parity with deliver including fresh merge CI, close retry and cleanup partial failure."
+        },
+        "deliver-queue": {
+          "existing": [
+            "refusal: unknown payload field",
+            "retry: uncertain readiness publication is observed on queue retry",
+            "success: main path"
+          ],
+          "required": "Queue ordering, blocked candidate skipping, moved base, unknown merge outcome and repeat resume."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: delivery (wave 5)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort deliver, task-deliver, deliver-queue after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/delivery/, tests/fixtures/conformance/scenarios/deliver/, tests/fixtures/conformance/scenarios/task-deliver/, tests/fixtures/conformance/scenarios/deliver-queue/.\n- Implement packages delivery; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- deliver: retain refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path. Add: Expected-head refusal, fresh base/merge CI, OAuth workflow scope, merge-then-close recovery and branch lease.\n- task-deliver: retain refusal: unknown payload field; retry: stale readiness publication then same-command retry; success: main path. Add: Alias parity with deliver including fresh merge CI, close retry and cleanup partial failure.\n- deliver-queue: retain refusal: unknown payload field; retry: uncertain readiness publication is observed on queue retry; success: main path. Add: Queue ordering, blocked candidate skipping, moved base, unknown merge outcome and repeat resume.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "notifications",
+      "wave": 2,
+      "depends": [
+        "platform"
+      ],
+      "packages": [
+        "notifications"
+      ],
+      "verbs": [
+        "notify"
+      ],
+      "ownedPaths": [
+        "internal/notifications/",
+        "tests/fixtures/conformance/scenarios/notify/"
+      ],
+      "conformance": {
+        "notify": {
+          "existing": [
+            "refusal: missing required selectors",
+            "success: owner delivery schema"
+          ],
+          "required": "Disabled/missing driver, delivery failure/unknown outcome, selector authorization and exact payload."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: notifications (wave 2)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort notify after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/notifications/, tests/fixtures/conformance/scenarios/notify/.\n- Implement packages notifications; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- notify: retain refusal: missing required selectors; success: owner delivery schema. Add: Disabled/missing driver, delivery failure/unknown outcome, selector authorization and exact payload.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "sensors",
+      "wave": 6,
+      "depends": [
+        "board",
+        "delivery"
+      ],
+      "packages": [
+        "sensors"
+      ],
+      "verbs": [
+        "sense"
+      ],
+      "ownedPaths": [
+        "internal/sensors/",
+        "tests/fixtures/conformance/scenarios/sense/"
+      ],
+      "conformance": {
+        "sense": {
+          "existing": [
+            "refusal: unknown sensor",
+            "success: existing conflict sensor"
+          ],
+          "required": "Every built-in plus argv adapter, unknown observations, thresholds/audience and failed subprocess."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: sensors (wave 6)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort sense after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/sensors/, tests/fixtures/conformance/scenarios/sense/.\n- Implement packages sensors; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- sense: retain refusal: unknown sensor; success: existing conflict sensor. Add: Every built-in plus argv adapter, unknown observations, thresholds/audience and failed subprocess.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    },
+    {
+      "id": "schedules",
+      "wave": 7,
+      "depends": [
+        "sensors",
+        "notifications"
+      ],
+      "packages": [
+        "schedules"
+      ],
+      "verbs": [
+        "schedule"
+      ],
+      "ownedPaths": [
+        "internal/schedules/",
+        "tests/fixtures/conformance/scenarios/schedule/"
+      ],
+      "conformance": {
+        "schedule": {
+          "existing": [
+            "refusal: missing scheduling configuration",
+            "success: dry-run threshold digest"
+          ],
+          "required": "run/loop and restart/dedup, due-time clock boundaries, failed T3 delivery, quiet/threshold behavior; service install/uninstall contract needs owner scope confirmation."
+        }
+      },
+      "request": {
+        "project": "i247",
+        "title": "Go migration: schedules (wave 7)",
+        "state": "backlog",
+        "priority": "high",
+        "type": "Task",
+        "parent": "#536",
+        "text": "## Problem / goal\n\nPort schedule after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/schedules/, tests/fixtures/conformance/scenarios/schedule/.\n- Implement packages schedules; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- schedule: retain refusal: missing scheduling configuration; success: dry-run threshold digest. Add: run/loop and restart/dedup, due-time clock boundaries, failed T3 delivery, quiet/threshold behavior; service install/uninstall contract needs owner scope confirmation.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+      }
+    }
+  ],
+  "completion": {
+    "issue": 536,
+    "wave": 8,
+    "depends": [
+      "foundation",
+      "platform",
+      "native",
+      "publication",
+      "ci",
+      "runtime",
+      "capacity",
+      "local",
+      "task",
+      "pr",
+      "board",
+      "delivery",
+      "notifications",
+      "sensors",
+      "schedules"
+    ],
+    "scope": "Existing migration issue: complete all slices and serialized Node removal before #623."
+  },
+  "finalWave": {
+    "issue": 623,
+    "wave": 9,
+    "depends": [
+      536,
+      "foundation",
+      "platform",
+      "native",
+      "publication",
+      "ci",
+      "runtime",
+      "capacity",
+      "local",
+      "task",
+      "pr",
+      "board",
+      "delivery",
+      "notifications",
+      "sensors",
+      "schedules"
+    ],
+    "absorbs": [
+      589
+    ],
+    "scope": "Existing issue; LAST wave after #536 and every migration slice: standalone installed Go binary with embedded assets, cwd-upwards per-target root i247.yaml discovery/explicit override, PATH callers, init/start and explicit transfer of released root/shared ownership. No task-new draft."
+  }
+}

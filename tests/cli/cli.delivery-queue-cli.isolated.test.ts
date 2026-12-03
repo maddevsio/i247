@@ -9,7 +9,7 @@ import { z } from 'zod';
 import * as cliOwner from '../../src/cli/cli.js';
 import { parseConfig } from '../../src/config/config.js';
 import { renderDeliveryQueue } from '../../src/delivery/deliver-queue.js';
-import { GithubRateLimit } from '../../src/github/process.js';
+import { GithubRateLimit } from '../../src/github/github-process.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 const observedConfigurationSchema = z.looseObject({ revision: z.string() });
@@ -49,7 +49,7 @@ it('preserves rate-limit refusals and validates priority configuration', async (
 
 it('records the exact real queue snapshot even in quiet mode, without an apply gate', async () => {
   const { applicationScenario } = await import('../fixtures/configuration/config-application.js');
-  const { applicationStore } = await import('../../src/config/application-store.js');
+  const { applicationStore } = await import('../../src/config/config-application-store.js');
   const s = applicationScenario();
   queueState.config = s.config;
   const args = ['deliver-queue', '--quiet', '--config', s.file, '--role', 'coordinator', '--session', 'bound', '--format', 'json'];

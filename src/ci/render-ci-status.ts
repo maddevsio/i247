@@ -1,6 +1,6 @@
 import { millisecondsPerSecond } from '../model/time-units.js';
-import type { ciOccupancyReport } from './occupancy.js';
-import type { ciActionableBrief } from './brief.js';
+import type { ciOccupancyReport } from './ci-occupancy.js';
+import type { ciActionableBrief } from './ci-brief.js';
 import type { ciSnapshot, ciNext } from './ci.js';
 import { text } from '../output/text.js';
 export function renderCi(status: ReturnType<typeof ciSnapshot> & { ci_occupancy?: ReturnType<typeof ciOccupancyReport>; brief: ReturnType<typeof ciActionableBrief>; next: ReturnType<typeof ciNext> }): string {

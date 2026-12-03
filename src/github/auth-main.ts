@@ -1,7 +1,0 @@
-import { withGithubCommand } from './accounting.ts';
-import { githubNativeSpawn } from './native.ts';
-
-await withGithubCommand(() => {
-  const result = githubNativeSpawn('gh', ['auth', 'status'], { encoding: 'utf8', timeout: 30000 });
-  process.exitCode = result.status ?? 1;
-});

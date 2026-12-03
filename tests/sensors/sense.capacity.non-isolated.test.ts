@@ -1,6 +1,6 @@
 import { assert, expect, it, vi } from 'vitest';
 import * as capacity from '../../src/capacity/capacity.js';
-import { failedQuota, observedQuota, quotaWindow } from '../../src/capacity/quota.js';
+import { failedQuota, observedQuota, quotaWindow } from '../../src/capacity/capacity-quota.js';
 import { selectCandidate } from '../../src/capacity/candidate-selection.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';

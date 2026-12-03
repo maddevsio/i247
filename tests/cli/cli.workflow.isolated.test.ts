@@ -1,8 +1,8 @@
 import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
-import { prStatus } from '../../src/pr/readiness.js';
-import { observePr } from '../../src/pr/observation.js';
+import { prStatus } from '../../src/pr/pr-readiness.js';
+import { observePr } from '../../src/pr/pr-observation.js';
 import { renderTask } from '../../src/task/render-task-status.js';
-import { readinessForIssue } from '../../src/pr/observation.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as fs from 'node:fs';
 import { parse } from 'yaml';
 import { parseConfig } from '../../src/config/config.js';
@@ -27,8 +27,8 @@ function alternative() {
 import { expect, it, vi } from 'vitest';
 import * as carryover from '../../src/config/decision-carryover.js';
 import * as workflowApi from '../../src/config/workflow.js';
-import { projectTaskStatus } from '../../src/task/status.js';
-import { taskCandidate } from '../../src/task/candidate.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
+import { taskCandidate } from '../../src/task/task-candidate.js';
 import * as decisions from '../../src/publication/decisions.js';
 
 it('runs the alternative installation from build through inspect to verified delivery', () => {

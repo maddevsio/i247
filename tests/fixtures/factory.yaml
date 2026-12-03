@@ -151,10 +151,10 @@ operatingRules:
 tasks: { maxActive: 4 }
 supervision: { featureFreeze: false }
 supervisor:
-  threadId: mcp:launch:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  threadId: mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030
 deliveryAuthority:
   kind: delegated-product-owner
-  threadId: mcp:launch:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  threadId: mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030
   scope: Current user-approved GitHub tasks and explicit manual reconciliation for
     i247; supervisor accepts scope and product decisions.
 verification:

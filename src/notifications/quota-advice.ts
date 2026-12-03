@@ -1,9 +1,9 @@
-import type { CapacitySnapshot } from '../capacity/schema.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleReason } from '../config/throttle-schema.js';
 import { resetTime } from '../capacity/render-capacity.js';
 import { localeMessages } from '../locales/locale-catalog.js';
 import { capacityProductStatus, quotaUnavailableReason } from './capacity-digest.js';
-import type { projectedThrottle } from '../throttle/runtime.js';
+import type { projectedThrottle } from '../throttle/throttle-runtime.js';
 
 type Projection = NonNullable<ReturnType<typeof projectedThrottle>>;
 type Policy = Omit<Projection, 'buckets' | 'unresolved'> & Partial<Pick<Projection, 'buckets' | 'unresolved'>>;

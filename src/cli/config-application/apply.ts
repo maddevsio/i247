@@ -1,10 +1,10 @@
-import { knownConfigPath } from '../../config/reference.js';
+import { knownConfigPath } from '../../config/config-reference.js';
 import type { FactoryConfig } from '../../config/config.js';
-import * as application from '../../config/application.js';
-import * as applicationState from '../../config/application-store.js';
+import * as application from '../../config/config-application.js';
+import * as applicationState from '../../config/config-application-store.js';
 import * as notifications from '../../notifications/config-change.js';
 import { adoptionReport } from '../../config/state/config-adoption.js';
-import type { CliContext } from '../input.js';
+import type { CliContext } from '../cli-input.js';
 import { scheduleStatus } from '../../schedules/schedule-observations.js';
 import { renderScheduleHealth } from '../../schedules/schedule-health.js';
 import { renderSessionTransitions } from '../config-adoption-text.js';

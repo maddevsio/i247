@@ -1,4 +1,4 @@
-import { githubSpawn as spawnSync } from './process.js';
+import { githubSpawn as spawnSync } from './github-process.js';
 import { z } from 'zod';
 
 /** Ask GitHub for this checkout's repository default; never guess a branch on failure. */

@@ -1,27 +1,27 @@
 import { configuration } from '../fixtures/config-fixture.js';
-import * as configFile from '../../src/config/file.js';
+import * as configFile from '../../src/config/config-file.js';
 import { writeFileSync } from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { afterEach, expect, test, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.ts';
 import { commandWaiting } from '../../src/platform/command-progress.ts';
-import * as ci from '../../src/cli/ci.ts';
-import * as read from '../../src/cli/read.ts';
+import * as ci from '../../src/cli/cli-ci.ts';
+import * as read from '../../src/cli/cli-read.ts';
 import { performance } from 'node:perf_hooks';
-import * as queue from '../../src/cli/delivery-queue.ts';
-import * as runtime from '../../src/cli/runtime.ts';
-import * as admission from '../../src/cli/admission.ts';
-import * as throttle from '../../src/throttle/command.ts';
+import * as queue from '../../src/cli/cli-delivery-queue.ts';
+import * as runtime from '../../src/cli/cli-runtime.ts';
+import * as admission from '../../src/cli/cli-admission.ts';
+import * as throttle from '../../src/throttle/throttle-command.ts';
 
-vi.mock('../../src/cli/ci.ts', () => ({ showCliCi: vi.fn(), dispatchCliCi: vi.fn() }));
-vi.mock('../../src/cli/read.ts', () => ({ showBoard: vi.fn(), showHandover: vi.fn(), showBriefing: vi.fn(), showCommandHelp: vi.fn() }));
-vi.mock('../../src/cli/delivery-queue.ts', () => ({ deliverCliQueue: vi.fn() }));
-vi.mock('../../src/cli/runtime.ts', () => ({ runCliRuntime: vi.fn() }));
+vi.mock('../../src/cli/cli-ci.ts', () => ({ showCliCi: vi.fn(), dispatchCliCi: vi.fn() }));
+vi.mock('../../src/cli/cli-read.ts', () => ({ showBoard: vi.fn(), showHandover: vi.fn(), showBriefing: vi.fn(), showCommandHelp: vi.fn() }));
+vi.mock('../../src/cli/cli-delivery-queue.ts', () => ({ deliverCliQueue: vi.fn() }));
+vi.mock('../../src/cli/cli-runtime.ts', () => ({ runCliRuntime: vi.fn() }));
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 test.each([
   ['board', read.showBoard], ['handover', read.showHandover], ['deliver-queue', queue.deliverCliQueue],
-  ['ci-status', ci.showCliCi], ['ci-dispatch', ci.dispatchCliCi], ['harness-install', runtime.runCliRuntime],
+  ['ci-status', ci.showCliCi], ['ci-dispatch', ci.dispatchCliCi], ['harness-update', runtime.runCliRuntime],
 ] as const)('routes %s through elapsed phases and slow wait heartbeats without changing JSON', async (command, handler) => {
   vi.useFakeTimers();
   vi.spyOn(performance, 'now').mockImplementation(() => Date.now());
@@ -33,7 +33,7 @@ test.each([
   const common = ['--config', '/controlled/config.json'];
   const identity = ['--role', 'coordinator', '--session', 'coordinator'];
   let flags;
-  if (command === 'harness-install') flags = common.slice(0, 2);
+  if (command === 'harness-update') flags = common.slice(0, 2);
   else if (command === 'ci-status') flags = [...common, '--sha', 'a'.repeat(40)];
   else if (command === 'ci-dispatch') flags = [...common, '--pr', '17', '--sha', 'a'.repeat(40), '--ref', 'feature'];
   else if (['handover', 'deliver-queue'].includes(command)) flags = [...common, ...identity];

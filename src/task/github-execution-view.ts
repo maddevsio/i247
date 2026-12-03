@@ -1,12 +1,12 @@
 import { issueReadiness } from '../pr/issue-readiness.js';
-import type { prStatus } from '../pr/readiness.js';
+import type { prStatus } from '../pr/pr-readiness.js';
 import { decisionsFor } from '../publication/decisions.js';
 import { currentDecision, pendingPublications, replaceBodyState, type BodyState } from '../publication/github-body.js';
 import type { HistoryProtection } from '../publication/github-history.js';
 import { requirements } from '../publication/github-requirements.js';
 import type { IssueResponse } from './github-update-input.js';
 import { managedSection } from '../cli/markdown-source.js';
-import { type ReadinessConfig } from '../pr/observation.js';
+import { type ReadinessConfig } from '../pr/pr-observation.js';
 
 const cell = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '&#124;').replace(/[\r\n]/g, ' ');
 

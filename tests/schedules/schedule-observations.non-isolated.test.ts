@@ -5,7 +5,7 @@ import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { bindScheduleObservation, pendingScheduleObligation, recordRunnerObservation, scheduleStatus } from '../../src/schedules/schedule-observations.js';
-import { persistedLimits, type ScheduleObservation } from '../../src/config/state/schema.js';
+import { persistedLimits, type ScheduleObservation } from '../../src/config/state/state-schema.js';
 import { InvalidCoreRecord, preserveRecoveryEvidence, readCoreRecord } from '../../src/config/state/core-record.js';
 import { writeFileSync } from 'node:fs';
 import { notificationsSchema } from '../../src/config/notification-config.js';

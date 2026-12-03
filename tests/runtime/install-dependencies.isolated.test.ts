@@ -1,6 +1,6 @@
 import { installDependencies } from '../../src/runtime/install-dependencies.js';
 import { acquireLock } from '../../src/platform/node-lock.js';
-import { lockHash } from '../../scripts/build/launcher-state.mjs';
+import { lockHash } from '../../bin/launcher-state.mjs';
 import * as child from 'node:child_process';
 import * as fs from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
