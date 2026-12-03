@@ -1,3 +1,5 @@
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import * as graph from '../../src/github/github-graphql.js';
 import * as child from 'node:child_process';
 import { afterAll, beforeEach, expect, vi } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
@@ -107,4 +109,46 @@ export function prepareDeliveryCandidate() {
 
 export function expectCoordinatorDelivery() {
   expect(run('deliver', { pr: 17 }, actors.coordinator)).toMatchObject({ merged: true, closed: true });
+}
+
+
+/** Use the shipped workflow and policies with this fixture's GitHub identity. */
+export function useDocumentedConfig(id: string) {
+  const f = verbState.f;
+  const original = f.config;
+  const config = readTrackedConfig(`examples/config/${id}.yaml`);
+  const { repository, bodyWriter, ciSource } = original.githubReadiness!;
+  Object.assign(config, { id: original.id, root: original.root, state: original.state });
+  Object.assign(config.githubReadiness!, { repository, bodyWriter, ciSource, testFixture: true });
+  f.config = config;
+  const state = canonicalState();
+  state.assignment = null;
+  state.binding = null;
+  f.setState(state);
+  f.native.catalog.field.options.push({ id: 'critical', name: 'Critical' });
+  for (const [number, issue] of f.issues) {
+    Object.assign(issue, { node_id: `issue-${number}` });
+    if (config.tasks.driver === 'labels') issue.labels.push({ name: 'type:Task' });
+  }
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    const endpoint = String(args?.[1]);
+    if (endpoint.includes('/issues?state=all&')) return JSON.stringify([...f.issues.values()]);
+    if (endpoint.includes('/issues?state=open&')) return JSON.stringify([...f.issues.values()].filter(issue => issue.state === 'open'));
+    return transport(command, args, options);
+  });
+  const github = graph.githubGraphqlRequest;
+  vi.spyOn(graph, 'githubGraphqlRequest').mockImplementation((query, variables, headers) => {
+    if (query.includes('label(name:$label)')) {
+      return { repository: { label: { id: 'needs-update' }, pullRequests: { nodes: [], pageInfo: { hasNextPage: false } } } };
+    }
+    if (!query.includes('timelineItems(last:25')) return github(query, variables, headers);
+    return { repository: { issue: { body: f.issues.get(8)!.body, state: 'OPEN', lastEditedAt: null,
+      timelineItems: { pageInfo: { hasPreviousPage: false, startCursor: null }, nodes: [{
+        __typename: 'LabeledEvent', createdAt: state.updatedAt, label: { name: config.policy.taskReadyLabel },
+        actor: { login: config.githubReadiness!.trustedApprovers![0] },
+      }] },
+    } } };
+  });
+  return f;
 }

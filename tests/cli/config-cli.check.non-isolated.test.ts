@@ -117,8 +117,16 @@ it('refuses config check without a selected file before reading configuration', 
 it.each([
   ['batch-with-acceptance', 'acceptance'],
   ['project-merge-with-periodic-report', 'delivery'],
-])('projects the configured route for %s from recorded evidence', (id, afterReview) => {
-  const config = readTrackedConfig(paths.join(examples, id + '.yaml'));
+])('projects and renders the configured coordinator route for %s', async (id, afterReview) => {
+  const file = paths.join(examples, id + '.yaml');
+  const config = readTrackedConfig(file);
+  const output: string[] = [];
+  await cli.runCli(['briefing', '--config', file, '--role', 'coordinator', '--section', 'startup:Workflow route'], text => output.push(text));
+  expect(output.join('')).toContain('coordinator is standalone');
+  expect(output.join('')).toContain('implementer delegates from coordinator');
+  expect(output.join('')).toContain('Assign an eligible READY issue to an implementer.');
+  expect(output.join('')).toContain('review when Candidate recorded');
+  expect(output.join('')).toContain('ci when Current-base CI refresh is required');
   const route = readWorkflow(config, config);
   const evidence = new Set<string>();
   const stage = (delivered = false) => observedWorkflowStage(route, row => evidence.has(row.id), delivered);

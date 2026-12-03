@@ -1,6 +1,6 @@
-import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
+import { wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 import { localDeliveries } from '../../src/delivery/delivery-marker.js';
-import { fixtureFile, expectCoordinatorDelivery, assign, configured, data, decide, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { fixtureFile, expectCoordinatorDelivery, assign, configured, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
 import * as ci from '../../src/ci/queue-ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { deliverWithCi } from '../../src/task/task-delivery-ci.js';
@@ -26,36 +26,7 @@ function candidate(short = false) {
   f.pull.draft = false;
   f.config.delivery = { ...f.config.delivery, freshness: 'merge-result' };
   settings.delivery = { freshness: 'merge-result' };
-  const merge = 'c'.repeat(40), actual = 'e'.repeat(40), base = data.previousSha;
-  f.pull.base.sha = base;
-  f.pull.merge_commit_sha = merge;
-  f.ciSpy.mockRestore();
-  const native = data.nativeCiEvidence();
-  const observed = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, f.pull.head.sha, base, short) };
-  vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
-    if (endpoint.endsWith(`/commits/${f.pull.head.sha}`)) return { commit: { committer: { date: observed.created_at } } };
-    if (endpoint.includes('/matching-refs/')) return [];
-    if (endpoint.endsWith('/pulls/17')) return f.pull;
-    if (endpoint.includes('/branches/')) return { commit: { sha: f.pull.base.sha } };
-    if (endpoint.endsWith(`/commits/${merge}`)) return { sha: merge, parents: [{ sha: f.pull.base.sha }, { sha: f.pull.head.sha }] };
-    if (endpoint.includes('/runs?')) return { total_count: 1, workflow_runs: [observed] };
-    if (endpoint.endsWith('/runs/42')) return observed;
-    return { total_count: 1, jobs: native.jobs.map(job => ({ ...job, steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, f.pull.head.sha, base, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()] })) };
-  });
-  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
-  vi.mocked(child.execFileSync).mockImplementation((...args) => {
-    const endpoint = String(args[1]?.[1]);
-    if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 3 });
-    if (endpoint.endsWith('/branches/main')) return JSON.stringify({ commit: { sha: f.pull.base.sha } });
-    if (endpoint.endsWith(`/commits/${merge}`)) return JSON.stringify(commits.githubCommitResponse(merge, [f.pull.base.sha, f.pull.head.sha], base));
-    if (endpoint.endsWith(`/commits/${actual}`)) return JSON.stringify(commits.githubCommitResponse(actual, [f.pull.base.sha], base));
-    if (args[1]?.[0] === 'pr') {
-      expect(f.state().deliveryVerification).toMatchObject({ status: 'pending', expectedBase: f.pull.base.sha, testedMerge: merge });
-      f.pull.merge_commit_sha = actual;
-    }
-    return transport(...args);
-  });
-  return { f, observed, merge, actual, before: f.state(), head: f.pull.head.sha };
+  return wireMergeCandidate(f, short);
 }
 
 it('delivers a behind clean PR with short-title CI without commits or repeated decisions', () => {
@@ -306,4 +277,23 @@ it('reobserves labels priority after waiting for merge-result CI', async () => {
   await expect(deliverWithCi(c.f.config, data.actors.coordinator, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 })).rejects.toThrow('Delivery blocked by priority: #11');
   expect(c.inventoryReads).toEqual(['admission', 'admission']);
   expect(mergeCalls()).toHaveLength(0);
+});
+
+
+it('executes the documented batch route gates through product acceptance and verified merge', () => {
+  const f = useDocumentedConfig('batch-with-acceptance');
+  assign('implementer', data.actors.implementer.sessionId);
+  run('task-start');
+  run('task-impl', { pr: 17, summary: 'Documented batch candidate' });
+  assign();
+  review();
+  f.pull.draft = false;
+  wireMergeCandidate(f);
+  const deliver = () => run('deliver', { pr: 17 }, data.actors.coordinator);
+  expect(deliver).toThrow(/accept|TASK-ACCEPT/i);
+  expect(mergeCalls()).toHaveLength(0);
+  assign('acceptor');
+  decide('acceptor', 'approve');
+  expect(deliver()).toMatchObject({ merged: true, closed: true, head: data.candidateSha });
+  expect(mergeCalls()).toHaveLength(1);
 });

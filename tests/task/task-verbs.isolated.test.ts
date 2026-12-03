@@ -1,5 +1,5 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { assign, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { assign, data, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -226,4 +226,22 @@ it('persists the configured role alias as the single assignment owner and output
   expect(assigned.alias).toBe('rev-8');
   expect(verbState.f.state().decisionAssignments[0].owner).toBe('rev-8');
   expect(assign().alias).toBe('rev-8');
+});
+
+
+it('delivers using the documented project route with a controlled GitHub boundary', () => {
+  const f = useDocumentedConfig('project-merge-with-periodic-report');
+  assign('implementer', data.actors.implementer.sessionId);
+  run('task-start');
+  f.checks[0].status = 'queued';
+  run('task-impl', { pr: 17, summary: 'Documented project candidate' });
+  assign();
+  review();
+  f.pull.draft = false;
+  const deliver = () => run('deliver', { pr: 17 }, data.actors.coordinator);
+  expect(deliver).toThrow(/CI|TASK-CHECK/i);
+  expect(mergeCalls()).toHaveLength(0);
+  f.checks[0].status = 'completed';
+  expect(deliver()).toMatchObject({ merged: true, closed: true, head: data.candidateSha });
+  expect(mergeCalls()).toHaveLength(1);
 });

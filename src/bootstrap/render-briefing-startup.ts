@@ -46,10 +46,12 @@ function roleRules(status: Startup, workingRules: readonly string[]): Section {
 }
 
 function workflowRoute(status: Startup): Section {
+  const placement = Object.entries(status.executionTopology.actors).map(([role, actor]) =>
+    actor.placement === 'delegate' ? `${role} delegates from ${actor.parent}` : `${role} is standalone`).join(', ');
   return {
     title: startupSections.route,
     purpose: 'Identify the configured stages, owners and prerequisites. Use task-status for the current state of an assigned issue.',
-    lines: [status.decisionSequence, ...fieldLines({ Profile: JSON.stringify(status.profile), Scheduling: status.scheduling, 'Thread ownership': status.threadTitles, Handover: status.handover }),
+    lines: [...fieldLines({ 'Role placement': placement, 'Workflow entry': status.workflowEntry?.method }), status.decisionSequence, ...fieldLines({ Profile: JSON.stringify(status.profile), Scheduling: status.scheduling, 'Thread ownership': status.threadTitles, Handover: status.handover }),
       ...fieldLines({ 'Task template': status.taskTemplate, 'Task creation': status.taskCreation })],
   };
 }
