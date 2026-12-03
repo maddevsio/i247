@@ -3,7 +3,7 @@ import { candidateCi, ci, readCandidateCi, recoverCandidateCi, recoverNamedCandi
 import { evaluateConfiguredCandidate, taskRoute } from './candidate-route.ts';
 import { model, openRole, runtime, scope, taskOperations, worktreeTarget } from '../shared.ts';
 import { confirmReconciliationMayStart, reconciliationBrief, restoreReconciliation, stopReconciliation } from './reconcile.ts';
-import { candidateType, implementationAttempt, workerOps } from './registration.ts';
+import { candidateType, implementationAttempt, replacementCorrection, workerOps } from './registration.ts';
 import { candidateCheckpoint, candidateProgress, checkpoint, savedForRestart } from './checkpoint.ts';
 
 const workerType = Schema.Struct({ threadId: Schema.String, environment: Schema.String });
@@ -12,7 +12,7 @@ const verdictRoute = Schema.Struct({ role: Schema.String, positive: Schema.Strin
 const publication = Schema.Struct({ publication: Schema.String, approved: Schema.Boolean });
 const recheckType = Schema.Struct({ candidate: candidateType, ordinal: Schema.Number, project: Schema.String, declarative: Schema.optional(Schema.Boolean), correction: Schema.optional(Schema.String) });
 const maximumDeliveryCorrections = 5;
-export const resumedCandidate = Schema.Struct({ candidate: Schema.NullOr(candidateType), worker: workerType, progress: Schema.NullOr(candidateProgress), recoveryHead: Schema.optional(Schema.String), reconciliation: Schema.optional(Schema.Struct({ retiredHead: Schema.String })) });
+export const resumedCandidate = Schema.Struct({ candidate: Schema.NullOr(candidateType), worker: workerType, progress: Schema.NullOr(candidateProgress), recoveryHead: Schema.optional(Schema.String), replacementHead: Schema.optional(Schema.String), reconciliation: Schema.optional(Schema.Struct({ retiredHead: Schema.String })) });
 type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: typeof recheckType.Type; resume?: typeof resumedCandidate.Type; stage?: string };
 type Candidate = typeof candidateType.Type;
 
@@ -21,7 +21,7 @@ function decisions(input: Input) {
 }
 
 export const task = T3.workflow('i247-task-implementation', {
-  version: 48, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
+  version: 49, payload: Schema.Struct({ ...runtime.fields, assignment: scope, recheck: Schema.optional(recheckType), resume: Schema.optional(resumedCandidate) }),
 }, Effect.fn(function* (input: Input) {
   if (input.recheck) return yield* recheckCandidate(input, input.recheck);
   return yield* implement(input);
@@ -39,7 +39,7 @@ function* implement(input: Input) {
   const route = yield* checkpoint('implementer-route', setup,
     async () => (await workerOps(input)).implementationRoute(configPath, assignment.issue));
   const { worker, bound } = yield* implementationWorker(input, route);
-  return yield* implementationPasses(input, route, worker, bound);
+  return yield* implementationPasses(input, route, worker, bound, replacementCorrection(input));
 }
 
 function implementationState(input: Input, bound: T3Thread, role: string, correction?: { candidate: Candidate; rework: string }) {
@@ -112,7 +112,7 @@ function* runCandidateRoute(input: Input, route: typeof setup.Type, candidate: C
 function* implementationWorker(input: Input, route: typeof setup.Type) {
   if (input.resume) {
     const worker = input.resume.worker;
-    if (input.resume.recoveryHead) {
+    if (input.resume.recoveryHead || replacementCorrection(input)) {
       const stopped = yield* checkpoint('check-local-recovery-stop', Schema.Boolean, async () =>
         (await taskOperations(input.runtimeRoot)).saveQueueCandidateOnStop(input.configPath, input.assignment));
       if (stopped) return yield* T3.stop(savedForRestart);

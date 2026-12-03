@@ -1,3 +1,4 @@
+import * as githubReads from '../../src/pr/observation.js';
 import { runCli } from '../../src/cli/cli.js';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -67,7 +68,7 @@ it('previews and recovers one paused review and two local commits without replac
           () => ({ requirements: 'approved', external: [] })))!;
         const worker = { ...coordinator, threadId: `worker-${issue}` };
         await bindWorkflowImplementer(config, key, assignment, worker);
-        if (issue === 709) await recordWorkflowCandidate(config, key, assignment, worker, { repository: 'team/target', pr: 972, head: candidateHead });
+        if (issue === 709) await recordWorkflowCandidate(config, key, assignment, worker, { repository: config.githubReadiness!.repository, pr: 972, head: candidateHead });
       }
       const manifest = { parent, tasks };
       await expect(planStoppedQueue(path, manifest)).rejects.toThrow('requires STOP');
@@ -160,8 +161,39 @@ async function repairBriefingCheckpoint(config: ReturnType<typeof loadConfig>, p
   await writeProgress('review');
   await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ checkpoint: 'resumed-candidate-709', progress }]);
   await expect(planStoppedQueue(path, manifest, true)).resolves.toMatchObject([{ checkpoint: 'suspended-candidate-709', progress }]);
-    const ciHome = join(root, 'ci-journal');
+  const ciHome = join(root, 'ci-journal');
   vi.stubEnv('T3CODE_HOME', ciHome);
   history(ciHome, 'ci-failed');
   await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ checkpoint: 'suspended-candidate-709', progress }]);
+  await checkReplacementPlan(config, path, run, progress);
+}
+
+
+async function checkReplacementPlan(config: ReturnType<typeof loadConfig>, path: string, run: string, oldProgress: object) {
+  const replacementHead = 'd'.repeat(40);
+  const repo = { full_name: config.githubReadiness!.repository };
+  const pull = vi.spyOn(githubReads, 'github').mockImplementation(endpoint => endpoint.endsWith('/pulls/972')
+    ? { number: 972, state: 'open', draft: false, body: 'Closes #709', head: { ref: 'i247/issue-709', repo, sha: replacementHead }, base: { ref: 'main', repo } }
+    : { default_branch: 'main' });
+  const manifest = { parent, tasks: [{ issue: 709, head: candidateHead, child, replacementHead }] };
+  const key = managementKey(path);
+  try {
+    await updateManagement(config, key, database => database.prepare('DELETE FROM workflow_queue_checkpoint WHERE run = ?').run(run));
+    await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ progress: { replacementHead } }]);
+    await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ progress: { replacementHead } }]);
+    await expect(planStoppedQueue(path, manifest, true)).resolves.toMatchObject([{ progress: { replacementHead } }]);
+    await expect(saveQueueCandidateOnStop(path, { run, issue: 709, requirements: 'approved' })).resolves.toBe(true);
+    await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ progress: { replacementHead } }]);
+    await expect(planStoppedQueue(path, { parent, tasks: [{ ...manifest.tasks[0], replacementHead: candidateHead }] })).rejects.toThrow('different head');
+    await expect(planStoppedQueue(path, { parent, tasks: [{ ...manifest.tasks[0], replacementHead: 'e'.repeat(40) }] })).rejects.toThrow('already planned');
+    await updateManagement(config, key, database => database.prepare('UPDATE workflow_candidate SET repository = ? WHERE run = ?').run('other/repo', run));
+    await expect(planStoppedQueue(path, manifest)).rejects.toThrow('assigned repository');
+    await updateManagement(config, key, database => database.prepare('UPDATE workflow_candidate SET repository = ?, head = ? WHERE run = ?').run(repo.full_name, replacementHead, run));
+    await expect(saveQueueCandidateOnStop(path, { run, issue: 709, requirements: 'approved' })).resolves.toBe(true);
+    await updateManagement(config, key, database => database.prepare('UPDATE workflow_candidate SET head = ? WHERE run = ?').run(candidateHead, run));
+  } finally {
+    pull.mockRestore();
+    await updateManagement(config, managementKey(path), database => database.prepare(
+      'INSERT OR REPLACE INTO workflow_queue_checkpoint (run, progress) VALUES (?, ?)').run(run, JSON.stringify(oldProgress)));
+  }
 }
