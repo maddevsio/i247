@@ -224,12 +224,19 @@ it('verifies optional trusted READY at the canonical assignment boundary', async
   const history = vi.spyOn(graphql, 'githubGraphqlRequest').mockReturnValueOnce(response('external'))
     .mockReturnValueOnce(response('trusted'));
   try {
+    const observedIssue = f.issues.get(8)!;
+    observedIssue.state = 'closed';
+    expect(() => updateGithubTask(f.config, actors.coordinator, input)).toThrow('Only open tasks may be assigned');
+    observedIssue.state = 'open';
+    observedIssue.labels.push({ name: f.config.policy.taskBacklogLabel });
+    expect(() => updateGithubTask(f.config, actors.coordinator, input)).toThrow('backlog blocks assignment');
+    observedIssue.labels.pop();
     expect(() => updateGithubTask(f.config, actors.coordinator, input)).toThrow('untrusted GitHub user external');
     expect(f.issues.get(8)!.body).toBe(body);
     updateGithubTask(f.config, actors.coordinator, input);
     expect(f.state().assignment).toMatchObject({ id: input.targetId, active: true, workCycle: 2 });
     updateGithubTask(f.config, actors.coordinator, input);
-    expect(history).toHaveBeenCalledTimes(2);
+    expect(history.mock.calls.filter(([query]) => query.includes('timelineItems'))).toHaveLength(2);
   } finally {
     history.mockRestore();
   }
