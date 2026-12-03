@@ -21,7 +21,7 @@ function fixture() {
   const runs = [1, 2, 3].map(id => ({ ...run, id, display_title: `PR #17 · merge ${'d'.repeat(7)} · head ${head.slice(0, 7)} · base ${(id === 3 ? 'c' : 'b').repeat(7)} · Checks`, created_at: `2026-11-16T0${id}:00:00Z` }));
   runs[1].created_at = runs[0].created_at;
   vi.spyOn(observation, 'githubPages').mockImplementation(() => [
-    { id: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
+    { id: 8, number: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
     { id: 9, html_url: receipts.taskUrl(9), body: null }, { id: 10, html_url: receipts.taskUrl(10), body: null, pull_request: {} }]);
   const read = vi.spyOn(api, 'ciApi').mockImplementation(path => {
     if (path.includes('/runs?')) return { total_count: runs.length, workflow_runs: runs };
@@ -132,7 +132,7 @@ it('attributes shared batch green evidence to every delivered member in the sens
     second.delivery = { pr: 18, sha: head2, at: mergedAt2 };
     second.decisions = [{ ...state.decisions[0], pr: 18, sha: head2, at: '2026-11-16T09:30:00Z' }];
     vi.spyOn(observation, 'githubPages').mockReturnValue([
-      { id: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
+      { id: 8, number: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
       { id: 9, html_url: receipts.taskUrl(18), body: replaceBodyState(receipts.canonicalText, second) },
     ]);
     facts.mockReturnValue({ repository: { pr0: { mergedAt: '2026-11-16T10:00:00Z' }, pr1: { mergedAt: mergedAt2 } } });
@@ -144,4 +144,39 @@ it('attributes shared batch green evidence to every delivered member in the sens
     ].map(value => JSON.stringify(value)).join('\n') + '\n');
     expect(deliveryWaste(config)).toMatchObject({ deliveredPrs: 2, medianCandidateGreenToMergedMs: 750000, maxCandidateGreenToMergedMs: 900000 });
   } finally { temp.remove(); }
+});
+
+it('counts a completed management receipt without an issue-body publication', async () => {
+  const { declarativeStartupYaml, withStartupFixture } = await import('../fixtures/onboarding/startup.js');
+  const { loadConfig } = await import('../../src/config/file.js');
+  const { writeFileSync } = await import('node:fs');
+  const { managementKey, recordManagementRun, recordWorkflowAssignment, updateManagement } = await import('../../src/runtime/management-state.js');
+  const { state, config: legacy } = fixture();
+  await withStartupFixture(async ({ config: initial, path }) => {
+    writeFileSync(path, declarativeStartupYaml(initial).toString());
+    const config = loadConfig(path);
+    config.githubReadiness = legacy.githubReadiness;
+    const key = managementKey(path), run = 'delivery-run';
+    const sha = state.delivery!.sha, repository = config.githubReadiness!.ciSource!.repository;
+    const receipt = state.delivery;
+    state.delivery = undefined;
+    expect(deliveryWaste(config).deliveredPrs).toBe(0);
+    await recordManagementRun(config, key, () => ({ runId: run, workflow: 'i247-management', status: 'running' }));
+    await recordWorkflowAssignment(config, key, 8, () => 'requirements');
+    await updateManagement(config, key, db => db.prepare("INSERT INTO workflow_delivery (run, repository, pr, head, base_ref, base, tested, completed) VALUES (?, ?, 17, ?, 'main', ?, ?, 0)")
+      .run(run, repository, sha, sha, sha));
+    expect(deliveryWaste(config).deliveredPrs).toBe(0);
+    await updateManagement(config, key, db => db.exec('UPDATE workflow_delivery SET completed = 1'));
+    expect(deliveryWaste(config).deliveredPrs).toBe(1);
+    state.delivery = receipt;
+    expect(deliveryWaste(config).deliveredPrs).toBe(1);
+    await updateManagement(config, key, db => db.exec('UPDATE workflow_schema SET revision = 5'));
+    state.delivery = undefined;
+    expect(deliveryWaste(config)).toMatchObject({ deliveredPrs: 1, candidateRuns: 3 });
+    state.delivery = receipt;
+    const sqlite = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(`${config.state.directory}/workflow.sqlite`);
+    try { sqlite.exec('UPDATE workflow_schema SET revision = 4; DROP TABLE workflow_delivery'); }
+    finally { sqlite.close(); }
+    expect(deliveryWaste(config)).toMatchObject({ deliveredPrs: 1, candidateRuns: 3, medianDecidedToMergedMs: 3600000 });
+  });
 });

@@ -70,7 +70,7 @@ it('authorizes the configured delivery role and reads back a project merge witho
       head, merged: true, closed: true, verification: { status: 'matched' },
     });
     await expect(deliverAssignedWorkflowTask(path, publisher, assignment, candidate)).resolves.toMatchObject({ merged: true, closed: true });
-    expect(mutations(native)).toEqual([['issue', 'close']]);
+    checkReceiptProjection(path, assignment.issue, native);
   });
 });
 
@@ -87,4 +87,9 @@ async function checkCandidateCorrection(path: string, actor: Parameters<typeof a
   expect(result.status).toBe('correction');
   expect(result.reason).toContain('Resolve the confirmed PR conflicts');
   setMergeable(true);
+}
+
+function checkReceiptProjection(path: string, issue: number, native: Awaited<ReturnType<typeof prepareWorkflowDelivery>>['native']) {
+  expect(mutations(native)).toEqual([['issue', 'close']]);
+  expect(managementState.readWorkflowTaskState(pathConfig(path), path, issue)?.delivered).toBe(true);
 }

@@ -16,7 +16,7 @@ import { mergeResultTitle } from '../../src/ci/merge-result.js';
 import * as workflowCi from '../../src/ci/workflow-ci.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
 import { publishWorkflowDecision } from '../../src/publication/workflow-decisions.js';
-import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement } from '../../src/runtime/management-state.js';
+import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowAssignment, recordWorkflowCandidate, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
 import { bodyTime, canonicalState, canonicalText, githubFixture } from '../fixtures/github-fixture.js';
 import { mergeCheckSteps, nativeCiEvidence } from '../fixtures/fixture.js';
 import { selectFixtureDecisionRoles } from '../fixtures/onboarding/workflow-decisions.js';
@@ -49,6 +49,26 @@ it('reads the retained assignment from prior SQLite before activation without ch
       expect(database.prepare("SELECT name FROM sqlite_schema WHERE name = 'workflow_schema'").get()).toBeUndefined();
       expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 });
     } finally { database.close(); }
+  });
+});
+
+it('reads the completed exact delivery receipt in task-status without an issue-body receipt', async () => {
+  await withStartupFixture(async fixture => {
+    const context = configure(fixture);
+    const { key, assignment, candidate } = await assign(context);
+    const { config, native, readStatus } = context;
+    native.issues.get(8)!.state = 'closed';
+    native.pull.state = 'closed';
+    native.pull.merged = true;
+    await updateManagement(config, key, db => db.prepare(`
+      INSERT INTO workflow_delivery (run, repository, pr, head, base_ref, base, tested, completed)
+      VALUES (?, ?, ?, ?, 'main', ?, ?, 0)
+    `).run(assignment.run, candidate.repository, candidate.pr, candidate.head, revision.base, revision.tested));
+    expect(await readStatus()).toMatchObject({ phase: 'Delivered (record pending)' });
+    await updateManagement(config, key, db => db.exec('UPDATE workflow_delivery SET completed = 1'));
+    expect(await readStatus()).toMatchObject({ phase: 'Delivered — merge and closure recorded' });
+    native.pull.head.sha = 'f'.repeat(40);
+    expect(await readStatus()).toMatchObject({ phase: 'Delivered (record pending)' });
   });
 });
 

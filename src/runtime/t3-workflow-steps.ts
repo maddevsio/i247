@@ -34,7 +34,7 @@ export function readT3WorkflowSteps(runId: string, names: readonly string[]) {
     `);
     const steps = names.flatMap(name => {
       const row = step.get(runId, name);
-      return row ? [{ ...row, result: JSON.parse(String(row.result_json)) as unknown }] : [];
+      return row ? [{ name: row.name, kind: row.kind, status: row.status, threadId: row.threadId, environmentId: row.environmentId, result: JSON.parse(String(row.result_json)) as unknown }] : [];
     });
     return { run, steps };
   });

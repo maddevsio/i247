@@ -36,11 +36,12 @@ function readWorkerBoard(config: FactoryConfig, project: string): WorkerBoard | 
 async function observeThread(config: FactoryConfig, subject: ObservationSubject, policy: SensorConfig['threadObservation'], remaining: number, queueDeadline?: number) {
   const { role, key, binding, placement } = subject;
   const resolved = { ...binding, threadId: binding.threadId ?? null };
-  if (!config.scheduling || !binding.threadId || remaining <= 0) {
+  const command = binding.provenance === 'T3 management receipt' ? ['t3'] : config.scheduling?.command;
+  if (!command || !binding.threadId || remaining <= 0) {
     return { status: 'unknown', subjectRole: role, key, placement, binding: resolved,
       reason: binding.recovery ?? (remaining <= 0 ? 'Thread observation deadline elapsed' : 'scheduling.command unavailable; no executable observation') };
   }
-  const facts = await readThreadMetadata(config.scheduling.command, {
+  const facts = await readThreadMetadata(command, {
     role, instance: key, threadId: binding.threadId, bindingSource: binding.provenance,
   }, () => new Date().toISOString(), policy?.freshnessMs, optionalConfiguredValue(policy?.contextSourcePath, selectedConfigSource(config)), remaining, queueDeadline);
   const warning = queueWarning(config, facts, policy?.queueWarningAt);
