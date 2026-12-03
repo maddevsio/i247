@@ -3,7 +3,7 @@ import * as github from '../../src/github/github-process.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { config, directory, execute, external } from '../fixtures/capacity-command-fixture.js';
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import * as cli from '../../src/cli/cli.js';
@@ -34,8 +34,11 @@ it('provides a concise authorized CLI command with JSON only and no database', a
 it('binds capacity to both quota buckets without charging their quota-free core observations', async () => {
   delete config.githubReadiness!.ciSource; // This budget isolates subscription and GitHub quota observation.
   vi.mocked(github.githubCore).mockRestore(); vi.mocked(graphql.githubGraphqlQuota).mockRestore();
+  const rateLimit = { resources: { core: { remaining: 4000, limit: 5000, reset: 2000000000 }, graphql: { remaining: 3000, limit: 5000, reset: 2000000000 } } };
+  writeFileSync(join(directory, 'gh'), `#!/bin/sh\n[ "$*" = "api --hostname github.com rate_limit --include" ] || exit 2\nprintf '%s\\n' '${JSON.stringify(rateLimit)}'\n`, { mode: 0o700 });
+  vi.stubEnv('PATH', [directory, process.env.PATH].filter(Boolean).join(delimiter));
   execute.mockImplementation((command) => ({ status: 0, stdout: JSON.stringify(command === 'gh'
-    ? { resources: { core: { remaining: 4000, limit: 5000, reset: 2000000000 }, graphql: { remaining: 3000, limit: 5000, reset: 2000000000 } } } : external()),
+    ? rateLimit : external()),
     stderr: '', pid: 1, output: [], signal: null }));
   const path = join(directory, 'factory.yaml'); writeFileSync(path, stringify(config));
   await assertBudget('capacity both quota buckets', () => cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'root'], () => {}));
