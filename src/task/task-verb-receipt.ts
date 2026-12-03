@@ -24,6 +24,11 @@ function retainedRequest(context: CandidateContext, candidate: Request | undefin
   if (input.command === 'task-triage') return triageRequest(context, candidate);
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
   if (input.command === 'task-assign' && (!target || target.id !== candidate?.id)) return undefined;
+  if (candidate?.publication?.status === 'published' && candidate.command?.finishedAt && state) {
+    const evidence = input.command === 'task-impl' && state.progress?.operationId === candidate.id
+      ? state.progress : state.decisions.find(decision => decision.id === candidate.id);
+    if (evidence && evidence.requirementsHash !== state.requirements.hash) return undefined;
+  }
   return input.command === 'task-release' && target ? undefined : candidate;
 }
 

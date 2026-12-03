@@ -90,8 +90,12 @@ export function assignmentHandoff(config: FactoryConfig, state: BodyState, input
   const primary = state.assignment;
   const title = `${existing ? 'already assigned; ' : ''}Title the assigned thread: ${alias}`;
   const start = primary?.active && primary.owner === alias ? delegateStart(config, primary, input.issue, currentTaskExecution(state)) : undefined;
-  if (!start) return { next: title };
-  return { start, next: `${start.phase} · ${start.reason} ${start.next}` };
+  if (start) return { start, next: `${start.phase} · ${start.reason} ${start.next}` };
+  const progress = state.progress;
+  const publication = state.requests.find(receipt => receipt.id === progress?.operationId)?.publication;
+  if (!progress || progress.requirementsHash !== state.requirements.hash || publication?.status !== 'published') return { next: title };
+  const candidate = { pr: publication.pr, sha: progress.sha, requirements: state.requirements };
+  return { candidate, next: `${title}. Pass the reconciled requirements (${candidate.requirements.hash}) and PR #${candidate.pr} published head ${candidate.sha} to the independent decision owner` };
 }
 
 function assignmentLabelDrift(context: VerbContext, purpose: string | undefined) {
