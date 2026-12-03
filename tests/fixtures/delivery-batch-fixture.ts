@@ -17,7 +17,7 @@ export function batchTransport() {
   const displaced = new Set<number>(), retries: number[] = [];
   const failing = new Set<number>();
   let treeMismatch = false;
-  const hooks: { onMerge: (pr: number) => void; onCommit: () => void } = { onMerge: () => {}, onCommit: () => {} };
+  const hooks: { onMerge: (pr: number) => void; onCommit: () => void; onFirstIssueWrite?: () => void } = { onMerge: () => {}, onCommit: () => {} };
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     if (command === 'git' && batchGit(args, refs, failing)) return '';
     const response = batchRead(args, refs, treeMismatch, options, displaced, retries);
@@ -33,6 +33,7 @@ export function batchTransport() {
     if (args?.[0] === 'workflow') { runs.push(String(args[1])); return ''; }
     const result = original(command, args, options);
     if (command === 'git' && args?.[0] === 'commit-tree') hooks.onCommit();
+    if (args?.[1] === `${root}/issues/1` && args.includes('PATCH')) hooks.onFirstIssueWrite?.();
     return result;
   });
   const observed = new Set<string>();

@@ -61,6 +61,27 @@ it.each(['head', 'closed', 'decision', 'base'])('rechecks every member after CI 
   });
 });
 
+it('rechecks the batch after persisting merge intent and delivers unaffected PRs separately', async () => {
+  const transport = batchWithTwoTasks();
+  add(3);
+  transport.hooks.onFirstIssueWrite = () => {
+    const issue = queueState.issues.get(1)!;
+    if (!readBodyState(issue.body, issue.html_url)?.deliveryVerification?.batch) return;
+    delete transport.hooks.onFirstIssueWrite;
+    edit(2, state => { state.decisions[0].verdict = 'failed'; });
+  };
+  await withQueueRoot(async () => {
+    const result = await runWithTimers(() => run());
+    expect(transport.hooks.onFirstIssueWrite).toBeUndefined();
+    expect(result, JSON.stringify(result)).toMatchObject({ delivered: 2, skipped: 1 });
+    expect(result.entries.find(entry => entry.pr === 2)?.next).toContain('re-check');
+    expect(queueState.merged).toEqual([1, 3]);
+    expect(transport.refs.size).toBe(0);
+    const issue = queueState.issues.get(1)!;
+    expect(readBodyState(issue.body, issue.html_url)?.deliveryVerification?.batch).toBeUndefined();
+  });
+});
+
 function batchWithTwoTasks() {
   const transport = batchTransport();
   add(1);
