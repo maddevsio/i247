@@ -3,7 +3,7 @@ import * as child from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { savedStamp } from '../bin/launcher-state.mjs';
+import { savedStamp } from '../scripts/build/launcher-state.mjs';
 import { temporaryDirectory } from './fixtures/temp-directory.js';
 
 vi.mock('node:child_process');
@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); temp.remove(); });
 
 it('packages only an unchanged clean source revision', async () => {
-  const buildPath = resolve('bin/build.mjs');
+  const buildPath = resolve('scripts/build/build.mjs');
   const argv = process.argv;
   const cwd = process.cwd();
   const spawn = vi.mocked(child.spawnSync);

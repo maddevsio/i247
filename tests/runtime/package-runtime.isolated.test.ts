@@ -1,7 +1,7 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -62,6 +62,7 @@ function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i
   const content = join(workspace.path, 'package');
   mkdirSync(join(content, 'dist'), { recursive: true });
   cpSync('bin', join(content, 'bin'), { recursive: true, filter: path => !path.endsWith('/i247') });
+  cpSync('scripts/build', join(content, 'scripts/build'), { recursive: true });
   chmodSync(join(content, 'bin/i247.mjs'), mode);
   writeFileSync(join(content, 'dist/release.json'), JSON.stringify({ sha }));
   writeFileSync(join(content, 'dist/main.js'), entry);
@@ -192,4 +193,45 @@ it('adopts a source-backed installation and can restore it with the same rollbac
   expect(version()).toBe(firstSha);
   await runCli(['rollback', '--runtime', root, '--quiet'], output);
   expect(readFileSync(join(root, 'bin/i247'), 'utf8')).toBe('legacy launcher');
+});
+
+it.each(['success', 'wrong-checkout', 'missing-archive'] as const)('uses pinned source to build the client artifact: %s', async scenario => {
+  const artifact = fixturePackage(firstSha);
+  const repo = '/trusted/i247';
+  const transport = vi.mocked(spawnSync).getMockImplementation()!;
+  let checkout = '';
+  vi.mocked(spawnSync).mockImplementation((command, args, options) => {
+    if (command === 'git') {
+      if (args?.[0] === 'clone') {
+        expect(args).toContain(repo);
+        checkout = args.at(-1)!;
+        mkdirSync(checkout);
+      } else if (args?.[0] === 'checkout') {
+        expect(args).toEqual(['checkout', '--detach', firstSha]);
+      }
+      return { status: 0, stdout: scenario === 'wrong-checkout' ? nextSha : firstSha } as ReturnType<typeof spawnSync>;
+    }
+    if (args?.includes('ci')) return { status: 0, stdout: '' } as ReturnType<typeof spawnSync>;
+    const destination = args?.indexOf('--pack-destination') ?? -1;
+    if (destination >= 0) {
+      if (scenario !== 'missing-archive') copyFileSync(artifact, join(args![destination + 1], 'i247.tgz'));
+      return { status: 0, stdout: '' } as ReturnType<typeof spawnSync>;
+    }
+    return transport(command, args, options);
+  });
+  const args = ['update', '--runtime', root, '--config', config, '--ref', firstSha, '--repo', repo];
+  if (scenario === 'success') {
+    await runCli(args, output);
+    expect(version()).toBe(firstSha);
+  } else {
+    expect(() => runCli(args, output)).toThrow(scenario === 'wrong-checkout' ? 'differs from the pinned revision' : 'Expected one npm archive');
+    expect(existsSync(join(root, 'current'))).toBe(false);
+  }
+  expect(existsSync(checkout)).toBe(false);
+});
+
+it('refuses mutable source refs and mixed source and artifact pins', () => {
+  const args = ['update', '--runtime', root, '--config', config, '--ref'];
+  expect(() => runCli([...args, 'origin/main'], output)).toThrow('full commit SHA');
+  expect(() => runCli([...args, firstSha, '--artifact', 'release.tgz'], output)).toThrow('either --ref');
 });

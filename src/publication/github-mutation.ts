@@ -1,3 +1,5 @@
+import { requireImplementerSlot } from '../task/task-capacity.js';
+import { withIssueWriter } from './issue-writer.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { admissionRefusal } from '../task/task-state.js';
 import { requireIntakeApproval } from '../task/intake-approval.js';
@@ -32,7 +34,11 @@ export function runMutation<T extends Update | Decision>(config: FactoryConfig, 
   if (input.action === 'retry') return runMutation(config, actor, retainedOperation(config, input, tool), tool, schema, operation, clock, observations, complete);
   if (input.action === 'assign' || input.action === 'assign-decision' || input.action === 'rework') authorize(config, actor, 'task.assign');
   if (input.action === 'release') authorize(config, actor, 'task.release');
-  return mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now), clock, observations, complete);
+  const execute = () => mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now), clock, observations, complete);
+  if (input.action === 'assign' && config.tasks.maxActive !== undefined && config.githubReadiness) {
+    return withIssueWriter(config.githubReadiness.repository, 0, execute);
+  }
+  return execute();
 }
 
 function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date, observations?: PublicationObservations, complete = true) {
@@ -90,6 +96,7 @@ function requireAssignmentAdmission({ settings, before, config, rawIssue }: Muta
   if (settings.trustedApprovers) requireIntakeApproval(settings, before, config.policy.taskReadyLabel);
   const fields = taskFieldsDriver(config);
   fields.requireDependencies(fields.readIssue(settings.repository, settings.issue));
+  requireImplementerSlot(config, settings);
 }
 
 function resumeMutation(input: Update | Decision, state: BodyState, previous: BodyState['requests'][number], hash: string, context: MutationContext, observations: PublicationObservations | undefined, complete: boolean) {

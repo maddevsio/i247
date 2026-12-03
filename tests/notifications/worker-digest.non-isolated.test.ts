@@ -66,3 +66,15 @@ it('does not classify an unclassified runtime-request wait as observed idle work
   expect(data.subjects[0].observation.queue.runtime!.execution).toBe('runtime-request-wait-unclassified');
   expect(activeWorkerCount(settings(), data, now)).toBeNull();
 });
+
+
+it('keeps a confirmed lower bound and counts unknown states for a complete roster', () => {
+  const subjects = [subject('implementer', 'one'), subject('implementer', 'two', false),
+    subject('reviewer', 'review', false), subject('implementer', 'four', true, 1)];
+  const data = { subjects, rosterComplete: true };
+  const partial = activeWorkerCount(settings(), data, now);
+  expect(partial).toEqual({ confirmedActive: 1, unknownStates: 1 });
+  expect(workerDigest(partial, 'en')).toBe('Workers\nActive: at least 1; unknown states: 1');
+  expect(activeWorkerCount(settings(), { ...data, subjects: subjects.slice(1) }, now)).toEqual({ confirmedActive: 0, unknownStates: 1 });
+  expect(activeWorkerCount(settings(), { ...data, rosterComplete: false }, now)).toBeNull();
+});

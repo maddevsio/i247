@@ -5,7 +5,8 @@
     "lint-plugins",
     "vitest.config.ts",
     "vitest.conformance.config.ts",
-    "bin"
+    "bin",
+    "scripts/build"
   ],
   "format": [
     "typescript",

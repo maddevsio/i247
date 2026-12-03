@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import * as deliveryMarker from '../delivery/delivery-marker.js';
 import { readWorkflow, workflowStages } from '../config/workflow.js';
+import { freeImplementerSlots } from '../task/task-capacity.js';
 import { projectBoard } from '../board/board.js';
 import { sensorConfigSchema } from '../config/sensor-config.js';
 
@@ -31,9 +32,7 @@ export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(),
     }
   }
   const runningJobs = new Set(board.tasks.flatMap(task => (task.ci?.jobs ?? []).filter(job => job.status === 'in_progress').map(job => job.id)));
-  const active = board.tasks.filter(task => task.assignment?.active && config.roles[task.assignment.role].permissions.includes('work.submit')).length;
-  const ceiling = project.tasks.maxActive;
-  const freeSlots = ceiling === undefined ? null : Math.max(0, ceiling - active);
+  const freeSlots = freeImplementerSlots(config, board.tasks.map(task => task.assignment));
   const readyIssues = freeSlots !== null && freeSlots > 0
     ? board.tasks.filter(task => task.actionable && !task.assignment?.active).map(task => task.issue)
     : [];

@@ -1,0 +1,425 @@
+# Replace the illustrative GitHub identities before using this config.
+version: 1
+profiles:
+  supervisor:
+    provider: claude
+    model: claude-opus-5-5
+    effort: medium
+  coordinator:
+    provider: claude
+    model: claude-opus-5-5
+    effort: medium
+  default:
+    provider: codex
+    model: gpt-6.1-sol
+    effort: high
+    options: {}
+  decision:
+    provider: codex
+    model: gpt-6.1-sol
+    effort: medium
+  gpt-6-1-sol-high:
+    provider: codex
+    model: gpt-6.1-sol
+    effort: high
+roles:
+  supervisor:
+    human: ask
+    alias: super
+    language: ru
+    agentLanguage: en
+    profile: supervisor
+    permissions:
+      - capacity.snapshot
+      - github.update
+      - config.operational
+      - task.create
+      - task.edit
+      - finding.write
+      - task.triage
+      - task.backlog
+      - supervision.read
+  coordinator:
+    human: inform
+    alias: crd
+    language: en
+    profile: coordinator
+    permissions:
+      - github.update
+      - task.assign
+      - task.release
+      - task.ready
+      - delivery.execute
+      - capacity.reset
+      - config.operational
+      - task.create
+      - task.edit
+      - finding.write
+      - task.triage
+      - capacity.snapshot
+  implementer:
+    human: none
+    alias: imp
+    language: en
+    profile: default
+    candidates:
+      - gpt-6-1-sol-high
+    permissions:
+      - github.update
+      - verification.run
+      - work.submit
+  reviewer:
+    human: none
+    alias: rev
+    language: en
+    profile: decision
+    permissions:
+      - github.decision
+      - review.record
+topology:
+  actors:
+    supervisor:
+      placement: standalone
+    coordinator:
+      placement: standalone
+    implementer:
+      placement: delegate
+      parent: coordinator
+    reviewer:
+      placement: delegate
+      parent: coordinator
+  entrypoint: supervisor
+policy:
+  ciWaitInitialMs: 15000
+  ciWaitMaxMs: 60000
+  ciWaitTimeoutMs: 1800000
+  capacityReuseMs: 60000
+  capacityFreshMs: 300000
+  capacityHistoryMs: 3600000
+  taskReadyLabel: ready
+  taskWaitingLabel: waiting
+  taskBacklogLabel: backlog
+  decisionNotesCharacters: 16000
+  taskInputBytes: 60000
+id: project-merge-with-periodic-report
+ci:
+  runners: 1
+  precedence: always
+  staleQueuedMinutes: 60
+  localCheck: full
+delivery:
+  strategy: serial
+  freshness: head-contains-base
+  batch:
+    max: 3
+  queue:
+    stateDirectory: .state/delivery-queue
+    gitTimeoutMs: 30000
+    ciPollIntervalMs: 60000
+    ciWaitTimeoutMs: 1800000
+    commitAuthorName: Example factory
+    commitAuthorEmail: factory@example.invalid
+  carryCiAcrossCleanBaseMerge: true
+root: ../..
+tasks:
+  driver: labels
+  maxActive: 2
+  stall:
+    ownReturns: 3
+    externalReturns: 3
+    afterHours: 6
+    advice:
+      enabled: true
+      rules:
+        - level: 1
+          metric: ageHours
+          at: 6
+          action: Identify the remaining user outcome and remove unnecessary scope.
+        - level: 2
+          metric: ownReturns
+          at: 3
+          action: Inspect the recurring defect before resubmitting.
+        - level: 2
+          metric: externalReturns
+          at: 3
+          action: Resolve the dependency or ownership conflict.
+        - level: 3
+          metric: ageHours
+          at: 12
+          action: Ask the supervising role to resolve the remaining blocker.
+priorities:
+  - name: critical
+    option: Critical
+    rank: 100
+    urgentMessages: true
+    blocksOtherDeliveries: true
+    ciPrecedence: true
+    useCapacityReserve: true
+  - name: high
+    rank: 80
+  - name: medium
+    rank: 50
+  - name: low
+    rank: 20
+language: en
+communication:
+  intents:
+    act: act
+    ask: ask
+    fyi: fyi
+    ack: ack
+    declined: declined
+findingClasses:
+  - race
+  - stall
+  - status-lie
+  - contract
+  - env
+  - process
+  - safety
+capacity:
+  github:
+    reserve: 1500
+    graphqlReserve: 1500
+  throttle:
+    providers:
+      codex:
+        spendCredits: false
+        windows:
+          - windowMinutes: 10080
+            thresholds:
+              - id: low
+                belowPercent: 20
+                recoverPercent: 25
+                strategy: notify
+              - id: empty
+                belowPercent: 1
+                recoverPercent: 8
+                strategy: stop
+      opencode:
+        windows:
+          - windowMinutes: 300
+            thresholds:
+              - id: low
+                belowPercent: 10
+                recoverPercent: 15
+                strategy: notify
+              - id: empty
+                belowPercent: 1
+                recoverPercent: 8
+                strategy: stop
+          - windowMinutes: 10080
+            thresholds:
+              - id: low
+                belowPercent: 10
+                recoverPercent: 15
+                strategy: notify
+              - id: empty
+                belowPercent: 1
+                recoverPercent: 8
+                strategy: stop
+      claude:
+        spendCredits: false
+        windows:
+          - windowMinutes: 300
+            thresholds:
+              - id: low
+                belowPercent: 20
+                recoverPercent: 25
+                strategy: notify
+              - id: empty
+                belowPercent: 1
+                recoverPercent: 8
+                strategy: stop
+    github:
+      core:
+        thresholds:
+          - id: low
+            belowPercent: 30
+            recoverPercent: 35
+            strategy: notify
+          - id: empty
+            belowPercent: 1
+            recoverPercent: 8
+            strategy: stop
+      graphql:
+        thresholds:
+          - id: low
+            belowPercent: 30
+            recoverPercent: 35
+            strategy: notify
+          - id: empty
+            belowPercent: 1
+            recoverPercent: 8
+            strategy: stop
+operatingRules:
+  - id: example-rule
+    text: Use the agreed release checklist.
+    appliesTo:
+      - coordinator
+    until: "#1"
+    source: Product owner decision
+supervision:
+  featureFreeze: false
+supervisor: {}
+verification:
+  quality:
+    target: check
+    timeoutMs: 1200000
+githubReadiness:
+  repository: example-org/project-merge-with-periodic-report
+  bodyWriter: example-bot
+  issueStateLabels:
+    in-progress:
+      name: in-progress
+      color: ededed
+  stateLabels:
+    in-progress:
+      name: state:in-progress
+      color: ededed
+    in-review:
+      name: state:in-review
+      color: fbca04
+    changes-requested:
+      name: state:changes-requested
+      color: d73a4a
+    in-acceptance:
+      name: state:in-acceptance
+      color: 1d76db
+    ready-to-deliver:
+      name: state:ready-to-deliver
+      color: 0e8a16
+    needs-update:
+      name: state:needs-update
+      color: d93f0b
+  requiredChecks:
+    - check
+  ciSource:
+    repository: example-org/project-merge-with-periodic-report
+    workflow: check.yml
+    requiredJobs:
+      - check
+  decisions:
+    review:
+      roles:
+        - reviewer
+      criterion: TASK-REVIEW
+      marker: Review
+      verdicts:
+        positive: approve
+        negative: changes
+      required: all
+      kind: agent
+      guidance: code-review
+      carryOverOnBaseMerge: false
+  taskDefaults:
+    scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
+    outcomes:
+      - id: TASK-IMPL
+        meaning: Assigned worker result for this issue and exact candidate
+        source: result
+        next: Assigned owner records scoped evidence through task-update
+        requiredForDelivery: true
+      - id: TASK-CHECK
+        meaning: Configured native CI passes for the exact candidate
+        source: ci
+        next: Observe configured native checks
+        requiredForDelivery: true
+      - id: TASK-REVIEW
+        meaning: Independent current-cycle review for this issue
+        source: review
+        next: Assigned reviewer records own scoped decision
+        requiredForDelivery: true
+  testFixture: false
+  metadataBudgetBytes: 60000
+  progressLimitMs: 1800000
+workflow:
+  entry:
+    roles:
+      - coordinator
+    method: Approved scope is assigned by the configured planning actor.
+  initial: implementation
+  stages:
+    implementation:
+      owner:
+        roles:
+          - implementer
+      entry:
+        - Approved scope and active implementer assignment
+      output: Scoped result for the exact candidate
+      criteria:
+        - TASK-IMPL
+      transitions:
+        - to: ci
+          when: Candidate pushed and local gate passes
+    ci:
+      owner:
+        roles:
+          - implementer
+      entry:
+        - Exact candidate available for configured CI
+      output: Green exact-revision CI
+      criteria:
+        - TASK-CHECK
+      transitions:
+        - to: review
+          when: Configured review prerequisites pass
+        - to: implementation
+          when: CI fails and code needs correction
+    review:
+      owner:
+        decision: review
+      requires:
+        - TASK-IMPL
+      entry:
+        - Independent reviewer assigned and configured review prerequisites pass
+      output: Independent exact-revision code review decision
+      transitions:
+        - to: delivery
+          when: Review approves
+        - to: implementation
+          when: Review requests changes
+    delivery:
+      owner:
+        roles:
+          - coordinator
+      requires:
+        - TASK-IMPL
+        - TASK-CHECK
+        - TASK-REVIEW
+      entry:
+        - All required outcomes pass and current-base delivery gate passes
+      output: Verified merge and issue closure
+      transitions:
+        - to: done
+          when: Merge and issue closure verified
+        - to: ci
+          when: Current-base CI needs refresh
+        - to: implementation
+          when: Candidate needs conflict resolution or correction
+    done:
+      owner:
+        roles:
+          - coordinator
+      entry:
+        - Delivery verified
+      output: Durable delivered record
+      terminal: true
+context:
+  entry: README.md
+decisions: docs/adr
+scheduling:
+  command: [t3]
+  schedules:
+    product-report:
+      backend: t3
+      owner: supervisor
+      audience:
+        - supervisor
+      timing:
+        kind: interval
+        intervalSeconds: 86400
+      contents:
+        kind: prompt
+        prompt: Read the board and summarize delivery progress, stalled work, and
+          decisions for the product owner.

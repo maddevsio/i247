@@ -12,7 +12,7 @@ function fixture(source: string, withExamples = true) {
   for (const file of ['README.md', 'AGENTS.md', 'docs/guide.md']) writeFileSync(join(root, file), source);
   writeFileSync(join(root, 'docs/ignored.txt'), 'ignored');
   if (withExamples) {
-    mkdirSync(join(root, 'examples'));
+    mkdirSync(join(root, 'examples/config'), { recursive: true });
     writeFileSync(join(root, 'examples/ignored.txt'), 'ignored');
   }
   writeFileSync(join(root, 'Makefile'), 'check docs-refresh:\n');
@@ -49,8 +49,8 @@ it('checks and refreshes generated blocks and leaves matching files unchanged', 
 });
 it('locates malformed baseline YAML before checking fragments and invalid standalone examples', () => {
   const root = fixture('');
-  writeFileSync(join(root, 'examples/bad.yml'), 'unknown: true');
-  expect(checkDocs(root, false).some(error => error.startsWith('examples/bad.yml:1:'))).toBe(true);
+  writeFileSync(join(root, 'examples/config/bad.yml'), 'unknown: true');
+  expect(checkDocs(root, false).some(error => error.startsWith('examples/config/bad.yml:1:'))).toBe(true);
   writeFileSync(join(root, 'i247.bootstrap.yaml'), '[invalid');
   expect(() => checkDocs(root, false)).toThrow('i247.bootstrap.yaml:1: Invalid config example');
 });

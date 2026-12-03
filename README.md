@@ -59,6 +59,7 @@ the config file, discovered upwards from the project root or a subdirectory.
 Without a root `i247.yaml`, project commands refuse and point to `i247 init`. Use `--config /path/to/i247.yaml`
 to select another installation. The selected file supplies the project identity.
 `config check` validates locally. Add `--native` to check the native Priority catalog online.
+See the [two complete configuration examples](examples/config/README.md) for batch delivery and project delivery with scheduled reporting.
 
 Joining an existing factory: use your assigned role and follow briefing's `next:`.
 Briefing supplies guidance and grants no assignment. Static sections such as
